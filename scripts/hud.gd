@@ -212,7 +212,9 @@ func _draw_hud() -> void:
 		_dash(Vector2(w-41,h-82))
 	if w >= 1030:
 		var items = [["W A S D","Walk" if foot else "Drive"],["SHIFT","Run"] if foot else ["SPACE","Handbrake"],["E","Enter" if foot else "Exit & explore"],["M","Map"],["T","Phone"]]
-		if foot:
+		if d.mission=="Passenger ride":
+			items = [["SPACE","Skip ride"],["E","Get out"],["M","Map"],["T","Phone"]]
+		elif foot:
 			items.insert(3,["F","Talk"])
 			items.insert(4,["G","Visit"])
 		var total = 0.0
@@ -225,7 +227,7 @@ func _draw_hud() -> void:
 			_text(Vector2(start+width+12,h-40),pair[1],14,WHITE,BODY,0,2)
 			start += width+BODY.get_string_size(pair[1],0,-1,14).x+38
 	_waypoint(p)
-	if d.prompt:
+	if d.prompt and d.mission!="Passenger ride":
 		_badge(Vector2(w/2,h-93),d.prompt,user_font,16,MINT)
 	if d.toast:
 		_badge(Vector2(w/2,h-139),d.toast,user_font,16,WHITE)
@@ -270,7 +272,7 @@ func _waypoint(p: Vector2) -> void:
 	var m = p.distance_to(target)
 	var dest = ("Turn in " if turning else "")+("%.1f km" % (m/1000) if m>=1000 else "%d m" % roundi(m))
 	var center = Vector2(canvas.size.x*0.5,canvas.size.y*0.30)
-	_badge(center,d.get("turn",dest) if d.get("turn","") else dest,FACE,17,GOLD)
+	_badge(center,d.get("turn",dest) if d.get("turn","") and d.mission!="Passenger ride" else dest,FACE,17,GOLD)
 	_shape(center+Vector2(0,26),[-14,6,0,-4,14,6,14,-1,0,-12,-14,-1],GOLD,3,direction)
 
 func _minimap(o: Vector2,p: Vector2) -> void:
@@ -512,8 +514,9 @@ func _pause(stack: VBoxContainer) -> void:
 					_command(controls,"Change camera" if goal=="camera" else "",goal,null,TILE,MINT if goal=="quality" else WHITE)
 			_label(block,"F2   Toggle HUD      ·      F11   Full screen",BODY,15,LIGHT)
 		3:
+			block.add_theme_constant_override("separation",6)
 			_label(block,"KEYBOARD",FACE,22,GOLD)
-			for pair in [["W A S D   /   Arrows","Drive or walk"],["Space   /   Shift","Handbrake or sprint on foot"],["E","Exit or enter a vehicle"],["F   /   G   /   B","Talk, enter a shop or buy an item"],["C   /   H","Change camera or sound horn"],["M   /   T","Open map or phone"],["Q   /   R","Mute sound or toggle radio"],["Esc   /   P","Pause or resume"]]:
+			for pair in [["W A S D   /   Arrows","Drive or walk"],["Space   /   Shift","Handbrake or sprint on foot"],["E","Exit or enter a vehicle"],["F   /   G","Talk or enter a shop on foot"],["B   /   1 2 3","Buy in shop or choose a reply"],["C   /   H","Change camera or sound horn"],["M   /   T","Open map or phone"],["Q   /   R","Mute sound or toggle radio"],["Backspace   /   F5","Recover vehicle or save game"],["Esc   /   P","Pause or resume"]]:
 				var controls = _row(block)
 				_label(controls,pair[0],BODY,16,MINT).custom_minimum_size.x = 182
 				_label(controls,pair[1],BODY,16,LIGHT)

@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## Bengali street conversations. Two questions unlock each original story.
 signal closed
+signal delivery_requested(person: String, place: Dictionary, pay: int)
 
 const BN := preload("res://ui/bn.ttf")
 const LATIN := preload("res://ui/barlow.ttf")
@@ -11,6 +12,10 @@ const MINT := Color("#59ffcb")
 const GOLD := Color("#ffe451")
 const SHOPS := ["bank", "cinema", "salon", "market", "transit", "museum", "visitor", "tea", "store", "books", "gallery", "hotel", "garage"]
 
+var speaker_name := ""
+var _offer: Dictionary = {}
+var _reviewing := false
+var _brief: Label
 var _audio
 var _font: FontVariation
 var _bank: Dictionary
@@ -27,7 +32,7 @@ var _panel: PanelContainer
 var _meter: Control
 var _clock := 0.0
 
-func start(audio, context: String, serial := -1) -> void:
+func start(audio, context: String, serial := -1, offer: Dictionary = {}) -> void:
 	layer = 45
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_font = FontVariation.new()
@@ -36,6 +41,9 @@ func start(audio, context: String, serial := -1) -> void:
 	_audio = audio
 	_bank = audio.conversations
 	_context = context
+	var place = offer.get("place")
+	if place is Dictionary and not str(place.get("name", "")).is_empty() and int(offer.get("pay", 0)) > 0:
+		_offer = offer
 	if serial < 0:
 		_rng.randomize()
 		_voice = _rng.randi_range(0, 1)
@@ -44,9 +52,9 @@ func start(audio, context: String, serial := -1) -> void:
 		# The source's eleven street outfits alternate between two voice sets.
 		_voice = 1 - posmod(serial - 1, 11) % 2
 	var names: Array = _bank.names[_voice]
-	var speaker: String = names[_rng.randi_range(0, names.size() - 1)]
+	speaker_name = names[_rng.randi_range(0, names.size() - 1)]
 	_pitch = _rng.randf_range(0.97, 1.036)
-	_build(speaker)
+	_build(speaker_name)
 	_next_story()
 	_panel.resized.connect(_layout)
 	_panel.minimum_size_changed.connect(_panel.reset_size)
@@ -74,10 +82,28 @@ func _next_story() -> void:
 	_page = 0
 	_show_line()
 
+func _can_deliver() -> bool:
+	return not _offer.is_empty() and _page >= 2
+
 func _show_line() -> void:
+	_reviewing = false
+	_brief.hide()
 	_words.text = _story[_page]
 	_replies[0].text = _story[_page + 1] if _page < 4 else "আরেকটা কথা জিজ্ঞেস করি?"
 	_replies[1].text = "আরেকটা কথা জিজ্ঞেস করি?" if _page < 4 else "আরেকবার বলবেন?"
+	if _can_deliver():
+		_replies[1].text = "কিছু পৌঁছে দিতে হবে?   ·   Parcel delivery"
+	_replies[2].text = "আচ্ছা, আসি।"
+	_replay()
+
+func _show_offer() -> void:
+	_reviewing = true
+	# Keep the spoken caption separate so saved chats can replay it verbatim.
+	_words.text = "একটা পার্সেল পাঠাতে চাই। একটু পৌঁছে দেবেন?" if _voice == 1 else "ওদিকে গেলে একটা জিনিস পৌঁছে দিতে পারবেন? ভাড়া দিয়ে দেব।"
+	_brief.text = "%s\n%s    ·    +৳%d" % [_story[5], _offer.place.name, _offer.pay]
+	_brief.show()
+	_replies[0].text = "আমি পৌঁছে দেব   ·   Accept delivery"
+	_replies[1].text = "আরেকটা কথা জিজ্ঞেস করি?   ·   Back"
 	_replies[2].text = "আচ্ছা, আসি।"
 	_replay()
 
@@ -87,13 +113,16 @@ func _replay() -> void:
 func answer(index: int) -> void:
 	if _done:
 		return
+	if index in [0, 3] or (_reviewing and index == 1):
+		_done = true
+		_audio.stop_speech()
+		hide()
+		if _reviewing and index == 1:
+			delivery_requested.emit(speaker_name, _offer.place, int(_offer.pay))
+		closed.emit()
+		queue_free()
+		return
 	match index:
-		0, 3:
-			_done = true
-			_audio.stop_speech()
-			hide()
-			closed.emit()
-			queue_free()
 		1:
 			if _page == 4:
 				_next_story()
@@ -101,7 +130,11 @@ func answer(index: int) -> void:
 				_page += 2
 				_show_line()
 		2:
-			if _page < 4:
+			if _reviewing:
+				_show_line()
+			elif _can_deliver():
+				_show_offer()
+			elif _page < 4:
 				_next_story()
 			else:
 				_replay()
@@ -214,6 +247,10 @@ func _build(speaker: String) -> void:
 	_words.add_theme_constant_override("line_spacing", 4)
 	_words.size.x = 508
 	_words.custom_minimum_size.y = 64
+	_brief = _label(stack, BN, "", 18, GOLD)
+	_brief.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_brief.size.x = 508
+	_brief.hide()
 	stack.add_child(HSeparator.new())
 	for i in range(1, 4):
 		_choice(stack, i)

@@ -331,7 +331,7 @@ func _update_item() -> void:
 	if selected.heal > 0 and selected.group != "repair":
 		details += "   ·   +%d health" % selected.heal
 	_buy.disabled = _balance < price or (selected.group == "repair" and _health >= 100.0)
-	var verb := "Buy"
+	var verb := "Buy for bag"
 	if selected.group == "repair":
 		verb = "Repair" if _health < 100.0 else "Full health"
 	elif selected.group == "sleep":

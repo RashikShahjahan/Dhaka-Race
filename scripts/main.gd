@@ -13,6 +13,10 @@ const VEHICLES = {
 const CAMERAS := ["Chase","High","Close"]
 const SETTINGS = {"sky":["Cycle","Sunset","Night","Day"], "weather":["Clear","Rain"],
 	"quality":["High","Ultra","Performance"]}
+const NUTRITION = {"drink":[5,18],"snack":[26,7],"meal":[60,14],"food":[18,6]}
+var bag:Dictionary={}
+var food:=56.
+var energy:=67.
 var save_path := "user://drive.cfg"
 var config = ConfigFile.new()
 var roads
@@ -54,6 +58,10 @@ var elapsed := 0.0
 var yaw := 0.0
 var orbit := 0.0
 var silent_hud := false
+var ride := {}
+var waypoint := 0
+var parcel := {}
+var parcels_done := 0
 var running := false
 var stopping := false
 var toast := ""
@@ -112,6 +120,7 @@ func _ready():
 	hud.setup(roads)
 	hud.action.connect(_action)
 	_swap(kind)
+	if foot:traffic.park("coupe",roads.nearest(pos).pos,angle)
 	traffic.step(0.0,pos,angle,speed,heat,foot)
 	_render(0.)
 	_ui()
@@ -179,7 +188,7 @@ func _render(dt:float):
 		headlights.position=Vector3(p.x,.72,p.y)
 		headlights.rotation=Vector3(-.13,-angle,0)
 	ring.position=Vector3(jobs.target.x,.07,jobs.target.y)
-	ring.visible=pos.distance_to(jobs.target)<150.
+	ring.visible=not ride and pos.distance_to(jobs.target)<150.
 
 func _ui():
 	var prompt=""
@@ -198,13 +207,24 @@ func _ui():
 		prompt="     ·     ".join(choices)
 	var here=roads.nearest(pos)
 	hud.visible=not room and not dialogue and (not silent_hud or hud.mode!="")
-	hud.refresh({"pos":pos,"angle":yaw,"speed":speed,"vehicle":VEHICLES[kind][0],
+	var data={"bag":bag,"food":food,"energy":energy,"pos":pos,"angle":yaw,"speed":speed,"vehicle":VEHICLES[kind][0],
 		"elapsed":elapsed,"gates":city.gates,"district":roads.district(pos),"street":here.name,"money":money,"health":health,"heat":heat,
 		"route":jobs.route,"target":jobs.target,"mission":jobs.mission,"objective":jobs.objective,
 		"time_left":jobs.time_left,"chapter":jobs.chapter,"finished":jobs.finished,"visited":jobs.visited,
 		"turn":jobs.turn,"prompt":prompt,"toast":toast,"paint":paint,"owned":owned,"body":body,
 		"engine":engine,"arcade":arcade,"radio":prefs.radio,"muted":prefs.muted,"sky":prefs.sky,
-		"weather":prefs.weather,"quality":prefs.quality,"camera":CAMERAS[prefs.camera],"assist":prefs.assist})
+		"weather":prefs.weather,"quality":prefs.quality,"camera":CAMERAS[prefs.camera],"assist":prefs.assist}
+	if save_path!="user://drive.cfg":data.phone_path=save_path+".phone"
+	if parcel:
+		data.mission="Parcel delivery"
+		data.objective="Deliver to "+parcel.place.name
+	if ride:
+		data.mission="Passenger ride"
+		data.objective=ride.name
+		data.route=ride.route.slice(maxi(0,waypoint-1))
+		data.target=ride.pos
+		data.prompt="SPACE   Skip ride     ·     E   Get out"
+	hud.refresh(data)
 	if shop:
 		shop.visible=not dialogue
 		shop.refresh(money,health,toast)
@@ -225,6 +245,10 @@ func _restore():
 	var slot="arcade" if arcade else "dhaka"
 	var save=config.get_value(slot,"state",{})
 	if not save:return
+	bag=save.get("bag",{})
+	food=save.get("food",56.)
+	energy=save.get("energy",67.)
+	parcels_done=save.get("parcels_done",0)
 	pos=save.pos
 	angle=save.angle
 	kind=save.kind
@@ -243,7 +267,7 @@ func _save():
 	for name_key in prefs:
 		config.set_value("settings",name_key,prefs[name_key])
 	config.set_value("settings","arcade",arcade)
-	config.set_value(slot,"state",{"pos":pos,"angle":angle,"kind":"coupe" if foot else kind,
+	config.set_value(slot,"state",{"bag":bag,"food":food,"energy":energy,"pos":pos,"angle":angle,"kind":"foot" if ride else kind,"parcels_done":parcels_done,
 		"money":money,"owned":owned,"paint":paint,"engine":engine,"body":body,
 		"heat":heat,"health":health,"elapsed":elapsed,"jobs":jobs.save_state()})
 	if config.save(save_path)!=OK:_notice("Unable to save game")
@@ -325,7 +349,8 @@ func _drive(dt:float,turn:float,gas:float,handbrake:bool,sprint:bool):
 	throttle=gas
 	braking=gas<0. or handbrake
 	if foot:
-		speed=move_toward(speed,gas*(6.5 if sprint or handbrake else 3.55),dt*22.)
+		var run_speed=4.45 if minf(food,energy)<15. else 6.5
+		speed=move_toward(speed,gas*(run_speed if sprint or handbrake else 3.55),dt*22.)
 		angle+=steer*dt*2.72
 	else:
 		if prefs.assist and speed>1. and is_zero_approx(turn):
@@ -372,6 +397,9 @@ func _step(dt:float,turn:float,gas:float,handbrake:bool,sprint:bool):
 		pos=last
 		speed*=-.29
 		if impact>4.:_damage(.53*impact,true)
+	if parcel:
+		_deliver()
+		if parcel and jobs.target!=parcel.place.pos:jobs.gps(parcel.place)
 	var stage=jobs.stage
 	jobs.tick(dt,pos,foot,heat)
 	if jobs.stage!=stage:
@@ -389,7 +417,9 @@ func _physics_process(dt):
 	var gas=float(_pressed(KEY_W,KEY_UP))-float(_pressed(KEY_S,KEY_DOWN))
 	var handbrake=Input.is_physical_key_pressed(KEY_SPACE)
 	if turn or gas or handbrake:running=true
-	if running:_step(dt,turn,gas,handbrake,Input.is_key_pressed(KEY_SHIFT))
+	if running:_daily(dt)
+	if ride:_ride_step(dt)
+	elif running:_step(dt,turn,gas,handbrake,Input.is_key_pressed(KEY_SHIFT))
 
 func _process(dt):
 	if stopping:return
@@ -410,7 +440,7 @@ func _enter():
 	room=preload("res://scripts/interior.gd").new()
 	add_child(room)
 	room.position.y=2500.
-	room.setup(door.en)
+	room.setup(door.en,door.type)
 	sky.hide()
 	city.view.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	shop=preload("res://scripts/shop.gd").new()
@@ -438,6 +468,7 @@ func _talk():
 	var serial=4
 	if room:
 		context=door.type
+		serial=4 if room._style=="tea" else posmod(door.en.hash(),11)+1
 	else:
 		var npc=traffic.nearest_person(pos)
 		if not foot or not npc:
@@ -446,9 +477,10 @@ func _talk():
 		serial=npc.serial
 	dialogue=preload("res://scripts/dialogue.gd").new()
 	add_child(dialogue)
-	dialogue.start(audio,context,serial)
+	dialogue.delivery_requested.connect(_accept)
+	dialogue.start(audio,context,serial,_offer(serial))
 	dialogue.closed.connect(func():
-		if hud.has_method("remember"):hud.remember(dialogue)
+		hud.remember(dialogue)
 		dialogue=null
 		_ui())
 	_ui()
@@ -468,17 +500,61 @@ func _buy():
 		_notice("Finish the timed trip first")
 		return
 	if not _pay(item.cost):return
-	health=minf(100.,health+item.heal)
-	if item.group=="sleep":
-		elapsed+=240.
-		prefs.sky="Cycle"
-	audio.activity(item.sound)
-	_notice(item.name+"    −৳"+str(item.cost))
+	if item.group in ["sleep","repair"]:
+		if item.group=="sleep":_rest(8)
+		else:health=100.
+		audio.activity(item.sound)
+		_notice(item.name+"    −৳"+str(item.cost))
+	else:
+		if not bag.has(item.id):
+			bag[item.id]=item
+			item.count=0
+		bag[item.id].count+=1
+		audio.activity("cup")
+		_notice("Added to bag   ·   "+item.name+"   −৳"+str(item.cost))
 	_save()
+
+func _rest(hours:int):
+	var nap=hours==2
+	var fixed_hour={"Night":1.,"Sunset":18.,"Day":13.}
+	if prefs.sky in fixed_hour:
+		elapsed+=fposmod(fixed_hour[prefs.sky]-(18.+elapsed/30.),24.)*30.
+	prefs.sky="Cycle"
+	elapsed+=hours*30.
+	food=maxf(0.,food-hours*1.8)
+	energy=minf(100.,energy+hours*(8 if nap else 13))
+	health=minf(100.,health+hours*(1 if nap else 3))
+	speed=0.
+
+func _consume(id:String):
+	if not bag.has(id):return
+	var item=bag[id]
+	if not NUTRITION.has(item.group):return
+	food=minf(100.,food+NUTRITION[item.group][0])
+	energy=minf(100.,energy+NUTRITION[item.group][1])
+	health=minf(100.,health+item.heal)
+	item.count-=1
+	if item.count<=0:bag.erase(id)
+	audio.activity(item.sound)
+	_notice(item.name+"   ·   "+str(roundi(food))+"% full")
+	_ui()
+	hud._build()
+
+func _daily(dt:float):
+	var before=minf(food,energy)
+	food=maxf(0.,food-dt*.16)
+	energy=maxf(0.,energy-dt*(.21 if foot and absf(speed)>4. else .108))
+	if before>15. and minf(food,energy)<=15.:
+		_notice("Low "+("fullness" if food<=15 else "energy")+"   ·   T → Bag")
 
 func _action(command:String,value=null):
 	if stopping or dialogue:return
+	if command in ["mission","restart","travel","taxi","gps"]:
+		parcel={}
+	if command in ["mission","recover","restart","travel","taxi","gps","ride","recall"] and ride:
+		_end_ride(false)
 	match command:
+		"ride":_start_ride(value)
 		"resume":hud.toggle("")
 		"pause","phone","map":
 			hud.toggle("" if hud.mode==command else command)
@@ -533,6 +609,12 @@ func _action(command:String,value=null):
 			_jump(pos)
 			_notice("Bengal GT")
 		"buy":_buy()
+		"consume":_consume(value)
+		"nap":
+			if not foot and not ride and absf(speed)<.25 and not jobs.time_left:
+				_rest(2)
+				_notice("Rested for two hours")
+				hud.toggle("")
 		"leave":_leave()
 		"talk":_talk()
 		"switch":
@@ -549,7 +631,7 @@ func _action(command:String,value=null):
 	if command in ["recover","restart","recall","mission","travel","gps","taxi"]:
 		running=true
 		hud.toggle("")
-	if command in ["sky","weather","quality","camera"]:_render(0.)
+	if command in ["sky","weather","quality","camera","nap"]:_render(0.)
 	if command not in ["pause","phone","map","talk","leave"]:_save()
 	_ui()
 
@@ -567,6 +649,8 @@ func _input(event):
 		if key in [KEY_1,KEY_2,KEY_3]:dialogue.answer(key-KEY_0)
 		elif key==KEY_ESCAPE:dialogue.answer(0)
 		else:return
+	elif ride and not hud.mode and key in [KEY_E,KEY_SPACE,KEY_F,KEY_G,KEY_B]:
+		_end_ride(key!=KEY_E)
 	elif room:
 		match key:
 			KEY_ESCAPE,KEY_G:_leave()
@@ -612,3 +696,90 @@ func _quit():
 	audio.shutdown()
 	await get_tree().create_timer(.12,true).timeout
 	get_tree().quit()
+
+# Hired transport is steered along the route priced in the phone. Keep the
+# underlying mission in place so the trip can be cancelled at any junction.
+
+func _start_ride(request:Dictionary):
+	if absf(speed)>5. or money<request.price or request.route.size()<2:return
+	if not foot:traffic.park(kind,pos,angle)
+	ride=request
+	waypoint=1
+	angle=_ride_heading()
+	_swap(request.ride_kind)
+	money-=request.price
+	_notice("On board   ·   "+request.name+"   −৳"+str(request.price))
+	hud.toggle("")
+	running=true
+	_save()
+
+func _ride_heading() -> float:
+	var point=ride.route[waypoint]
+	for i in range(waypoint,ride.route.size()):
+		point=ride.route[i]
+		if point.distance_to(pos)>3.:break
+	return atan2(point.x-pos.x,pos.y-point.y)
+
+func _ride_step(dt:float):
+	var next=_ride_heading()
+	var turn=angle_difference(angle,next)
+	steer=clampf(turn*2.,-1.,1.)
+	angle=rotate_toward(angle,next,dt*3.1)
+	var cruise=clampf(ride.distance/(ride.minutes*22.),7.,16.)
+	var goal=cruise*clampf(1.-absf(turn)*.4,.38,1.)
+	braking=speed>goal
+	throttle=.42
+	speed=move_toward(speed,goal,dt*(8. if braking else 4.8))
+	var travel=speed*dt
+	while travel>0.:
+		var point=ride.route[waypoint]
+		var dist=pos.distance_to(point)
+		pos=pos.move_toward(point,travel)
+		travel-=dist
+		if travel<0.:break
+		waypoint+=1
+		if waypoint>=ride.route.size():
+			_end_ride(true)
+			return
+	traffic.step(dt,pos,angle,speed,0,false)
+
+func _end_ride(arrive:bool):
+	if not ride:return
+	if arrive:
+		pos=ride.pos
+		audio.chime()
+	var road=roads.nearest(pos)
+	var side=(road.b-road.a).normalized().rotated(-PI/2)
+	pos=road.pos+side*(road.width*.5+1.)
+	_notice("Arrived   ·   "+ride.name if arrive else "Ride cancelled")
+	ride={}
+	_swap("foot")
+	jobs.relocate(pos)
+	traffic.step(0.,pos,angle,speed,heat,foot)
+	_render(0.)
+	_save()
+
+func _offer(serial:int)->Dictionary:
+	if parcel or room or jobs.time_left>0:return {}
+	var choices=[]
+	for p in roads.places:
+		var d=p.pos.distance_to(pos)
+		if d>(75. if arcade else 180.) and d<2000.:choices.append(p)
+	if not choices:return {}
+	var place=choices[(serial+parcels_done)%choices.size()]
+	return {"place":place,"pay":roundi(180.+place.pos.distance_to(pos)*.45)}
+
+func _accept(person:String,place:Dictionary,pay:int):
+	parcel={"person":person,"place":place,"pay":pay}
+	jobs.gps(place)
+	_notice("Delivery accepted   ·   "+place.name)
+
+func _deliver():
+	if pos.distance_to(parcel.place.pos)>13.5:return
+	money+=parcel.pay
+	parcels_done+=1
+	_notice("Parcel delivered   +৳"+str(parcel.pay))
+	parcel={}
+	jobs.gps({})
+	audio.chime()
+	_save()

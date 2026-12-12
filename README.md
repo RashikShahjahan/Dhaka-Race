@@ -6,6 +6,8 @@ A native Godot 4.7.2 driving game for macOS. Start in a Bengal GT on Ahsanullah 
 
 ## Play
 
+[Download the macOS build](https://github.com/RashikShahjahan/Dhaka-Race/releases/latest) or open the project in Godot to build it yourself.
+
 Extract the macOS ZIP, move **Dhaka Drive.app** into Applications and launch it. This universal build targets Apple Silicon on macOS 13 or later and Intel Macs on macOS 11 or later with Metal support. The app is ad hoc signed and has no Apple notarization. If macOS asks for verification, check the source and checksum before using Apple's [instructions for opening a trusted app](https://support.apple.com/en-us/102445).
 
 Use **Esc → Settings** to change the weather, sky, quality, steering assistance or active map. The full Dhaka map has 12 missions. Arcade has a smaller hand-built grid and four missions. Progress is stored separately on each map in Godot's user data folder.
@@ -23,6 +25,17 @@ Use **Esc → Settings** to change the weather, sky, quality, steering assistanc
 | Esc or P | Pause, missions, garage, settings and controls |
 | F2 / F11 | Hide the HUD / toggle full screen |
 | Backspace / F5 | Recover your vehicle / save |
+
+### Exploring Dhaka
+
+* Press **E** when stopped, then **F** near a pedestrian. In a conversation, choose **1**, then **2** to review an available delivery. Choose **1** again to accept. The phone keeps recent conversations and can replay the Bengali audio.
+* Open **T → Ride**, choose a destination and request a motorbike, CNG or car. You board immediately. Press **Space** to finish the trip or **E** to get out along the route.
+* Use **T → Bag → Nearby shops** to mark an entrance. On foot, use **G** to enter. Browse with arrow keys and use **B** to buy. Open the bag to eat or drink. Hotel bookings give eight hours of rest. Stopped vehicles allow a two-hour nap.
+* Use **T → Traffic** to see estimated speeds by time of day. The profiles are local game data. The game makes no network requests.
+
+### Port notes
+
+The native game uses its own saves. Browser save data is not imported. Building placement and interiors are generated from the road network and shop catalog. Passenger pickup, hotel stays and conversations are simplified for this version. Temporary rides, GPS pins and parcel requests end when you quit.
 
 ## Graphics
 

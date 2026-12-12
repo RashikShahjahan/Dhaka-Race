@@ -12,12 +12,13 @@ const WHITE = Color.WHITE
 const HEAD = preload("res://ui/head.ttf")
 const BODY = preload("res://ui/barlow.ttf")
 const BN = preload("res://ui/bn.ttf")
-const APPS = {"ride":"Ride","traffic":"Traffic","atlas":"Map","bag":"Nearby","wallet":"Wallet","messages":"Chats","camera":"Camera","radio":"Radio"}
+const APPS = {"ride":"Ride","traffic":"Traffic","atlas":"Map","bag":"Bag","wallet":"Wallet","messages":"Chats","camera":"Camera","radio":"Radio"}
 const VEHICLES = {"cng":"CNG","bike":"Motorbike","sedan":"Car"}
 const DAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]
 
 var host
 var current := ""
+var inventory := true
 var textures := {}
 var history: Array = []
 var chats: Array = []
@@ -45,6 +46,7 @@ func reset():
 func update(data: Dictionary):
 	d = data
 	var slot = "user://phone-arcade.json" if d.get("arcade",false) else "user://phone-dhaka.json"
+	slot = data.get("phone_path",slot)
 	if slot != path:
 		path = slot
 		history = []
@@ -57,7 +59,7 @@ func update(data: Dictionary):
 				chats = stored.get("chats",[])
 	if balance!=d.money:
 		var diff = d.money-balance
-		var what: String = d.get("toast","").split("−৳")[0].strip_edges()
+		var what: String = d.get("toast","").split("−৳")[0].split("+৳")[0].strip_edges()
 		if what.is_empty():
 			what = "Expense" if diff<0 else "Payment"
 		history.push_front({"name":what,"amount":diff,"where":d.district,"at":_time()})
@@ -73,16 +75,13 @@ func _store():
 
 func remember(dialogue):
 	if not is_instance_valid(dialogue) or d.is_empty(): return
-	var speaker: String = d.district
-	for label in dialogue.find_children("*","Label",true,false):
-		if label.get_theme_font_size("font_size")==32:
-			speaker = label.text
-			break
+	var speaker: String = dialogue.speaker_name
 	var text: String = dialogue._words.text
-	if not chats.is_empty() and chats[0].speaker == speaker and text == chats[0].text: return
 	sound = dialogue._audio
+	if not chats.is_empty() and chats[0].speaker == speaker and text == chats[0].text: return
 	chats.push_front({"speaker":speaker,"text":text,"at":_time(),"where":d.district,
-		"voice":dialogue._voice,"pitch":dialogue._pitch})
+		"voice":dialogue._voice,"pitch":dialogue._pitch,
+		"detail":dialogue._brief.text if dialogue._reviewing else ""})
 	while chats.size()>32: chats.pop_back()
 	_store()
 
@@ -175,11 +174,15 @@ func build(stack: VBoxContainer):
 	host._command(row,"×","resume",null,TILE,WHITE,20,37,37)
 	stack.add_child(HSeparator.new())
 	match current:
-		"ride": host._directory(stack,true)
+		"ride":
+			if d.mission=="Passenger ride":
+				_active_ride(stack)
+			else:
+				host._directory(stack,true)
 		"book": _booking(stack)
 		"wallet": _wallet(stack)
 		"messages": _chats(stack)
-		"bag": _nearby(stack)
+		"bag": _bag(stack)
 		"camera": _photo(stack)
 		"radio": _radio(stack)
 		"traffic": _traffic(stack)
@@ -215,6 +218,8 @@ func _chats(parent: Node):
 		host._label(rows,message.speaker,BN,20,MINT)
 		host._label(rows,message.where+"    ·    "+message.at,BODY,14,LIGHT)
 		_copy(rows,message.text,WHITE,18)
+		if not message.get("detail","").is_empty():
+			_copy(rows,message.detail,GOLD,14)
 		var replay = host._click(rows,"আবার শুনুন   ·   Replay",_listen.bind(message),TILE,MINT)
 		if d.muted:
 			replay.text = "Sound is muted"
@@ -225,6 +230,30 @@ func _listen(message: Dictionary):
 	if not is_instance_valid(sound):
 		sound = host.get_parent().get("audio")
 	if is_instance_valid(sound): sound.speak(message.text,int(message.voice),message.pitch)
+
+func _bag(parent: Node):
+	var tabs=host._row(parent)
+	host._click(tabs,"In my bag",_show_inventory.bind(true),MINT if inventory else TILE,INK if inventory else WHITE)
+	host._click(tabs,"Nearby shops",_show_inventory.bind(false),TILE if inventory else MINT,WHITE if inventory else INK)
+	if not inventory:
+		_nearby(parent)
+		return
+	host._label(parent,"Fullness  %d%%     Energy  %d%%" % [roundi(d.food),roundi(d.energy)],BODY,17,GOLD)
+	var rows=_scroll(parent)
+	if not d.bag:
+		_copy(rows,"Your bag is empty. Walk to a shop, use G to enter, then press B to buy an item.")
+	for item in d.bag.values():
+		_copy(rows,item.name+"   × "+str(item.count),WHITE,17)
+		_copy(rows,item.bn+"   ·   "+item.unit)
+		if item.heal>0:
+			host._command(rows,"Drink" if item.group=="drink" else "Eat","consume",item.id,TILE,MINT,16,35)
+		rows.add_child(HSeparator.new())
+	if d.vehicle!="foot" and d.mission!="Passenger ride" and absf(d.speed)<.25 and not d.time_left:
+		host._command(parent,"Nap in vehicle   ·   2 hours","nap",null,TILE,GOLD)
+
+func _show_inventory(on:bool):
+	inventory=on
+	host._build()
 
 func _nearby(parent: Node):
 	host._label(parent,"NEARBY SHOPS & PLACES",HEAD,21,GOLD)
@@ -329,7 +358,7 @@ func _traffic_speed(profile: Dictionary,hour: float) -> int:
 
 func _traffic(parent: Node):
 	if d.arcade:
-		_copy(parent,"Traffic profiles cover Full Dhaka. Arcade uses a fictional road grid.")
+		_copy(parent,"Traffic profiles cover Full Dhaka. Arcade uses a fictional road grid.").size_flags_vertical=Control.SIZE_EXPAND_FILL
 		return
 	var profile = _profile(d.pos)
 	var data = []
@@ -349,7 +378,35 @@ func _traffic(parent: Node):
 			if i%6==0 or i==23:
 				chart.draw_string(BODY,Vector2(i*width-1,123),"%02d"%i,0,-1,13,LIGHT))
 	_copy(parent,"Fastest at %02d:00    ·    %d km/h"%[data.find(data.max()),data.max()],GOLD)
-	_copy(parent,"Based on the original game’s offline traffic profiles for 81 Dhaka routes. Estimates reflect the road, weekday and in-game weather.",LIGHT,15)
+	host._label(parent,"AROUND DHAKA",HEAD,19,MINT)
+	var cities = host._row(parent,5)
+	for key in ["Farmgate","Shahbagh","Gabtoli"]:
+		for place in host.roads.places:
+			if place.name.trim_suffix(" Roundabout")==key:
+				var label = key+"\n"+str(_traffic_speed(_profile(place.pos),_hour()))+" km/h"
+				var loc = host._command(cities,label,"gps",place,TILE,WHITE,14,51)
+				loc.tooltip_text = "Set GPS to "+place.name
+				break
+	_copy(parent,"Estimates use the original game’s 81 offline route profiles, weather and weekday.",LIGHT,14).size_flags_vertical = Control.SIZE_EXPAND_FILL
+
+func _active_ride(parent: Node):
+	host._label(parent,"ON THE WAY",HEAD,22,GOLD)
+	_copy(parent,d.objective,WHITE,20)
+	route = d.route.duplicate()
+	if not route.is_empty(): route[0]=d.pos
+	distance = 0.0
+	for i in range(1,route.size()):
+		distance += route[i-1].distance_to(route[i])
+	var track = Control.new()
+	track.custom_minimum_size.y = 138
+	track.clip_contents = true
+	track.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	parent.add_child(track)
+	track.draw.connect(_draw_route.bind(track))
+	var left = "%.1f km" % (distance/1000.0) if distance>999 else "%d m" % roundi(distance)
+	host._label(parent,left+" left   ·   Fare paid",BODY,17,MINT)
+	_copy(parent,"Resume the ride, then press Space to skip to your destination or E to get out.")
+	host._command(parent,"Resume ride","resume",null,ROSE,WHITE)
 
 func prepare_ride():
 	route = host.roads.route(d.pos,host.chosen.pos)
@@ -392,6 +449,7 @@ func _booking(parent: Node):
 	host._label(parent,("%.1f km" % (distance/1000.0) if distance>999 else "%d m" % roundi(distance))+" by road  ·  "+d.weather,BODY,15,LIGHT)
 	var track = Control.new()
 	track.custom_minimum_size.y = 116
+	track.clip_contents = true
 	track.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	parent.add_child(track)
 	track.draw.connect(_draw_route.bind(track))
@@ -405,7 +463,7 @@ func _booking(parent: Node):
 		host._click(parent,caption,choose,MINT if selected else TILE,INK if selected else WHITE,16,37)
 	var request = _quote(ride_kind)
 	var reason = ""
-	if d.vehicle!="foot" and absf(d.speed)>5:
+	if absf(d.speed)>5:
 		reason = "Slow down before booking"
 	elif d.pos.distance_to(host.roads.nearest(d.pos).pos)>12:
 		reason = "Walk closer to a road"
@@ -427,9 +485,21 @@ func _draw_route(track: Control):
 	var scale = minf(extent.x/maxf(1,bounds.size.x),extent.y/maxf(1,bounds.size.y))
 	var xf = Transform2D(0,Vector2.ONE*scale,0,track.size*0.5-bounds.get_center()*scale)
 	var points = xf*route
-	for id in range(1,6):
-		var y = track.size.y*id/6
-		track.draw_line(Vector2(0,y),Vector2(track.size.x,y),Color("#fafaff10"))
+	var center = bounds.get_center()
+	var radius = track.size.length()/(2.0*scale)
+	if radius<1750 or d.arcade:
+		for area in host._areas(center,radius):
+			var color = Color("#285472") if area[1].b>area[1].g else Color("#32464b")
+			track.draw_colored_polygon(xf*area[0],color)
+		var streets = PackedVector2Array()
+		for street in host.roads.nearby(center,radius):
+			streets.append(xf*street.a)
+			streets.append(xf*street.b)
+		if not streets.is_empty():
+			track.draw_multiline(streets,Color("#554d72"),clampf(7*scale,1.0,7.5),true)
+	else:
+		host._cache_major_roads()
+		track.draw_multiline(xf*host.major,Color("#554d72"),1.1,true)
 	if distance>0.5:
 		track.draw_polyline(points,INK,8,true)
 		track.draw_polyline(points,MINT,4,true)

@@ -26,6 +26,9 @@ func key(code: Key):
 	game._input(event)
 
 func unload():
+	await process_frame
+	await create_timer(.1).timeout
+	game.stopping=true
 	game.audio.shutdown()
 	await create_timer(.15).timeout
 	game.queue_free()
@@ -52,13 +55,21 @@ func run():
 	key(KEY_F)
 	check(game.dialogue!=null,"Talk on the street")
 	key(KEY_1)
-	key(KEY_ESCAPE)
+	key(KEY_2)
+	key(KEY_1)
+	check(game.dialogue==null and game.parcel.has("pay"),"Accept a parcel from a pedestrian")
+	var offer=game.parcel
+	var starting_cash=game.money
+	game.pos=offer.place.pos
+	game._deliver()
+	check(game.money==starting_cash+offer.pay and not game.parcel,"Payment on parcel delivery")
 	var gate=game.city.gates.filter(func(spot):return spot.type=="tea")[0]
 	game.pos=gate.pos
 	game._ui()
 	key(KEY_G)
 	check(game.room!=null and game.shop!=null,"Enter a shop")
 	var money=game.money
+	var item_id=game.shop.item().id
 	var cost=game.shop.item().cost
 	key(KEY_B)
 	check(game.money==money-cost,"Buy an item at the listed price")
@@ -72,7 +83,25 @@ func run():
 	key(KEY_ESCAPE)
 	key(KEY_T)
 	check(game.hud.mode=="phone","Phone hotkey")
-	key(KEY_ESCAPE)
+	var phone=game.hud.handset
+	phone._open("bag")
+	check(game.bag.has(item_id),"Purchase stored in bag")
+	var fullness=game.food
+	game._action("consume",item_id)
+	check(game.food>fullness and not game.bag.has(item_id),"Consume food from the bag")
+	phone._open("ride")
+	game.hud._select(game.roads.places[15])
+	phone.prepare_ride()
+	var ride=phone._quote("cng")
+	starting_cash=game.money
+	game._action("ride",ride)
+	check(game.money==starting_cash-ride.price and game.kind=="cng","Book an auto-rickshaw at the quoted fare")
+	start=game.pos
+	for i in 30:game._ride_step(1./60.)
+	check(game.pos.distance_to(start)>.3,"Passenger ride follows route")
+	key(KEY_SPACE)
+	check(game.foot and game.pos.distance_to(ride.pos)<18.,"Skip ride and alight at destination")
+	check(phone.chats.size()>0 and phone.history.size()>0,"Chats and wallet updated")
 	key(KEY_P)
 	check(game.hud.mode=="pause","Pause hotkey")
 	game._action("quality")
@@ -111,4 +140,5 @@ func run():
 	check(game.pos.y<350,"Arcade movement")
 	await unload()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path+".phone"))
 	quit(1 if failed else 0)
