@@ -13,9 +13,16 @@ const WIDTHS := {"bus": 1.25, "bike": 0.42, "cng": 0.74, "rickshaw": 0.72, "coup
 const PARK_LIMIT := 10
 const PERSON_LIMIT := 22
 const CAR_LIMIT := 16
+const BRAKE_DECEL := 7.5
+const COMFORT_DECEL := 3.3
+const TRAFFIC_LOOKAHEAD := 31.0
+const PEDESTRIAN_LOOKAHEAD := 15.0
 var cars: Array = []
 var people: Array = []
 var patrols: Array = []
+var _moving_cars: Array[Dictionary] = []
+var _people_positions := PackedVector2Array()
+var _junctions: Dictionary = {}
 var _roads
 var _actors
 var _rng := RandomNumberGenerator.new()
@@ -26,6 +33,7 @@ var _anchor := Vector2.INF
 var _started := false
 var _first := true
 var _player := Vector2.ZERO
+var _player_velocity := Vector2.ZERO
 var _foot := false
 var _serial := 0
 var _capture := 0.0
@@ -39,6 +47,9 @@ func setup(roads, actors) -> void:
 		list.clear()
 	_time = 0.0
 	_wait = 0.0
+	_refill = 0.0
+	_junctions.clear()
+	_moving_cars.clear()
 	_capture = 0.0
 	_caught = false
 	_serial = 0
@@ -78,15 +89,20 @@ func _make(kind: String, p: Vector2, a: float, parked: bool = false) -> Dictiona
 		"parked": parked,
 		"mine": false,
 		"speed": 0.0,
-		"cruise": float(CRUISE.get(kind, 10.0)) * _rng.randf_range(0.9, 1.1),
+		"cruise": float(CRUISE.get(kind, 10.0)) * _rng.randf_range(0.83, 1.17),
 		"length": LENGTHS.get(kind, 2.1),
 		"width": WIDTHS.get(kind, 0.96),
 		"serial": _serial,
 		"path": [],
+		"junction": Vector2.INF,
+		"crossing": false,
+		"arrival": INF,
 		"timer": 0.0,
 		"jam": 0.0
 	}
 	if kind == "person":
+		t.pause_at = _time + _rng.randf_range(4.0, 18.0)
+		t.pause_left = 0.0
 		people.append(t)
 	elif kind == "police" and not parked:
 		patrols.append(t)
@@ -109,6 +125,8 @@ func _nearest(list: Array, p: Vector2, radius: float) -> int:
 		var delta: Vector2 = p - t.pos
 		var dist := delta.length()
 		if t.kind != "person":
+			if dist > limit + t.length:
+				continue
 			var axis := _forward(t.angle)
 			dist = (delta - axis * clampf(axis.dot(delta), -t.length + 0.8, t.length - 0.8)).length()
 		if dist < limit:
@@ -160,12 +178,8 @@ func _offset(kind: String, r: Dictionary, parked: bool) -> float:
 	var curb: float = width * 0.5 - float(WIDTHS.get(kind, 0.96)) - 0.22
 	if parked:
 		return curb
-	if kind == "rickshaw":
-		return minf(4.0, curb)
-	if kind == "bike":
-		return width * 0.32
-	if r.rank >= 3:
-		return minf(curb, width * (0.365 if kind in ["bus", "cng"] else 0.135))
+	if r.rank >= 3 and width >= 13.5:
+		return minf(curb, width * (0.30 if kind in ["cng", "rickshaw"] else 0.145))
 	return minf(curb, clampf(width * 0.2, 1.55, 2.6))
 
 
@@ -174,7 +188,7 @@ func _spawn(
 ) -> bool:
 	if kind == "bus" and r.rank < 2:
 		return false
-	if parked and (r.width < 10.0 or r.bridge or s < 5 or from.distance_to(to) - s < 5):
+	if parked and (r.width < 12.0 or r.bridge or s < 8.5 or from.distance_to(to) - s < 8.5):
 		return false
 	var dir := from.direction_to(to)
 	var offset := _offset(kind, r, parked)
@@ -194,6 +208,8 @@ func _spawn(
 	t.dir = dir
 	t.end = to
 	t.offset = offset
+	if walk:
+		t.sidewalk = offset - float(r.width) * 0.5
 	t.speed = 0.0 if parked else t.cruise
 	return true
 
@@ -259,6 +275,8 @@ func _replenish() -> void:
 				break
 			continue
 		var r: Dictionary = links[_rng.randi_range(0, links.size() - 1)]
+		if walk and r.bridge:
+			continue
 		var a: Vector2 = r.a
 		var b: Vector2 = r.b
 		var total := a.distance_to(b)
@@ -278,30 +296,39 @@ func _replenish() -> void:
 
 
 func _extend(t: Dictionary) -> void:
-	# Follow connected OSM ways, joining offset lane segments with a cubic turn.
+	# Select a connected street, giving through traffic more weight than side streets.
 	var joint: Vector2 = t.end
 	var incoming: Vector2 = t.dir
 	var next: Dictionary = t.road
 	var target: Vector2 = next.a if joint == next.b else next.b
-	var best := -INF
+	var branches := 0
+	var total_weight := 0.0
+	var walking: bool = t.kind == "person"
 	for r in _roads.nearby(joint, 0.1):
 		if r.id == t.road.id or (r.a != joint and r.b != joint):
 			continue
-		if t.kind == "bus" and r.rank < 2:
+		branches += 1
+		if (walking and r.bridge) or (t.kind == "bus" and r.rank < 2):
 			continue
 		var dest: Vector2 = r.b if joint == r.a else r.a
-		var score := incoming.dot(joint.direction_to(dest)) + _rng.randf() * 0.72
+		var straight := maxf(0.0, incoming.dot(joint.direction_to(dest)))
+		var weight := 0.75 + 2.8 * straight * straight
+		if not walking:
+			weight *= 1.0 + 0.18 * r.rank
 		if r.name != "" and r.name == t.road.name:
-			score += 0.32
-		if score > best:
-			best = score
+			weight *= 1.55
+		total_weight += weight
+		if _rng.randf() * total_weight < weight:
 			next = r
 			target = dest
 	var outgoing := joint.direction_to(target)
 	var uturn := incoming.dot(outgoing) < -0.9
-	var off: float = (
-		t.offset if t.kind == "person" and t.road.width == next.width else _offset(t.kind, next, false)
-	)
+	var off: float
+	if walking:
+		var side := signf(t.offset) * (-1.0 if uturn else 1.0)
+		off = (next.width * 0.5 + t.sidewalk) * side
+	else:
+		off = _offset(t.kind, next, false)
 	var corner := (
 		0.0
 		if uturn
@@ -309,7 +336,17 @@ func _extend(t: Dictionary) -> void:
 	)
 	var p: Vector2 = joint + _left(incoming) * t.offset - incoming * corner
 	var q := joint + _left(outgoing) * off + outgoing * corner
-	var arm: float = t.offset * 1.28 if uturn else p.distance_to(q) * 0.38
+	var arm: float = absf(t.offset) * 1.28 if uturn else p.distance_to(q) * 0.38
+	if walking and uturn:
+		arm = 0.0
+	if not walking and branches >= 2:
+		var stop_line := maxf(corner, float(t.road.width) * 0.32) + float(t.length) + 0.35
+		var approach := maxf(0.0, (joint - t.pos).dot(incoming))
+		t.junction = joint
+		t.gate = joint + _left(incoming) * t.offset - incoming * minf(stop_line, approach)
+		t.incoming = incoming
+		t.exit = q
+		t.arrival = INF
 	t.path.append(p)
 	for i in range(1, 7):
 		t.path.append(p.bezier_interpolate(p + incoming * arm, q - outgoing * arm, q, float(i) / 6.0))
@@ -319,11 +356,75 @@ func _extend(t: Dictionary) -> void:
 	t.road = next
 
 
+func _gate_distance(t: Dictionary) -> float:
+	return (t.gate - t.pos).dot(t.incoming)
+
+
+func _exit_clear(t: Dictionary) -> bool:
+	# Leave the intersection open when the next lane is backed up.
+	var inside: float = maxf(0.0, (t.exit - t.junction).dot(t.dir))
+	var player_delta: Vector2 = _player - t.exit
+	var player_ahead: float = player_delta.dot(t.dir)
+	var player_width := 0.45 if _foot else 1.05
+	if player_ahead >= -inside and player_ahead < t.length + 3.8:
+		if absf(player_delta.cross(t.dir)) < t.width + player_width and _player_velocity.dot(t.dir) < 1.5:
+			return false
+	for other in cars:
+		if other.serial == t.serial:
+			continue
+		var delta: Vector2 = other.pos - t.exit
+		var ahead: float = delta.dot(t.dir)
+		if ahead < -inside or ahead > t.length + other.length + 3.0:
+			continue
+		if absf(delta.cross(t.dir)) < t.width + other.width and other.speed < 1.5:
+			return false
+	return true
+
+
+func _prepare_traffic() -> void:
+	# Pedestrians move only after all drivers have checked the same positions.
+	_people_positions.resize(people.size())
+	for i in people.size():
+		_people_positions[i] = people[i].pos
+	_junctions.clear()
+	for car in cars:
+		if car.parked:
+			continue
+		if car.path.is_empty():
+			_extend(car)
+		if car.crossing:
+			_junctions[car.junction] = car
+	for car in cars:
+		if car.parked or car.crossing or car.junction == Vector2.INF:
+			continue
+		if _gate_distance(car) > maxf(5.0, float(car.speed) * 0.9 + 1.5):
+			continue
+		if car.arrival == INF:
+			car.arrival = _time
+		var choice: Dictionary = _junctions.get(car.junction, {})
+		if not choice.is_empty() and (choice.crossing or choice.arrival <= car.arrival):
+			continue
+		if _exit_clear(car):
+			_junctions[car.junction] = car
+
+
+func _can_cross(t: Dictionary) -> bool:
+	return t.junction == Vector2.INF or int(_junctions.get(t.junction, {}).get("serial", -1)) == t.serial
+
+
 func _move(t: Dictionary, dt: float) -> void:
 	var remaining: float = t.speed * dt
+	if remaining <= 0.0:
+		return
+	if not _can_cross(t):
+		remaining = minf(remaining, maxf(0.0, _gate_distance(t)))
+	elif t.junction != Vector2.INF and _gate_distance(t) <= remaining:
+		t.crossing = true
 	for i in 16:
 		if t.path.is_empty():
-			_extend(t)
+			t.junction = Vector2.INF
+			t.crossing = false
+			break
 		var target: Vector2 = t.path[0]
 		var dist: float = t.pos.distance_to(target)
 		if dist > remaining:
@@ -335,32 +436,83 @@ func _move(t: Dictionary, dt: float) -> void:
 		t.path.pop_front()
 
 
+func _following_speed(gap: float, lead_speed: float, headway: float) -> float:
+	var reaction := COMFORT_DECEL * headway
+	var budget := reaction * reaction + lead_speed * lead_speed + 2.0 * COMFORT_DECEL * maxf(0.0, gap)
+	return maxf(0.0, sqrt(budget) - reaction)
+
+
 func _desired(t: Dictionary) -> float:
 	var cap: float = minf(t.cruise, 5.5 + float(t.road.rank) * 2.9)
-	if t.path.size() > 1 and t.pos.distance_to(t.path[0]) < 8.0 and t.dir.dot(_forward(t.angle)) < 0.8:
-		cap = minf(cap, 4.3)
 	var dir := _forward(t.angle)
+	var origin: Vector2 = t.pos
+	var width: float = t.width
+	if dir.dot(t.dir) < 0.83:
+		var bend: float = origin.distance_to(t.path[0]) if t.path.size() == 7 else 0.0
+		cap = minf(cap, sqrt(4.1 * 4.1 + 2.0 * COMFORT_DECEL * bend))
+	if not _can_cross(t):
+		cap = minf(cap, sqrt(2.0 * COMFORT_DECEL * maxf(0.0, _gate_distance(t))))
 	for other in cars:
-		var delta: Vector2 = other.pos - t.pos
-		if delta.length_squared() > 361.0:
+		var delta: Vector2 = other.pos - origin
+		if delta.length_squared() > TRAFFIC_LOOKAHEAD * TRAFFIC_LOOKAHEAD:
 			continue
 		var ahead := delta.dot(dir)
 		if ahead <= 0.0:
 			continue
 		var cross_dist := absf(delta.cross(dir))
-		if cross_dist > t.width + other.width + 0.18:
+		if cross_dist > width + other.width + 0.18:
 			continue
-		var gap: float = ahead - t.length - other.length - 0.9
-		if dir.dot(_forward(other.angle)) < -0.85:
+		var gap: float = ahead - t.length - other.length - 0.85
+		var alignment := dir.dot(_forward(other.angle))
+		# An oncoming lane is briefly centered over our nose at sharp bends.
+		if alignment < -0.85 and cross_dist > 0.6:
 			cap = minf(cap, 4.7)
-			continue
-		cap = minf(cap, maxf(0.0, gap * 1.35))
-	var delta: Vector2 = _player - t.pos
+		else:
+			cap = minf(cap, _following_speed(gap, maxf(0.0, other.speed * alignment), 0.55))
+	var delta: Vector2 = _player - origin
 	var ahead := delta.dot(dir)
-	if ahead > 0.0 and ahead < 18 and absf(delta.cross(dir)) < t.width + (0.54 if _foot else 1.05):
-		var gap: float = ahead - t.length - (1.0 if _foot else 3.2)
-		cap = minf(cap, maxf(0.0, gap * 1.45))
+	var player_width := 0.54 if _foot else 1.05
+	if ahead > 0.0 and ahead < TRAFFIC_LOOKAHEAD and absf(delta.cross(dir)) < width + player_width:
+		var gap: float = ahead - t.length - (1.0 if _foot else 2.8)
+		cap = minf(cap, _following_speed(gap, maxf(0.0, _player_velocity.dot(dir)), 0.55))
+	var lane := width + 0.55
+	var reach := PEDESTRIAN_LOOKAHEAD + lane
+	var reach_squared := reach * reach
+	for point in _people_positions:
+		delta = point - origin
+		if delta.length_squared() > reach_squared:
+			continue
+		ahead = delta.dot(dir)
+		if ahead > 0.0 and ahead < PEDESTRIAN_LOOKAHEAD and absf(delta.cross(dir)) < lane:
+			cap = minf(cap, _following_speed(ahead - t.length - 0.95, 0.0, 0.45))
 	return cap
+
+
+func _walk_pace(person: Dictionary, dt: float, player_dist: float) -> float:
+	if player_dist < 1.55:
+		return 0.0
+	if person.pause_left > 0.0:
+		person.pause_left -= dt
+		return 0.0
+	var next: Vector2 = person.path[0]
+	if _time > person.pause_at and person.path.size() == 7 and person.pos.distance_to(next) > 4.0:
+		person.pause_at = _time + _rng.randf_range(9.0, 24.0)
+		person.pause_left = _rng.randf_range(0.75, 2.6)
+		return 0.0
+	var step: Vector2 = person.pos.move_toward(next, 0.85)
+	for car in _moving_cars:
+		var delta: Vector2 = step - car.pos
+		if delta.length_squared() > car.reach_squared:
+			continue
+		var facing: Vector2 = car.facing
+		var ahead := delta.dot(facing) - float(car.length)
+		# Wait at the kerb for a moving lane to clear. Once in the lane,
+		# finish crossing while drivers give way.
+		var lane: float = car.wait_width
+		if ahead > -0.8 and ahead < car.wait_distance and absf(delta.cross(facing)) < lane:
+			if absf((person.pos - car.pos).cross(facing)) >= lane:
+				return 0.0
+	return person.cruise
 
 
 func _patrols(dt: float, angle: float, speed: float, heat: int) -> float:
@@ -451,6 +603,7 @@ func step(dt: float, pos: Vector2, angle: float, speed: float, heat: int, foot: 
 	_wait -= dt
 	_refill -= dt
 	_player = pos
+	_player_velocity = _forward(angle) * speed
 	_foot = foot
 	var fresh := _first or _anchor.distance_to(pos) > 160
 	if fresh:
@@ -464,24 +617,41 @@ func step(dt: float, pos: Vector2, angle: float, speed: float, heat: int, foot: 
 	var impact := 0.0
 	for i in range(cars.size() - 1, -1, -1):
 		var car: Dictionary = cars[i]
-		var dist: float = pos.distance_to(car.pos)
+		var dist_sq: float = pos.distance_squared_to(car.pos)
 		if car.mine:
-			car.model.visible = dist <= 154.0
+			car.model.visible = dist_sq <= 154.0 * 154.0
 			if not car.model.visible:
 				continue
-		if dist > 154 or (car.jam > 23.0 and dist > 45.0):
+		if dist_sq > 154.0 * 154.0 or (car.jam > 23.0 and dist_sq > 45.0 * 45.0):
 			_discard(cars, i)
+	if sim > 0.0:
+		_prepare_traffic()
+	_moving_cars.clear()
+	for car in cars:
+		if not car.model.visible:
 			continue
 		if not car.parked and sim > 0.0:
 			var cap := _desired(car)
 			var brake: bool = cap < car.speed - 0.5
-			car.speed = move_toward(car.speed, cap, sim * (8.0 if brake else 2.6))
+			var acceleration := 1.6 if car.kind in ["bus", "rickshaw"] else 2.6
+			car.speed = move_toward(car.speed, cap, sim * (BRAKE_DECEL if brake else acceleration))
 			car.jam = car.jam + dt if car.speed < 0.2 else 0.0
+			var heading: float = car.angle
 			_move(car, sim)
 			_place(car)
-			if dist < 78.0:
-				_actors.update_car(car.model, car.speed, sim, 0.0, brake)
+			if pos.distance_squared_to(car.pos) < 78.0 * 78.0:
+				var turn := clampf(angle_difference(heading, car.angle) / sim, -1.0, 1.0)
+				_actors.update_car(car.model, car.speed, sim, turn, brake or cap < 0.3)
 		impact = maxf(impact, _collision(car, angle, speed))
+		# Every pedestrian sees the same post-collision traffic this tick. A
+		# conservative radius encloses each car's crossing test rectangle.
+		if sim > 0.0 and car.speed >= 0.9:
+			car.facing = _forward(car.angle)
+			car.wait_distance = 2.0 + car.speed * 1.15
+			car.wait_width = car.width + 0.52
+			var reach: float = car.length + car.wait_distance + car.wait_width
+			car.reach_squared = reach * reach
+			_moving_cars.append(car)
 	for i in range(people.size() - 1, -1, -1):
 		var person: Dictionary = people[i]
 		var dist: float = pos.distance_to(person.pos)
@@ -499,10 +669,13 @@ func step(dt: float, pos: Vector2, angle: float, speed: float, heat: int, foot: 
 			if dist < 57.0:
 				_actors.walk(person.model, adult.speed * 1.3, _time + person.serial * 0.45)
 			continue
-		person.speed = 0.0 if dist < 1.55 or not _started else person.cruise
-		if sim > 0.0 and person.speed > 0:
-			_move(person, sim)
-		elif dist < 2.8 and foot:
+		if sim > 0.0:
+			if person.path.is_empty():
+				_extend(person)
+			person.speed = move_toward(person.speed, _walk_pace(person, sim, dist), sim * 3.2)
+			if person.speed > 0.0:
+				_move(person, sim)
+		if person.speed <= 0.0 and dist < 2.8 and foot:
 			person.angle = rotate_toward(person.angle, _heading(pos - person.pos), dt * 4.0)
 		_place(person)
 		if dist < 57.0:

@@ -21,6 +21,8 @@ var _rows: int
 var _cell: float
 var _seen := PackedInt64Array()
 var _query_id := 0
+var _last_cells := Vector4i(-1, -1, -1, -1)
+var _last_candidates := PackedInt32Array()
 var _areas: Array = []
 var _bounds: Array[Rect2] = []
 
@@ -139,11 +141,16 @@ func _road(id: int, pos: Vector2) -> Dictionary:
 
 
 func _candidates(p: Vector2, radius: float) -> PackedInt32Array:
-	var found := PackedInt32Array()
 	var xmin := maxi(0, floori((p.x - radius) / _cell) - _x0)
 	var xmax := mini(_cols - 1, floori((p.x + radius) / _cell) - _x0)
 	var zmin := maxi(0, floori((p.y - radius) / _cell) - _z0)
 	var zmax := mini(_rows - 1, floori((p.y + radius) / _cell) - _z0)
+	# Successive camera probes usually touch the same grid cells. Only
+	# reuse the ordered segment IDs, never a previous point's distances.
+	var cells := Vector4i(xmin, xmax, zmin, zmax)
+	if cells == _last_cells:
+		return _last_candidates
+	var found := PackedInt32Array()
 	_query_id += 1
 	for x in range(xmin, xmax + 1):
 		for z in range(zmin, zmax + 1):
@@ -153,6 +160,8 @@ func _candidates(p: Vector2, radius: float) -> PackedInt32Array:
 				if _seen[id] != _query_id:
 					_seen[id] = _query_id
 					found.append(id)
+	_last_cells = cells
+	_last_candidates = found
 	return found
 
 

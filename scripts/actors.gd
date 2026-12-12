@@ -3,7 +3,16 @@ extends RefCounted
 
 const KINDS := ["coupe", "sedan", "bus", "cng", "bike", "rickshaw", "taxi", "police"]
 const OUTFITS := 11
+# Centre of each red rear lens in the imported vehicle, forward is -Z.
+const BRAKE_LENS := {
+	"sedan": [Vector3(0.62, 0.625, 2.081), Vector2(0.40, 0.105)],
+	"taxi": [Vector3(0.62, 0.625, 2.081), Vector2(0.40, 0.105)],
+	"bus": [Vector3(1.0, 1.145, 3.961), Vector2(0.165, 0.155)],
+	"cng": [Vector3(0.585, 0.891, 1.360), Vector2(0.105, 0.111)],
+	"bike": [Vector3(0.0, 0.741, 0.945), Vector2(0.175, 0.064)]
+}
 static var _assets: Dictionary = {}
+static var _brake_material: StandardMaterial3D
 
 
 static func _model(asset: String) -> Node3D:
@@ -74,7 +83,32 @@ static func vehicle(kind: String) -> Node3D:
 			bar.append(lens)
 		model.set_meta(&"bar", bar)
 		model.set_meta(&"blink", 0.0)
+	if BRAKE_LENS.has(kind):
+		_add_brake_lights(model, kind)
 	return model
+
+
+static func _add_brake_lights(model: Node3D, kind: String) -> void:
+	if _brake_material == null:
+		_brake_material = StandardMaterial3D.new()
+		_brake_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_brake_material.albedo_color = Color(2.8, 0.16, 0.07)
+	var lens: Array = BRAKE_LENS[kind]
+	var mesh := QuadMesh.new()
+	mesh.size = lens[1]
+	var housing := Node3D.new()
+	var mount: Node3D = model.get_meta(&"frame", model)
+	mount.add_child(housing)
+	for side in ([1.0] if kind == "bike" else [-1.0, 1.0]):
+		var light := MeshInstance3D.new()
+		light.mesh = mesh
+		light.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		light.material_override = _brake_material
+		light.position = lens[0]
+		light.position.x *= side
+		housing.add_child(light)
+	housing.hide()
+	model.set_meta(&"brake_lenses", housing)
 
 
 static func _set_brake(model: Node3D, braking: bool) -> void:
@@ -95,9 +129,15 @@ static func paint(model: Node3D, color: Color) -> void:
 
 static func update_car(model: Node3D, speed: float, dt: float, steer: float, braking: bool) -> void:
 	var kind: String = model.get_meta(&"kind", "")
+	if model.has_meta(&"brake_lenses"):
+		var housing: Node3D = model.get_meta(&"brake_lenses")
+		housing.visible = braking
 	if kind == "police":
-		var timer := fposmod(float(model.get_meta(&"blink")) + dt, 0.36)
+		var previous := float(model.get_meta(&"blink"))
+		var timer := fposmod(previous + dt, 0.36)
 		model.set_meta(&"blink", timer)
+		if previous != 0.0 and (previous < 0.18) == (timer < 0.18):
+			return
 		var lenses: Array = model.get_meta(&"bar")
 		lenses[0].emission_energy_multiplier = 5.0 if timer < 0.18 else 0.05
 		lenses[1].emission_energy_multiplier = 5.0 if timer >= 0.18 else 0.05
@@ -127,6 +167,17 @@ static func person(outfit: int = 0) -> Node3D:
 	var bones := {}
 	for i in rig.get_bone_count():
 		bones[rig.get_bone_name(i)] = i
+	# Resolve the two sets of joint names once, before the walk cycle runs.
+	bones.limbs = []
+	for side in ["left", "right"]:
+		bones.limbs.append({
+			"right": side == "right",
+			"thigh": bones[side + "Thigh"],
+			"shin": bones[side + "Shin"],
+			"foot": bones[side + "Foot"],
+			"arm": bones[side + "Arm"],
+			"forearm": bones[side + "Forearm"]
+		})
 	model.set_meta(&"rig", rig)
 	model.set_meta(&"joints", bones)
 	model.set_meta(&"height_scale", rig.get_parent().get_parent().scale.y)
@@ -160,24 +211,26 @@ static func walk(model: Node3D, speed: float, time: float) -> void:
 	var stride := minf(0.42, pace * stance / (2.0 * rate))
 	var bob := cos(2 * a - TAU * sprint * stance)
 	var hips_y := lerpf(0.94, lerpf(0.906 - 0.03 * bob, 0.85 - 0.07 * bob, sprint), weight)
+	var cosine := cos(a)
+	var sine := sin(a)
 	rig.set_bone_pose_position(bone.hips, Vector3(0, hips_y, 0))
-	_rotate(rig, bone.hips, 0, -0.066 * weight * cos(a))
+	_rotate(rig, bone.hips, 0, -0.066 * weight * cosine)
 	_rotate(
 		rig,
 		bone.chest,
 		-0.02 - 0.22 * sprint + 0.011 * breath,
-		0.224 * weight * cos(a),
-		0.043 * weight * sin(a)
+		0.224 * weight * cosine,
+		0.043 * weight * sine
 	)
 	_rotate(
 		rig,
 		bone.head,
 		0.05 + 0.15 * sprint,
-		-0.117 * weight * cos(a) + 0.13 * breath,
-		-0.034 * weight * sin(a)
+		-0.117 * weight * cosine + 0.13 * breath,
+		-0.034 * weight * sine
 	)
-	for side in ["left", "right"]:
-		var right: bool = side == "right"
+	for limb: Dictionary in bone.limbs:
+		var right: bool = limb.right
 		var step := fposmod(phase + (0.5 if right else 0.0), 1.0)
 		var swing := clampf((step - stance) / (1.0 - stance), 0.0, 1.0)
 		var arc := sin(PI * swing)
@@ -194,15 +247,15 @@ static func walk(model: Node3D, speed: float, time: float) -> void:
 			clampf((down * down + reach * reach - 0.425 ** 2 - 0.412 ** 2) / (2 * 0.425 * 0.412), -1, 1)
 		)
 		var thigh := atan2(reach, down) + atan2(0.412 * sin(knee), 0.425 + 0.412 * cos(knee))
-		_rotate(rig, bone[side + "Thigh"], thigh)
-		_rotate(rig, bone[side + "Shin"], -knee)
-		_rotate(rig, bone[side + "Foot"], pitch - thigh + knee)
+		_rotate(rig, limb.thigh, thigh)
+		_rotate(rig, limb.shin, -knee)
+		_rotate(rig, limb.foot, pitch - thigh + knee)
 		var arm := weight * cos(TAU * (step - 0.09 * sprint))
 		_rotate(
 			rig,
-			bone[side + "Arm"],
+			limb.arm,
 			-0.1 - 0.32 * sprint - (0.39 + 0.28 * sprint) * arm,
 			0,
 			(1 if right else -1) * (0.115 + 0.02 * breath + 0.025 * weight)
 		)
-		_rotate(rig, bone[side + "Forearm"], 0.156 + 0.116 * weight + sprint * 0.93 - 0.123 * arm)
+		_rotate(rig, limb.forearm, 0.156 + 0.116 * weight + sprint * 0.93 - 0.123 * arm)

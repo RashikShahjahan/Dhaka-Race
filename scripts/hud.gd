@@ -13,14 +13,26 @@ const GOLD = Color("#ffe451")
 const WHITE = Color.WHITE
 const BODY = preload("res://ui/barlow.ttf")
 const FACE = preload("res://ui/head.ttf")
-const BOLD = preload("res://ui/drive.ttf")
 const NUM = preload("res://ui/speed.ttf")
 const SCRIPT = preload("res://ui/brush.ttf")
 const BANGLA = preload("res://ui/bn.ttf")
 const COLORS = [Color("#ff2516"), Color("#03dbcd"), Color("#ffb21a"), Color("#cc47ff"), Color("#f3e8fa")]
+const HUD_DARK = Color("#0c1921")
+const HUD_TEXT = Color("#f6f4ea")
+const HUD_MUTED = Color("#a9c1c8")
+const HUD_LINE = Color("#54717c92")
+const ROUTE = Color("#ffba6b")
+const WARNING = Color("#ff8e83")
+const RADAR_RADIUS = 67.0
+const RADAR_CACHE_STEP = 40.0
+const LOCATION_SIZE = Vector2(190, 199)
+const DASH_SIZE = Vector2(198, 118)
+const STATUS_SIZE = Vector2(238, 74)
 var roads
 var d: Dictionary = {}
-var canvas: Control
+var canvas: HudSection
+var navigation: HudSection
+var gauges: HudSection
 var overlay: Control
 var map_view: Control
 var result_list: VBoxContainer
@@ -40,10 +52,32 @@ var radar_areas: Array = []
 var radar_ring: PackedVector2Array = []
 var map_cache: Array = []
 var user_font: FontVariation
+var hud_glass: StyleBoxFlat
+var hud_key: StyleBoxFlat
 var paint_buttons: Array[Button] = []
 var selected_row: Button
 var paint_info: Label
 const FINISHES = ["Chilli red", "Lagoon", "Mango", "Orchid", "Pearl"]
+
+
+# CanvasItem keeps its drawing commands until queued again. Keep the three
+# sections in paint order so moving the map doesn't rebuild all the text.
+class HudSection extends Control:
+	var last_values: Array = []
+
+	func refresh(values: Array) -> void:
+		if values != last_values:
+			last_values = values
+			queue_redraw()
+
+
+func _section(parent: Node, render: Callable) -> HudSection:
+	var section := HudSection.new()
+	parent.add_child(section)
+	section.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	section.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	section.draw.connect(render)
+	return section
 
 
 func setup(network) -> void:
@@ -53,18 +87,22 @@ func setup(network) -> void:
 	last_cache = Vector2.INF
 	last_map = Vector2.INF
 	if is_instance_valid(canvas):
+		navigation.queue_redraw()
 		toggle("")
 		return
 	for k in 64:
-		radar_ring.append(Vector2.RIGHT.rotated(k * TAU / 64.0) * 87)
+		radar_ring.append(Vector2.RIGHT.rotated(k * TAU / 64.0) * RADAR_RADIUS)
+	hud_glass = _box(Color(HUD_DARK, 0.92), 12, HUD_LINE)
+	hud_glass.shadow_color = Color(0.01, 0.03, 0.04, 0.35)
+	hud_glass.shadow_size = 8
+	hud_glass.shadow_offset = Vector2(0, 3)
+	hud_key = _box(Color("#223641"), 6, HUD_LINE)
 	user_font = FontVariation.new()
 	user_font.base_font = BODY
 	user_font.fallbacks = [BANGLA]
-	canvas = Control.new()
-	add_child(canvas)
-	canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	canvas.draw.connect(_draw_hud)
+	canvas = _section(self, _draw_hud)
+	navigation = _section(canvas, _draw_navigation)
+	gauges = _section(canvas, _draw_gauges)
 	overlay = Control.new()
 	add_child(overlay)
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -78,10 +116,23 @@ func remember(dialogue) -> void:
 func refresh(data: Dictionary) -> void:
 	d = data
 	handset.update(d)
-	if mode.is_empty():
-		canvas.queue_redraw()
-	else:
+	if not mode.is_empty():
 		_labels()
+		return
+	if not visible:
+		return
+	canvas.refresh([
+		d.mission, d.objective, ceili(d.time_left), d.money, floori(handset._hour() * 60.0),
+		d.health, d.heat, d.muted
+	])
+	navigation.refresh([
+		d.pos, d.angle, d.get("heading", d.angle), d.target, d.mission, d.get("turn"),
+		d.get("turn_direction"), d.route
+	])
+	gauges.refresh([
+		d.vehicle, roundi(d.speed * 3.6), absf(d.speed) < 0.5, d.get("speed_limit"),
+		d.district, d.street, d.prompt, d.toast, d.get("arcade", false)
+	])
 
 
 func toggle(next: String) -> void:
@@ -106,6 +157,7 @@ func _box(color: Color, curve: int = 7, edge := Color.TRANSPARENT) -> StyleBoxFl
 
 
 func _text(
+	surface: Control,
 	pos: Vector2,
 	s: String,
 	px: int,
@@ -119,11 +171,22 @@ func _text(
 		return
 	var w = font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	if max_w > 0 and w > max_w:
-		px = maxi(10, floori(px * max_w / w))
+		px = maxi(12, floori(px * max_w / w))
 		w = font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		if w > max_w:
+			var count = mini(s.length(), floori(s.length() * max_w / w))
+			var original = s
+			while count > 0:
+				s = original.left(count) + "…"
+				w = font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+				if w <= max_w:
+					break
+				count -= 1
+			if count == 0:
+				return
 	pos.x -= w * align
 	if border > 0:
-		canvas.draw_string_outline(
+		surface.draw_string_outline(
 			font,
 			pos + Vector2(0, 2),
 			s,
@@ -133,17 +196,18 @@ func _text(
 			border,
 			Color(0.055, 0.04, 0.12, 0.98)
 		)
-	canvas.draw_string(font, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, col)
+	surface.draw_string(font, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, col)
 
 
-func _shape(origin: Vector2, pts: Array, color: Color, line := 0.0, angle := 0.0) -> void:
+func _shape(surface: Control, origin: Vector2, pts: Array, color: Color, line := 0.0, angle := 0.0) -> void:
 	var arr = PackedVector2Array()
 	for i in range(0, pts.size(), 2):
 		arr.append(origin + Vector2(pts[i], pts[i + 1]).rotated(angle))
 	if line > 0:
-		arr.append(arr[0])
-		canvas.draw_polyline(arr, INK, line, true)
-	canvas.draw_colored_polygon(arr, color)
+		var edge = arr.duplicate()
+		edge.append(arr[0])
+		surface.draw_polyline(edge, HUD_DARK, line, true)
+	surface.draw_colored_polygon(arr, color)
 
 
 func _money(n: int) -> String:
@@ -153,249 +217,271 @@ func _money(n: int) -> String:
 	return s
 
 
-func _badge(center: Vector2, msg: String, font: Font, px: int, color: Color, width := 0.0) -> void:
-	var size = Vector2(
-		maxf(font.get_string_size(msg, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 22, width), px + 10
-	)
-	canvas.draw_style_box(_box(Color("#1c1731e6"), 5, Color("#ffffff4a")), Rect2(center - size * 0.5, size))
-	_text(center + Vector2(0, px * 0.34), msg, px, color, font, 0.5)
+func _margin() -> float:
+	return 24.0 if canvas.size.x >= 940.0 else 16.0
+
+
+func _mission_width(margin: float) -> float:
+	var width := minf(352.0, canvas.size.x - STATUS_SIZE.x - margin * 3.0)
+	return 0.0 if d.mission.is_empty() or width < 115.0 else width
+
+
+func _location_origin(margin: float) -> Vector2:
+	return Vector2(margin, canvas.size.y - margin - LOCATION_SIZE.y)
 
 
 func _draw_hud() -> void:
 	if d.is_empty() or mode != "":
 		return
-	var w = canvas.size.x
-	var h = canvas.size.y
-	var p: Vector2 = d.pos
+	var margin := _margin()
 	clip_buttons.clear()
-	# Soft borders keep the readouts legible over both asphalt and sky.
-	for bottom in [false, true]:
-		var ht = 142 if bottom else 105
-		var y = h if bottom else 0.0
-		var fade = Color(0.04, 0.01, 0.11, 0.54 if bottom else 0.25)
-		var end = Color(fade, 0)
-		var y2 = y - ht if bottom else ht
-		canvas.draw_polygon(
-			PackedVector2Array([Vector2(0, y), Vector2(w, y), Vector2(w, y2), Vector2(0, y2)]),
-			PackedColorArray([fade, fade, end, end])
-		)
-	canvas.draw_set_transform(Vector2(34, 77), -0.095)
-	_shape(Vector2.ZERO, [97, 8, 232, 3, 236, 10, 126, 11], MINT, 3)
-	_text(Vector2(0, 0), "Dhaka", 58, ROSE, SCRIPT, 0, 5)
-	_text(Vector2(138, 0), "DRIVE", 41, WHITE, BOLD, 0, 5)
-	canvas.draw_set_transform(Vector2.ZERO)
-	var card = clampf(
-		(
-			maxf(
-				FACE.get_string_size(d.mission.to_upper(), 0, -1, 22).x,
-				user_font.get_string_size(d.objective, 0, -1, 14).x
-			)
-			+ 84
-		),
-		218,
-		350
-	)
-	var base = Vector2(32, 101)
-	_shape(base, [0, 0, card, 0, card - 11, 62, 0, 62], Color("#1c1530cc"))
-	canvas.draw_rect(Rect2(base, Vector2(3.5, 62)), GOLD)
-	var pin = base + Vector2(26, 29)
-	canvas.draw_circle(pin, 10, GOLD, true, -1, true)
-	_shape(pin, [-8, 6, 0, 15, 8, 6], GOLD)
-	canvas.draw_circle(pin, 4, INK, true, -1, true)
-	_text(base + Vector2(49, 28), d.mission.to_upper(), 22, GOLD, FACE, 0, 0, card - 69)
-	_text(base + Vector2(49, 49), d.objective, 14, WHITE, user_font, 0, 0, card - 69)
-	clip_buttons.append([Rect2(base, Vector2(card, 62)), "map"])
-	if d.time_left > 0:
-		_badge(Vector2(65, 184), str(ceili(d.time_left)) + " s", FACE, 18, GOLD)
-	var right = w - 92
-	var amount = _money(d.money)
-	_text(Vector2(right, 57), amount, 38, MINT, BOLD, 1, 5)
-	_text(Vector2(right - BOLD.get_string_size(amount, 0, -1, 38).x - 6, 56), "৳", 25, MINT, BANGLA, 1, 4)
-	var origin = Vector2(right - 139, 87)
-	_shape(
-		origin, [-12, -5, -10, -10, -5, -11, 0, -8, 5, -11, 10, -10, 12, -5, 10, 1, 0, 11, -10, 1], ROSE, 4
-	)
-	_shape(origin, [20, -7, 145, -7, 142, 7, 17, 7], TILE, 4)
-	var x = clampf(d.health, 0, 100) * 1.21
-	if x > 0:
-		_shape(origin, [22, -5, 22 + x, -5, 19 + x, 5, 19, 5], ROSE)
-	for k in 5:
-		var pt = Vector2(right - 12 - 31 * k, 121)
-		var star = []
-		for j in 10:
-			var q = Vector2.UP.rotated(j * PI / 5.0) * (13.2 if j % 2 == 0 else 6.6)
-			star.append_array([q.x, q.y])
-		_shape(pt, star, GOLD if d.heat > k else Color("#cfc5dd"), 4)
-	for k in 3:
-		var center = Vector2(w - 53, 46 + 48 * k)
-		canvas.draw_circle(center, 20, Color("#19152ddb"), true, -1, true)
-		canvas.draw_arc(center, 20, 0, TAU, 42, MINT if k == 0 else Color("#ffffff7d"), 1, true)
-		clip_buttons.append([Rect2(center - Vector2(21, 21), Vector2(42, 42)), ["phone", "pause", "mute"][k]])
-		match k:
-			0:
-				canvas.draw_style_box(
-					_box(Color.TRANSPARENT, 3, MINT), Rect2(center - Vector2(6, 10), Vector2(12, 20))
-				)
-				canvas.draw_circle(center + Vector2(0, 6), 1.5, MINT)
-			1:
-				for offset in [-6, 2]:
-					canvas.draw_rect(Rect2(center + Vector2(offset, -7), Vector2(4, 14)), WHITE)
-			2:
-				_shape(center, [-10, -3, -6, -3, -1, -8, -1, 8, -6, 3, -10, 3], WHITE)
-				if d.muted:
-					for dir in [-1, 1]:
-						canvas.draw_line(
-							center + Vector2(3, dir * 4), center + Vector2(10, -dir * 4), ROSE, 2, true
-						)
-				else:
-					for r in [5, 9]:
-						canvas.draw_arc(center, r, -0.86, 0.86, 15, WHITE, 1.8, true)
-	var radar = Vector2(122, h - 156)
-	_minimap(radar, p)
-	clip_buttons.append([Rect2(radar - Vector2(96, 96), Vector2(192, 228)), "map"])
-	_text(Vector2(122, h - 41), d.district, 33, GOLD, SCRIPT, 0.5, 4, 205)
-	_text(Vector2(122, h - 22), d.street, 14, WHITE, user_font, 0.5, 2, 214)
-	_text(Vector2(w - 14, h - 7), "© OpenStreetMap contributors", 10, Color("#b4aebe"), BODY, 1, 1)
+	var width := _mission_width(margin)
+	if width > 0.0:
+		_mission_card(Vector2(margin, margin), width)
+	_status(Vector2(canvas.size.x - margin - STATUS_SIZE.x, margin))
+	clip_buttons.append([Rect2(_location_origin(margin), LOCATION_SIZE), "map"])
+
+
+func _draw_navigation() -> void:
+	if d.is_empty() or mode != "":
+		return
+	var w := canvas.size.x
+	var margin := _margin()
+	var mission_width := _mission_width(margin)
+	if mission_width > 0.0:
+		var left = margin + mission_width
+		var status_x := w - margin - STATUS_SIZE.x
+		var gap = status_x - left
+		var waypoint_pos = Vector2(w * 0.5, margin + 96.0)
+		if gap >= 190.0:
+			waypoint_pos = Vector2(clampf(w * 0.5, left + 95.0, status_x - 95.0), margin + 22.0)
+		_waypoint(waypoint_pos)
+	var location := _location_origin(margin)
+	navigation.draw_style_box(hud_glass, Rect2(location, LOCATION_SIZE))
+	_minimap(location + Vector2(95, 79), d.pos)
+
+
+func _draw_gauges() -> void:
+	if d.is_empty() or mode != "":
+		return
+	var w := canvas.size.x
+	var h := canvas.size.y
+	var margin := _margin()
 	var foot = d.vehicle == "foot"
+	var location := _location_origin(margin)
+	_location_labels(location)
 	if not foot:
-		_dash(Vector2(w - 41, h - 82))
-	if w >= 1030:
-		var items = [
-			["W A S D", "Walk" if foot else "Drive"],
-			["SHIFT", "Run"] if foot else ["SPACE", "Handbrake"],
-			["E", "Enter" if foot else "Exit & explore"],
-			["M", "Map"],
-			["T", "Phone"]
-		]
-		if d.mission == "Passenger ride":
-			items = [["SPACE", "Skip ride"], ["E", "Get out"], ["M", "Map"], ["T", "Phone"]]
-		elif foot:
-			items.insert(3, ["F", "Talk"])
-			items.insert(4, ["G", "Visit"])
-		var total = 0.0
-		for pair in items:
-			total += (
-				BODY.get_string_size(pair[0], 0, -1, 13).x + BODY.get_string_size(pair[1], 0, -1, 14).x + 50
-			)
-		var start = (w - total + 32) / 2.0
-		for pair in items:
-			var width = BODY.get_string_size(pair[0], 0, -1, 13).x + 12
-			_badge(Vector2(start + width / 2, h - 45), pair[0], BODY, 13, WHITE)
-			_text(Vector2(start + width + 12, h - 40), pair[1], 14, WHITE, BODY, 0, 2)
-			start += width + BODY.get_string_size(pair[1], 0, -1, 14).x + 38
-	_waypoint(p)
-	if d.prompt and d.mission != "Passenger ride":
-		_badge(Vector2(w / 2, h - 93), d.prompt, user_font, 16, MINT)
-	if d.toast:
-		_badge(Vector2(w / 2, h - 139), d.toast, user_font, 16, WHITE)
+		_dash(Vector2(w - margin - DASH_SIZE.x, h - margin - DASH_SIZE.y))
+	var gap_width = w - 2.0 * (margin + LOCATION_SIZE.x) - 26.0
+	if gap_width >= 130.0:
+		var prompt: String = d.prompt
+		if prompt.is_empty() and not foot and absf(d.speed) < 0.5:
+			prompt = "E   Explore on foot"
+		if not prompt.is_empty():
+			_notice_chip(Vector2(w * 0.5, h - margin - 15.0), prompt, HUD_MUTED, gap_width)
+		if d.toast:
+			_notice_chip(Vector2(w * 0.5, h - margin - 59.0), d.toast, HUD_TEXT, gap_width)
+	elif d.toast:
+		_notice_chip(Vector2(w * 0.5, location.y - 22.0), d.toast, HUD_TEXT, w - margin * 2.0)
+	if not d.get("arcade", false):
+		_text(gauges, Vector2(w - margin, h - 7), "© OpenStreetMap contributors", 11, HUD_TEXT, BODY, 1, 2)
+
+
+func _mission_card(o: Vector2, width: float) -> void:
+	var size = Vector2(width, 71.0)
+	canvas.draw_style_box(hud_glass, Rect2(o, size))
+	var diamond = o + Vector2(21, 24)
+	_shape(canvas, diamond, [0, -6, 6, 0, 0, 6, -6, 0], ROUTE)
+	var timer_width = 0.0
+	if d.time_left > 0.0:
+		var seconds = ceili(d.time_left)
+		var remaining = "%d:%02d" % [floori(seconds / 60.0), seconds % 60]
+		timer_width = 62.0
+		_text(canvas, o + Vector2(width - 13.0, 31), remaining, 20, WARNING if seconds <= 10 else ROUTE, BODY, 1)
+	_text(canvas, o + Vector2(36, 31), d.mission, 23, HUD_TEXT, user_font, 0, 0, width - 48.0 - timer_width)
+	_text(canvas, o + Vector2(16, 54), d.objective, 16, HUD_MUTED, user_font, 0, 0, width - 33.0)
+	clip_buttons.append([Rect2(o, size), "map"])
+
+
+func _status(o: Vector2) -> void:
+	canvas.draw_style_box(hud_glass, Rect2(o, STATUS_SIZE))
+	var amount = "৳ " + _money(d.money)
+	_text(canvas, o + Vector2(13, 27), amount, 19, HUD_TEXT, user_font, 0, 0, 145.0)
+	var hour: float = handset._hour()
+	_text(canvas, o + Vector2(225, 27), "%02d:%02d" % [floori(hour), floori(hour * 60.0) % 60], 17, HUD_MUTED, BODY, 1)
+	canvas.draw_line(o + Vector2(13, 37), o + Vector2(225, 37), HUD_LINE)
+	var car_color = WARNING if d.health < 30.0 else HUD_MUTED
+	_text(canvas, o + Vector2(13, 55), "CONDITION", 10, car_color)
+	canvas.draw_rect(Rect2(o + Vector2(13, 61), Vector2(86, 2)), HUD_LINE)
+	canvas.draw_rect(Rect2(o + Vector2(13, 61), Vector2(clampf(d.health, 0, 100) * 0.86, 2)), car_color)
+	var buttons = ["phone", "pause", "mute"]
+	for i in buttons.size():
+		var icon = o + Vector2(133 + i * 37, 55)
+		var rect = Rect2(icon - Vector2(15, 12), Vector2(30, 24))
+		canvas.draw_style_box(hud_key, rect)
+		clip_buttons.append([rect.grow(3.0), buttons[i]])
+		match buttons[i]:
+			"phone":
+				canvas.draw_rect(Rect2(icon - Vector2(4, 7), Vector2(8, 14)), HUD_TEXT, false)
+				canvas.draw_line(icon + Vector2(-2, 4), icon + Vector2(2, 4), HUD_TEXT)
+			"pause":
+				for offset in [-4, 2]:
+					canvas.draw_rect(Rect2(icon + Vector2(offset, -5), Vector2(2, 10)), HUD_TEXT)
+			"mute":
+				_shape(canvas, icon, [-8, -2, -5, -2, 0, -6, 0, 6, -5, 2, -8, 2], HUD_TEXT)
+				if d.muted:
+					canvas.draw_line(icon + Vector2(3, -3), icon + Vector2(8, 3), WARNING, 1.5, true)
+					canvas.draw_line(icon + Vector2(3, 3), icon + Vector2(8, -3), WARNING, 1.5, true)
+				else:
+					canvas.draw_arc(icon + Vector2(1, 0), 5, -0.85, 0.85, 12, HUD_TEXT, 1.5, true)
+	if d.heat > 0:
+		var alert = o + Vector2(96, 83)
+		canvas.draw_style_box(hud_glass, Rect2(alert, Vector2(142, 32)))
+		_text(canvas, alert + Vector2(11, 21), "PURSUIT", 12, WARNING)
+		for i in 5:
+			var mark = alert + Vector2(70 + i * 13, 16)
+			_shape(canvas, mark, [0, -4, 4, 0, 0, 4, -4, 0], WARNING if i < d.heat else HUD_LINE)
+
+
+func _notice_chip(center: Vector2, msg: String, color: Color, max_width: float) -> void:
+	var width = minf(max_width, user_font.get_string_size(msg, 0, -1, 16).x + 30.0)
+	var size = Vector2(width, 31)
+	gauges.draw_style_box(hud_glass, Rect2(center - size * 0.5, size))
+	_text(gauges, center + Vector2(0, 5), msg, 16, color, user_font, 0.5, 0, width - 24.0)
+
+
+func _location_labels(o: Vector2) -> void:
+	gauges.draw_line(o + Vector2(13, 151), o + Vector2(177, 151), HUD_LINE)
+	_text(gauges, o + Vector2(13, 172), d.district, 21, HUD_TEXT, user_font, 0, 0, 164.0)
+	_text(gauges, o + Vector2(13, 189), d.street, 14, HUD_MUTED, user_font, 0, 0, 164.0)
 
 
 func _dash(o: Vector2) -> void:
+	gauges.draw_style_box(hud_glass, Rect2(o, DASH_SIZE))
 	var speed = roundi(absf(d.speed) * 3.6)
-	var digits = "%03d" % speed
-	var base = o - Vector2(43, 0)
-	_text(base, digits, 72, Color("#ddd7ec62"), NUM, 1, 0)
-	_text(base, str(speed), 72, WHITE, NUM, 1, 3)
-	_text(o, "KM/H", 22, WHITE, FACE, 1, 2)
-	for i in 21:
-		var color = MINT if i < mini(21, 2 + int(speed * 0.13)) else Color("#ddd5ec72")
-		if i >= 16:
-			color = ROSE if i < 2 + int(speed * 0.13) else Color("#c82a6192")
-		_shape(o + Vector2(-202 + 9.6 * i, 13), [2, 0, 10, 0, 8, 10, 0, 10], color, 1.2)
-	var tag = str(d.vehicle).to_upper()
-	var width = FACE.get_string_size(tag, 0, -1, 16).x
-	_text(o + Vector2(-5, 45), tag, 16, WHITE, FACE, 1, 2)
-	var gear = "N" if speed == 0 else "R" if d.speed < 0 else str(mini(5, 1 + int(speed / 32.0)))
-	var left = o + Vector2(-width - 26, 39)
-	_shape(left, [-7, -9, 10, -9, 7, 9, -10, 9], ROSE, 2)
-	_text(left + Vector2(0, 6), gear, 16, WHITE, BOLD, 0.5)
+	var gear = "N" if speed == 0 else "R" if d.speed < 0 else "D"
+	gauges.draw_style_box(hud_key, Rect2(o + Vector2(151, 12), Vector2(33, 25)))
+	_text(gauges, o + Vector2(168, 30), gear, 17, ROUTE if gear == "R" else HUD_TEXT, BODY, 0.5)
+	_text(gauges, o + Vector2(14, 30), str(d.vehicle).to_upper(), 14, HUD_MUTED, BODY, 0, 0, 126)
+	_text(gauges, o + Vector2(131, 81), "%03d" % speed, 59, HUD_TEXT, NUM, 1)
+	_text(gauges, o + Vector2(182, 79), "KM/H", 15, HUD_MUTED, BODY, 1)
+	var limit = maxf(3.6, float(d.get("speed_limit", 39.0)) * 3.6)
+	var filled = clampf(speed / limit, 0.0, 1.0) * 15.0
+	for i in 15:
+		var tick = o + Vector2(14 + 11.55 * i, 99)
+		gauges.draw_rect(Rect2(tick, Vector2(9, 4)), HUD_LINE)
+		var fraction = clampf(filled - i, 0.0, 1.0)
+		if fraction > 0.0:
+			gauges.draw_rect(Rect2(tick, Vector2(9 * fraction, 4)), WARNING if i >= 12 else ROUTE)
 
 
-func _waypoint(p: Vector2) -> void:
-	if d.mission.is_empty():
-		return
+func _waypoint(center: Vector2) -> void:
+	var p: Vector2 = d.pos
 	var target: Vector2 = d.target
 	var route: PackedVector2Array = d.route
-	var turning = false
-	var direction = (target - p).angle() + PI / 2 - d.angle
-	for i in range(1, route.size() - 1):
-		if p.distance_to(route[i]) < 9 or route[i].distance_to(target) < 9:
-			continue
-		var a = route[i] - p
-		var b = route[i + 1] - route[i]
-		if b.length_squared() >= 4 and absf(a.normalized().cross(b.normalized())) > 0.55:
-			target = route[i]
-			turning = true
-			direction = signf(a.cross(b)) * PI / 2
-			break
-	var m = p.distance_to(target)
-	var dest = ("Turn in " if turning else "") + ("%.1f km" % (m / 1000) if m >= 1000 else "%d m" % roundi(m))
-	var center = Vector2(canvas.size.x * 0.5, canvas.size.y * 0.30)
-	_badge(
-		center,
-		d.get("turn", dest) if d.get("turn", "") and d.mission != "Passenger ride" else dest,
-		FACE,
-		17,
-		GOLD
-	)
-	_shape(center + Vector2(0, 26), [-14, 6, 0, -4, 14, 6, 14, -1, 0, -12, -14, -1], GOLD, 3, direction)
+	var direction = (target - p).angle() + PI / 2.0 - d.angle
+	var turn = 0
+	var message = ""
+	if d.mission not in ["Passenger ride", "Parcel delivery"] and d.has("turn_direction"):
+		turn = d.turn_direction
+		message = d.turn
+	else:
+		for i in range(1, route.size() - 1):
+			var incoming = route[i] - p
+			var outgoing = route[i + 1] - route[i]
+			if incoming.length_squared() < 81 or route[i].distance_squared_to(target) < 81:
+				continue
+			var bend = incoming.normalized().cross(outgoing.normalized())
+			if outgoing.length_squared() >= 4.0 and absf(bend) > 0.55:
+				target = route[i]
+				turn = signi(roundi(bend))
+				break
+	if turn != 0:
+		direction = turn * PI / 2.0
+	if message.is_empty():
+		var distance = p.distance_to(target)
+		var meters = "%.1f km" % (distance / 1000.0) if distance >= 1000.0 else "%d m" % roundi(distance)
+		message = ("Turn in " if turn != 0 else "") + meters
+	var size = Vector2(166, 42)
+	var o = center - size * 0.5
+	navigation.draw_style_box(hud_glass, Rect2(o, size))
+	_shape(navigation, o + Vector2(22, 21), [0, -9, 8, 2, 3, 1, 3, 8, -3, 8, -3, 1, -8, 2], ROUTE, 0, direction)
+	navigation.draw_line(o + Vector2(40, 9), o + Vector2(40, 33), HUD_LINE)
+	_text(navigation, o + Vector2(51, 27), message, 17, HUD_TEXT, user_font, 0, 0, 105)
 
 
 func _minimap(o: Vector2, p: Vector2) -> void:
-	if last_cache.distance_to(p) > 40:
-		street_cache = roads.nearby(p, 220.0)
+	var zoom_factor := 0.57
+	if last_cache.distance_to(p) > RADAR_CACHE_STEP:
+		# Preserve junction draw order but drop roads that cannot come into
+		# view before the next refresh. road.pos is the closest point to p.
+		var reach := RADAR_RADIUS / zoom_factor + RADAR_CACHE_STEP
+		street_cache.clear()
+		for road in roads.nearby(p, 220.0):
+			if p.distance_to(road.pos) <= reach:
+				street_cache.append(road)
 		radar_areas = _areas(p, 220.0)
 		last_cache = p
-	canvas.draw_circle(o, 92, INK, true, -1, true)
-	canvas.draw_circle(o, 87, Color("#524464"), true, -1, true)
-	var zoom_factor = 0.62
-	var spin = -d.angle
+	navigation.draw_circle(o, RADAR_RADIUS, Color("#20353a"), true, -1, true)
+	var spin: float = -d.angle
 	var xf = Transform2D(spin, Vector2.ONE * zoom_factor, 0, -p.rotated(spin) * zoom_factor)
 	for area in radar_areas:
 		for ring in Geometry2D.intersect_polygons(xf * area[0], radar_ring):
 			if ring.size() >= 3 and not Geometry2D.triangulate_polygon(ring).is_empty():
-				canvas.draw_colored_polygon(Transform2D(0, o) * ring, area[1])
-	for road in street_cache:
-		var a: Vector2 = (road.a - p).rotated(spin) * zoom_factor
-		var b: Vector2 = (road.b - p).rotated(spin) * zoom_factor
-		var radius = 84
+				navigation.draw_colored_polygon(Transform2D(0, o) * ring, area[1])
+	var radius = RADAR_RADIUS - 4.0
+	for road: Dictionary in street_cache:
+		var a: Vector2 = road.a
+		var b: Vector2 = road.b
+		a = (a - p).rotated(spin) * zoom_factor
+		b = (b - p).rotated(spin) * zoom_factor
 		if Geometry2D.get_closest_point_to_segment(Vector2.ZERO, a, b).length_squared() > radius * radius:
 			continue
 		var u = (b - a).normalized()
 		var mid = a - u * a.dot(u)
 		var limit = sqrt(maxf(0.0, radius * radius - mid.length_squared()))
-		var thick = clampf(road.width * zoom_factor, 2, 10)
+		var thick = clampf(road.width * zoom_factor * 0.74, 1.4, 7.0)
 		var left = o + mid + u * maxf(-limit, a.dot(u))
 		var right = o + mid + u * minf(limit, b.dot(u))
-		canvas.draw_line(left, right, INK, thick + 1.1, true)
-		var paving = Color("#f2e7cf") if road.rank >= 2 else Color("#b9afc7")
-		canvas.draw_line(left, right, paving, thick, true)
-		canvas.draw_circle(right, thick / 2, paving, true, -1, true)
-		canvas.draw_circle(left, thick / 2, paving, true, -1, true)
+		var paving = Color("#bfc5ba") if road.rank >= 2 else Color("#6f8a8b")
+		navigation.draw_line(left, right, HUD_DARK, thick + 1.2, true)
+		navigation.draw_line(left, right, paving, thick, true)
 	var prev = o
-	for point in d.route:
-		if (point - p).length() < 5:
+	for i in range(1, d.route.size()):
+		var point: Vector2 = d.route[i]
+		if p.distance_squared_to(point) < 12.25:
 			continue
 		var v: Vector2 = (point - p).rotated(spin) * zoom_factor
-		var dot = o + v.limit_length(84)
-		canvas.draw_line(prev, dot, ROSE, 4, true)
+		var a = prev - o
+		var dot = o + v
+		var clipped = v.length_squared() > radius * radius
+		if clipped:
+			var edge = Geometry2D.segment_intersects_circle(a, v, Vector2.ZERO, radius)
+			if edge >= 0.0:
+				dot = o + a.lerp(v, edge)
+			else:
+				dot = o + v.limit_length(radius)
+		navigation.draw_line(prev, dot, HUD_DARK, 6, true)
+		navigation.draw_line(prev, dot, ROUTE, 3.0, true)
 		prev = dot
-		if v.length() > 85:
+		if clipped:
 			break
-	canvas.draw_arc(o, 87, 0, TAU, 120, WHITE, 3.4, true)
-	var objective: Vector2 = o + ((d.target - p).rotated(spin) * zoom_factor).limit_length(80)
-	canvas.draw_circle(objective, 6, INK, true, -1, true)
-	canvas.draw_circle(objective, 4.3, GOLD, true, -1, true)
-	canvas.draw_circle(objective, 1.4, INK)
-	var north = o + Vector2.UP.rotated(spin) * 87
-	canvas.draw_circle(north, 11, INK, true, -1, true)
-	_text(north + Vector2(0, 5), "N", 14, WHITE, BODY, 0.5)
-	_shape(o, [0, -10, 7, 8, 0, 4, -7, 8], WHITE, 2.8)
+	navigation.draw_arc(o, RADAR_RADIUS, 0, TAU, 84, HUD_LINE, 1.5, true)
+	if not d.mission.is_empty():
+		var objective: Vector2 = o + ((d.target - p).rotated(spin) * zoom_factor).limit_length(radius - 3.0)
+		_shape(navigation, objective, [0, -5, 5, 0, 0, 5, -5, 0], ROUTE, 3)
+	var north = o + Vector2.UP.rotated(spin) * RADAR_RADIUS
+	navigation.draw_circle(north, 9, HUD_DARK, true, -1, true)
+	_text(navigation, north + Vector2(0, 4), "N", 11, HUD_TEXT, BODY, 0.5)
+	var heading: float = d.get("heading", d.angle)
+	_shape(navigation, o, [0, -9, 6, 7, 0, 3, -6, 7], HUD_TEXT, 3, heading + spin)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if (
 		visible
+		and is_instance_valid(canvas)
+		and canvas.visible
 		and mode == ""
 		and event is InputEventMouseButton
 		and event.pressed
@@ -671,6 +757,7 @@ func _pause(stack: VBoxContainer) -> void:
 				["C   /   H", "Change camera or sound horn"],
 				["M   /   T", "Open map or phone"],
 				["Q   /   R", "Mute sound or toggle radio"],
+				["V   /   F12", "Photo mode or capture a photo"],
 				["Backspace   /   F5", "Recover vehicle or save game"],
 				["Esc   /   P", "Pause or resume"]
 			]:
@@ -897,14 +984,14 @@ func _draw_map() -> void:
 	var view = Rect2(Vector2.ZERO, map_view.size)
 	var screen = view.size / 2.0
 	var xf = Transform2D(0, Vector2.ONE * zoom, 0, screen - map_center * zoom)
-	map_view.draw_rect(view, Color("#48395e"))
+	map_view.draw_rect(view, Color("#20353a"))
 	if zoom < 0.24 and not major.is_empty():
-		map_view.draw_multiline(xf * major, Color("#9287ad"), 1.2, true)
+		map_view.draw_multiline(xf * major, Color("#759196"), 1.2, true)
 	else:
 		_draw_streets(xf, screen)
 	if d.route.size() >= 2:
-		map_view.draw_polyline(xf * d.route, INK, 9, true)
-		map_view.draw_polyline(xf * d.route, ROSE, 5, true)
+		map_view.draw_polyline(xf * d.route, HUD_DARK, 9, true)
+		map_view.draw_polyline(xf * d.route, ROUTE, 5, true)
 	var used = []
 	if zoom < 0.24:
 		for position in [d.pos, chosen.pos, d.target]:
@@ -940,7 +1027,7 @@ func _draw_map() -> void:
 			map_view.draw_string(user_font, loc, place.name, 0, -1, size, MINT if district else WHITE)
 	var goal = xf * d.target
 	map_view.draw_circle(goal, 10, INK, true, -1, true)
-	map_view.draw_circle(goal, 7, GOLD, true, -1, true)
+	map_view.draw_circle(goal, 7, ROUTE, true, -1, true)
 	if chosen:
 		var dest = xf * chosen.pos
 		map_view.draw_circle(dest, 18, Color(MINT, 0.3), true, -1, true)
@@ -991,7 +1078,7 @@ func _draw_streets(xf: Transform2D, screen: Vector2) -> void:
 			if points.is_empty():
 				continue
 			var width = maxf(1.5, (7 + rank * 2) * zoom)
-			var color = Color("#b19ec7") if rank < 2 else Color("#f6eaca")
+			var color = Color("#819d9e") if rank < 2 else Color("#d0d0c1")
 			map_view.draw_multiline(
 				points, INK if pass_id == 0 else color, width + (1.5 if pass_id == 0 else 0.0), true
 			)
@@ -1004,7 +1091,7 @@ func _areas(center: Vector2, radius: float) -> Array:
 		bounds.append(center + sign_pair * radius)
 	var pieces = []
 	for area in roads.polygons(center, radius):
-		var color = Color("#277b93") if area.water else Color("#3c685f")
+		var color = Color("#205164") if area.water else Color("#315751")
 		for piece in Geometry2D.intersect_polygons(area.points, bounds):
 			if piece.size() >= 3 and not Geometry2D.triangulate_polygon(piece).is_empty():
 				pieces.append([piece, color])

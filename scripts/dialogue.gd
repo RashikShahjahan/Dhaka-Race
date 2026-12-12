@@ -44,6 +44,7 @@ var _words: Label
 var _replies: Array[Label] = []
 var _panel: PanelContainer
 var _meter: Control
+var _meter_moving := false
 var _clock := 0.0
 
 
@@ -295,8 +296,10 @@ func _layout() -> void:
 
 func _process(dt: float) -> void:
 	_clock += dt
-	if _meter:
+	var speaking: bool = _audio.speaking()
+	if _meter and (speaking or _meter_moving):
 		_meter.queue_redraw()
+	_meter_moving = speaking
 
 
 func _draw_meter() -> void:

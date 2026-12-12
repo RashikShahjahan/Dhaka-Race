@@ -44,10 +44,61 @@ func unload():
 func run():
 	load_game()
 	var start = game.pos
+	var original_mode := OS.low_processor_usage_mode
+	var original_sleep := OS.low_processor_usage_mode_sleep_usec
+	var original_fps := Engine.max_fps
 	check(
 		game.jobs.mission == "Riverfront Run" and game.city.props.size() > 100,
 		"Riverfront, street population and mission loaded"
 	)
+	key(KEY_V)
+	var photo_time = game.elapsed
+	var photo_angle = game.cam.rotation
+	if DisplayServer.get_name() != "headless":
+		for i in 16:
+			await process_frame
+	game._process(.016)
+	check(
+		OS.low_processor_usage_mode and game.city.view.render_target_update_mode != SubViewport.UPDATE_ALWAYS,
+		"Idle photo waits for changes without continuous reflections"
+	)
+	game.cam.drag(Vector2(56.0, 35.0))
+	game.cam.zoom(1.0)
+	game._process(.2)
+	check(
+		game.cam.photo and not game.hud.visible and game.elapsed == photo_time and game.cam.rotation != photo_angle,
+		"Photo mode freezes the scene, hides the HUD and supports orbit"
+	)
+	for i in 90:
+		game._process(1.0 / 60.0)
+	check(OS.low_processor_usage_mode and not game.cam.photo_moving, "Camera settles after orbit")
+	var before_zoom = game.cam.position
+	game.cam.zoom(-1.0)
+	game._process(.016)
+	check(game.cam.position != before_zoom, "Zoom wakes a stationary camera")
+	key(KEY_ESCAPE)
+	game._process(.016)
+	check(not game.cam.photo and game.hud.visible, "Exit photo mode with Escape")
+	check(
+		OS.low_processor_usage_mode == original_mode and OS.low_processor_usage_mode_sleep_usec == original_sleep
+		and Engine.max_fps == original_fps and game.city.view.render_target_update_mode == SubViewport.UPDATE_ALWAYS,
+		"Driving restores original frame pacing and live reflections"
+	)
+	game.audio.update(6.0, 0.0, 0.0, 0.0, 0, false, false)
+	check(
+		game.audio._road.stream_paused and game.audio._skid.stream_paused and game.audio._rain.stream_paused
+		and game.audio._siren.stream_paused and not game.audio._music.stream_paused,
+		"Silent effects stop mixing while the radio keeps playing"
+	)
+	game.audio.update(.016, 15.0, 1.0, 0.5, 1, false, false)
+	check(
+		not game.audio._road.stream_paused and not game.audio._skid.stream_paused and not game.audio._siren.stream_paused,
+		"Moving, drifting and pursuit wake their sound effects"
+	)
+	for i in 3:
+		key(KEY_C)
+	check(game.hud.d.camera == "Hood", "Hood camera available through the normal camera control")
+	key(KEY_C)
 	for step in 75:
 		game._step(1. / 60, 0., 1., false, false)
 	check(game.pos.distance_to(start) > 6. and game.speed > 7., "Accelerate on Ahsanullah Road")
@@ -84,7 +135,8 @@ func run():
 	var item_id = game.shop.item().id
 	var cost = game.shop.item().cost
 	key(KEY_B)
-	check(game.money == money - cost, "Buy an item at the listed price")
+	game._process(.016)
+	check(game.money == money - cost and game.shop._balance == game.money, "Shop reflects keyboard purchases")
 	key(KEY_F)
 	key(KEY_2)
 	key(KEY_3)
@@ -120,8 +172,25 @@ func run():
 	check(phone.chats.size() > 0 and phone.history.size() > 0, "Chats and wallet updated")
 	key(KEY_P)
 	check(game.hud.mode == "pause", "Pause hotkey")
+	var paused_time = game.elapsed
+	game._notice("Test notice")
+	game._process(.016)
+	check(OS.low_processor_usage_mode and game.hud.d.toast == "Test notice", "Pause refreshes notices on demand")
+	game._process(3.1)
+	check(game.hud.d.toast == "" and game.elapsed == paused_time, "Notices expire while gameplay stays frozen")
 	game._action("quality")
 	game._action("weather")
+	check(game.wetness == 1.0 and game.audio.raining, "Rain setting updates road and atmosphere")
+	game._action("recall")
+	game.speed = 23.0
+	game._render(0.0)
+	check(
+		game.vehicle_fx._trails[1].emitting and game.vehicle_fx._trails[1].initial_velocity_max > 4.0,
+		"Both rear wheels kick up spray at speed"
+	)
+	game.speed = 0.0
+	game._action("weather")
+	check(game.prefs.weather == "Auto" and game.wetness < 1.0, "Auto weather starts from the current time")
 	game._action("camera")
 	game.money = 16000
 	game._action("engine")
@@ -151,7 +220,12 @@ func run():
 	var settings = game.config
 	settings.set_value("settings", "arcade", true)
 	settings.save(test_path)
+	key(KEY_P)
 	await unload()
+	check(
+		OS.low_processor_usage_mode == original_mode and OS.low_processor_usage_mode_sleep_usec == original_sleep,
+		"Leaving a paused map restores the original process settings"
+	)
 	load_game()
 	check(
 		game.arcade and game.roads.missions.size() == 4 and game.city.props.size() > 20,

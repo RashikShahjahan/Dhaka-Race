@@ -8,6 +8,7 @@ var _voice_archive: FileAccess
 
 const MOTOR_SCALE := {"cng": 1.63, "bike": 2.1, "bus": 0.74}
 const HORN_SCALE := {"cng": 1.34, "bike": 1.53}
+const GAIN_FLOOR := 0.00001
 const EFFECTS := ["horn", "impact", "chime", "cycle", "step", "bus", "bird", "cup", "entry", "sip", "bite"]
 
 var vehicle := "car"
@@ -95,7 +96,16 @@ func set_radio(enabled: bool) -> void:
 
 
 func _mix(channel: AudioStreamPlayer, gain: float, dt: float, tau: float) -> void:
-	channel.volume_linear = maxf(0.00001, lerpf(channel.volume_linear, gain, 1.0 - exp(-dt / tau)))
+	# Let unused effects finish fading, then spare the mixer their looping
+	# samples. The radio keeps its place on the live timeline even when off.
+	if channel.stream_paused:
+		if gain == 0.0:
+			return
+		channel.stream_paused = false
+	var level := lerpf(channel.volume_linear, gain, 1.0 - exp(-dt / tau))
+	channel.volume_linear = maxf(GAIN_FLOOR, level)
+	if gain == 0.0 and level <= GAIN_FLOOR and channel != _music:
+		channel.stream_paused = true
 
 
 func _rate(channel: AudioStreamPlayer, scale: float, dt: float, tau: float) -> void:

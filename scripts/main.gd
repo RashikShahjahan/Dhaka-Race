@@ -14,12 +14,13 @@ const VEHICLES = {
 	"police": ["Patrol", 34.0, .98, 1.12],
 	"foot": ["foot", 6.0, .36, 0.0]
 }
-const CAMERAS := ["Chase", "High", "Close"]
+const CAMERAS := ["Chase", "High", "Close", "Hood"]
 const SETTINGS = {
 	"sky": ["Cycle", "Sunset", "Night", "Day"],
-	"weather": ["Clear", "Rain"],
+	"weather": ["Clear", "Rain", "Auto"],
 	"quality": ["High", "Ultra", "Performance"]
 }
+const PHOTO_CONTROLS := "DRAG  Orbit     ·     SCROLL  Zoom     ·     F12  Save photo     ·     V  Exit"
 const NUTRITION = {"drink": [5, 18], "snack": [26, 7], "meal": [60, 14], "food": [18, 6]}
 var bag: Dictionary = {}
 var food := 56.
@@ -33,10 +34,12 @@ var sky = preload("res://scripts/sky.gd").new()
 var traffic = preload("res://scripts/traffic.gd").new()
 var audio = preload("res://scripts/audio.gd").new()
 var hud = Screens.new()
-var cam = Camera3D.new()
-var headlights = SpotLight3D.new()
+var cam = preload("res://scripts/driving_camera.gd").new()
+var vehicle_fx = preload("res://scripts/vehicle_effects.gd").new()
 var driver: Node3D
 var ring = MeshInstance3D.new()
+var photo_hint := Label.new()
+var capturing := false
 var room
 var shop
 var dialogue
@@ -51,6 +54,13 @@ var steer := 0.0
 var throttle := 0.0
 var braking := false
 var drift := 0.0
+var travel_heading := 0.0
+var previous_pos := Vector2.ZERO
+var previous_angle := 0.0
+var shown_speed := 0.0
+var suspension_pitch := 0.0
+var suspension_roll := 0.0
+var wetness := 0.0
 var money := 2500
 var health := 100.0
 var heat := 0
@@ -70,8 +80,6 @@ var prefs := {
 	"assist": true
 }
 var elapsed := 0.0
-var yaw := 0.0
-var orbit := 0.0
 var silent_hud := false
 var ride := {}
 var waypoint := 0
@@ -82,14 +90,20 @@ var stopping := false
 var toast := ""
 var toast_time := 0.0
 var save_time := 0.0
+var _original_low_usage := false
+var _original_sleep_usec := 0
+var _idle := false
 
 
 func _ready():
+	_original_low_usage = OS.low_processor_usage_mode
+	_original_sleep_usec = OS.low_processor_usage_mode_sleep_usec
 	get_tree().auto_accept_quit = false
 	config.load(save_path)
 	arcade = config.get_value("settings", "arcade", false)
 	for option in prefs:
 		prefs[option] = config.get_value("settings", option, prefs[option])
+	prefs.camera = clampi(int(prefs.camera), 0, CAMERAS.size() - 1)
 	if arcade:
 		roads = preload("res://scripts/arcade.gd").new()
 		pos = Vector2(-2, 372)
@@ -102,7 +116,7 @@ func _ready():
 	jobs.notice.connect(_notice)
 	jobs.completed.connect(_win)
 	_restore()
-	yaw = angle
+	wetness = _weather_target()
 	add_child(cam)
 	cam.far = 375.
 	cam.near = .09
@@ -116,12 +130,7 @@ func _ready():
 	add_child(audio)
 	audio.set_muted(prefs.muted)
 	audio.set_radio(prefs.radio)
-	add_child(headlights)
-	headlights.light_color = Color("fff4da")
-	headlights.spot_range = 31
-	headlights.spot_angle = 31
-	headlights.spot_attenuation = 1.5
-	headlights.light_energy = 6.2
+	add_child(vehicle_fx)
 	add_child(ring)
 	var mesh = TorusMesh.new()
 	mesh.inner_radius = 3.45
@@ -135,12 +144,18 @@ func _ready():
 	add_child(hud)
 	hud.setup(roads)
 	hud.action.connect(_action)
+	_setup_photo()
 	_swap(kind)
 	if foot:
 		traffic.park("coupe", roads.nearest(pos).pos, angle)
 	traffic.step(0.0, pos, angle, speed, heat, foot)
 	_render(0.)
 	_ui()
+	get_viewport().size_changed.connect(_viewport_resized)
+
+
+func _exit_tree():
+	_set_idle(false)
 
 
 func _swap(next: String):
@@ -158,59 +173,113 @@ func _swap(next: String):
 	drift = 0.
 	throttle = 0.
 	braking = false
-	yaw = angle
-	orbit = 0.
+	travel_heading = angle
+	shown_speed = 0.0
+	suspension_pitch = 0.0
+	suspension_roll = 0.0
+	cam.reset(angle)
+	vehicle_fx.set_vehicle(kind, VEHICLES[kind][2], VEHICLES[kind][3])
 
 
 func _face(a: float) -> Vector2:
 	return Vector2(sin(a), -cos(a))
 
 
-func _camera(dt: float):
-	var turning = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	if not turning:
-		orbit *= exp(-dt * 4.)
-	yaw = lerp_angle(yaw, angle + orbit, 1. - exp(-(18. if turning else 9.) * dt))
-	var factor = 1.59 if kind == "bus" else 1.12 if kind == "rickshaw" else 1.
-	var n = prefs.camera
-	var distance = [4.45, 6.7, 3.1][n] if foot else [7.1, 9.7, 5.8][n] * factor
-	var height = [2.26, 4.0, 1.97][n] if foot else [2.65, 5.15, 2.04][n] * factor
-	var pitch = [.135, .3, .14][n] if foot else [.13, .311, .108][n]
-	var length = distance
-	var facing = _face(yaw)
-	var sample = 1.
-	while sample <= distance:
-		var behind = pos - facing * sample
-		var road = roads.nearest(behind)
-		if behind.distance_to(road.pos) > road.width * .5 + 2.45:
-			length = maxf(1.35, sample - .64)
-			break
-		sample += .62
-	var adjust = distance - length
-	var point = pos - facing * length
-	cam.position = Vector3(point.x, height + adjust * .3, point.y)
-	cam.rotation = Vector3(-pitch - adjust * .13, -yaw, -steer * absf(speed) * .00071)
-	cam.fov = 55. + minf(absf(speed) * .28, 10.)
+func _weather_target() -> float:
+	if prefs.weather == "Auto":
+		var clock := fposmod(elapsed, 720.0)
+		return smoothstep(110.0, 190.0, clock) - smoothstep(373.0, 485.0, clock)
+	return float(prefs.weather == "Rain")
 
 
 func _render(dt: float):
-	driver.position = Vector3(pos.x, 0, pos.y)
-	driver.rotation.y = -angle
+	if dt == 0.0:
+		previous_pos = pos
+		previous_angle = angle
+	var fraction := Engine.get_physics_interpolation_fraction()
+	var point := previous_pos.lerp(pos, fraction)
+	var heading := lerp_angle(previous_angle, angle, fraction)
+	driver.position = Vector3(point.x, 0.0, point.y)
 	if foot:
+		driver.rotation.y = -heading
 		Actors.walk(driver, speed, elapsed)
 	else:
+		var response := 1.0 - exp(-dt * 8.0)
+		var acceleration := clampf((speed - shown_speed) * 0.094, -1.0, 1.0)
+		shown_speed = lerpf(shown_speed, speed, response)
+		suspension_pitch = lerpf(suspension_pitch, acceleration * 0.053, response)
+		suspension_roll = lerpf(suspension_roll, -steer * smoothstep(1.0, 23.0, absf(speed)) * 0.041, response)
+		driver.rotation = Vector3(suspension_pitch, -heading, suspension_roll)
 		Actors.update_car(driver, speed, dt, steer, braking)
-	_camera(dt)
-	sky.apply(prefs.sky, prefs.weather, prefs.quality, elapsed)
-	audio.raining = prefs.weather == "Rain"
-	city.update(pos, cam, sky.night, float(audio.raining), prefs.quality)
-	headlights.visible = not foot and (sky.night > .2 or audio.raining)
-	if headlights.visible:
-		var p = pos + _face(angle) * (VEHICLES[kind][3] + 1.1)
-		headlights.position = Vector3(p.x, .72, p.y)
-		headlights.rotation = Vector3(-.13, -angle, 0)
+	cam.follow(point, heading, kind, VEHICLES[kind][3], speed, steer, prefs.camera, roads, dt)
+	if dt > 0.0:
+		wetness = lerpf(wetness, _weather_target(), 1.0 - exp(-dt * 0.45))
+	_update_world()
+	vehicle_fx.position = driver.position
+	vehicle_fx.rotation.y = -heading
+	vehicle_fx.show_drive(sky.night, wetness, absf(speed), drift, braking, prefs.quality)
 	ring.position = Vector3(jobs.target.x, .07, jobs.target.y)
-	ring.visible = not ride and pos.distance_to(jobs.target) < 150.
+	ring.visible = not cam.photo and not ride and pos.distance_to(jobs.target) < 150.0
+
+
+func _update_world():
+	RenderingServer.global_shader_parameter_set(&"city_time", elapsed)
+	sky.apply(prefs.sky, prefs.weather, prefs.quality, elapsed, wetness)
+	audio.raining = wetness > 0.2
+	city.update(pos, cam, sky.night, wetness, prefs.quality)
+
+
+func _viewport_resized():
+	if not room and (cam.photo or hud.mode or dialogue):
+		_update_world()
+
+
+func _setup_photo():
+	var layer := CanvasLayer.new()
+	layer.layer = 20
+	add_child(layer)
+	layer.add_child(photo_hint)
+	photo_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	photo_hint.offset_top = -58.0
+	photo_hint.offset_bottom = -21.0
+	photo_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	photo_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	photo_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	photo_hint.add_theme_font_size_override("font_size", 16)
+	photo_hint.add_theme_color_override("font_outline_color", Color(0.03, 0.055, 0.06, 0.92))
+	photo_hint.add_theme_constant_override("outline_size", 7)
+	photo_hint.hide()
+
+
+func _toggle_photo():
+	if capturing:
+		return
+	cam.set_photo(not cam.photo)
+	photo_hint.text = PHOTO_CONTROLS
+	photo_hint.visible = cam.photo
+	if cam.photo:
+		audio.update(0.0, speed, throttle, drift, heat, foot, true)
+	# Snap the frozen subject and its effects to the simulation pose before orbiting.
+	_render(0.0)
+	_ui()
+
+
+func _capture_photo():
+	if capturing or DisplayServer.get_name() == "headless":
+		return
+	capturing = true
+	photo_hint.hide()
+	await RenderingServer.frame_post_draw
+	var image := get_viewport().get_texture().get_image()
+	var folder := ProjectSettings.globalize_path("user://photos")
+	var result := DirAccess.make_dir_recursive_absolute(folder)
+	var stamp := Time.get_datetime_string_from_system().replace(":", "-")
+	var file := "Dhaka-%s-%03d.png" % [stamp, Time.get_ticks_msec() % 1000]
+	if result == OK and not image.is_empty():
+		result = image.save_png(folder.path_join(file))
+	photo_hint.text = ("Saved in photos/" + file if result == OK and not image.is_empty() else "Could not save photo") + "     ·     V  Exit"
+	photo_hint.show()
+	capturing = false
 
 
 func _ui():
@@ -231,20 +300,22 @@ func _ui():
 		if traffic.has_vehicle(pos):
 			choices.append("E   Get in")
 		prompt = "     ·     ".join(choices)
-	var here = roads.nearest(pos)
-	hud.visible = not room and not dialogue and (not silent_hud or hud.mode != "")
+	var same_location: bool = hud.d.get("pos") == pos
+	hud.visible = not cam.photo and not room and not dialogue and (not silent_hud or hud.mode != "")
 	var data = {
 		"bag": bag,
 		"food": food,
 		"energy": energy,
 		"pos": pos,
-		"angle": yaw,
+		"angle": cam.yaw,
+		"heading": angle,
 		"speed": speed,
+		"speed_limit": VEHICLES[kind][1] + (9.0 if engine and kind == "coupe" else 0.0),
 		"vehicle": VEHICLES[kind][0],
 		"elapsed": elapsed,
 		"gates": city.gates,
-		"district": roads.district(pos),
-		"street": here.name,
+		"district": hud.d.district if same_location else roads.district(pos),
+		"street": hud.d.street if same_location else roads.nearest(pos).name,
 		"money": money,
 		"health": health,
 		"heat": heat,
@@ -257,6 +328,7 @@ func _ui():
 		"finished": jobs.finished,
 		"visited": jobs.visited,
 		"turn": jobs.turn,
+		"turn_direction": jobs.turn_direction,
 		"prompt": prompt,
 		"toast": toast,
 		"paint": paint,
@@ -454,7 +526,8 @@ func _drive(dt: float, turn: float, gas: float, handbrake: bool, sprint: bool):
 				angle += err * minf(.15, dt * 4.6)
 		var top = VEHICLES[kind][1] + (9. if engine and kind == "coupe" else 0.)
 		var pace = absf(speed)
-		drift = float(handbrake and pace > 6.)
+		var sliding := handbrake and pace > 6.0
+		drift = move_toward(drift, smoothstep(5.0, 18.0, pace) if sliding else 0.0, dt * 5.0)
 		if handbrake:
 			speed = move_toward(speed, 0., dt * 14.)
 		elif is_zero_approx(gas):
@@ -462,9 +535,15 @@ func _drive(dt: float, turn: float, gas: float, handbrake: bool, sprint: bool):
 		else:
 			var rate = 20. if gas * speed < 0. else 4.15 + top * .184 - pace * .121
 			speed = move_toward(speed, gas * top * (1. if gas > 0 else .32), dt * rate)
-		angle += dt * steer * clampf(speed * .22, -1., 1.) * (2.48 if drift else 2.02 - pace * .021)
+		var agility := 0.73 if kind == "bus" else (1.17 if kind in ["bike", "cng"] else 1.0)
+		angle += dt * steer * clampf(speed * .22, -1., 1.) * (2.48 if sliding else 2.02 - pace * .021) * agility
 	angle = wrapf(angle, -PI, PI)
-	pos += _face(angle) * speed * dt
+	if foot or absf(speed) < 3.0:
+		travel_heading = angle
+	else:
+		var grip := lerpf(21.0 - wetness * 9.0, 3.8 - wetness * 1.4, drift)
+		travel_heading = lerp_angle(travel_heading, angle, 1.0 - exp(-grip * dt))
+	pos += _face(travel_heading) * speed * dt
 	var severity = _constrain()
 	if severity > .02:
 		var v = absf(speed)
@@ -477,6 +556,8 @@ func _drive(dt: float, turn: float, gas: float, handbrake: bool, sprint: bool):
 
 
 func _step(dt: float, turn: float, gas: float, handbrake: bool, sprint: bool):
+	previous_pos = pos
+	previous_angle = angle
 	hit_timer -= dt
 	if heat > 0:
 		cooldown -= dt
@@ -516,7 +597,7 @@ func _pressed(a: Key, b: Key) -> bool:
 
 
 func _physics_process(dt):
-	if stopping or hud.mode or room or dialogue:
+	if stopping or cam.photo or hud.mode or room or dialogue:
 		return
 	var turn = float(_pressed(KEY_D, KEY_RIGHT)) - float(_pressed(KEY_A, KEY_LEFT))
 	var gas = float(_pressed(KEY_W, KEY_UP)) - float(_pressed(KEY_S, KEY_DOWN))
@@ -529,21 +610,55 @@ func _physics_process(dt):
 		_ride_step(dt)
 	elif running:
 		_step(dt, turn, gas, handbrake, Input.is_key_pressed(KEY_SHIFT))
+	else:
+		traffic.step(dt, pos, angle, speed, heat, foot)
+
+
+func _set_idle(enabled: bool):
+	if _idle == enabled:
+		return
+	_idle = enabled
+	OS.low_processor_usage_mode = enabled or _original_low_usage
+	if enabled:
+		# Without GPU presentation to pace the loop, wake for input at the
+		# display rate. Keep at least 60 Hz on displays with no reported rate.
+		var refresh := DisplayServer.screen_get_refresh_rate(get_window().current_screen)
+		OS.low_processor_usage_mode_sleep_usec = floori(1e6 / maxf(60.0, refresh))
+	else:
+		OS.low_processor_usage_mode_sleep_usec = _original_sleep_usec
 
 
 func _process(dt):
 	if stopping:
 		return
-	toast_time -= dt
-	if toast_time <= 0:
-		toast = ""
+	var frozen: bool = cam.photo or not hud.mode.is_empty() or dialogue != null
+	# Let Godot redraw on input, UI changes and camera movement while the
+	# street is frozen. Interiors have a moving camera even during dialogue.
+	_set_idle(frozen and not room and not cam.photo_moving and sky.reflections_ready())
+	vehicle_fx.set_frozen(frozen)
+	if _idle and city.view.render_target_update_mode == SubViewport.UPDATE_ALWAYS:
+		city.view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	if cam.photo:
+		if cam.photo_moving:
+			cam.follow(pos, angle, kind, VEHICLES[kind][3], 0.0, 0.0, prefs.camera, roads, dt)
+			_update_world()
+		return
+	if toast:
+		toast_time -= dt
+		if toast_time <= 0:
+			toast = ""
 	audio.update(dt, speed, throttle, drift, heat, foot, hud.mode not in ["", "phone"])
 	if room:
 		room.step(dt)
-	elif not hud.mode and not dialogue:
+	elif not frozen:
 		elapsed += dt
 		_render(dt)
-	_ui()
+		_ui()
+		return
+	# Menu actions refresh their own controls. Only expiring notices and
+	# keyboard purchases can change the displayed data between actions.
+	if toast != hud.d.toast or money != hud.d.money:
+		_ui()
 
 
 func _enter():
@@ -708,11 +823,13 @@ func _action(command: String, value = null):
 		"taxi":
 			jobs.taxi(pos)
 		"camera":
-			prefs.camera = (prefs.camera + 1) % 3
+			prefs.camera = (prefs.camera + 1) % CAMERAS.size()
 			_notice(CAMERAS[prefs.camera] + " camera")
 		"quality", "sky", "weather":
 			var options = SETTINGS[command]
 			prefs[command] = options[(options.find(prefs[command]) + 1) % options.size()]
+			if command == "weather":
+				wetness = _weather_target()
 		"assist":
 			prefs.assist = not prefs.assist
 		"mute":
@@ -731,6 +848,8 @@ func _action(command: String, value = null):
 			paint = value
 			if kind == "coupe":
 				Actors.paint(driver, Screens.COLORS[paint])
+				if prefs.quality != "Performance":
+					city.view.render_target_update_mode = SubViewport.UPDATE_ONCE
 			_notice("Bengal GT   ·   " + Screens.FINISHES[paint])
 		"engine":
 			if not engine and _pay(6000):
@@ -792,7 +911,12 @@ func _input(event):
 		and not room
 		and not dialogue
 	):
-		orbit -= event.relative.x * .009
+		cam.drag(event.relative)
+	if cam.photo and event is InputEventMouseButton and event.pressed:
+		if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			cam.zoom(event.factor * (1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0))
+			get_viewport().set_input_as_handled()
+		return
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	var key = event.physical_keycode
@@ -801,6 +925,14 @@ func _input(event):
 	if key == KEY_F11 or (event.meta_pressed and event.ctrl_pressed and key == KEY_F):
 		var win = get_window()
 		win.mode = Window.MODE_WINDOWED if win.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
+	elif cam.photo:
+		match key:
+			KEY_V, KEY_ESCAPE:
+				_toggle_photo()
+			KEY_F12:
+				_capture_photo()
+			_:
+				return
 	elif dialogue:
 		if key in [KEY_1, KEY_2, KEY_3]:
 			dialogue.answer(key - KEY_0)
@@ -830,6 +962,8 @@ func _input(event):
 		_action("map")
 	elif key == KEY_T:
 		_action("phone")
+	elif key == KEY_V and not hud.mode:
+		_toggle_photo()
 	elif not hud.mode:
 		match key:
 			KEY_C:
@@ -868,6 +1002,7 @@ func _notification(what):
 		what == NOTIFICATION_WM_WINDOW_FOCUS_OUT
 		and is_node_ready()
 		and not stopping
+		and not cam.photo
 		and not hud.mode
 		and not dialogue
 		and not room
@@ -915,6 +1050,8 @@ func _ride_heading() -> float:
 
 
 func _ride_step(dt: float):
+	previous_pos = pos
+	previous_angle = angle
 	var next = _ride_heading()
 	var turn = angle_difference(angle, next)
 	steer = clampf(turn * 2., -1., 1.)
