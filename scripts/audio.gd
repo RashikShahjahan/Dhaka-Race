@@ -35,6 +35,7 @@ var _hit_cd := 0.0
 var _horn_cd := 0.0
 var _traffic_cd := 2.3
 
+
 func _ready() -> void:
 	_random.randomize()
 	conversations = JSON.parse_string(FileAccess.get_file_as_string("res://audio/dialogue.json"))
@@ -54,11 +55,13 @@ func _ready() -> void:
 		_effects[effect] = channel
 	_apply_pause()
 
+
 func _player() -> AudioStreamPlayer:
 	var player := AudioStreamPlayer.new()
 	add_child(player)
 	_players.append(player)
 	return player
+
 
 func _loop(filename: String) -> AudioStreamPlayer:
 	var channel := _player()
@@ -74,9 +77,11 @@ func _loop(filename: String) -> AudioStreamPlayer:
 	channel.play()
 	return channel
 
+
 func _apply_pause() -> void:
 	for channel in _players:
 		channel.stream_paused = _muted or _paused
+
 
 func set_muted(enabled: bool) -> void:
 	_muted = enabled
@@ -84,16 +89,22 @@ func set_muted(enabled: bool) -> void:
 		_speech.stop()
 	_apply_pause()
 
+
 func set_radio(enabled: bool) -> void:
 	_radio = enabled
+
 
 func _mix(channel: AudioStreamPlayer, gain: float, dt: float, tau: float) -> void:
 	channel.volume_linear = maxf(0.00001, lerpf(channel.volume_linear, gain, 1.0 - exp(-dt / tau)))
 
+
 func _rate(channel: AudioStreamPlayer, scale: float, dt: float, tau: float) -> void:
 	channel.pitch_scale = lerpf(channel.pitch_scale, scale, 1.0 - exp(-dt / tau))
 
-func update(dt: float, speed: float, throttle: float, drift: float, heat: int, foot: bool, paused: bool) -> void:
+
+func update(
+	dt: float, speed: float, throttle: float, drift: float, heat: int, foot: bool, paused: bool
+) -> void:
 	_foot = foot
 	if paused != _paused:
 		_paused = paused
@@ -131,12 +142,16 @@ func update(dt: float, speed: float, throttle: float, drift: float, heat: int, f
 	if not speaking and _traffic_cd <= 0.0:
 		_traffic_cd = _random.randf_range(4.0, 10.0)
 		match _random.randi_range(0, 3):
-			0: _play("cycle", 0.115)
-			1: _play("bus", 0.046, _random.randf_range(0.90, 1.0))
-			2: _play("horn", 0.056, 1.34)
+			0:
+				_play("cycle", 0.115)
+			1:
+				_play("bus", 0.046, _random.randf_range(0.90, 1.0))
+			2:
+				_play("horn", 0.056, 1.34)
 			3:
 				if not raining:
 					_play("bird", 0.036, _random.randf_range(0.91, 1.3))
+
 
 func _play(key: String, gain: float, scale := 1.0) -> void:
 	if _muted or _paused or not _effects.has(key):
@@ -146,25 +161,33 @@ func _play(key: String, gain: float, scale := 1.0) -> void:
 	channel.pitch_scale = scale
 	channel.play()
 
+
 func horn() -> void:
 	if _foot or _horn_cd > 0.0:
 		return
 	_horn_cd = 0.25
 	match vehicle:
-		"rickshaw": _play("cycle", 0.23)
-		"bus": _play("bus", 0.19)
-		_: _play("horn", 0.19, float(HORN_SCALE.get(vehicle, 1.0)))
+		"rickshaw":
+			_play("cycle", 0.23)
+		"bus":
+			_play("bus", 0.19)
+		_:
+			_play("horn", 0.19, float(HORN_SCALE.get(vehicle, 1.0)))
+
 
 func collision() -> void:
 	if _hit_cd <= 0.0:
 		_hit_cd = 0.22
 		_play("impact", 0.54, _random.randf_range(0.87, 1.13))
 
+
 func chime() -> void:
 	_play("chime", 0.30)
 
+
 func activity(key: String) -> void:
 	_play(key, 0.23)
+
 
 func talk() -> String:
 	# A single greeting when no full conversation is needed.
@@ -174,6 +197,7 @@ func talk() -> String:
 	var text: String = conversations.stories[id][0]
 	speak(text, _random.randi_range(0, 1))
 	return text
+
 
 func speak(text: String, voice: int, pitch := 1.0) -> void:
 	# Each phrase has two original MP3s. Seek directly to the requested clip
@@ -190,17 +214,21 @@ func speak(text: String, voice: int, pitch := 1.0) -> void:
 		_speech.pitch_scale = pitch
 		_speech.play()
 
+
 func stop_speech() -> void:
 	_speech.stop()
 
+
 func speaking() -> bool:
 	return _speech.playing
+
 
 # Stop before quitting so the audio server can finish its current mix.
 func shutdown() -> void:
 	for player in _players:
 		player.stream_paused = false
 		player.stop()
+
 
 func _exit_tree() -> void:
 	shutdown()

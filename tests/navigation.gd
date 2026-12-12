@@ -11,10 +11,12 @@ var stars := 0
 var cash := 0
 var completions := 0
 
+
 func _check(ok: bool, label: String) -> void:
 	if not ok:
 		failures += 1
 		push_error(label)
+
 
 func _initialize() -> void:
 	seed(943)
@@ -23,16 +25,18 @@ func _initialize() -> void:
 	print("Navigation checks finished with %d failures." % failures)
 	quit(1 if failures else 0)
 
+
 func _check_path(network, path: PackedVector2Array, start: Vector2, goal: Vector2, label: String) -> void:
 	_check(path.size() >= 2 and path[0] == start and path[-1] == goal, label + " endpoints")
 	# Crossing a river or block in a straight line between distant
 	# checkpoints must fail, even if the two endpoints are valid.
 	for i in range(1, path.size()):
-		var midpoint := path[i-1].lerp(path[i], 0.5)
+		var midpoint := path[i - 1].lerp(path[i], 0.5)
 		var road: Dictionary = network.nearest(midpoint)
 		if midpoint.distance_to(road.pos) > 0.5 * road.width:
 			_check(false, "%s leaves the roadway at %s" % [label, midpoint])
 			break
+
 
 func _run_map(network, spawn: Vector2, arcade: bool) -> void:
 	var label := "Arcade" if arcade else "Full Dhaka"

@@ -17,7 +17,7 @@ var _drops := MultiMeshInstance3D.new()
 var _camera: Camera3D
 var _bearing := Vector3.FORWARD
 var _preset := ""
-var _last := Vector3(-1,-1,-1)
+var _last := Vector3(-1, -1, -1)
 
 
 func setup(camera: Camera3D, arcade: bool) -> void:
@@ -69,7 +69,7 @@ func setup(camera: Camera3D, arcade: bool) -> void:
 	add_child(sun)
 	_make_rain()
 	_make_flock(arcade)
-	apply("Cycle","Clear","High",0.0)
+	apply("Cycle", "Clear", "High", 0.0)
 
 
 func _make_flock(arcade: bool) -> void:
@@ -81,11 +81,23 @@ func _make_flock(arcade: bool) -> void:
 	for side: float in [-1., 1.]:
 		var chest := Vector3(0, 0, -.109)
 		var tail := Vector3(0, -.024, .128)
-		var front := Vector3(side*.217, .092, -.126)
-		var rear := Vector3(side*.196, .06, .03)
-		var tip := Vector3(side*.472, .028, .056)
-		for point: Vector3 in [chest, front, rear, chest, rear, tail, front, tip, rear,
-				Vector3(0,.012,-.186),Vector3(side*.052,0,0),Vector3(0,-.049,.206)]:
+		var front := Vector3(side * .217, .092, -.126)
+		var rear := Vector3(side * .196, .06, .03)
+		var tip := Vector3(side * .472, .028, .056)
+		for point: Vector3 in [
+			chest,
+			front,
+			rear,
+			chest,
+			rear,
+			tail,
+			front,
+			tip,
+			rear,
+			Vector3(0, .012, -.186),
+			Vector3(side * .052, 0, 0),
+			Vector3(0, -.049, .206)
+		]:
 			surface.add_vertex(point)
 	surface.generate_normals()
 	_wings.shader = BIRD_SHADER
@@ -99,12 +111,14 @@ func _make_flock(arcade: bool) -> void:
 	rng.seed = 886
 	for i in birds.instance_count:
 		var left := i < 9
-		var x := float(i-6) * .965 + rng.randf_range(-.35,.35)
-		var y := (12.2 if left else 15.3) + rng.randf_range(-1.06,1.29)
-		var z := rng.randf_range(-61.,-46.) if left else rng.randf_range(-72.,-58.)
-		var frame := Basis(Vector3.UP, rng.randf_range(-.72,-.38)).scaled(Vector3.ONE*rng.randf_range(1.01,1.39))
-		birds.set_instance_transform(i,Transform3D(frame,Vector3(x,y,z)))
-		birds.set_instance_custom_data(i, Color(rng.randf(),0,0,1))
+		var x := float(i - 6) * .965 + rng.randf_range(-.35, .35)
+		var y := (12.2 if left else 15.3) + rng.randf_range(-1.06, 1.29)
+		var z := rng.randf_range(-61., -46.) if left else rng.randf_range(-72., -58.)
+		var frame := Basis(Vector3.UP, rng.randf_range(-.72, -.38)).scaled(
+			Vector3.ONE * rng.randf_range(1.01, 1.39)
+		)
+		birds.set_instance_transform(i, Transform3D(frame, Vector3(x, y, z)))
+		birds.set_instance_custom_data(i, Color(rng.randf(), 0, 0, 1))
 	_flock.multimesh = birds
 	_flock.name = "RiverBirds"
 	_flock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -126,10 +140,10 @@ func _make_rain() -> void:
 	rng.seed = 678189
 	for i in particles.instance_count:
 		particles.set_instance_transform(i, Transform3D.IDENTITY)
-		particles.set_instance_custom_data(i, Color(rng.randf(),rng.randf(),rng.randf(),rng.randf()))
+		particles.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), rng.randf(), rng.randf()))
 	_drops.name = "Monsoon"
 	_drops.multimesh = particles
-	_drops.custom_aabb = AABB(Vector3(-26,-16,-26),Vector3(52,34,52))
+	_drops.custom_aabb = AABB(Vector3(-26, -16, -26), Vector3(52, 34, 52))
 	_drops.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_drops.visible = false
 	add_child(_drops)
@@ -139,7 +153,9 @@ func _quality(value: String) -> void:
 	var low := value == "Performance"
 	var ultra := value == "Ultra"
 	sun.shadow_enabled = not low
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if ultra else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_mode = (
+		DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if ultra else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	)
 	sun.directional_shadow_blend_splits = ultra
 	sun.directional_shadow_max_distance = 99.0 if ultra else 64.0
 	sun.directional_shadow_split_1 = .12 if ultra else .29
@@ -152,10 +168,10 @@ func _quality(value: String) -> void:
 
 
 func apply(sky: String, weather: String, quality: String, seconds: float) -> void:
-	var clock := fposmod(seconds,720.0)
+	var clock := fposmod(seconds, 720.0)
 	var cycle := sky == "Cycle"
-	night = smoothstep(90,150,clock)-smoothstep(330,390,clock) if cycle else float(sky=="Night")
-	day = smoothstep(390,450,clock)-smoothstep(660,720,clock) if cycle else float(sky=="Day")
+	night = smoothstep(90, 150, clock) - smoothstep(330, 390, clock) if cycle else float(sky == "Night")
+	day = smoothstep(390, 450, clock) - smoothstep(660, 720, clock) if cycle else float(sky == "Day")
 	var storm := float(weather == "Rain")
 	if _preset != quality:
 		_quality(quality)
@@ -165,26 +181,33 @@ func apply(sky: String, weather: String, quality: String, seconds: float) -> voi
 	_flock.visible = storm == 0.0 and night < .6
 	if _flock.visible:
 		var arc := seconds * .168
-		var center := _course * Vector3(13*sin(arc), 0.27*sin(seconds*.56), 8.6*sin(arc*2.))
-		_flock.transform = Transform3D(_course, _roost+center)
+		var center := _course * Vector3(13 * sin(arc), 0.27 * sin(seconds * .56), 8.6 * sin(arc * 2.))
+		_flock.transform = Transform3D(_course, _roost + center)
 		_wings.set_shader_parameter("seconds", seconds)
-	var key := Vector3(day,night,storm)
+	var key := Vector3(day, night, storm)
 	if key.is_equal_approx(_last):
 		return
 	_last = key
 	_drops.visible = storm > 0
-	_rain.set_shader_parameter("brightness", .86 - .37*night)
+	_rain.set_shader_parameter("brightness", .86 - .37 * night)
 	_sky.set_shader_parameter("daylight", day)
 	_sky.set_shader_parameter("night", night)
 	_sky.set_shader_parameter("storm", storm)
-	sun.basis = Basis.looking_at(-_bearing - Vector3.UP*(.432+.417*day),Vector3.UP)
-	sun.light_color = Color("#ffd19e").lerp(Color("#fff6dd"),day).lerp(Color("#91b3ff"),night).lerp(Color("#c4ddfa"),storm*.65)
-	sun.light_energy = (1.92+.44*day-1.31*night)*(1.-.70*storm)
-	environment.ambient_light_color = Color("#eee1ff").lerp(Color("#d5e7ff"),day).lerp(Color("#8793e9"),night).lerp(Color("#afc8e0"),storm*(1.-night))
-	environment.ambient_light_energy = 0.82+.16*day-.46*night+.06*storm
-	environment.tonemap_exposure = .88+.33*night
-	var mist := Color("#e99eae").lerp(Color("#bcddf0"),day).lerp(Color("#40325e"),night)
-	environment.fog_light_color = mist.lerp(Color("#95a7c3").lerp(Color("#313d61"),night),storm)
-	environment.fog_light_energy = .788 - .135*night
-	environment.fog_depth_end = 188.-32.*storm-5.*night
-	environment.fog_density = .885+.051*storm
+	sun.basis = Basis.looking_at(-_bearing - Vector3.UP * (.432 + .417 * day), Vector3.UP)
+	sun.light_color = Color("#ffd19e").lerp(Color("#fff6dd"), day).lerp(Color("#91b3ff"), night).lerp(
+		Color("#c4ddfa"), storm * .65
+	)
+	sun.light_energy = (1.92 + .44 * day - 1.31 * night) * (1. - .70 * storm)
+	environment.ambient_light_color = (
+		Color("#eee1ff")
+		. lerp(Color("#d5e7ff"), day)
+		. lerp(Color("#8793e9"), night)
+		. lerp(Color("#afc8e0"), storm * (1. - night))
+	)
+	environment.ambient_light_energy = 0.82 + .16 * day - .46 * night + .06 * storm
+	environment.tonemap_exposure = .88 + .33 * night
+	var mist := Color("#e99eae").lerp(Color("#bcddf0"), day).lerp(Color("#40325e"), night)
+	environment.fog_light_color = mist.lerp(Color("#95a7c3").lerp(Color("#313d61"), night), storm)
+	environment.fog_light_energy = .788 - .135 * night
+	environment.fog_depth_end = 188. - 32. * storm - 5. * night
+	environment.fog_density = .885 + .051 * storm

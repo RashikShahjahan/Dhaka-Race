@@ -10,7 +10,21 @@ const INK := Color("#19152d")
 const ROSE := Color("#ff397e")
 const MINT := Color("#59ffcb")
 const GOLD := Color("#ffe451")
-const SHOPS := ["bank", "cinema", "salon", "market", "transit", "museum", "visitor", "tea", "store", "books", "gallery", "hotel", "garage"]
+const SHOPS := [
+	"bank",
+	"cinema",
+	"salon",
+	"market",
+	"transit",
+	"museum",
+	"visitor",
+	"tea",
+	"store",
+	"books",
+	"gallery",
+	"hotel",
+	"garage"
+]
 
 var speaker_name := ""
 var _offer: Dictionary = {}
@@ -31,6 +45,7 @@ var _replies: Array[Label] = []
 var _panel: PanelContainer
 var _meter: Control
 var _clock := 0.0
+
 
 func start(audio, context: String, serial := -1, offer: Dictionary = {}) -> void:
 	layer = 45
@@ -61,6 +76,7 @@ func start(audio, context: String, serial := -1, offer: Dictionary = {}) -> void
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 
+
 func _next_story() -> void:
 	var groups: Dictionary = _bank.groups
 	var pool: Array
@@ -82,8 +98,10 @@ func _next_story() -> void:
 	_page = 0
 	_show_line()
 
+
 func _can_deliver() -> bool:
 	return not _offer.is_empty() and _page >= 2
+
 
 func _show_line() -> void:
 	_reviewing = false
@@ -96,10 +114,15 @@ func _show_line() -> void:
 	_replies[2].text = "আচ্ছা, আসি।"
 	_replay()
 
+
 func _show_offer() -> void:
 	_reviewing = true
 	# Keep the spoken caption separate so saved chats can replay it verbatim.
-	_words.text = "একটা পার্সেল পাঠাতে চাই। একটু পৌঁছে দেবেন?" if _voice == 1 else "ওদিকে গেলে একটা জিনিস পৌঁছে দিতে পারবেন? ভাড়া দিয়ে দেব।"
+	_words.text = (
+		"একটা পার্সেল পাঠাতে চাই। একটু পৌঁছে দেবেন?"
+		if _voice == 1
+		else "ওদিকে গেলে একটা জিনিস পৌঁছে দিতে পারবেন? ভাড়া দিয়ে দেব।"
+	)
 	_brief.text = "%s\n%s    ·    +৳%d" % [_story[5], _offer.place.name, _offer.pay]
 	_brief.show()
 	_replies[0].text = "আমি পৌঁছে দেব   ·   Accept delivery"
@@ -107,8 +130,10 @@ func _show_offer() -> void:
 	_replies[2].text = "আচ্ছা, আসি।"
 	_replay()
 
+
 func _replay() -> void:
 	_audio.speak(_words.text, _voice, _pitch)
+
 
 func answer(index: int) -> void:
 	if _done:
@@ -139,11 +164,13 @@ func answer(index: int) -> void:
 			else:
 				_replay()
 
+
 func _box(color: Color, radius: int) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = color
 	box.set_corner_radius_all(radius)
 	return box
+
 
 func _label(parent: Control, font: Font, text: String, pixels: int, color: Color) -> Label:
 	var label := Label.new()
@@ -154,6 +181,7 @@ func _label(parent: Control, font: Font, text: String, pixels: int, color: Color
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(label)
 	return label
+
 
 func _button(parent: Control, text: String, callback: Callable) -> Button:
 	var b := Button.new()
@@ -167,6 +195,7 @@ func _button(parent: Control, text: String, callback: Callable) -> Button:
 	b.pressed.connect(callback)
 	parent.add_child(b)
 	return b
+
 
 func _choice(parent: Control, index: int) -> void:
 	var row := _button(parent, "", answer.bind(index))
@@ -191,11 +220,12 @@ func _choice(parent: Control, index: int) -> void:
 	text.offset_right = -14
 	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.minimum_size_changed.connect(func():
-		row.custom_minimum_size.y = maxf(48, text.get_minimum_size().y + 12)
+	text.minimum_size_changed.connect(
+		func(): row.custom_minimum_size.y = maxf(48, text.get_minimum_size().y + 12)
 	)
 	row.custom_minimum_size.y = 48
 	_replies.append(text)
+
 
 func _build(speaker: String) -> void:
 	var shade := TextureRect.new()
@@ -204,7 +234,9 @@ func _build(speaker: String) -> void:
 	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	var gradient := GradientTexture2D.new()
 	gradient.gradient = Gradient.new()
-	gradient.gradient.colors = PackedColorArray([Color(0.10,0.06,0.18,0.04), Color(0.10,0.06,0.18,0.74)])
+	gradient.gradient.colors = PackedColorArray(
+		[Color(0.10, 0.06, 0.18, 0.04), Color(0.10, 0.06, 0.18, 0.74)]
+	)
 	gradient.fill_from = Vector2(0.18, 0.35)
 	gradient.fill_to = Vector2(0.98, 0.62)
 	shade.texture = gradient
@@ -214,7 +246,7 @@ func _build(speaker: String) -> void:
 	var surface := _box(Color("#241b39fa"), 9)
 	surface.border_color = ROSE
 	surface.border_width_top = 5
-	surface.shadow_color = Color(0.04,0.015,0.08,0.39)
+	surface.shadow_color = Color(0.04, 0.015, 0.08, 0.39)
 	surface.shadow_size = 20
 	surface.set_content_margin_all(26)
 	_panel.add_theme_stylebox_override("panel", surface)
@@ -255,18 +287,21 @@ func _build(speaker: String) -> void:
 	for i in range(1, 4):
 		_choice(stack, i)
 
+
 func _layout() -> void:
 	var s := get_viewport().get_visible_rect().size
 	_panel.position = Vector2(s.x * 0.95 - _panel.size.x, (s.y - _panel.size.y) * 0.55).round()
+
 
 func _process(dt: float) -> void:
 	_clock += dt
 	if _meter:
 		_meter.queue_redraw()
 
+
 func _draw_meter() -> void:
 	for j in 5:
 		var h := 2.0 + (1.0 - absf(j - 2.0) * 0.35) * 5.0
 		if _audio.speaking():
 			h *= 1.0 + 0.45 * sin(19.0 * _clock + j * 1.7)
-		_meter.draw_line(Vector2(11 + 4*j, 18 - h), Vector2(11 + 4*j, 18 + h), MINT, 2.0)
+		_meter.draw_line(Vector2(11 + 4 * j, 18 - h), Vector2(11 + 4 * j, 18 + h), MINT, 2.0)

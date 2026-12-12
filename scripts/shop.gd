@@ -30,7 +30,8 @@ const GOODS := {
 	"chuijhal": ["Beef chui jhal with polao", "চুইঝাল গরুর মাংস ও পোলাও", 270, "1 serving", "meal"],
 	"kacchi": ["Basmati kacchi biryani", "বাসমতি কাচ্চি বিরিয়ানি", 330, "1 serving", "meal"],
 	"tehari": ["Mutton tehari with borhani", "খাসির তেহারি ও বোরহানি", 330, "1 serving", "meal"],
-	"rezala-polao": ["Polao, beef rezala and borhani", "পোলাও, গরুর রেজালা ও বোরহানি", 330, "1 serving", "meal"],
+	"rezala-polao":
+	["Polao, beef rezala and borhani", "পোলাও, গরুর রেজালা ও বোরহানি", 330, "1 serving", "meal"],
 	"budget-room": ["Budget room", "সাশ্রয়ী কক্ষ", 1581, "1 night, fees included", "sleep"],
 	"deluxe-room": ["AC deluxe double", "শীতাতপনিয়ন্ত্রিত ডিলাক্স ডাবল", 6000, "1 room, 1 night", "sleep"],
 	"suite": ["AC deluxe double suite", "শীতাতপনিয়ন্ত্রিত ডিলাক্স স্যুট", 7000, "1 suite, 1 night", "sleep"],
@@ -42,7 +43,8 @@ const GOODS := {
 	"pen": ["Matador Orbit Blue Pens", "ম্যাটাডোর অরবিট নীল কলম", 60, "12 pens", "books"],
 	"himu": ["Himu by Humayun Ahmed", "হিমু, হুমায়ূন আহমেদ", 211, "1 hardcover", "books"],
 	"cable": ["XO NB282 USB to Type-C Cable", "এক্সও ইউএসবি টু টাইপ সি কেবল", 240, "1 m", "electronics"],
-	"charger": ["XO L37 Charger with Type-C Cable", "এক্সও চার্জার ও টাইপ সি কেবল", 280, "1 set", "electronics"],
+	"charger":
+	["XO L37 Charger with Type-C Cable", "এক্সও চার্জার ও টাইপ সি কেবল", 280, "1 set", "electronics"],
 	"mango": ["PRAN Frooto Mango", "প্রাণ ফ্রুটো আমের পানীয়", 22, "250 ml", "drink"],
 	"clemon": ["Clemon", "ক্লেমন", 18, "250 ml", "drink"],
 	"cake": ["Kazi Farms Sliced Fruit Cake", "কাজী ফার্মস ফ্রুট কেক", 29, "65 g", "food"],
@@ -58,7 +60,14 @@ const GOODS := {
 	"moyurakkhi": ["Moyurakkhi by Humayun Ahmed", "ময়ূরাক্ষী, হুমায়ূন আহমেদ", 180, "1 hardcover", "books"],
 	"rice": ["Savory Aromatic Chinigura Rice", "সেভরি সুগন্ধি চিনিগুঁড়া চাল", 175, "1 kg", "other"],
 	"pickle": ["Tuktak Chalta Pickle", "টুকটাক চালতার আচার", 260, "200 g", "food"],
-	"batteries": ["Maxell AA Alkaline Batteries", "ম্যাক্সেল ডাবল এ অ্যালকালাইন ব্যাটারি", 220, "2 batteries", "electronics"],
+	"batteries":
+	[
+		"Maxell AA Alkaline Batteries",
+		"ম্যাক্সেল ডাবল এ অ্যালকালাইন ব্যাটারি",
+		220,
+		"2 batteries",
+		"electronics"
+	],
 	"crackers": ["Funtastic Potato Crackers", "ফানটাস্টিক পটেটো ক্র্যাকার্স", 9, "13 g", "food"],
 	"shirt": ["Yellow Regular Fit Casual Shirt", "ইয়েলো ক্যাজুয়াল শার্ট", 1795, "1 shirt", "apparel"],
 	"handwriting": ["English Handwriting Workbook", "ইংরেজি হাতের লেখার খাতা", 59, "1 workbook", "books"],
@@ -68,7 +77,8 @@ const GOODS := {
 	"puzzlecube": ["QYTOYS 3×3 Speed Cube", "কিউওয়াই টয়স পাজল কিউব", 222, "1 cube, 5.6 cm", "gifts"],
 	"tapemeasure": ["INGCO HSMT08316 Measuring Tape", "ইংকো মাপার ফিতা", 200, "3 m", "other"],
 	"wristwatch": ["Curren 8359 Quartz Watch", "কারেন কোয়ার্টজ হাতঘড়ি", 1579, "1 watch", "other"],
-	"saree": ["Yellow Printed Cotton Saree", "ইয়েলো ছাপা সুতির শাড়ি", 4795, "1 saree + blouse piece", "apparel"],
+	"saree":
+	["Yellow Printed Cotton Saree", "ইয়েলো ছাপা সুতির শাড়ি", 4795, "1 saree + blouse piece", "apparel"],
 	"apples": ["Green Apples", "সবুজ আপেল", 490, "1 kg", "food"],
 	"backpack": ["Red Canvas Backpack", "লাল ক্যানভাসের ব্যাকপ্যাক", 1675, "1 bag", "other"],
 	"tennisballs": ["Cricket Tennis Balls", "ক্রিকেট খেলার টেনিস বল", 159, "3 balls", "other"],
@@ -79,37 +89,41 @@ const GOODS := {
 	"repair": ["Vehicle repair", "গাড়ি মেরামত", 300, "Full service", "repair"],
 }
 const SPECIALTIES := {
-	"FULER MELA": ["roses","lilies"],
-	"PHULBAGAN": ["lilies","roses"],
-	"JAMUNA TELECOM": ["charger","cable","batteries"],
-	"TAJ ELECTRONICS": ["cable","charger","batteries"],
-	"SURER BHUBON": ["batteries","cable","charger"],
-	"TAJA FRUIT": ["bananas","apples","mango"],
-	"SONAR BANGLA JEWELLERS": ["earrings","wristwatch"],
-	"RUPOSHI BANGLA": ["saree","shirt","tee"],
-	"PADMA TEXTILES": ["shirt","tee","saree"],
-	"MAYA KUTIR": ["mug","puzzlecube","earrings"],
-	"MADHUMITA SWEETS": ["firni","naru","bakarkhani","lassi","milk-tea"],
-	"MISHTI GHOR": ["naru","firni","lassi","milk-tea"],
-	"BONOLOTA BAKERY": ["bakarkhani","paratha","singara","egg","milk-tea"],
-	"CHA GHOR": ["milk-tea","paratha","singara","egg","firni","borhani","lassi","mineral-water"],
-	"SHITAL TEA HOUSE": ["milk-tea","singara","paratha","egg","borhani","lassi","bakarkhani"],
+	"FULER MELA": ["roses", "lilies"],
+	"PHULBAGAN": ["lilies", "roses"],
+	"JAMUNA TELECOM": ["charger", "cable", "batteries"],
+	"TAJ ELECTRONICS": ["cable", "charger", "batteries"],
+	"SURER BHUBON": ["batteries", "cable", "charger"],
+	"TAJA FRUIT": ["bananas", "apples", "mango"],
+	"SONAR BANGLA JEWELLERS": ["earrings", "wristwatch"],
+	"RUPOSHI BANGLA": ["saree", "shirt", "tee"],
+	"PADMA TEXTILES": ["shirt", "tee", "saree"],
+	"MAYA KUTIR": ["mug", "puzzlecube", "earrings"],
+	"MADHUMITA SWEETS": ["firni", "naru", "bakarkhani", "lassi", "milk-tea"],
+	"MISHTI GHOR": ["naru", "firni", "lassi", "milk-tea"],
+	"BONOLOTA BAKERY": ["bakarkhani", "paratha", "singara", "egg", "milk-tea"],
+	"CHA GHOR": ["milk-tea", "paratha", "singara", "egg", "firni", "borhani", "lassi", "mineral-water"],
+	"SHITAL TEA HOUSE": ["milk-tea", "singara", "paratha", "egg", "borhani", "lassi", "bakarkhani"],
 }
 const COUNTERS := {
-	"hotel": ["budget-room","deluxe-room","suite"],
-	"books": ["himu","moyurakkhi","notebook","pen","handwriting"],
-	"salon": ["lipbalm","water"],
+	"hotel": ["budget-room", "deluxe-room", "suite"],
+	"books": ["himu", "moyurakkhi", "notebook", "pen", "handwriting"],
+	"salon": ["lipbalm", "water"],
 	"garage": ["repair"],
-	"gallery": ["mug","notebook","pen","water"],
-	"museum": ["notebook","pen","mug","water"],
-	"visitor": ["water","notebook","pen"],
-	"transit": ["water","mango","cake","crackers","chanachur"],
-	"bank": ["pen","notebook","water"],
-	"cinema": ["clemon","chips","mango","chocolate","crackers","water"],
+	"gallery": ["mug", "notebook", "pen", "water"],
+	"museum": ["notebook", "pen", "mug", "water"],
+	"visitor": ["water", "notebook", "pen"],
+	"transit": ["water", "mango", "cake", "crackers", "chanachur"],
+	"bank": ["pen", "notebook", "water"],
+	"cinema": ["clemon", "chips", "mango", "chocolate", "crackers", "water"],
 }
 const RECOVERY := {
-	"drink": [1, "sip"], "snack": [3, "bite"], "meal": [8, "bite"],
-	"food": [2, "bite"], "sleep": [24, "entry"], "repair": [100, "chime"]
+	"drink": [1, "sip"],
+	"snack": [3, "bite"],
+	"meal": [8, "bite"],
+	"food": [2, "bite"],
+	"sleep": [24, "entry"],
+	"repair": [100, "chime"]
 }
 
 var _font: FontVariation
@@ -125,6 +139,7 @@ var _selected := 0
 var _balance := 0
 var _health := 100.0
 var _message := ""
+
 
 func _stock(kind: String, title: String) -> Array:
 	if SPECIALTIES.has(title):
@@ -145,17 +160,45 @@ func _stock(kind: String, title: String) -> Array:
 	elif kind == "market":
 		items = GOODS.keys().slice(GOODS.keys().find("water"), GOODS.keys().find("repair"))
 	else:
-		items = ["water","dalmoth","cake","mango","chanachur","clemon","chocolate","familycake",
-			"chips","toast","biscuits","chira","crackers","milk","rice","pickle","mug","bananas"]
+		items = [
+			"water",
+			"dalmoth",
+			"cake",
+			"mango",
+			"chanachur",
+			"clemon",
+			"chocolate",
+			"familycake",
+			"chips",
+			"toast",
+			"biscuits",
+			"chira",
+			"crackers",
+			"milk",
+			"rice",
+			"pickle",
+			"mug",
+			"bananas"
+		]
 	return items
+
 
 func item() -> Dictionary:
 	var key: String = _list[_selected]
 	var data: Array = GOODS[key]
 	var group: String = data[4]
 	var recovery: Array = RECOVERY.get(group, [0, "cup"])
-	return {"id":key, "name":data[0], "bn":data[1], "cost":data[2], "unit":data[3],
-		"group":group, "heal":recovery[0], "sound":recovery[1]}
+	return {
+		"id": key,
+		"name": data[0],
+		"bn": data[1],
+		"cost": data[2],
+		"unit": data[3],
+		"group": group,
+		"heal": recovery[0],
+		"sound": recovery[1]
+	}
+
 
 func _money(n: int) -> String:
 	var s := str(n)
@@ -163,11 +206,13 @@ func _money(n: int) -> String:
 		s = s.insert(i, ",")
 	return "৳" + s
 
+
 func _box(color: Color, radius := 6) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = color
 	box.set_corner_radius_all(radius)
 	return box
+
 
 func _text(parent: Control, text: String, size: int, ink: Color, font: Font = null) -> Label:
 	var label := Label.new()
@@ -180,12 +225,14 @@ func _text(parent: Control, text: String, size: int, ink: Color, font: Font = nu
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	return label
 
+
 func _row(parent: Control, height: int) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	parent.add_child(row)
 	row.custom_minimum_size.y = height
 	row.add_theme_constant_override("separation", 8)
 	return row
+
 
 func _button(parent: Control, label: String, command: String, color: Color) -> Button:
 	var button := Button.new()
@@ -203,6 +250,7 @@ func _button(parent: Control, label: String, command: String, color: Color) -> B
 	button.add_theme_color_override("font_color", Color.WHITE)
 	button.pressed.connect(func(): action.emit(command, item() if command == "buy" else null))
 	return button
+
 
 func _add_card(stack: VBoxContainer, index: int) -> void:
 	var data: Array = GOODS[_list[index]]
@@ -234,6 +282,7 @@ func _add_card(stack: VBoxContainer, index: int) -> void:
 	bn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_text(row, _money(data[2]), 18, GOLD)
 
+
 func setup(gate: Dictionary) -> void:
 	layer = 35
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -262,9 +311,21 @@ func setup(gate: Dictionary) -> void:
 	_wallet = _text(wallet, "", 20, MINT)
 	_wallet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_status = _text(wallet, "", 15, LIGHT)
-	var caption: String = {"hotel":"ROOMS", "tea":"MENU", "garage":"SERVICE", "books":"BOOKS & STATIONERY",
-		"cinema":"SNACK BAR", "museum":"GIFT SHOP", "gallery":"GIFT SHOP", "transit":"TRAVEL SNACKS",
-		"store":"SHOP", "market":"MARKET"}.get(kind, "COUNTER")
+	var caption: String = (
+		{
+			"hotel": "ROOMS",
+			"tea": "MENU",
+			"garage": "SERVICE",
+			"books": "BOOKS & STATIONERY",
+			"cinema": "SNACK BAR",
+			"museum": "GIFT SHOP",
+			"gallery": "GIFT SHOP",
+			"transit": "TRAVEL SNACKS",
+			"store": "SHOP",
+			"market": "MARKET"
+		}
+		. get(kind, "COUNTER")
+	)
 	var heading_row := _row(stack, 24)
 	var section := _text(heading_row, caption, 18, GOLD, HEAD)
 	section.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -295,9 +356,11 @@ func setup(gate: Dictionary) -> void:
 	refresh(0, 100.0, "")
 	_layout()
 
+
 func _layout() -> void:
 	var screen := get_viewport().get_visible_rect().size
 	_panel.position = Vector2(screen.x * 0.96 - _panel.size.x, (screen.y - _panel.size.y) * 0.50).round()
+
 
 func _select(index: int) -> void:
 	_cards[_selected].add_theme_stylebox_override("normal", _box(Color("#ffffff0f")))
@@ -312,6 +375,7 @@ func _select(index: int) -> void:
 	_message = ""
 	_update_item()
 
+
 func refresh(money: int, health: float, toast: String) -> void:
 	if money == _balance and is_equal_approx(health, _health) and toast == _message and _wallet.text != "":
 		return
@@ -321,6 +385,7 @@ func refresh(money: int, health: float, toast: String) -> void:
 	_wallet.text = _money(money)
 	_status.text = "Health   %d%%" % roundi(health)
 	_update_item()
+
 
 func _update_item() -> void:
 	var selected := item()
@@ -341,13 +406,19 @@ func _update_item() -> void:
 		details = "Need %s more" % _money(price - _balance)
 	_notice.text = _message if _message else details
 
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not visible or not event is InputEventKey or not event.is_pressed() or _list.size() < 2:
 		return
 	match event.keycode:
-		KEY_UP, KEY_LEFT: _select(posmod(_selected - 1, _list.size()))
-		KEY_DOWN, KEY_RIGHT: _select((_selected + 1) % _list.size())
-		KEY_PAGEUP: _select(maxi(_selected - 4, 0))
-		KEY_PAGEDOWN: _select(mini(_selected + 4, _list.size() - 1))
-		_: return
+		KEY_UP, KEY_LEFT:
+			_select(posmod(_selected - 1, _list.size()))
+		KEY_DOWN, KEY_RIGHT:
+			_select((_selected + 1) % _list.size())
+		KEY_PAGEUP:
+			_select(maxi(_selected - 4, 0))
+		KEY_PAGEDOWN:
+			_select(mini(_selected + 4, _list.size() - 1))
+		_:
+			return
 	get_viewport().set_input_as_handled()

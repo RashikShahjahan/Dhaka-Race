@@ -162,8 +162,20 @@ static func walk(model: Node3D, speed: float, time: float) -> void:
 	var hips_y := lerpf(0.94, lerpf(0.906 - 0.03 * bob, 0.85 - 0.07 * bob, sprint), weight)
 	rig.set_bone_pose_position(bone.hips, Vector3(0, hips_y, 0))
 	_rotate(rig, bone.hips, 0, -0.066 * weight * cos(a))
-	_rotate(rig, bone.chest, -0.02 - 0.22 * sprint + 0.011 * breath, 0.224 * weight * cos(a), 0.043 * weight * sin(a))
-	_rotate(rig, bone.head, 0.05 + 0.15 * sprint, -0.117 * weight * cos(a) + 0.13 * breath, -0.034 * weight * sin(a))
+	_rotate(
+		rig,
+		bone.chest,
+		-0.02 - 0.22 * sprint + 0.011 * breath,
+		0.224 * weight * cos(a),
+		0.043 * weight * sin(a)
+	)
+	_rotate(
+		rig,
+		bone.head,
+		0.05 + 0.15 * sprint,
+		-0.117 * weight * cos(a) + 0.13 * breath,
+		-0.034 * weight * sin(a)
+	)
 	for side in ["left", "right"]:
 		var right: bool = side == "right"
 		var step := fposmod(phase + (0.5 if right else 0.0), 1.0)
@@ -178,11 +190,19 @@ static func walk(model: Node3D, speed: float, time: float) -> void:
 		var lift := 0.103 + arc * (0.064 + sprint * 0.32 * (1 - swing)) * weight
 		lift += (0.091 if pitch > 0.0 else -0.219) * sin(pitch)
 		var down := hips_y - lift
-		var knee := acos(clampf((down * down + reach * reach - 0.425**2 - 0.412**2) / (2 * 0.425 * 0.412), -1, 1))
+		var knee := acos(
+			clampf((down * down + reach * reach - 0.425 ** 2 - 0.412 ** 2) / (2 * 0.425 * 0.412), -1, 1)
+		)
 		var thigh := atan2(reach, down) + atan2(0.412 * sin(knee), 0.425 + 0.412 * cos(knee))
-		_rotate(rig, bone[side+"Thigh"], thigh)
-		_rotate(rig, bone[side+"Shin"], -knee)
-		_rotate(rig, bone[side+"Foot"], pitch - thigh + knee)
+		_rotate(rig, bone[side + "Thigh"], thigh)
+		_rotate(rig, bone[side + "Shin"], -knee)
+		_rotate(rig, bone[side + "Foot"], pitch - thigh + knee)
 		var arm := weight * cos(TAU * (step - 0.09 * sprint))
-		_rotate(rig, bone[side+"Arm"], -0.1 - 0.32 * sprint - (0.39 + 0.28 * sprint) * arm, 0, (1 if right else -1) * (0.115 + 0.02 * breath + 0.025 * weight))
-		_rotate(rig, bone[side+"Forearm"], 0.156 + 0.116 * weight + sprint * 0.93 - 0.123 * arm)
+		_rotate(
+			rig,
+			bone[side + "Arm"],
+			-0.1 - 0.32 * sprint - (0.39 + 0.28 * sprint) * arm,
+			0,
+			(1 if right else -1) * (0.115 + 0.02 * breath + 0.025 * weight)
+		)
+		_rotate(rig, bone[side + "Forearm"], 0.156 + 0.116 * weight + sprint * 0.93 - 0.123 * arm)
