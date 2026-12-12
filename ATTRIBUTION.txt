@@ -1,0 +1,760 @@
+# Dhaka map data
+
+Road names and geometry, water and park polygons, and some place coordinates are derived from [OpenStreetMap](https://www.openstreetmap.org/copyright) © OpenStreetMap contributors. The derivative database in this directory and in the bundled game is available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+
+The source is the [Geofabrik Bangladesh extract](https://download.geofabrik.de/asia/bangladesh.html), snapshot bangladesh-261211.osm.pbf. To rebuild dhaka.json, install Python 3, osmium 4.4.0 and shapely 2.2.0, then run `python data/extract.py /path/to/bangladesh-261211.osm.pbf` from the project root. The packaged game runs offline without Python.
+
+Bounds are 90.31°–90.52° E, 23.64°–23.916° N. Positions are rounded to metres with a local equirectangular projection. Ways are simplified between junctions with a 1.6 m tolerance. The graph retains the large connected component containing the centre point. Selection includes major roads, residential streets and service roads. Paths, driveways, parking aisles, explicitly private or closed roads and disconnected segments are excluded. The game uses two-way arcade driving and flattened bridges. This data should not be used for navigation.
+
+The JSON holds a street name dictionary and a base64-encoded gzip payload. The uncompressed little-endian data starts with a uint32 edge count, then one record per edge with four int16 coordinates, one uint8 road rank (bit 3 indicates bridge) and a uint16 name index. Each following polygon has a water flag byte, uint16 point count and int16 x,z coordinate pairs.
+
+# Dhaka population data
+
+Bangladesh's 2022 Population and Housing Census counted **10,295,786 people** across Dhaka North and Dhaka South city corporations. The larger Dhaka district counted 14,734,701. All counts in `census.json` are enumerated residents. They describe a census snapshot, with no adjustment for undercounting or subsequent growth.
+
+| City corporation | Total | Male | Female | Hijra | People per km² |
+|---|---:|---:|---:|---:|---:|
+| Dhaka North | 5,990,723 | 3,270,135 | 2,720,379 | 209 | 30,531 |
+| Dhaka South | 4,305,063 | 2,339,434 | 1,965,459 | 170 | 39,406 |
+
+## How to read the data
+
+- `thanas` covers the 50 metropolitan thanas named in `districts.js`. The Bangladesh Bureau of Statistics (BBS) publishes 53 rows across the two corporations. Dhanmondi, Ramna and Sher-e-Bangla Nagar each have a portion in both. Adding the two portions once gives each thana's total. English spellings follow the game, including Uttara East for Uttara Purba, Uttara West for Uttra Pashchim and Tejgaon Industrial Area for Tejgaon Shilpa Elaka.
+- `regions` contains city corporations, surrounding upazilas and a Dhaka district fallback. These areas overlap. Summing the regions would count residents more than once. `density` is people per km². The approximate `areaKm2` of each city corporation is population divided by its published rounded density, rounded again to two decimals.
+- `male`, `female` and `hijra` use the census categories. The published age-by-sex tables include male and female counts. `maleAges`, `femaleAges` and their sum `ages` give counts for 0–9, 10–19, …, 80–89, 90+. Their combined denominator is `male + female`. No ages are imputed for the separately enumerated hijra population.
+- `districts` assigns a regional profile to each of the 150 game locations. `nearestThana` associates the 50 named thanas and another 85 central neighbourhoods with a representative thana. The 15 outlying anchors use their wider regional profiles. These are approximate place associations for the simulation, especially near boundaries. A thana total applies to the whole thana, even when several locations refer to it.
+- The game uses these aggregates to inform fictional crowds. A census does not measure passersby, commuters, visitors or street activity at a given hour. Local profiles are unsuitable for inferring any individual's characteristics.
+
+## Sources and checks
+
+1. Bangladesh Bureau of Statistics, [Population and Housing Census 2022, District Report for Dhaka, June 2024](https://objectstorage.ap-dcc-gazipur-1.oraclecloud15.com/n/axvjbnqprylg/b/V2Ministry/o/office-bbs/2026/4/6c4026f9-3ea4-493a-a0e3-c6d7c91fdc67.pdf) ([archived BBS copy](https://web.archive.org/web/20250919073322/http://203.112.218.101/storage/files/1/Publications/PHC_2021/Dhaka%20Division/District%20Report%20Dhaka_25062024.pdf)). Page numbers here are the printed page numbers.
+   - Table 01, pp. 107–112, gives thana population including all dwelling types. Table P19, pp. 331–332, gives male and female counts. Their sum subtracted from Table 01 gives `hijra`. For `under10`, subtract the population aged 10+ in Table P03, pp. 152–162, from P19's male and female total. The 50 rows sum to 5,609,569 male, 4,685,838 female, 379 hijra and 1,523,954 aged 0–9 in the age tables. Each subtotal matches the two corporations combined.
+   - Table P01, pp. 136–141, provides five-year age groups for Dhaka district, both corporations, Keraniganj and Savar. Sum adjacent groups into decades and all groups aged 90+ into a final bin. For Keraniganj, Table P06 on p. 208 includes two women aged 100+ missing from P01. Including them reconciles the 90+ group to the published total. The district area and density are from pp. xiii–xiv.
+2. BBS, [National Report, Volume I](https://objectstorage.ap-dcc-gazipur-1.oraclecloud15.com/n/axvjbnqprylg/b/V2Ministry/o/office-bbs/2024/12/ad6c94d02722448f92690a27c4313ec9.pdf), Table 3.2.6, p. 56, provides population, sex counts and density for Dhaka North, Dhaka South, Gazipur and Narayanganj city corporations. The [Urban Area Report, January 2025](https://objectstorage.ap-dcc-gazipur-1.oraclecloud15.com/n/axvjbnqprylg/b/V2Ministry/o/office-bbs/2024/12/fe6eeb0c1f364676877a4a7ef77989cc.pdf), Table 3.2.5, confirms the figures.
+3. Thomas Brinkhoff, *City Population*, age and sex tables attributed to BBS. [Dhaka district](https://citypopulation.de/en/bangladesh/admin/26__dhaka/), [North](https://citypopulation.de/en/bangladesh/admin/dhaka/2625__dhaka_north/), [South](https://citypopulation.de/en/bangladesh/admin/dhaka/2620__dhaka_south/), [Keraniganj](https://citypopulation.de/en/bangladesh/admin/dhaka/2638__keraniganj/) and [Savar](https://citypopulation.de/en/bangladesh/admin/dhaka/2672__savar/) provided an independent check on the decade sums. The age profiles for [Gazipur](https://citypopulation.de/en/bangladesh/admin/gazipur/3333__gazipur/), [Narayanganj](https://citypopulation.de/en/bangladesh/admin/narayanganj/6744__narayanganj/), [Rupganj](https://citypopulation.de/en/bangladesh/admin/narayanganj/6768__rupganj/) and [Narayanganj Sadar](https://citypopulation.de/en/bangladesh/admin/narayanganj/6758__narayanganj_sadar/) use those BBS-based tables. This source also supplies Rupganj and Narayanganj Sadar counts and all four upazila areas and densities. Some areas are derived from geospatial data. For city corporations the official BBS density takes precedence.
+
+# Residential population estimates
+
+The local density layer in `density.json` is adapted from [WorldPop’s Bangladesh estimates for 2022](https://hub.worldpop.org/geodata/summary?id=72492), constrained 100 m grid, R2025A v1. The source and this adaptation are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+WorldPop models how residents are distributed across the landscape. The layer influences the size of nearby pedestrian groups. It does not measure actual street activity, give live counts or identify individual people. This release is an alpha product, and its estimates may differ from census counts. It is separate from the BBS demographic tables and the OpenStreetMap road network.
+
+## Rebuild
+
+Download the [original GeoTIFF](https://data.worldpop.org/GIS/Population/Global_2015_2030/R2025A/2022/BGD/v1/100m/constrained/bgd_pop_2022_CN_100m_R2025A_v1.tif). Use Python 3.11 or later with Rasterio and NumPy. From the project root, run
+
+```sh
+python3 data/density.py /path/to/bgd_pop_2022_CN_100m_R2025A_v1.tif
+```
+
+The script verifies the original file by SHA-256 and crops to the game map with a margin. It sums people in blocks of 5 × 5 source pixels, counting masked pixels as zero for this constrained grid. Each block spans 15 arcseconds per side, about 425 by 461 metres at Dhaka. Dividing by the block’s full area on WGS84 gives residents per square kilometre, rounded to the nearest hundred. The result contains 53 columns and 69 rows ordered west to east, then north to south. The game interpolates between block centres and rounds to the same precision. This smoothing can obscure local contrasts along riverbanks and other boundaries.
+
+## Citation
+
+Bondarenko M., Priyatikanto R., Tejedor-Garavito N., Zhang W., McKeen T., Cunningham A., Woods T., Hilton J., Cihan D., Nosatiuk B., Brinkhoff T., Tatem A. and Sorichetta A. (2025). *Constrained estimates of 2015–2030 total number of people per grid square at a resolution of 3 arc (approximately 100m at the equator) R2025A version v1*. Global Demographic Data Project, funded by the Bill and Melinda Gates Foundation (INV-045237). WorldPop, School of Geography and Environmental Science, University of Southampton. [DOI 10.5258/SOTON/WP00839](https://doi.org/10.5258/SOTON/WP00839).
+
+# Shop signs and public venues
+
+The business and public venue records in `shops.json` and `public.json` are derived from [OpenStreetMap](https://www.openstreetmap.org/copyright) © OpenStreetMap contributors. These databases and their bundled copies are available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The source is the [Geofabrik Bangladesh extract](https://download.geofabrik.de/asia/bangladesh.html), snapshot `bangladesh-261211.osm.pbf`, also used for the street graph. See [map data notes](README.md).
+
+| Database | Records | Both name forms | Bengali only | Latin script only |
+| --- | ---: | ---: | ---: | ---: |
+| Shops and commercial services | 10,553 | 830 | 137 | 9,586 |
+| Public venues and visitor areas | 5,287 | 1,215 | 83 | 3,989 |
+
+Each record is `[x, z, Bengali name, Latin-script name, game interior type, category]`. A blank name indicates that no usable name was found in that script. Names come from the OSM tags `name:bn`, `name:en` and `name`. Some Latin-script names are transliterations. The extractor separates bilingual labels where possible and removes some appended addresses. It retains mapped spelling, which can include errors or former names. The Bengali words in `kinds.json` are translations of categories such as “Bookshop” and “Station”. A category printed beside a name describes the activity at the venue.
+
+The extractor selects named nodes and closed ways within the game bounds. It projects points to game coordinates rounded to metres, using the average of boundary vertices for closed ways. Filters select business categories, civic counters, public gathering spaces, educational and hospital reception areas, transport terminals, museums, libraries and other visitor destinations. Records with explicit access restrictions, suspected contact information or ambiguous labels are filtered. The extractor merges nearby records sharing a name within 40 m and nearby rail station labels within 85 m. Multiple businesses may occupy the same location.
+
+The extractor cross-checks several broad or ambiguous tags against the mapped name. For example, some beauty parlours have the same fitness centre tag as gyms. The extractor labels these as salons and requires a sports-related name before displaying a sports centre label. It also filters room names and residences on academic campuses.
+
+The data is a sample of mapped venues. It cannot establish current public access, opening hours, occupancy or exact building locations. A game sign can be attached to a nearby street facade. The signs use original typography, colours and artwork. All layouts, services, staff and dialogue are fictional. Inclusion does not imply endorsement by a real person, organisation or business.
+
+## Rebuild
+
+Install Python 3 and osmium 4.4.0. Run these commands from the project root with the same source file.
+
+```sh
+python data/shops.py /path/to/bangladesh-261211.osm.pbf
+python data/public.py /path/to/bangladesh-261211.osm.pbf
+```
+
+The second script uses the first database to filter repeats. The game works offline with the prebuilt JSON.
+
+# Dhaka street traffic
+
+The game uses historical Dhaka congestion patterns to set traffic volume and cruising speed. It runs offline. The phone shows an **estimated car speed** and the area contributing the largest share of the local profile. The figures do not describe current road conditions.
+
+## What the data shows
+
+Sadia Tabassum's [Dhaka_Traffic_Data, Mendeley Data v1](https://doi.org/10.17632/phkvy2xwrt.1) contains 8,640 ten-minute records for 81 named areas, from 7 April to 6 June 2026. The table below shows the busiest half-hour in each area's profile, before spatial smoothing. The number in parentheses is the mean congestion index for that window. Higher values indicate heavier traffic.
+
+| Area | Sunday–Thursday | Friday–Saturday |
+|---|---|---|
+| Farmgate | 09:00–09:30 (3.087) | 20:00–20:30 (2.041) |
+| Gulshan 1 | 18:00–18:30 (2.958) | 19:30–20:00 (1.817) |
+| Mirpur 10 | 19:30–20:00 (1.930) | 19:30–20:00 (1.920) |
+| Gabtoli | 22:00–22:30 (3.281) | 22:00–22:30 (2.968) |
+| All 81 routes, equally weighted | 18:00–18:30 (1.864) | 19:30–20:00 (1.720) |
+
+These differences carry through to the game. For example, Farmgate traffic builds in the morning on working days. Gabtoli continues getting busier well after sunset.
+
+## Preparing the observations
+
+Download the [source ZIP](https://data.mendeley.com/public-api/zip/phkvy2xwrt/download/1). Run `python3 data/traffic.py /path/to/Dhaka_Traffic_Data.zip` from the project root. The script uses the Python standard library, verifies source files by SHA-256 and writes `data/traffic.json`.
+
+- The script reads `traffic_mci_2026.csv` in the clock time supplied by the publisher. It verifies the sequence and range, skips 327 blank fields and uses 699,513 index values. Each route's `mci` array stores 48 half-hour means for Sunday through Thursday followed by 48 for Friday and Saturday. Divide by 1,000 to recover index units. The all-route profile is an equal-weight mean of the route profiles.
+- The script projects `sample_points.json` into the game's metre coordinates. It keeps endpoints and intermediate samples at least 60 m from the preceding retained point, giving 1,591 coordinate pairs. The samples describe surveyed routes. They do not cover every street.
+- The source study period is about two months. The repository does not give detailed sensor provenance, speed units or a rule for converting its index to km/h. The index is used as published. The computations below are the game's estimates.
+
+## From data to traffic
+
+1. **Time and location.** The 720-second day starts on Tuesday at 18:00. The cycle advances through the week. The Day, Sunset and Night presets use 13:00, 18:00 and 01:00. The game interpolates between half-hour midpoints, including across midnight. It weights nearby routes by distance to their closest survey point, favouring a matching place name at a crossing. Local weight falls from 90% at a sample to zero at 1.2 km. Beyond that distance the game uses the all-route mean, labelled Dhaka.
+2. **Traffic volumes.** The car pool responds to the local congestion index and the all-route time profile. A second input comes from [Shakil's Sony Square–Mirpur 10 field survey](https://doi.org/10.21203/rs.3.rs-7064026/v1), 31 January–9 February 2025. The `Flow (30 min)` columns of Tables 2.2–2.5 sum to 1,325.7 vehicles at 08:00, 636.7 at 12:00, 738.6 at 14:00 and 1,484.4 at 18:30. These are reported flows across six vehicle types. The preprint's passenger-car-unit totals are inconsistent with its rows, so the script uses the flow columns directly. Relative to the observed evening maximum, the interpolated series contributes 50% around Mirpur 10 and 17% elsewhere during survey hours. Its weight fades to zero over one hour at each end. No overnight counts are supplied by this survey.
+3. **Speed.** [Dasgupta, Wheeler, Khaliquzzaman and Huq, *Siting Priorities for Congestion-Reducing Projects in Dhaka*](https://openknowledge.worldbank.org/entities/publication/790c95fa-456a-48f2-987b-8d5e236058e0), Table 1, gives sample-derived local speed equivalents of 30, 15, 7 and 4 km/h for four traffic colour classes. The game treats index values 1–4 as corresponding levels and interpolates between them. This alignment is a modelling assumption across two studies. The phone's congestion labels use the resulting speed as a fraction of the road's clear-weather target.
+4. **Road type.** [Al Mahmud et al., 2021](https://doi.org/10.1109/R10-HTC53172.2021.9641636), [Table 2](https://www.researchgate.net/figure/Average-traffic-speed-comparison-based-on-road-types-and-timestamps_tbl2_357266203), reports Dhaka taxi GPS-derived traffic speeds in four six-hour windows. The game uses each class's highest reported mean as its clear-road reference, 30 km/h for primary, 26 for secondary and 29 for tertiary roads. Residential and service street targets of 18.36 and 15.12 km/h are gameplay choices. The reference is multiplied by the estimated speed fraction. Rain reduces the target by 19%. Vehicles can move more slowly when turning, queuing or following a slower vehicle.
+5. **Capacity.** [WorldPop residential density](DENSITY.md), road class and eight studied intersections influence the number of vehicles that fit in a scene. [Sarker, Sakib and Nower, 2025](https://www.scitepress.org/Papers/2025/132962/132962.pdf), Tables 1 and 3, provides coordinates and congestion propagation scores for Kawran Bazar, Shahbagh, Kakrail, FDC, Farmgate, Mohammadpur Bus Stand, Dhanmondi 32 and Science Lab. The game scales each score relative to the largest and reduces its influence linearly to zero over 360 m. Those scores measure the potential spread of congestion.
+
+## Scope and credits
+
+The number of rendered vehicles is a scaled sample. It can reach 40 moving vehicles, or 21 in lite mode, plus parked vehicles. Traffic near the player can linger briefly as demand falls. Individual trips, lane choices, the weather adjustment, class weights and signal timings are simulated. Buses favour major roads and avoid residential and service roads. Rickshaws favour local streets, reflecting [Dhaka's narrow lanes and limited bus access](https://www.thedailystar.net/slow-reads/unheard-voices/news/why-dhaka-cannot-simply-ban-the-rickshaw-4276346). Drivers keep left and queue at larger junctions. The [game road graph](README.md) allows two-way travel and flattens bridges.
+
+The route and time profiles adapt Tabassum, Sadia (2026), *Dhaka_Traffic_Data*, Mendeley Data, v1, [doi:10.17632/phkvy2xwrt.1](https://doi.org/10.17632/phkvy2xwrt.1). The four flow totals adapt Md. Shakil (2025), *A Study on Traffic Flow Characteristics and Volume Analysis for Future Solution – A Case Study at Sony Square to Mirpur 10*, [doi:10.21203/rs.3.rs-7064026/v1](https://doi.org/10.21203/rs.3.rs-7064026/v1). Both are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes include spatial thinning, temporal averaging and summing vehicle flows.
+
+# Dhaka passenger fares
+
+These are historical Dhaka rate cards for an offline simulation. The numbers are in nominal Bangladeshi taka at the dates below. Actual booking prices, negotiated fares and drivers’ take-home earnings can differ substantially.
+
+| Game vehicle | Published base | Distance charge | Time charge | Reference date |
+| --- | --- | --- | --- | --- |
+| Sedan | ৳40 | ৳18 per km | ৳3 per journey minute | 15 September 2017 |
+| Motorcycle | ৳30 | ৳12 per km | ৳0.50 per journey minute | 16 September 2018 |
+| CNG auto-rickshaw | ৳40 covering the first 2 km | ৳12 per km beyond 2 km | ৳2 per waiting minute | Effective 1 November 2015, reported again in February 2025 |
+
+## Sources
+
+- Uber Dhaka’s [15 September 2017 announcement](https://www.uber.com/bd/en/blog/dhaka-your-ride-choices-are-arriving-now/) provides separate price lists for Premier and UberX. The game’s sedan uses the UberX list.
+- Uber Bangladesh’s [16 September 2018 motorcycle price announcement](https://www.uber.com/bd/en/blog/moto-pricecut/) also gives approximate quotes of ৳121 for Banani to NSU, ৳95 for Dhanmondi to Mohammadpur, and ৳89 for Mohakhali to Tejgaon. Those are examples published by the operator. The game calculates each ride from its own route and timing.
+- H. I. Tusher, A. Hasnat and F. I. Rahman, [*A Circumstantial Review on Ride-sharing Profile in Dhaka City*](https://www.jcepm.com/article_115528_9d6d90f917812e7a50b2aee43cce93d6.pdf), accepted 6 October 2020, table 1 and figure 9, corroborate both app rate cards. These sources specify no separate city minimum for either selected app service. The game applies their base amounts, with no additional minimum.
+- [Prothom Alo, 28 January 2024](https://en.prothomalo.com/bangladesh/city/ak08ei9ita) reports the effective date of the CNG meter schedule and explains that delays, traffic jams and signals count as waiting. [The Business Standard, 11 February 2025](https://www.tbsnews.net/bangladesh/cng-drivers-face-tk50000-fine-6-months-imprisonment-charging-fare-higher-meter-1066706) gives the same schedule and describes the gap between metered and negotiated fares.
+
+## Game assumptions
+
+`fare(kind, metres, minutes)` uses route length and the billable time from the table. The app quote rounds estimated journey time up to a full minute with a one-minute floor. The CNG quote estimates stopped time from the game’s traffic lights. With an 11-second red phase in a 20-second cycle, random arrival gives an average delay of about 3.03 seconds per signal. These timing rules are gameplay assumptions.
+
+The fare calculation rounds the final price to the nearest whole taka, with half taka rounded up. Prices exclude surge multipliers, tolls, discounts, fees, commissions and inflation adjustments.
+
+For a hypothetical 5 km ride lasting 20 minutes, the sedan comes to ৳190 and the motorcycle to ৳100. For the same distance the CNG meter comes to ৳76 with no waiting or ৳86 with five minutes stopped.
+
+# Dhaka menu prices and overnight stays
+
+`meals.json` contains 16 food and drink listings and three room rates in Bangladeshi taka. Each row gives one menu quantity or one overnight stay. These are examples for the game. Each named vendor supplies a price reference, and other venues may charge differently.
+
+`date` records when the price was observed, in UTC for online listings. The historical tea price uses the newspaper publication date. The listings were checked on 12 December 2026 UTC. English and Bangla item labels have been shortened for the game. Food prices exclude delivery charges, order minimums, temporary discounts and vouchers. No currency conversions or inflation adjustments were made.
+
+## Menu sources
+
+| Source | Selection and price in taka |
+| --- | --- |
+| [The Daily Star, “Comrade, give me a cup!”](https://www.thedailystar.net/news/bangladesh/news/comrade-give-me-cup-3333666) | The report published on 30 May 2023 quotes 20 for one cup of milk tea at Biplobi der Cha, Shantinagar Mor. This is a historical stall price. |
+| [Matir Hari, Mirpur 1, via foodpanda](https://www.foodpanda.com.bd/restaurant/l4m7/matir-hari-l4m7) | The regular prices before the 12% promotion were 40 for an omelette, 50 for two plain parathas, 70 as the starting price for chicken shingara, 115 for egg fried rice, 120 for ten coconut naru and 150 for five sweet bakarkhani. The shingara listing gives no piece count. |
+| [Rajdhani Resturant, Banasree, via foodpanda](https://www.foodpanda.com.bd/restaurant/cqry/rajdhani-resturant-cqry?opening_type=pickup) | The regular prices before the 15% promotion were 20 for 500 ml of water and 200 for an order of morog polao. |
+| [Kacchi Bhai menu](https://www.kacchibhai.com/menu) | One-person entries list borhani at 80, malai lassi at 100, firni at 70 and beef chui jhal with polao at 270. Basmati kacchi, mutton tehari with borhani, and polao with beef rezala and borhani each cost 330. The chain notes that prices can vary by branch. |
+
+## Lodging sources
+
+| Source | Price basis |
+| --- | --- |
+| [Dhanmondi Lake View Hotel on eTripi](https://etripi.com/hotel/dhanmondi-lake-view-hotel?check_in=2026-12-18&amp;check_out=2026-12-19&amp;rooms=1&amp;adults=2&amp;children=0&amp;city_id=153863&amp;search_text=Dhaka&amp;currency=BDT) | The [Dhaka search results](https://etripi.com/hotels/dhaka) showed a discounted, non-refundable one-room rate of 1,375 plus 206 in taxes and fees, or **1,581 total** for 18–19 December 2026. The hotel page showed the same starting price for one night. The game uses this dated example as its budget option. |
+| [Bangladesh Parjatan Corporation, Hotel Abakash, Mohakhali](https://hotels.gov.bd/frontend/hotel/1-hotel-abakash) | The official “Rooms We Offer” list shows 6,000 for the AC Deluxe Double Bed Room and 7,000 for the AC Deluxe Double Bed Suite Room. The game uses each listed amount for one night. The list leaves tax and service charge treatment unspecified. |
+
+Room availability and rates can change with dates and occupancy. The game keeps these prices offline and never makes a real reservation or charge.
+
+# Bangladesh retail prices
+
+The 42 items in `store.json` use publicly advertised Bangladesh retail prices in taka. We checked each linked product page on 12 December 2026 UTC. Each `date` is the retrieval date. Search and page caches can reflect an earlier listing. Prices are fixed for offline play.
+
+The value is the displayed selling price for the listed pack, including advertised discounts. Star Tech products use the cash price. Yellow displays prices before VAT. The game does not add VAT, shipping, weight charges, subscriptions or order-level discounts. A listing can show a price even if a size or product is out of stock.
+
+The game assigns items by shop category. For specialist products, the `kinds` field lists matching venue categories. Raw chicken and uncooked rice are grocery items that require preparation. The merchants below are reference sources. The simulation makes no claim about any particular mapped shop's stock, prices or endorsements. English and Bangla names have been shortened for the game. Product packaging and store interiors are original game art.
+
+| Product and listing | Unit | Price | Merchant |
+| --- | --- | ---: | --- |
+| [Mum Water](https://www.arogga.com/product/58069/mum-water-500ml) | 500 ml | ৳12 | Arogga |
+| [Bombay Sweets Dalmoth](https://www.retailerbd.com/product/bombay-sweets-dalmoth-300-gm/) | 300 g | ৳100 | RetailerBD |
+| [Ceramic Coffee Mug](https://www.exclusivecrockery.com/products/ceramic-coffee-mug) | 350 ml mug | ৳450 | Exclusive Crockery |
+| [Yellow Regular Fit Solid T-Shirt](https://www.yellowclothing.net/products/m-t-shirt-88) | 1 shirt | ৳995 | Yellow |
+| [Fresh English Exercise Books](https://www.rokomari.com/product/536400/fresh-exercise-book-84-page-12pcs-english-khata) | 12 × 84 pages | ৳420 | Rokomari |
+| [Matador Orbit Blue Pens](https://www.rokomari.com/product/242685/matador-orbit-ball-pen-blue-ink-12-pcs) | 12 pens | ৳60 | Rokomari |
+| [Himu by Humayun Ahmed](https://www.rokomari.com/book/1277/himu) | 1 hardcover | ৳211 | Rokomari |
+| [XO NB282 USB to Type-C Cable](https://www.startech.com.bd/xo-nb282-1-meter-usb-to-type-c-cable) | 1 m | ৳240 | Star Tech |
+| [XO L37 Charger with Type-C Cable](https://www.startech.com.bd/xo-l37-charger-with-usb-type-c-cable) | 1 set | ৳280 | Star Tech |
+| [PRAN Frooto Mango](https://www.arogga.com/product/78220/pran-frooto-mango-250ml) | 250 ml | ৳22 | Arogga |
+| [Clemon](https://www.arogga.com/product/79644/clemon-250ml) | 250 ml | ৳18 | Arogga |
+| [Kazi Farms Sliced Fruit Cake](https://www.arogga.com/product/79394/kazifarms-sliced-fruit-cake-65gm-pack) | 65 g | ৳29 | Arogga |
+| [Funtastic Classic Chanachur](https://www.arogga.com/product/97206/funtastic-classic-chanachur-150g) | 150 g | ৳46 | Arogga |
+| [Cadbury 5 Star Chocolate Bar](https://www.arogga.com/product/37694/cadbury-5-star-new-softer-chocolate-bar-24g) | 24 g | ৳30 | Arogga |
+| [All Time Family Chocolate Cake](https://www.arogga.com/product/75810/all-time-family-chocolate-cake-220g) | 220 g | ৳121 | Arogga |
+| [Mister Potato Original Crisps](https://www.rokomari.com/product/271319/mister-potato-crisps-original-100gm) | 100 g | ৳425 | Rokomari |
+| [Akij Daily Sweet Toast](https://www.rokomari.com/product/382144/akij-daily-sweet-toast-180-gm) | 180 g | ৳49 | Rokomari |
+| [Akij Daily Butter Cookies](https://www.rokomari.com/product/382141/akij-daily-butter-cookies-300-gm) | 300 g | ৳99 | Rokomari |
+| [GQ Spicy Chira Badam](https://www.rokomari.com/product/511876/gq-spicy-chira-badam-30gm-pack-of-5-packets) | 5 × 30 g | ৳49 | Rokomari |
+| [Red Rose Stand Bouquet](https://radianbd.com/p/forty-love-fresh-40-piece-red-rose-stand-bouquet) | 40 roses | ৳2,250 | Radian |
+| [Pink Lily and Rose Bouquet](https://radianbd.com/p/pink-lily-pink-rose-bouquet-lavender-wrap) | 1 bouquet | ৳2,200 | Radian |
+| [Moyurakkhi by Humayun Ahmed](https://www.rokomari.com/book/890/moyurakkhi-himu-series-er-1st-book) | 1 hardcover | ৳180 | Rokomari |
+| [Savory Aromatic Chinigura Rice](https://www.arogga.com/product/91283/savory-aromatic-chinigura-rice-1kg) | 1 kg | ৳175 | Arogga |
+| [Tuktak Chalta Pickle](https://www.arogga.com/product/97954/tuktak-chalta-pickle-200g) | 200 g | ৳260 | Arogga |
+| [Maxell AA Alkaline Batteries](https://www.arogga.com/product/82321/maxell-alkaline-lr6-gd-2b-aa-1-5v-2-pcs) | 2 batteries | ৳220 | Arogga |
+| [Funtastic Potato Crackers](https://www.arogga.com/product/97192/funtastic-potato-crackers) | 13 g | ৳9 | Arogga |
+| [Yellow Regular Fit Casual Shirt](https://www.yellowclothing.net/products/m-c-shirt-213) | 1 shirt | ৳1,795 | Yellow |
+| [English Handwriting Workbook](https://www.rokomari.com/product/214811/handwriting-exercise-book-english-words) | 1 workbook | ৳59 | Rokomari |
+| [Aarong Dairy UHT Milk](https://www.arogga.com/product/54456/aarong-dairy-uht-milk-200ml) | 200 ml | ৳29 | Arogga |
+| [Bata Ethan 2.0 Sandals](https://www.batabd.com/products/bata-men-ethan-2-0-mens-sandals) | 1 pair | ৳1,499 | Bata |
+| [Nivea Original Care Lip Balm](https://www.arogga.com/product/95216/nivea-original-care-lip-balm-4-8g-24h-moisture-with-shea-butter-natural-oils) | 4.8 g | ৳280 | Arogga |
+| [QYTOYS 3×3 Speed Cube](https://www.rokomari.com/product/478221/qytoys-sticker-less-3x3-puzzle-speed-cube-magic-rubik-s-cube-puzzle-toy-5-6-cm) | 1 cube, 5.6 cm | ৳222 | Rokomari |
+| [INGCO HSMT08316 Measuring Tape](https://www.rokomari.com/product/438688/ingco-steel-measuring-tape) | 3 m | ৳200 | Rokomari |
+| [Curren 8359 Quartz Watch](https://www.rokomari.com/product/379848/curren-s-business-creative-watch-for-men) | 1 watch | ৳1,579 | Rokomari |
+| [Yellow Printed Cotton Saree](https://www.yellowclothing.net/products/saree-47) | 1 saree + blouse piece | ৳4,795 | Yellow |
+| [Green Apples](https://shadho.com/product/green-apple-1kg-gm/) | 1 kg | ৳490 | Shadho |
+| [Red Canvas Backpack](https://www.rokomari.com/product/437744/casual-contrast-color-canvas-backpack-red) | 1 bag | ৳1,675 | Rokomari |
+| [Cricket Tennis Balls](https://www.rokomari.com/product/350771/cricket-tennis-ball-for-play-3-pcs) | 3 balls | ৳159 | Rokomari |
+| [Light Grey Spray Paint](https://www.rokomari.com/product/498301/spray-paint-light-grey-400ml) | 400 ml | ৳250 | Rokomari |
+| [Green Crystal Earrings](https://www.rokomari.com/product/515397/green-crystal-luxury-earring-party-earring-engagement-wedding-jewelry-earring) | 1 set | ৳229 | Rokomari |
+| [Broiler Chicken, Skin On](https://shadho.com/product/broiler-chicken-skin-on1kg/) | 1 kg | ৳210 | Shadho |
+| [Shobri Bananas](https://shadho.com/product/banana-shobri-12-pc/) | 12 bananas | ৳130 | Shadho |
+
+# Spoken Bangla dialogue
+
+The game contains original Bangla conversations. Each spoken line has two synthetic readings, generated with the [SYSPIN Bengali female VITS model](https://huggingface.co/SYSPIN/vits_Bengali_Female) and [SYSPIN Bengali male VITS model](https://huggingface.co/SYSPIN/vits_Bengali_Male). Both model repositories list the MIT license. No training recordings or model weights are distributed with the game. Pronunciation and accents can differ from speech in Dhaka. Music and ambient effects are synthesized using Web Audio.
+
+To reproduce the tracks, install Node.js, FFmpeg and Python 3.12. The rendering environment used torch and torchaudio 2.8.0 CPU, coqui-tts 0.27.5, transformers 4.57.6, six and bangla 0.0.2. Download config.json and best_model.pth from each model repository and prefix each file with Female. or Male. in one model directory. Run the following commands from the game project.
+
+    python3 data/dialogue.py /path/to/models Female
+    python3 data/dialogue.py /path/to/models Male
+    python3 data/dialogue.py /path/to/models
+
+The script caches MP3s by speaker and line in the system temporary directory under dhaka-voice-bn. The last command packs them into data/dialogue.json. The website loads individual tracks on demand. The offline game embeds the complete bank.
+
+three
+The MIT License
+
+Copyright © 2010-2025 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+@fontsource/barlow
+Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) Barlow-ThinItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) Barlow-ExtraLight.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) Barlow-ExtraLightItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) Barlow-Light.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) Barlow-LightItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) Barlow-Regular.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) Barlow-Italic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) Barlow-Medium.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) Barlow-MediumItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) Barlow-SemiBold.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) Barlow-SemiBoldItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) Barlow-Bold.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) Barlow-BoldItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) Barlow-ExtraBold.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) Barlow-ExtraBoldItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) Barlow-Black.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) Barlow-BlackItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION &amp; CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+@fontsource/barlow-condensed
+Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-ThinItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-ExtraLight.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-ExtraLightItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-Light.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-LightItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-Regular.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-Italic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-Medium.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-MediumItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-SemiBold.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-SemiBoldItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-Bold.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-BoldItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-ExtraBold.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-ExtraBoldItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-Black.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) BarlowCondensed-BlackItalic.ttf: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION &amp; CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+@fontsource/yellowtail
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright (c) 2011 by Brian J. Bonislawsky DBA Astigmatic (AOETI). All rights reserved. Available under the Apache 2.0 licence. http://www.apache.org/licenses/LICENSE-2.0.html
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+@fontsource/noto-sans-bengali
+Copyright 2025 The Noto Project Authors (https://github.com/notofonts/bengali)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION &amp; CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+Additional road textures by Poly Haven under CC0 1.0
+https://polyhaven.com/a/asphalt_02
+
+Godot Engine
+https://godotengine.org/license/
+Godot third-party notices
+https://github.com/godotengine/godot/blob/4.7.2-stable/COPYRIGHT.txt
+
+The source documentation above refers to the original offline game's data
+formats. In the native project world/dhaka.bin contains the derived road
+and water database. Its layout and reading routines are in scripts/roads.gd.
+The OpenStreetMap derivative database remains available under ODbL 1.0.
+https://opendatacommons.org/licenses/odbl/1-0/

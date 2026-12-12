@@ -1,0 +1,498 @@
+{
+  "palace": [],
+  "mosque": [],
+  "ferry": [],
+  "flag": [],
+  "tree": [],
+  "palm": [],
+  "palm_1": [],
+  "palm_2": [],
+  "stall": [],
+  "stall_1": [],
+  "stall_2": [],
+  "lamp": [],
+  "fence": [],
+  "bridge": [],
+  "skyline": [],
+  "parliament": [],
+  "fort": [],
+  "curzon": [],
+  "shaheed": [],
+  "cricket": [],
+  "station": [],
+  "airport": [],
+  "temple": [],
+  "museum": [],
+  "old_0": [
+    {
+      "bn": "ঢাকা হোটেল",
+      "en": "DHAKA HOTEL",
+      "type": "hotel",
+      "offset": -2.4798074650302526
+    },
+    {
+      "bn": "চা ঘর",
+      "en": "CHA GHOR",
+      "type": "tea",
+      "offset": 4.960192534969748
+    }
+  ],
+  "old_1": [
+    {
+      "bn": "নীল আকাশ ট্রাভেলস",
+      "en": "NEEL AKASH TRAVELS",
+      "type": "transit",
+      "offset": -2.668739509212971
+    },
+    {
+      "bn": "মায়ের দোয়া",
+      "en": "MAYER DOA",
+      "type": "store",
+      "offset": 4.7712604907870295
+    }
+  ],
+  "old_2": [
+    {
+      "bn": "সোনার বাংলা জুয়েলার্স",
+      "en": "SONAR BANGLA JEWELLERS",
+      "type": "store",
+      "offset": -2.8576715533956882
+    },
+    {
+      "bn": "মিষ্টি ঘর",
+      "en": "MISHTI GHOR",
+      "type": "tea",
+      "offset": 4.582328446604312
+    }
+  ],
+  "old_3": [
+    {
+      "bn": "পদ্মা বস্ত্রালয়",
+      "en": "PADMA TEXTILES",
+      "type": "store",
+      "offset": -2.4514035975784063
+    },
+    {
+      "bn": "রবি সেলুন",
+      "en": "ROBI SALON",
+      "type": "salon",
+      "offset": 4.988596402421594
+    }
+  ],
+  "old_4": [
+    {
+      "bn": "মধুমিতা মিষ্টান্ন",
+      "en": "MADHUMITA SWEETS",
+      "type": "tea",
+      "offset": -2.6403356417611246
+    },
+    {
+      "bn": "ফুলের মেলা",
+      "en": "FULER MELA",
+      "type": "store",
+      "offset": 4.799664358238876
+    }
+  ],
+  "old_5": [
+    {
+      "bn": "চাঁদনী সিনেমা",
+      "en": "CHANDNI CINEMA",
+      "type": "cinema",
+      "offset": -2.829267685943842
+    },
+    {
+      "bn": "জনতা স্টোর",
+      "en": "JANATA STORE",
+      "type": "store",
+      "offset": 4.6107323140561585
+    }
+  ],
+  "old_6": [
+    {
+      "bn": "রাজধানী রেস্তোরাঁ",
+      "en": "RAJDHANI RESTAURANT",
+      "type": "tea",
+      "offset": -2.42299973012656
+    },
+    {
+      "bn": "চা ঘর",
+      "en": "CHA GHOR",
+      "type": "tea",
+      "offset": 5.01700026987344
+    }
+  ],
+  "old_7": [
+    {
+      "bn": "সবুজ স্টোর",
+      "en": "SABUJ STORE",
+      "type": "store",
+      "offset": -2.6119317743092774
+    },
+    {
+      "bn": "মায়ের দোয়া",
+      "en": "MAYER DOA",
+      "type": "store",
+      "offset": 4.828068225690723
+    }
+  ],
+  "old_8": [
+    {
+      "bn": "তাজ ইলেকট্রনিক্স",
+      "en": "TAJ ELECTRONICS",
+      "type": "store",
+      "offset": -2.8008638184919956
+    },
+    {
+      "bn": "মিষ্টি ঘর",
+      "en": "MISHTI GHOR",
+      "type": "tea",
+      "offset": 4.639136181508005
+    }
+  ],
+  "old_9": [
+    {
+      "bn": "ক্যাফে বাংলা",
+      "en": "CAFE BANGLA",
+      "type": "tea",
+      "offset": -2.3945958626747137
+    },
+    {
+      "bn": "রবি সেলুন",
+      "en": "ROBI SALON",
+      "type": "salon",
+      "offset": 5.045404137325287
+    }
+  ],
+  "old_10": [
+    {
+      "bn": "বেঙ্গল মোটরস",
+      "en": "BENGAL MOTORS",
+      "type": "garage",
+      "offset": -2.583527906857431
+    },
+    {
+      "bn": "ফুলের মেলা",
+      "en": "FULER MELA",
+      "type": "store",
+      "offset": 4.856472093142569
+    }
+  ],
+  "old_11": [
+    {
+      "bn": "যমুনা টেলিকম",
+      "en": "JAMUNA TELECOM",
+      "type": "store",
+      "offset": -2.7724599510401493
+    },
+    {
+      "bn": "জনতা স্টোর",
+      "en": "JANATA STORE",
+      "type": "store",
+      "offset": 4.667540048959851
+    }
+  ],
+  "old_12": [
+    {
+      "bn": "বই বাজার",
+      "en": "BOI BAZAR",
+      "type": "books",
+      "offset": -2.3661919952228674
+    },
+    {
+      "bn": "চা ঘর",
+      "en": "CHA GHOR",
+      "type": "tea",
+      "offset": 5.073808004777133
+    }
+  ],
+  "old_13": [
+    {
+      "bn": "হোটেল সুরমা",
+      "en": "HOTEL SURMA",
+      "type": "hotel",
+      "offset": -2.555124039405584
+    },
+    {
+      "bn": "মায়ের দোয়া",
+      "en": "MAYER DOA",
+      "type": "store",
+      "offset": 4.8848759605944165
+    }
+  ],
+  "old_14": [
+    {
+      "bn": "সুরের ভুবন",
+      "en": "SURER BHUBON",
+      "type": "store",
+      "offset": -2.744056083588302
+    },
+    {
+      "bn": "মিষ্টি ঘর",
+      "en": "MISHTI GHOR",
+      "type": "tea",
+      "offset": 4.695943916411698
+    }
+  ],
+  "old_15": [
+    {
+      "bn": "রূপসী বাংলা",
+      "en": "RUPOSHI BANGLA",
+      "type": "store",
+      "offset": -2.33778812777102
+    },
+    {
+      "bn": "রবি সেলুন",
+      "en": "ROBI SALON",
+      "type": "salon",
+      "offset": 5.10221187222898
+    }
+  ],
+  "old_16": [
+    {
+      "bn": "শাহি বিরিয়ানি",
+      "en": "SHAHI BIRYANI",
+      "type": "tea",
+      "offset": -2.5267201719537384
+    },
+    {
+      "bn": "ফুলের মেলা",
+      "en": "FULER MELA",
+      "type": "store",
+      "offset": 4.913279828046262
+    }
+  ],
+  "old_17": [
+    {
+      "bn": "মেঘদূত ব্যাংক",
+      "en": "MEGHDOOT BANK",
+      "type": "bank",
+      "offset": -2.715652216136456
+    },
+    {
+      "bn": "জনতা স্টোর",
+      "en": "JANATA STORE",
+      "type": "store",
+      "offset": 4.724347783863545
+    }
+  ],
+  "old_18": [
+    {
+      "bn": "ফটো ঘর",
+      "en": "PHOTO GHOR",
+      "type": "gallery",
+      "offset": -2.309384260319173
+    },
+    {
+      "bn": "চা ঘর",
+      "en": "CHA GHOR",
+      "type": "tea",
+      "offset": 5.130615739680827
+    }
+  ],
+  "old_19": [
+    {
+      "bn": "বনলতা বেকারি",
+      "en": "BONOLOTA BAKERY",
+      "type": "tea",
+      "offset": -2.498316304501892
+    },
+    {
+      "bn": "মায়ের দোয়া",
+      "en": "MAYER DOA",
+      "type": "store",
+      "offset": 4.941683695498108
+    }
+  ],
+  "suburb_0": [
+    {
+      "bn": "শীতল চা ঘর",
+      "en": "SHITAL TEA HOUSE",
+      "type": "tea",
+      "offset": 0
+    }
+  ],
+  "suburb_1": [
+    {
+      "bn": "ফুলবাগান",
+      "en": "PHULBAGAN",
+      "type": "store",
+      "offset": 0
+    }
+  ],
+  "suburb_2": [
+    {
+      "bn": "নতুন বাজার",
+      "en": "NATUN BAZAAR",
+      "type": "market",
+      "offset": 0
+    }
+  ],
+  "suburb_3": [
+    {
+      "bn": "তাজা ফল",
+      "en": "TAJA FRUIT",
+      "type": "store",
+      "offset": 0
+    }
+  ],
+  "suburb_4": [
+    {
+      "bn": "মায়া কুটির",
+      "en": "MAYA KUTIR",
+      "type": "store",
+      "offset": 0
+    }
+  ],
+  "suburb_5": [
+    {
+      "bn": "মাটির হাঁড়ি",
+      "en": "MATIR HARI",
+      "type": "tea",
+      "offset": 0
+    }
+  ],
+  "mill_0": [
+    {
+      "bn": "ঢাকা বস্ত্রকল",
+      "en": "DHAKA TEXTILE MILL",
+      "type": "",
+      "offset": 0
+    }
+  ],
+  "mill_1": [
+    {
+      "bn": "সুরমা গার্মেন্টস",
+      "en": "SURMA GARMENTS",
+      "type": "",
+      "offset": 0
+    }
+  ],
+  "mill_2": [
+    {
+      "bn": "জননী ছাপাখানা",
+      "en": "JANANI PRINT WORKS",
+      "type": "",
+      "offset": 0
+    }
+  ],
+  "mill_3": [
+    {
+      "bn": "সোনালী পাটকল",
+      "en": "SONALI JUTE MILL",
+      "type": "",
+      "offset": 0
+    }
+  ],
+  "mill_4": [
+    {
+      "bn": "মায়া পোশাক",
+      "en": "MAYA APPAREL",
+      "type": "",
+      "offset": 0
+    }
+  ],
+  "mill_5": [
+    {
+      "bn": "বাংলা ইঞ্জিনিয়ারিং",
+      "en": "BANGLA ENGINEERING",
+      "type": "",
+      "offset": 0
+    }
+  ],
+  "office_0": [
+    {
+      "bn": "দিগন্ত ব্যাংক",
+      "en": "DIGANTA BANK",
+      "type": "bank",
+      "offset": 0
+    }
+  ],
+  "office_1": [
+    {
+      "bn": "নগর প্লাজা",
+      "en": "NAGAR PLAZA",
+      "type": "market",
+      "offset": 0
+    }
+  ],
+  "office_2": [
+    {
+      "bn": "হোটেল নীলিমা",
+      "en": "HOTEL NEELIMA",
+      "type": "hotel",
+      "offset": 0
+    }
+  ],
+  "office_3": [
+    {
+      "bn": "প্রগতি টাওয়ার",
+      "en": "PRAGATI TOWER",
+      "type": "bank",
+      "offset": 0
+    }
+  ],
+  "office_4": [
+    {
+      "bn": "তিতাস সেন্টার",
+      "en": "TITAS CENTRE",
+      "type": "bank",
+      "offset": 0
+    }
+  ],
+  "office_5": [
+    {
+      "bn": "পদ্মা ভবন",
+      "en": "PADMA BHABAN",
+      "type": "bank",
+      "offset": 0
+    }
+  ],
+  "luxury_0": [
+    {
+      "bn": "বকুল ছায়া",
+      "en": "BAKUL CHHAYA",
+      "type": "",
+      "offset": 0
+    }
+  ],
+  "luxury_1": [
+    {
+      "bn": "নদীর ধারে",
+      "en": "NODIR DHARE",
+      "type": "",
+      "offset": 0
+    }
+  ],
+  "luxury_2": [
+    {
+      "bn": "শিউলি নিবাস",
+      "en": "SHIULI RESIDENCE",
+      "type": "",
+      "offset": 0
+    }
+  ],
+  "luxury_3": [
+    {
+      "bn": "গোধূলি",
+      "en": "GODHULI",
+      "type": "",
+      "offset": 0
+    }
+  ],
+  "luxury_4": [
+    {
+      "bn": "অপরাজিতা",
+      "en": "APARAJITA",
+      "type": "",
+      "offset": 0
+    }
+  ],
+  "luxury_5": [
+    {
+      "bn": "মেঘবাড়ি",
+      "en": "MEGHBARI",
+      "type": "",
+      "offset": 0
+    }
+  ]
+}
