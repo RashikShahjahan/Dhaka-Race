@@ -454,7 +454,14 @@ int main(int argc, char** argv)
     Game g;
     g.start(argv[1], argv[2]);
     assert(g.clock == 480 && g.people.size() == 12614 && g.totals[Travel] == 1281);
-    assert(g.places.size() == 201 && g.sites.size() == 506515 && g.nodes.size() == 121923);
+    // The baker checks the base lot count. Retention rules can remove individual sites.
+    assert(g.places.size() == 201 && !g.sites.empty() && g.nodes.size() == 121923);
+    for (const auto& site : g.sites)
+    {
+        assert(site.model >= 1 && site.model <= 22 && site.w > 0 && site.h > 0 && site.d > 0);
+        assert(std::isfinite(site.point.dot(site.point)) && std::isfinite(site.yaw));
+        assert(std::isfinite(site.w + site.h + site.d));
+    }
     validateRoads(g);
     validateAnimation(g);
     validateWaterView(g);

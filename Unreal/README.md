@@ -51,6 +51,57 @@ Edit [Data/City](Data/City) and start a new play session. Play.command, Play In 
 
 Run `python3 Tests/test_bake.py` to verify source edits, cache hits, failure recovery and native loading in a temporary copy. The native simulation tests and `../Tools/check_data.py` also check reference counts or checksums for the bundled city. Intentional data changes can change those expectations.
 
+### World generation
+
+[world.json](Data/City/world.json) controls all 150 districts. Run `python3 bake.py` from this directory after edits. The [district report](Intermediate/Dhaka/districts.json) lists each district’s profile, available lots, enabled sites and SHA-256 of its generated site records. Each generated lot belongs to the nearest district anchor in map coordinates. These boundaries approximate neighbourhoods.
+
+The shared layout reserves land around landmarks, samples street frontages and vegetation, then checks spawns against the occupied parcels. The original DHK1 styles keep the placement sequence stable. [world.py](world.py) chooses the visible buildings, height variation, trees and street furniture separately. A lot’s position, orientation and category determine its ID. The district name and unsigned 32-bit `seed` determine its random choices. Changing the seed rerolls the appearance and retention choices across the city while preserving the road graph, lots, household locations and routes.
+
+Edit a profile to change every district that uses it. Districts inherit their profile from `places.json`. To override a profile, set the `districts` object in `world.json` like this.
+
+```json
+{
+  "Banani": {
+    "profile": "luxury",
+    "buildings": ["luxury_0", "luxury_1", "office_1"],
+    "height": [0.95, 1.2],
+    "palms": 0.4,
+    "keep": {"trees": 0.8, "wires": 0.5}
+  }
+}
+```
+
+- Choose building names from the first 16 entries of `STREET` in [models.py](models.py). Repeating a name increases its weight. Heights multiply the model’s original height and must be between 0.5 and 2.
+- `palms` is the probability of a palm at a tree site. `keep` gives the fraction of eligible lots to retain on average, from 0 to 1. The groups are `buildings`, `trees`, `stalls`, `lamps`, `rickshaws` and `wires`. Missing groups inherit the profile value or default to 1. The rules can thin existing sites without placing new obstacles.
+- Changes to one district regenerate its site records and reuse the other districts, meshes and base layout. The baker repacks the single game archive. Changing roads, terrain, anchor positions or density can affect the shared layout and invalidate lot IDs. Keep place and street node order stable for existing saves.
+
+### Lot editor
+
+Run `python3 bake.py --inspect "Banani 11"` and open [editor.html](Intermediate/Dhaka/editor.html) locally. Select the stall in **Find placed object** to see the bundled placement. You can substitute any district name from `places.json`. Drag to pan, scroll to zoom and select a lot. You can hide or restore it, choose another model in the same category or set a building height multiplier. The map shows footprints and override outlines. The game renders the selected models and heights after baking.
+
+Choose **Download world.json** and review the changes before replacing `Data/City/world.json`. The download contains the whole configuration as of export. Re-export before each editing session to include intervening changes. Each inspection replaces the generated editor and [base lot inventory](Intermediate/Dhaka/lots.csv) and leaves the game archive untouched.
+
+For direct edits, add a `lots` object to a district. Use the exact hexadecimal lot ID as the key and an object such as `{"model": "office_0", "height": 1.1}` or `{"enabled": false}` as the value. A pinned lot is enabled by default, even if a retention rule would hide it. Remove the key to restore procedural choices. If a layout change invalidates an ID, remove it or use the new inventory to select a replacement. Invalid edits stop the bake and leave the last working archive in place.
+
+### Free-form placements
+
+In the [lot editor](#lot-editor), pick one of the 22 street models and press **Place**. Move the pointer to preview the footprint and click anywhere on the map to place it. **Esc** cancels placement. Drag a placed object to move it, or select it from **Find placed object** and enter exact coordinates. You can change its model, rotate it, resize it, duplicate it or delete it. The short line indicates the yaw direction. Switching models restores the new model’s default dimensions.
+
+Blue outlines mark manual objects. Red dots mark player spawns. The editor and baker reject buildings, stalls or parked rickshaws covering a spawn. The editor warns when the center falls on a displayed road or enabled lot, or is closer to a different district. Check the whole footprint yourself. Objects can overlap scenery or water, and traffic keeps its original routes. The map shows the selected district’s objects only. A placement belongs to the district in which you created it, even across a boundary.
+
+Use **Download world.json** as described above or add a `placements` array inside a district in `world.json`. For example, a district entry can contain the following objects.
+
+```json
+{
+  "placements": [
+    {"model": "stall", "x": 784.5, "z": 1045, "yaw": 90},
+    {"model": "tree", "x": 797, "z": 1045, "width": 12, "depth": 12, "height": 24}
+  ]
+}
+```
+
+Only `model`, `x` and `z` are required. Coordinates and dimensions use map metres. Positive X goes right and positive Z goes down. Yaw defaults to 0 and turns clockwise from up. Width and depth range from 0.1 to 100 metres and height from 0.1 to 250. Parked rickshaws have fixed dimensions. Overhead wires allow depth changes only. The seed, automatic thinning and generated lot IDs have no effect on placed objects. Run `python3 bake.py` to apply changes. Repackage to update a standalone app.
+
 ## Citywide rendering
 
 Run `./build-mac.sh` after editing a shader. [Exterior.py](Exterior.py) builds `M_Exterior` from [Exterior.ush](Exterior.ush) after the road material has generated its shared noise texture. Street model IDs select building, foliage, stall and lamp finishes. The terrain uses the baked land-cover colours to distinguish soil, park and river. The city map, interiors, characters and roads keep their own shading paths.

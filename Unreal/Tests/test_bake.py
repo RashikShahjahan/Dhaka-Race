@@ -1,4 +1,5 @@
 """Exercise the baker and native reader against edited copies of the real sources."""
+import csv
 import json
 import os
 from pathlib import Path
@@ -11,6 +12,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+import world
 from bake import bake, digest
 from facades import dress
 from models import STREET, details, glb, street_lods
@@ -55,6 +57,110 @@ class BakeTest(unittest.TestCase):
             self.assertEqual(lod[5], struct.pack(f'<{count}I', *range(count)))
             self.assertFalse(lod[6])
         self.assertEqual(list(street_lods(levels[2])), [])
+
+    def test_free_placements(self):
+        places = [{'kind': 'district', 'name': 'A', 'style': 'old'}]
+        config = {'seed': 12, 'profiles': {'old': {'buildings': ['old_0']}}, 'districts': {}}
+        sizes = world.model_dimensions([(1, 2, 3)] * 21)
+
+        def place(items, spawns=()):
+            config['districts']['A'] = {'placements': items}
+            rule = world.settings(config, places)['A']
+            return world.placed_sites('A', rule, sizes, spawns)
+
+        items = [dict(model=m, x=0, z=-10) for m in world.MODELS]
+        self.assertEqual([s[-1] for s in world.SITE.iter_unpack(place(items))], list(range(1, 23)))
+        item = dict(model='old_0', x=100, z=250, yaw=90, width=20, depth=5, height=30)
+        with self.assertRaisesRegex(ValueError, 'blocks a spawn'):
+            place([item], [(100, 258)])
+        place([item], [(108, 250)])
+        for invalid in (None, {}, [None], [{'model': 'tree'}], [dict(item, model='unknown')],
+                        [dict(item, z=float('nan'))], [dict(item, x=20000)], [dict(item, yaw=True)],
+                        [dict(item, width=0)], [dict(item, model='rickshaw')], [dict(item, extra=1)]):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                place(invalid)
+
+    def test_district_bake(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            city = project / 'Data/City'
+            shutil.copytree(ROOT / 'Data', project / 'Data', ignore=shutil.ignore_patterns('Media'))
+            archive = project / 'Content/Runtime/Dhaka.dhk'
+            cache = project / 'Intermediate/Dhaka'
+            config = city / 'world.json'
+            original = config.read_bytes()
+            rules = json.loads(original)
+            rules['districts'] = {}
+            config.write_text(json.dumps(rules))
+            report = cache / 'districts.json'
+            self.assertTrue(bake(project))
+            initial = digest(archive)
+            before = json.loads(report.read_bytes())
+            self.assertEqual(len(before), 150)
+            self.assertEqual(sum(v['lots'] for v in before.values()), 506515)
+            self.assertTrue(all(v['lots'] for v in before.values()))
+
+            def stamps():
+                return {p.name: p.stat().st_mtime_ns for p in cache.glob('*.bin')}
+
+            cached = stamps()
+            self.assertFalse(bake(project, inspect='Banani'))
+            self.assertEqual(digest(archive), initial)
+            self.assertNotIn('/*WORLD_DATA*/', (cache / 'editor.html').read_text())
+            with (cache / 'lots.csv').open() as f:
+                lots = list(csv.DictReader(f))
+            self.assertEqual(len(lots), before['Banani']['lots'])
+            building = next(row for row in lots if row['group'] == 'buildings')
+            lot = building['lot']
+            edit = {'buildings': ['mill_0'], 'height': [1, 1], 'keep': {'trees': 0},
+                    'lots': {lot: {'model': 'office_0', 'height': 1.3}}}
+            rules['districts']['Banani'] = edit
+            config.write_text(json.dumps(rules))
+            self.assertTrue(bake(project))
+            after = json.loads(report.read_bytes())
+            self.assertEqual([d for d in before if before[d] != after[d]], ['Banani'])
+            self.assertEqual(after['Banani']['sites'], sum(r['group'] != 'trees' for r in lots))
+            changed = stamps()
+            self.assertEqual([k for k in cached if cached[k] != changed[k]], ['district-2.bin'])
+            data = (cache / 'district-2.bin').read_bytes()[64:]
+            models = [s[-1] for s in world.SITE.iter_unpack(data)]
+            self.assertEqual(models.count(8), 1)
+            self.assertEqual(models.count(14), sum(r['group'] == 'buildings' for r in lots) - 1)
+            # Free placements survive thinning, preserve generated records and
+            # can be edited again without relying on a generated lot ID.
+            edit['placements'] = [dict(model='tree', x=750.5, z=1100, yaw=-30, width=12, height=18, depth=10)]
+            config.write_text(json.dumps(rules))
+            self.assertTrue(bake(project))
+            placed = json.loads(report.read_bytes())
+            self.assertEqual([d for d in after if after[d] != placed[d]], ['Banani'])
+            self.assertEqual(placed['Banani']['placements'], 1)
+            self.assertEqual(placed['Banani']['sites'], after['Banani']['sites'] + 1)
+            addition = world.SITE.pack(750.5*.08, 1100*.08, -30, 12*.08, 18*.08, 10*.08, 17)
+            self.assertEqual((cache / 'district-2.bin').read_bytes()[64:], data + addition)
+            self.assertFalse(bake(project, inspect='Banani'))
+            self.assertIn('"placements":[{"model":"tree","x":750.5', (cache / 'editor.html').read_text())
+            after = placed
+            edited = digest(archive)
+            self.assertNotEqual(edited, initial)
+            # A build with no cache must match an incremental build byte-for-byte.
+            cache.rename(project / 'prior-cache')
+            self.assertTrue(bake(project))
+            self.assertEqual(edited, digest(archive))
+            self.assertEqual(after, json.loads(report.read_bytes()))
+            for invalid in ({'placements': [{'model': 'bad'}]}, {'lots': {'bad': {}}}, {'keep': {'trees': -1}}, {'height': [2, 1]},
+                            {'lots': {lot: {'model': 'tree'}}}, {'profile': 'unknown'}):
+                rules['districts']['Banani'] = invalid
+                config.write_text(json.dumps(rules))
+                with self.assertRaises(ValueError):
+                    bake(project)
+                self.assertEqual(edited, digest(archive))
+                self.assertEqual(after, json.loads(report.read_bytes()))
+            (cache / 'district-0.bin').write_bytes(b'truncated')
+            rules['districts'] = {}
+            config.write_text(json.dumps(rules))
+            self.assertTrue(bake(project))
+            self.assertEqual(initial, digest(archive))
+            self.assertEqual(before, json.loads(report.read_bytes()))
 
     def test_source_edits(self):
         with tempfile.TemporaryDirectory() as tmp:

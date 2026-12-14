@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dhaka Life · World editor</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#173e37;background:#f6f6ee;font:14px/1.45 system-ui;display:grid;grid-template-columns:300px 1fr;height:100vh}
+aside{background:#fffef8;padding:18px;overflow:auto;border-right:1px solid #d6dcd2}
+canvas{width:100%;height:100%;display:block;cursor:crosshair;touch-action:none}
+h1{font-size:28px;letter-spacing:-1px;line-height:1.1;margin:9px 0}
+p{color:#516b63;margin:9px 0 15px}small{letter-spacing:2px;font-weight:bold}
+section{border-block:1px solid #d6dcd2;margin:18px 0;padding:16px 0}
+button,input,select{font:inherit;color:inherit;padding:8px 10px;border-radius:6px;border:1px solid #bbc9bf;background:white}
+select,input[type=number],button{width:100%}
+button{cursor:pointer;font-weight:600}button:hover{filter:brightness(.94)}
+#save{background:#125748;color:white;border:0;padding:12px}
+label{display:block;margin:10px 0}
+#legend{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:16px 0;text-transform:capitalize}
+i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+[hidden]{display:none}
+main{position:relative;min-width:0;min-height:0}
+nav{position:absolute;top:14px;right:14px;display:flex;gap:4px}
+code{font-size:12px}
+#add{display:flex;gap:7px}
+#add button{width:auto;background:#e3eee8}
+#add select{min-width:0}
+#add button[aria-pressed=true]{background:#a74121;color:white}
+#coords{display:grid;grid-template-columns:1fr 1fr;gap:5px 10px}
+#coords label{margin:0;font-size:12px}
+#coords input{padding:6px}
+#actions{display:flex;gap:6px;margin-top:10px}
+#remove{color:#a3321e}
+#warning{color:#a3321e;font-weight:600}
+#legend{margin:12px 0}
+section{margin:12px 0;padding:10px 0}
+#placementList{margin-top:8px}
+#guide{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:#123f36;color:white;padding:9px 16px;border-radius:8px;pointer-events:none}
+</style>
+<aside>
+<small>DHAKA LIFE &nbsp;/&nbsp; WORLD</small>
+<h1 id="name"></h1>
+<div id="stats"></div>
+<div id="legend"></div>
+<div id="add">
+<select id="asset" aria-label="New model"></select><button id="place" aria-pressed="false">Place</button>
+</div>
+<select id="placementList" aria-label="Placed objects" hidden></select>
+<section>
+<strong id="title">Select a lot</strong>
+<p id="hint">Choose a model, press Place and click on the map. Select existing lots to edit them. Drag the map to pan and scroll to zoom.</p>
+<div id="fields" hidden>
+<code id="id"></code>
+<label><input type="checkbox" id="enabled"> Include in city</label>
+<label>Model<select id="model"></select></label>
+<label id="heightRow">Height multiplier<input type="number" min=".5" max="2" step="any" placeholder="Automatic" id="height"></label>
+<button id="reset">Use generated settings</button>
+</div>
+<form id="placement" hidden>
+<label>Model<select id="customModel"></select></label>
+<div id="coords"></div>
+<div id="actions"><button type="button" id="copy">Duplicate</button><button type="button" id="remove">Delete</button></div>
+</form>
+<div id="warning" role="alert"></div>
+</section>
+<button id="save">Download world.json</button>
+<p>Replace <code>Data/City/world.json</code> with the download, then run <code>python3 bake.py</code> in Unreal. This map is a snapshot. Re-export after changing the source.</p>
+<footer>© OpenStreetMap contributors</footer>
+</aside>
+<main>
+<canvas aria-label="District lots and streets"></canvas>
+<div id="guide" hidden>Click to place · Esc to cancel</div>
+<nav><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="fit">Fit</button></nav>
+</main>
+<script>
+const {config,district,lots,roads,models,groups,bounds,defaults,limits,spawns,anchors} = /*WORLD_DATA*/;
+const colors = {buildings:'#587371',trees:'#80b46e',stalls:'#c87536',lamps:'#dca531',rickshaws:'#b85765',wires:'#8e80ae'};
+const $ = id => document.getElementById(id);
+const canvas = document.querySelector('canvas'), ctx = canvas.getContext('2d');
+const zone = config.districts?.[district] ?? {}, edits = {...zone.lots};
+const [left,topX,right,bottom] = bounds;
+let cx,cy,scale,fitScale,selected,drag,pending,ghost;
+const placements = zone.placements ?? [];
+const custom = () => placements.includes(selected);
+const round = value => Math.round(value*100)/100;
+for(const id of ['asset','customModel']) {
+    for(const group of Object.keys(colors)) {
+        const list=document.createElement('optgroup');
+        list.label=group;
+        models.forEach((m,i)=>{if(groups[i]===group) list.append(new Option(m,m))});
+        $(id).append(list);
+    }
+}
+for(const [key,[min,max]] of Object.entries(limits)) {
+    const label=document.createElement('label');
+    label.textContent=key[0].toUpperCase()+key.slice(1)+(key==='yaw'?' (°)':' (m)');
+    const input=document.createElement('input');
+    Object.assign(input,{type:'number',name:key,required:true,min,max,step:'any'});
+    label.append(input);
+    $('coords').append(label);
+}
+const controls=$('placement').elements;
+function refreshList() {
+    const list=$('placementList');
+    list.hidden=!placements.length;
+    list.replaceChildren(new Option('Find placed object…',''));
+    placements.forEach((p,i)=>list.add(new Option((i+1)+' · '+p.model+'  ('+round(p.x)+', '+round(p.z)+')',i)));
+    list.value=custom()?placements.indexOf(selected):'';
+}
+function sizeFields() {
+    for(const key of Object.keys(limits)) {
+        const field=controls[key];
+        field.disabled=selected.model==='rickshaw' && key in defaults.rickshaw ||
+            selected.model==='wires' && ['width','height'].includes(key);
+        field.value=selected[key] ?? (key==='yaw'?0:round(defaults[selected.model][key]));
+    }
+}
+function footprint(p) {
+    const {width,depth}={...defaults[p.model],...p};
+    return [null,p.x,p.z,groups[models.indexOf(p.model)],p.model,p.yaw??0,width,depth,true];
+}
+function blocksSpawn(p) {
+    const [,x,z,group,,yaw,w,d]=footprint(p);
+    if(!['buildings','stalls','rickshaws'].includes(group)) return false;
+    const a=yaw*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    return spawns.some(([u,v])=>Math.abs((u-x)*c+(v-z)*s)<w/2+1 && Math.abs((v-z)*c-(u-x)*s)<d/2+1);
+}
+function placementNote(p) {
+    const {x,z}=p;
+    const dist=([,u,v])=>(x-u)**2+(z-v)**2;
+    const [nearest]=anchors.reduce((a,b)=>dist(a)<=dist(b)?a:b);
+    if(nearest!==district) return 'Nearest district is '+nearest+'. Its lots are hidden. This object stays under '+district+'.';
+    for(const [a,b,u,v,rank] of roads) {
+        const dx=u-a,dz=v-b;
+        const t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)));
+        if(Math.hypot(x-a-t*dx,z-b-t*dz)<[.36,.36,.49,.73,.95][Math.min(4,rank)]/.08)
+            return 'Center is on a street. Traffic routes will stay unchanged.';
+    }
+    const lot=hitTest(lots,x,z,0);
+    if(lot && (edits[lot[0]] ? edits[lot[0]].enabled!==false : lot[8]))
+        return 'Center overlaps an enabled lot. The original object will remain.';
+    return '';
+}
+function manualShape(p,preview=false) {
+    const [,x,z,group,,yaw,w,d]=footprint(p);
+    ctx.save();ctx.translate(x,z);ctx.rotate(yaw*Math.PI/180);
+    ctx.globalAlpha=preview ? .6 : 1;
+    ctx.fillStyle=colors[group];ctx.fillRect(-w/2,-d/2,w,d);
+    ctx.strokeStyle=blocksSpawn(p)?'#c81212':p===selected||preview?'#f4471c':'#0051ae';
+    ctx.lineWidth=2/scale;ctx.strokeRect(-w/2,-d/2,w,d);
+    ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,-d/2-6/scale);ctx.stroke();
+    ctx.restore();
+}
+$('name').textContent = district;
+for (const [key,color] of Object.entries(colors)) {
+    const item = document.createElement('span');
+    item.innerHTML = '<i style="background:'+color+'"></i>'+key;
+    $('legend').append(item);
+}
+function draw() {
+    const w=canvas.clientWidth, h=canvas.clientHeight;
+    ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+    ctx.clearRect(0,0,w,h);
+    ctx.translate(w/2,h/2);
+    ctx.scale(scale,scale);
+    ctx.translate(-cx,-cy);
+    ctx.lineCap='round';
+    ctx.strokeStyle='#deded0';
+    for(const [x,z,u,v,rank] of roads) {
+        ctx.lineWidth=Math.max(1/scale,6+rank*3);
+        ctx.beginPath();ctx.moveTo(x,z);ctx.lineTo(u,v);ctx.stroke();
+    }
+    for(const lot of lots) {
+        const [key,x,z,group,,yaw,width,depth,enabled]=lot;
+        if(Math.abs(x-cx)>w/scale/2+depth+width || Math.abs(z-cy)>h/scale/2+depth+width) continue;
+        const edit=edits[key];
+        ctx.save();ctx.translate(x,z);ctx.rotate(yaw*Math.PI/180);
+        ctx.fillStyle=colors[group];
+        ctx.globalAlpha=(edit ? edit.enabled!==false : enabled) ? 1 : .18;
+        const a=Math.max(width,3/scale), b=Math.max(depth,3/scale);
+        ctx.fillRect(-a/2,-b/2,a,b);
+        if(edit || selected===lot) {
+            ctx.globalAlpha=1;ctx.lineWidth=2/scale;
+            ctx.strokeStyle=selected===lot?'#f4471c':'#101c36';
+            ctx.strokeRect(-a/2,-b/2,a,b);
+        }
+        ctx.restore();
+    }
+    for(const [x,z] of spawns) {
+        ctx.fillStyle='#b62335';ctx.beginPath();ctx.arc(x,z,4/scale,0,Math.PI*2);ctx.fill();
+    }
+    placements.forEach(p=>manualShape(p));
+    if(ghost) manualShape(ghost,true);
+    $('stats').textContent=lots.length.toLocaleString()+' lots · '+Object.keys(edits).length+' overrides · '+placements.length+' placed';
+    const blocked=placements.findIndex(blocksSpawn);
+    $('warning').textContent=blocked<0?'':'Move object '+(blocked+1)+' away from the red spawn point.';
+    if(blocked<0 && (ghost||custom())) $('warning').textContent=placementNote(ghost||selected);
+    $('save').disabled=blocked>=0;
+}
+function fit() {
+    canvas.width=canvas.clientWidth*devicePixelRatio; canvas.height=canvas.clientHeight*devicePixelRatio;
+    let l=left,t=topX,r=right,b=bottom;
+    for(const {x,z} of placements) {
+        l=Math.min(l,x-50);t=Math.min(t,z-50);r=Math.max(r,x+50);b=Math.max(b,z+50);
+    }
+    cx=(l+r)/2;cy=(t+b)/2;
+    scale=fitScale=Math.min(canvas.clientWidth/(r-l),canvas.clientHeight/(b-t));
+    draw();
+}
+function zoom(factor,x=0,z=0) {
+    const next=Math.max(fitScale,Math.min(32,scale*factor));
+    cx+=x*(1/scale-1/next);cy+=z*(1/scale-1/next);scale=next;draw();
+}
+function select(lot) {
+    selected=lot;
+    $('fields').hidden=!lot||custom();
+    $('placement').hidden=!custom();
+    refreshList();
+    if(custom()) {
+        $('title').textContent='Placement '+(placements.indexOf(lot)+1);
+        $('hint').hidden=true;
+        $('customModel').value=lot.model;
+        sizeFields();draw();return;
+    }
+    $('title').textContent=lot ? lot[3].toUpperCase() : 'Select a lot';
+    $('hint').hidden=!!lot;
+    if(lot) {
+        const [key,x,z,group,model,,,,enabled]=lot, edit=edits[key];
+        $('id').textContent=key+' · '+Math.round(x)+', '+Math.round(z)+' m';
+        $('model').replaceChildren(new Option('Generated ('+model+')',''));
+        models.forEach((m,i)=>{if(groups[i]===group) $('model').add(new Option(m,m))});
+        $('model').value=edit?.model ?? '';
+        $('heightRow').hidden=group!=='buildings';
+        $('height').value=edit?.height ?? '';
+        $('enabled').checked=edit ? edit.enabled!==false : enabled;
+    }
+    draw();
+}
+function change() {
+    if(!$('height').reportValidity()) return;
+    const edit={enabled:$('enabled').checked};
+    if($('model').value) edit.model=$('model').value;
+    if($('height').value) edit.height=$('height').valueAsNumber;
+    edits[selected[0]]=edit;draw();
+}
+$('fields').onchange=change;
+$('reset').onclick=()=>{delete edits[selected[0]];select(selected)};
+function valid() {
+    return custom() ? $('placement').reportValidity() : $('height').reportValidity();
+}
+function place(template) {
+    pending=template;ghost=null;
+    $('place').textContent=pending?'Cancel':'Place';
+    $('place').setAttribute('aria-pressed',String(!!pending));
+    $('guide').hidden=!pending;
+    if(pending) select(null);
+    draw();
+}
+$('place').onclick=()=>{if(valid()) place(pending?null:{model:$('asset').value,yaw:0})};
+$('asset').onchange=()=>{if(pending) place({model:$('asset').value,yaw:0})};
+$('copy').onclick=()=>{if(valid()) place({...selected})};
+$('remove').onclick=()=>{placements.splice(placements.indexOf(selected),1);select(null)};
+$('placementList').onchange=e=>{
+    if(e.target.value===''||!valid()) return;
+    const item=placements[Number(e.target.value)];
+    place(null);cx=item.x;cy=item.z;select(item);
+};
+$('customModel').onchange=e=>{
+    selected.model=e.target.value;
+    for(const key of ['width','height','depth']) delete selected[key];
+    select(selected);
+};
+$('placement').onsubmit=e=>e.preventDefault();
+$('coords').oninput=e=>{
+    if(!e.target.validity.valid) return;
+    selected[e.target.name]=e.target.valueAsNumber;
+    refreshList();draw();
+};
+$('coords').onchange=e=>{
+    if(['x','z'].includes(e.target.name) && e.target.validity.valid) {
+        cx=selected.x;cy=selected.z;draw();
+    }
+};
+window.onkeydown=e=>{if(e.key==='Escape') place(null)};
+$('save').onclick=()=>{
+    if(!valid()) return;
+    config.districts ??= {};
+    config.districts[district]={...zone,lots:edits,placements};
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(new Blob([JSON.stringify(config,null,2)+'\n'],{type:'application/json'}));
+    link.download='world.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+$('fit').onclick=fit;$('plus').onclick=()=>zoom(1.6);$('minus').onclick=()=>zoom(1/1.6);
+canvas.onwheel=e=>{
+    e.preventDefault();
+    zoom(Math.exp(-e.deltaY*.003),e.offsetX-canvas.clientWidth/2,e.offsetY-canvas.clientHeight/2);
+};
+function point(e) {
+    return [cx+(e.offsetX-canvas.clientWidth/2)/scale,cy+(e.offsetY-canvas.clientHeight/2)/scale];
+}
+function hitTest(items,x,z,pad=4/scale) {
+    let best=Infinity,hit;
+    for(const item of items) {
+        const lot=Array.isArray(item)?item:footprint(item);
+        const dx=x-lot[1],dz=z-lot[2],a=lot[5]*Math.PI/180;
+        const u=Math.abs(dx*Math.cos(a)+dz*Math.sin(a)),v=Math.abs(dz*Math.cos(a)-dx*Math.sin(a));
+        const d=dx*dx+dz*dz;
+        if(u<lot[6]/2+pad && v<lot[7]/2+pad && d<best) {hit=item;best=d}
+    }
+    return hit;
+}
+function clamp(key,v) {
+    return Math.max(limits[key][0],Math.min(limits[key][1],round(v)));
+}
+canvas.onpointerdown=e=>{
+    if(!valid() || e.button!==0) return;
+    canvas.setPointerCapture(e.pointerId);
+    const item=pending?null:hitTest(placements,...point(e));
+    drag={x:e.clientX,y:e.clientY,cx,cy,item,startX:item?.x,startZ:item?.z};
+    if(item) select(item);
+};
+canvas.onpointermove=e=>{
+    if(!drag) {
+        if(pending) {
+            const [x,z]=point(e);
+            ghost={...pending,x,z};draw();
+        }
+        return;
+    }
+    const dx=e.clientX-drag.x,dz=e.clientY-drag.y;
+    if(!drag.moved && Math.hypot(dx,dz)<4) return;
+    drag.moved=true;ghost=null;
+    if(drag.item) {
+        selected.x=clamp('x',drag.startX+dx/scale);
+        selected.z=clamp('z',drag.startZ+dz/scale);
+        sizeFields();
+    } else {
+        cx=drag.cx-dx/scale;cy=drag.cy-dz/scale;
+    }
+    draw();
+};
+canvas.onpointerleave=()=>{ghost=null;draw()};
+canvas.onpointercancel=()=>{drag=null;refreshList()};
+canvas.onpointerup=e=>{
+    if(!drag) return;
+    const {moved,item}=drag;drag=null;
+    if(moved || item) {refreshList();return}
+    const [x,z]=point(e);
+    if(pending) {
+        if(x<limits.x[0]||x>limits.x[1]||z<limits.z[0]||z>limits.z[1]) {
+            $('warning').textContent='Outside the city map. Choose a point within the map bounds.';
+            return;
+        }
+        const added={...pending,x:round(x),z:round(z)};
+        placements.push(added);place(null);select(added);
+    } else select(hitTest(lots,x,z));
+};
+window.onresize=fit;refreshList();fit();
+</script>
+</html>

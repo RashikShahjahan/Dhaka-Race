@@ -26,7 +26,7 @@ template <class T> vector<T> readList(int divisor = 1)
 template <class T> void writeList(const vector<T>& v)
 {
     int n = int(v.size());
-    if (!n || fwrite(&n, sizeof(n), 1, stdout) != 1 || fwrite(v.data(), sizeof(T), n, stdout) != v.size())
+    if (fwrite(&n, sizeof(n), 1, stdout) != 1 || fwrite(v.data(), sizeof(T), n, stdout) != v.size())
         throw std::runtime_error("Failed to export layout");
 }
 
@@ -111,7 +111,7 @@ struct Layout
     vector<V3> sizes = readList<V3>();
     vector<Tint> map = vector<Tint>(Map * Map, rgb(0xd5e2cd));
     vector<uint8_t> cover = vector<uint8_t>(Side * Side), occupied = cover, road = cover;
-    // World.cpp uses site indices as seeds, so preserve first-seen chunk order.
+    // Keep the original traversal order within each district.
     std::map<Cell, size_t> chunks;
     vector<vector<Site>> sites;
     void add(Site site)
@@ -123,10 +123,15 @@ struct Layout
     }
     void writeSites() const
     {
-        vector<Site> ordered;
+        // Assign individual lots, even where a spatial chunk straddles a boundary.
+        static_assert(sizeof(Site) == 28);
+        vector<vector<Site>> parcels(places.size());
         for (const auto& group : sites)
-            ordered.insert(ordered.end(), group.begin(), group.end());
-        writeList(ordered);
+            for (const auto& site : group)
+                parcels.at(district(metresOf(site.point))).push_back(site);
+        for (size_t i = 0; i < places.size(); ++i)
+            if (places[i].style > 0)
+                writeList(parcels[i]);
     }
     std::map<Cell, int> styles;
     std::map<Cell, float> clearance;

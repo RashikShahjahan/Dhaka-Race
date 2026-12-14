@@ -1,4 +1,5 @@
 """Build Content/Runtime/Dhaka.dhk from the offline city and art sources."""
+import argparse
 import fcntl
 import gzip
 import hashlib
@@ -12,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 
+import world
 from models import block, models, number, read, text
 
 ROOT = Path(__file__).resolve().parent
@@ -149,7 +151,8 @@ def graph(city):
     with (city / 'dhaka.bin').open('rb') as f:
         if read(f, 4) != b'DHK1':
             raise ValueError('Expected DHK1 city database')
-        names = json.loads(read(f, number(f)))['names']
+        header = json.loads(read(f, number(f)))
+        names = header['names']
         nodes, edges = read(f, number(f)), read(f, number(f))
         if not nodes or not edges or len(nodes) % 8 or len(edges) % 12:
             raise ValueError('Invalid graph dimensions')
@@ -158,18 +161,62 @@ def graph(city):
                 raise ValueError('Invalid graph edge')
         for _ in range(5):
             f.seek(number(f), 1)  # historical game metadata
-        return names, nodes, edges, f.read()
+        return names, nodes, edges, f.read(), {p[0]: p[4] for p in header['places'] if p[3] == 'district'}
 
 
-def build(data, work, output):
+def cached_stage(work, name, inputs, generate):
+    """One replaceable, checksummed entry per stage. Never trust a partial cache."""
+    path = work.parent / (name + '.bin')
+    h = hashlib.sha256()
+    for part in inputs:
+        h.update(struct.pack('<Q', len(part)))
+        h.update(part)
+    key = h.digest()
+    if path.is_file():
+        with path.open('rb') as f:
+            if f.read(32) == key:
+                checksum = f.read(32)
+                data = f.read()
+                if checksum == hashlib.sha256(data).digest():
+                    return data
+    data = generate()
+    with (work / path.name).open('wb') as f:
+        f.write(key)
+        f.write(hashlib.sha256(data).digest())
+        f.write(data)
+    os.replace(work / path.name, path)
+    return data
+
+
+def build(data, work, output, inspect=None):
     city = data / 'City'
-    names, nodes, edges, polygons = graph(city)
+    names, nodes, edges, polygons, original = graph(city)
     places = table(city, 'places')['places']
     districts = [i for i, p in enumerate(places) if p['kind'] == 'district']
     if not districts or len(places) > 300:
         raise ValueError('Invalid place table')
+    config = json.loads((city / 'world.json').read_bytes(), object_pairs_hook=world.unique)
+    rules = world.settings(config, places)
+    if inspect and inspect not in rules:
+        raise ValueError(f'Unknown district {inspect!r}')
+    code = [Path(__file__).read_bytes(), (ROOT / 'models.py').read_bytes()]
+
+    def cached(name, inputs, generate):
+        return cached_stage(work, name, code + inputs, generate)
+
     people, stops = residents(city, routines(city, work), districts, len(nodes) // 8)
-    meshes, sizes = models(data, places)
+    landmarks = [(i, p['style']) for i, p in enumerate(places) if p['kind'] == 'landmark']
+    sources = [data / 'Art/Details.gz', city / 'art.bin', ROOT / 'facades.py']
+    sources.extend(sorted((city / 'Models').glob('*.glb')))
+    model_key = [(path.name, digest(path)) for path in sources]
+
+    def convert():
+        meshes, sizes = models(data, places)
+        return sizes + meshes
+
+    assets = cached('models', [json.dumps([landmarks, model_key]).encode()], convert)
+    split = 4 + struct.unpack_from('<I', assets)[0] * 12
+    sizes, meshes = assets[:split], assets[split:]
     grid = table(city, 'density')
     w, h, values = grid['width'], grid['height'], grid['peoplePerKm2']
     if not (1 < w <= 10000 and 1 < h <= 10000 and w*h == len(values) and grid['dx'] > 0 and grid['dz'] > 0):
@@ -180,23 +227,37 @@ def build(data, work, output):
     for place in places:
         style = -1 if place['kind'] == 'landmark' else 0
         if place['kind'] == 'district':
-            style = {'old': 1, 'office': 8, 'luxury': 11, 'mill': 14}.get(place['style'], 5)
+            # Preserve the historical sequence of placement draws, including
+            # the extra random draw for office/luxury parcels. Only the district
+            # pass uses edited styles, so they cannot perturb other footprints.
+            style = {'old': 1, 'office': 8, 'luxury': 11, 'mill': 14}.get(original.get(place['name']), 5)
+            place['style'] = rules[place['name']]['profile']
         anchors.extend(struct.pack('<ffi', place['x'], place['z'], style))
     # The helper consumes length-prefixed arrays and the original DHK1 polygon section.
-    binary = work / 'layout'
-    subprocess.run(['clang++', '-std=c++20', '-O2', '-ffp-contract=off', '-I', ROOT / 'Source/DhakaLife',
-                    ROOT / 'layout.cpp', '-o', binary], check=True)
     inputs = block(nodes, 8) + block(edges, 12) + block(anchors, 12) + density + sizes + polygons + stops
-    layout = io.BytesIO(subprocess.check_output([binary], input=inputs))
+
+    def place_lots():
+        binary = work / 'layout'
+        subprocess.run(['clang++', '-std=c++20', '-O2', '-ffp-contract=off', '-I', ROOT / 'Source/DhakaLife',
+                        ROOT / 'layout.cpp', '-o', binary], check=True)
+        return subprocess.check_output([binary], input=inputs)
+
+    layout = io.BytesIO(cached('layout', [inputs, (ROOT / 'layout.cpp').read_bytes(),
+                                         (ROOT / 'Source/DhakaLife/Life.h').read_bytes()], place_lots))
     if number(layout) != len(places):
         raise ValueError('Missing place spawns')
     spawns = read(layout, 12 * len(places))
     if number(layout) != 3 * len(people):
         raise ValueError('Missing resident seats')
     seats = read(layout, 24 * len(people))
-    if not 0 < number(layout) <= 2000000:
-        raise ValueError('Invalid site count')
-    layout.seek(-4, 1)
+    spawn_points = [(x / world.UNITS, z / world.UNITS) for x, z, _ in struct.iter_unpack('<3f', spawns)]
+    if inspect:
+        world.export(work, inspect, config, rules, layout, sizes, nodes, edges, spawn_points, places)
+        return
+
+    code.append((ROOT / 'world.py').read_bytes())
+    sites, summary = world.scenery(layout, rules, sizes, cached, spawn_points)
+    (work / 'districts.json').write_text(json.dumps(summary, indent=2, ensure_ascii=False) + '\n')
 
     # gzread transparently continues into the second gzip member. Studio.gz holds
     # the original custom meshes, sampled bones and END1, with no city tables.
@@ -208,7 +269,8 @@ def build(data, work, output):
             archive.write(density + struct.pack('<I', len(people)))
             for i, (person, routes) in enumerate(people):
                 archive.write(person + seats[24*i:24*i+24] + routes)
-            shutil.copyfileobj(layout, archive)  # sites, city map and ground mask
+            archive.write(block(sites, world.SITE.size))
+            shutil.copyfileobj(layout, archive)  # city map and ground mask
             with gzip.open(data / 'Art/Portraits.gz') as portraits:
                 shutil.copyfileobj(portraits, archive)
             archive.write(meshes)
@@ -232,9 +294,9 @@ def digest(path):
 
 def fingerprint(data):
     city = data / 'City'
-    files = [ROOT / name for name in ('bake.py', 'models.py', 'facades.py', 'layout.cpp', 'Source/DhakaLife/Life.h')]
+    files = [ROOT / name for name in ('bake.py', 'world.py', 'models.py', 'facades.py', 'layout.cpp', 'Source/DhakaLife/Life.h')]
     files.extend(city / name for name in ('dhaka.bin', 'routines.sha256', 'census.json', 'art.bin',
-                                          'places.json', 'contacts.json',
+                                          'places.json', 'world.json', 'contacts.json',
                                           'catalog.json', 'congestion.json', 'density.json', 'venues.json'))
     if (city / 'routines.bin').exists():
         files.append(city / 'routines.bin')
@@ -247,30 +309,40 @@ def fingerprint(data):
     return h.hexdigest()
 
 
-def bake(root=ROOT):
+def bake(root=ROOT, inspect=None):
     data = root / 'Data'
     target = root / 'Content/Runtime/Dhaka.dhk'
     cache = root / 'Intermediate/Dhaka'
     target.parent.mkdir(parents=True, exist_ok=True)
     cache.mkdir(parents=True, exist_ok=True)
     stamp = cache / 'inputs.sha256'
+    report = cache / 'districts.json'
     with (cache / 'lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         source = fingerprint(data)
-        if target.is_file() and stamp.is_file() and stamp.read_text().split() == [source, digest(target)]:
+        if (not inspect and target.is_file() and stamp.is_file() and report.is_file()
+                and stamp.read_text().split() == [source, digest(target), digest(report)]):
             return False
-        print('Baking Dhaka.dhk from city data and models…', flush=True)
+        print(f'Preparing {inspect}…' if inspect else 'Baking Dhaka.dhk from city data and models…', flush=True)
         with tempfile.TemporaryDirectory(dir=cache) as folder:
             work = Path(folder)
             output = work / target.name
-            build(data, work, output)
+            build(data, work, output, inspect)
             if fingerprint(data) != source:
                 raise RuntimeError('Sources changed during bake. Run preparation again.')
-            (work / stamp.name).write_text(f'{source} {digest(output)}\n')
+            if inspect:
+                for name in ('lots.csv', 'editor.html'):
+                    os.replace(work / name, cache / name)
+                print(f"Open {cache / 'editor.html'} to edit {inspect}. Inventory in {cache / 'lots.csv'}")
+                return False
+            (work / stamp.name).write_text(f'{source} {digest(output)} {digest(work / report.name)}\n')
             os.replace(output, target)
+            os.replace(work / report.name, report)
             os.replace(work / stamp.name, stamp)
         return True
 
 
 if __name__ == '__main__':
-    bake()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--inspect', metavar='DISTRICT', help='Export a local map editor and lot inventory')
+    bake(inspect=parser.parse_args().inspect)

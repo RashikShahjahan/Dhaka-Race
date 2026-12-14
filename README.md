@@ -40,6 +40,7 @@ Edit the tables and models in [Unreal/Data/City](Unreal/Data/City). The next lau
 | --- | --- |
 | dhaka.bin | Original DHK1 database with 140,255 street segments, 4,032 street name entries and 3,533 water and park polygons. The reader ignores historical game metadata. |
 | places.json | All 201 location anchors from the binary header, including 150 districts, 11 landmarks and 40 other sights |
+| [world.json](Unreal/Data/City/world.json) | [World generation](Unreal/README.md#world-generation) seed, building profiles, tree mix, street furniture, [lot overrides](Unreal/README.md#lot-editor) and [free-form placements](Unreal/README.md#free-form-placements) |
 | contacts.json | Ten neighbours, their home areas, encounter lines, activities and voice clip IDs |
 | shops.json and catalog.json | 64 shop sign assignments, 61 food, lodging and retail records with Bangla and English names, historical prices and stock groupings |
 | congestion.json | City and 81 local profiles with 96 half-hour values each, plus 1,591 projected sample points. Outing estimates combine distance with the city and nearest local profiles. |
