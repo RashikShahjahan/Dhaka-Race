@@ -67,8 +67,13 @@ void FDhakaStage::ReadTexture(int32 Id)
 
 void FDhakaStage::ReadGeometry(int32 Id)
 {
-    const auto& Source = Game.meshes.at(Id);
+    auto& Source = Game.meshes.at(Id);
     auto& M = Meshes.Add(Id);
+    M.Points.Reserve(Source.verts.size());
+    M.Normals.Reserve(Source.normals.size());
+    M.Colors.Reserve(Source.colors.size());
+    M.UV.Reserve(Source.uv.size());
+    M.AB.Reserve(Source.roadSize.size());
     for (auto V : Source.verts)
         M.Points.Add(Axis(V) * 100);
     for (auto V : Source.normals)
@@ -90,6 +95,12 @@ void FDhakaStage::ReadGeometry(int32 Id)
     // UV1 holds the strip dimensions on roads.
     for (auto V : Source.roadSize)
         M.AB.Add(UVOf(V));
+    // The simulation only uses size and pivot once the stage owns the geometry.
+    // Evicted road tiles regenerate from street profiles.
+    Dhaka::Mesh Bounds;
+    Bounds.size = Source.size;
+    Bounds.pivot = Source.pivot;
+    Source = std::move(Bounds);
     if (Id == 26)
     {
         M.UV.Reset();
@@ -140,6 +151,7 @@ void FDhakaStage::ReadGeometry(int32 Id)
     M.Instances->SetCanEverAffectNavigation(false);
     M.Instances->SetStaticMesh(Mesh);
     M.Instances->RegisterComponent();
+    M.DiscardBuffers();
 }
 
 void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
@@ -207,14 +219,21 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
     }
     int32 Slot = M.Drawn++;
     auto* Part = M.Pool[Slot];
+    // A road tile has exactly one immutable section and transform.
+    if (IsRoad && !Fresh && Part->IsVisible())
+        return;
     if (IsRoad && !Part->IsVisible())
         Part->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
     Part->SetVisibility(true);
     Part->SetWorldTransform(Transform);
     Part->SetMaterial(0, Material);
     if (Fresh)
+    {
         Part->CreateMeshSection(0, M.Points, M.Triangles, M.Normals, M.UV, M.AB, TArray<FVector2D>(),
                                 TArray<FVector2D>(), M.Colors, TArray<FProcMeshTangent>(), IsRoad);
+        if (IsRoad)
+            M.DiscardBuffers();
+    }
 }
 
 void FDhakaStage::ReflectWater()
@@ -223,7 +242,7 @@ void FDhakaStage::ReflectWater()
         return;
     auto* Terrain = CastChecked<UMaterialInstanceDynamic>(Materials.FindChecked(1026).Get());
     Terrain->SetScalarParameterValue(TEXT("FlowTime"), Game.seconds);
-    const bool Visible = Game.waterInView();
+    const bool Visible = !Game.performanceMode && Game.waterInView();
     Terrain->SetScalarParameterValue(TEXT("MirrorEnabled"), Visible ? 1.f : 0.f);
     if (!Visible)
         return;
@@ -332,14 +351,15 @@ void FDhakaStage::Consume()
         Swap(M.Previous, M.Transforms);
     }
     ReflectWater();
-    Labels.Reset();
-    for (const auto& D : Game.labels)
+    Labels.Reset(int32(Game.labels.size()));
+    for (auto& D : Game.labels)
     {
         if (D.Texture)
             ReadTexture(D.Texture);
         auto& L = Labels.AddDefaulted_GetRef();
-        L.Item = D;
-        L.Text = UTF8_TO_TCHAR(D.caption.c_str());
+        if (!D.caption.empty())
+            L.Text = UTF8_TO_TCHAR(D.caption.c_str());
+        L.Item = std::move(D);
     }
     for (const auto& Cue : Game.cues)
         Play(Cue);

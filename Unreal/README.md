@@ -14,9 +14,11 @@ After packaging, open `Saved/StagedBuilds/Mac/DhakaLife.app` to run the standalo
 - Space pauses. Keys 1, 2 and 3 select speed. Escape closes panels, clears tracking or opens settings.
 - Start with `./Play.command -home` to go directly to the apartment.
 
-### Retina and 3D resolution
+### Rendering performance and 3D resolution
 
-Press Escape to open Settings and choose a **3D resolution**. The game uses Retina pixels for the HUD and menus at every scale. **Auto** adjusts to window size, aiming for about 3.3 million scene pixels between 50% and 100%. For example, a 2880 × 1800 window renders the city at 2304 × 1440 with Auto. Choose **100%** for full detail or a lower percentage for a higher frame rate. The setting takes effect immediately and is saved locally in `GameUserSettings.ini`, independently of the household.
+Press Escape to open Settings. **Full effects** is the default. **Performance** shortens the shadow distance, uses two shadow cascades, and skips ambient occlusion, bloom, screen-space reflections and the mirrored river capture. Water still moves. The population, traffic, models, animation and resolution stay the same. The game remembers this choice separately from the household.
+
+Choose a **3D resolution** to adjust the pixel count independently. The game uses Retina pixels for the HUD and menus at every scale. **Auto** adjusts to window size, aiming for about 3.3 million scene pixels between 50% and 100%. For example, a 2880 × 1800 window renders the city at 2304 × 1440 with Auto. Choose **100%** for full detail or a lower percentage for a higher frame rate. The setting takes effect immediately and is saved locally in `GameUserSettings.ini`, independently of the household.
 
 `Play.command` requests a 2880 × 1800 window, equivalent to 1440 × 900 points at 2×. Unreal picks a smaller size when needed. To choose an output size in pixels, use `./Play.command -ResX=2560 -ResY=1600`. Offscreen tests default to 1440 × 900 unless you specify a size.
 
@@ -34,9 +36,11 @@ Install Unreal Engine 5.9, Xcode with the Metal toolchain, Python 3 and FFmpeg. 
 
 The first command builds a standalone test executable with Apple Clang and uses a temporary save. It exercises data loading, all 201 place spawns, weekly schedules, movement, the map, household routines, outings, bus planning, fare collection and save validation. Its timing covers the C++ simulation and draw list only. It excludes Unreal and Metal.
 
+For a repeatable CPU comparison, run `./test-native.sh --benchmark` with the same city data and compiler before and after a change. It measures the native tick at a fixed simulation step of 1/60 second. It reports mean, 95th and 99th percentile milliseconds for street, map, apartment, all 201 spawns, a crowded block and fast-forward. The checksums cover draw IDs and positions, label counts, traffic distances and sampled resident activity and positions. They exclude transient road tile IDs and are a regression check, not an image comparison.
+
 The second command stages offline data and builds the Mac editor module. [Materials.py](Materials.py) authors the environment and character materials. [RoadMaterial.py](RoadMaterial.py) builds the street material from [Road.ush](Road.ush) and generates the tileable noise lookup if missing. The last command also builds, cooks and stages the Mac Development game under `Saved/StagedBuilds`. It is a local development build without distribution signing or notarization.
 
-Run `./Play.command -DhakaSmoke -RenderOffscreen -unattended -nosound` for a rendering check. This mode uses a separate `DhakaSmoke.sav` for a save and reload check and exits after 785 frames. The screenshots in Saved include Sadarghat in daylight and at night (120 and 420), a divided avenue in Banani (480), a local overhead view of Ramna (540), the apartment, the city map and an indoor resident. Compare the two lake views (600 and 660) to check ripple motion and shoreline reflections. Frames 720 and 780 show the same busy junction 15 simulated seconds apart.
+Run `./Play.command -DhakaSmoke -RenderOffscreen -unattended -nosound` for a rendering check. This mode uses a separate `DhakaSmoke.sav` for a save and reload check and exits after 785 frames. The screenshots in Saved include Sadarghat in daylight and at night (120 and 420), a divided avenue in Banani (480), a local overhead view of Ramna (540), the apartment, the city map and an indoor resident. Compare the two lake views (600 and 660) to check ripple motion and shoreline reflections. Frames 720 and 780 show the same busy junction 15 simulated seconds apart. Smoke tests use Full effects by default. Add `-DhakaPerformance` to test Performance without changing the saved preference. Compare the same viewport and resolution settings after shader warmup.
 
 ## Editing the city
 
@@ -108,7 +112,9 @@ Run `./build-mac.sh` after editing a shader. [Exterior.py](Exterior.py) builds `
 
 [facades.py](facades.py) adds fittings to matching stock storefronts before detail reduction. Its vertex alpha codes 71–74 select steel, cement, ventilation grilles and brass. The exterior shader adds rain streaks, plaster wear, brickwork and glass highlights. Custom shells without the expected storefront corners skip the fittings.
 
-In perspective views, [Stage.cpp](Source/DhakaLife/Stage.cpp) captures a mirrored view when the projected terrain samples contain enough nearby water. The capture is 512 pixels wide, omits the terrain itself and disables secondary reflections and dynamic shadows. Animated wave slopes distort that view and change the surface normal. Pausing the simulation stops the waves. Overhead views skip the capture.
+At city map scale (zoom above 28), the HUD covers the entire viewport, so the game skips Unreal's 3D view while keeping the simulation and controls active. Street views keep up to 150 recent road tiles, plus any extra tiles visible in the current frame. Only inactive tiles can be evicted.
+
+In perspective views with Full effects, [Stage.cpp](Source/DhakaLife/Stage.cpp) captures a mirrored view when the projected terrain samples contain enough nearby water. The capture is 512 pixels wide, omits the terrain itself and disables secondary reflections and dynamic shadows. Animated wave slopes distort that view and change the surface normal. Pausing the simulation stops the waves. Overhead views skip the capture.
 
 [models.py](models.py) creates up to two smaller meshes for each street model. It removes small disconnected parts as units, preserves the original vertex attributes and skips levels that save less than 5% of triangles. The extra IDs are 701–720 and 801–820. [World.cpp](Source/DhakaLife/World.cpp) selects a level by the projected footprint, with separate thresholds for approaching and receding. All levels use the full model's atlas, pivot and transform.
 

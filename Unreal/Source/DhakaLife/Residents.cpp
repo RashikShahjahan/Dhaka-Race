@@ -165,10 +165,10 @@ void Game::updateResidents()
     if (tracked >= 0 && people[tracked].companion >= 0 && people[tracked].activity == Travel)
         origin = people[people[tracked].companion].pos;
     // Promote outside the draw radius and release a little farther away.
-    for (int i = 0; i < int(people.size()); ++i)
+    for (int i : travellers)
     {
         auto& p = people[i];
-        if (p.activity != Travel || p.companion >= 0)
+        if (p.companion >= 0)
             continue;
         V2 d = p.pos - origin;
         if (d.dot(d) < 14 * 14)
@@ -238,8 +238,8 @@ void Game::updateResidents()
     }
     // Young children share the adult's visit. Stay beside the adult through
     // all waits and turns instead of independently advancing along the route.
-    for (auto& p : people)
-        if (p.activity == Travel && p.companion >= 0)
+    for (int id : travellers)
+        if (auto& p = people[id]; p.companion >= 0)
         {
             auto& adult = people[p.companion];
             if (adult.activity != Travel)

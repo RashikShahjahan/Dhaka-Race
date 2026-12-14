@@ -551,6 +551,10 @@ int main(int argc, char** argv)
         assert(g.renderScale == choice && g.screen.X == 2880 && g.screen.Y == 1800);
         assert(renderPercent(g.renderScale, g.screen.X, g.screen.Y) == (choice ? choice : 80));
     }
+    click("Performance");
+    assert(g.performanceMode && g.renderScale == 100);
+    click("Full effects");
+    assert(!g.performanceMode && g.renderScale == 100);
     click("Auto");
     click("Resume");
     assert(!g.renderScale && g.panel == Panel::None);
@@ -652,11 +656,24 @@ int main(int argc, char** argv)
     key(7);
     size_t fullTriangles = 0, drawnTriangles = 0;
     int populated = 0, vehicles = 0;
+    bool evicted = false;
     int levels[3]{};
     for (int i = 0; i < int(g.places.size()); ++i)
     {
         g.explore(i);
         validate();
+        evicted |= !g.release.empty();
+        for (int id : g.release)
+            assert(!g.meshes.count(id));
+        for (auto* tile : g.cachedRoads)
+        {
+            assert(tile->road >= 1000 && g.meshes.count(tile->road));
+            assert(g.cachedRoads.size() <= 150 || tile->lastDraw == g.roadFrame);
+        }
+        // A stationary camera must never rebuild a visible road on rollover.
+        int next = g.nextRoad;
+        g.drawWorld();
+        assert(g.nextRoad == next && g.release.empty());
         // Advance one simulated second at every place. A list of parked
         // models alone must not count as a working traffic system.
         const auto beforeTraffic = g.traffic;
@@ -686,7 +703,7 @@ int main(int argc, char** argv)
             ++levels[d.Id == base ? 0 : d.Id / 100 - 6];
         }
     }
-    assert(populated == int(g.places.size()));
+    assert(evicted && populated == int(g.places.size()));
     std::cout << "Traffic at " << populated << " spawns, " << vehicles << " drivers, "
               << std::count_if(g.signalAxis.begin(), g.signalAxis.end(), [](V2 d) { return d.dot(d) > 0; })
               << " signalized junctions\n";
@@ -733,6 +750,10 @@ int main(int argc, char** argv)
         {
             g.clock = day * 1440 + m;
             g.updatePeople();
+            assert(int(g.travellers.size()) == g.totals[Travel]);
+            assert(std::is_sorted(g.travellers.begin(), g.travellers.end()));
+            for (int id : g.travellers)
+                assert(g.people[id].activity == Travel);
             assert(std::accumulate(g.totals, g.totals + 8, 0) == int(g.people.size()));
         }
     }

@@ -17,6 +17,7 @@
 #include "Engine/Engine.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
+#include "Engine/GameViewportClient.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformFileManager.h"
@@ -138,6 +139,10 @@ bool FDhakaStage::Start()
     if (std::find(Presets.begin(), Presets.end(), SavedScale) == Presets.end())
         SavedScale = 0;
     Game.renderScale = SavedScale;
+    GConfig->GetBool(TEXT("Dhaka.Display"), TEXT("Performance"), SavedPerformance, GGameUserSettingsIni);
+    if (SmokeFrame >= 0)
+        SavedPerformance = FParse::Param(FCommandLine::Get(), TEXT("DhakaPerformance"));
+    Game.performanceMode = SavedPerformance;
     SetupWorld();
     if (SmokeFrame >= 0)
         CheckAnimation();
@@ -151,7 +156,7 @@ void FDhakaStage::SetupWorld()
     Camera->GetCameraComponent()->bConstrainAspectRatio = false;
     auto& Post = Camera->GetCameraComponent()->PostProcessSettings;
     Post.bOverride_AmbientOcclusionIntensity = true;
-    Post.AmbientOcclusionIntensity = .85f;
+    Post.bOverride_ScreenSpaceReflectionIntensity = true;
     Post.bOverride_AmbientOcclusionRadius = true;
     Post.AmbientOcclusionRadius = 42.f;
     Post.bOverride_ScreenSpaceReflectionMaxRoughness = true;
@@ -159,7 +164,7 @@ void FDhakaStage::SetupWorld()
     Post.bOverride_ScreenSpaceReflectionQuality = true;
     Post.ScreenSpaceReflectionQuality = 70.f;
     Post.bOverride_BloomIntensity = true;
-    Post.BloomIntensity = .36f;
+
     Owner.SetViewTarget(Camera);
     WorldRoot = World->SpawnActor<AActor>();
     auto* Root = NewObject<USceneComponent>(WorldRoot);
@@ -168,8 +173,6 @@ void FDhakaStage::SetupWorld()
     Sun = NewObject<UDirectionalLightComponent>(WorldRoot);
     Sun->SetMobility(EComponentMobility::Movable);
     Sun->SetAtmosphereSunLight(true);
-    Sun->SetDynamicShadowDistanceMovableLight(9500);
-    Sun->SetDynamicShadowCascades(3);
     Sun->SetLightSourceAngle(1.15f);
     Sun->SetShadowBias(.34f);
     Sun->ContactShadowLength = .025f;
@@ -291,11 +294,24 @@ void FDhakaStage::Play(const Dhaka::Audio& Cue)
     Sound.Component->SetVolumeMultiplier(Cue.Volume);
     Sound.Component->Play();
 }
-void FDhakaStage::ApplyRenderScale()
+void FDhakaStage::ApplyDisplaySettings()
 {
-    if (Game.renderScale != SavedScale)
+    if (!AppliedPercent || Game.performanceMode != SavedPerformance)
+    {
+        const bool Fast = Game.performanceMode;
+        auto& Post = Camera->GetCameraComponent()->PostProcessSettings;
+        Post.AmbientOcclusionIntensity = Fast ? 0.f : .85f;
+        Post.ScreenSpaceReflectionIntensity = Fast ? 0.f : 100.f;
+        Post.BloomIntensity = Fast ? 0.f : .36f;
+        Sun->SetDynamicShadowDistanceMovableLight(Fast ? 3500 : 9500);
+        Sun->SetDynamicShadowCascades(Fast ? 2 : 3);
+        UE_LOG(LogTemp, Display, TEXT("Dhaka performance mode %s"), Fast ? TEXT("on") : TEXT("off"));
+    }
+    if (Game.renderScale != SavedScale || Game.performanceMode != SavedPerformance)
     {
         SavedScale = Game.renderScale;
+        SavedPerformance = Game.performanceMode;
+        GConfig->SetBool(TEXT("Dhaka.Display"), TEXT("Performance"), SavedPerformance, GGameUserSettingsIni);
         GConfig->SetInt(TEXT("Dhaka.Display"), TEXT("RenderScale"), SavedScale, GGameUserSettingsIni);
         GConfig->Flush(false, GGameUserSettingsIni);
     }
@@ -444,7 +460,21 @@ void FDhakaStage::Tick(float Dt)
                 Game.quit = true;
         }
         Game.tick(Input);
-        ApplyRenderScale();
+        // At city scale the opaque Canvas map covers the entire scene.
+        // Keep HUD/input and simulation running, skip the hidden 3D pass.
+        const bool FullMap = !Game.inside && Game.zoom > 28;
+        if (FullMap != MapOnly)
+        {
+            if (auto* Viewport = Owner.GetWorld()->GetGameViewport())
+            {
+                if (MapOnly || !Viewport->bDisableWorldRendering)
+                {
+                    MapOnly = FullMap;
+                    Viewport->bDisableWorldRendering = MapOnly;
+                }
+            }
+        }
+        ApplyDisplaySettings();
         Consume();
     }
     catch (const std::exception& Error)
@@ -455,6 +485,9 @@ void FDhakaStage::Tick(float Dt)
 }
 void FDhakaStage::Stop()
 {
+    if (MapOnly)
+        if (auto* Viewport = Owner.GetWorld()->GetGameViewport())
+            Viewport->bDisableWorldRendering = false;
     if (AppliedPercent)
         IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"))->Unset(
             ECVF_SetByGameSetting, TEXT("DhakaDisplay"));

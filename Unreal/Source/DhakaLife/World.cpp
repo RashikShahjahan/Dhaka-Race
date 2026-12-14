@@ -1,5 +1,4 @@
 #include "Life.h"
-#include <set>
 
 namespace Dhaka
 {
@@ -226,6 +225,7 @@ void Game::street()
     }
     V2 eye = camera.Position.flat();
     float radius = wide ? std::min(54.f, zoom * 2.4f) : std::min(42.f, 24 + zoom * 4);
+    const V2 ahead = forward(yaw);
     auto visible = [&](V2 p, float margin)
     {
         V2 diff = p - eye;
@@ -233,7 +233,7 @@ void Game::street()
             return false;
         if (wide)
             return true;
-        float depth = diff.dot(forward(yaw));
+        float depth = diff.dot(ahead);
         return depth > -margin && std::abs(diff.dot(right)) < margin + .5f * depth * screen.X / screen.Y;
     };
     auto blocked = [&](V2 point, float w, float d, float angle)
@@ -279,7 +279,6 @@ void Game::street()
             if (!blocked(p, size.X * k, size.Z * k, 0))
                 site(200 + i, p, 0, {size.X * k, size.Y * .195f, size.Z * k});
         }
-    std::set<int> lanes;
     int minute = clock % 1440;
     float time = minute + fraction;
     constexpr int outfits[] = {4, 5, 8, 9, 10, 11, 12, 15, 18, 21, 24, 25, 32, 29, 46, 49};
@@ -293,10 +292,12 @@ void Game::street()
             if ((other - pos).length() < .21f)
                 return;
         occupied.push_back(pos);
+        if (key.first == Role::Walker)
+            height = streetHeight(pos) + .004f;
         actor(key, outfits[seed % 16], at(pos, height), angle, .195f * (.944f + .016f * (seed % 8)), clip,
               seed % int(people.size()));
     };
-    std::set<Block*> drawnRoads;
+    ++roadFrame;
     int span = int(std::ceil(radius / 16));
     for (int x = -span; x <= span; ++x)
         for (int y = -span; y <= span; ++y)
@@ -306,14 +307,16 @@ void Game::street()
                 continue;
             auto& b = it->second;
             for (Block* owner : b.roadOwners)
-                if (drawnRoads.insert(owner).second)
+                if (owner->lastDraw != roadFrame)
                 {
+                    owner->lastDraw = roadFrame;
                     if (!owner->road)
+                    {
                         roadMesh(*owner);
+                        cachedRoads.push_back(owner);
+                    }
                     draw(owner->road, {});
                 }
-            if (!wide)
-                lanes.insert(b.corridors.begin(), b.corridors.end());
             for (int j : b.sites)
             {
                 auto& s = sites[j];
@@ -391,17 +394,19 @@ void Game::street()
                       Clip::Pedal, .082f);
         }
     }
-    for (int i : lanes)
+    if (!wide && minute >= 330 && minute <= 1350 && occupied.size() < 48)
     {
-        const auto& route = corridorRoute(i);
-        int seed = (route.nodes.front() * 53 + route.nodes.back() * 17) % 100003;
-        V2 dir{};
-        if (minute >= 330 && minute <= 1350)
+        for (int i : localRoutes(walkerRoutes, span))
         {
+            const auto& route = corridorRoute(i);
+            int seed = (route.nodes.front() * 53 + route.nodes.back() * 17) % 100003;
+            V2 dir{};
             float t = std::fmod(time * 59 + seed % 941, route.length() * 2);
             bool back = t > route.length();
             auto feet = followStreet(route, back ? 2 * route.length() - t : t, back ? -1 : 1, TravelWay::Sidewalk, dir);
-            extra({Role::Walker, i}, seed, feet, dir.yaw() + 180, Clip::Walk, streetHeight(feet) + .004f);
+            extra({Role::Walker, i}, seed, feet, dir.yaw() + 180, Clip::Walk, 0);
+            if (occupied.size() == 48)
+                break;
         }
     }
     for (int i = 0; i < 18; ++i)
@@ -424,8 +429,11 @@ void Game::street()
     }
     if (wide)
         return;
-    for (int i = 0; i < int(people.size()); ++i)
+    // Only the follow-room view also renders residents at their seats.
+    int count = room ? int(people.size()) : int(travellers.size());
+    for (int index = 0; index < count; ++index)
     {
+        int i = room ? index : travellers[index];
         auto& c = people[i];
         bool moving = c.activity == Travel;
         if (i != tracked && (!visible(c.pos, .5f) || (c.pos - center).length() > 12))
@@ -463,21 +471,26 @@ void Game::drawWorld()
     draws.clear();
     lights.clear();
     release.clear();
-    if (nextRoad > 1150)
-    {
-        for (auto& [key, block] : blocks)
-            if (block.road)
-            {
-                meshes.erase(block.road);
-                release.push_back(block.road);
-                block.road = 0;
-            }
-        nextRoad = 1000;
-    }
     if (inside)
         apartment();
     else
         street();
+    // Never evict a visible tile. Keeping the most recently drawn roads
+    // avoids rebuilding collision and render buffers on every cache rollover.
+    constexpr size_t budget = 150;
+    if (cachedRoads.size() > budget)
+    {
+        std::sort(cachedRoads.begin(), cachedRoads.end(),
+                  [](Block* a, Block* b) { return a->lastDraw > b->lastDraw; });
+        while (cachedRoads.size() > budget && cachedRoads.back()->lastDraw != roadFrame)
+        {
+            Block& block = *cachedRoads.back();
+            cachedRoads.pop_back();
+            meshes.erase(block.road);
+            release.push_back(block.road);
+            block.road = 0;
+        }
+    }
     for (auto it = animations.begin(); it != animations.end();)
     {
         if (!it->second.visible)

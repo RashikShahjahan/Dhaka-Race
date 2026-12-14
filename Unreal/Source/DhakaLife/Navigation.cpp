@@ -132,6 +132,13 @@ void Game::roadMesh(Block& b)
 {
     b.road = nextRoad++;
     auto& mesh = meshes[b.road];
+    const auto vertices = b.ownedEdges.size() * 8;
+    mesh.verts.reserve(vertices);
+    mesh.normals.reserve(vertices);
+    mesh.colors.reserve(vertices);
+    mesh.uv.reserve(vertices);
+    mesh.roadSize.reserve(vertices);
+    mesh.tris.reserve(b.ownedEdges.size() * 12);
     for (int i : b.ownedEdges)
     {
         const Street& s = streets[i / 3];

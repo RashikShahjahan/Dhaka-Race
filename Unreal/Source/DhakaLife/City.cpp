@@ -241,6 +241,7 @@ void Game::loadData(const string& data)
 }
 void Game::planDay()
 {
+    scheduleMinute = -1;
     int day = clock / 1440;
     for (int pass = 0; pass < 2; ++pass)
         for (auto& p : people)
@@ -324,34 +325,46 @@ void Game::travelPosition(Citizen& p, float elapsed, bool returning, Crossing* c
 void Game::updatePeople()
 {
     int t = clock % 1440;
-    std::fill_n(totals, 8, 0);
-    for (auto& p : people)
+    // Visits and activity totals change only on integer minutes. Keep IDs in
+    // resident order so picking, conversation pairing and drawing stay stable.
+    if (scheduleMinute != clock)
     {
-        auto& v = p.current;
-        v = p.previous.contains(t) ? p.previous
-            : p.first.contains(t)  ? p.first
-            : p.second.contains(t) ? p.second
-                                   : Visit{};
-        if (!v.route)
+        scheduleMinute = clock;
+        travellers.clear();
+        std::fill_n(totals, 8, 0);
+        for (auto& p : people)
         {
-            bool rest = p.nights ? t >= p.bed && t < p.wake : t < p.wake || t >= p.bed;
-            bool meal = (t >= p.dinner && t < p.dinner + 30) || (t >= p.wake + 10 && t < p.wake + 30);
-            p.activity = rest ? Sleeping : meal ? Eating : Home;
+            auto& v = p.current;
+            v = p.previous.contains(t) ? p.previous
+                : p.first.contains(t)  ? p.first
+                : p.second.contains(t) ? p.second
+                                       : Visit{};
+            if (!v.route)
+            {
+                bool rest = p.nights ? t >= p.bed && t < p.wake : t < p.wake || t >= p.bed;
+                bool meal = (t >= p.dinner && t < p.dinner + 30) || (t >= p.wake + 10 && t < p.wake + 30);
+                p.activity = rest ? Sleeping : meal ? Eating : Home;
+            }
+            else
+            {
+                int lunch = v.start + v.travel + v.stay / 2;
+                p.activity = t < v.start + v.travel || t >= v.end() - v.travel ? Travel : v.purpose;
+                if ((p.activity == School || p.activity == Working) && t >= lunch && t < lunch + 25)
+                    p.activity = Eating;
+            }
+            p.pos = p.seat[p.station()];
+            if (p.activity == Travel)
+                travellers.push_back(int(&p - people.data()));
+            ++totals[p.activity];
         }
-        else
-        {
-            int lunch = v.start + v.travel + v.stay / 2;
-            p.activity = t < v.start + v.travel || t >= v.end() - v.travel ? Travel : v.purpose;
-            if ((p.activity == School || p.activity == Working) && t >= lunch && t < lunch + 25)
-                p.activity = Eating;
-        }
-        p.pos = p.seat[p.station()];
-        if (p.activity == Travel)
-        {
-            bool returning = t >= v.end() - v.travel;
-            travelPosition(p, t - (returning ? v.end() - v.travel : v.start) + fraction, returning);
-        }
-        ++totals[p.activity];
+    }
+    // Always restore the scheduled position before applying local waits.
+    for (int id : travellers)
+    {
+        auto& p = people[id];
+        const auto& v = p.current;
+        bool returning = t >= v.end() - v.travel;
+        travelPosition(p, t - (returning ? v.end() - v.travel : v.start) + fraction, returning);
     }
 }
 int Game::closest(V2 metres) const

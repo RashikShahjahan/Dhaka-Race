@@ -203,6 +203,7 @@ struct Block
     vector<int> sites, edges, corridors, ownedEdges;
     vector<Block*> roadOwners;
     int road = 0;
+    uint64_t lastDraw = 0;
 };
 enum Activity
 {
@@ -370,6 +371,17 @@ struct Game
     int cols, rows;
     vector<int> density;
     vector<Citizen> people;
+    int scheduleMinute = -1;
+    vector<int> travellers;
+    // Each range has independent camera-cell invalidation (walkers and vehicles).
+    struct CorridorCache
+    {
+        int x = 0, y = 0, span = -1;
+        vector<int> routes;
+    };
+    CorridorCache walkerRoutes, driverRoutes;
+    vector<uint8_t> activeDrivers;
+    const vector<int>& localRoutes(CorridorCache& cache, int span) const;
     std::map<int, ResidentState> nearby;
     vector<Site> sites;
     vector<uint8_t> siteDetail;
@@ -385,6 +397,8 @@ struct Game
     vector<Audio> cues;
     vector<Fixture> lights;
     vector<int> release;
+    vector<Block*> cachedRoads;
+    uint64_t roadFrame = 0;
     vector<Hit> hits;
     Camera camera{};
     Member family[2];
@@ -392,7 +406,7 @@ struct Game
     vector<Bus> buses;
     vector<Vehicle> traffic;
     vector<V2> signalAxis;
-    vector<int> districtByStreet;
+    vector<int> districtByStreet, junctionOwner;
     V2 trafficOrigin{};
     float refreshIn = 0;
     Route preview;
@@ -401,6 +415,7 @@ struct Game
     int home = 0, dest = 0, tracked = -1, bus = -1, focus = 0, line = 0, firstStop = -1, page = 0, speed = 1;
     int totals[8]{}, nextRoad = 1000;
     int renderScale = 0;
+    bool performanceMode = false;
     bool autonomy = true, inside = false, planning = false, quit = false, drag = false, music = true,
          walking = false;
     Panel panel = Panel::None;

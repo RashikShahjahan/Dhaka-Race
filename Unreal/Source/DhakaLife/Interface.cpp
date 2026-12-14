@@ -91,16 +91,15 @@ void Game::hud()
     auto walker = [this, follow]()
     {
         float closestDistance = 1e9f;
-        for (int i = 0; i < int(people.size()); ++i)
-            if (people[i].activity == Travel)
+        for (int i : travellers)
+        {
+            float distance = (people[i].pos - center).length();
+            if (distance < closestDistance)
             {
-                float distance = (people[i].pos - center).length();
-                if (distance < closestDistance)
-                {
-                    closestDistance = distance;
-                    focus = i;
-                }
+                closestDistance = distance;
+                focus = i;
             }
+        }
         if (closestDistance < 1e9f)
             follow();
         else
@@ -121,9 +120,8 @@ void Game::hud()
             if (q.X > 0 && q.Y > 0 && q.X < w && q.Y < h)
                 rect({q.X - size / 2, q.Y - size / 2, size, size}, color, 225, size / 2);
         };
-        for (auto& c : people)
-            if (c.activity == Travel)
-                point(c.pos, 3, ink);
+        for (int id : travellers)
+            point(people[id].pos, 3, ink);
         if (zoom > 28)
         {
             for (auto& place : places)
@@ -604,13 +602,16 @@ void Game::hud()
             left += 96;
         }
         label({x, y + 238, 568, 34}, "Lower scales improve frame rate. Menus stay at full resolution.", 16);
-        button({x, y + 300, 568, 55}, "Save household",
+        button({x, y + 280, 276, 48}, "Full effects", [this]() { performanceMode = false; }, !performanceMode);
+        button({x + 292, y + 280, 276, 48}, "Performance", [this]() { performanceMode = true; }, performanceMode);
+        label({x, y + 332, 568, 32}, "Performance simplifies shadows, reflections and post-processing.", 16);
+        button({x, y + 376, 276, 52}, "Save household",
                [this]()
                {
                    news = save() ? "Household saved" : "Save failed";
                    open(Panel::None);
                });
-        button({x, y + 371, 568, 55}, "Save and quit",
+        button({x + 292, y + 376, 276, 52}, "Save and quit",
                [this]()
                {
                    quit = save();

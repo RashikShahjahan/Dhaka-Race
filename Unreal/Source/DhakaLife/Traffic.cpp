@@ -1,5 +1,4 @@
 #include "Life.h"
-#include <set>
 
 namespace Dhaka
 {
@@ -175,6 +174,30 @@ Signal Game::signalAt(int node, V2 approach, float time) const
     return phase < 15 ? Signal::Green : phase < 18 ? Signal::Amber : Signal::Red;
 }
 
+const vector<int>& Game::localRoutes(CorridorCache& cache, int span) const
+{
+    int x = int(std::floor(center.X / 16)), y = int(std::floor(center.Y / 16));
+    if (cache.span == span && cache.x == x && cache.y == y)
+        return cache.routes;
+    cache.x = x;
+    cache.y = y;
+    cache.span = span;
+    auto& ids = cache.routes;
+    ids.clear();
+    for (int i = x - span; i <= x + span; ++i)
+        for (int j = y - span; j <= y + span; ++j)
+        {
+            auto it = blocks.find({i, j});
+            if (it == blocks.end())
+                continue;
+            const auto& routes = it->second.corridors;
+            ids.insert(ids.end(), routes.begin(), routes.end());
+        }
+    std::sort(ids.begin(), ids.end());
+    ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+    return ids;
+}
+
 void Game::syncTraffic()
 {
     if (inside || zoom >= 10)
@@ -193,19 +216,16 @@ void Game::syncTraffic()
 
     // Sample distant route traffic only on entry. Once promoted, a driver
     // retains its queue position even when outside the view frustum.
-    std::set<int> candidates;
-    for (int x = int(std::floor(center.X / 16)) - 3; x <= int(std::floor(center.X / 16)) + 3; ++x)
-        for (int y = int(std::floor(center.Y / 16)) - 3; y <= int(std::floor(center.Y / 16)) + 3; ++y)
-        {
-            auto it = blocks.find({x, y});
-            if (it != blocks.end())
-                candidates.insert(it->second.corridors.begin(), it->second.corridors.end());
-        }
-    for (auto& v : traffic)
-        candidates.erase(v.route);
+    if (traffic.size() >= 160)
+        return;
+    activeDrivers.assign(people.size() * 2, 0);
+    for (const auto& v : traffic)
+        activeDrivers[v.route] = 1;
     vector<std::pair<float, Vehicle>> arriving;
-    for (int id : candidates)
+    for (int id : localRoutes(driverRoutes, 3))
     {
+        if (activeDrivers[id])
+            continue;
         const Route& route = corridorRoute(id);
         unsigned seed = (id + 1u) * 2654435761u;
         int model = seed % 5 < 2 ? 21 : seed % 4 == 0 ? 36 : 37 + (seed / 4) % 6;
@@ -288,7 +308,9 @@ void Game::trafficStep(float dt, float time, bool local)
 
     // Choose one movement per junction. A driver already in the box keeps
     // priority through a phase change until its rear clears the junction.
-    std::map<int, Agent*> owners;
+    // Owners are indices into this step's snapshot. Clear only nodes
+    // approached this step, then grant occupied boxes first in driver order.
+    junctionOwner.resize(nodes.size(), -1);
     for (auto& a : vehicles)
     {
         auto& driver = a.driver;
@@ -307,8 +329,6 @@ void Game::trafficStep(float dt, float time, bool local)
             V2 exit = a.pos - nodes[node] * Units;
             if (exit.dot(a.dir) > junctionWidth[node] + a.halfLength + .2f || exit.length() > 4)
                 driver.junction = -1;
-            else
-                owners[node] = &a;
         }
         // Look through short shape segments to the actual intersection.
         for (int j = a.sign > 0 ? k : k - 1; j > 0 && j + 1 < int(arc.size()); j += a.sign)
@@ -320,6 +340,7 @@ void Game::trafficStep(float dt, float time, bool local)
             if (arms[node].size() < 3)
                 continue;
             a.next = node;
+            junctionOwner[node] = -1;
             a.movement = {route.nodes[j - a.sign], route.nodes[j + a.sign]};
             a.stop = gap - junctionWidth[node] - .56f - a.halfLength;
             V2 approach = (nodes[node] - nodes[route.nodes[j - a.sign]]).unit();
@@ -335,17 +356,20 @@ void Game::trafficStep(float dt, float time, bool local)
             break;
         }
     }
+    for (const auto& a : vehicles)
+        if (a.driver.junction >= 0)
+            junctionOwner[a.driver.junction] = int(&a - vehicles.data());
     for (auto& a : vehicles)
     {
         if (a.next < 0 || a.driver.junction == a.next || a.reason == Brake::Signal || a.stop > 1.3f)
             continue;
-        Agent*& owner = owners[a.next];
-        auto priority = [&](Agent& v)
+        int& owner = junctionOwner[a.next];
+        auto priority = [&](const Agent& v)
         {
             return v.driver.waiting + streets[v.street].width * 2 - v.stop * 3;
         };
-        if (!owner || (owner->driver.junction != a.next && priority(a) > priority(*owner)))
-            owner = &a;
+        if (owner < 0 || (vehicles[owner].driver.junction != a.next && priority(a) > priority(vehicles[owner])))
+            owner = int(&a - vehicles.data());
     }
 
     size_t first = 0;
@@ -354,7 +378,7 @@ void Game::trafficStep(float dt, float time, bool local)
         auto& a = *agent;
         if (a.next >= 0 && a.driver.junction != a.next && a.stop <= 1.3f && a.reason != Brake::Signal)
         {
-            const Agent& owner = *owners.at(a.next);
+            const Agent& owner = vehicles[junctionOwner[a.next]];
             // Cars in the same stream may follow at normal headway. A
             // different turn or crossing approach must wait for the tail.
             a.admitted = a.movement == (owner.driver.junction == a.next ? owner.driver.movement : owner.movement);

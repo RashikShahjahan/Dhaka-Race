@@ -98,7 +98,7 @@ void FDhakaStage::Paint(ADhakaHud& Hud)
 {
     for (const auto& Label : Labels)
     {
-        auto D = Label.Item;
+        const auto& D = Label.Item;
         auto R = D.Area;
         const FLinearColor Tint = FLinearColor::FromSRGBColor(FColor(D.Color.R, D.Color.G, D.Color.B, D.Color.A));
         if (D.Texture)

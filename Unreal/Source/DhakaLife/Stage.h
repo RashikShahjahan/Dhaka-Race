@@ -33,6 +33,15 @@ class FDhakaStage
         TArray<int32> Triangles;
         TArray<UProceduralMeshComponent*> Pool;
         int32 Drawn = 0;
+        void DiscardBuffers()
+        {
+            Points.Empty();
+            Normals.Empty();
+            Colors.Empty();
+            UV.Empty();
+            AB.Empty();
+            Triangles.Empty();
+        }
     };
     struct FLabel
     {
@@ -65,7 +74,8 @@ class FDhakaStage
     void DrawPerson(const Dhaka::Draw& D, const FTransform& Transform);
     Dhaka::Request Input;
     int32 SavedScale = 0, AppliedPercent = 0;
-    void ApplyRenderScale();
+    bool SavedPerformance = false;
+    void ApplyDisplaySettings();
     FString Runtime;
     ACameraActor* Camera = nullptr;
     USceneCaptureComponent2D* Reflection = nullptr;
@@ -89,6 +99,7 @@ class FDhakaStage
     double LastClick = -1;
     FVector2D LastMouse = FVector2D::ZeroVector;
     bool Failed = false;
+    bool MapOnly = false;
     int32 SmokeFrame = -1;
     bool MotionPreview = false;
     double SampleStart = 0;
