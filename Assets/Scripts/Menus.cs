@@ -168,7 +168,7 @@ public partial class DhakaLife
         Label(R(pos.x,pos.y+568,261,25),$"Home density   ·   {population.density.Density(city.places[destination].Point):N0}/km²",16,teal);
         if(Button(R(pos.x+402,pos.y+546,133,46),"Explore 3D",true,17))
         {
-            EnterStreet(city.places[destination].Point,-1,true);
+            EnterStreet(city.places[destination].Point);
             return;
         }
         if(Button(R(pos.x+272,pos.y+546,122,46),"City life",false,17))

@@ -16,75 +16,68 @@ public partial class DhakaLife
         zoomAnchor=pointer;
         scrollRemaining=Mathf.Clamp(scrollRemaining+delta*.08f,-2,2);
     }
-    const float Wide=1480,Close=.49f;
+    const float Wide=1480,Close=.61f,WalkSize=.72f,BusSize=1.58f;
+    float pitchOffset,avatarYaw,orbitHold,walkPhase;
+    bool alignCamera,followingWalker,walkingNow;
+    bool OnFoot => tracking<0 && followingBus==null && streetSize<Neighbourhood.Overview;
     Transit transit;
     BusLine followingBus, proposal;
     bool network,planning;
     int departure=-1,selectedLine;
     float Yaw => streetYaw*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(30,130,streetSize)));
-    float FollowSize(int id) => population.people[id].activity==Activity.Travel?1.21f:2.45f;
+    float FollowSize(int id) => population.people[id].activity==Activity.Travel?WalkSize:2.45f;
     float Minute => home.clock%1440+fraction;
 
-    int Nearest(Vector2 point,bool walkersOnly=false,int skip=-1,Dhaka.Place area=null)
+    int Nearest(Vector2 point,bool walkersOnly=false)
     {
         float best=float.MaxValue;
         int id=-1;
         foreach(var p in population.people)
         {
-            if(p.id==skip || walkersOnly && p.activity!=Activity.Travel) continue;
+            if(walkersOnly && p.activity!=Activity.Travel) continue;
             var pos=streets.plan.Position(p,Minute);
             float d=(pos-point).sqrMagnitude;
-            if(d<best && (area==null || city.District(pos/Units)==area)) { best=d; id=p.id; }
+            if(d<best) { best=d; id=p.id; }
         }
         return id;
     }
 
-    void EnterStreet(Vector2 metres,int resident=-1,bool frameLocal=false)
+    void EnterStreet(Vector2 metres,int resident=-1)
     {
         if(streets==null) streets=new Neighbourhood(city,population,clay,view);
         streetCentre=metres*Units;
         streetYaw=-27;
-        streetSize=resident>=0?FollowSize(resident):frameLocal?14:22;
-        followingBus=null;
         network=retire=false;
-        scrollRemaining=0;
         CancelPlan();
-        tracking=resident;
-        if(frameLocal)
-        {
-            var area=city.District(metres);
-            int nearest=Nearest(streetCentre);
-            var target=streets.plan.Position(population.people[nearest],Minute);
-            if(Vector2.Distance(streetCentre,target)>10)
-            {
-                // Sparse neighbourhoods can have several empty blocks. Aim
-                // toward the closest occupied street within the selected area.
-                int local=Nearest(streetCentre,area:area);
-                if(local>=0) target=streets.plan.Position(population.people[local],Minute);
-                float distance=Vector2.Distance(streetCentre,target);
-                streetSize=Mathf.Clamp(distance*.72f,13,25);
-                var shifted=Vector2.MoveTowards(target,streetCentre,streetSize*.7f);
-                if(city.District(shifted/Units)==area) streetCentre=shifted;
-                else if(local>=0) streetCentre=target;
-            }
-        }
-        if(tracking>=0) watched=tracking;
+        if(resident>=0) Track(resident);
+        else StartWalk();
         streetSpeed=speed==0?0:1;
         streetDrag=false;
         if(Event.current!=null) GUI.FocusControl(null);
         Open(Panel.Street);
     }
 
+    void StartWalk()
+    {
+        tracking=-1;
+        followingBus=null;
+        streetSize=WalkSize;
+        scrollRemaining=pitchOffset=0;
+        streetCentre=streets.StartPoint(streetCentre,out streetYaw);
+        avatarYaw=streetYaw;
+    }
+
     void ResumeCity()
     {
         if(streets!=null) { Open(Panel.Street); return; }
-        if(home.citySize>=Close && home.citySize<=Wide)
+        bool saved=home.citySize>0 && home.citySize<=Wide;
+        EnterStreet(saved?home.cityCentre/Units:city.home.Point);
+        if(saved && home.onFoot)
         {
-            EnterStreet(home.cityCentre/Units);
-            streetSize=home.citySize;
-            streetYaw=home.cityYaw;
+            streetCentre=home.cityCentre;
+            avatarYaw=streetYaw=home.cityYaw;
+            streetSize=Mathf.Clamp(home.citySize,Close,1.3f);
         }
-        else EnterStreet(city.home.Point,-1,true);
     }
 
     void ToMap()
@@ -106,10 +99,68 @@ public partial class DhakaLife
         else streetSpeed=streetSpeed==0?1:0;
     }
 
-    void Release() { tracking=-1; followingBus=null; }
+    void Release()
+    {
+        if((tracking>=0 || followingBus!=null) && streetSize<Neighbourhood.Overview)
+        {
+            // Leave the bus or resident on their route and step aside.
+            var side=Flat(Quaternion.Euler(0,Yaw,0)*Vector3.right)*.58f;
+            if(streets.CanWalk(streetCentre+side)) streetCentre+=side;
+            else if(streets.CanWalk(streetCentre-side)) streetCentre-=side;
+            else { StartWalk(); return; }
+            streetSize=WalkSize;
+            pitchOffset=scrollRemaining=0;
+        }
+        tracking=-1;
+        followingBus=null;
+        avatarYaw=streetYaw;
+    }
+
+    void Orbit(Vector2 delta)
+    {
+        streetYaw+=delta.x;
+        if(!view.orthographic) pitchOffset=Mathf.Clamp(pitchOffset+delta.y,-13,24);
+        orbitHold=2;
+    }
+
+    void FaceTravel(Vector2 direction,float dt)
+    {
+        if(direction.sqrMagnitude<.000001f || orbitHold>0 || streetSize>=Neighbourhood.Overview) return;
+        float heading=Mathf.Atan2(direction.x,-direction.y)*Mathf.Rad2Deg;
+        streetYaw=alignCamera?heading:Mathf.LerpAngle(streetYaw,heading,1-Mathf.Exp(-dt*6));
+        alignCamera=false;
+    }
+
+    void MoveStreet(Vector2 inputAxis,float dt)
+    {
+        if(tracking>=0 || followingBus!=null) Release();
+        if(!OnFoot)
+        {
+            Pan(GroundDelta(new Vector2(inputAxis.x,-inputAxis.y)*H*dt*.66f));
+            return;
+        }
+        var local=Vector2.ClampMagnitude(inputAxis,1);
+        var travel=Flat(Quaternion.Euler(0,Yaw,0)*new Vector3(local.x,0,local.y));
+        var start=streetCentre;
+        var move=travel*(dt*.68f);
+        if(streets.CanWalk(start+move)) streetCentre+=move;
+        else if(streets.CanWalk(start+Vector2.right*move.x)) streetCentre.x+=move.x;
+        else if(streets.CanWalk(start+Vector2.up*move.y)) streetCentre.y+=move.y;
+        if(start==streetCentre) return;
+        avatarYaw=Mathf.MoveTowardsAngle(avatarYaw,Mathf.Atan2(travel.x,-travel.y)*Mathf.Rad2Deg,dt*600);
+        walkingNow=true;
+        walkPhase+=Vector2.Distance(start,streetCentre)*2.2f;
+    }
+
+    Vector2 BusDirection(BusLine line,float d)
+    {
+        var v=line.Point(city,d+3)-line.Point(city,d-3);
+        return line.inbound?-v:v;
+    }
 
     void StreetFrame(float dt)
     {
+        orbitHold-=dt;
         if(panel==Panel.Street && !preview)
         {
             if(Mathf.Abs(scrollRemaining)>.0001f)
@@ -119,27 +170,45 @@ public partial class DhakaLife
                 StreetZoom(Mathf.Exp(amount),zoomAnchor);
             }
             float x=Input.GetAxisRaw("Horizontal"),y=Input.GetAxisRaw("Vertical");
-            if(x!=0 || y!=0)
-            {
-                Release();
-                Pan(GroundDelta(new Vector2(x,-y)*H*dt*.66f));
-            }
-            if(Input.GetKey(KeyCode.Q)) streetYaw-=dt*65;
-            if(Input.GetKey(KeyCode.E)) streetYaw+=dt*65;
+            float turn=(Input.GetKey(KeyCode.E)?1:0)-(Input.GetKey(KeyCode.Q)?1:0);
+            if(turn!=0) Orbit(Vector2.right*(turn*dt*90));
+            if(x!=0 || y!=0) MoveStreet(new Vector2(x,y),dt);
         }
         streets.minute=Minute;
-        if(tracking>=0) streetCentre=streets.plan.Position(population.people[tracking],Minute);
-        if(followingBus!=null) streetCentre=BusPoint(followingBus)*Units;
+        if(tracking>=0)
+        {
+            var p=population.people[tracking];
+            streetCentre=streets.plan.Position(p,Minute);
+            bool walking=p.activity==Activity.Travel;
+            if(walking!=followingWalker && streetSize<Neighbourhood.Overview)
+            {
+                ResetChase(FollowSize(tracking));
+                if(!walking) streetYaw=-27;
+            }
+            followingWalker=walking;
+            if(walking) FaceTravel(streets.plan.Direction(p,Minute),dt);
+            else alignCamera=true;
+        }
+        if(followingBus!=null)
+        {
+            var line=followingBus;
+            float d=line.Position(city,home.clock,fraction);
+            var dir=BusDirection(line,d);
+            streetCentre=RoadTraffic.Lane(line.Point(city,d),dir);
+            FaceTravel(dir,dt);
+        }
         home.cityCentre=streetCentre;
         home.cityYaw=streetYaw;
-        home.citySize=tracking>=0 || followingBus!=null?Mathf.Max(streetSize,10):streetSize;
-        streets.Render(streetCentre,Yaw,streetSize,panel==Panel.Street?Mathf.Min(streetSpeed,2)*dt:0,
-            tracking,followingBus==null?(Vector2?)null:streetCentre);
+        home.onFoot=OnFoot;
+        home.citySize=streetSize;
+        streets.Render(streetCentre,Yaw,pitchOffset,streetSize,panel==Panel.Street?Mathf.Min(streetSpeed,2)*dt:0,
+            tracking,followingBus!=null);
+        streets.Explorer(OnFoot?home.selected:-1,avatarYaw,walkPhase,walkingNow);
+        walkingNow=false;
         if(streetSize<52) foreach(var line in home.lines)
         {
             float d=line.Position(city,home.clock,fraction);
-            Vector2 dir=line.Point(city,d+3)-line.Point(city,d-3);
-            streets.traffic.Draw(line.color,line.Point(city,d),line.inbound?-dir:dir);
+            streets.traffic.Draw(line.color,line.Point(city,d),BusDirection(line,d));
         }
     }
 
@@ -157,8 +226,19 @@ public partial class DhakaLife
     {
         var offset=anchor-new Vector2(W,H)*.5f;
         var old=GroundDelta(offset);
-        streetSize=Mathf.Clamp(streetSize*factor,Close,Wide);
-        if(tracking<0 && followingBus==null) Pan(old-GroundDelta(offset));
+        bool aerial=streetSize>=Neighbourhood.Overview;
+        float minimum=planning?Neighbourhood.Overview:followingBus!=null?1.42f:Close;
+        streetSize=Mathf.Clamp(streetSize*factor,minimum,Wide);
+        if(tracking<0 && followingBus==null && aerial)
+        {
+            if(OnFoot)
+            {
+                if(!streets.CanWalk(streetCentre)) streetCentre=streets.StartPoint(streetCentre,out streetYaw);
+                avatarYaw=streetYaw;
+                pitchOffset=0;
+            }
+            else Pan(old-GroundDelta(offset));
+        }
     }
 
     void Track(int id)
@@ -166,7 +246,23 @@ public partial class DhakaLife
         if(id<0) return;
         followingBus=null;
         tracking=watched=id;
-        streetSize=FollowSize(id);
+        followingWalker=population.people[id].activity==Activity.Travel;
+        if(!followingWalker) streetYaw=-27;
+        ResetChase(FollowSize(id));
+    }
+
+    void FollowBus(BusLine line)
+    {
+        tracking=-1;
+        followingBus=line;
+        ResetChase(BusSize);
+    }
+
+    void ResetChase(float size)
+    {
+        alignCamera=true;
+        orbitHold=pitchOffset=scrollRemaining=0;
+        streetSize=size;
     }
 
     void StreetPanel()
@@ -194,12 +290,9 @@ public partial class DhakaLife
         if(input.type==EventType.MouseDrag)
         {
             streetDrag=true;
-            if(input.button==1) streetYaw+=input.delta.x*.36f;
-            else
-            {
-                Release();
-                Pan(-GroundDelta(input.delta));
-            }
+            if(input.button!=1 && !OnFoot) Release();
+            if(input.button==1 || OnFoot) Orbit(input.delta*.36f);
+            else Pan(-GroundDelta(input.delta));
             input.Use();
         }
         if(input.type==EventType.ScrollWheel)
@@ -222,14 +315,15 @@ public partial class DhakaLife
         {
             Release();
             Pan(GroundDelta(pointer-new Vector2(W,H)*.5f));
-            scrollRemaining=Mathf.Log(15/streetSize);
-            zoomAnchor=new Vector2(W,H)*.5f;
+            StartWalk();
+            streetDrag=true;
             input.Use();
         }
         int over=-1;
         float best=float.MaxValue;
         foreach(var item in streets.visible)
         {
+            if(view.WorldToViewportPoint(item.Value.Head).z<=view.nearClipPlane) continue;
             Vector2 feet=Project(item.Value.root.position);
             Vector2 head=Project(item.Value.Head);
             float h=Mathf.Max(18,feet.y-head.y);

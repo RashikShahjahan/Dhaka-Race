@@ -180,7 +180,7 @@ public class Housemate
             Turn(Foot+i,knee-hip-lift*21,-s*(sleep?21:7));
             float shoulder=walk?-swing*21-9:sleep?0:talk?12+12*s*gesture:reach?(seat?38:49)+4*gesture:hold?23:-10+4*s+breath;
             float elbow=walk?19:sleep?8:talk?52+26*s*gesture:reach?(seat?68:52)+5*s*gesture:hold?85:19-s*9;
-            Turn(Arm+i,shoulder,s*(hold?12:reach?7:talk?14:0),s*(talk?17:walk?9:relaxed?9+s:7));
+            Turn(Arm+i,shoulder,s*(hold?12:reach?7:talk?14:0),s*(talk?17:walk?9:relaxed?12+s:7));
             Turn(Elbow+i,elbow,0,-s*(sleep?0:10));
             Turn(Wrist+i,reach?-9:talk?11*s*gesture:0,0,-s*4);
         }
@@ -205,6 +205,12 @@ public class Housemate
 
     public void Walk(Vector3 at,float yaw,float t) => Perform(Activity.Travel,at,yaw,t);
 
+    public void Explore(Vector3 at,float yaw,float t,bool walking)
+    {
+        root.SetPositionAndRotation(at,Quaternion.Euler(0,yaw+180,0));
+        Pose(t,walking);
+    }
+
     public void Converse(float x,float z,float yaw,float t)
     {
         root.SetPositionAndRotation(new Vector3(x,.06f,z),Quaternion.Euler(0,yaw,0));
@@ -222,7 +228,7 @@ public class Housemate
     }
 
     public Vector3 Sole(int side) => bones[Foot+side].TransformPoint(0,-.087f,-.047f);
-    public Vector3 Head => FaceCentre+Vector3.up*.20f*root.localScale.y;
+    public Vector3 Head => FaceCentre+Vector3.up*.237f*root.localScale.y;
     public Vector3 FaceCentre => bones[Figure.Head].TransformPoint(0,.105f,-.025f);
     public Vector3 Focus => bones[Hips].position;
 }

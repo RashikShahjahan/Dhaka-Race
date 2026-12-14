@@ -93,7 +93,7 @@ public partial class DhakaLife
         if(input.type!=EventType.Repaint) return;
         int color=draft?teal:Transit.Colors[line.color];
         Vector2 start=Pin(city.Nodes[line.nodes[0]]),a=start;
-        if(network || streetSize>30)
+        if((network && view.orthographic) || streetSize>30)
         {
             for(int i=1;i<line.nodes.Length;i++)
             {
@@ -171,7 +171,8 @@ public partial class DhakaLife
         else
         {
             Label(R(42,y+8,390,32),$"Tk {home.Available:N0}     ·     {population.totals[6]:N0} travelling",21,white);
-            Label(R(42,y+41,390,26),"WASD or drag to move   /   Right-drag to turn   /   Scroll to zoom",15,haze);
+            Label(R(42,y+41,390,26),OnFoot?"WASD to walk   /   Drag to look   /   Scroll to zoom":
+                followingBus!=null?"Right-drag to look   /   Scroll to zoom":"WASD or drag to pan   /   Scroll to zoom",15,haze);
             if(Action(450,y+21,163,followingBus==null?"Find a walker":"Unfollow"))
             {
                 if(followingBus!=null) Release();
@@ -182,8 +183,14 @@ public partial class DhakaLife
         x=W-327;
         Bar(x,H-85,305,63);
         if(Action(x+12,H-73,41,"−",false,24)) StreetZoom(1.55f,new Vector2(W,H)*.5f);
-        if(Action(x+60,H-73,93,"Citywide")) { Release(); streetSize=Wide; streetCentre=city.World(Vector2.one*.5f)*Units; }
-        if(Action(x+160,H-73,85,"Street")) { streetSize=14; streetYaw=-27; }
+        if(Action(x+60,H-73,93,"Citywide")) { Release(); scrollRemaining=0; streetSize=Wide; streetCentre=city.World(Vector2.one*.5f)*Units; }
+        if(Action(x+160,H-73,85,"Street"))
+        {
+            if(planning) streetSize=14;
+            else if(tracking>=0) Track(tracking);
+            else if(followingBus!=null) FollowBus(followingBus);
+            else StartWalk();
+        }
         if(Action(x+252,H-73,41,"+",false,23)) StreetZoom(.645f,new Vector2(W,H)*.5f);
         Fill(R(W-327,H-115,305,23),night,7,184);
         Label(R(W-327,H-115,305,23),"© OpenStreetMap contributors   ·   ODbL 1.0",14,cream,true);
@@ -263,7 +270,7 @@ public partial class DhakaLife
             if(Action(543,row,122,followingBus==line?"Unfollow":"Follow bus"))
             {
                 if(followingBus==line) Release();
-                else { tracking=-1; followingBus=line; streetSize=4.5f; }
+                else FollowBus(line);
             }
         }
         if(Action(672,row,142,"New line",true)) BeginLine();

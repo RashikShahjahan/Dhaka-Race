@@ -61,6 +61,7 @@ public class Household
 {
     public int clock = 8 * 60, funds = 2500, bond = 32, selected, palette, upgrades, visits;
     public bool autonomy = true;
+    public bool onFoot;
     public Vector2 cityCentre;
     public float citySize,cityYaw;
     public List<BusLine> lines=new List<BusLine>();

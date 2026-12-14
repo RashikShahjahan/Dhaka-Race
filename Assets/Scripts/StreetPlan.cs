@@ -144,6 +144,8 @@ public sealed class StreetPlan
         return footpath;
     }
 
+    public Vector2 Direction(Citizen p,float minute) => Position(p,minute+.015f)-Position(p,minute-.015f);
+
     // Average both adjoining normals at bends to keep footsteps continuous.
     public Vector2 Sidewalk(Route route,float progress)
     {

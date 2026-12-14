@@ -4,7 +4,7 @@ using System.IO;
 using UnityEngine;
 
 // The supplied GLBs each contain one painted building or prop, followed by
-// optional sign overlays. Read only the main tightly packed triangle mesh.
+// optional overlays. Street buildings share one atlas across all layers.
 public static class DhakaModel
 {
     [Serializable] class FileInfo { public Accessor[] accessors; public View[] bufferViews; public Part[] meshes; public Picture[] images; }
@@ -25,8 +25,6 @@ public static class DhakaModel
         reader.ReadUInt32();
         var file=JsonUtility.FromJson<FileInfo>(System.Text.Encoding.UTF8.GetString(reader.ReadBytes(length)));
         long start=reader.BaseStream.Position+8;
-        var primary=file.meshes[0].primitives[0];
-        var attributes=primary.attributes;
         Accessor Seek(int id)
         {
             var a=file.accessors[id];
@@ -41,23 +39,49 @@ public static class DhakaModel
             for(int i=0;i<data.Length;i++) data[i]=new Vector3(reader.ReadSingle(),reader.ReadSingle(),-reader.ReadSingle());
             return data;
         }
-        var vertices=Vectors(attributes.POSITION);
-        var normals=Vectors(attributes.NORMAL);
-        var colors=new Color32[Seek(attributes.COLOR_0).count];
-        for(int i=0;i<colors.Length;i++)
-            colors[i]=new Color(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle()).gamma;
-        bool indexed=primary.indices!=0;
-        var indices=indexed?Seek(primary.indices):null;
-        var triangles=new int[indexed?indices.count:vertices.Length];
-        for(int i=0;i<triangles.Length;i++)
-            triangles[i]=!indexed?i:indices.componentType==5123?reader.ReadUInt16():reader.ReadInt32();
-        Array.Reverse(triangles);
-        var mesh=new Mesh {name=name, vertices=vertices,normals=normals,colors32=colors,triangles=triangles};
-        if(painted && file.images!=null && file.images.Length>0)
+        bool textured=painted && file.images!=null && file.images.Length>0;
+        // Landmark signs have separate node transforms and materials. Only
+        // the street kit has its overlays in the same space as the facade.
+        bool building=textured && name.Contains("_");
+        var vertices=new List<Vector3>();
+        var normals=new List<Vector3>();
+        var colors=new List<Color32>();
+        var uv=new List<Vector2>();
+        var triangles=new List<int>();
+        for(int layer=0;layer<(building?file.meshes.Length:1);layer++)
         {
-            var uv=new Vector2[Seek(attributes.TEXCOORD_0).count];
-            for(int i=0;i<uv.Length;i++) uv[i]=new Vector2(reader.ReadSingle(),1-reader.ReadSingle());
-            mesh.uv=uv;
+            var part=file.meshes[layer].primitives[0];
+            var a=part.attributes;
+            int first=vertices.Count;
+            var positions=Vectors(a.POSITION);
+            vertices.AddRange(positions);
+            normals.AddRange(Vectors(a.NORMAL));
+            int count=Seek(a.COLOR_0).count;
+            for(int i=0;i<count;i++)
+                colors.Add(new Color(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle()).gamma);
+            if(textured)
+            {
+                count=Seek(a.TEXCOORD_0).count;
+                for(int i=0;i<count;i++) uv.Add(new Vector2(reader.ReadSingle(),1-reader.ReadSingle()));
+            }
+            var index=part.indices==0?null:Seek(part.indices);
+            int startIndex=triangles.Count;
+            count=index?.count??positions.Length;
+            for(int i=0;i<count;i++)
+                triangles.Add(first+(index==null?i:index.componentType==5123?reader.ReadUInt16():reader.ReadInt32()));
+            // The little leaves on balcony plants are double sided.
+            if(layer==2) triangles.AddRange(triangles.GetRange(startIndex,count));
+            triangles.Reverse(startIndex,count);
+        }
+        var mesh=new Mesh {name=name};
+        mesh.SetVertices(vertices);
+        mesh.SetNormals(normals);
+        mesh.SetColors(colors);
+        mesh.SetTriangles(triangles,0);
+        if(textured)
+        {
+            mesh.SetUVs(0,uv);
+            if(building) StreetFront.Finish(mesh);
             var image=file.bufferViews[file.images[0].bufferView];
             reader.BaseStream.Position=start+image.byteOffset;
             var atlas=new Texture2D(2,2,TextureFormat.RGBA32,true){name=name,anisoLevel=4};

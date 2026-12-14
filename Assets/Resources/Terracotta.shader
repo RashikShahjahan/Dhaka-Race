@@ -53,7 +53,7 @@ Shader "Dhaka/Terracotta"
                 float3 l=_WorldSpaceLightPos0.xyz;
                 float3 albedo=i.color.rgb;
                 #if PAINTED
-                float4 paint=tex2D(_MainTex,i.rest.xy);
+                float4 paint=i.rest.x < -1 ? float4(1,1,1,1) : tex2D(_MainTex,i.rest.xy);
                 clip(paint.a-.36);
                 float2 origin=unity_ObjectToWorld._m03_m23;
                 float tint=frac(sin(dot(origin,float2(32.51,17.3)))*57.61);
@@ -97,6 +97,15 @@ Shader "Dhaka/Terracotta"
                     rim=.135;
                     spec=type==30?.15:.048;
                 }
+                if(type==201) {
+                    // Cool sky and a warmer horizon in vehicle windows.
+                    float3 eye=unity_OrthoParams.w>.5?v:normalize(_WorldSpaceCameraPos-i.world);
+                    float3 ray=reflect(-eye,n);
+                    float sky=smoothstep(-.46,.35,ray.y);
+                    float streak=1-smoothstep(.015,.048,abs(ray.x+.35*ray.y-.25));
+                    albedo+=float3(.16,.28,.33)*(sky+.28*streak);
+                    spec=.42; shine=68; rim=.17;
+                }
                 if(type==75) {spec=.8;shine=48;}
                 if(type==165) {spec=.094;shine=17;rim=.12;}
                 if(type==210) {spec=.062;shine=13;rim=.13;}
@@ -130,6 +139,34 @@ Shader "Dhaka/Terracotta"
             }
             ENDCG
         }
-        UsePass "Legacy Shaders/VertexLit/SHADOWCASTER"
+        // Camera depth and shadows must use the same cutouts as the foliage.
+        Pass
+        {
+            Tags { "LightMode"="ShadowCaster" }
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile_shadowcaster
+            #pragma multi_compile_local __ PAINTED
+            #include "UnityCG.cginc"
+            sampler2D _MainTex;
+            struct varying {
+                V2F_SHADOW_CASTER;
+                float2 uv : TEXCOORD1;
+            };
+            varying vert(appdata_full v) {
+                varying o;
+                o.uv=v.texcoord.xy;
+                TRANSFER_SHADOW_CASTER_NORMALOFFSET(o)
+                return o;
+            }
+            float4 frag(varying i) : SV_Target {
+                #if PAINTED
+                clip(i.uv.x < -1 ? 1 : tex2D(_MainTex,i.uv).a-.36);
+                #endif
+                SHADOW_CASTER_FRAGMENT(i)
+            }
+            ENDCG
+        }
     }
 }

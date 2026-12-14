@@ -171,6 +171,8 @@ public partial class DhakaLife : MonoBehaviour
             lens.focus=view.WorldToViewportPoint(StreetPlan.At(streetCentre,.86f)).z;
             return;
         }
+        view.orthographic=true;
+        view.nearClipPlane=.3f;
         view.farClipPlane=320;
         lens.focus=19;
         if(away==null)
@@ -265,7 +267,7 @@ public partial class DhakaLife : MonoBehaviour
         Destroy(photo);
         foreach(string name in new[]{"Street","Walker","School","Gulshan","Night"})
         {
-            if(name=="Street") EnterStreet(city.home.Point,-1,true);
+            if(name=="Street") EnterStreet(city.home.Point);
             if(name=="Walker") Track(Nearest(streetCentre,true));
             if(name=="School")
             {
@@ -273,7 +275,7 @@ public partial class DhakaLife : MonoBehaviour
                 population.Advance(home.clock,city.home);
                 Track(Array.Find(population.people,p=>p.activity==CityPopulation.Activity.School).id);
             }
-            if(name=="Gulshan") EnterStreet(Array.Find(city.places,p=>p.name=="Gulshan").Point,-1,true);
+            if(name=="Gulshan") EnterStreet(Array.Find(city.places,p=>p.name=="Gulshan").Point);
             if(name=="Night")
             {
                 home.clock=95;
@@ -289,6 +291,30 @@ public partial class DhakaLife : MonoBehaviour
         home.clock=480;
         population.Advance(home.clock,city.home);
         EnterStreet(city.home.Point);
+        yield return null;
+        var explorer=streets.ExplorerRoot(home.selected);
+        var initial=explorer.position;
+        var forward=StreetPlan.At(StreetPlan.Flat(view.transform.forward)).normalized;
+        if(view.orthographic || !explorer.gameObject.activeInHierarchy ||
+           Vector3.Dot(forward,-explorer.forward)<.99f || Vector3.Dot(forward,initial-view.transform.position)<1)
+            throw new InvalidDataException("Expected a third-person street camera");
+        for(int i=0;i<12;i++)
+        {
+            MoveStreet(Vector2.up,1f/30);
+            yield return null;
+        }
+        if(Vector3.Dot(explorer.position-initial,forward)<.24f)
+            throw new InvalidDataException("Walking did not advance along the street");
+        Orbit(new Vector2(90,8));
+        yield return null;
+        var feet=view.WorldToViewportPoint(explorer.position);
+        if(Mathf.Abs(feet.x-.5f)>.01f || feet.y<.14f || feet.y>.5f || feet.z<=0 ||
+           Mathf.Abs(Vector3.Dot(view.transform.forward,forward))>.01f)
+            throw new InvalidDataException("Camera lost the explorer while turning");
+        StreetZoom(22/streetSize,new Vector2(W,H)*.5f);
+        yield return null;
+        if(!view.orthographic || explorer.gameObject.activeInHierarchy)
+            throw new InvalidDataException("Expected the aerial map after zooming out");
         var anchor=new Vector2(W*.62f,H*.43f);
         var offset=anchor-new Vector2(W,H)*.5f;
         var ground=streetCentre+GroundDelta(offset);
@@ -317,9 +343,8 @@ public partial class DhakaLife : MonoBehaviour
             if(name=="Bus")
             {
                 if(!transit.Launch(proposal)) throw new InvalidDataException("Launch");
-                followingBus=proposal;
+                FollowBus(proposal);
                 CancelPlan();
-                streetSize=4.5f;
                 fraction=.35f;
             }
             if(name=="Dusk")
@@ -334,6 +359,15 @@ public partial class DhakaLife : MonoBehaviour
             var capture=ScreenCapture.CaptureScreenshotAsTexture();
             File.WriteAllBytes(Path.Combine(Application.temporaryCachePath,"life-"+name+".png"),capture.EncodeToPNG());
             Destroy(capture);
+            if(name=="Bus")
+            {
+                StreetZoom(.1f,new Vector2(W,H)*.5f);
+                yield return null;
+                var rear=StreetPlan.At(streetCentre,.05f)-StreetPlan.At(StreetPlan.Flat(view.transform.forward)).normalized*.82f;
+                var screen=view.WorldToViewportPoint(rear);
+                if(view.orthographic || screen.z<=0 || screen.y<.14f || Mathf.Abs(screen.x-.5f)>.01f)
+                    throw new InvalidDataException("Bus left the frame at close zoom");
+            }
         }
         home.clock=480;
         population.Advance(home.clock,city.home);
@@ -343,14 +377,16 @@ public partial class DhakaLife : MonoBehaviour
         foreach(var place in city.places)
         {
             if(place.kind!="district") continue;
-            EnterStreet(place.Point,-1,true);
+            EnterStreet(place.Point);
             yield return null;
+            if(view.orthographic || !streets.ExplorerRoot(home.selected).gameObject.activeInHierarchy)
+                throw new InvalidDataException("Missing street view in "+place.name);
             districts++;
             bool seen=false;
             foreach(var actor in streets.visible.Values)
             {
-                Vector3 screenPoint=view.WorldToViewportPoint(actor.root.position+Vector3.up);
-                if(screenPoint.x>.03f && screenPoint.x<.97f && screenPoint.y>.16f && screenPoint.y<.86f) seen=true;
+                Vector3 screenPoint=view.WorldToViewportPoint(actor.root.position+Vector3.up*.3f);
+                if(screenPoint.z>0 && screenPoint.x>.03f && screenPoint.x<.97f && screenPoint.y>.16f && screenPoint.y<.86f) seen=true;
             }
             if(seen) inhabited++;
 
@@ -361,6 +397,8 @@ public partial class DhakaLife : MonoBehaviour
         int moving=Nearest(streetCentre,true);
         Track(moving);
         yield return null;
+        if(view.orthographic || streets.ExplorerRoot(home.selected).gameObject.activeInHierarchy)
+            throw new InvalidDataException("Expected the camera to follow the walker");
         Vector3 start=streets.visible[moving].root.position;
         fraction=.7f;
         yield return null;
@@ -370,6 +408,7 @@ public partial class DhakaLife : MonoBehaviour
         yield return null;
         Open(Panel.None);
         yield return null;
+        if(!view.orthographic) throw new InvalidDataException("Street perspective leaked into apartment");
         // Exercise seated, inclined and standing poses in the furnished flat.
         foreach(var kind in new[]{TaskKind.Chat,TaskKind.Cook,TaskKind.Work,TaskKind.Read,TaskKind.Sleep,TaskKind.Shower})
         {

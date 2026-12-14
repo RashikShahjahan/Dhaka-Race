@@ -75,7 +75,7 @@ public partial class DhakaLife
             var model=actor.root.GetComponentInChildren<SkinnedMeshRenderer>().gameObject;
             model.layer=9;
             camera.transform.rotation=actor.root.rotation*Quaternion.Euler(4,i==0?16:-18,0);
-            camera.transform.position=actor.FaceCentre-Vector3.up*.045f-camera.transform.forward*2;
+            camera.transform.position=actor.FaceCentre-Vector3.up*.013f-camera.transform.forward*2;
             camera.Render();
             RenderTexture.active=frame;
             var portrait=portraits[i]=new Texture2D(256,256,TextureFormat.RGBA32,true);

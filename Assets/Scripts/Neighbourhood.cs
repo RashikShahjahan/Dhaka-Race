@@ -8,6 +8,10 @@ using static StreetPlan;
 public sealed class Neighbourhood
 {
     public const int Layer=8;
+    public const float Overview=10;
+    readonly Housemate[] explorers=new Housemate[2];
+    float halfFov;
+    public Transform ExplorerRoot(int selected) => explorers[selected].root;
     public readonly StreetPlan plan;
     public readonly Dictionary<int,Housemate> visible=new Dictionary<int,Housemate>();
     public readonly GameObject root=new GameObject("Residents");
@@ -44,7 +48,7 @@ public sealed class Neighbourhood
         plan=new StreetPlan(city,sim);
         scenery=new CityScenery(city,sim.density);
         longRoads=RoadMesh(plan.longEdges);
-        traffic=new RoadTraffic(city,sim,clay,view,plan);
+        traffic=new RoadTraffic(city,sim,clay,view,plan,CreateActor);
         ground=new Material(Resources.Load<Shader>("StreetGround")) {mainTexture=city.Terrain};
         atlas=new Material(ground){renderQueue=3000};
         atlas.SetInt("_DepthTest",(int)UnityEngine.Rendering.CompareFunction.Always);
@@ -151,15 +155,97 @@ public sealed class Neighbourhood
         Graphics.DrawMesh(mesh,Matrix4x4.TRS(at,Quaternion.Euler(0,yaw,0),Vector3.one*scale),clay,Layer,view);
     }
 
+    // Start on a nearby road facing along its longer stretch. Prefer a
+    // wider street when several segments meet near a destination.
+    public Vector2 StartPoint(Vector2 point,out float yaw)
+    {
+        var district=city.District(point/Units);
+        var best=point;
+        var facing=Vector2.up;
+        float score=float.PositiveInfinity;
+        var centre=Chunk(point);
+        void Consider(int e)
+        {
+            var a=city.Nodes[city.Edges[e]]*Units;
+            var b=city.Nodes[city.Edges[e+1]]*Units;
+            var along=b-a;
+            float length=along.magnitude;
+            if(length<.1f) return;
+            along/=length;
+            float d=Mathf.Clamp(Vector2.Dot(point-a,along),0,length);
+            var candidate=a+d*along;
+            float rank=Vector2.Distance(candidate,point)-Width(city.Edges[e+2])*4-Mathf.Min(length,6)*.24f;
+            if(rank>=score || city.District(candidate/Units)!=district || !CanWalk(candidate)) return;
+            score=rank;
+            best=candidate;
+            facing=d<length*.5f?along:-along;
+        }
+        for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++)
+            if(plan.streets.TryGetValue(centre+new Vector2Int(i,j),out var edges))
+                foreach(int e in edges) Consider(e);
+        foreach(int e in plan.longEdges) Consider(e);
+        yaw=Mathf.Atan2(facing.x,-facing.y)*Mathf.Rad2Deg;
+        return best;
+    }
+
+    public bool CanWalk(Vector2 point)
+    {
+        int index=city.Index(point/Units);
+        if(index<0) return false;
+        var surface=city.Land(index);
+        if(surface.r>127 && surface.g==0) return false;
+        var centre=Chunk(point);
+        for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++)
+        {
+            if(!scenery.sites.TryGetValue(centre+new Vector2Int(i,j),out var sites)) continue;
+            foreach(var site in sites)
+            {
+                if(site.model>=CityScenery.Tree && site.model!=CityScenery.Shop) continue;
+                var delta=point-site.point;
+                if(delta.sqrMagnitude>6) continue;
+                var local=Quaternion.Euler(0,-site.yaw,0)*At(delta);
+                if(Mathf.Abs(local.x)<site.width*.5f+.1f && Mathf.Abs(local.z)<site.depth*.5f+.1f) return false;
+            }
+        }
+        return true;
+    }
+
+    public void Explorer(int selected,float yaw,float steps,bool moving)
+    {
+        for(int i=0;i<explorers.Length;i++)
+        {
+            if(selected==i && explorers[i]==null)
+            {
+                explorers[i]=CreateActor(i);
+                explorers[i].root.localScale*=.32f;
+            }
+            var actor=explorers[i];
+            if(actor==null) continue;
+            actor.root.gameObject.SetActive(i==selected);
+            if(i==selected) actor.Explore(At(focus,.052f),yaw,moving?steps:time,moving);
+        }
+    }
+
     bool OnScreen(Vector3 world,float pad)
     {
         Vector3 pos=view.transform.InverseTransformPoint(world);
-        return Mathf.Abs(pos.x)<view.orthographicSize*view.aspect+pad && Mathf.Abs(pos.y)<view.orthographicSize+pad;
+        if(pos.z+pad<view.nearClipPlane || pos.z-pad>view.farClipPlane) return false;
+        float halfHeight=view.orthographic?view.orthographicSize:halfFov*(pos.z+pad);
+        return Mathf.Abs(pos.x)<halfHeight*view.aspect+pad && Mathf.Abs(pos.y)<halfHeight+pad;
     }
 
     // Remove tall foreground scenery when it would conceal a resident.
     bool Blocks(Vector3 at,float width,float height)
     {
+        if(!view.orthographic)
+        {
+            // Test the segment from the subject to the camera in world space.
+            var arm=view.transform.position-At(focus);
+            var delta=at-At(focus);
+            float t=Mathf.Clamp01(Vector3.Dot(delta,arm)/arm.sqrMagnitude);
+            var nearest=arm*t;
+            return nearest.y<height+width && Flat(delta-nearest).sqrMagnitude<width*width;
+        }
         Vector3 p=view.transform.InverseTransformPoint(at);
         float h=height*view.transform.up.y;
         foreach(var target in sightlines)
@@ -209,18 +295,20 @@ public sealed class Neighbourhood
         Graphics.DrawMesh(room,Matrix4x4.TRS(At((Vector2)key*Lot),Quaternion.identity,dimensions),clay,Layer,view);
     }
 
+    Housemate CreateActor(int style)
+    {
+        var actor=new Housemate(style,clay);
+        actor.root.SetParent(root.transform,false);
+        foreach(var child in actor.root.GetComponentsInChildren<Transform>(true)) child.gameObject.layer=Layer;
+        return actor;
+    }
+
     Housemate Actor(int id)
     {
         if(visible.TryGetValue(id,out var actor)) return actor;
         int style=Housemate.Design(id,sim.people[id].age);
         var pool=pools[style-4];
-        if(pool.Count==0)
-        {
-            actor=new Housemate(style,clay);
-            actor.root.SetParent(root.transform,false);
-            foreach(var child in actor.root.GetComponentsInChildren<Transform>(true)) child.gameObject.layer=Layer;
-        }
-        else actor=pool.Pop();
+        actor=pool.Count==0?CreateActor(style):pool.Pop();
         actor.root.gameObject.SetActive(true);
         visible.Add(id,actor);
         return actor;
@@ -265,7 +353,7 @@ public sealed class Neighbourhood
             {
                 size*=.32f;
                 actor.root.localScale=Vector3.one*size;
-                Vector2 v=plan.Position(p,minute+.015f)-plan.Position(p,minute-.015f);
+                Vector2 v=plan.Direction(p,minute);
                 yaw=Mathf.Atan2(-v.x,v.y)*Mathf.Rad2Deg;
             }
             else
@@ -282,26 +370,38 @@ public sealed class Neighbourhood
     public static float Pitch(float size) => Mathf.Lerp(19,53,Mathf.InverseLerp(.65f,19,size))+
         Mathf.SmoothStep(0,37,Mathf.InverseLerp(19,95,size));
 
-    public void Render(Vector2 point,float angle,float size,float dt,int tracking,Vector2? bus)
+    public void Render(Vector2 point,float angle,float tilt,float size,float dt,int tracking,bool bus)
     {
         root.SetActive(true);
         focus=point;
         time+=dt;
+        bool inside=tracking>=0 && sim.people[tracking].activity!=Activity.Travel;
+        view.orthographic=size>=Overview || inside;
         view.orthographicSize=size;
-        view.transform.rotation=Quaternion.Euler(Pitch(size),angle,0);
-        float radius=size*Mathf.Sqrt(view.aspect*view.aspect+1/Mathf.Pow(view.transform.forward.y,2))+9;
-        view.farClipPlane=Mathf.Max(320,radius*2+70);
-        float height=0;
-        if(tracking>=0 && size<9)
+        float pitch=Pitch(size),height=0;
+        if(inside && size<9)
         {
             var person=sim.people[tracking];
-            height=.33f;
-            if(person.activity==Activity.Sleeping) height=.92f;
-            else if(person.activity!=Activity.Travel) height=1.04f;
+            height=person.activity==Activity.Sleeping?.92f:1.04f;
             if(person.age<16) height-=.12f*(1-person.age/16f);
         }
-        view.transform.position=At(point,height)-view.transform.forward*(radius+16);
-        QualitySettings.shadowDistance=radius*2+34;
+        if(!view.orthographic)
+        {
+            // Keep the same vertical span at the subject as we narrow the
+            // perspective lens towards the orthographic map.
+            float blend=Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.6f,Overview,size));
+            view.fieldOfView=Mathf.Lerp(54,1,blend);
+            halfFov=Mathf.Tan(view.fieldOfView*.5f*Mathf.Deg2Rad);
+            pitch=Mathf.Lerp((bus?15:10)+tilt,pitch,blend);
+            height=(bus?.62f:.46f)*(1-blend);
+        }
+        view.transform.rotation=Quaternion.Euler(pitch,angle,0);
+        float radius=view.orthographic?size*Mathf.Sqrt(view.aspect*view.aspect+1/Mathf.Pow(view.transform.forward.y,2))+9:36;
+        float distance=view.orthographic?radius+16:size/halfFov;
+        view.nearClipPlane=view.orthographic?.3f:Mathf.Max(.035f,distance-radius);
+        view.farClipPlane=view.orthographic?Mathf.Max(320,radius*2+70):distance+radius;
+        view.transform.position=At(point,height)-view.transform.forward*distance;
+        QualitySettings.shadowDistance=view.orthographic?radius*2+34:distance+20;
         var projection=new Vector4(.46f,.565f,1/(32000*Units),time);
         ground.SetVector("_Map",projection);
         var transform=Matrix4x4.TRS(At(point),Quaternion.identity,Vector3.one*radius);
@@ -312,12 +412,13 @@ public sealed class Neighbourhood
             atlas.SetFloat("_Opacity",Mathf.SmoothStep(0,1,Mathf.InverseLerp(31,52,size)));
             Graphics.DrawMesh(plane,transform,atlas,Layer,view,0,null,false,false);
         }
+        if(size>=32) traffic.HidePedestrians();
         People(radius,tracking);
         if(size>=52) { street=""; return; }
         Roads(radius);
-        if(bus.HasValue) sightlines.Add(view.transform.InverseTransformPoint(At(bus.Value,.33f)));
+        if(bus) sightlines.Add(view.transform.InverseTransformPoint(At(point,.33f)));
         Buildings(radius,size);
-        if(size<32) traffic.Render(focus,radius,minute,tracking>=0 || bus.HasValue);
+        if(size<32) traffic.Render(focus,radius,minute,tracking>=0 || bus || !view.orthographic);
 
     }
 }

@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// All distances are in world units. The orthographic camera has linear depth.
+// The vertical span is measured at the subject in both projections.
 [RequireComponent(typeof(Camera))]
 public sealed class Lens : MonoBehaviour
 {
@@ -17,7 +17,8 @@ public sealed class Lens : MonoBehaviour
     void OnDestroy() { Destroy(finish); }
     void OnRenderImage(RenderTexture source,RenderTexture target)
     {
-        finish.SetVector("_Lens",new Vector4(focus,2*view.orthographicSize,0,0));
+        float slope=view.orthographic?0:Mathf.Tan(view.fieldOfView*Mathf.Deg2Rad*.5f);
+        finish.SetVector("_Lens",new Vector4(focus,2*view.orthographicSize,slope,view.transform.forward.y));
         Graphics.Blit(source,target,finish);
     }
 }

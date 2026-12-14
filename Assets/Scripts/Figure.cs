@@ -8,7 +8,7 @@ public sealed partial class Figure
 {
     public const int Hips=0, Spine=1, Head=2, Eyes=3, Arm=4, Elbow=6, Wrist=8, Thigh=10, Knee=12, Foot=14;
     static readonly Vector3[] joints={
-        new(0,925,0),new(0,1040,0),new(0,1480,0),new(0,1592,-90),
+        new(0,925,0),new(0,1040,0),new(0,1480,0),new(0,1614,-107),
         new(-187,1394,0),new(187,1394,0),new(-187,1082,13),new(187,1082,13),
         new(-187,824,-14),new(187,824,-14),new(-93,925,0),new(93,925,0),
         new(-93,510,-13),new(93,510,-13),new(-93,89,0),new(93,89,0)
@@ -144,7 +144,12 @@ public sealed partial class Figure
         {
             var p=v[i];
             float shoulders=InverseLerp(1.06f,1.41f,p.y)*(1-InverseLerp(1.478f,1.49f,p.y));
-            if(weights[i].boneIndex0==Head || weights[i].boneIndex0==Eyes) continue;
+            if(weights[i].boneIndex0==Head || weights[i].boneIndex0==Eyes)
+            {
+                var pivot=joints[Head]*.001f;
+                v[i]=pivot+(p-pivot)*1.19f;
+                continue;
+            }
             p.y-=shoulders*(.036f+.018f*InverseLerp(.08f,.23f,Abs(p.x)));
             p.x*=1-shoulders*(woman?.075f:.025f);
             v[i]=p;
@@ -193,6 +198,8 @@ public sealed partial class Figure
             new(69,52,98,-29),new(92,48,76,-6),new(115,45,61),new(121,1,1));
         Part(Foot+i,Metal);
         for(int k=0;k<3;k++) Egg(woman?gold:0x94614b,x,63+k*6,-124+k*13,32-k*3,3,5);
+        Loft(woman?0xc07643:0x966549,x,0,new(23,60,133,-52),new(29,60,133,-52));
+        Egg(woman?gold:0x966549,x,64,77,12,6,3);
     }
     void Sleeve(int i)
     {
@@ -203,10 +210,12 @@ public sealed partial class Figure
         float cuff=casual?1175:woman?978:1045;
         Loft(cloth,x,2,new(cuff,1,1),new(cuff,55*w,57,10),new(cuff+45,55*w,61,12),
             new(casual?1235:1104,54*w,60,12),new(casual?1260:1170,59*w,66,8),new(1292,62*w,70),
-            new(1370,64*w,79),new(1408,60*w,72),new(1437,45*w,54),new(1452,19*w,23),new(1454,1,1));
-        Part(Arm+i,255,ArmWeights);
-        Loft(woman?trim:0x47829e,x,0,new(cuff,56*w,59,10),new(cuff+5,58*w,62,10),
+            new(1370,63*w,76),new(1403,56*w,69),new(1422,44*w,54),new(1434,24*w,32),new(1438,1,1));
+        Part(Arm+i,Silk,ArmWeights);
+        Loft(trim,x,0,new(cuff,56*w,59,10),new(cuff+5,58*w,62,10),
             new(cuff+29,58*w,63,10),new(cuff+34,56*w,62,10));
+        if(!casual)
+            Loft(cream,x,0,new(cuff+20,59*w,64,10),new(cuff+25,59*w,64,10));
         Part(Elbow+i,Skin,p=>p.y>950?ArmWeights(p):Blend(Wrist+i,Elbow+i,InverseLerp(799,855,p.y)));
         Loft(skin,x,0,new(795,25,32,-16),new(832,25,33,-14),new(893,31,39,-6),
             new(975,42,46,3),new(1030,45,49,10),new(1094,40,45,12),new(1198,44,47,8));
@@ -240,16 +249,16 @@ public sealed partial class Figure
     void Tunic()
     {
         Part(Spine,Skin);
-        Loft(skin,0,0,new(1350,81,73),new(1420,61,57),new(1480,54,55),new(1535,65,62));
-        float hem=woman?624:822;
-        float width=woman?233:219;
+        Loft(skin,0,0,new(1350,81,73),new(1420,56,53),new(1480,46,47),new(1540,56,54));
+        float hem=woman?casual?720:625:casual?845:774;
+        float width=woman?235:211;
         Part(Hips,casual?(byte)255:Cotton,Torso);
-        Ring[] profile={new(hem, width,154),new(hem+60,width-6,147),new(905,211,152,6),new(938,205,150,5),
+        Ring[] profile={new(hem, width,154),new(hem+60,width-6,147),new(915,202,144,6),new(938,199,142,5),
             new(969,196,135,4),new(1040,woman?163:182,115),new(1100,woman?145:175,107,-3),
-            new(1160,woman?149:177,113,-4),new(1230,woman?169:192,132,-15),
-            new(1272,woman?179:201,139,woman?-21:-9),new(1330,woman?181:211,128,-9),
-            new(1390,woman?196:222,104),new(1427,woman?190:210,87),
-            new(1448,145,78),new(1461,77,70),new(1461,48,50)};
+            new(1160,woman?149:177,113,-4),new(1230,woman?169:192,128,woman?-13:-5),
+            new(1272,woman?179:201,woman?137:130,woman?-19:-5),new(1330,woman?181:211,128,-9),
+            new(1390,woman?201:222,104),new(1427,woman?193:210,87),
+            new(1447,136,75),new(1456,74,64),new(1456,47,46)};
         Loft(cloth,0,3,profile);
         Part(Hips,Silk,Torso);
         Loft(woman?trim:0x233851,0,3,new(hem-3,width+2,156),new(hem+22,width,154));
@@ -260,13 +269,19 @@ public sealed partial class Figure
             Loft(gold,0,3,new(hem+47,width-2,152),new(hem+50,width-2,152));
         }
         Part(Spine,255);
-        Loft(woman?trim:cloth,0,0,new(1452,81,74),new(1472,76,70),new(1478,72,68),new(1478,53,53));
+        Loft(woman?trim:cloth,0,0,new(1449,74,69),new(1466,70,65),new(1471,67,63),new(1471,48,46));
         Part(Spine,Metal);
-        Loft(woman?gold:trim,0,0,new(1473,77,71),new(1477,76,70));
-        for(int i=0;i<5;i++)
+        Loft(woman?gold:trim,0,0,new(1465,71,66),new(1469,70,65));
+        if(!woman)
         {
-            float z=new[]{-93,-111,-133,-151,-163}[i];
-            Egg(cream,0,1435-i*37,z,6,6,5);
+            // Embroidered placket follows the chest as it slopes into the neck.
+            for(int s=-1;s<=1;s+=2)
+                Sweep(trim,3,new(s*19,1457,-69),new(s*19,1390,-113),new(s*19,1350,-145),new(s*19,1268,-139));
+            for(int i=0;i<5;i++)
+            {
+                float z=new[]{-89,-108,-127,-141,-139}[i];
+                Egg(cream,0,1435-i*38,z,5,5,5);
+            }
         }
         if(!woman || casual) return;
         // Pleated orna from the right shoulder, with a woven double border.
@@ -275,38 +290,51 @@ public sealed partial class Figure
         {
             Vector3 Drape(float u,float t)
             {
-                float x=Lerp(62+u*121,-195+u*83,t);
-                float y=1455-480*t-44*Sin(PI*t)+12*Sin(PI*u)-t*t*u*26;
+                float x=Lerp(58+u*111,-181+u*101,t)+26*Sin(PI*t);
+                float y=1448-473*t-72*Sin(PI*t)+12*Sin(PI*u)-t*t*u*26;
                 int k=1;
                 while(k<profile.Length-1 && profile[k].y<y) k++;
                 var a=profile[k-1]; var b=profile[k];
                 float blend=InverseLerp(a.y,b.y,y);
                 float w=Lerp(a.w,b.w,blend),d=Lerp(a.d,b.d,blend);
                 float z=d*Sqrt(Max(.06f,1-x*x/(w*w)))+side*Lerp(a.z,b.z,blend)
-                    +14+5*Sin(17*u+2*t)+17*Pow(t,6);
+                    +13+4*Sin(17*u+2*t)+17*Pow(t,6);
                 return new Vector3(x,y,side*z);
             }
             Patch(24,32,(u,t)=>Point(Drape(u,t),u<.07f||u>.94f?0xa33231:trim,.94f+.06f*Cos(u*17)),false,side>0);
             foreach(float u in new[]{.09f,.91f})
                 Patch(1,32,(a,t)=>Point(Drape(u+.022f*a,t)+Vector3.forward*side*2,cream),false,side>0);
         }
-        Part(Hips,Silk,Torso);
-        // Loose end gathered at the hip, with gold piping and knotted fringe.
-        for(int i=0;i<=10;i++)
+        // Fold the orna around the hip. The back edge opens out over the
+        // skirt and the two loose ends share its thigh weights while seated.
+        for(int side=-1;side<=1;side+=2)
         {
-            float u=i*.1f;
-            var a=new Vector3(-195+u*83,982-26*u,-95-66*u);
-            var b=new Vector3(-229+u*83,892,-117-45*u);
-            var c=new Vector3(-216+u*88,756,-111-49*u);
-            var d=new Vector3(-242+u*92,674+u*34,-94-58*u);
-            Sweep(i==0||i==10?gold:trim,7,a,b,c,d);
-            Egg(gold,d.x,d.y-9,d.z,4,13,4);
+            Vector3 Tail(float u,float t)
+            {
+                float x=-181+100*u-39*t-11*Sin(t*PI)+5*Sin(9*u+2*t);
+                if(side>0) x+=32*t*u;
+                float y=981-26*u-t*(306-54*u);
+                float z=Lerp(87+81*u,93+72*u,t)+8*Sin(19*u+t*3)+18*Sin(t*PI);
+                return new(x,y,side*z);
+            }
+            Part(Hips,Silk,Torso);
+            Patch(32,24,(u,t)=>Point(Tail(u,t),u<.07f||u>.94f?0xa33231:trim,.93f+.07f*Cos(19*u+3*t)),false,side>0);
+            Part(Hips,Metal,Torso);
+            foreach(float t in new[]{.86f,.93f})
+                Patch(32,1,(u,a)=>Point(Tail(u,t+.022f*a)+side*Vector3.forward*2,cream),false,side>0);
+            for(int i=0;i<=10;i++)
+            {
+                var d=Tail(.1f*i,1);
+                Egg(gold,d.x,d.y-8,d.z,3,12,3);
+            }
+            Part(Hips,Silk,Torso);
+            Egg(trim,-137,969,side*126,54,26,40,-18);
         }
         Part(Spine,Silk);
-        Egg(trim,134,1442,0,75,23,87,-9);
+        Egg(trim,116,1446,0,62,18,85,-9);
         Part(Spine,Metal);
         for(int s=-1;s<=1;s+=2)
-            Sweep(gold,2,new(s*70,1464,-18),new(s*84,1410,-131),new(s*42,1393,-118),new(0,1375,-126));
+            Sweep(gold,2.3f,new(s*66,1464,-25),new(s*85,1412,-142),new(s*43,1393,-127),new(0,1375,-126));
         Egg(gold,0,1364,-129,13,16,6);
     }
 }

@@ -2,20 +2,23 @@
 
 Explore a continuous model of Dhaka, from launches on the Buriganga to the towers of Gulshan. Follow residents through the day, run bus services and manage a household in Sadarghat. This is an offline single-player Unity 6.7 simulation.
 
-![Morning on the Buriganga](docs/street.png)
+![Walking through Sadarghat](docs/street.png)
 
 ## Play
 
 Open **build/Dhaka Life.app** on Apple silicon, or open the project in Unity **6000.7.0f1**, open **Assets/Scenes/Sadarghat.unity** and press Play. The city is built at startup from the bundled map, census, routes and scenery.
 
-New games start at Sadarghat. Saved games reopen near the last camera position. Zoom out to see [Greater Dhaka](docs/citywide.png), then double-click an area to zoom back to street level. The camera tilts toward north-up as you pull back. Dark dots in the aerial view are residents on journeys. Use **Find a place** to search for a neighbourhood or landmark and choose **Explore 3D**.
+You start behind Maya on a street in Sadarghat. Use **WASD** to walk and drag to look around. Pick a housemate at home to explore as Maya or Rafi. Street exploration leaves their household plans running. Saved games reopen on foot near the last camera position.
+
+Zoom out to see [Greater Dhaka](docs/citywide.png), then double-click an area to zoom back to street level. The camera tilts toward north-up as you pull back. Dark dots in the aerial view are residents on journeys. Use **Find a place** to search for a neighbourhood or landmark and choose **Explore 3D**.
 
 | City controls | Action |
 | --- | --- |
-| WASD, arrows or left-drag | Pan across the map and release the camera from a person or bus |
+| WASD or arrows | Walk relative to the camera or pan when zoomed out. Moving stops following a person or bus. |
+| Left-drag | Look around on foot or pan the overhead map |
 | Scroll or + / − buttons | Zoom between a street and the whole city |
-| Right-drag or Q / E | Rotate the street camera |
-| Citywide / Street | Fit Dhaka or zoom to the current centre |
+| Right-drag or Q / E | Look around or turn. When following, the camera eases back behind the walker or bus. |
+| Citywide / Street | Fit Dhaka or return to a street near the centre. During route planning, Street keeps the map overhead. |
 | M | Find a place |
 | L | Inspect residents and home density |
 | B | Open or close bus lines |
@@ -115,7 +118,7 @@ Tools/build-mac.sh
 
 The Python check uses the standard library. It reconciles census totals, checks the grid and verifies each of the 25,228 baked paths against the street graph. It also validates database hashes, place names and coordinates, congestion profiles, shop assignments, Bangla clips and credits. The build runs **Dhaka → Run simulation checks**, builds the player and verifies an ad hoc signature. The local build is for Apple silicon and has no Apple notarization.
 
-To generate preview images without touching the household save, run the following command. The player captures full-body and close-up views, the apartment and six household activities. It logs the capture directory, captures city and bus views, checks the 3D camera in all 150 neighbourhoods, verifies a moving resident and returns to the live map before exiting.
+To generate preview images without touching the household save, run the following command. The player captures full-body and close-up views, the apartment and six household activities. It logs the capture directory, captures city and bus views, tests walking and camera rotation, checks the 3D view in all 150 neighbourhoods, follows a moving resident and returns to the live map before exiting.
 
 ```sh
 "build/Dhaka Life.app/Contents/MacOS/Dhaka Life" -lifePreview -screen-fullscreen 0 -logFile "$PWD/build/player.log"

@@ -13,7 +13,7 @@ public class Pottery
     {
         int i = vertices.Count;
         vertices.Add(a); vertices.Add(b); vertices.Add(c); vertices.Add(d);
-        Color32 tint = C(color, (byte)((color >> 24) switch { 1=>0, 2=>245, 3=>226, 4=>216, _=>255 }));
+        Color32 tint = C(color, (byte)((color >> 24) switch { 1=>0, 2=>245, 3=>226, 4=>216, 5=>201, _=>255 }));
         for (int j = 0; j < 4; j++) colors.Add(tint);
         indices.Add(i); indices.Add(i+1); indices.Add(i+2);
         indices.Add(i); indices.Add(i+2); indices.Add(i+3);
@@ -101,6 +101,29 @@ public class Pottery
                 indices.Add(right); indices.Add(right+n); indices.Add(left+n);
             }
         }
+    }
+
+    // Bake untextured details into an imported facade in one draw. Mark
+    // their UVs separately and preserve the artist's original normals.
+    public void AppendTo(Mesh mesh)
+    {
+        if(vertices.Count==0) return;
+        var original=mesh.normals;
+        int count=mesh.vertexCount;
+        vertices.InsertRange(0,mesh.vertices);
+        colors.InsertRange(0,mesh.colors32);
+        var uv=new List<Vector2>(mesh.uv);
+        while(uv.Count<vertices.Count) uv.Add(new Vector2(-2,-2));
+        for(int i=0;i<indices.Count;i++) indices[i]+=count;
+        indices.InsertRange(0,mesh.triangles);
+        mesh.SetVertices(vertices);
+        mesh.SetColors(colors);
+        mesh.SetUVs(0,uv);
+        mesh.SetTriangles(indices,0);
+        mesh.RecalculateNormals();
+        var normals=mesh.normals;
+        original.CopyTo(normals,0);
+        mesh.normals=normals;
     }
 
     public Mesh BuildMesh(string name)
