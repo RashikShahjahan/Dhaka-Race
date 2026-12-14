@@ -238,7 +238,7 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
 
 void FDhakaStage::ReflectWater()
 {
-    if (Game.inside || Game.zoom > 28)
+    if (Game.inside || Game.room || Game.zoom > 28)
         return;
     auto* Terrain = CastChecked<UMaterialInstanceDynamic>(Materials.FindChecked(1026).Get());
     Terrain->SetScalarParameterValue(TEXT("FlowTime"), Game.seconds);

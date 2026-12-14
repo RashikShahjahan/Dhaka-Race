@@ -16,6 +16,8 @@ void Game::start(const string& data, const string& savePath, bool apartmentMode)
     if (!saveFile.empty() && !restore())
         news = "A new morning by the Buriganga";
     inside = apartmentMode;
+    if (inside || pending() >= 0)
+        room = {};
     planDay();
     updatePeople();
     if (pending() >= 0)
@@ -238,6 +240,7 @@ void Game::minute(bool moveBuses)
     ++clock;
     if (clock % 1440 == 0)
     {
+        sold.clear();
         int expense = std::min(available(), 250);
         funds -= expense;
         bond = std::max(0, bond - 2);
@@ -279,6 +282,7 @@ void Game::minute(bool moveBuses)
             {
                 p->met = p->pending = true;
                 selected = i;
+                room = {};
                 inside = true;
                 open(Panel::Encounter);
             }
@@ -339,7 +343,7 @@ bool Game::save() const
         out << '\n';
     };
     V2 position = riding >= 0 ? nearestSidewalk(center) : center;
-    put("DhakaNative2", clock, funds, bond, selected, palette, upgrades, visits, autonomy, music, position.X,
+    put("DhakaNative3", clock, funds, bond, selected, palette, upgrades, visits, autonomy, music, position.X,
         position.Y, yaw);
     for (auto& r : family)
     {
@@ -360,6 +364,25 @@ bool Game::save() const
     put(met.size());
     for (auto& [pair, day] : met)
         put(pair.first, pair.second, day);
+    // World rebakes can reorder the site vector. Save the building footprint
+    // and the specific sign, never a runtime index into the scenery.
+    auto address = [&](int id, int sign)
+    {
+        const auto& site = sites[id];
+        put(site.point.X, site.point.Y, site.model, sign);
+    };
+    put(bool(room));
+    if (room)
+    {
+        address(room.site, room.sign);
+        put(room.pos.X, room.pos.Y, room.zoom, room.angle, room.table);
+    }
+    put(sold.size());
+    for (const auto& [key, count] : sold)
+    {
+        address(key[0], key[1]);
+        put(catalog[key[2]].id, count);
+    }
     put("END");
     out.close();
     return out.good() && std::rename(tmp.c_str(), saveFile.c_str()) == 0;
@@ -374,7 +397,7 @@ bool Game::restore()
     float angle;
     if (!(in >> version >> t >> money >> relation >> who >> style >> flags >> trips >> automatic >> audio >>
           pos.X >> pos.Y >> angle) ||
-        (version != "DhakaNative1" && version != "DhakaNative2") || t < 0 || t > 100000000 || money < 0 || money > 1000000000 || relation < 0 ||
+        (version != "DhakaNative1" && version != "DhakaNative2" && version != "DhakaNative3") || t < 0 || t > 100000000 || money < 0 || money > 1000000000 || relation < 0 ||
         relation > 100 || who < 0 || who > 1 || style < 0 || style > 2 || (flags & ~27) || trips < 0 ||
         !(pos.length() < 4000) || !std::isfinite(angle))
         return false;
@@ -422,7 +445,7 @@ bool Game::restore()
     int bank = 0, colours[2] = {-1, -1};
     vector<int> items;
     decltype(met) meetings;
-    if (version == "DhakaNative2")
+    if (version != "DhakaNative1")
     {
         auto readItem = [&](int& item, bool optional)
         {
@@ -456,8 +479,57 @@ bool Game::restore()
                 return false;
         }
     }
+    VisitRoom visit;
+    decltype(sold) sales;
+    if (version == "DhakaNative3")
+    {
+        auto address = [&](int& id, int& sign)
+        {
+            V2 p;
+            int model;
+            if (!(in >> p.X >> p.Y >> model >> sign) || !(p.length() < 4000) || model <= 0 ||
+                size_t(model) >= stores.size() || size_t(sign) >= stores[model].size())
+                return false;
+            auto block = blocks.find({int(std::floor(p.X / 16)), int(std::floor(p.Y / 16))});
+            if (block != blocks.end())
+                for (int j : block->second.sites)
+                    if (sites[j].model == model && (sites[j].point - p).length() < .0001f)
+                    {
+                        id = j;
+                        break;
+                    }
+            // If a district edit removed the store, fall back to the street.
+            return true;
+        };
+        bool visiting;
+        if (!(in >> visiting))
+            return false;
+        if (visiting)
+        {
+            if (!address(visit.site, visit.sign) || !(in >> visit.pos.X >> visit.pos.Y >> visit.zoom >> visit.angle >> visit.table) ||
+                !(std::abs(visit.pos.X) <= 4.46f && visit.pos.Y >= -.94f && visit.pos.Y <= 3.68f &&
+                  visit.table >= -1 && visit.table <= 1 && visit.zoom >= 1.7f && visit.zoom <= 4.2f && std::abs(visit.angle) <= 22))
+                return false;
+        }
+        if (!(in >> count) || count < 0 || count > 100000)
+            return false;
+        for (int i = 0; i < count; ++i)
+        {
+            int id = -1, sign, amount;
+            string key;
+            if (!address(id, sign) || !(in >> key >> amount) || amount < 1 || amount > 5)
+                return false;
+            if (id < 0)
+                continue;
+            for (int product : shopAt(id, sign).stock)
+                if (catalog[product].id == key)
+                    sales[{id, sign, product}] = amount;
+        }
+    }
     if (!(in >> version) || version != "END")
         return false;
+    room = visit;
+    sold = std::move(sales);
     savings = bank;
     bag = std::move(items);
     outfit[0] = colours[0];

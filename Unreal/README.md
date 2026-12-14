@@ -7,7 +7,7 @@ This Mac project runs the game in the DhakaLife C++ module. UnrealBuildTool uses
 After packaging, open `Saved/StagedBuilds/Mac/DhakaLife.app` to run the standalone game. Open [Play.command](Play.command) to run the project in game mode through Unreal Editor. The script selects Xcode for this process. It builds on first use. After changing gameplay C++, run `./build-mac.sh` from this directory to rebuild. Open [DhakaLife.uproject](DhakaLife.uproject) in Unreal Editor and press Play to work in the editor. The Entry level starts empty because the game creates the city at runtime.
 
 - Move with WASD or the arrows. Drag or press Q and E to turn. Scroll to zoom, then double-click a point on the map to return to the street.
-- Walk up to a counter, resident, parked rickshaw or boarding bus at street zoom. Tap E or click the prompt to interact. Click an action to confirm. Escape closes the menu.
+- Walk up to a storefront, resident, parked rickshaw or boarding bus at street zoom. Tap E or click the prompt to interact. Click an action to confirm. Escape closes the menu.
 - Press I for the shared bag. Tab changes who uses an item. Both controls also work at home.
 - Press M and type a place name. Select a result and choose Explore 3D or plan an outing.
 - Press L to inspect residents and their schedules. Find a walker follows the nearest scheduled traveller.
@@ -24,11 +24,19 @@ Choose a **3D resolution** to adjust the pixel count independently. The game use
 
 `Play.command` requests a 2880 × 1800 window, equivalent to 1440 × 900 points at 2×. Unreal picks a smaller size when needed. To choose an output size in pixels, use `./Play.command -ResX=2560 -ResY=1600`. Offscreen tests default to 1440 × 900 unless you specify a size.
 
-The native save is `SaveGames/Native.sav` under Unreal's project Saved directory. The game saves every 30 seconds and at normal exit. For editor game mode this is usually `Unreal/Saved/SaveGames/Native.sav`. Packaged games use the platform-specific Saved directory. The game reads DhakaNative1 households and saves in DhakaNative2 format. A save during a bus ride resumes on a nearby pavement.
+The native save is `SaveGames/Native.sav` under Unreal's project Saved directory. The game saves every 30 seconds and at normal exit. For editor game mode this is usually `Unreal/Saved/SaveGames/Native.sav`. Packaged games use the platform-specific Saved directory. The game reads DhakaNative1 and DhakaNative2 households and saves in DhakaNative3 format. Indoor visits and daily purchases are matched by site position, model and sign. If a building disappears after a rebake, the player resumes outside. A save during a bus ride resumes on a nearby pavement.
 
 ## Street interactions
 
-Start at Sadarghat and walk to the Shital Tea House counter. Tap E, then drink milk tea for Tk 20 or pack it for later. The clock pauses while the menu is open. Spending respects money reserved for household plans. Finish pending outings before starting another timed action.
+Start at Sadarghat and walk toward Shital Tea House. When its name appears, tap E or click the prompt to enter. Use WASD or the arrow keys inside. Drag to adjust the view, scroll to zoom and press F to reset it. Walk to the counter and tap E to order milk tea for Tk 20 or pack it for later.
+
+Move next to a café table and tap E to order there. Eating or drinking seats you until you move. In retail shops, approach a display to browse. The counter and displays share that shop’s inventory. Walk back to the entrance mat and press E to leave, or choose **Exit to street** at any time. The game keeps your original street position and camera direction.
+
+[Interiors.cpp](Source/DhakaLife/Interiors.cpp) provides furnished rooms for the 16 street building models. Homes open to shared lobbies, hotels to dining rooms and mills to their packing counters. Outdoor fruit stalls serve you directly. Standalone landmarks and map-only venues have no doorway through this system.
+
+Each shop starts the day with five of each product, or two for apparel, gifts and flowers. At midnight all stock replenishes. A sold-out product stays unavailable at that address until then, including across saves.
+
+The clock pauses while the menu is open. Spending respects money reserved for household plans. Finish pending outings before starting another timed action.
 
 - Most counters open daily from 06:15 through 21:50. The bag holds six purchases. Food and drinks restore needs. Gifts go to the other housemate. Applying a textile consumes it and changes the selected character’s clothing colours.
 - At a bank, transfer Tk 100 or 500 between the household wallet and savings. A salon visit improves cleanliness and mood. A free housemate with at least 25 energy can earn Tk 180 for an hour of packing at a mill.
@@ -53,7 +61,7 @@ For a repeatable CPU comparison, run `./test-native.sh --benchmark` with the sam
 
 The second command stages offline data and builds the Mac editor module. [Materials.py](Materials.py) authors the environment and character materials. [RoadMaterial.py](RoadMaterial.py) builds the street material from [Road.ush](Road.ush) and generates the tileable noise lookup if missing. The last command also builds, cooks and stages the Mac Development game under `Saved/StagedBuilds`. It is a local development build without distribution signing or notarization.
 
-Run `./Play.command -DhakaSmoke -RenderOffscreen -unattended -nosound` for a rendering check. This mode uses a separate `DhakaSmoke.sav` for a save and reload check and exits after 965 frames. The screenshots in Saved include Sadarghat in daylight and at night (120 and 420), a divided avenue in Banani (480), a local overhead view of Ramna (540), the apartment, the city map and an indoor resident. Compare the two lake views (600 and 660) to check ripple motion and shoreline reflections. Frames 720 and 780 show the same busy junction 15 simulated seconds apart. Frames 840, 900 and 960 show the tea counter, its menu and the shared bag. Smoke tests use Full effects by default. Add `-DhakaPerformance` to test Performance without changing the saved preference. Compare the same viewport and resolution settings after shader warmup.
+Run `./Play.command -DhakaSmoke -RenderOffscreen -unattended -nosound` for a rendering check. This mode uses a separate `DhakaSmoke.sav` for a save and reload check and exits after 1325 frames. The screenshots in Saved include Sadarghat in daylight and at night (120 and 420), a divided avenue in Banani (480), a local overhead view of Ramna (540), the apartment, the city map and an indoor resident. Compare the two lake views (600 and 660) to check ripple motion and shoreline reflections. Frames 720 and 780 show the same busy junction 15 simulated seconds apart. Frames 840 through 1140 cover entering a tea house, walking to the counter, buying tea, checking the bag and leaving. Frames 1200 through 1320 show a market, a textile shop and a bank. Smoke tests use Full effects by default. Add `-DhakaPerformance` to test Performance without changing the saved preference. Compare the same viewport and resolution settings after shader warmup.
 
 ## Editing the city
 

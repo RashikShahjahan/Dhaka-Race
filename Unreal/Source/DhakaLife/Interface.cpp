@@ -181,13 +181,29 @@ void Game::hud()
                                : (inside ? 8 : 40)) +
                 "x",
             [this, i]() { speed = i; }, speed == i);
-    button({w - 132, 24, 112, 46}, inside ? "Explore 3D" : "Home", [this]() { toggleHome(); }, true);
-    button({w - 281, 24, 139, 46}, "Find a place", [this]() { open(Panel::Search); });
-    button({w - 420, 24, 129, 46}, "Residents", [this]() { open(Panel::Residents); });
-    button({w - 550, 24, 120, 46}, inside ? "Decor" : "Bus lines",
-           [this]() { open(inside ? Panel::Decor : Panel::Lines); });
+    if (room)
+    {
+        button({w - 323, 24, 137, 46}, "Reset view   F", [this]() { room.angle = 0; room.zoom = 3.1f; });
+        button({w - 176, 24, 156, 46}, "Exit to street", [this]() { exitBuilding(); }, true);
+    }
+    else
+    {
+        button({w - 132, 24, 112, 46}, inside ? "Explore 3D" : "Home", [this]() { toggleHome(); }, true);
+        button({w - 281, 24, 139, 46}, "Find a place", [this]() { open(Panel::Search); });
+        button({w - 420, 24, 129, 46}, "Residents", [this]() { open(Panel::Residents); });
+        button({w - 550, 24, 120, 46}, inside ? "Decor" : "Bus lines",
+               [this]() { open(inside ? Panel::Decor : Panel::Lines); });
+    }
     auto& r = family[selected];
-    if (inside)
+    if (room)
+    {
+        rect({20, h - 108, 338, 88}, ink, 240, 16);
+        label({39, h - 100, 300, 36}, venue().name, 22, paper);
+        label({39, h - 64, 300, 32}, openNow() ? "Open until 21:50" : "Closed   /   Reopens at 06:15", 16, mint);
+        rect({w - 325, h - 69, 280, 42}, ink, 222, 15);
+        label({w - 325, h - 64, 280, 32}, string(names[selected]) + "   /   Tab to switch", 17, paper, true);
+    }
+    else if (inside)
     {
         rect({20, h - 188, 358, 168}, paper, 246, 18);
         for (int i = 0; i < 2; ++i)
@@ -309,7 +325,7 @@ void Game::hud()
     }
     if (panel == Panel::None)
     {
-        if (onFoot() || inside)
+        if (onFoot() || inside || room)
             button({20, 94, 146, 38}, "I   Bag   " + to_string(bag.size()) + "/" + to_string(Capacity),
                    [this]() { openBag(); });
         if (prompt.kind != Target::None)
@@ -317,14 +333,23 @@ void Game::hud()
             float left = w * .5f - 144;
             rect({left, h - 134, 288, 54}, ink, 248, 14);
             button({left + 9, h - 125, 38, 36}, "E", [this]() { interact(); }, true);
-            label({left + 61, h - 134, 211, 54}, prompt.title, 18, paper);
+            bool door = !room && prompt.kind == Target::Store && sites[prompt.id].model != 19;
+            string prefix = door ? (openNow() ? "Enter   " : "Closed   ") : "";
+            label({left + 61, h - 134, 211, 54}, prefix + prompt.title, 18, paper);
             hits.push_back({{left * ui, (h - 134) * ui, 288 * ui, 54 * ui}, [this]() { interact(); }});
         }
         if (riding >= 0)
             button({w * .5f - 100, h - 134, 200, 46}, "Get off   Esc", [this]() { leaveBus(); }, true);
     }
     rect({w * .5f - 175, h - 66, 350, 42}, ink, 215, 15);
-    label({w * .5f - 163, h - 66, 326, 42}, news, 15, paper, true);
+    string status = news;
+    if (room && !openNow())
+        status = "Closed for today. Exit at the mat.";
+    else if (room && room.table)
+        status = "Use WASD to stand up";
+    else if (room && news == "Walk up to the counter" && prompt.kind != Target::None)
+        status = "Tap E or click the prompt";
+    label({w * .5f - 163, h - 66, 326, 42}, status, 15, paper, true);
     if (panel == Panel::None)
         return;
     hits.clear();
@@ -355,9 +380,23 @@ void Game::hud()
             if (c.price)
                 text += "   Tk " + to_string(c.price);
             auto run = [this, j]() { choose(j); };
+            if (c.verb == Verb::Eat || c.verb == Verb::Pack)
+            {
+                int count = remainingStock(menu.target, c.index);
+                label({left, row, 188, 24}, c.label, 17);
+                label({left, row + 23, 190, 19}, "Tk " + to_string(c.price) + "    /    " +
+                      to_string(count) + " left", 14, teal);
+                if (!count)
+                {
+                    label({left + 200, row, 230, 43}, "Sold out", 16, 0x9b4034, true);
+                    if (c.verb == Verb::Eat)
+                        ++j;
+                    row += 54;
+                    continue;
+                }
+            }
             if (c.verb == Verb::Eat)
             {
-                label({left, row, 192, 43}, c.label + "   Tk " + to_string(c.price), 17);
                 bool drink = catalog[c.index].category == "drink";
                 button({left + 200, row, 138, 43}, string(drink ? "Drink" : "Eat") + "   " +
                        to_string(c.minutes) + " min", run, true);
@@ -367,7 +406,11 @@ void Game::hud()
             else
             {
                 if (c.verb == Verb::Pack)
-                    text = "Buy   " + text;
+                {
+                    button({left + 200, row, 230, 43}, "Buy", run, true);
+                    row += 54;
+                    continue;
+                }
                 if (c.verb == Verb::Use)
                     text = (catalog[bag[c.index]].category == "drink" ? "Drink   " : "Eat   ") + text;
                 if (c.verb == Verb::Wear)

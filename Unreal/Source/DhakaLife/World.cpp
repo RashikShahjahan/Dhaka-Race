@@ -208,16 +208,16 @@ void Game::apartment()
 void Game::street()
 {
     bool wide = zoom >= 10;
-    bool room = tracked >= 0 && people[tracked].activity != Travel && !wide;
+    bool followingIndoors = tracked >= 0 && people[tracked].activity != Travel && !wide;
     V2 lot = {std::round(center.X / 5.4f) * 5.4f, std::round(center.Y / 5.4f) * 5.4f};
-    float pitch = wide ? 90 : std::min(76.f, room ? 22.f : 10 + zoom * 7);
-    view(at(center, wide ? 0 : room ? .48f : bus >= 0 ? .58f : .33f), wide ? 0 : yaw, pitch, zoom, wide);
+    float pitch = wide ? 90 : std::min(76.f, followingIndoors ? 22.f : 10 + zoom * 7);
+    view(at(center, wide ? 0 : followingIndoors ? .48f : bus >= 0 ? .58f : .33f), wide ? 0 : yaw, pitch, zoom, wide);
     auto& land = draw(26, at({102.4f, 166.4f}, TerrainHeight), 0, {1280, 1, 1280});
     land.Ground = 1;
     land.Texture = zoom > 28 ? -1 : -2;
     if (zoom > 28)
         return;
-    if (room)
+    if (followingIndoors)
     {
         auto& c = people[tracked];
         int id = c.current.route ? int(c.current.purpose) : 0;
@@ -323,7 +323,7 @@ void Game::street()
             for (int j : b.sites)
             {
                 auto& s = sites[j];
-                if (!room && minute >= 375 && minute <= 1310 && zoom <= 3 && (s.point - center).length() < 9.2f &&
+                if (!followingIndoors && minute >= 375 && minute <= 1310 && zoom <= 3 && (s.point - center).length() < 9.2f &&
                     (s.model <= 7 || s.model == 19))
                 {
                     int seed = s.shopSeed();
@@ -350,7 +350,7 @@ void Game::street()
                         }
                     }
                 }
-                if (!visible(s.point, std::max(s.w, s.d)) || (room && (s.point - lot).length() < 4.2f))
+                if (!visible(s.point, std::max(s.w, s.d)) || (followingIndoors && (s.point - lot).length() < 4.2f))
                     continue;
                 if (wide && s.model > 18)
                     continue;
@@ -383,7 +383,7 @@ void Game::street()
               { return (a.position.flat() - center).length() < (b.position.flat() - center).length(); });
     if (lights.size() > 12)
         lights.resize(12);
-    if (room)
+    if (followingIndoors)
         lights.push_back({at(lot, 1.64f), 4});
     if (!wide)
     {
@@ -439,15 +439,15 @@ void Game::street()
     if (wide)
         return;
     // Only the follow-room view also renders residents at their seats.
-    int count = room ? int(people.size()) : int(travellers.size());
+    int count = followingIndoors ? int(people.size()) : int(travellers.size());
     for (int index = 0; index < count; ++index)
     {
-        int i = room ? index : travellers[index];
+        int i = followingIndoors ? index : travellers[index];
         auto& c = people[i];
         bool moving = c.activity == Travel;
         if (i != tracked && (!visible(c.pos, .5f) || (c.pos - center).length() > 12))
             continue;
-        if (!moving && (!room || std::abs(c.pos.X - lot.X) > 2.7f || std::abs(c.pos.Y - lot.Y) > 2.7f))
+        if (!moving && (!followingIndoors || std::abs(c.pos.X - lot.X) > 2.7f || std::abs(c.pos.Y - lot.Y) > 2.7f))
             continue;
         Clip clip = residentAction(i).clip;
         float k = .195f * (i % 2 ? 1.012f : .955f) *
@@ -486,7 +486,9 @@ void Game::drawWorld()
     draws.clear();
     lights.clear();
     release.clear();
-    if (inside)
+    if (room)
+        drawRoom();
+    else if (inside)
         apartment();
     else
         street();

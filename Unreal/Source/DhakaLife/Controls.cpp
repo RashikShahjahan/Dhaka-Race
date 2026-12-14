@@ -17,6 +17,7 @@ void Game::open(Panel next)
 }
 void Game::toggleHome()
 {
+    room = {};
     inside = !inside;
     tracked = bus = firstStop = -1;
     planning = false;
@@ -27,6 +28,7 @@ void Game::toggleHome()
 }
 void Game::explore(int place)
 {
+    room = {};
     center = places[place].spawn;
     yaw = places[place].yaw;
     zoom = .56f;
@@ -122,7 +124,9 @@ void Game::event(const Request& e)
             drag = true;
         if (!drag || panel != Panel::None)
             return;
-        if (inside)
+        if (room)
+            room.angle = std::clamp(room.angle + e.Dx * .18f, -22.f, 22.f);
+        else if (inside)
             homeYaw += e.Dx * .3f;
         else if (zoom < 10)
             yaw += e.Dx * .26f;
@@ -141,13 +145,15 @@ void Game::event(const Request& e)
                 action();
                 return;
             }
-        if (panel == Panel::None)
+        if (panel == Panel::None && !room)
             mapClick({e.X, e.Y}, e.Clicks > 1);
     }
     else if (e.Kind == 5 && panel == Panel::None)
     {
         float factor = std::pow(1.1f, e.Dy);
-        if (inside)
+        if (room)
+            room.zoom = std::clamp(room.zoom * factor, 1.7f, 4.2f);
+        else if (inside)
             homeZoom = std::clamp(homeZoom * factor, .58f, 8.f);
         else
             zoom = std::clamp(zoom * factor, planning ? 10.f : .44f, 1480.f);
@@ -185,6 +191,11 @@ void Game::event(const Request& e)
         }
         if (panel == Panel::Search)
             return;
+        if (room && (e.Key == 5 || e.Key == 9 || e.Key == 10))
+        {
+            news = "Return to the street first";
+            return;
+        }
         auto toggle = [&](Panel p) { open(panel == p ? Panel::None : p); };
         switch (e.Key)
         {
@@ -211,7 +222,12 @@ void Game::event(const Request& e)
                 openBag();
             break;
         case 8:
-            if (inside)
+            if (room)
+            {
+                room.angle = 0;
+                room.zoom = 3.1f;
+            }
+            else if (inside)
             {
                 homeZoom = 2.65f;
                 homeYaw = -12;
@@ -311,6 +327,12 @@ V2 Game::walk(V2 start, V2 delta) const
 void Game::navigate(const Request& input)
 {
     walking = false;
+    if (room)
+    {
+        if (panel == Panel::None)
+            walkRoom(input);
+        return;
+    }
     if (bus < 0)
         riding = -1;
     else if (riding >= 0 && (buses[bus].trips != riding ||
@@ -375,7 +397,7 @@ void Game::tick(const Request& input)
         while (remaining > 0 && pending() < 0)
         {
             float part = std::min(remaining, 1 - fraction);
-            advanceTraffic(part * 60, !inside && zoom < 10);
+            advanceTraffic(part * 60, !inside && !room && zoom < 10);
             remaining -= part;
             fraction += part;
             if (fraction >= 1)

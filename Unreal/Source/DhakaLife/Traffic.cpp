@@ -200,7 +200,7 @@ const vector<int>& Game::localRoutes(CorridorCache& cache, int span) const
 
 void Game::syncTraffic()
 {
-    if (inside || zoom >= 10)
+    if (inside || room || zoom >= 10)
     {
         traffic.clear();
         refreshIn = 0;
@@ -468,12 +468,12 @@ void Game::trafficStep(float dt, float time, bool local)
         }
         float acceleration = a.service ? 1.1f : 1.8f;
         float braking = a.service ? 2.4f : 3.2f;
-        float room = a.limit / Units;
-        float safe = std::sqrt(2 * braking * room);
+        float clearance = a.limit / Units;
+        float safe = std::sqrt(2 * braking * clearance);
         float target = std::min(safe, a.cruise);
         float velocity = std::clamp(target, driver.velocity - braking * dt, driver.velocity + acceleration * dt);
-        float travel = std::min(room, (driver.velocity + velocity) * .5f * dt);
-        driver.velocity = travel >= room ? 0 : velocity;
+        float travel = std::min(clearance, (driver.velocity + velocity) * .5f * dt);
+        driver.velocity = travel >= clearance ? 0 : velocity;
         driver.brake = safe <= a.cruise || driver.velocity < .1f ? a.reason : Brake::None;
         driver.waiting = driver.velocity < .1f ? driver.waiting + dt : 0;
         if (a.admitted && a.stop <= travel * Units + .01f && travel > 0)

@@ -156,7 +156,7 @@ void advance(const Game& game, Citizen& p, ResidentState& mind)
 
 void Game::updateResidents()
 {
-    if (inside || zoom >= 10)
+    if (inside || room || zoom >= 10)
     {
         nearby.clear();
         return;

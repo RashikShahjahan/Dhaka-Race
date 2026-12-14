@@ -801,8 +801,35 @@ int main(int argc, char** argv)
     g.planDay();
     g.updatePeople();
     g.funds = 500;
+    auto moveInside = [&](float horizontal, float vertical)
+    {
+        input.Dt = .1f;
+        input.Horizontal = horizontal;
+        input.Vertical = vertical;
+        for (int i = 0; i < 18; ++i)
+            validate();
+        input.Vertical = input.Horizontal = 0;
+        input.Dt = 1.f / 60;
+        validate();
+    };
+    auto enter = [&]()
+    {
+        string name = g.prompt.title;
+        V2 street = g.center;
+        key(6);
+        assert(g.room && g.venue().name == name && g.panel == Panel::None);
+        assert(g.prompt.kind == Target::None && !g.onFoot());
+        moveInside(1, 0);
+        assert(g.room.pos.X > 1 && g.room.pos.X < 2.11f); // shelf collision
+        g.room.pos.X = 0;
+        moveInside(0, 1);
+        assert(g.prompt.kind == Target::Store && g.room.pos.Y >= -.94f);
+        assert((g.center - street).length() == 0);
+    };
     auto counter = [&](int model, int sign)
     {
+        if (g.room)
+            g.exitBuilding();
         auto it = std::find_if(g.sites.begin(), g.sites.end(), [&](auto& site) { return site.model == model; });
         assert(it != g.sites.end());
         auto& mesh = g.meshes.at(model);
@@ -819,24 +846,38 @@ int main(int argc, char** argv)
     g.center = g.center + forward(g.yaw) * (.29f - .071f);
     validate();
     assert(g.prompt.title == "CHA GHOR");
+    enter();
     key(6);
     assert(g.panel == Panel::Interact && g.menu.actions.front().verb == Verb::Eat);
     int tea = g.menu.actions.front().index;
     assert(g.catalog[tea].id == "milk-tea");
-    click("Pack", "Milk tea   Tk 20");
+    click("Pack", "Milk tea");
     assert(g.bag == vector<int>{tea} && g.funds == 480 && g.panel == Panel::None);
     click("E");
-    click("Drink   2 min", "Milk tea   Tk 20");
+    click("Drink   2 min", "Milk tea");
     assert(g.clock == 482 && g.funds == 460 && g.family[0].food > 70);
     assert(g.add(0, g.make(Tea, tea)));
     g.funds = 25;
     key(6);
-    click("Pack", "Milk tea   Tk 20");
+    click("Pack", "Milk tea");
     assert(g.funds == 25 && g.bag.size() == 1 && g.menu.feedback == "Not enough unreserved money");
     key(7);
     g.cancel(0, 0);
+    assert(g.remainingStock(g.prompt, tea) == 3);
+    auto shop = g.prompt;
+    V2 door = g.center;
+    assert(g.save());
+    g.sold.clear();
+    g.exitBuilding();
+    assert(g.restore() && g.room && g.room.site == shop.id && g.room.sign == 1);
+    assert(g.remainingStock(shop, tea) == 3);
+    moveInside(0, -1);
+    assert(g.prompt.kind == Target::Exit);
+    click("E");
+    assert(!g.room && (g.center - door).length() == 0);
     g.funds = 500;
     counter(8, 0);
+    enter();
     key(6);
     click("Deposit   Tk 100");
     assert(g.savings == 100 && g.funds == 400);
@@ -844,6 +885,7 @@ int main(int argc, char** argv)
     click("Withdraw Tk 500");
     assert(g.savings == 100 && g.funds == 400);
     key(7);
+    click("Exit to street");
     g.prompt = {};
     g.offer(Target::Resident, 0, g.center);
     key(6);
@@ -867,18 +909,21 @@ int main(int argc, char** argv)
     assert(g.bag.empty() && g.funds == 400 && g.family[1].food > 70);
     key(7);
     counter(8, 0);
+    enter();
     key(6);
     click("Withdraw Tk 100");
     assert(g.funds == 500 && g.savings == 0);
     counter(5, 0);
+    enter();
     g.bag.assign(Game::Capacity, tea);
     key(6);
-    click("Pack", "Milk tea   Tk 20");
+    click("Pack", "Milk tea");
     assert(g.funds == 500 && g.bag.size() == Game::Capacity && g.menu.feedback.starts_with("Bag full"));
     key(7);
     g.bag.clear();
     g.funds = 5000;
     counter(4, 0);
+    enter();
     key(6);
     int colour = g.menu.actions.at(0).index;
     assert(g.catalog[colour].category == "apparel");
@@ -889,6 +934,7 @@ int main(int argc, char** argv)
     assert(g.outfit[1] == colour && g.bag.empty());
     key(7);
     counter(3, 0);
+    enter();
     key(6);
     g.choose(0);
     key(15);
@@ -898,6 +944,7 @@ int main(int argc, char** argv)
     assert(g.bond == 62 && g.bag.empty());
     key(7);
     counter(14, 0);
+    enter();
     key(6);
     int beforePay = g.funds;
     click("Help pack orders   +Tk 180   60 min");
@@ -905,6 +952,26 @@ int main(int argc, char** argv)
     assert(g.save());
     g.outfit[1] = -1;
     assert(g.restore() && g.outfit[1] == colour);
+    g.funds = 400;
+    counter(5, 0);
+    enter();
+    assert(g.remainingStock(g.prompt, tea) == 5);
+    for (int j = 0; j < 5; ++j)
+    {
+        key(6);
+        click("Pack", "Milk tea");
+    }
+    assert(g.remainingStock(g.prompt, tea) == 0 && g.remainingStock(shop, tea) == 3);
+    key(6);
+    g.choose(1);
+    assert(g.funds == 300 && g.bag.size() == 5 && g.menu.feedback.starts_with("Sold out"));
+    key(7);
+    g.clock = 1439;
+    g.minute();
+    validate();
+    assert(g.sold.empty() && g.room && g.prompt.kind == Target::None);
+    click("Exit to street");
+    assert(!g.room);
     g.funds = 400;
     g.clock = 0;
     counter(1, 1);
@@ -936,6 +1003,51 @@ int main(int argc, char** argv)
     g.arrive(g.buses[0]);
     validate();
     assert(g.bus == -1 && g.riding == -1);
+    // Walk into every building model and both signs on a shared frontage.
+    g.buses.clear();
+    g.clock = 480;
+    for (int model = 1; model <= 16; ++model)
+        for (int sign = 0; sign < int(g.stores[model].size()); ++sign)
+        {
+            counter(model, sign);
+            enter();
+            key(6);
+            assert(g.panel == Panel::Interact && g.menu.target.title == g.venue().name);
+            assert(!g.menu.actions.empty() || g.venue().kind == "transit");
+            key(7);
+            click("Exit to street");
+        }
+    // Table service uses the same stock as the main counter. On movement
+    // the player stands in the aisle instead of walking through a chair.
+    counter(5, 0);
+    click("E");
+    moveInside(1, 0);
+    assert(g.prompt.kind == Target::Table);
+    auto table = g.prompt;
+    click("E");
+    click("Drink   2 min", "Milk tea");
+    assert(g.room.table == 1 && g.remainingStock(table, tea) == 4);
+    assert(g.save());
+    g.exitBuilding();
+    assert(g.restore() && g.room.table == 1 && g.remainingStock(table, tea) == 4);
+    moveInside(-1, 0);
+    assert(g.room.table == 0);
+    counter(7, 0);
+    key(6);
+    moveInside(-1, 0);
+    assert(g.prompt.kind == Target::Store && g.prompt.title == "Browse goods");
+    key(6);
+    assert(g.menu.actions.front().verb == Verb::Eat);
+    key(7);
+    click("Exit to street");
+    counter(19, 0);
+    key(6);
+    assert(!g.room && g.panel == Panel::Interact && !g.menu.actions.empty());
+    key(7);
+    std::ofstream(argv[2]) << "DhakaNative2 480 999 32 0 0 0 0 1 1 0 0 0\n"
+                             "50 50 50 50 50 0 0 0 0 0 0 0 0 0 0 0 0 0\n"
+                             "50 50 50 50 50 0 0 0 0 0 0 0 0 0 0 0 0 0\n0 100 1 milk-tea - - 0 END";
+    assert(g.restore() && !g.room && g.sold.empty() && g.savings == 100 && g.bag == vector<int>{tea});
     // A version-one household has no bag, meetings, wardrobe or savings section.
     std::ofstream(argv[2]) << "DhakaNative1 480 999 32 0 0 0 0 1 1 0 0 0\n"
                              "50 50 50 50 50 0 0 0 0 0 0 0 0 0 0 0 0 0\n"

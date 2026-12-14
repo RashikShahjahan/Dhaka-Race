@@ -8,7 +8,7 @@ Explore Dhaka on foot, follow residents through their day, run bus services and 
 
 Open [DhakaLife.app](Unreal/Saved/StagedBuilds/Mac/DhakaLife.app) after packaging, or run [Play.command](Unreal/Play.command) with Unreal Engine installed. See the [Unreal guide](Unreal/README.md) for prerequisites, controls, saves and testing.
 
-Walk with WASD, drag to turn and scroll to zoom. Approach a shop or walker and tap **E** or click the prompt. Press **I** for the shared bag. Press **M** to find a place, **L** to follow residents, **B** to run a bus line or **N** to go home. **Space** pauses the game.
+Walk with WASD, drag to turn and scroll to zoom. Tap **E** at an open shop to enter. Walk to the counter, a table or a display and tap **E** again. Return to the entrance mat to leave. Press **I** for the shared bag. Press **M** to find a place, **L** to follow residents, **B** to run a bus line or **N** to go home. **Space** pauses the game.
 
 [Apartment](docs/flat.png) · [City map](docs/citywide.png) · [Resident](docs/resident.png) · [Night street](docs/night.png) · [Banani avenue](docs/banani.png) · [Ramna from above](docs/ramna.png)
 

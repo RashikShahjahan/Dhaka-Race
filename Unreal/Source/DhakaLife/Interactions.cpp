@@ -65,8 +65,6 @@ void Game::offerSite(int index)
     for (int i = 0; i < int(stores[s.model].size()); ++i)
     {
         auto& shop = stores[s.model][i];
-        if (shop.kind == "home")
-            continue;
         float x = (shop.offset - mesh.pivot.X) * s.w / mesh.size.X;
         float reach = s.w * (stores[s.model].size() == 1 ? .42f : .19f);
         float hand = std::clamp((center - front).dot(f.side()), x - reach, x + reach);
@@ -81,8 +79,18 @@ void Game::interact()
         open(Panel::None);
         return;
     }
-    if (!onFoot() || panel != Panel::None || prompt.kind == Target::None)
+    if ((!onFoot() && !room) || panel != Panel::None || prompt.kind == Target::None)
         return;
+    if (prompt.kind == Target::Exit)
+    {
+        exitBuilding();
+        return;
+    }
+    if (!room && prompt.kind == Target::Store && sites[prompt.id].model != 19 && openNow())
+    {
+        enterBuilding();
+        return;
+    }
     open(Panel::Interact);
     menu = {prompt, {}, {}, {}};
     auto& t = menu.target;
@@ -124,13 +132,18 @@ void Game::interact()
     {
         const auto& store = stores[sites[t.id].model][t.sign];
         const auto& kind = store.kind;
-        int now = clock % 1440;
-        if (now < 375 || now > 1310)
+        if (!openNow())
         {
             menu.detail = "Closed   /   Open daily 06:15 – 21:50";
             return;
         }
-        menu.detail = "Open until 21:50";
+        t.title = store.name;
+        menu.detail = store.stock.empty() ? "Open until 21:50" : "Open until 21:50   /   Fresh stock daily";
+        if (kind == "home")
+        {
+            menu.detail = "Residents’ lobby";
+            actions.push_back({Verb::Rest, "Rest in the lobby", -1, 0, 15});
+        }
         for (int k : store.stock)
         {
             const auto& item = catalog[k];
@@ -220,6 +233,12 @@ void Game::choose(int action)
     auto& member = family[selected];
     int k = c.index;
     auto& note = menu.feedback;
+    const bool purchase = c.verb == Verb::Eat || c.verb == Verb::Pack;
+    if (purchase && !remainingStock(t, k))
+    {
+        note = "Sold out. Come back tomorrow.";
+        return;
+    }
     if (c.price > available())
     {
         note = "Not enough unreserved money";
@@ -248,6 +267,8 @@ void Game::choose(int action)
         result = "Packed " + c.label;
         break;
     case Verb::Eat:
+        if (t.kind == Target::Table)
+            room.table = t.point.X < 0 ? -1 : 1;
         eat(selected, k);
         result = "Enjoyed " + c.label;
         break;
@@ -343,12 +364,19 @@ void Game::choose(int action)
         funds += 180;
         result = "Shift complete   +Tk 180";
         break;
+    case Verb::Rest:
+        member.energy += 12;
+        result = "Rested in the lobby";
+        clip = Clip::Idle;
+        break;
     case Verb::Haircut:
         member.clean = 100;
         member.joy += 15;
         result = "Fresh trim   /   Clean and happy";
         break;
     }
+    if (purchase)
+        ++sold[{t.id, t.sign, k}];
     funds -= c.price;
     member.clamp();
     open(Panel::None);
@@ -364,7 +392,7 @@ void Game::choose(int action)
         refreshIn = 0;
     }
     gesture = clip;
-    gestureYaw = (t.point - center).yaw();
+    gestureYaw = (t.point - (room ? room.pos : center)).yaw();
     gestureUntil = seconds + 1.45f;
     news = result + (c.price ? "   -Tk " + to_string(c.price) : "");
     sound(c.verb == Verb::Eat ? (catalog[k].category == "drink" ? "sip" : "bite") : "chime");

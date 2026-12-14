@@ -72,7 +72,7 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     Anim->ActivityTime = Motion.activityTime;
     Anim->StrideTime = Motion.phase;
     using namespace Dhaka;
-    const bool Street = !Game.inside && (D.actorKey.first != Role::Resident || Game.people[D.actorKey.second].activity == Travel);
+    const bool Street = !Game.inside && !Game.room && (D.actorKey.first != Role::Resident || Game.people[D.actorKey.second].activity == Travel);
     const bool WasGrounded = Anim->Grounded;
     Anim->Grounded = Motion.clip != Clip::Pedal && Motion.clip != Clip::Sleep && Motion.recline < .01f;
     if (Anim->Grounded)

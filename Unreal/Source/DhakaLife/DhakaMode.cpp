@@ -233,7 +233,7 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
     Fog->SetFogInscatteringColor(
         FMath::Lerp(FMath::Lerp(FLinearColor(.02f, .042f, .099f), FLinearColor(.63f, .72f, .81f), Day),
                     FLinearColor(.76f, .39f, .21f), .55f * Twilight));
-    Fog->SetVisibility(!V.Ortho && !Game.inside);
+    Fog->SetVisibility(!V.Ortho && !Game.inside && !Game.room);
     if (FMath::Abs(Hour - LastSkyHour) > .5f)
     {
         Sky->RecaptureSky();
@@ -243,7 +243,8 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
 
 void FDhakaStage::ReadLights()
 {
-    const int32 Count = Night > 0 ? int32(Game.lights.size()) : 0;
+    const float Strength = Game.room ? .4f + .6f * Night : Night;
+    const int32 Count = Strength > 0 ? int32(Game.lights.size()) : 0;
     while (Fixtures.Num() < Count)
     {
         auto* Light = NewObject<UPointLightComponent>(WorldRoot);
@@ -264,7 +265,7 @@ void FDhakaStage::ReadLights()
         Light->SetSourceRadius(Street ? 7.f : 4.f);
         Light->SetWorldLocation(FVector(P.Z, P.X, P.Y) * 100);
         Light->SetAttenuationRadius(Range * 100);
-        Light->SetIntensity(Night * (Street ? 52 : 36) * Range * Range);
+        Light->SetIntensity(Strength * (Street ? 52 : 36) * Range * Range);
     }
 }
 
@@ -458,8 +459,17 @@ void FDhakaStage::Tick(float Dt)
                 }
             }
             if (SmokeFrame == 841)
+            {
+                Game.speed = 1;
                 Game.interact();
-            if (SmokeFrame == 901)
+            }
+            if (SmokeFrame >= 901 && SmokeFrame <= 932)
+                Input.Vertical = 1;
+            else if (SmokeFrame >= 933)
+                Input.Vertical = 0;
+            if (SmokeFrame == 961)
+                Game.interact();
+            if (SmokeFrame == 1021)
             {
                 if (Game.panel == Dhaka::Panel::Interact && Game.menu.actions.size() > 1 &&
                     Game.menu.actions[1].verb == Dhaka::Verb::Pack)
@@ -467,6 +477,11 @@ void FDhakaStage::Tick(float Dt)
                 else
                     UE_LOG(LogTemp, Warning, TEXT("Dhaka smoke did not find tea counter"));
                 Game.openBag();
+            }
+            if (SmokeFrame == 1081)
+            {
+                Game.open(Dhaka::Panel::None);
+                Game.exitBuilding();
             }
             if (SmokeFrame >= 661)
                 Input.Dt = 1.f / 30;
@@ -482,7 +497,18 @@ void FDhakaStage::Tick(float Dt)
                 UE_LOG(LogTemp, Display, TEXT("Dhaka smoke frame %d, last 30 frames %.2f ms/frame"),
                        SmokeFrame, FrameMs);
             }
-            if (SmokeFrame == 965)
+            if (SmokeFrame == 1141 || SmokeFrame == 1201 || SmokeFrame == 1261)
+            {
+                const int Model = SmokeFrame == 1141 ? 7 : SmokeFrame == 1201 ? 4 : 8;
+                for (int I = 0; I < int(Game.sites.size()); ++I)
+                    if (Game.sites[I].model == Model)
+                    {
+                        Game.prompt = {Dhaka::Target::Store, I, 0, {}, 0, Game.shopAt(I, 0).name};
+                        Game.enterBuilding();
+                        break;
+                    }
+            }
+            if (SmokeFrame == 1325)
                 Game.quit = true;
         }
         Game.tick(Input);

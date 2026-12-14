@@ -81,7 +81,7 @@ struct Camera
 };
 // The first eight clips correspond to the rows in Studio.gz.
 enum class Clip { Idle, Walk, Sleep, Sit, Desk, Reach, Read, Talk, StandTalk, Pedal, Wave, CheckRoad, Browse, Order, Count };
-enum class Role { Player, Family, Outing, Resident, Shop, Walker, Rider };
+enum class Role { Player, Family, Outing, Resident, Shop, Walker, Rider, Clerk, Customer };
 using ActorKey = std::pair<Role, int>;
 struct Draw
 {
@@ -155,7 +155,7 @@ struct Store
     float offset;
     vector<int> stock;
 };
-enum class Target { None, Store, Resident, Walker, Rickshaw, Bus };
+enum class Target { None, Store, Table, Exit, Resident, Walker, Rickshaw, Bus };
 struct Prompt
 {
     Target kind = Target::None;
@@ -165,12 +165,20 @@ struct Prompt
     string title;
 };
 enum class Verb { Eat, Pack, Use, Wear, Gift, Greet, Directions, Schedule, Ride, Board, Deposit, Withdraw,
-                  Shift, Haircut };
+                  Shift, Haircut, Rest };
 struct Choice
 {
     Verb verb;
     string label;
     int index = -1, price = 0, minutes = 0;
+};
+struct VisitRoom
+{
+    int site = -1, sign = -1;
+    V2 pos{0, 2.35f};
+    float zoom = 3.1f, angle = 0;
+    int table = 0; // -1 or +1 while seated, 0 while standing
+    explicit operator bool() const { return site >= 0; }
 };
 struct StreetMenu
 {
@@ -398,6 +406,17 @@ struct Game
     vector<Place> places;
     vector<Item> catalog;
     std::array<vector<Store>, 21> stores;
+    VisitRoom room;
+    // Only track sales, never allocate stock for every generated shop.
+    std::map<std::array<int, 3>, int> sold;
+    int remainingStock(const Prompt& target, int item) const;
+    bool openNow() const { return clock % 1440 >= 375 && clock % 1440 <= 1310; }
+    const Store& shopAt(int site, int sign) const { return stores[sites[site].model][sign]; }
+    const Store& venue() const { return shopAt(room.site, room.sign); }
+    void enterBuilding();
+    void exitBuilding();
+    void walkRoom(const Request& input);
+    void drawRoom();
     Prompt prompt;
     StreetMenu menu;
     static constexpr int Capacity = 6;
@@ -417,7 +436,7 @@ struct Game
     void leaveBus();
     void refreshBag();
     void eat(int member, int product);
-    bool onFoot() const { return !inside && !planning && zoom < 2 && tracked < 0 && bus < 0; }
+    bool onFoot() const { return !inside && !room && !planning && zoom < 2 && tracked < 0 && bus < 0; }
     Friend contacts[10];
     float dx, dy, sx, sy;
     int cols, rows;
