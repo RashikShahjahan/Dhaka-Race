@@ -126,14 +126,19 @@ void Interactions::interact()
     if (t.kind == Target::Bus)
     {
         auto& service = game.transport.buses[t.id];
+        if (service.riders >= Bus::Capacity)
+        {
+            menu.detail = "Full bus   /   Wait for the next service";
+            return;
+        }
         int end = service.sign > 0 ? service.route.nodes.back() : service.route.nodes.front();
         auto nearest = std::min_element(game.city.places.begin(), game.city.places.end(), [&](const Place& a, const Place& b)
         {
             return (a.point - game.city.nodes[end]).length() < (b.point - game.city.nodes[end]).length();
         });
-        menu.detail = "Near " + nearest->name + "   /   " + to_string(int(service.route.length())) + " m";
-        actions.push_back({Verb::Board, "Ride to the next stop", -1,
-                           Economy::busFare(service.route.length())});
+        float remaining = service.sign > 0 ? service.route.length() - service.distance : service.distance;
+        menu.detail = "Near " + nearest->name + "   /   " + to_string(int(remaining)) + " m";
+        actions.push_back({Verb::Board, "Ride to the terminal", -1, Economy::busFare(remaining)});
         return;
     }
     if (t.kind == Target::Rickshaw)

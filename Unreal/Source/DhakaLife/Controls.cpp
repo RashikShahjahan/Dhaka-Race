@@ -88,11 +88,25 @@ void Game::mapClick(V2 p, bool twice)
         }
         else
         {
-            int riders = population.demand(transport.firstStop);
-            int payout = Economy::payoutMilliTaka(transport.preview.length(), riders);
-            notices.news = to_string(int(transport.preview.length())) + " m   /   " + to_string(riders) +
-                           " riders   /   Tk " + to_string(payout / 1000) + "." + to_string(payout / 100 % 10) +
-                           " first trip";
+            Bus candidate{transport.preview};
+            candidate.indexStops(city);
+            int matches = 0;
+            for (const auto& person : population.people)
+            {
+                auto served = [&](const Visit& v)
+                {
+                    if (!person.choosesTransport(v))
+                        return false;
+                    auto a = candidate.catchment.find(v.route->nodes.front());
+                    auto b = candidate.catchment.find(v.route->nodes.back());
+                    return a != candidate.catchment.end() && b != candidate.catchment.end() &&
+                           a->second.stop != b->second.stop;
+                };
+                matches += served(person.first) || served(person.second);
+            }
+            notices.news = to_string(int(transport.preview.length())) + " m   /   " +
+                           to_string(candidate.stops.size()) + " stops   /   " + to_string(matches) +
+                           " residents within walking distance at both ends";
         }
     }
     else if (twice && avatar.zoom >= 10)

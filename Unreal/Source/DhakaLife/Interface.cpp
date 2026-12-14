@@ -161,6 +161,8 @@ void GameUI::hud()
         for (auto& b : game.transport.buses)
         {
             route(b.route, teal);
+            for (int stop : b.stops)
+                point(game.city.nodes[b.route.nodes[stop]] * Units, 8, gold);
             V2 direction{};
             point(game.city.busPosition(b, direction), 14, gold);
         }

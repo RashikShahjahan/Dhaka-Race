@@ -411,11 +411,12 @@ void Scene::street()
     bool followingIndoors = avatar.tracked >= 0 && population.people[avatar.tracked].activity != Travel && !wide;
     V2 lot = {std::round(avatar.center.X / 5.4f) * 5.4f, std::round(avatar.center.Y / 5.4f) * 5.4f};
     float pitch = wide ? 90 : std::min(76.f, followingIndoors ? 22.f : 10 + avatar.zoom * 7);
+    bool followingBus = avatar.tracked >= 0 && population.people[avatar.tracked].journey.leg == JourneyStage::OnBus;
     view(at(avatar.center, wide               ? 0
                            : followingIndoors ? .48f
-                           : avatar.bus >= 0  ? .58f
+                           : avatar.bus >= 0 || followingBus ? .58f
                                               : .33f),
-         wide ? 0 : avatar.yaw, pitch, avatar.zoom, wide);
+         wide ? 0 : avatar.yaw, pitch, followingBus ? std::max(1.65f, avatar.zoom) : avatar.zoom, wide);
     if (avatar.transfer)
     {
         V2 side = avatar.transfer.dir.side() * avatar.transfer.side;
@@ -718,6 +719,26 @@ void Scene::street()
             continue;
         if (!moving && (!followingIndoors || std::abs(c.pos.X - lot.X) > 2.7f || std::abs(c.pos.Y - lot.Y) > 2.7f))
             continue;
+        if (c.journey.leg == JourneyStage::OnBus)
+            continue;
+        if (c.journey.leg == JourneyStage::Rickshaw || c.journey.leg == JourneyStage::Bargain)
+        {
+            bool riding = c.journey.leg == JourneyStage::Rickshaw;
+            V2 dir = c.dir, bike = c.pos;
+            if (!riding)
+                bike = city.followStreet(c.journey.path(), c.journey.direction() > 0 ? 0 : c.journey.path().length(),
+                                         c.journey.direction(), TravelWay::Lane, dir);
+            draw(21, at(bike, .048f), dir.yaw(), {.722f, .722f, .722f});
+            int driver = int(population.people.size()) * 2 + i;
+            actor({Role::Rider, driver}, outfits[i % 16], at(bike + dir * .03f, .082f),
+                  dir.yaw() + 180, .195f, riding ? Clip::Pedal : Clip::Sit, i);
+            if (riding)
+            {
+                actor({Role::Resident, i}, c.design, at(bike - dir * .19f, .145f),
+                      dir.yaw() + 180, .195f, Clip::Sit, i);
+                continue;
+            }
+        }
         Clip clip = population.residentAction(i).clip;
         float k = .195f * (i % 2 ? 1.012f : .955f) *
                   (c.age < 16    ? .56f + .44f * c.age / 16

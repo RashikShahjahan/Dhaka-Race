@@ -76,6 +76,9 @@ struct Weather
     int strike = -1;
     double thunderAt = -1;
     float trafficFactor() const;
+    int rainPremium() const { return rain >= .75f ? 40 : rain >= .4f ? 25 : rain >= .12f ? 10 : 0; }
+    int rideOptions() const { return storm > .55f ? 1 : rain >= .65f ? 2 : rain >= .3f ? 3 : 4; }
+    int rickshawFare(float metres) const;
     const char* conditions() const;
 };
 Weather weatherAt(double minutes);
@@ -319,9 +322,38 @@ struct Customer
         return regular(day) && day % 7 == 5 && teaDay != day && clock % 1440 <= 1295;
     }
 };
+enum class JourneyStage { None, Walk, Approach, Queue, OnBus, Bargain, Rickshaw, LastWalk, AtVenue };
+enum class TravelMode { Foot, Bus, Rickshaw };
+struct TripRecord
+{
+    TravelMode mode = TravelMode::Foot;
+    int day = -1, minutes = 0, late = 0, fare = 0, wait = 0;
+    int first = -1, last = -1; // service terminal nodes, stable across line edits
+    bool missed = false;
+};
+struct Journey
+{
+    JourneyStage leg = JourneyStage::None;
+    Visit visit{}; // absolute start, retained through midnight
+    bool returning = false;
+    int departed = 0, since = 0, duration = 0;
+    int line = -1, board = -1, exit = -1, origin = -1;
+    int quote = 0, offer = 0;
+    float distance = 0, shift = 0;
+    TripRecord result{};
+    Route connection{}; // current walking link or alternative after a missed bus
+    int goal() const { return returning ? visit.route->nodes.front() : visit.route->nodes.back(); }
+    int due() const { return returning ? departed + visit.travel : visit.start + visit.travel; }
+    const Route& path() const { return connection.nodes.empty() ? *visit.route : connection; }
+    int direction() const { return returning && connection.nodes.empty() ? -1 : 1; }
+    bool riding() const { return leg == JourneyStage::Rickshaw || leg == JourneyStage::OnBus; }
+};
 struct Citizen
 {
     ResidentLife life;
+    Journey journey{};
+    std::array<TripRecord, 4> commute{}; // two destinations, two directions
+    bool escortsChild = false, missedOuting = false;
     string name;
     int family, age, role, leisure, district, companion, design;
     Tint cloth, trim;
@@ -334,6 +366,18 @@ struct Citizen
     Activity activity = Home;
     V2 pos{}, dir{};
     int station() const { return !current.route ? 0 : current.route == &primary ? 1 : 2; }
+    bool choosesTransport(const Visit& visit) const
+    {
+        return visit.route && visit.route->length() >= 1000 && companion < 0 &&
+               (visit.route == &primary || (visit.route == &local && !escortsChild));
+    }
+    int journeyIndex() const { return (journey.visit.route == &local ? 2 : 0) + journey.returning; }
+    float walkingPace() const
+    {
+        float ageFactor = age < 12 ? .83f : age < 23 ? 1.08f : age < 55 ? 1.f : age < 70 ? .88f : .74f;
+        return ageFactor * (life.personality == Temperament::Outgoing ? 1.1f :
+                            life.personality == Temperament::Reserved ? .93f : 1.f);
+    }
 };
 struct Crossing
 {
@@ -349,6 +393,11 @@ struct Driver
     int junction = -1;
     std::pair<int, int> movement{}; // incoming and outgoing neighbours
     Brake brake = Brake::None;
+    float aggression = -1, patience = 0; // stable per route, patience in simulated seconds
+    float rolling = 0, conflict = 0, pickup = -1;
+    int indicator = 0; // -1 left, +1 right
+    bool braking = false;
+    bool wantsHorn() const { return conflict > 0 && conflict >= patience; }
 };
 struct Vehicle
 {
@@ -374,13 +423,25 @@ struct ResidentAction
     Clip clip;
     const char* label;
 };
+struct City;
+struct StopLink
+{
+    int stop;
+    float metres;
+};
 struct Bus
 {
+    static constexpr int Capacity = Economy::BusCapacity;
     Route route;
     float distance = 0;
     int sign = 1, riders = 0, earnings = 0, trips = 0;
     Driver driver{};
     int milliTaka = 0;
+    vector<int> stops{}, waiting{}, passengers{};
+    std::unordered_map<int, StopLink> catchment{};
+    int receipts = 0;
+    void indexStops(const City& city);
+    double riderOffset = 0; // passenger-metres relative to carrying today's load from the terminal
 };
 // Signed cash flows. Bank transfers and reservations leave household wealth unchanged.
 enum class Account { Work, Bus, Food, Shopping, Travel, Home, Routes, Bills, Count };
@@ -424,8 +485,14 @@ struct Plan
         return s[kind];
     }
 };
+struct Exposure
+{
+    float wet = 0, mud = 0;
+    void advance(float minutes, float rain, float depth, float walked, bool indoors);
+};
 struct Member
 {
+    Exposure clothes{};
     float food = 62, energy = 81, clean = 68, social = 53, joy = 74;
     int craft = 0, cooking = 0, friends[10]{};
     vector<Plan> queue;

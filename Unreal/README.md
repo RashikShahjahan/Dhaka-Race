@@ -54,7 +54,7 @@ Choose a **3D resolution** to adjust the pixel count independently. The game use
 
 `Play.command` requests a 2880 × 1800 window, equivalent to 1440 × 900 points at 2×. Unreal picks a smaller size when needed. To choose an output size in pixels, use `./Play.command -ResX=2560 -ResY=1600`. Offscreen tests default to 1440 × 900 unless you specify a size.
 
-The native save is `SaveGames/Native.sav` under Unreal's project Saved directory. The game saves every 30 seconds and at normal exit. For editor game mode this is usually `Unreal/Saved/SaveGames/Native.sav`. Packaged games use the platform-specific Saved directory. The game reads DhakaNative1 through DhakaNative5 households and saves in DhakaNative6 format. Older introductions count as one conversation on the recorded day. Indoor visits, regular customers and daily purchases are matched by site position, model and sign. If a building disappears after a rebake, the player resumes outside. A save during a bus ride resumes on a nearby pavement.
+The native save is `SaveGames/Native.sav` under Unreal's project Saved directory. The game saves every 30 seconds and at normal exit. For editor game mode this is usually `Unreal/Saved/SaveGames/Native.sav`. Packaged games use the platform-specific Saved directory. The game reads DhakaNative1 through DhakaNative8 households and saves in DhakaNative9 format. Older introductions count as one conversation on the recorded day. Indoor visits, regular customers and daily purchases are matched by site position, model and sign. If a building disappears after a rebake, the player resumes outside. The player resumes on the pavement after saving aboard a bus. Named residents keep their place in the queue or on board, paid fares and recent journey history. Older saves keep the lines and earnings. Their anonymous passenger counts are discarded.
 
 ## Household economy
 
@@ -77,7 +77,7 @@ The clock pauses while the menu is open. Spending respects money reserved for ho
 - Most counters open daily from 06:15 through 21:50. The bag holds six purchases. Food and drinks restore needs. Gifts go to the other housemate. Applying a textile consumes it and changes the selected character’s clothing colours.
 - At a bank, transfer Tk 100 or 500 between the household wallet and savings. A salon visit improves cleanliness and mood. A free housemate with at least 25 energy can earn Tk 53 for an hour of packing at a mill.
 - Introduce yourself to a scheduled walker, view their day or ask for the bearing and straight-line distance to a landmark. Each resident remembers conversations and gifts separately for each housemate. Background walkers can give directions.
-- Parked rickshaws and travel agencies offer up to four nearby destinations. Choosing a fare advances time and moves the player to the destination. Tap E beside a household bus while it boards to ride to the next stop. Escape or walking gets you off early.
+- Parked rickshaws and travel agencies offer up to four nearby destinations. Choosing a fare advances time and moves the player to the destination. Tap E beside a household bus while it boards to ride to the terminal. Escape or walking gets you off early.
 
 [Interactions.cpp](Source/DhakaLife/Interactions.cpp) builds the actions for the current target. [shops.json](Data/City/shops.json) sets sign positions and names. [stock.json](Data/City/stock.json) maps sign names or shop types to up to five [catalog](Data/City/catalog.json) IDs. A sign name takes precedence. Keep item IDs stable across saves.
 
@@ -197,7 +197,17 @@ Use **B → Follow bus** on an active line to see speed, waiting and boarding st
 
 [Traffic.cpp](Source/DhakaLife/Traffic.cpp) assigns each link the nearest district’s half-hour congestion profile. It infers signal locations and phases from road widths and approach angles. The bundled map does not provide surveyed traffic lights or live traffic. Every controlled approach needs room for a signal on the pavement. Where a post cannot fit, the junction uses yield rules. Opposing major approaches share a 40-second cycle with amber and all-red intervals. Resident crossing checks, vehicle decisions and rendered lights read the same phase.
 
-Up to 160 nearby drivers retain their position and speed, including behind the camera. Distant ambient traffic uses clock-based route positions until it enters the active area. Buses continue to simulate on the map and indoors, including stops, signals and fares. Household saves retain bus distance and earnings. Local queues, velocities and stop timers are transient.
+Up to 160 nearby drivers retain their position and speed, including behind the camera. Distant ambient traffic uses clock-based route positions until it enters the active area. Household buses continue to simulate on the map and indoors, including stops, signals and fares. Local background traffic and its queues are transient.
+
+## Resident journeys
+
+Press **B** to plan a line. Pick two terminals and check the preview for the number of named residents who could reach different stops at both ends of a scheduled trip. The game adds intermediate stops along the road. A home or destination qualifies if a stop is within a kilometre on the street network.
+
+**Transport** shows real queues and occupied seats for your selected line. Choose **See queue** or **See rider**, then **Follow in 3D** to follow an individual. **See day** shows the planned schedule alongside their wait, fare negotiation or time left to arrive. After arrival it shows the journey duration and any delay.
+
+On solo trips of at least a kilometre, residents compare walking, a rickshaw and each affordable direct bus. Short trips and outings with young children stay on foot. A resident walks to the stop, waits for a bus heading the right way and pays from their own wallet when a seat opens. Riders get off before the queue boards. They walk the rest of the way to their destination. If the wait grows too long, they can ask a rickshaw driver for a price or walk from the stop. Retiring a service refunds passengers still on board and lets them continue from a nearby street node.
+
+The clock keeps running in traffic. A late arrival raises stress and leaves less time at work. A delayed return can cancel a later outing. Residents remember the outcome separately for each destination and direction, so a bad morning can change the next morning’s route without changing the ride home. Rickshaws use local congestion and weather along their route. Near the camera they join the same traffic queues as other vehicles.
 
 ## Resident behaviour
 
@@ -259,7 +269,7 @@ The [DhakaRig commandlet](Source/DhakaRig/DhakaRig.cpp) builds the meshes, seque
 
 [Game.cpp](Source/DhakaLife/Game.cpp) coordinates startup and frame updates. Traffic advances to each minute boundary before the household advances. At midnight the session closes the resident day, replenishes shops, settles household bills and builds new schedules. [Controls.cpp](Source/DhakaLife/Controls.cpp) directs input and changes between street, map and apartment views. [Player.cpp](Source/DhakaLife/Player.cpp) handles foot movement, indoor collision and the start of vehicle transfers.
 
-- [City.cpp](Source/DhakaLife/City.cpp) loads the city and finds routes with A*. [Population.cpp](Source/DhakaLife/Population.cpp) builds schedules, updates activity and estimates passenger demand. [Residents.cpp](Source/DhakaLife/Residents.cpp) and [Social.cpp](Source/DhakaLife/Social.cpp) handle nearby behaviour and social memory.
+- [City.cpp](Source/DhakaLife/City.cpp) loads the city and finds routes with A*. [Population.cpp](Source/DhakaLife/Population.cpp) builds schedules and updates activity. [Commutes.cpp](Source/DhakaLife/Commutes.cpp) handles travel choices, boarding, fares and arrival times. [Residents.cpp](Source/DhakaLife/Residents.cpp) and [Social.cpp](Source/DhakaLife/Social.cpp) handle nearby behaviour and social memory.
 - [Household.cpp](Source/DhakaLife/Household.cpp) manages needs, plans and upgrades. [Commerce.cpp](Source/DhakaLife/Commerce.cpp) handles the budget, bank transfers, shop stock and loyalty. Available cash is calculated from the two live plan queues.
 - [Traffic.cpp](Source/DhakaLife/Traffic.cpp) runs the bus services and local traffic. Bus payments go through the same budget as household purchases.
 - [Persistence.cpp](Source/DhakaLife/Persistence.cpp) reads and writes the versioned household save. It validates the records before applying them to the live systems.

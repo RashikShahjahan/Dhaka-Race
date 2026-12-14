@@ -166,4 +166,9 @@ void City::buildUmbrellas()
         }
     }
 }
+int Weather::rickshawFare(float metres) const
+{
+    int base = 20 + 5 * int(std::ceil(metres / 150));
+    return base + (base * rainPremium() + 50) / 100;
+}
 } // namespace Dhaka

@@ -39,11 +39,12 @@ inline int launchFee(float metres)
 {
     return CrewDaily + int(std::ceil(2 * metres * FuelPerKm / 1000));
 }
-inline int payoutMilliTaka(float metres, int passengers)
+constexpr int BusCapacity = 36;
+inline int payoutMilliTaka(int receipts, double passengerMetres)
 {
-    // A simulated leg earns only its distance share of through tickets.
-    // Applying the minimum ticket to every leg rewards splitting short routes.
-    double margin = passengers * BusPerKm - FuelPerKm - CrewPerKm;
-    return int(std::round(std::max(0.0, margin) * metres * HouseholdShare));
+    // The operator covers empty seats. Each ticket bears its seat's share
+    // of running costs for exactly the distance that passenger rode.
+    double costs = (FuelPerKm + CrewPerKm) * passengerMetres / BusCapacity;
+    return int(std::round(std::max(0., receipts * 1000. - costs) * HouseholdShare));
 }
 } // namespace Dhaka::Economy

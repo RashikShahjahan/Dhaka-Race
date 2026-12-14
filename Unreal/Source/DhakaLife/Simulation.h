@@ -206,7 +206,8 @@ struct Population
     bool residentUmbrella(int id) const;
     const Route& corridorRoute(int index) const;
     void travelPosition(Citizen& person, float elapsed, bool returning, Crossing* crossing = nullptr) const;
-    int demand(int node) const;
+    void journeyPosition(Citizen& p) const;
+    string tripStatus(int id) const;
 };
 
 // Each range has independent camera-cell invalidation (walkers and vehicles).
@@ -220,7 +221,7 @@ struct Transport
 {
     const City& city;
     const SimulationClock& sim;
-    const Population& population;
+    Population& population;
     Player& avatar;
     Budget& budget;
     Feedback& notices;
@@ -239,6 +240,12 @@ struct Transport
     void advanceTraffic(float duration, bool local = true);
     void trafficStep(float dt, float time, bool local);
     void arrive(Bus& service);
+    void stopAt(Bus& service, int stop);
+    void commuteMinute(bool initialise = false);
+    void syncRiders();
+    void moveRickshaws(float seconds, bool local = false);
+    std::map<int, Vehicle> hired{}; // near-camera drivers keyed by passenger ID
+    vector<int> cycles{};
     bool launch();
     void retire();
     V2 walk(V2 start, V2 delta) const;

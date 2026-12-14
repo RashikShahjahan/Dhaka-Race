@@ -16,7 +16,8 @@ void Game::start(const string& data, const string& savePath, bool apartmentMode)
     household.family[1].joy = 55;
     saves.saveFile = savePath;
     explore(city.home);
-    if (saves.saveFile.empty() || !restore())
+    bool loaded = !saves.saveFile.empty() && restore();
+    if (!loaded)
     {
         auto lives = population.initialLives();
         for (size_t i = 0; i < lives.size(); ++i)
@@ -28,7 +29,20 @@ void Game::start(const string& data, const string& savePath, bool apartmentMode)
         avatar.inside = true;
     if (avatar.inside)
         avatar.room = {};
-    population.planDay();
+    if (!loaded)
+    {
+        population.planDay();
+        // Start with real journeys already in progress at 08:00.
+        int morning = sim.clock;
+        for (sim.clock = 0; sim.clock <= morning; ++sim.clock)
+        {
+            sim.weather = weatherAt(sim.clock);
+            if (sim.clock)
+                transport.moveRickshaws(60);
+            transport.commuteMinute(sim.clock == 0);
+        }
+        sim.clock = morning;
+    }
     sim.weather = weatherAt(sim.clock);
     population.updatePeople();
     if (household.pending() >= 0)
@@ -49,7 +63,7 @@ void Game::minute(bool moveBuses, int onShift)
 {
     if (household.pending() >= 0)
         return;
-    if (moveBuses && !transport.buses.empty())
+    if (moveBuses)
         transport.advanceTraffic(60, false);
     ++sim.clock;
     sim.weather = weatherAt(sim.clock);
@@ -60,6 +74,7 @@ void Game::minute(bool moveBuses, int onShift)
         household.closeDay();
         population.planDay();
     }
+    transport.commuteMinute();
     household.advance(onShift);
     if (household.pending() >= 0)
     {

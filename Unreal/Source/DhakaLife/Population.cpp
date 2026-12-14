@@ -23,12 +23,14 @@ void Population::planDay()
             int shift = (id * 47 + p.family * 11) % 105 + phase % 29;
             bool weekend = day % 7 >= 5;
             auto stop = [&](const Route& route, Activity purpose, int start, int stay, int d) {
-                float pace =
-                    route.length() < 1000 ? 75 : 310 / city.places[p.district].congestion(((d + 7) % 7) * 1440 + start);
-                int travel = std::clamp(int(std::ceil(route.length() / pace)) + 3, 5, 80);
+                // A primary commute has an arrival target. Only the journey
+                // state determines how fast the person actually moves.
+                bool commute = &route == &p.primary && route.length() >= 1000;
+                float pace = commute ? 102 : 75 * p.walkingPace();
+                int travel = std::max(5, int(std::ceil(route.length() / pace)) + (commute ? 10 : 3));
                 const auto& conditions = outlook(start, d);
-                float delay = route.length() < 1000 ? .14f * conditions.rain + .10f * conditions.fog
-                                                   : 1 / conditions.trafficFactor() - 1;
+                float delay = commute ? 1 / conditions.trafficFactor() - 1
+                                      : .14f * conditions.rain + .10f * conditions.fog;
                 int extra = std::clamp(int(std::round(travel * delay)), 0, 24);
                 return Visit{&route, purpose, start, travel + extra, stay, extra >= 2};
             };
@@ -60,6 +62,7 @@ void Population::planDay()
             const auto& cat = p.primary.category;
             p.first = p.second = p.previous = {};
             p.cancelledByWeather = false;
+            p.escortsChild = p.missedOuting = false;
             p.dinner = 1140 + (p.family * 13 + day * 7) % 91;
             p.nights = p.role == 2 && (((cat == "Hospital" || cat == "Hotel") && id % 3 == 0) ||
                                        (cat == "Pharmacy" && id % 9 == 0));
@@ -79,8 +82,11 @@ void Population::planDay()
                 p.bed = std::max(p.dinner + 32, 1230);
                 auto extra = people[p.companion].second;
                 p.cancelledByWeather = people[p.companion].cancelledByWeather;
-                if (extra.end() < p.bed)
+                if (extra.route && extra.end() < p.bed)
+                {
                     p.second = extra;
+                    people[p.companion].escortsChild = true;
+                }
                 continue;
             }
             if (p.role == 1 && !weekend)
@@ -180,7 +186,27 @@ void Population::updatePeople()
         {
             p.current = visitAt(p, t);
             p.activity = activityAt(p, p.current, t);
-            p.pos = p.seat[p.station()];
+            const auto& j = p.journey;
+            if (j.leg != JourneyStage::None)
+            {
+                p.current = j.visit;
+                p.current.start -= sim.clock - t;
+                if (j.leg == JourneyStage::AtVenue)
+                {
+                    p.activity = activityAt(p, p.current, t);
+                    if (p.activity == Travel)
+                        p.activity = p.current.purpose;
+                }
+                else
+                    p.activity = Travel;
+            }
+            else if (p.choosesTransport(p.current))
+            {
+                p.current = {};
+                p.activity = activityAt(p, {}, t);
+            }
+            if (j.leg != JourneyStage::OnBus && j.leg != JourneyStage::Queue)
+                p.pos = p.seat[p.station()];
             if (p.activity == Travel)
                 travellers.push_back(int(&p - people.data()));
             ++totals[p.activity];
@@ -207,6 +233,11 @@ void Population::updatePeople()
     for (int id : travellers)
     {
         auto& p = people[id];
+        if (p.journey.leg != JourneyStage::None)
+        {
+            journeyPosition(p);
+            continue;
+        }
         const auto& v = p.current;
         bool returning = t >= v.end() - v.travel;
         travelPosition(p, t - (returning ? v.end() - v.travel : v.start) + sim.fraction, returning);
@@ -217,24 +248,5 @@ const Route& Population::corridorRoute(int index) const
 {
     const auto& person = people[index / 2];
     return index % 2 ? person.local : person.primary;
-}
-
-int Population::demand(int node) const
-{
-    V2 p = city.nodes[node];
-    float u = std::clamp((p.X - city.dx) / city.sx, 0.f, float(city.cols - 1)),
-          v = std::clamp((p.Y - city.dy) / city.sy, 0.f, float(city.rows - 1));
-    int x = std::min(int(u), city.cols - 2), y = std::min(int(v), city.rows - 2), k = y * city.cols + x;
-    auto row = [&](int j) { return std::lerp(float(city.density[j]), float(city.density[j + 1]), u - x); };
-    int count = 0;
-    for (auto& person : people)
-        if (person.activity != Sleeping && (person.pos - p * Units).length() < 500 * Units)
-            count += person.activity == Travel ? 3 : 1;
-    int riders = std::min(36, 1 + count / 2 + int(std::round(std::lerp(row(k), row(k + city.cols), v - y))) / 3500);
-    int hour = sim.clock / 60 % 24;
-    if (hour < 6 || hour >= 22)
-        return riders / 5;
-    bool peak = (hour >= 7 && hour < 10) || (hour >= 16 && hour < 20);
-    return peak ? riders : riders * 3 / 4;
 }
 } // namespace Dhaka

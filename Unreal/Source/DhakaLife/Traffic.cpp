@@ -23,6 +23,7 @@ struct Agent
     float halfLength, halfWidth, cruise;
     Bus* service;
     Vehicle* car;
+    Journey* hire = nullptr;
     int street = -1, next = -1;
     float stop = 0, limit = 1e6f, lateral = 0;
     Brake reason = Brake::None;
@@ -46,6 +47,27 @@ float freeSpeed(int model, int id)
     if (model == 36)
         return 3.7f + .1f * (id % 7);
     return 5.5f + .2f * (id % 11);
+}
+
+float requestedStop(const Bus& bus, const Population& population)
+{
+    float target = bus.sign > 0 ? bus.route.length() : 0;
+    auto consider = [&](int stop)
+    {
+        float candidate = bus.route.cumulative[stop];
+        if ((candidate - bus.distance) * bus.sign > .001f && (target - candidate) * bus.sign > 0)
+            target = candidate;
+    };
+    for (int id : bus.passengers)
+        consider(population.people[id].journey.exit);
+    if (bus.riders < Bus::Capacity)
+        for (int id : bus.waiting)
+        {
+            const auto& trip = population.people[id].journey;
+            if ((trip.exit - trip.board) * bus.sign > 0)
+                consider(trip.board);
+        }
+    return target;
 }
 
 float congestion(const City& city, int id, int clock)
@@ -278,9 +300,10 @@ bool Transport::launch()
         return false;
     }
     budget.post(Account::Routes, -fee);
-    int riders = population.demand(preview.nodes.front());
     line = int(buses.size());
-    buses.push_back({std::move(preview), 0, 1, riders});
+    buses.push_back({std::move(preview)});
+    buses.back().indexStops(city);
+    buses.back().driver.dwell = 6;
     preview = {};
     avatar.planning = false;
     firstStop = -1;
@@ -289,36 +312,30 @@ bool Transport::launch()
     return true;
 }
 
-void Transport::retire()
-{
-    if (size_t(line) >= buses.size())
-        return;
-    buses.erase(buses.begin() + line);
-    avatar.bus = -1;
-    line = 0;
-}
-
 void Transport::arrive(Bus& service)
 {
-    // The operator takes fuel and crew costs from fares first. Carry fractional
-    // taka so frequent short hops cannot profit from rounding up each arrival.
-    service.milliTaka += Economy::payoutMilliTaka(service.route.length(), service.riders);
+    double metres = double(service.riders) * service.route.length() + service.riderOffset;
+    service.milliTaka += Economy::payoutMilliTaka(service.receipts, metres);
+    service.receipts = 0;
     int pay = service.milliTaka / 1000;
     service.milliTaka %= 1000;
     service.earnings += pay;
     budget.post(Account::Bus, pay);
     ++service.trips;
     service.sign = -service.sign;
-    service.riders = population.demand(service.sign > 0 ? service.route.nodes.front() : service.route.nodes.back());
     service.driver = {};
     service.driver.dwell = 6;
+    service.distance = service.sign > 0 ? 0 : service.route.length();
+    stopAt(service, service.sign > 0 ? 0 : int(service.route.nodes.size()) - 1);
+    service.riderOffset = 0;
 }
 
 void Transport::advanceTraffic(float duration, bool local)
 {
+    moveRickshaws(duration, local);
     if (local)
         refreshIn -= duration;
-    if (buses.empty() && (!local || traffic.empty()))
+    if (buses.empty() && hired.empty() && (!local || traffic.empty()))
         return;
     // Bound displacement even at 40x speed. A short final step keeps the
     // camera, schedules and signal clock on the same simulation instant.
@@ -327,6 +344,7 @@ void Transport::advanceTraffic(float duration, bool local)
     float now = (sim.clock % 1440 + sim.fraction) * 60;
     for (int i = 0; i < steps; ++i)
         trafficStep(dt, now + i * dt, local);
+    syncRiders();
 }
 
 void Transport::trafficStep(float dt, float time, bool local)
@@ -348,6 +366,15 @@ void Transport::trafficStep(float dt, float time, bool local)
             V3 size = city.meshes.at(v.model).size * (v.scale() * .5f);
             vehicles.push_back({population.corridorRoute(v.route), v.distance, v.sign, v.driver, v.pos, v.dir,
                                 size.Z, size.X, freeSpeed(v.model, v.route), nullptr, &v});
+        }
+
+    if (local)
+        for (auto& [id, v] : hired)
+        {
+            auto& j = population.people[id].journey;
+            if (j.leg == JourneyStage::Rickshaw && j.distance < j.path().length())
+                vehicles.push_back({j.path(), v.distance, v.sign, v.driver, v.pos, v.dir,
+                                    .29f, .14f, freeSpeed(21, id), nullptr, &v, &j});
         }
 
     // Use one snapshot for all following and merge decisions. Sort along X
@@ -376,6 +403,12 @@ void Transport::trafficStep(float dt, float time, bool local)
         a.cruise /= congestion(city, a.street, sim.clock);
         float end = a.sign > 0 ? route.length() - a.distance : a.distance;
         a.restrictTo(end * Units, Brake::Stop);
+        if (a.service)
+        {
+            if (driver.pickup < 0)
+                driver.pickup = requestedStop(*a.service, population);
+            a.restrictTo((driver.pickup - a.distance) * a.sign * Units, Brake::Stop);
+        }
         if (driver.junction >= 0)
         {
             int node = driver.junction;
@@ -538,8 +571,20 @@ void Transport::trafficStep(float dt, float time, bool local)
             driver.movement = a.movement;
         }
         a.distance = std::clamp(a.distance + a.sign * travel, 0.f, a.route.length());
+        if (a.service && driver.pickup > 0 && driver.pickup < a.route.length() &&
+            std::abs(a.distance - driver.pickup) < .001f)
+        {
+            a.distance = driver.pickup;
+            const auto& arc = a.route.cumulative;
+            stopAt(*a.service, int(std::lower_bound(arc.begin(), arc.end(), a.distance) - arc.begin()));
+        }
         if ((a.sign > 0 ? a.route.length() - a.distance : a.distance) < .0001f)
         {
+            if (a.hire)
+            {
+                a.hire->distance = a.route.length();
+                continue;
+            }
             if (a.service)
                 arrive(*a.service);
             else
@@ -555,6 +600,11 @@ void Transport::trafficStep(float dt, float time, bool local)
             auto& v = *a.car;
             v.pos = city.followStreet(a.route, a.distance, a.sign, TravelWay::Lane, v.dir);
             v.pos = v.pos + v.dir.side() * driver.shift;
+            if (a.hire)
+            {
+                a.hire->distance = a.sign > 0 ? a.distance : a.route.length() - a.distance;
+                a.hire->shift = driver.shift;
+            }
         }
     }
 }

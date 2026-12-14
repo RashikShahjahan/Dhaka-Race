@@ -21,7 +21,7 @@ bool SaveStore::save(const Game& game) const
     V2 position = game.avatar.riding >= 0 ? game.transport.nearestSidewalk(game.avatar.center) : game.avatar.center;
     if (game.avatar.transfer.phase == Transfer::EnterRickshaw)
         position = game.city.places[game.avatar.transfer.destination].spawn;
-    put("DhakaNative6", game.sim.clock, game.household.budget.funds, game.household.bond, game.household.selected,
+    put("DhakaNative9", game.sim.clock, game.household.budget.funds, game.household.bond, game.household.selected,
         game.household.palette, game.household.upgrades, game.household.visits, game.household.autonomy, game.music,
         position.X, position.Y, game.avatar.yaw);
     for (auto& r : game.household.family)
@@ -87,9 +87,38 @@ bool SaveStore::save(const Game& game) const
         out << '\n';
     }
     for (const auto& service : game.transport.buses)
-        put(service.milliTaka);
+        put(service.milliTaka, service.riderOffset, service.driver.pickup);
     for (auto& look : game.household.looks)
         put(look.design, look.dye, look.hair);
+    for (const auto& member : game.household.family)
+        put(member.clothes.wet, member.clothes.mud);
+    put(game.sim.fraction);
+    for (const auto& b : game.transport.buses)
+        put(b.receipts, b.driver.dwell, b.driver.velocity);
+    auto record = [&](const TripRecord& r)
+    {
+        put(int(r.mode), r.day, r.minutes, r.late, r.fare, r.wait, r.first, r.last, r.missed);
+    };
+    for (const auto& p : game.population.people)
+    {
+        out << p.missedOuting << ' ';
+        for (auto& r : p.commute)
+        {
+            if (r.day < 0)
+                out << "-1 ";
+            else
+                record(r);
+        }
+        const auto& j = p.journey;
+        if (j.leg == JourneyStage::None)
+        {
+            put(0);
+            continue;
+        }
+        put(int(j.leg), j.visit.route == &p.local, int(j.visit.purpose), j.visit.start, j.visit.travel, j.visit.stay, j.visit.weatherDelay,
+            j.returning, j.departed, j.since, j.duration, j.line, j.board, j.exit, j.origin, j.quote, j.offer, j.distance);
+        record(j.result);
+    }
     put("END");
     out.close();
     return out.good() && std::rename(tmp.c_str(), saveFile.c_str()) == 0;
@@ -106,7 +135,8 @@ bool SaveStore::restore(Game& game) const
     if (!(in >> version >> t >> money >> relation >> who >> style >> flags >> trips >> automatic >> audio >>
           pos.X >> pos.Y >> angle) ||
         (version != "DhakaNative1" && version != "DhakaNative2" && version != "DhakaNative3" &&
-         version != "DhakaNative4" && version != "DhakaNative5" && version != "DhakaNative6") ||
+         version != "DhakaNative4" && version != "DhakaNative5" && version != "DhakaNative6" &&
+         version != "DhakaNative7" && version != "DhakaNative8" && version != "DhakaNative9") ||
         t < 0 || t > 100000000 || money < 0 || money > 1000000000 || relation < 0 || relation > 100 ||
         who < 0 || who > 1 || style < 0 || style > 2 || (flags & ~27) || trips < 0 ||
         !(pos.length() < 4000) || !std::isfinite(angle))
@@ -199,7 +229,7 @@ bool SaveStore::restore(Game& game) const
             Memory m;
             if (!(in >> member >> id) || member < 0 || member > 1 || size_t(id) >= game.population.people.size())
                 return false;
-            if (version == "DhakaNative6")
+            if (version >= "DhakaNative6")
             {
                 if (!(in >> m.wave >> m.first >> m.last >> m.days >> m.affinity >> m.giftDay) ||
                     !readItem(m.gift, true) || m.wave < -1 || m.wave > today || m.affinity < 0 || m.affinity > 100 ||
@@ -267,7 +297,7 @@ bool SaveStore::restore(Game& game) const
                 if (game.city.catalog[product].id == key)
                     sales[{id, sign, product}] = amount;
         }
-        if (version == "DhakaNative6")
+        if (version >= "DhakaNative6")
         {
             if (!(in >> count) || count < 0 || size_t(count) > game.city.sites.size() * 32)
                 return false;
@@ -319,8 +349,22 @@ bool SaveStore::restore(Game& game) const
                     return false;
             }
         for (auto& service : lines)
+        {
             if (!(in >> service.milliTaka) || service.milliTaka < 0 || service.milliTaka >= 1000)
                 return false;
+            if (version >= "DhakaNative7")
+            {
+                float& pickup = service.driver.pickup;
+                if (!(in >> service.riderOffset >> pickup))
+                    return false;
+                float done = service.sign > 0 ? service.distance : service.route.length() - service.distance;
+                double carried = service.riderOffset + double(done) * service.riders;
+                if (!(carried >= -.1 && carried <= 36 * double(done) + .1) ||
+                    !(pickup == -1 || (pickup >= 0 && pickup <= service.route.length() &&
+                                       (pickup - service.distance) * service.sign >= 0)))
+                    return false;
+            }
+        }
     }
     Look styles[2]{};
     if (version >= "DhakaNative5")
@@ -328,6 +372,149 @@ bool SaveStore::restore(Game& game) const
             if (!(in >> look.design >> look.dye >> look.hair) || look.design < 0 || look.design >= 28 ||
                 look.dye < 0 || look.dye >= 6 || look.hair < 0 || look.hair >= 4)
                 return false;
+    if (version >= "DhakaNative8")
+        for (auto& r : residents)
+            if (!(in >> r.clothes.wet >> r.clothes.mud) ||
+                !(r.clothes.wet >= 0 && r.clothes.wet <= 1 && r.clothes.mud >= 0 && r.clothes.mud <= 1))
+                return false;
+    // Build and validate both sides of every rider/line link before
+    // replacing any live state. Legacy aggregate loads have no identities.
+    bool savedJourneys = version >= "DhakaNative9";
+    float fraction = 0;
+    vector<Journey> journeys(lives.size());
+    vector<std::array<TripRecord, 4>> records(lives.size());
+    vector<uint8_t> missed(lives.size());
+    vector<int> cycles;
+    for (auto& b : lines)
+    {
+        b.indexStops(game.city);
+        b.driver.pickup = -1; // recompute the next stop from the restored distance
+        if (!savedJourneys)
+        {
+            b.riders = 0;
+            b.riderOffset = 0;
+        }
+    }
+    if (savedJourneys)
+    {
+        if (!(in >> fraction) || !(fraction >= 0 && fraction < 1))
+            return false;
+        for (auto& b : lines)
+            if (!(in >> b.receipts >> b.driver.dwell >> b.driver.velocity) ||
+                b.receipts < 0 || b.receipts > 1000000 || !(b.driver.dwell >= 0 && b.driver.dwell <= 90) ||
+                !(b.driver.velocity >= 0 && b.driver.velocity <= 10))
+                return false;
+        auto validNode = [&](int node) { return size_t(node) < game.city.nodes.size(); };
+        auto readRecord = [&](TripRecord& r, bool active)
+        {
+            int mode;
+            if (!(in >> mode))
+                return false;
+            if (!active && mode == -1)
+                return true;
+            if (mode < 0 || mode > int(TravelMode::Rickshaw) ||
+                !(in >> r.day >> r.minutes >> r.late >> r.fare >> r.wait >> r.first >> r.last >> r.missed) ||
+                r.day < -1 || r.day > today || r.minutes < 0 || r.minutes > 100000000 ||
+                r.late < 0 || r.late > 100000000 || r.fare < 0 || r.fare > 1000000 || r.wait < 0 || r.wait > 1440 ||
+                !((r.first == -1 && r.last == -1) || (validNode(r.first) && validNode(r.last))))
+                return false;
+            r.mode = TravelMode(mode);
+            return true;
+        };
+        for (int id = 0; id < int(lives.size()); ++id)
+        {
+            bool cancelled;
+            if (!(in >> cancelled))
+                return false;
+            missed[id] = cancelled;
+            for (auto& r : records[id])
+                if (!readRecord(r, false))
+                    return false;
+            int stage, purpose;
+            if (!(in >> stage) || stage < 0 || stage > int(JourneyStage::AtVenue))
+                return false;
+            if (!stage)
+                continue;
+            auto& j = journeys[id];
+            auto& v = j.visit;
+            j.leg = JourneyStage(stage);
+            bool local;
+            if (!(in >> local))
+                return false;
+            auto& p = game.population.people[id];
+            v.route = local ? &p.local : &p.primary;
+            if (!(in >> purpose >> v.start >> v.travel >> v.stay >> v.weatherDelay >> j.returning >>
+                  j.departed >> j.since >> j.duration >> j.line >> j.board >> j.exit >> j.origin >>
+                  j.quote >> j.offer >> j.distance) || !readRecord(j.result, true) ||
+                purpose < School || purpose > Visiting || v.start < -1440 || v.start > t ||
+                v.travel < 1 || v.travel > 1440 || v.stay < 0 || v.stay > 1440 ||
+                j.departed < 0 || j.departed > t || j.since < j.departed || j.since > t ||
+                j.duration < 0 || j.duration > 1440 || (!j.duration && j.leg != JourneyStage::AtVenue) ||
+                j.offer < 0 || j.offer > 1000000 || j.quote < 0 || j.quote > 1000000 ||
+                v.route->nodes.size() < 2 || (j.origin != -1 && !validNode(j.origin)))
+                return false;
+            v.purpose = Activity(purpose);
+            int target = j.goal();
+            if (j.leg == JourneyStage::OnBus || j.leg == JourneyStage::Queue || j.leg == JourneyStage::Approach)
+            {
+                if (size_t(j.line) >= lines.size())
+                    return false;
+                auto& b = lines[j.line];
+                if (!std::binary_search(b.stops.begin(), b.stops.end(), j.board) ||
+                    !std::binary_search(b.stops.begin(), b.stops.end(), j.exit) || j.board == j.exit ||
+                    j.result.first != b.route.nodes.front() || j.result.last != b.route.nodes.back())
+                    return false;
+                if (j.leg == JourneyStage::OnBus)
+                {
+                    float a = b.route.cumulative[j.board], z = b.route.cumulative[j.exit];
+                    if ((b.distance - a) * b.sign < 0 || (z - b.distance) * b.sign < 0 ||
+                        j.result.fare != Economy::busFare(std::abs(z - a)))
+                        return false;
+                    b.passengers.push_back(id);
+                }
+                else
+                {
+                    if (!validNode(j.origin))
+                        return false;
+                    target = b.route.nodes[j.board];
+                    if (j.leg == JourneyStage::Queue)
+                        b.waiting.push_back(id);
+                }
+            }
+            else if (j.line != -1)
+                return false;
+            if (j.origin >= 0)
+            {
+                if (j.origin == target)
+                {
+                    j.connection.nodes = {target};
+                    j.connection.measure(game.city.nodes);
+                }
+                else
+                {
+                    j.connection = game.city.path(j.origin, target);
+                    if (j.connection.nodes.empty())
+                        return false;
+                }
+            }
+            if (j.leg == JourneyStage::Rickshaw)
+            {
+                if (j.path().nodes.size() < 2 || !(j.distance >= 0 && j.distance <= j.path().length()))
+                    return false;
+                cycles.push_back(id);
+            }
+        }
+        for (auto& b : lines)
+        {
+            int paid = 0;
+            for (int id : b.passengers)
+                paid += journeys[id].result.fare;
+            if (b.riders != int(b.passengers.size()) || paid > b.receipts)
+                return false;
+            std::stable_sort(b.waiting.begin(), b.waiting.end(), [&](int a, int z)
+                             { return journeys[a].since < journeys[z].since; });
+        }
+    }
     if (!(in >> version) || version != "END")
         return false;
     game.household.looks[0] = styles[0];
@@ -345,10 +532,16 @@ bool SaveStore::restore(Game& game) const
     game.population.met = std::move(meetings);
     game.shops.customers = std::move(regulars);
     for (size_t i = 0; i < lives.size(); ++i)
-        game.population.people[i].life = std::move(lives[i]);
+    {
+        auto& p = game.population.people[i];
+        p.life = std::move(lives[i]);
+        p.journey = std::move(journeys[i]);
+        p.commute = records[i];
+    }
     game.avatar.riding = game.avatar.bus = -1;
     game.population.nearby.clear();
     game.transport.traffic.clear();
+    game.transport.hired.clear();
     game.transport.refreshIn = game.sim.fraction = 0;
     game.sim.clock = t;
     game.sim.weather = weatherAt(game.sim.clock);
@@ -365,6 +558,21 @@ bool SaveStore::restore(Game& game) const
     game.transport.buses = std::move(lines);
     game.household.family[0] = std::move(residents[0]);
     game.household.family[1] = std::move(residents[1]);
+    game.sim.fraction = fraction;
+    game.population.planDay();
+    for (size_t i = 0; i < missed.size(); ++i)
+        if (missed[i])
+        {
+            game.population.people[i].missedOuting = true;
+            game.population.people[i].second = {};
+        }
+    game.transport.line = 0;
+    game.transport.cycles = std::move(cycles);
+    if (savedJourneys)
+        game.transport.syncRiders();
+    else
+        game.transport.commuteMinute(true);
+    game.population.updatePeople();
     game.notices.news = "Welcome back";
     return true;
 }

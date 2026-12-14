@@ -251,7 +251,7 @@ void Population::updateResidents(const Transport& transport)
     for (int i : travellers)
     {
         auto& p = people[i];
-        if (p.companion >= 0)
+        if (p.companion >= 0 || p.journey.leg != JourneyStage::None)
             continue;
         V2 d = p.pos - origin;
         if (d.dot(d) < 14 * 14)
@@ -260,7 +260,7 @@ void Population::updateResidents(const Transport& transport)
     for (auto it = nearby.begin(); it != nearby.end();)
     {
         const auto& p = people[it->first];
-        if (p.activity != Travel || (p.pos - origin).length() > 22)
+        if (p.activity != Travel || p.journey.leg != JourneyStage::None || (p.pos - origin).length() > 22)
             it = nearby.erase(it);
         else
             ++it;
@@ -356,7 +356,7 @@ void Population::updateResidents(const Transport& transport)
 bool Population::residentUmbrella(int id) const
 {
     const auto& resident = people[id];
-    if (sim.weather.rain < .17f || resident.activity != Travel)
+    if (sim.weather.rain < .17f || resident.activity != Travel || resident.journey.riding())
         return false;
     int adult = resident.companion >= 0 ? resident.companion : id;
     auto state = nearby.find(adult);
@@ -369,6 +369,20 @@ ResidentAction Population::residentAction(int id) const
     const auto& p = people[id];
     if (p.activity == Travel)
     {
+        switch (p.journey.leg)
+        {
+        case JourneyStage::Approach: return {Clip::Walk, "Walking to bus stop"};
+        case JourneyStage::Queue:
+            return {Clip::Idle, "Waiting for a bus"};
+        case JourneyStage::OnBus: return {Clip::Sit, "Riding the bus"};
+        case JourneyStage::Bargain: return {Clip::StandTalk, "Negotiating a fare"};
+        case JourneyStage::Rickshaw: return {Clip::Sit, "Riding a rickshaw"};
+        case JourneyStage::Walk:
+        case JourneyStage::LastWalk:
+            return {Clip::Walk, p.journey.returning ? "Walking home" :
+                                p.current.purpose == Working ? "Walking to work" : "Walking to destination"};
+        default: break;
+        }
         auto it = nearby.find(p.companion >= 0 ? p.companion : id);
         Behaviour task = it == nearby.end() ? Behaviour::Walk : it->second.task;
         switch (task)

@@ -495,7 +495,9 @@ void GameUI::drawPhone()
             const auto& b = game.transport.buses[game.transport.line];
             info(340, "Line " + to_string(game.transport.line + 1) + "   /   " + to_string(int(b.route.length())) +
                           " m   /   " + busStatus(b));
-            info(366, to_string(b.trips) + " arrivals   /   Tk " + to_string(b.earnings) + " after costs");
+            info(363, to_string(b.riders) + " aboard   /   " + to_string(b.waiting.size()) + " waiting   /   " +
+                      to_string(b.stops.size()) + " stops", teal, 14);
+            info(382, to_string(b.trips) + " arrivals   /   Tk " + to_string(b.earnings) + " after costs", ink, 14);
             half(0, 402, "Next service",
                  [this]() { game.transport.line = (game.transport.line + 1) % int(game.transport.buses.size()); });
             half(1, 402, "Fit route", [this]()
@@ -527,10 +529,23 @@ void GameUI::drawPhone()
         {
             info(354, "Pick two stops at least 300 m apart.");
             info(387, "Earn 20% after diesel and crew costs.");
-            info(420, "Peak hours   07:00 – 10:00 and 16:00 – 20:00");
+            info(420, "Connect homes with jobs and schools.");
+        }
+        if (!game.transport.buses.empty())
+        {
+            const auto& b = game.transport.buses[game.transport.line];
+            if (!b.passengers.empty() || !b.waiting.empty())
+            {
+                int id = b.passengers.empty() ? b.waiting.front() : b.passengers.front();
+                half(1, 515, b.passengers.empty() ? "See queue" : "See rider", [this, id]()
+                {
+                    focus = id;
+                    open(Panel::Day);
+                });
+            }
         }
         if (game.transport.buses.size() < 6)
-            row(515, "Run a bus line", [this]()
+            half(0, 515, "Run a bus line", [this]()
             {
                 game.resetView();
                 game.avatar.planning = true;
@@ -780,11 +795,12 @@ void GameUI::drawPhone()
         info(158, person.current.route ? person.current.route->name : "At home");
         if (panel == Panel::Day)
         {
+            info(181, game.population.tripStatus(focus), teal, 14);
             int j = 0;
             for (auto& v : {person.previous, person.first, person.second})
                 if (v.route)
                 {
-                    float y = 198 + 53.f * j++;
+                    float y = 210 + 53.f * j++;
                     info(y, timeOf(v.start) + " – " + timeOf(v.end()) + "   /   " + activities[v.purpose], ink);
                     info(y + 23, v.weatherDelay ? "Weather delay" : v.route->name, teal, 14);
                 }
@@ -829,16 +845,24 @@ void GameUI::drawPhone()
         };
         half(0, 501, "Find a walker", [this, follow]()
         {
-            if (game.population.travellers.empty())
+            int nearest = -1;
+            float distance = 1e9f;
+            for (int id : game.population.travellers)
+            {
+                const auto& person = game.population.people[id];
+                float range = (person.pos - game.avatar.center).length();
+                if (!person.journey.riding() && range < distance)
+                {
+                    nearest = id;
+                    distance = range;
+                }
+            }
+            if (nearest < 0)
             {
                 game.actions.menu.feedback = "No residents are walking right now";
                 return;
             }
-            focus = *std::min_element(game.population.travellers.begin(), game.population.travellers.end(),
-                                      [this](int a, int b) {
-                                          return (game.population.people[a].pos - game.avatar.center).length() <
-                                                 (game.population.people[b].pos - game.avatar.center).length();
-                                      });
+            focus = nearest;
             follow();
         });
         half(1, 501, "Follow in 3D", follow, true);

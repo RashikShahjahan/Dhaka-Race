@@ -773,6 +773,55 @@ static void validatePopulation(Game& g)
     }
 }
 
+static void validateJourneySave(const string& save)
+{
+    Game g;
+    g.saves.saveFile = save;
+    g.city.nodes = {{0, 0}, {500, 0}, {1000, 0}, {1500, 0}, {2000, 0}};
+    g.city.edges = {0,1,3, 1,2,3, 2,3,3, 3,4,3};
+    g.city.buildStreets();
+    g.city.prepareTraffic();
+    g.population.people.resize(2);
+    for (auto& p : g.population.people)
+    {
+        p.age = 30;
+        p.role = 2;
+        p.companion = -1;
+        p.primary = g.city.path(1, 3);
+        p.local = g.city.path(1, 2);
+        p.life.wallet = 100;
+        p.first = {&p.primary, Working, g.sim.clock, 12, 120};
+    }
+    auto& t = g.transport;
+    auto& rider = g.population.people.front();
+    t.preview = g.city.path(0, 4);
+    assert(t.launch());
+    t.commuteMinute();
+    g.minute();
+    assert(t.buses.front().waiting == vector<int>({0, 1}));
+    assert(g.save() && g.restore());
+    assert(t.buses.front().waiting == vector<int>({0, 1}));
+    for (int i = 0; i < 6 && rider.journey.leg != JourneyStage::OnBus; ++i)
+        g.minute();
+    assert(rider.journey.leg == JourneyStage::OnBus && rider.life.wallet == 90);
+    t.advanceTraffic(3, false);
+    g.sim.fraction = .05f;
+    V2 before = rider.pos;
+    assert(g.save() && g.restore());
+    assert(t.buses.front().passengers == vector<int>({0, 1}) && t.buses.front().receipts == 20);
+    assert((rider.pos - before).length() < .001f && g.sim.fraction == .05f);
+    for (int i = 0; i < 10 && rider.journey.leg == JourneyStage::OnBus; ++i)
+        g.minute();
+    assert(t.buses.front().riders == 0 && t.buses.front().trips == 0);
+    assert(rider.life.wallet == 90 && rider.commute[0].mode == TravelMode::Bus);
+    assert(g.save() && g.restore() && rider.commute[0].fare == 10 && rider.activity == Working);
+    g.sim.clock = rider.journey.visit.end() - rider.journey.visit.travel;
+    t.commuteMinute();
+    assert(rider.journey.returning && rider.journey.board == 3 && rider.journey.exit == 1);
+    t.retire();
+    assert(rider.journey.line == -1 && rider.journey.result.missed);
+}
+
 int main(int argc, char** argv)
 {
     assert(argc == 3);
@@ -814,7 +863,8 @@ int main(int argc, char** argv)
     g.start(argv[1], argv[2]);
     validatePopulation(g);
     validateClimate(g);
-    assert(g.sim.clock == 480 && g.population.people.size() == 12614 && g.population.totals[Travel] == 1281);
+    assert(g.sim.clock == 480 && g.population.people.size() == 12614 && g.population.totals[Travel] == 2770);
+    assert(!g.transport.cycles.empty());
     // The baker checks the base lot count. Retention rules can remove individual sites.
     assert(g.city.places.size() == 201 && !g.city.sites.empty() && g.city.nodes.size() == 121923);
     for (const auto& site : g.city.sites)
@@ -1220,7 +1270,8 @@ int main(int argc, char** argv)
     assert(g.transport.buses[0].distance == pausedDistance);
     for (int i = 0; i < 100 && g.transport.buses[0].trips < 2; ++i)
         g.minute();
-    assert(g.transport.buses[0].trips == 2 && g.transport.buses[0].earnings > 0);
+    assert(g.transport.buses[0].trips == 2);
+    assert(g.transport.buses[0].riders == int(g.transport.buses[0].passengers.size()));
     int earnings = g.transport.buses[0].earnings;
     int fraction = g.transport.buses[0].milliTaka;
     assert(g.household.budget.funds == beforeLaunch - launchCost + earnings);
@@ -1271,6 +1322,18 @@ int main(int argc, char** argv)
             g.answer(true);
         }
     }
+    // The following fixtures rewind the clock. Do not carry future trips
+    // or their completion dates into the earlier save.
+    auto resetJourneys = [&]()
+    {
+        g.transport.cycles.clear();
+        for (auto& p : g.population.people)
+        {
+            p.journey = {};
+            p.commute = {};
+        }
+    };
+    resetJourneys();
     // Play a counter transaction through the actual street prompt, HUD and save.
     g.explore(g.city.home);
     g.transport.buses.clear();
@@ -1476,6 +1539,7 @@ int main(int argc, char** argv)
     assert(g.shops.sold.empty() && g.avatar.room && g.actions.prompt.kind == Target::None);
     click("Exit to street");
     assert(!g.avatar.room);
+    resetJourneys();
     g.sim.clock = 0;
     counter(1, 1);
     key(6);
@@ -1612,9 +1676,9 @@ int main(int argc, char** argv)
     assert(!g.household.budget.overdue && g.household.budget.funds == 75 && g.household.budget.savings == 100);
     assert(g.household.budget.statements[0].net() == 40 &&
            g.household.budget.statements[0].amounts[size_t(Account::Bills)] == -225);
-    assert(std::abs(Economy::payoutMilliTaka(400, 20) * 10 - Economy::payoutMilliTaka(4000, 20)) <= 5);
-    assert(Economy::payoutMilliTaka(1000, 5) == 0);
-    assert(Economy::payoutMilliTaka(1000, 36) == 10023);
+    assert(Economy::payoutMilliTaka(0, 0) == 0);
+    assert(Economy::payoutMilliTaka(10, 1000) == 1738);
+    assert(std::abs(Economy::payoutMilliTaka(10, 1000) * 10 - Economy::payoutMilliTaka(100, 10000)) <= 5);
     g.household.family[0].craft = 100000;
     assert(g.household.family[0].pay() == 361);
     assert(Economy::DailyBills == 908 && Economy::commission(1) == 300);
@@ -1663,6 +1727,7 @@ int main(int argc, char** argv)
     assert(g.household.budget.funds == 999 - booking.price &&
            g.household.budget.statements.front().amounts[size_t(Account::Travel)] == -booking.price);
     validateContinuity(g);
+    validateJourneySave(argv[2]);
     std::ofstream(argv[2]) << "DhakaNative1 999999";
     assert(!g.restore());
     std::cout
