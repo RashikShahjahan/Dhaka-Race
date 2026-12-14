@@ -149,7 +149,8 @@ void Game::hud()
         for (auto& b : buses)
         {
             route(b.route, teal);
-            point(b.route.point(nodes, distanceAt(b, clock, fraction)) * Units, 14, gold);
+            V2 direction{};
+            point(busPosition(b, direction), 14, gold);
         }
         route(preview, 0xc24e35);
     }
@@ -237,7 +238,7 @@ void Game::hud()
               23, paper);
         label({39, h - 64, 288, 32},
               tracked >= 0
-                  ? activities[people[tracked].activity]
+                  ? residentAction(tracked).label
                   : to_string(totals[Travel]) + " travelling   /   " + to_string(people.size()) + " residents",
               15, mint);
         if (planning)
@@ -353,7 +354,7 @@ void Game::hud()
         label({x, y + 60, 550, 36},
               c.name + "   /   " + to_string(c.age) + " years   /   " + places[c.district].name, 23, teal);
         label({x, y + 103, 550, 34},
-              string(activities[c.activity]) + "   /   " + (c.current.route ? c.current.route->name : "At home"),
+              string(residentAction(focus).label) + "   /   " + (c.current.route ? c.current.route->name : "At home"),
               18);
         if (panel == Panel::Day)
         {

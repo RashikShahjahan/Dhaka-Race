@@ -9,7 +9,7 @@ public class DhakaLife : ModuleRules
         PublicSystemLibraries.Add("z");
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PublicDependencyModuleNames.AddRange(new string[] {
-            "Core", "CoreUObject", "Engine", "InputCore", "ProceduralMeshComponent"
+            "Core", "CoreUObject", "Engine", "InputCore", "AnimationCore", "AnimGraphRuntime", "ProceduralMeshComponent"
         });
         PrivateDependencyModuleNames.AddRange(new string[] { "MeshDescription", "MeshConversion", "StaticMeshDescription", "ImageWrapper", "Slate", "SlateCore" });
     }

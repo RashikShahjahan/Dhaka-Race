@@ -106,7 +106,8 @@ if not assets.save_loaded_asset(material,False):
     raise RuntimeError('Failed to save '+path)
 u.log('Dhaka material built')
 
-# Keep environment shaders free of vertex animation texture fetches.
+# Skeletal skinning is provided by the vertex factory. UV0 identifies the
+# two dye regions, with the original vertex colours as the default.
 skin_path = folder + '/M_Person'
 if assets.does_asset_exist(skin_path):
     material = assets.load_asset(skin_path)
@@ -114,35 +115,22 @@ if assets.does_asset_exist(skin_path):
 else:
     material = tools.create_asset('M_Person', folder, u.Material, u.MaterialFactoryNew())
 material.set_editor_property('two_sided', True)
+material.set_editor_property('used_with_skeletal_mesh', True)
 vertex = node(u.MaterialExpressionVertexColor, -1100, -300)
-custom(-300,'BASE_COLOR','return pow(saturate(Cloth.rgb),2.2);',dict(Cloth=(vertex,'')),True)
-bones = node(u.MaterialExpressionTextureObjectParameter, -1100, 30, parameter_name='Bones',
-             texture=u.load_asset('/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture'))
-frame = node(u.MaterialExpressionScalarParameter, -1100, 200, parameter_name='Frame',
-             use_custom_primitive_data=True, primitive_data_index=0)
-pos = node(u.MaterialExpressionPreSkinnedPosition, -1100, 400)
-ab = node(u.MaterialExpressionTextureCoordinate, -1100, 550, coordinate_index=1)
-cd = node(u.MaterialExpressionTextureCoordinate, -1100, 710, coordinate_index=2)
-custom(80,'WORLD_POSITION_OFFSET',"""
-    float4 weights = float4(AB,CD);
-    float4 rest = float4(RestPosition.xyz,1);
-    float3 posed = 0;
-    float sum = 0;
-    [unroll] for (int i=0; i<4; ++i) {
-        float weight = frac(weights[i]);
-        if(weight>0){
-            float2 uv=float2(floor(weights[i])*3+.5,floor(Pose)+.5)/float2(48,256);
-            float3 t;
-            t.x=dot(Texture2DSampleLevel(Bones,BonesSampler,uv,0),rest);
-            t.y=dot(Texture2DSampleLevel(Bones,BonesSampler,uv+float2(1./48.,0),0),rest);
-            t.z=dot(Texture2DSampleLevel(Bones,BonesSampler,uv+float2(2./48.,0),0),rest);
-            posed+=weight*t;
-            sum+=weight;
-        }
+dye = node(u.MaterialExpressionTextureCoordinate, -1100, -100)
+cloth = node(u.MaterialExpressionVectorParameter, -1100, 100, parameter_name='Cloth',
+             default_value=u.LinearColor(0,0,0,0))
+trim = node(u.MaterialExpressionVectorParameter, -1100, 350, parameter_name='Trim',
+            default_value=u.LinearColor(0,0,0,0))
+custom(-300,'BASE_COLOR',"""
+    float3 c=pow(saturate(Base.rgb),2.2);
+    if (Enabled > .5) {
+        if (Dye.x > .5) c=Cloth.rgb;
+        if (Dye.y > .5) c=Trim.rgb;
     }
-    return TransformLocalVectorToWorld(Parameters,sum>0 ? posed/sum-rest.xyz : float3(0,0,0));
-""",dict(AB=(ab,''),CD=(cd,''),Pose=(frame,''),RestPosition=(pos,''),Bones=(bones,'')),True)
+    return c;
+""",dict(Base=(vertex,''),Dye=(dye,''),Cloth=(cloth,''),Enabled=(cloth,'A'),Trim=(trim,'')),True)
 edit.recompile_material(material)
 if not assets.save_loaded_asset(material,False):
     raise RuntimeError('Failed to save '+skin_path)
-u.log('Dhaka GPU skinning material built')
+u.log('Dhaka skeletal material built')

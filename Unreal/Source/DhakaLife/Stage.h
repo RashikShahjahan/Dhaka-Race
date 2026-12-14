@@ -4,6 +4,7 @@
 #include "Life.h"
 #include "UObject/StrongObjectPtr.h"
 #include "Engine/Texture2D.h"
+#include "Engine/SkeletalMesh.h"
 #include "Materials/MaterialInterface.h"
 
 class UInstancedStaticMeshComponent;
@@ -26,10 +27,9 @@ class FDhakaStage
     {
         TArray<FVector> Points, Normals;
         TArray<FColor> Colors;
-        TArray<FVector2D> UV, Dye, AB, CD;
+        TArray<FVector2D> UV, AB;
         UInstancedStaticMeshComponent* Instances = nullptr;
         TArray<FTransform> Transforms, Previous;
-        TArray<uint64> Dyes;
         TArray<int32> Triangles;
         TArray<UProceduralMeshComponent*> Pool;
         int32 Drawn = 0;
@@ -49,7 +49,20 @@ class FDhakaStage
     ADhakaController& Owner;
     Dhaka::Game Game;
     TStrongObjectPtr<UMaterialInterface> Skin;
-    TStrongObjectPtr<UTexture2D> Bones;
+    struct FPerson
+    {
+        class USkeletalMeshComponent* Mesh = nullptr;
+        class UMaterialInstanceDynamic* Material = nullptr;
+        int32 Design = -1;
+        uint64 Colors = 0;
+    };
+    TStrongObjectPtr<UClass> PersonBlueprint;
+    TArray<TStrongObjectPtr<USkeletalMesh>> Wardrobe;
+    std::map<Dhaka::ActorKey, FPerson> People;
+    TArray<FPerson> SparePeople;
+    bool LoadPeople();
+    void CheckAnimation();
+    void DrawPerson(const Dhaka::Draw& D, const FTransform& Transform);
     Dhaka::Request Input;
     int32 SavedScale = 0, AppliedPercent = 0;
     void ApplyRenderScale();
@@ -77,6 +90,7 @@ class FDhakaStage
     FVector2D LastMouse = FVector2D::ZeroVector;
     bool Failed = false;
     int32 SmokeFrame = -1;
+    bool MotionPreview = false;
     double SampleStart = 0;
     float LastSkyHour = -100;
     void SetupWorld();
@@ -86,7 +100,6 @@ class FDhakaStage
     void SetCamera(const Dhaka::Camera& View);
     void Play(const Dhaka::Audio& Cue);
     void Poll();
-    void SetBones();
     void Consume();
 
   public:

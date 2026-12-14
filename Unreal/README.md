@@ -1,10 +1,10 @@
 # Dhaka Life for Unreal Engine 5.9
 
-This Mac project runs the game in the DhakaLife C++ module. UnrealBuildTool uses its own C# build rules. The running game has no managed gameplay assembly, .NET host or Python dependency.
+This Mac project runs the game in the DhakaLife C++ module. UnrealBuildTool uses its own C# build rules. The packaged game has no managed gameplay assembly, .NET host or Python dependency.
 
 ## Play on Mac
 
-After packaging, open `Saved/StagedBuilds/Mac/DhakaLife.app` to run the standalone game. Open [Play.command](Play.command) to run the project in game mode through Unreal Editor. The script selects Xcode for this process. It builds on first use. After changing source files, run `./build-mac.sh` from this directory to rebuild. Open [DhakaLife.uproject](DhakaLife.uproject) in Unreal Editor and press Play to work in the editor. The Entry level starts empty because the game creates the city at runtime.
+After packaging, open `Saved/StagedBuilds/Mac/DhakaLife.app` to run the standalone game. Open [Play.command](Play.command) to run the project in game mode through Unreal Editor. The script selects Xcode for this process. It builds on first use. After changing gameplay C++, run `./build-mac.sh` from this directory to rebuild. Open [DhakaLife.uproject](DhakaLife.uproject) in Unreal Editor and press Play to work in the editor. The Entry level starts empty because the game creates the city at runtime.
 
 - Move with WASD or the arrows. Drag or press Q and E to turn. Scroll to zoom, then double-click a point on the map to return to the street.
 - Press M and type a place name. Select a result and choose Explore 3D or plan an outing.
@@ -38,6 +38,19 @@ The second command stages offline data and builds the Mac editor module. [Materi
 
 Run `./Play.command -DhakaSmoke -RenderOffscreen -unattended -nosound` for a rendering check. This mode uses a separate `DhakaSmoke.sav` for a save and reload check and exits after 665 frames. The screenshots in Saved include Sadarghat in daylight and at night (120 and 420), a divided avenue in Banani (480), a local overhead view of Ramna (540), the apartment, the city map and an indoor resident. Compare the two lake views (600 and 660) to check ripple motion and shoreline reflections.
 
+## Editing the city
+
+Edit [Data/City](Data/City) and start a new play session. Play.command, Play In Editor, the native test and both Mac build modes check the source files before loading or staging the city. To refresh just the archive, run `python3 bake.py` here. To update a packaged app, run `./build-mac.sh --package` again.
+
+[bake.py](bake.py) writes the little-endian, gzip-compressed DHK2 archive to `Content/Runtime/Dhaka.dhk`. The archive and its cache under `Intermediate/Dhaka` are generated locally. SHA-256 checks cover the inputs, baker code and output. Unchanged builds skip conversion. A failed bake stops launch or packaging and preserves the last complete archive.
+
+- [models.py](models.py) reads the street kit and ferry in [Data/City/Models](Data/City/Models), landmark GLBs selected by place style, and six vehicles from `art.bin`. Keep the existing filenames and use triangle meshes with local-space positions, normals, vertex colours and one embedded atlas for textured street models. Apply transforms before export. The extra variants in [scenery](../scenery) are reference assets. Copy a replacement into the corresponding runtime model slot to use it.
+- [layout.cpp](layout.cpp) uses the street graph and polygons, building dimensions, district styles and density grid to rebuild terrain, map pixels, scenery, spawn points and resident seating. The baker compiles this helper with Clang. The Python scripts use the standard library.
+- The baker reuses `routines.bin` when its inputs match `routines.sha256`. Editing census or density data, district coordinates, road topology or venue routing fields triggers [population generation](../Tools/seed_city.py) in the local cache. A hand-edited `routines.bin` takes priority. Run `python3 ../Tools/seed_city.py` to replace the bundled sample and its signature intentionally.
+- [Data/Art](Data/Art) contains artwork recovered from the original export. `Details.gz` adds storefront and rooftop geometry, `Portraits.gz` supplies the two portraits, and `Studio.gz` holds custom meshes, interiors, dressed characters and animation samples. These finished assets are independent of the optional clothing and furniture sources in `art.bin`.
+
+Run `python3 Tests/test_bake.py` to verify source edits, cache hits, failure recovery and native loading in a temporary copy. The native simulation tests and `../Tools/check_data.py` also check reference counts or checksums for the bundled city. Intentional data changes can change those expectations.
+
 ## Citywide rendering
 
 Run `./build-mac.sh` after editing a shader. [Exterior.py](Exterior.py) builds `M_Exterior` from [Exterior.ush](Exterior.ush) after the road material has generated its shared noise texture. Street model IDs select building, foliage, stall and lamp finishes. The terrain uses the baked land-cover colours to distinguish soil, park and river. The city map, interiors, characters and roads keep their own shading paths.
@@ -50,17 +63,44 @@ In perspective views, [Stage.cpp](Source/DhakaLife/Stage.cpp) captures a mirrore
 
 `./test-native.sh` compares the submitted street scenery triangle count with full detail across all 201 spawns at 1280 × 720. The smoke test logs mean elapsed time over the 30 frames before each screenshot. This includes engine and presentation overhead and can vary with shader compilation and frame caps.
 
+## Resident behaviour
+
+Press **L** and choose **Find a walker**. The follow view and resident panel show what the person is doing now. The day schedule still shows the planned trip. At normal speed you can see walkers pause at a kerb, wait for signals and passing traffic, then cross. Nearby residents from the same family or district can stop for a chat. Walk towards an oncoming resident to get a greeting. During shop hours, people on shopping trips or visits can look at displays or speak to a shopkeeper. These exchanges use gestures and leave the household wallet unchanged.
+
+[Residents.cpp](Source/DhakaLife/Residents.cpp) runs a native C++ priority selector for scheduled walkers near the street camera. A crossing takes priority over conversation, greetings and shopping. Young children stay with the adult whose trip they share. Timers use game time, with short stops limited by the remaining trip time. The resident catches up along the same route. A large time jump, the city map, entering the apartment or loading a save returns the simulation to scheduled positions. Brief encounters are temporary. Background extras have no daily schedules.
+
+## Character animation
+
+Run `./Play.command -DhakaMotion -RenderOffscreen -unattended -nosound` to capture 240 frames in `Saved/Motion` at a fixed simulation step of 1/30 second. The player walks, turns and stops, then a housemate walks to the sofa, sits and reads. This uses the smoke-test save. To view the sequence, run `ffmpeg -framerate 30 -i Saved/Motion/Frame-%03d.png -pix_fmt yuv420p Saved/Motion.mp4`.
+
+Open `Content/Dhaka/People/ABP_Person` in the Animation Blueprint editor. The player, household, pedestrians, residents and riders use the same 17-bone `SKEL_Person` skeleton across 56 skeletal meshes. Edit the sequence evaluators and the blend times in the AnimGraph. The input order matches `Dhaka::Clip` in [Life.h](Source/DhakaLife/Life.h).
+
+| Action index | Sequence | Time input |
+| --- | --- | --- |
+| 0 | Idle | ActivityTime |
+| 1 | Walk | StrideTime |
+| 2–8 | Sleep, Sit, Desk, Reach, Read, Talk, StandTalk | ActivityTime |
+| 9 | Pedal | StrideTime |
+
+[Animation.cpp](Source/DhakaLife/Animation.cpp) tracks phase, facing and position per character. ActivityTime runs over a six-second loop. StrideTime runs over a one-second loop driven by distance travelled, capped at 2.4 cycles per second during fast travel. [People.cpp](Source/DhakaLife/People.cpp) supplies these inputs to each visible character’s Blueprint and reuses skeletal mesh components as people leave view. The book follows the evaluated hand bones.
+
+**Dhaka Terrain Foot IK** runs after blending. [People.cpp](Source/DhakaLife/People.cpp) traces each ankle against surfaces that block Visibility. It uses the street triangles under each foot as a fallback outdoors and the local floor for interiors. New steps and ramps need collision that blocks Visibility. Traces reach 26 cm above and below the base at full character scale. [DhakaAnim.cpp](Source/DhakaLife/DhakaAnim.cpp) adjusts the pelvis, solves both legs and tilts planted feet to the surface normals. Sleeping and pedalling bypass the solver. Select the node to tune Strength and Ankle Height. Both smoke and motion modes log `Dhaka ABP test` with the ankle heights on a tilted step, surface alignment and stride displacement.
+
+The [DhakaRig commandlet](Source/DhakaRig/DhakaRig.cpp) builds the meshes, sequences and Blueprint from the Studio data in the city archive. [Studio.h](Source/DhakaRig/Studio.h) contains the offline pose sampler. To regenerate the assets, close the editor, move the entire `Content/Dhaka/People` directory outside `Content` as a backup and run `./build-mac.sh`. A normal build preserves edited assets and reports missing files in a partial set. Regeneration creates a fresh graph, so keep any custom edits you want to reapply.
+
 ## Implementation
 
 - [City.cpp](Source/DhakaLife/City.cpp) reads the city, manages resident schedules and builds bus paths with A*.
 - [Household.cpp](Source/DhakaLife/Household.cpp) manages needs, plans, shared funds, relationships, bus revenue and saves.
 - [Controls.cpp](Source/DhakaLife/Controls.cpp) and [World.cpp](Source/DhakaLife/World.cpp) handle camera movement, contacts, the apartment walking grid, nearby scenery, traffic, actors and street geometry.
-- Roads use a pair of quads per link. UV0 measures distance across and along the link. UV1 stores half-width and length, with negative signs indicating paving and divided roads respectively. Vertex red and green encode junction setbacks and blue varies the position of street fittings. Crossings, wear and wet patches are procedural visual details. They do not affect routing, collision or the citywide map.
-- [Stage.cpp](Source/DhakaLife/Stage.cpp) builds instanced scenery, caches geometry and uploads an animation texture. A vertex shader applies up to four bone influences for each character vertex. The CPU selects the animation frame. The animation uses sampled poses and rest-pose normals.
+- [Navigation.cpp](Source/DhakaLife/Navigation.cpp) builds the road mesh, directional lane paths, sidewalks and collision triangles from the same street profiles. Each street has one mesh owner even where it spans several blocks. Active road meshes respond to Unreal visibility traces. The native walker uses the same triangle outlines to stay on the bridge deck over water.
+- The source graph is two-way. The game infers one lane per direction with left-hand travel and rounds vehicle turns between links. It has no authoritative one-way or turn restrictions. Bus timing, fares and saves still use the original centreline distance. Double-clicking the map projects the player onto an unobstructed sidewalk.
+- [Road.ush](Road.ush) uses signed width and length in UV1 to distinguish paving and divided streets. Vertex red and green encode junction setbacks in hundredths of a world unit. Pedestrian routes cross intervening arms at the setback plus 0.25, clipped on short links. Only sufficiently long, wide approaches get zebra paint.
+- [Stage.cpp](Source/DhakaLife/Stage.cpp) builds instanced scenery, caches geometry and submits characters to Unreal’s skeletal mesh renderer. The `M_Person` material uses vertex colours and two cloth dye masks in UV0.
 - [Interface.cpp](Source/DhakaLife/Interface.cpp) defines the controls and overlays. [Hud.cpp](Source/DhakaLife/Hud.cpp) sends input and draws them through Unreal Canvas.
 - [DhakaMode.cpp](Source/DhakaLife/DhakaMode.cpp) owns Unreal cameras, atmosphere, time-of-day lighting, audio and the game lifecycle.
 
-[Data/Dhaka.dhk](Data/Dhaka.dhk) is a baked, gzip-compressed snapshot of the existing project's geometry, textures, animation samples, city graph, residents and travel data. It contains no executable code. The loader expects little-endian data. Changes to [source city data](Data/City) or models do not automatically update this snapshot. [prepare.py](prepare.py) stages the snapshot, credits, lettering and converted audio from [Data/Media](Data/Media). Keep [model credits](../MODEL_CREDITS.md) and the [data attribution](../ATTRIBUTION.txt) with distributions.
+[prepare.py](prepare.py) runs the baker and stages credits, lettering and converted audio from [Data/Media](Data/Media). Keep [model credits](../MODEL_CREDITS.md) and the [data attribution](../ATTRIBUTION.txt) with distributions.
 
-The native version uses its own HUD, simplified collision and traffic motion, and sampled character animation. It has not been validated on other operating systems.
+The native version uses its own HUD, simplified collision and traffic motion, and Unreal Animation Blueprints. It has been tested on macOS only.
 

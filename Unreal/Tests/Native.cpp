@@ -1,4 +1,5 @@
 #include "Life.h"
+#include "../Source/DhakaRig/Studio.h"
 #include <cassert>
 #include <chrono>
 #include <fstream>
@@ -11,21 +12,37 @@ using namespace Dhaka;
 static void validateRoads(Game& g)
 {
     assert(g.edges.size() == 3 * 140255);
+    assert(g.streets.size() == g.edges.size() / 3);
+    vector<int> owners(g.streets.size());
+    for (auto& [cell, block] : g.blocks)
+        for (int edge : block.ownedEdges)
+            ++owners[edge / 3];
+    for (int count : owners)
+        assert(count == 1);
     const int first = g.nextRoad;
     for (int i = 0; i < int(g.edges.size());)
     {
         Block batch;
-        for (; i < int(g.edges.size()) && batch.edges.size() < 1024; i += 3)
-            batch.edges.push_back(i);
+        for (; i < int(g.edges.size()) && batch.ownedEdges.size() < 1024; i += 3)
+            batch.ownedEdges.push_back(i);
         g.roadMesh(batch);
         const auto& m = g.meshes.at(batch.road);
-        size_t n = batch.edges.size() * 8;
+        size_t n = batch.ownedEdges.size() * 8;
         assert(m.verts.size() == n && m.uv.size() == n && m.roadSize.size() == n);
         assert(m.colors.size() == n && m.normals.size() == n && m.tris.size() == n * 3 / 2);
         for (size_t k = 0; k < n; k += 8)
         {
-            int edge = batch.edges[k / 8];
+            int edge = batch.ownedEdges[k / 8];
             float w = roadWidth(g.edges[edge + 2]);
+            Route route;
+            route.nodes = {g.edges[edge], g.edges[edge + 1]};
+            route.measure(g.nodes);
+            V2 forwardDir{}, returnDir{};
+            auto outbound = g.followStreet(route, route.length() * .5f, 1, TravelWay::Lane, forwardDir);
+            auto inbound = g.followStreet(route, route.length() * .5f, -1, TravelWay::Lane, returnDir);
+            assert(forwardDir.dot(returnDir) < -.999f);
+            assert((inbound - outbound).dot(forwardDir.side()) > .17f);
+            assert(g.streetHeight(outbound) > .02f && g.streetHeight(inbound) > .02f);
             assert(m.roadSize[k].X == -w && m.roadSize[k + 4].X == w);
             assert(m.verts[k].Y < m.verts[k + 4].Y);
             assert((m.colors[k].R > 0) == (g.graph[g.edges[edge]].size() > 2));
@@ -55,18 +72,69 @@ static void validateWaterView(Game& g)
     g.explore(g.home);
 }
 
+static void validateJunction()
+{
+    Game g;
+    // Two approaches stored backwards, plus a duplicate link.
+    g.nodes = {{-100, 0}, {0, 0}, {100, 0}, {0, 100}, {0, -100}};
+    g.edges = {0, 1, 3, 2, 1, 3, 3, 1, 3, 1, 4, 3, 1, 4, 3};
+    g.buildStreets();
+    g.water.assign(4096 * 4096, 0);
+    auto spawn = g.nearestSidewalk({-4, 0});
+    assert(std::abs(spawn.X + 4) < .001f && std::abs(spawn.Y) > roadWidth(3));
+    assert(g.graph[1].size() == 4 && g.graph[4].size() == 1);
+    auto straight = g.path(0, 2);
+    V2 dir{};
+    auto sample = [&](float metres, int sign, TravelWay way)
+    {
+        return g.followStreet(straight, metres, sign, way, dir);
+    };
+    assert(sample(50, 1, TravelWay::Lane).Y < 0 && dir.X > .99f);
+    assert(sample(150, -1, TravelWay::Lane).Y > 0 && dir.X < -.99f);
+    auto foot = sample(50, 1, TravelWay::Sidewalk);
+    assert(foot.Y > roadWidth(3) && g.streetHeight(foot) > 0 && g.streetHeight(foot) < .02f);
+    assert((foot - sample(50, -1, TravelWay::Sidewalk)).length() < .001f);
+    auto stripe = sample(100, 1, TravelWay::Sidewalk);
+    assert(std::abs(stripe.X) < .001f && std::abs(stripe.Y - g.streets[2].setback[1] - .25f) < .001f);
+    assert(g.streetHeight(stripe) > .02f);
+    Crossing crossing;
+    g.followStreet(straight, 100, -1, TravelWay::Sidewalk, dir, &crossing);
+    assert(crossing.street == 2 && (stripe - crossing.centre).length() < .001f);
+    g.followStreet(straight, 150, -1, TravelWay::Sidewalk, dir, &crossing);
+    assert(crossing.street == -1);
+    for (int goal : {3, 4})
+    {
+        auto turn = g.path(0, goal);
+        for (int sign : {-1, 1})
+        {
+            auto prev = g.followStreet(turn, 80, sign, TravelWay::Lane, dir);
+            for (int i = 801; i <= 1200; ++i)
+            {
+                V2 next = g.followStreet(turn, .1f * i, sign, TravelWay::Lane, dir);
+                assert((next - prev).length() < .025f && std::abs(dir.length() - 1) < .001f);
+                assert(g.streetHeight(next) > .02f);
+                prev = next;
+            }
+        }
+    }
+    // Walk across a tile seam on a bridge sidewalk, then stop at the water.
+    g.water.assign(4096 * 4096, 255);
+    V2 start{-5, 1.12f};
+    V2 end = g.walk(start, {2, 0});
+    assert(std::abs(end.X + 3) < .001f);
+    V2 bank = g.walk(end, {0, 2});
+    assert(bank.Y > 1.4f && bank.Y < 1.47f);
+}
+
 static void validateDividedRoad()
 {
     // Opposite directions in neighbouring blocks, eight map metres apart.
     Game g;
     g.nodes = {{196, 0}, {196, 80}, {204, 80}, {204, 0}};
-    g.graph = {{1}, {0}, {3}, {2}};
     g.edges = {0, 1, 3, 2, 3, 3};
-    g.junctionWidth.assign(4, roadWidth(3));
-    auto& west = g.blocks[{0, 0}];
-    auto& east = g.blocks[{1, 0}];
-    west.edges = {0};
-    east.edges = {3};
+    g.buildStreets();
+    auto& west = g.blocks.at({0, 0});
+    auto& east = g.blocks.at({1, 0});
     g.roadMesh(west);
     g.roadMesh(east);
     const auto& a = g.meshes.at(west.road);
@@ -76,15 +144,262 @@ static void validateDividedRoad()
     assert(std::abs(a.verts[7].X - (196 * Units - roadWidth(3))) < .001f);
 }
 
+static void validateAnimation(Game& g)
+{
+    // Hold one ankle planted for the middle of stance, including the sample
+    // boundary at phase zero. Starting on different ticks must give the same gait.
+    ActorKey key{Role::Player, 0};
+    auto step = [&](Clip clip, float distance, float dt, float angle = 0)
+    {
+        g.draws.clear();
+        g.animationDt = dt;
+        g.actor(key, 0, {0, 0, -distance}, angle, 1, clip);
+        auto& state = g.animations.at(key);
+        return sample(g, clip, state.phase, state.activityTime * tau / 6);
+    };
+    auto& track = g.animations[key];
+    step(Clip::Walk, 0, 0);
+    track.phase = .8f;
+    V3 ankle{-.093f, .089f, 0};
+    for (int i = 0; i <= 40; ++i)
+    {
+        float distance = 1.32f * i / 100;
+        auto pose = step(Clip::Walk, distance, .01f);
+        V3 foot = pose[14].point(ankle);
+        assert(std::abs(foot.Z - distance + .264f) < .001f);
+        assert(std::abs(foot.X - ankle.X) < .001f && std::abs(foot.Y - ankle.Y) < .001f);
+    }
+    auto previous = sample(g, Clip::Walk, track.phase, track.activityTime * tau / 6);
+    auto paused = step(Clip::Walk, .528f, 0);
+    V3 delta = previous[14].offset - paused[14].offset;
+    assert(delta.dot(delta) < 1e-10f);
+    track.phase = .8f;
+    track.target = {};
+    for (int i = 1; i <= 10; ++i)
+        step(Clip::Walk, .0528f * i, .04f);
+    delta = sample(g, Clip::Walk, track.phase, track.activityTime * tau / 6)[14].point(ankle) - previous[14].point(ankle);
+    assert(delta.dot(delta) < 1e-9f);
+    step(Clip::Idle, .528f, .08f, 90);
+    assert(track.yaw > 0 && track.yaw < 90 && track.elapsed < track.duration);
+    step(Clip::Idle, .528f, .08f, 90);
+    assert(track.elapsed >= track.duration);
+    auto talk = step(Clip::StandTalk, .528f, .2f);
+    assert(talk[0].point({0, .925f, 0}).Y > .9f);
+    auto pedal = step(Clip::Pedal, .528f, .2f);
+    float left = pedal[14].point(ankle).Y;
+    float right = pedal[15].point({.093f, .089f, 0}).Y;
+    pedal = step(Clip::Pedal, 2.578f, .25f);
+    assert(std::abs(pedal[14].point(ankle).Y - right) < .001f && std::abs(left - right) > .05f);
+    g.animations.clear();
+    g.draws.clear();
+    for (int i = 0; i < 320; ++i)
+    {
+        auto& d = g.actor({Role::Resident, i}, 1, {}, 0, 1, Clip(i % int(Clip::Count)));
+        assert(d.character && d.actorKey.second == i);
+        assert(g.animations.at(d.actorKey).clip == Clip(i % int(Clip::Count)));
+    }
+    g.animations.clear();
+    g.draws.clear();
+}
+
+static void validateTraffic()
+{
+    Game g;
+    g.nodes = {{-200, 0}, {0, 0}, {200, 0}, {0, 200}, {0, -200}};
+    g.edges = {0, 1, 4, 1, 2, 4, 3, 1, 4, 1, 4, 4};
+    g.buildStreets();
+    g.prepareTraffic();
+    g.center = {20, 20};
+    g.people.resize(2);
+    g.people[0].primary = g.path(0, 2);
+    g.people[0].local = g.path(3, 4);
+    g.meshes[37].size = {.39f, .36f, .85f};
+    g.meshes[21].size = {.394f, .6f, .8f};
+    auto car = [&](int route, float distance, int model = 37)
+    {
+        Vehicle v{route, model, 1, distance};
+        v.pos = g.followStreet(g.corridorRoute(route), distance, 1, TravelWay::Lane, v.dir);
+        v.driver.velocity = model == 21 ? 1.8f : 5.f;
+        return v;
+    };
+    auto run = [&](int n, float time)
+    {
+        for (int i = 0; i < n; ++i)
+            g.trafficStep(.125f, time, true);
+    };
+    assert(g.signalAt(1, {1, 0}, 0) == Signal::Amber);
+    assert(g.signalAt(1, {-1, 0}, 6) == Signal::Red);
+    assert(g.signalAt(1, {0, 1}, 6) == Signal::Green);
+    g.traffic = {car(0, 165), car(0, 145)};
+    run(120, 6);
+    auto& lead = g.traffic[0];
+    auto& rear = g.traffic[1];
+    assert(lead.driver.velocity == 0 && lead.driver.brake == Brake::Signal);
+    assert(lead.pos.X < -1.85f && rear.pos.X < lead.pos.X - .78f && rear.driver.velocity < .1f);
+    run(1, 24);
+    assert(lead.driver.velocity > 0 && lead.driver.velocity < 1);
+    run(112, 24);
+    assert(rear.distance > 200 && lead.distance > rear.distance);
+
+    // Uncontrolled junctions grant the box to one approach until its tail clears.
+    g.signalAxis[1] = {};
+    g.traffic = {car(0, 165), car(1, 165)};
+    bool held = false;
+    for (int i = 0; i < 220; ++i)
+    {
+        run(1, 0);
+        const auto& a = g.traffic[0];
+        const auto& b = g.traffic[1];
+        held |= a.driver.brake == Brake::Junction || b.driver.brake == Brake::Junction;
+        assert(!(a.driver.junction == 1 && b.driver.junction == 1));
+        assert((a.pos - b.pos).length() > .75f);
+    }
+    assert(held && g.traffic[0].distance > 200 && g.traffic[1].distance > 200);
+
+    g.traffic = {car(0, 35)};
+    g.people[1].pos = {-11, -.475f};
+    g.nearby[1].task = Behaviour::Cross;
+    run(80, 0);
+    assert(g.traffic[0].driver.brake == Brake::Pedestrian && g.traffic[0].pos.X < -11.5f);
+    g.nearby.clear();
+    run(32, 0);
+    assert(g.traffic[0].pos.X > -11);
+
+    // A slow rickshaw can be passed without entering the opposing lane.
+    g.traffic = {car(0, 40, 21), car(0, 20)};
+    bool passed = false;
+    for (int i = 0; i < 160; ++i)
+    {
+        run(1, 0);
+        const auto& bike = g.traffic[0];
+        const auto& taxi = g.traffic[1];
+        if (std::abs(bike.pos.X - taxi.pos.X) < .63f)
+            assert(taxi.pos.Y - bike.pos.Y > .3f && taxi.pos.Y < -.18f);
+        passed |= taxi.distance > bike.distance + 10;
+    }
+    assert(passed);
+}
+
+static void validateResidents()
+{
+    Game g;
+    g.nodes = {{-100, 0}, {0, 0}, {100, 0}, {0, 100}, {0, -100}};
+    g.edges = {0, 1, 3, 1, 2, 3, 1, 3, 3, 1, 4, 3};
+    g.buildStreets();
+    g.people.resize(3);
+    auto& adult = g.people[0];
+    auto& child = g.people[1];
+    auto& neighbour = g.people[2];
+    adult.companion = neighbour.companion = -1;
+    child.companion = 0;
+    adult.primary = g.path(0, 2);
+    adult.first = child.first = {&adult.primary, Shopping, 480, 10, 20};
+    g.tracked = 0;
+    auto step = [&](float time)
+    {
+        g.clock = 480 + int(time);
+        g.fraction = time - int(time);
+        g.updatePeople();
+        g.updateResidents();
+    };
+    step(1);
+    assert(g.nearby.size() == 1 && g.residentAction(1).clip == Clip::Walk);
+    assert(std::abs((child.pos - adult.pos).length() - .19f) < .001f);
+    // The player walks up to a resident, who turns and pauses, then catches up.
+    g.tracked = -1;
+    g.center = adult.pos + adult.dir * .5f;
+    step(1.01f);
+    assert(g.nearby.at(0).task == Behaviour::Greet);
+    V2 hello = adult.pos;
+    step(1.08f);
+    assert((adult.pos - hello).length() < .001f && g.residentAction(1).clip == Clip::Idle);
+    step(1.25f);
+    assert(g.residentAction(0).clip == Clip::Walk && adult.pos.X > hello.X);
+    g.tracked = 0;
+    step(1.45f);
+    step(1.65f);
+    assert(std::abs(g.nearby.at(0).progress - 1.65f) < .001f);
+
+    // Two neighbours at different points on the same pavement stop together.
+    neighbour.primary = adult.primary;
+    neighbour.first = {&neighbour.primary, Working, 480, 11, 30};
+    step(3);
+    assert(g.nearby.at(0).partner == 2 && g.nearby.at(2).partner == 0);
+    assert(g.nearby.at(0).facing.dot(g.nearby.at(2).facing) < -.99f);
+    assert(g.residentAction(0).clip == Clip::StandTalk);
+    V2 chat = neighbour.pos;
+    step(3.2f);
+    assert((neighbour.pos - chat).length() < .001f);
+    step(3.4f);
+    assert(g.nearby.at(0).partner == -1 && g.nearby.at(2).partner == -1);
+    neighbour.first = {};
+
+    // Approach the marked crossing, hold at the kerb for a bus, then clear it.
+    float t = 4;
+    step(t);
+    while (t < 5 && g.nearby.at(0).task != Behaviour::Check)
+        step(t += .01f);
+    assert(g.nearby.at(0).task == Behaviour::Check);
+    V2 kerb = adult.pos;
+    assert(kerb.X < -roadWidth(3) && g.residentAction(0).clip == Clip::Idle);
+    g.buses.push_back({g.path(3, 4)});
+    g.buses[0].distance = 73;
+    g.buses[0].driver.velocity = 3;
+    step(t += .11f);
+    assert(g.nearby.at(0).task == Behaviour::Yield && (adult.pos - kerb).length() < .001f);
+    g.buses.clear();
+    Vehicle car;
+    car.pos = {0, 2};
+    car.dir = {0, -1};
+    car.driver.velocity = 3;
+    g.traffic.push_back(car);
+    step(t += .01f);
+    assert(g.nearby.at(0).task == Behaviour::Yield);
+    g.traffic.clear();
+    step(t += .01f);
+    assert(g.nearby.at(0).task == Behaviour::Cross && adult.pos.X > kerb.X);
+    for (; t < 6.5f; t += .02f)
+        step(t);
+    assert(g.nearby.at(0).task == Behaviour::Walk && std::abs(g.nearby.at(0).progress - (t - .02f)) < .001f);
+
+    // An open shop with a lone vendor gets a conversation. Without a
+    // vendor, the resident looks at the same storefront instead.
+    step(7);
+    g.sites.push_back({adult.pos + V2{0, .65f}, 180, 1, 1, .5f, 19});
+    g.blocks[{0, 0}].sites.push_back(0);
+    step(7.05f);
+    assert(g.nearby.at(0).shop == 0 && g.nearby.at(0).task == Behaviour::Order);
+    assert(g.residentAction(0).clip == Clip::StandTalk);
+    g.nearby.clear();
+    g.sites[0].point.X -= 2.f / 113;
+    step(7.05f);
+    assert(g.nearby.at(0).task == Behaviour::Browse && g.nearby.at(0).facing.Y > .95f);
+    step(10);
+    assert(adult.activity == Shopping && g.nearby.empty());
+    step(34);
+    for (int i = 1; i <= 100 && g.nearby.at(0).task != Behaviour::Check; ++i)
+        step(34 + .01f * i);
+    assert(g.nearby.at(0).task == Behaviour::Check && adult.pos.X > roadWidth(3));
+    g.zoom = 20;
+    step(35);
+    assert(g.nearby.empty());
+    step(40);
+    assert(adult.activity != Travel && child.activity != Travel);
+}
+
 int main(int argc, char** argv)
 {
     assert(argc == 3);
+    validateResidents();
     validateDividedRoad();
+    validateJunction();
+    validateTraffic();
     Game g;
     g.start(argv[1], argv[2]);
     assert(g.clock == 480 && g.people.size() == 12614 && g.totals[Travel] == 1281);
     assert(g.places.size() == 201 && g.sites.size() == 506515 && g.nodes.size() == 121923);
     validateRoads(g);
+    validateAnimation(g);
     validateWaterView(g);
     assert(detailLevel(400, 2) == 0 && detailLevel(200, 0) == 1 && detailLevel(100, 0) == 2);
     for (uint8_t previous : {0, 1})
@@ -119,7 +434,17 @@ int main(int argc, char** argv)
         {
             assert(g.meshes.count(d.Id) && std::isfinite(d.Origin.dot(d.Origin)));
             assert(!d.Texture || g.images.count(d.Texture));
-            assert(d.pose < 256);
+            if (!d.character)
+                continue;
+            auto& state = g.animations.at(d.actorKey);
+            assert(state.phase >= 0 && state.phase < 1 && state.activityTime >= 0 && state.activityTime < 6);
+            auto pose = sample(g, state.clip, state.phase, state.activityTime * tau / 6);
+            for (auto& j : pose)
+            {
+                assert(std::isfinite(j.offset.dot(j.offset)));
+                assert(std::abs(j.x.dot(j.x) - 1) < .001f && std::abs(j.z.dot(j.z) - 1) < .001f);
+                assert(std::abs(j.x.dot(j.y)) < .001f);
+            }
         }
     };
     auto key = [&](int k)
@@ -173,7 +498,7 @@ int main(int argc, char** argv)
     for (int i = 0; i < 600; ++i)
     {
         g.tick(input);
-        actors += std::count_if(g.draws.begin(), g.draws.end(), [](auto& d) { return d.pose >= 0; });
+        actors += std::count_if(g.draws.begin(), g.draws.end(), [](auto& d) { return d.character; });
     }
     auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count();
     std::cout << "Native simulation + scene submission data, 600 frames: " << ms / 600 << " ms/frame, "
@@ -186,9 +511,12 @@ int main(int argc, char** argv)
     assert((start - g.center).length() > .025f);
     key(13);
     int stop = g.clock;
+    auto pausedResidents = g.nearby;
     for (int i = 0; i < 30; ++i)
         validate();
-    assert(g.clock == stop);
+    assert(g.clock == stop && pausedResidents.size() == g.nearby.size());
+    for (const auto& [id, state] : pausedResidents)
+        assert(g.nearby.at(id).task == state.task && g.nearby.at(id).progress == state.progress);
     key(13);
     click("Citywide");
     assert(g.zoom >= 1000);
@@ -197,7 +525,7 @@ int main(int argc, char** argv)
     assert((g.ground(uv) - place).length() < .001f);
     g.mapClick(uv, true);
     validate();
-    assert(g.zoom < 1);
+    assert(g.zoom < 1 && g.streetHeight(g.center) > 0 && g.streetHeight(g.center) < .02f);
     click("Home");
     assert(g.inside);
     click("Activities");
@@ -205,8 +533,16 @@ int main(int argc, char** argv)
     assert(g.family[0].current()->kind == Read);
     assert(!g.movement[0].path.empty());
     for (int i = 0; i < 300; ++i)
+    {
         validate();
-    assert(g.movement[0].path.empty() && g.draws[g.draws.size() - 2].pose >= 6 * 32);
+        const auto& anim = g.animations.at({Role::Family, 0});
+        auto pose = sample(g, anim.clip, anim.phase, anim.activityTime * tau / 6);
+        for (int side : {0, 1})
+            assert(pose[14 + side].point({side ? .093f : -.093f, .089f, 0}).Y >= .088f);
+    }
+    assert(g.movement[0].path.empty() && g.animations.at({Role::Family, 0}).clip == Clip::Read);
+    assert(g.movement[0].pos.Z < g.animations.at({Role::Family, 0}).origin.Z);
+    assert(std::any_of(g.draws.begin(), g.draws.end(), [](auto& d) { return d.Id == 27; }));
     click("Plans   1");
     click("Cancel");
     key(7);
@@ -240,6 +576,9 @@ int main(int argc, char** argv)
     click("Explore 3D");
     click("Find a walker");
     assert(g.tracked >= 0);
+    auto action = g.residentAction(g.tracked);
+    assert(std::any_of(g.labels.begin(), g.labels.end(), [&](const auto& item) { return item.caption == action.label; }));
+    assert(g.animations.at({Role::Resident, g.tracked}).clip == action.clip);
     click("See day");
     click("Next");
     click("Follow in 3D");
@@ -248,11 +587,19 @@ int main(int argc, char** argv)
     assert(g.panel == Panel::Search);
     key(7);
     size_t fullTriangles = 0, drawnTriangles = 0;
+    int populated = 0, vehicles = 0;
     int levels[3]{};
     for (int i = 0; i < int(g.places.size()); ++i)
     {
         g.explore(i);
         validate();
+        populated += !g.traffic.empty();
+        vehicles += int(g.traffic.size());
+        for (auto& v : g.traffic)
+            assert(v.distance >= 0 && v.distance <= g.corridorRoute(v.route).length() && std::isfinite(v.pos.X));
+        V2 sidewalk = g.nearestSidewalk(g.center);
+        assert(g.streetHeight(sidewalk) > 0 && g.streetHeight(sidewalk) < .02f);
+        assert((g.walk(sidewalk, {}) - sidewalk).length() < .001f);
         for (const auto& d : g.draws)
         {
             const int base = streetModel(d.Id);
@@ -264,6 +611,9 @@ int main(int argc, char** argv)
             ++levels[d.Id == base ? 0 : d.Id / 100 - 6];
         }
     }
+    std::cout << "Traffic at " << populated << " spawns, " << vehicles << " drivers, "
+              << std::count_if(g.signalAxis.begin(), g.signalAxis.end(), [](V2 d) { return d.dot(d) > 0; })
+              << " signalized junctions\n";
     assert(levels[0] && levels[1] && levels[2] && drawnTriangles < fullTriangles);
     std::cout << "Street scenery at 201 spawns: " << drawnTriangles << " of " << fullTriangles
               << " full-detail triangles, instances by level " << levels[0] << ", " << levels[1] << ", "

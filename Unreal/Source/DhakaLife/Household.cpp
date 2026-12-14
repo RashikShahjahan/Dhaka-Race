@@ -224,10 +224,12 @@ void Game::finish(int i, Plan p)
         r.joy += 12;
     sound(p.kind == Tea ? "sip" : p.kind == Cook ? "bite" : "chime");
 }
-void Game::minute()
+void Game::minute(bool moveBuses)
 {
     if (pending() >= 0)
         return;
+    if (moveBuses && !buses.empty())
+        advanceTraffic(60, false);
     ++clock;
     if (clock % 1440 == 0)
     {
@@ -283,7 +285,6 @@ void Game::minute()
         }
         r.clamp();
     }
-    drive();
 }
 bool Game::launch()
 {
@@ -306,40 +307,17 @@ bool Game::launch()
     sound("chime");
     return true;
 }
-float Game::distanceAt(const Bus& b, int time, float dt) const
+void Game::arrive(Bus& service)
 {
-    V2 pos = nodes[b.sign > 0 ? b.route.nodes.front() : b.route.nodes.back()];
-    float best = 1e30f, congestion = 1;
-    for (auto& p : places)
-    {
-        if (p.kind != "district")
-            continue;
-        auto d = p.point - pos;
-        if (d.dot(d) < best)
-        {
-            best = d.dot(d);
-            congestion = p.congestion(time);
-        }
-    }
-    return std::clamp(b.distance + b.sign * dt * 310 / std::max(.1f, congestion), 0.f, b.route.length());
-}
-void Game::drive()
-{
-    for (auto& b : buses)
-    {
-        b.distance = distanceAt(b, clock - 1, 1);
-        if (b.distance >= b.route.length() || b.distance <= 0)
-        {
-            b.distance = b.sign > 0 ? b.route.length() : 0;
-            int pay = int(std::round(b.riders * (1.3f + b.route.length() * .00055f)));
-            b.earnings += pay;
-            funds += pay;
-            ++b.trips;
-            b.sign = -b.sign;
-            b.riders = demand(b.sign > 0 ? b.route.nodes.front() : b.route.nodes.back());
-            news = "Bus arrived   +Tk " + to_string(pay);
-        }
-    }
+    int pay = int(std::round(service.riders * (1.3f + service.route.length() * .00055f)));
+    service.earnings += pay;
+    funds += pay;
+    ++service.trips;
+    service.sign = -service.sign;
+    service.riders = demand(service.sign > 0 ? service.route.nodes.front() : service.route.nodes.back());
+    service.driver = {};
+    service.driver.dwell = 6;
+    news = "Bus arrived   +Tk " + to_string(pay);
 }
 
 // Stable, field-by-field save format. Never persist pointers, padding or cached paths.
@@ -429,6 +407,9 @@ bool Game::restore()
     }
     if (!(in >> version) || version != "END")
         return false;
+    nearby.clear();
+    traffic.clear();
+    refreshIn = fraction = 0;
     clock = t;
     funds = money;
     bond = relation;

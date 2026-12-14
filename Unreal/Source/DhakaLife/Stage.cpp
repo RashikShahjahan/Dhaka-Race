@@ -1,4 +1,5 @@
 #include "Stage.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "DhakaMode.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
@@ -30,27 +31,6 @@ FVector2D UVOf(Dhaka::V2 P)
     return FVector2D(P.X, P.Y);
 }
 } // namespace
-
-void FDhakaStage::SetBones()
-{
-    // Each row is one sample of 16 affine bone transforms in Unreal centimetres.
-    Bones.Reset(UTexture2D::CreateTransient(48, 256, PF_A32B32G32R32F));
-    auto& Bulk = Bones->GetPlatformData()->Mips[0].BulkData;
-    auto* Dest = static_cast<FVector4f*>(Bulk.Lock(LOCK_READ_WRITE));
-    for (size_t I = 0; I < Game.bones.size(); I += 4)
-    {
-        const auto* B = Game.bones.data() + I;
-        *Dest++ = FVector4f{B[2].Z, B[0].Z, B[1].Z, 100 * B[3].Z};
-        *Dest++ = FVector4f{B[2].X, B[0].X, B[1].X, 100 * B[3].X};
-        *Dest++ = FVector4f{B[2].Y, B[0].Y, B[1].Y, 100 * B[3].Y};
-    }
-    Bulk.Unlock();
-    Bones->Filter = TF_Nearest;
-    Bones->SRGB = false;
-    Bones->AddressX = TA_Clamp;
-    Bones->AddressY = TA_Clamp;
-    Bones->UpdateResource();
-}
 
 void FDhakaStage::ReadTexture(int32 Id)
 {
@@ -97,8 +77,6 @@ void FDhakaStage::ReadGeometry(int32 Id)
         M.Colors.Add(ColorOf(C));
     for (auto V : Source.uv)
         M.UV.Add(UVOf(V));
-    for (auto V : Source.dye)
-        M.Dye.Add(UVOf(V));
     M.Triangles.Append(Source.tris.data(), int32(Source.tris.size()));
     // Unreal flips backface lighting on two-sided materials. Match winding to
     // the supplied outward normals, including meshes with mixed authoring conventions.
@@ -109,16 +87,9 @@ void FDhakaStage::ReadGeometry(int32 Id)
         if (FVector::DotProduct(Cross, M.Normals[A] + M.Normals[B] + M.Normals[C]) > 0)
             Swap(M.Triangles[I + 1], M.Triangles[I + 2]);
     }
-    // UV1 holds the strip dimensions on roads and bone weights on people.
+    // UV1 holds the strip dimensions on roads.
     for (auto V : Source.roadSize)
         M.AB.Add(UVOf(V));
-    for (auto W : Source.weights)
-    {
-        // Leave half a unit between weights and the next bone ID for half-precision UVs.
-        auto Pack = [](uint16 A) { return double(A >> 11) + double(A & 2047) / 4096.; };
-        M.AB.Emplace(Pack(W[0]), Pack(W[1]));
-        M.CD.Emplace(Pack(W[2]), Pack(W[3]));
-    }
     if (Id == 26)
     {
         M.UV.Reset();
@@ -172,33 +143,39 @@ void FDhakaStage::ReadGeometry(int32 Id)
 
 void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
 {
+    const auto Forward = Axis(D.Z), Right = Axis(D.X), Up = Axis(D.Y);
+    const FVector Scale(Forward.Size(), Right.Size(), Up.Size());
+    FTransform Transform(FRotationMatrix::MakeFromXZ(Forward, Up).ToQuat(), Axis(D.Origin) * 100, Scale);
+    if (D.character)
+    {
+        DrawPerson(D, Transform);
+        return;
+    }
+    if (D.Id == 27)
+    {
+        auto* Reader = People.at(D.actorKey).Mesh;
+        auto Hands = (Reader->GetSocketLocation(TEXT("hand_l")) + Reader->GetSocketLocation(TEXT("hand_r"))) * .5;
+        Transform.SetTranslation(Hands + Reader->GetComponentTransform().TransformVector(FVector(-9, 0, 9.5)));
+    }
     if (!Meshes.Contains(D.Id))
         ReadGeometry(D.Id);
     auto& M = Meshes.FindChecked(D.Id);
-    const auto Forward = Axis(D.Z), Right = Axis(D.X), Up = Axis(D.Y);
-    const FVector Scale(Forward.Size(), Right.Size(), Up.Size());
-    const FTransform Transform(FRotationMatrix::MakeFromXZ(Forward, Up).ToQuat(), Axis(D.Origin) * 100, Scale);
     const int32 Model = Dhaka::streetModel(D.Id);
     const bool Outdoor = (Model >= 1 && Model <= 20) || (D.Ground && D.Texture == -2);
     // Exterior variants share a model-specific finish even without an atlas.
-    const int32 Key = Outdoor ? 1000 + Model : D.pose >= 0 ? -10 : D.Texture;
+    const int32 Key = Outdoor ? 1000 + Model : D.Texture;
     const bool IsRoad = D.Id >= 1000;
     if (!IsRoad && !Materials.Contains(Key))
     {
-        auto* Parent = Outdoor ? Exterior.Get() : D.pose >= 0 ? Skin.Get() : Surface.Get();
+        auto* Parent = Outdoor ? Exterior.Get() : Surface.Get();
         auto* Material = UMaterialInstanceDynamic::Create(Parent, WorldRoot);
-        if (D.pose >= 0)
-            Material->SetTextureParameterValue(TEXT("Bones"), Bones.Get());
-        else
+        Material->SetScalarParameterValue(TEXT("Night"), Night);
+        if (Outdoor)
+            Material->SetScalarParameterValue(TEXT("Model"), float(Model));
+        if (D.Texture)
         {
-            Material->SetScalarParameterValue(TEXT("Night"), Night);
-            if (Outdoor)
-                Material->SetScalarParameterValue(TEXT("Model"), float(Model));
-            if (D.Texture)
-            {
-                ReadTexture(D.Texture);
-                Material->SetTextureParameterValue(TEXT("Paint"), Images.FindChecked(D.Texture).Get());
-            }
+            ReadTexture(D.Texture);
+            Material->SetTextureParameterValue(TEXT("Paint"), Images.FindChecked(D.Texture).Get());
         }
         Materials.Add(Key, TStrongObjectPtr<UMaterialInterface>(Material));
     }
@@ -215,41 +192,28 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
     {
         auto* Part = NewObject<UProceduralMeshComponent>(WorldRoot);
         Part->SetMobility(EComponentMobility::Movable);
-        Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Part->SetCollisionEnabled(IsRoad ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+        if (IsRoad)
+        {
+            Part->SetGenerateOverlapEvents(false);
+            Part->SetCollisionResponseToAllChannels(ECR_Ignore);
+            Part->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+        }
         Part->SetCanEverAffectNavigation(false);
         Part->SetCastShadow(!D.Ground && D.Id < 1000);
-        if (D.pose >= 0)
-            Part->SetBoundsScale(3);
         Part->RegisterComponent();
         M.Pool.Add(Part);
-        M.Dyes.Add(0);
     }
     int32 Slot = M.Drawn++;
     auto* Part = M.Pool[Slot];
+    if (IsRoad && !Part->IsVisible())
+        Part->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
     Part->SetVisibility(true);
     Part->SetWorldTransform(Transform);
     Part->SetMaterial(0, Material);
-    if (D.pose >= 0)
-        Part->SetCustomPrimitiveDataFloat(0, D.pose);
-    uint64 DyeKey = (uint64(ColorOf(D.Cloth).ToPackedRGBA()) << 32) | ColorOf(D.Trim).ToPackedRGBA();
-    if (!Fresh && DyeKey == M.Dyes[Slot])
-        return;
-    M.Dyes[Slot] = DyeKey;
-    TArray<FColor> Colors;
-    if (!M.Dye.IsEmpty() && D.Cloth.A)
-    {
-        Colors = M.Colors;
-        for (int32 I = 0; I < Colors.Num(); I++)
-        {
-            if (M.Dye[I].X > .5)
-                Colors[I] = ColorOf(D.Cloth);
-            if (M.Dye[I].Y > .5)
-                Colors[I] = ColorOf(D.Trim);
-            Colors[I].A = M.Colors[I].A;
-        }
-    }
-    Part->CreateMeshSection(0, M.Points, M.Triangles, M.Normals, M.UV, M.AB, M.CD, TArray<FVector2D>(),
-                            Colors.IsEmpty() ? M.Colors : Colors, TArray<FProcMeshTangent>(), false);
+    if (Fresh)
+        Part->CreateMeshSection(0, M.Points, M.Triangles, M.Normals, M.UV, M.AB, TArray<FVector2D>(),
+                                TArray<FVector2D>(), M.Colors, TArray<FProcMeshTangent>(), IsRoad);
 }
 
 void FDhakaStage::ReflectWater()
@@ -307,6 +271,17 @@ void FDhakaStage::ReflectWater()
 
 void FDhakaStage::Consume()
 {
+    for (auto It = People.begin(); It != People.end();)
+    {
+        if (Game.animations.count(It->first))
+        {
+            ++It;
+            continue;
+        }
+        It->second.Mesh->SetVisibility(false);
+        SparePeople.Add(It->second);
+        It = People.erase(It);
+    }
     SetCamera(Game.camera);
     ReadLights();
     for (int32 Id : Game.release)
@@ -327,7 +302,11 @@ void FDhakaStage::Consume()
     {
         auto& M = Pair.Value;
         for (int32 I = M.Drawn; I < M.Pool.Num(); I++)
+        {
+            if (Pair.Key >= 1000 && M.Pool[I]->IsVisible())
+                M.Pool[I]->SetCollisionEnabled(ECollisionEnabled::NoCollision);
             M.Pool[I]->SetVisibility(false);
+        }
         if (!M.Instances)
             continue;
         if (M.Transforms.Num() != M.Previous.Num())

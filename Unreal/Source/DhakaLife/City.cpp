@@ -69,16 +69,6 @@ void Route::measure(const vector<V2>& graph)
         prev = j;
     }
 }
-V2 Route::point(const vector<V2>& graph, float distance, V2* dir) const
-{
-    if (nodes.size() == 1)
-        return graph[nodes.front()];
-    auto k = std::lower_bound(cumulative.begin() + 1, cumulative.end() - 1, distance) - cumulative.begin();
-    V2 a = graph[nodes[k - 1]], d = (graph[nodes[k]] - a).unit();
-    if (dir)
-        *dir = d;
-    return a + d * (std::clamp(distance, 0.f, length()) - cumulative[k - 1]);
-}
 void Game::loadData(const string& data)
 {
     Archive r(data);
@@ -86,27 +76,7 @@ void Game::loadData(const string& data)
     r.list(nodes);
     r.list(edges);
     require(!nodes.empty() && edges.size() % 3 == 0);
-    graph.resize(nodes.size());
-    junctionWidth.resize(nodes.size());
-    for (int i = 0; i < int(edges.size()); i += 3)
-    {
-        int a = edges[i], b = edges[i + 1];
-        require(size_t(a) < nodes.size() && size_t(b) < nodes.size());
-        graph[a].push_back(b);
-        graph[b].push_back(a);
-        float width = roadWidth(edges[i + 2]);
-        for (int node : {a, b})
-            junctionWidth[node] = std::max(junctionWidth[node], width);
-        V2 start = nodes[a] * Units, end = nodes[b] * Units;
-        int steps = std::max(1, int((end - start).length() / 4));
-        for (int j = 0; j <= steps; ++j)
-        {
-            V2 p = start + (end - start) * (float(j) / steps);
-            auto& ids = blocks[{int(std::floor(p.X / 16)), int(std::floor(p.Y / 16))}].edges;
-            if (ids.empty() || ids.back() != i)
-                ids.push_back(i);
-        }
-    }
+    buildStreets();
     for (int n = r.count(); n--;)
         roads.push_back(r.text());
     places.resize(r.count(300));
@@ -158,8 +128,14 @@ void Game::loadData(const string& data)
             route->category = r.text();
             r.list(route->nodes);
             route->measure(nodes);
+            for (size_t i = 1; i < route->nodes.size(); ++i)
+            {
+                const auto& links = graph[route->nodes[i - 1]];
+                require(std::find(links.begin(), links.end(), route->nodes[i]) != links.end());
+            }
         }
     }
+    prepareTraffic();
     // Index traffic routes once. A camera only visits corridors in its local blocks.
     for (int i = 0; i < int(people.size()) * 2; ++i)
     {
@@ -319,6 +295,21 @@ void Game::planDay()
             p.bed = std::max(p.dinner + 32, (p.age < 16 ? 1230 : 1305) + phase % 93);
         }
 }
+// Both the timetable and local decisions sample the same sidewalk and door approaches.
+// Elapsed is measured from the start of this leg, including on the return journey.
+void Game::travelPosition(Citizen& p, float elapsed, bool returning, Crossing* crossing) const
+{
+    const Visit& v = p.current;
+    float minutes = returning ? v.travel - elapsed : elapsed;
+    constexpr float door = .42f;
+    float distance = std::clamp(minutes, door, v.travel - door) / v.travel * v.route->length();
+    V2 walk = followStreet(*v.route, distance, returning ? -1 : 1, TravelWay::Sidewalk, p.dir, crossing);
+    p.pos = walk;
+    if (minutes < door)
+        p.pos = p.seat[0] + (walk - p.seat[0]) * (minutes / door);
+    else if (minutes > v.travel - door)
+        p.pos = walk + (p.seat[p.station()] - walk) * ((minutes - v.travel + door) / door);
+}
 void Game::updatePeople()
 {
     int t = clock % 1440;
@@ -346,19 +337,8 @@ void Game::updatePeople()
         p.pos = p.seat[p.station()];
         if (p.activity == Travel)
         {
-            float elapsed = t + fraction - v.start, remain = v.end() - t - fraction;
-            float progress = std::min(elapsed, remain) / v.travel, leg = .42f / v.travel;
-            V2 walk =
-                v.route->point(nodes, std::clamp(progress, leg, 1 - leg) * v.route->length(), &p.dir) * Units;
-            walk = walk + p.dir.side() * .37f;
-            if (elapsed > remain)
-                p.dir = p.dir * (-1);
-            if (progress < leg)
-                p.pos = p.seat[0] + (walk - p.seat[0]) * (progress / leg);
-            else if (progress > 1 - leg)
-                p.pos = walk + (p.pos - walk) * ((progress - 1 + leg) / leg);
-            else
-                p.pos = walk;
+            bool returning = t >= v.end() - v.travel;
+            travelPosition(p, t - (returning ? v.end() - v.travel : v.start) + fraction, returning);
         }
         ++totals[p.activity];
     }

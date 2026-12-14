@@ -85,7 +85,7 @@ RoadRoughness = lerp(RoadRoughness,.53,max(cover,grate)*fitting);
 
 if (w>.45) {
     // Zebra bands on long approaches to junctions. Leave bends clear.
-    float2 approach = step(.5,clear)*step(2.55,Dimensions.y-clear.x-clear.y);
+    float2 approach = step(.5,clear)*step(2.55,len-clear.x-clear.y);
     float t = min(room.x+(1-approach.x)*100,room.y+(1-approach.y)*100);
     float crossing = (1-smoothstep(.173-ay,.173+ay,abs(t-.25))) * smoothstep(.075-ax,.075+ax,edge);
     float stripes = 1-smoothstep(.043-ax,.043+ax,abs(frac(x/.161+.5)-.5)*.161);

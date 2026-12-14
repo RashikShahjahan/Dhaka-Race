@@ -17,6 +17,17 @@ if [[ ! -f Content/Dhaka/M_Person.uasset || ! -f Content/Dhaka/M_Dhaka.uasset ||
     "$editor" "$project" -run=pythonscript -AllowCommandletRendering -script="$PWD/Materials.py" -unattended -nop4 -stdout
     test -f Content/Dhaka/M_Person.uasset && test -f Content/Dhaka/M_Dhaka.uasset
 fi
+people=Content/Dhaka/People
+# Never overwrite a partially edited rig. The commandlet creates a complete set.
+if ! compgen -G "$people/*.uasset" >/dev/null; then
+    "$editor" "$project" -run=DhakaRig -unattended -nop4 -nosound -stdout -NullRHI
+fi
+for asset in SKEL_Person ABP_Person A_{Idle,Walk,Sleep,Sit,Desk,Reach,Read,Talk,StandTalk,Pedal} SK_Person_0{0..9} SK_Person_{10..55}; do
+    if [[ ! -s "$people/$asset.uasset" ]]; then
+        echo "Missing $asset. Restore it or move $people outside Content and rebuild the entire rig." >&2
+        exit 1
+    fi
+done
 road=Content/Dhaka/M_Road.uasset
 if [[ ! -f "$road" || ! -f Content/Dhaka/T_RoadNoise.uasset || RoadMaterial.py -nt "$road" || Road.ush -nt "$road" ]]; then
     "$editor" "$project" -run=pythonscript -AllowCommandletRendering -script="$PWD/RoadMaterial.py" -unattended -nop4 -stdout

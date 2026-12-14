@@ -108,7 +108,8 @@ bool FDhakaStage::Start()
     std::filesystem::create_directories(TCHAR_TO_UTF8(*Saves), DirectoryError);
     if (DirectoryError)
         UE_LOG(LogTemp, Warning, TEXT("Could not create save folder %s"), *Saves);
-    if (FParse::Param(FCommandLine::Get(), TEXT("DhakaSmoke")))
+    MotionPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaMotion"));
+    if (MotionPreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaSmoke")))
         SmokeFrame = 0;
     try
     {
@@ -130,13 +131,16 @@ bool FDhakaStage::Start()
         UE_LOG(LogTemp, Error, TEXT("Dhaka startup error %s"), UTF8_TO_TCHAR(Error.what()));
         return false;
     }
-    SetBones();
+    if (!LoadPeople())
+        return false;
     GConfig->GetInt(TEXT("Dhaka.Display"), TEXT("RenderScale"), SavedScale, GGameUserSettingsIni);
     const auto& Presets = Dhaka::RenderScales;
     if (std::find(Presets.begin(), Presets.end(), SavedScale) == Presets.end())
         SavedScale = 0;
     Game.renderScale = SavedScale;
     SetupWorld();
+    if (SmokeFrame >= 0)
+        CheckAnimation();
     return true;
 }
 
@@ -331,6 +335,30 @@ void FDhakaStage::Tick(float Dt)
     {
         if (SmokeFrame < 0)
             Poll();
+        else if (MotionPreview)
+        {
+            // Fixed steps keep foot contacts and transition frames comparable across builds.
+            int32 Frame = ++SmokeFrame - 60;
+            Input.Dt = 1.f / 30;
+            Input.Vertical = Frame >= 12 && Frame < 54 ? 1 : 0;
+            Input.Horizontal = Frame >= 54 && Frame < 84 ? 1 : 0;
+            if (Frame == 105)
+            {
+                Game.toggleHome();
+                Game.homeZoom = 1.82f;
+                Game.autonomy = false;
+            }
+            if (Frame == 124)
+                Game.add(0, Game.make(Dhaka::Read));
+            if (Frame >= 0 && Frame < 240)
+            {
+                FString Path = FPaths::ConvertRelativePathToFull(
+                    FPaths::ProjectSavedDir() / FString::Printf(TEXT("Motion/Frame-%03d.png"), Frame));
+                FScreenshotRequest::RequestScreenshot(Path, false, false);
+            }
+            if (Frame == 243)
+                Game.quit = true;
+        }
         else
         {
             ++SmokeFrame;

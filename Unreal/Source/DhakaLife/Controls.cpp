@@ -81,7 +81,7 @@ void Game::mapClick(V2 p, bool twice)
     }
     else if (twice && zoom >= 10)
     {
-        center = nodes[closest(point * (1 / Units))] * Units;
+        center = nearestSidewalk(point);
         zoom = .56f;
         tracked = bus = -1;
     }
@@ -280,21 +280,8 @@ V2 Game::walk(V2 start, V2 delta) const
         int tx = int((.46f + trial.X / 2560) * 4096), ty = int((.435f + trial.Y / 2560) * 4096);
         if (tx < 0 || ty < 0 || tx >= 4096 || ty >= 4096)
             break;
-        if (water[(4095 - ty) * 4096 + tx] > 148)
-        {
-            bool bridge = false;
-            auto it = blocks.find({int(std::floor(trial.X / 16)), int(std::floor(trial.Y / 16))});
-            if (it != blocks.end())
-                for (int i : it->second.edges)
-                {
-                    auto a = nodes[edges[i]] * Units, d = nodes[edges[i + 1]] * Units - a;
-                    float t = std::clamp((trial - a).dot(d) / std::max(.0001f, d.dot(d)), 0.f, 1.f);
-                    if ((trial - a - d * t).length() < .65f)
-                        bridge = true;
-                }
-            if (!bridge)
-                break;
-        }
+        if (water[(4095 - ty) * 4096 + tx] > 148 && streetHeight(trial) == TerrainHeight)
+            break;
         p = trial;
     }
     return p;
@@ -338,9 +325,9 @@ void Game::navigate(const Request& input)
     {
         auto& b = buses[bus];
         V2 dir{};
-        center = b.route.point(nodes, distanceAt(b, clock, fraction), &dir) * Units;
+        center = busPosition(b, dir);
         if (input.Turn == 0 && !drag)
-            yaw += (std::remainder((dir * float(b.sign)).yaw() - yaw, 360.f)) * std::min(1.f, input.Dt * 3);
+            yaw += (std::remainder(dir.yaw() - yaw, 360.f)) * std::min(1.f, input.Dt * 3);
     }
     center.X = std::clamp(center.X, -1177.f, 1382.f);
     center.Y = std::clamp(center.Y, -1113.f, 1446.f);
@@ -351,20 +338,30 @@ void Game::tick(const Request& input)
     ui = std::min(screen.X / 1180, screen.Y / 700);
     float dt = std::clamp(input.Dt, 0.f, .25f);
     bool active = panel == Panel::None || panel == Panel::Residents || panel == Panel::Day;
+    animationDt = speed && active ? dt : 0;
+    syncTraffic();
     if (speed && active)
     {
         constexpr float town[] = {0, .125f, 1, 5}, flat[] = {0, 4, 12, 32};
         seconds += dt;
-        fraction += dt * (inside ? flat : town)[speed];
-        while (fraction >= 1 && pending() < 0)
+        float remaining = dt * (inside ? flat : town)[speed];
+        while (remaining > 0 && pending() < 0)
         {
-            fraction -= 1;
-            minute();
+            float part = std::min(remaining, 1 - fraction);
+            advanceTraffic(part * 60, !inside && zoom < 10);
+            remaining -= part;
+            fraction += part;
+            if (fraction >= 1)
+            {
+                fraction = 0;
+                minute(false);
+            }
         }
         if (pending() >= 0)
             fraction = 0;
         moveFamily(dt * (inside ? flat[speed] / 4 : 1));
         updatePeople();
+        updateResidents();
     }
     navigate(input);
     drawWorld();

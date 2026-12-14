@@ -1,0 +1,504 @@
+#include "Life.h"
+#include <set>
+
+namespace Dhaka
+{
+namespace
+{
+// Distances along a route are map metres. The renderer and all lateral tests
+// use world units. Velocities are map metres per simulated second.
+int streetId(const Game& game, int a, int b)
+{
+    const auto& exits = game.graph[a];
+    auto it = std::find(exits.begin(), exits.end(), b);
+    return game.arms[a].at(it - exits.begin());
+}
+
+struct Agent
+{
+    const Route& route;
+    float& distance;
+    int& sign;
+    Driver& driver;
+    V2 pos, dir;
+    float halfLength, halfWidth, cruise;
+    Bus* service;
+    Vehicle* car;
+    int street = -1, next = -1;
+    float stop = 0, limit = 1e6f, lateral = 0;
+    Brake reason = Brake::None;
+
+    void restrictTo(float gap, Brake cause)
+    {
+        if (gap < limit)
+        {
+            limit = std::max(0.f, gap);
+            reason = cause;
+        }
+    }
+};
+
+float freeSpeed(int model, int id)
+{
+    if (model == 21)
+        return 1.8f + .1f * (id % 6);
+    if (model == 36)
+        return 3.7f + .1f * (id % 7);
+    return 5.5f + .2f * (id % 11);
+}
+
+float congestion(const Game& game, int id)
+{
+    if (game.districtByStreet.empty() || game.districtByStreet[id] < 0)
+        return 1;
+    return std::clamp(game.places[game.districtByStreet[id]].congestion(game.clock), 1.f, 4.f);
+}
+} // namespace
+
+const Route& Game::corridorRoute(int index) const
+{
+    const auto& person = people[index / 2];
+    return index % 2 ? person.local : person.primary;
+}
+
+void Game::prepareTraffic()
+{
+    // Classify major intersections by their widest approach. Opposing arms
+    // share a phase, with a clearance interval before cross traffic starts.
+    signalAxis.assign(nodes.size(), {});
+    for (size_t i = 0; i < arms.size(); ++i)
+    {
+        if (arms[i].size() < 3 || junctionWidth[i] < .7f)
+            continue;
+        V2 axis{};
+        int major = 0;
+        for (int id : arms[i])
+        {
+            const auto& s = streets[id];
+            major += s.width >= .49f;
+            if (s.width == junctionWidth[i] && !axis.dot(axis))
+                axis = s.along;
+        }
+        if (major >= 3)
+            for (int id : arms[i])
+                if (streets[id].width >= .49f && std::abs(axis.dot(streets[id].along)) < .7f)
+                    signalAxis[i] = axis;
+    }
+    districtByStreet.assign(streets.size(), -1);
+    vector<int> districts;
+    for (int i = 0; i < int(places.size()); ++i)
+        if (places[i].kind == "district")
+            districts.push_back(i);
+    for (size_t i = 0; i < streets.size(); ++i)
+    {
+        V2 mid = (streets[i].start + streets[i].end) * (.5f / Units);
+        float best = 1e30f;
+        for (int j : districts)
+        {
+            V2 d = places[j].point - mid;
+            if (d.dot(d) < best)
+            {
+                best = d.dot(d);
+                districtByStreet[i] = j;
+            }
+        }
+    }
+}
+
+Signal Game::signalAt(int node, V2 approach, float time) const
+{
+    if (signalAxis.empty() || signalAxis[node].dot(signalAxis[node]) == 0)
+        return Signal::Uncontrolled;
+    float shift = std::abs(signalAxis[node].dot(approach)) >= .7f ? 0 : 20;
+    float phase = std::fmod(time + (node * 17) % 40 + shift, 40.f);
+    return phase < 15 ? Signal::Green : phase < 18 ? Signal::Amber : Signal::Red;
+}
+
+void Game::syncTraffic()
+{
+    if (inside || zoom >= 10)
+    {
+        traffic.clear();
+        refreshIn = 0;
+        return;
+    }
+    float moved = (trafficOrigin - center).length();
+    if (refreshIn > 0 && moved < 4)
+        return;
+    bool entering = moved > 32 || refreshIn == 0;
+    trafficOrigin = center;
+    refreshIn = 2;
+    std::erase_if(traffic, [&](const Vehicle& v) { return (v.pos - center).length() > 55; });
+
+    // Sample distant route traffic only on entry. Once promoted, a driver
+    // retains its queue position even when outside the view frustum.
+    std::set<int> candidates;
+    for (int x = int(std::floor(center.X / 16)) - 3; x <= int(std::floor(center.X / 16)) + 3; ++x)
+        for (int y = int(std::floor(center.Y / 16)) - 3; y <= int(std::floor(center.Y / 16)) + 3; ++y)
+        {
+            auto it = blocks.find({x, y});
+            if (it != blocks.end())
+                candidates.insert(it->second.corridors.begin(), it->second.corridors.end());
+        }
+    for (auto& v : traffic)
+        candidates.erase(v.route);
+    vector<std::pair<float, Vehicle>> arriving;
+    for (int id : candidates)
+    {
+        const Route& route = corridorRoute(id);
+        unsigned seed = (id + 1u) * 2654435761u;
+        int model = seed % 5 < 2 ? 21 : seed % 4 == 0 ? 36 : 37 + (seed / 4) % 6;
+        float cruise = freeSpeed(model, id);
+        float phase = std::fmod((clock % 1440 + fraction) * cruise * 60 + seed % 4096, 2 * route.length());
+        int sign = phase < route.length() ? 1 : -1;
+        Vehicle v{id, model, sign, sign > 0 ? phase : 2 * route.length() - phase};
+        v.pos = followStreet(route, v.distance, sign, TravelWay::Lane, v.dir);
+        float range = (v.pos - center).length();
+        if (range > 48 || (!entering && range < 32) || range < 1.15f)
+            continue;
+        v.driver.velocity = cruise * .55f;
+        arriving.emplace_back(range, v);
+    }
+    std::sort(arriving.begin(), arriving.end(), [](const auto& a, const auto& b)
+              { return std::pair(a.first, a.second.route) < std::pair(b.first, b.second.route); });
+    for (auto& [range, v] : arriving)
+    {
+        if (traffic.size() >= 160)
+            break;
+        bool blocked = false;
+        for (const auto& other : traffic)
+            if ((other.pos - v.pos).length() < 1.15f)
+            {
+                blocked = true;
+                break;
+            }
+        for (const auto& service : buses)
+        {
+            V2 dir;
+            if ((busPosition(service, dir) - v.pos).length() < 1.6f)
+                blocked = true;
+        }
+        if (!blocked)
+            traffic.push_back(v);
+    }
+}
+
+void Game::advanceTraffic(float duration, bool local)
+{
+    if (local)
+        refreshIn -= duration;
+    if (buses.empty() && (!local || traffic.empty()))
+        return;
+    // Bound displacement even at 40x speed. A short final step keeps the
+    // camera, schedules and signal clock on the same simulation instant.
+    int steps = std::max(1, int(std::ceil(duration * 4)));
+    float dt = duration / steps;
+    float now = (clock % 1440 + fraction) * 60;
+    for (int i = 0; i < steps; ++i)
+        trafficStep(dt, now + i * dt, local);
+}
+
+void Game::trafficStep(float dt, float time, bool local)
+{
+    vector<Agent> vehicles;
+    vehicles.reserve(buses.size() + (local ? traffic.size() : 0));
+    for (auto& b : buses)
+    {
+        V2 dir;
+        auto pos = busPosition(b, dir);
+        vehicles.push_back({b.route, b.distance, b.sign, b.driver, pos, dir, .844f, .303f, 5.2f, &b, nullptr});
+    }
+    if (local)
+        for (auto& v : traffic)
+        {
+            V3 size = meshes.at(v.model).size * (v.scale() * .5f);
+            vehicles.push_back({corridorRoute(v.route), v.distance, v.sign, v.driver, v.pos, v.dir,
+                                size.Z, size.X, freeSpeed(v.model, v.route), nullptr, &v});
+        }
+
+    // Use one snapshot for all following and merge decisions. Sort along X
+    // so the narrow phase only sees traffic within braking range.
+    vector<Agent*> ordered;
+    ordered.reserve(vehicles.size());
+    for (auto& v : vehicles)
+        ordered.push_back(&v);
+    std::sort(ordered.begin(), ordered.end(), [](const Agent* a, const Agent* b)
+              { return a->pos.X < b->pos.X; });
+
+    // Choose one entrant per junction. A driver already in the box keeps
+    // priority through a phase change until its rear clears the junction.
+    std::map<int, Agent*> owners;
+    for (auto& a : vehicles)
+    {
+        auto& driver = a.driver;
+        const auto& route = a.route;
+        const auto& arc = route.cumulative;
+        int k = int(std::lower_bound(arc.begin() + 1, arc.end() - 1, a.distance) - arc.begin());
+        a.street = streetId(*this, route.nodes[k - 1], route.nodes[k]);
+        const auto& s = streets[a.street];
+        a.cruise = std::min(a.cruise, s.width < .45f ? 3.5f : s.width < .7f ? 5.f : 8.f);
+        a.cruise /= congestion(*this, a.street);
+        float end = a.sign > 0 ? route.length() - a.distance : a.distance;
+        a.restrictTo(end * Units, Brake::Stop);
+        if (driver.junction >= 0)
+        {
+            int node = driver.junction;
+            V2 exit = a.pos - nodes[node] * Units;
+            if (exit.dot(a.dir) > junctionWidth[node] + a.halfLength + .2f || exit.length() > 4)
+                driver.junction = -1;
+            else
+                owners[node] = &a;
+        }
+        // Look through short shape segments to the actual intersection.
+        for (int j = a.sign > 0 ? k : k - 1; j > 0 && j + 1 < int(arc.size()); j += a.sign)
+        {
+            float gap = std::abs(arc[j] - a.distance) * Units;
+            if (gap > 4)
+                break;
+            int node = route.nodes[j];
+            if (arms[node].size() < 3)
+                continue;
+            a.next = node;
+            a.stop = gap - junctionWidth[node] - .56f - a.halfLength;
+            V2 approach = (nodes[node] - nodes[route.nodes[j - a.sign]]).unit();
+            V2 departure = (nodes[route.nodes[j + a.sign]] - nodes[node]).unit();
+            if (approach.dot(departure) < .8f)
+                a.cruise = std::min(a.cruise, 3.f);
+            if (driver.junction == node)
+                break;
+            Signal phase = signalAt(node, approach, time);
+            float braking = driver.velocity * driver.velocity * Units / 6;
+            if (a.stop >= -.01f && (phase == Signal::Red || (phase == Signal::Amber && a.stop > braking)))
+                a.restrictTo(a.stop, Brake::Signal);
+            break;
+        }
+    }
+    for (auto& a : vehicles)
+    {
+        if (a.next < 0 || a.driver.junction == a.next || a.reason == Brake::Signal || a.stop > 1.3f)
+            continue;
+        Agent*& owner = owners[a.next];
+        auto priority = [&](Agent& v)
+        {
+            return v.driver.waiting + streets[v.street].width * 2 - v.stop * 3;
+        };
+        if (!owner || (owner->driver.junction != a.next && priority(a) > priority(*owner)))
+            owner = &a;
+    }
+
+    size_t first = 0;
+    for (auto* agent : ordered)
+    {
+        auto& a = *agent;
+        if (a.next >= 0 && a.driver.junction != a.next && a.stop <= 1.3f &&
+            a.reason != Brake::Signal && owners[a.next] != &a)
+            a.restrictTo(a.stop, Brake::Junction);
+        auto avoid = [&](V2 p, float radius)
+        {
+            V2 delta = p - a.pos;
+            float along = delta.dot(a.dir);
+            if (along >= 0 && std::abs(delta.dot(a.dir.side())) < a.halfWidth + radius)
+                a.restrictTo(along - a.halfLength - radius - .12f, Brake::Pedestrian);
+        };
+        if (local)
+        {
+            if (tracked < 0 && bus < 0)
+                avoid(center, .1f);
+            for (const auto& [id, mind] : nearby)
+                if (mind.task == Behaviour::Cross || mind.task == Behaviour::Walk)
+                    avoid(people[id].pos, .09f);
+        }
+        bool cycle = a.car && a.car->model == 21;
+        const auto& s = streets[a.street];
+        bool wide = !s.divided && s.width >= .94f && a.next < 0 && a.driver.junction < 0;
+        // Rickshaws keep to the kerb. Cars can pass within their half
+        // of a broad avenue, only with lateral and rear clearance.
+        bool pass = false, occupied = false, alongside = false;
+        while (first < vehicles.size() && ordered[first]->pos.X < a.pos.X - 4)
+            ++first;
+        for (size_t j = first; j < vehicles.size() && ordered[j]->pos.X <= a.pos.X + 4; ++j)
+        {
+            const auto& b = *ordered[j];
+            if (&b == &a)
+                continue;
+            V2 delta = b.pos - a.pos;
+            float ahead = delta.dot(a.dir), lateral = delta.dot(a.dir.side());
+            float span = a.halfLength + b.halfLength;
+            float clearance = a.halfWidth + b.halfWidth + .025f;
+            float alignment = a.dir.dot(b.dir);
+            if (alignment > .8f && a.street == b.street)
+            {
+                if (b.car && b.car->model == 21 && ahead >= 0 && ahead < 3)
+                    pass = true;
+                if (std::abs(ahead) < span + .45f)
+                {
+                    if (lateral > .05f)
+                        occupied = true;
+                    if (lateral < -.05f)
+                        alongside = true;
+                }
+            }
+            if (std::abs(lateral) >= clearance || ahead < 0)
+                continue;
+            if (alignment < -.6f)
+                continue; // opposing lanes are independent on narrow links
+            if (alignment < .6f)
+            {
+                // The admitted vehicle must be able to clear waiting traffic.
+                if (a.driver.junction >= 0 || (a.next >= 0 && owners[a.next] == &a))
+                    continue;
+                if (b.driver.junction < 0 && b.next == a.next)
+                    continue;
+            }
+            if (ahead < .001f && &b > &a)
+                continue;
+            float gap = ahead - span - .075f;
+            a.restrictTo(gap, Brake::Queue);
+            float following = b.driver.velocity + (gap / Units - a.driver.velocity * .85f) * .65f;
+            a.cruise = std::min(a.cruise, std::max(0.f, following));
+        }
+        if (wide && cycle)
+            a.lateral = -.21f;
+        else if (wide && !a.service && pass && !occupied)
+            a.lateral = .22f;
+        else if (alongside && a.driver.shift > 0)
+            a.lateral = a.driver.shift;
+    }
+
+    for (auto& a : vehicles)
+    {
+        Driver& driver = a.driver;
+        if (driver.dwell > 0)
+        {
+            driver.dwell = std::max(0.f, driver.dwell - dt);
+            driver.brake = Brake::Stop;
+            continue;
+        }
+        float acceleration = a.service ? 1.1f : 1.8f;
+        float braking = a.service ? 2.4f : 3.2f;
+        float room = a.limit / Units;
+        float safe = std::sqrt(2 * braking * room);
+        float target = std::min(safe, a.cruise);
+        float velocity = std::clamp(target, driver.velocity - braking * dt, driver.velocity + acceleration * dt);
+        float travel = std::min(room, (driver.velocity + velocity) * .5f * dt);
+        driver.velocity = travel >= room ? 0 : velocity;
+        driver.brake = safe <= a.cruise || driver.velocity < .1f ? a.reason : Brake::None;
+        driver.waiting = driver.velocity < .1f ? driver.waiting + dt : 0;
+        if (a.next >= 0 && a.stop <= travel * Units + .01f && owners[a.next] == &a &&
+            a.reason != Brake::Signal && travel > 0)
+            driver.junction = a.next;
+        a.distance = std::clamp(a.distance + a.sign * travel, 0.f, a.route.length());
+        if ((a.sign > 0 ? a.route.length() - a.distance : a.distance) < .0001f)
+        {
+            if (a.service)
+                arrive(*a.service);
+            else
+            {
+                a.sign *= -1;
+                driver = {};
+                driver.dwell = 2;
+            }
+        }
+        if (a.car)
+        {
+            driver.shift += std::clamp(a.lateral - driver.shift, -.11f * dt, .11f * dt);
+            auto& v = *a.car;
+            v.pos = followStreet(a.route, a.distance, a.sign, TravelWay::Lane, v.dir);
+            v.pos = v.pos + v.dir.side() * driver.shift;
+        }
+    }
+}
+
+namespace
+{
+// Three shared, vertex-coloured signal heads. Alpha zero selects the existing
+// emissive finish for the active lens. Local +Z faces approaching vehicles.
+Mesh signalHead(int lit)
+{
+    Mesh mesh;
+    auto face = [&](V3 p, V3 u, V3 v, V3 normal, Tint color)
+    {
+        int start = int(mesh.verts.size());
+        for (auto q : {p, p + u, p + u + v, p + v})
+        {
+            mesh.verts.push_back(q);
+            mesh.normals.push_back(normal);
+            mesh.colors.push_back(color);
+            mesh.uv.push_back({-2, 0});
+        }
+        for (int i : {0, 1, 2, 0, 2, 3})
+            mesh.tris.push_back(start + i);
+    };
+    auto box = [&](V3 p, float w, float h, float depth, int color)
+    {
+        V3 x{w, 0, 0}, y{0, h, 0}, z{0, 0, depth};
+        face(p, x, y, {0, 0, -1}, rgb(color));
+        face(p + z, x, y, {0, 0, 1}, rgb(color));
+        face(p, z, y, {-1, 0, 0}, rgb(color));
+        face(p + x, z, y, {1, 0, 0}, rgb(color));
+        face(p, x, z, {0, -1, 0}, rgb(color));
+        face(p + y, x, z, {0, 1, 0}, rgb(color));
+    };
+    box({-.016f, 0, -.016f}, .032f, .62f, .032f, 0x454640);
+    box({-.04f, 0, -.04f}, .08f, .09f, .08f, 0x393935);
+    box({-.072f, .54f, -.045f}, .144f, .37f, .09f, 0x222829);
+    int colors[] = {0xff2413, 0xffae08, 0x12ff78};
+    for (int i = 0; i < 3; ++i)
+    {
+        float y = .84f - i * .115f;
+        box({-.06f, y + .048f, .045f}, .12f, .01f, .055f, 0x15191b);
+        for (int j = 0; j < 12; ++j)
+        {
+            float a = j * 30 * Rad, b = (j + 1) * 30 * Rad;
+            int k = int(mesh.verts.size());
+            for (float t : {a, b, -1.f})
+            {
+                float r = t < 0 ? 0 : .044f;
+                mesh.verts.push_back({r * std::cos(t), y + r * std::sin(t), .047f});
+                mesh.normals.push_back({0, 0, 1});
+                mesh.colors.push_back(i == lit ? rgb(colors[i], 0) : rgb(0x090f12));
+                mesh.uv.push_back({-2, 0});
+            }
+            mesh.tris.insert(mesh.tris.end(), {k, k + 1, k + 2});
+        }
+    }
+    return mesh;
+}
+} // namespace
+
+void Game::drawSignals()
+{
+    if (signalAxis.empty())
+        return;
+    std::set<int> junctions;
+    int bx = int(std::floor(center.X / 16)), by = int(std::floor(center.Y / 16));
+    for (int x = bx - 1; x <= bx + 1; ++x)
+        for (int y = by - 1; y <= by + 1; ++y)
+        {
+            auto it = blocks.find({x, y});
+            if (it == blocks.end())
+                continue;
+            for (int e : it->second.edges)
+                for (int node : {edges[e], edges[e + 1]})
+                    if (signalAxis[node].dot(signalAxis[node]) > 0 && (nodes[node] * Units - center).length() < 15)
+                        junctions.insert(node);
+        }
+    for (int node : junctions)
+        for (int id : arms[node])
+        {
+            const Street& s = streets[id];
+            int end = edges[id * 3] == node ? 0 : 1;
+            V2 towards = s.along * (end ? 1 : -1);
+            float setback = s.setback[end] + .52f;
+            if (s.length < setback + .12f)
+                continue;
+            float width = end ? s.widths[end].X : s.widths[end].Y;
+            V2 p = nodes[node] * Units - towards * setback - towards.side() * (width + .10f);
+            Signal phase = signalAt(node, towards, (clock % 1440 + fraction) * 60);
+            int model = 900 + int(phase) - 1;
+            if (!meshes.count(model))
+                meshes.emplace(model, signalHead(model - 900));
+            draw(model, at(p, .012f), towards.yaw() + 180);
+        }
+}
+} // namespace Dhaka

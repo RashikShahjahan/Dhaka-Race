@@ -98,7 +98,9 @@ class BakeTest(unittest.TestCase):
             # Verify the game sees the changed fields, not merely different compressed bytes.
             src = ROOT / 'Source/DhakaLife'
             probe = project / 'probe'
-            subprocess.run(['clang++', '-std=c++20', '-I', src, src / 'City.cpp', '-x', 'c++', '-', '-lz',
+            modules = ('City', 'Navigation', 'Traffic', 'Household', 'Residents', 'Animation', 'World', 'Controls', 'Interface')
+            sources = [src / (name + '.cpp') for name in modules]
+            subprocess.run(['clang++', '-std=c++20', '-I', src, *sources, '-x', 'c++', '-', '-lz',
                             '-o', probe], check=True, input=b"""
 #include "Life.h"
 #include <cassert>

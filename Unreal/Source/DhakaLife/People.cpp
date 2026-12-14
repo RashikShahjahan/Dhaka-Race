@@ -1,0 +1,157 @@
+#include "Stage.h"
+#include "DhakaAnim.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/BoxComponent.h"
+#include "Engine/World.h"
+#include "Materials/MaterialInstanceDynamic.h"
+
+bool FDhakaStage::LoadPeople()
+{
+    PersonBlueprint.Reset(LoadClass<UDhakaAnim>(nullptr, TEXT("/Game/Dhaka/People/ABP_Person.ABP_Person_C")));
+    if (!PersonBlueprint.IsValid())
+        return false;
+    for (int I = 0; I < 56; ++I)
+    {
+        FString Path = FString::Printf(TEXT("/Game/Dhaka/People/SK_Person_%02d.SK_Person_%02d"), I, I);
+        auto* Mesh = LoadObject<USkeletalMesh>(nullptr, *Path);
+        if (!Mesh || Mesh->GetRefSkeleton().GetNum() != 17 || !Mesh->GetSkeleton() ||
+            (I && Mesh->GetSkeleton() != Wardrobe[0]->GetSkeleton()))
+        {
+            UE_LOG(LogTemp, Error, TEXT("Missing or incompatible Dhaka character mesh %s"), *Path);
+            return false;
+        }
+        Wardrobe.Emplace(Mesh);
+        Game.meshes.erase(50 + I);
+    }
+    UE_LOG(LogTemp, Display, TEXT("Dhaka loaded %d skeletal designs using %s"), Wardrobe.Num(), *PersonBlueprint->GetName());
+    return true;
+}
+
+void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
+{
+    auto& Person = People[D.actorKey];
+    const auto& Motion = Game.animations.at(D.actorKey);
+    const bool Fresh = !Person.Mesh;
+    if (Fresh && !SparePeople.IsEmpty())
+        Person = SparePeople.Pop();
+    if (!Person.Mesh)
+    {
+        Person.Mesh = NewObject<USkeletalMeshComponent>(WorldRoot);
+        Person.Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Person.Mesh->SetCanEverAffectNavigation(false);
+        Person.Mesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+        Person.Mesh->SetBoundsScale(1.6f);
+        Person.Mesh->RegisterComponent();
+        Person.Material = UMaterialInstanceDynamic::Create(Skin.Get(), Person.Mesh);
+    }
+    auto* Mesh = Person.Mesh;
+    const FTransform Previous = Mesh->GetComponentTransform();
+    Mesh->SetWorldTransform(Transform);
+    if (Fresh || Person.Design != D.Id)
+    {
+        Person.Design = D.Id;
+        Mesh->SetSkeletalMesh(Wardrobe[D.Id - 50].Get());
+        Mesh->SetMaterial(0, Person.Material);
+        if (Mesh->GetAnimClass() != PersonBlueprint.Get())
+            Mesh->SetAnimInstanceClass(PersonBlueprint.Get());
+        else
+            Mesh->InitAnim(true);
+        Mesh->SetComponentTickEnabled(false);
+        Mesh->SetVisibility(true);
+    }
+    auto Color = [](Dhaka::Tint C) { return FColor(C.R, C.G, C.B, C.A); };
+    uint64 Colors = (uint64(Color(D.Cloth).ToPackedRGBA()) << 32) | Color(D.Trim).ToPackedRGBA();
+    if (Fresh || Person.Colors != Colors)
+    {
+        Person.Material->SetVectorParameterValue(TEXT("Cloth"), FLinearColor::FromSRGBColor(Color(D.Cloth)));
+        Person.Material->SetVectorParameterValue(TEXT("Trim"), FLinearColor::FromSRGBColor(Color(D.Trim)));
+        Person.Colors = Colors;
+    }
+    auto* Anim = CastChecked<UDhakaAnim>(Mesh->GetAnimInstance());
+    Anim->Action = int32(Motion.clip);
+    Anim->ActivityTime = Motion.activityTime;
+    Anim->StrideTime = Motion.phase;
+    using namespace Dhaka;
+    const bool Street = !Game.inside && (D.actorKey.first != Role::Resident || Game.people[D.actorKey.second].activity == Travel);
+    const bool WasGrounded = Anim->Grounded;
+    Anim->Grounded = Motion.clip != Clip::Pedal && Motion.clip != Clip::Sleep && Motion.recline < .01f;
+    if (Anim->Grounded)
+    {
+        const double Scale = Transform.GetScale3D().Z;
+        const double Base = Transform.GetLocation().Z;
+        const bool Reset = Fresh || !WasGrounded || FVector::Dist(Previous.GetLocation(), Transform.GetLocation()) > 60 * Scale;
+        const double Alpha = Reset ? 1 : 1 - FMath::Exp(-28. * Game.animationDt);
+        for (int Side = 0; Side < 2; ++Side)
+        {
+            // Project the last evaluated ankle through the new component transform.
+            const FVector Foot = Mesh->GetSocketLocation(Side ? TEXT("foot_r") : TEXT("foot_l"));
+            double Floor = Street ? 100 * Game.streetHeight({float(Foot.Y / 100), float(-Foot.X / 100)}) : Base;
+            FVector Normal = FVector::UpVector;
+            FVector Origin(Foot.X, Foot.Y, Base);
+            FHitResult Hit;
+            const FVector Offset(0, 0, Scale * 26);
+            if (WorldRoot->GetWorld()->LineTraceSingleByChannel(Hit, Origin + Offset, Origin - Offset, ECC_Visibility)
+                && Hit.ImpactNormal.Z > .68 && (!Street || Hit.ImpactPoint.Z >= Floor))
+            {
+                Floor = Hit.ImpactPoint.Z;
+                Normal = Hit.ImpactNormal;
+            }
+            auto& Contact = Anim->Contacts[Side];
+            // Filter in world space. Stepping onto a curb moves the component
+            // immediately, while the trailing foot can still be on the road.
+            const double OldFloor = Previous.GetLocation().Z + Contact.Height * Previous.GetScale3D().Z;
+            const FVector OldNormal = Previous.TransformVectorNoScale(Contact.Normal);
+            Contact.Height = FMath::Clamp((FMath::Lerp(OldFloor, Floor, Alpha) - Base) / Scale, -24., 24.);
+            Contact.Normal = Transform.InverseTransformVectorNoScale(FMath::Lerp(OldNormal, Normal, Alpha)).GetSafeNormal();
+        }
+    }
+    // Drive once from simulation time, before reading hand sockets for props.
+    Mesh->TickAnimation(Game.animationDt, false);
+    Mesh->RefreshBoneTransforms();
+}
+
+// Exercise the cooked AnimGraph on a real visibility trace. A tilted step
+// under the right foot must not raise the planted left foot.
+void FDhakaStage::CheckAnimation()
+{
+    auto* Step = NewObject<UBoxComponent>(WorldRoot);
+    Step->SetBoxExtent(FVector(40, 7, 2));
+    Step->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    Step->SetCollisionResponseToAllChannels(ECR_Ignore);
+    Step->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+    const FVector Base(-160000, -160000, 100 * Dhaka::TerrainHeight);
+    const FRotator Slope(10, 0, 0);
+    Step->SetWorldLocationAndRotation(Base + FVector(0, 10, 10), Slope);
+    Step->RegisterComponent();
+
+    Dhaka::Draw Probe{};
+    Probe.Id = 50;
+    Probe.actorKey = {Dhaka::Role::Player, -1};
+    auto& State = Game.animations[Probe.actorKey];
+    State.clip = Dhaka::Clip::Idle;
+    Game.animationDt = 1.f / 30;
+    DrawPerson(Probe, FTransform(Base));
+    auto* Mesh = People.at(Probe.actorKey).Mesh;
+    auto Socket = [&](FName Name) { return Mesh->GetSocketTransform(Name, RTS_Component); };
+    double Left = Socket(TEXT("foot_l")).GetLocation().Z;
+    double Right = Socket(TEXT("foot_r")).GetLocation().Z;
+    double Alignment = Socket(TEXT("foot_r")).GetUnitAxis(EAxis::Z).Dot(Slope.RotateVector(FVector::UpVector));
+    DrawPerson(Probe, FTransform(Base + FVector(0, 0, 8)));
+    const double Drift = FMath::Abs(Socket(TEXT("foot_l")).GetLocation().Z + 8 - Left);
+    Step->DestroyComponent();
+    State.clip = Dhaka::Clip::Walk;
+    for (int I = 0; I < 12; ++I)
+        DrawPerson(Probe, FTransform(Base));
+    auto Start = Socket(TEXT("foot_l")).GetLocation();
+    State.phase = .25f;
+    DrawPerson(Probe, FTransform(Base));
+    double Swing = FVector::Distance(Start, Socket(TEXT("foot_l")).GetLocation());
+    UE_LOG(LogTemp, Display, TEXT("Dhaka ABP test: feet %.2f / %.2f cm, slope alignment %.5f, drift %.2f cm, stride %.2f cm"),
+           Left, Right, Alignment, Drift, Swing);
+    if (FMath::Abs(Left - 8.9) > 1 || Right - Left < 9 || Alignment < .996 || Drift > .5 || Swing < 20)
+        UE_LOG(LogTemp, Error, TEXT("Dhaka Animation Blueprint or terrain IK check failed"));
+    Mesh->DestroyComponent();
+    People.erase(Probe.actorKey);
+    Game.animations.erase(Probe.actorKey);
+    Game.animationDt = 0;
+}

@@ -4,7 +4,8 @@
     "Category": "Games",
     "Description": "Dhaka Life",
     "Modules": [
-        { "Name": "DhakaLife", "Type": "Runtime", "LoadingPhase": "Default" }
+        { "Name": "DhakaLife", "Type": "Runtime", "LoadingPhase": "PreDefault" },
+        { "Name": "DhakaRig", "Type": "UncookedOnly", "LoadingPhase": "PreDefault" }
     ],
     "Plugins": [
         { "Name": "ProceduralMeshComponent", "Enabled": true },

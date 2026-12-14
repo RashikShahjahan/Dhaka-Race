@@ -22,21 +22,25 @@ python3 Tools/check_data.py
 ./Unreal/build-mac.sh --package
 ```
 
+The [character animation guide](Unreal/README.md#character-animation) covers the shared Animation Blueprint, terrain-aware foot IK and how to record a walking and reading preview.
+
 ### How the population works
 
 * The [Bangladesh Bureau of Statistics 2022 census](https://file.portal.gov.bd/media/a843c98f-964e-4de5-a7a4-f0732be76fa2/uploaded-files/2024-01-31-15-51-b53c55dd692233ae401ba013060b9cbb.pdf) counted 5,990,723 people in Dhaka North and 4,305,063 in Dhaka South. The simulation apportions 10,296 representative residents among the 50 thanas, roughly one per thousand people. Each thana contributes its population once across the 135 associated neighbourhoods. Another 2,318 residents represent the 15 outlying neighbourhoods, estimated separately from the residential grid.
 * [WorldPop's constrained Bangladesh 2022 grid](https://hub.worldpop.org/geodata/summary?id=72492) was aggregated in the supplied offline edition into blocks about 425 × 461 metres. Each block's mass is split among eligible street nodes before sampling homes. The association of nodes with their closest neighbourhood anchor approximates geographic boundaries. This grid models where people live. It cannot measure pedestrian traffic.
 * The 12,614 residents share 3,637 synthetic households. Age sampling combines regional decade totals and local under-ten proportions. Names, family groups, ages within bands, employment, opening hours and daily choices are fictional. An assignment to a mapped venue says nothing about its actual patrons or employees.
 * Each resident has two precomputed street routes. The simulation builds the day's schedule from their ID and the saved game day. School, shifts, weekends, errands, breaks and family time change who is out. Longer trips use historical congestion near the home. The same clock reconstructs the same population on reload, including overnight shifts. Existing household saves still work.
+* [Nearby residents](Unreal/README.md#resident-behaviour) check crossings, greet passersby, chat with neighbours and browse shops. Press **L** and choose **Find a walker** to follow their current activity.
 
 ## Offline Dhaka data
 
-The source tables and models live in [Unreal/Data/City](Unreal/Data/City), with additional [source scenery](scenery). The game loads [Dhaka.dhk](Unreal/Data/Dhaka.dhk), a baked snapshot. Rebuilding the source tables alone does not update that snapshot.
+Edit the tables and models in [Unreal/Data/City](Unreal/Data/City). The next launch through [Play.command](Unreal/Play.command), Play In Editor session, native test or Mac build automatically refreshes `Unreal/Content/Runtime/Dhaka.dhk` when inputs change. Run `python3 Unreal/bake.py` to refresh it on its own. Repackage to update an existing standalone app. See [how the bake works](Unreal/README.md#editing-the-city).
 
 | File | Contents |
 | --- | --- |
 | dhaka.bin | Original DHK1 database with 140,255 street segments, 4,032 street name entries and 3,533 water and park polygons. The reader ignores historical game metadata. |
 | places.json | All 201 location anchors from the binary header, including 150 districts, 11 landmarks and 40 other sights |
+| contacts.json | Ten neighbours, their home areas, encounter lines, activities and voice clip IDs |
 | shops.json and catalog.json | 64 shop sign assignments, 61 food, lodging and retail records with Bangla and English names, historical prices and stock groupings |
 | congestion.json | City and 81 local profiles with 96 half-hour values each, plus 1,591 projected sample points. Outing estimates combine distance with the city and nearest local profiles. |
 | dialogue.json and speech.bin | Original 92 stories and 285 voiced lines with two readings each. Ten excerpts are playable in encounters. |

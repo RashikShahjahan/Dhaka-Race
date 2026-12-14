@@ -79,12 +79,17 @@ struct Camera
     int Ortho;
     float Minute;
 };
+// The first eight clips correspond to the rows in Studio.gz.
+enum class Clip { Idle, Walk, Sleep, Sit, Desk, Reach, Read, Talk, StandTalk, Pedal, Count };
+enum class Role { Player, Family, Outing, Resident, Shop, Walker, Rider };
+using ActorKey = std::pair<Role, int>;
 struct Draw
 {
     int Id, Texture, Ground;
     V3 Origin, X, Y, Z;
     Tint Cloth{}, Trim{};
-    float pose = -1;
+    ActorKey actorKey{};
+    bool character = false;
 };
 struct Overlay
 {
@@ -130,7 +135,6 @@ struct Route
     vector<float> cumulative;
     float length() const { return cumulative.back(); }
     void measure(const vector<V2>& graph);
-    V2 point(const vector<V2>& graph, float distance, V2* dir = nullptr) const;
 };
 struct Place
 {
@@ -155,6 +159,12 @@ struct Site
     V2 point;
     float yaw, w, h, d;
     int model;
+    int shopSeed() const { return std::abs(int(std::round(point.X * 113 - point.Y * 153))); }
+    V2 shopSpot() const
+    {
+        V2 f = forward(yaw);
+        return point + f.side() * (w * (shopSeed() % 2 ? -.28f : .25f)) - f * (d * .5f + .195f);
+    }
 };
 // The baker reserves 701..720 and 801..820 for compact street meshes.
 inline int streetModel(int id)
@@ -173,9 +183,19 @@ inline float roadWidth(int flags)
     int level = flags & 7;
     return level >= 4 ? .95f : level >= 3 ? .73f : level == 2 ? .49f : .36f;
 }
+// End widths are left/right in stored edge order, in world units.
+struct Street
+{
+    V2 start, end, along, widths[2];
+    float length, width, slope[2], setback[2];
+    bool divided;
+    V2 corner(int endIndex, int side, bool paving) const;
+};
+enum class TravelWay { Lane, Sidewalk };
 struct Block
 {
-    vector<int> sites, edges, corridors;
+    vector<int> sites, edges, corridors, ownedEdges;
+    vector<Block*> roadOwners;
     int road = 0;
 };
 enum Activity
@@ -211,11 +231,48 @@ struct Citizen
     V2 pos{}, dir{};
     int station() const { return !current.route ? 0 : current.route == &primary ? 1 : 2; }
 };
+struct Crossing
+{
+    int street = -1;
+    V2 centre{};
+    float fromKerb = 0; // distance along the route in map metres
+};
+enum class Signal { Uncontrolled, Red, Amber, Green };
+enum class Brake { None, Queue, Junction, Signal, Pedestrian, Stop };
+struct Driver
+{
+    float velocity = 0, waiting = 0, dwell = 0, shift = 0;
+    int junction = -1;
+    Brake brake = Brake::None;
+};
+struct Vehicle
+{
+    int route = 0, model = 0, sign = 1;
+    float distance = 0;
+    V2 pos{}, dir{};
+    Driver driver{};
+    float scale() const { return model == 21 ? .722f : .87f; }
+};
+enum class Behaviour { Walk, Check, Yield, Cross, Greet, Converse, Browse, Order };
+struct ResidentState
+{
+    int departure = -1, partner = -1, shop = -1;
+    Behaviour task = Behaviour::Walk;
+    float elapsed = 0, progress = 0, until = 0, cooldown = 0, nextShopCheck = 0;
+    V2 facing{};
+    Crossing crossing{};
+};
+struct ResidentAction
+{
+    Clip clip;
+    const char* label;
+};
 struct Bus
 {
     Route route;
     float distance = 0;
     int sign = 1, riders = 0, earnings = 0, trips = 0;
+    Driver driver{};
 };
 enum Task
 {
@@ -282,6 +339,14 @@ struct Motion
     float angle = 0;
     vector<V3> path{};
 };
+struct Animation
+{
+    float activityTime = 0;
+    Clip clip = Clip::Count;
+    V3 target{}, origin{}, start{};
+    float yaw = 0, phase = 0, elapsed = 0, duration = 0, recline = 0, startRecline = 0;
+    bool visible = false;
+};
 struct Game
 {
     vector<V2> nodes;
@@ -289,6 +354,8 @@ struct Game
     vector<string> roads;
     vector<vector<int>> graph;
     vector<float> junctionWidth;
+    vector<Street> streets;
+    vector<vector<int>> arms; // street indices parallel to graph neighbours
     vector<Place> places;
     vector<Item> catalog;
     Friend contacts[10];
@@ -296,6 +363,7 @@ struct Game
     int cols, rows;
     vector<int> density;
     vector<Citizen> people;
+    std::map<int, ResidentState> nearby;
     vector<Site> sites;
     vector<uint8_t> siteDetail;
     vector<uint8_t> water;
@@ -303,6 +371,8 @@ struct Game
     std::map<int, Mesh> meshes;
     std::map<int, Image> images;
     std::array<V3, 256 * 16 * 4> bones{};
+    std::map<ActorKey, Animation> animations;
+    float animationDt = 0;
     vector<Draw> draws;
     vector<Overlay> labels;
     vector<Audio> cues;
@@ -313,6 +383,11 @@ struct Game
     Member family[2];
     Motion movement[2] = {{{-.78f, 0, -1.79f}}, {{1.01f, 0, -1.34f}}};
     vector<Bus> buses;
+    vector<Vehicle> traffic;
+    vector<V2> signalAxis;
+    vector<int> districtByStreet;
+    V2 trafficOrigin{};
+    float refreshIn = 0;
     Route preview;
     string saveFile, news = "A new morning by the Buriganga", query;
     int clock = 480, funds = 2500, bond = 32, selected = 0, palette = 0, upgrades = 0, visits = 0;
@@ -326,9 +401,23 @@ struct Game
     float heading = 0, yaw = 0, zoom = .56f, homeZoom = 2.65f, homeYaw = -12, seconds = 0, fraction = 0,
           autosave = 0, ui = 1;
     void start(const string& data, const string& save = "", bool apartment = false);
+#ifdef DHAKALIFE_API
+    DHAKALIFE_API
+#endif
     void loadData(const string& data);
     void planDay();
     void updatePeople();
+    void updateResidents();
+    ResidentAction residentAction(int id) const;
+    const Route& corridorRoute(int index) const;
+    void prepareTraffic();
+    void syncTraffic();
+    void advanceTraffic(float duration, bool local = true);
+    void trafficStep(float dt, float time, bool local);
+    Signal signalAt(int node, V2 approach, float time) const;
+    void drawSignals();
+    void arrive(Bus& service);
+    void travelPosition(Citizen& person, float elapsed, bool returning, Crossing* crossing = nullptr) const;
     int closest(V2 metres) const;
     Route path(int start, int goal) const;
     int demand(int node) const;
@@ -340,9 +429,7 @@ struct Game
     void cancel(int i, int j);
     void answer(bool chat);
     void finish(int i, Plan p);
-    void minute();
-    float distanceAt(const Bus& b, int time, float dt) const;
-    void drive();
+    void minute(bool moveBuses = true);
     bool launch();
     bool save() const;
     bool restore();
@@ -354,13 +441,19 @@ struct Game
     void street();
     void apartment();
     void moveFamily(float dt);
+    void buildStreets();
     void roadMesh(Block& b);
+    float streetHeight(V2 p) const;
+    V2 nearestSidewalk(V2 p) const;
+    V2 followStreet(const Route& route, float distance, int sign, TravelWay way, V2& dir,
+                    Crossing* crossing = nullptr) const;
+    V2 busPosition(const Bus& service, V2& dir) const;
     void view(V3 target, float angle, float pitch, float size, bool ortho);
     V2 project(V3 p) const;
     V2 ground(V2 p) const;
     bool waterInView() const;
     Draw& draw(int id, V3 p, float angle = 0, V3 scale = {1, 1, 1});
-    void actor(int model, V3 p, float angle, float scale, int clip, int who = -1);
+    Draw& actor(ActorKey key, int model, V3 p, float angle, float scale, Clip clip, int who = -1);
     void hud();
     void open(Panel next);
     void explore(int place);

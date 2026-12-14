@@ -1,0 +1,391 @@
+#include "Life.h"
+#include <stdexcept>
+
+namespace Dhaka
+{
+constexpr float Pavement = .738f;
+constexpr float WalkingOffset = .32f;
+constexpr float PavingHeight = .012f;
+static float asphaltHeight(float width) { return .022f + .017f * width; }
+
+// Divided avenues can have separate centre lines less than one road width
+// apart. Trim only the facing edges, leaving a slim paved median. Use the
+// existing block index so this search stays local even at the edge of a tile.
+static V2 roadSides(const Game& game, V2 p, V2 dir, float width)
+{
+    V2 sides{width, width};
+    if (width <= .5f)
+        return sides;
+    int bx = int(std::floor(p.X / 16)), by = int(std::floor(p.Y / 16));
+    for (int j : game.blocks.at({bx, by}).edges)
+    {
+        const auto& other = game.streets[j / 3];
+        if (other.width <= .5f || std::abs(other.along.dot(dir)) < .96f)
+            continue;
+        float t = (p - other.start).dot(other.along);
+        if (t < -.08f || t > other.length + .08f)
+            continue;
+        float gap = (other.start + other.along * t - p).dot(dir.side());
+        if (std::abs(gap) < .36f)
+            continue;
+        float& side = gap < 0 ? sides.X : sides.Y;
+        side = std::min(side, std::max(.18f, std::abs(gap) * .5f - .042f));
+    }
+    return sides;
+}
+
+// A street can be queried from several tiles but has just one render owner.
+// std::map keeps block addresses stable as more scenery is loaded.
+void Game::buildStreets()
+{
+    graph.resize(nodes.size());
+    arms.resize(nodes.size());
+    junctionWidth.resize(nodes.size());
+    streets.resize(edges.size() / 3);
+    auto tile = [](float x) { return int(std::floor(x / 16)); };
+    for (int i = 0; i < int(edges.size()); i += 3)
+    {
+        int a = edges[i], b = edges[i + 1];
+        if (size_t(a) >= nodes.size() || size_t(b) >= nodes.size())
+            throw std::runtime_error("Invalid street endpoints");
+        Street& s = streets[i / 3];
+        s.start = nodes[a] * Units;
+        s.end = nodes[b] * Units;
+        s.length = (s.end - s.start).length();
+        if (s.length < .001f)
+            throw std::runtime_error("Degenerate street");
+        s.along = (s.end - s.start).unit();
+        s.width = roadWidth(edges[i + 2]);
+        for (int node : {a, b})
+        {
+            int other = node == a ? b : a;
+            junctionWidth[node] = std::max(junctionWidth[node], s.width);
+            auto& links = graph[node];
+            auto it = std::find(links.begin(), links.end(), other);
+            if (it == links.end())
+            {
+                links.push_back(other);
+                arms[node].push_back(i / 3);
+            }
+            else
+            {
+                int& existing = arms[node][it - links.begin()];
+                if (streets[existing].width < s.width)
+                    existing = i / 3;
+            }
+        }
+        V2 mid = (s.start + s.end) * .5f;
+        Block& owner = blocks[{tile(mid.X), tile(mid.Y)}];
+        owner.ownedEdges.push_back(i);
+        // Include the full verge and apron, even across tile boundaries.
+        int steps = std::max(1, int(std::ceil(s.length / 4)));
+        for (int j = 0; j <= steps; ++j)
+        {
+            V2 p = s.start + (s.end - s.start) * (float(j) / steps);
+            for (int x = tile(p.X - 4); x <= tile(p.X + 4); ++x)
+                for (int y = tile(p.Y - 4); y <= tile(p.Y + 4); ++y)
+                {
+                    Block& block = blocks[{x, y}];
+                    if (block.edges.empty() || block.edges.back() != i)
+                        block.edges.push_back(i);
+                    auto& owners = block.roadOwners;
+                    if (std::find(owners.begin(), owners.end(), &owner) == owners.end())
+                        owners.push_back(&owner);
+                }
+        }
+    }
+    for (int i = 0; i < int(edges.size()); i += 3)
+    {
+        Street& s = streets[i / 3];
+        for (int k : {0, 1})
+        {
+            int node = edges[i + k], other = edges[i + 1 - k];
+            auto& links = graph[node];
+            s.widths[k] = roadSides(*this, k ? s.end : s.start, s.along, s.width);
+            s.divided |= std::min(s.widths[k].X, s.widths[k].Y) < s.width;
+            // Use the same centimetre quantisation as Road.ush.
+            s.setback[k] = links.size() >= 3 ? std::round(100 * (junctionWidth[node] + .14f)) * .01f : 0;
+            if (links.size() != 2 || junctionWidth[node] != s.width)
+                continue;
+            int next = links[0] == other ? links[1] : links[0];
+            V2 previous = (nodes[node] - nodes[next]) * Units;
+            V2 incoming = previous.unit();
+            float alignment = incoming.dot(s.along) * (k ? -1 : 1);
+            if (alignment < -.4f)
+                continue;
+            float slope = -incoming.dot(s.along.side()) / (1 + alignment);
+            if (std::abs(slope) * (s.width + .85f) < .48f * std::min(s.length, previous.length()))
+                s.slope[k] = k ? -slope : slope;
+        }
+    }
+}
+
+V2 Street::corner(int k, int side, bool paving) const
+{
+    float extra = paving ? Pavement : 0;
+    float lateral = side < 0 ? -widths[k].X - extra : widths[k].Y + extra;
+    float extension = slope[k] != 0 ? lateral * slope[k] : (k ? 1 : -1) * (width + extra) * .57f;
+    return (k ? end : start) + along * extension + along.side() * lateral;
+}
+
+void Game::roadMesh(Block& b)
+{
+    b.road = nextRoad++;
+    auto& mesh = meshes[b.road];
+    for (int i : b.ownedEdges)
+    {
+        const Street& s = streets[i / 3];
+        Tint info{uint8_t(std::round(s.setback[0] * 100)), uint8_t(std::round(s.setback[1] * 100)),
+                  uint8_t(uint32_t(i) * 2654435761u >> 24), 255};
+        for (bool paving : {true, false})
+        {
+            int first = int(mesh.verts.size());
+            for (int j : {0, 1, 2, 3})
+            {
+                int k = j == 1 || j == 2, side = j < 2 ? -1 : 1;
+                V2 p = s.corner(k, side, paving);
+                float span = s.widths[k].X + s.widths[k].Y;
+                float u = s.width + (paving ? Pavement * 2 * s.width / span : 0);
+                mesh.verts.push_back(at(p, paving ? PavingHeight : asphaltHeight(s.width)));
+                mesh.normals.push_back({0, 1, 0});
+                mesh.colors.push_back(info);
+                mesh.uv.push_back({side * u, (p - s.start).dot(s.along)});
+                mesh.roadSize.push_back({paving ? -s.width : s.width, s.divided ? -s.length : s.length});
+            }
+            for (int index : {0, 1, 2, 0, 2, 3})
+                mesh.tris.push_back(first + index);
+        }
+    }
+}
+
+// Test the same two triangles as the renderer, including clipped medians and
+// mitred corners. The topmost surface wins at overlapping junctions.
+float Game::streetHeight(V2 p) const
+{
+    auto it = blocks.find({int(std::floor(p.X / 16)), int(std::floor(p.Y / 16))});
+    float height = TerrainHeight;
+    if (it == blocks.end())
+        return height;
+    for (int i : it->second.edges)
+    {
+        const Street& s = streets[i / 3];
+        V2 delta = p - s.start;
+        float t = delta.dot(s.along);
+        if (std::abs(delta.dot(s.along.side())) > s.width + Pavement || t < -3 || t > s.length + 3)
+            continue;
+        auto contains = [&](bool paving)
+        {
+            V2 a = s.corner(0, -1, paving), b = s.corner(1, -1, paving);
+            V2 c = s.corner(1, 1, paving), d = s.corner(0, 1, paving);
+            auto left = [&](V2 u, V2 v) { return (v - u).side().dot(p - u) >= 0; };
+            return left(a, c) ? left(c, d) && left(d, a) : left(a, b) && left(b, c);
+        };
+        if (height < asphaltHeight(s.width) && contains(false))
+            height = asphaltHeight(s.width);
+        else if (height < PavingHeight && contains(true))
+            height = PavingHeight;
+    }
+    return height;
+}
+
+// A map click can be midway along a long link. Project onto both sidewalks
+// and reject spots hidden under crossing streets or occupied by scenery.
+V2 Game::nearestSidewalk(V2 p) const
+{
+    V2 best = p;
+    float score = 1e30f;
+    for (const auto& s : streets)
+    {
+        float t = (p - s.start).dot(s.along);
+        V2 nearest = s.start + s.along * std::clamp(t, 0.f, s.length);
+        if ((nearest - p).length() > score + s.width + WalkingOffset)
+            continue;
+        float a = std::min(s.length * .45f, s.setback[0] + .52f);
+        float b = std::min(s.length * .45f, s.setback[1] + .52f);
+        t = std::clamp(t, a, s.length - b);
+        V2 widths = s.widths[0] + (s.widths[1] - s.widths[0]) * (t / s.length);
+        for (float offset : {-widths.X - WalkingOffset, widths.Y + WalkingOffset})
+        {
+            V2 point = s.start + s.along * t + s.along.side() * offset;
+            float dist = (point - p).length();
+            if (dist >= score || streetHeight(point) != PavingHeight)
+                continue;
+            if ((walk(point, {}) - point).length() > .001f)
+                continue;
+            score = dist;
+            best = point;
+        }
+    }
+    return best;
+}
+
+namespace
+{
+// Route distance always stays in map metres, including on the return leg.
+// Keeping the original cumulative distances preserves bus fares and saves.
+struct Leg
+{
+    const Street& street;
+    bool reversed;
+    V2 direction() const { return street.along * (reversed ? -1 : 1); }
+    float trim(bool end) const
+    {
+        return std::min(street.length * .45f, std::max(street.width + .4f, street.setback[end != reversed] + .36f));
+    }
+    V2 sample(float t, TravelWay way, int sign) const
+    {
+        float f = reversed ? 1 - t : t;
+        V2 widths = street.widths[0] * (1 - f) + street.widths[1] * f;
+        float offset;
+        if (way == TravelWay::Lane)
+        {
+            // One inferred left-hand lane in each direction. The painted
+            // centre line moves with the two kerbs on asymmetric streets.
+            offset = (widths.Y - widths.X) * .5f -
+                     (reversed ? -sign : sign) * (widths.X + widths.Y) * .25f;
+        }
+        else
+        {
+            // Keep the same pavement on the way home. Prefer the outer
+            // pavement when the facing curb was clipped against a median.
+            V2 sum = street.widths[0] + street.widths[1];
+            bool right = sum.X == sum.Y ? !reversed : sum.Y > sum.X;
+            offset = right ? widths.Y + WalkingOffset : -widths.X - WalkingOffset;
+        }
+        return street.start + street.along * (street.length * f) + street.along.side() * offset;
+    }
+};
+} // namespace
+
+V2 Game::followStreet(const Route& route, float distance, int sign, TravelWay way, V2& dir,
+                      Crossing* crossing) const
+{
+    if (crossing)
+        *crossing = {};
+    const auto& pathNodes = route.nodes;
+    if (pathNodes.size() < 2)
+    {
+        dir = {0, -1};
+        return pathNodes.empty() ? V2{} : nodes[pathNodes.front()] * Units;
+    }
+    auto leg = [&](int index)
+    {
+        int a = pathNodes[index], b = pathNodes[index + 1];
+        const auto& links = graph[a];
+        auto it = std::find(links.begin(), links.end(), b);
+        if (it == links.end())
+            throw std::runtime_error("Route leaves the street graph");
+        int id = arms[a][it - links.begin()];
+        return Leg{streets[id], edges[id * 3] != a};
+    };
+    const auto& lengths = route.cumulative;
+    distance = std::clamp(distance, 0.f, route.length());
+    int i = int(std::lower_bound(lengths.begin() + 1, lengths.end() - 1, distance) - lengths.begin()) - 1;
+    Leg current = leg(i);
+    float progress = (distance - lengths[i]) / (lengths[i + 1] - lengths[i]);
+    float along = progress * current.street.length;
+    int join = -1;
+    if (i > 0 && along < current.trim(false))
+        join = i;
+    else if (i + 2 < int(pathNodes.size()) && current.street.length - along < current.trim(true))
+        join = i + 1;
+    if (join < 0)
+    {
+        dir = current.direction() * sign;
+        return current.sample(progress, way, sign);
+    }
+
+    Leg in = leg(join - 1), out = leg(join);
+    float before = in.trim(true), after = out.trim(false);
+    float delta = join == i ? along : along - current.street.length;
+    float t = (before + delta) / (before + after);
+    V2 a = in.sample(1 - before / in.street.length, way, sign);
+    V2 b = out.sample(after / out.street.length, way, sign);
+    V2 f = in.direction(), g = out.direction();
+    int node = pathNodes[join];
+    V2 origin = nodes[node] * Units;
+    auto orient = [&](V2 d) { dir = (d.dot(d) > 1e-9f ? d.unit() : f) * sign; };
+
+    // Walk around the junction perimeter. Each intervening arm contributes
+    // a curb-to-curb crossing at the centre of its painted zebra bands.
+    if (way == TravelWay::Sidewalk && arms[node].size() >= 3)
+    {
+        int side = (a - origin).dot(f.side()) > 0 ? 1 : -1;
+        if ((b - origin).dot(g.side()) * side > 0)
+        {
+            auto angle = [&](V2 v)
+            {
+                float radians = std::atan2(v.dot(f.side()) * side, -v.dot(f));
+                return radians < 0 ? radians + 6.2831853f : radians;
+            };
+            float sweep = angle(g);
+            vector<std::pair<float, int>> cross;
+            for (int id : arms[node])
+            {
+                const auto& s = streets[id];
+                if (&s == &in.street || &s == &out.street)
+                    continue;
+                V2 v = s.along * (edges[3 * id] == node ? 1 : -1);
+                float rotation = angle(v);
+                if (rotation < sweep)
+                    cross.emplace_back(rotation, id);
+            }
+            if (!cross.empty())
+            {
+                std::sort(cross.begin(), cross.end());
+                vector<V2> points{a};
+                for (auto [rotation, id] : cross)
+                {
+                    const Street& s = streets[id];
+                    int k = edges[3 * id] == node ? 0 : 1;
+                    V2 v = s.along * (k ? -1 : 1);
+                    float depth = std::min(s.length * .48f, s.setback[k] + .25f);
+                    V2 centre = origin + v * depth;
+                    V2 widths = s.widths[k] + (s.widths[1 - k] - s.widths[k]) * (depth / s.length);
+                    if (k)
+                        std::swap(widths.X, widths.Y);
+                    V2 left = centre - v.side() * (widths.X + .12f);
+                    V2 rightCurb = centre + v.side() * (widths.Y + .12f);
+                    points.push_back(side > 0 ? rightCurb : left);
+                    points.push_back(side > 0 ? left : rightCurb);
+                }
+                points.push_back(b);
+                float length = 0;
+                for (size_t j = 1; j < points.size(); ++j)
+                    length += (points[j] - points[j - 1]).length();
+                float remaining = t * length;
+                for (size_t j = 1; j < points.size(); ++j)
+                {
+                    V2 d = points[j] - points[j - 1];
+                    float span = d.length();
+                    if (remaining <= span || j + 1 == points.size())
+                    {
+                        // Odd segments approach or leave a kerb. Even segments cross an arm.
+                        if (crossing && j % 2 == 0)
+                        {
+                            float walked = sign > 0 ? remaining : span - remaining;
+                            *crossing = {cross[j / 2 - 1].second, (points[j - 1] + points[j]) * .5f,
+                                         walked * (before + after) / (length * Units)};
+                        }
+                        orient(d);
+                        return points[j - 1] + d.unit() * remaining;
+                    }
+                    remaining -= span;
+                }
+            }
+        }
+    }
+    // Cubic turn with tangents parallel to the incoming and outgoing lanes.
+    // Limit handles for short links and tight inside turns.
+    float handle = std::min((b - a).length() * .42f, std::min(before, after) * .75f);
+    V2 c = a + f * handle, d = b - g * handle;
+    float u = 1 - t;
+    orient((c - a) * (u * u) + (d - c) * (2 * u * t) + (b - d) * (t * t));
+    return a * (u * u * u) + c * (3 * u * u * t) + d * (3 * t * t * u) + b * (t * t * t);
+}
+
+V2 Game::busPosition(const Bus& service, V2& dir) const
+{
+    return followStreet(service.route, service.distance, service.sign, TravelWay::Lane, dir);
+}
+} // namespace Dhaka
