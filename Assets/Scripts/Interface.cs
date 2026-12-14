@@ -94,9 +94,15 @@ public partial class DhakaLife
         Dot(x,y,68,active?gold:0xc4ddd2);
         GUI.DrawTexture(R(x-34,y-34,68,68),portraits[who],ScaleMode.StretchToFill,true,0,Color.white,0,34);
     }
+    bool cityOverlay;
+    void ClosePanel()
+    {
+        Open(cityOverlay?Panel.Street:Panel.None);
+    }
     void Open(Panel target,int spot=-1)
     {
         if(panel==Panel.Encounter && voice) voice.Stop();
+        cityOverlay=(panel==Panel.Street || cityOverlay) && (target==Panel.City || target==Panel.Life);
         panel=target;
         station=spot;
         page=0;
@@ -121,11 +127,17 @@ public partial class DhakaLife
         if(input.type==EventType.KeyDown)
         {
             var key=input.keyCode;
-            if(key==KeyCode.Escape) { Open(panel==Panel.None?Panel.Settings:Panel.None); input.Use(); }
+            if(key==KeyCode.Escape)
+            {
+                if(panel==Panel.Street) EscapeStreet();
+                else if(panel==Panel.None) Open(Panel.Settings);
+                else ClosePanel();
+                input.Use();
+            }
             else if(key==KeyCode.L && (panel==Panel.None || panel==Panel.Life))
             {
                 if(panel==Panel.None) { WatchNearby(away??city.home); Open(Panel.Life); }
-                else Open(Panel.None);
+                else ClosePanel();
                 input.Use();
             }
             else if(panel==Panel.None || panel==Panel.Life)
@@ -136,7 +148,7 @@ public partial class DhakaLife
                 if(key==KeyCode.N)
                 {
                     if(panel==Panel.Life) EnterStreet(population.people[watched].position,watched);
-                    else EnterStreet((away??city.home).Point,-1,true);
+                    else ResumeCity();
                     input.Use();
                 }
                 if(key==KeyCode.M) Open(Panel.City);
@@ -263,7 +275,7 @@ public partial class DhakaLife
             WatchNearby(away??city.home);
             Open(Panel.Life);
         }
-        if(Button(R(x+570,y-46,148,36),"Explore 3D   ·   N",true,16)) EnterStreet((away??city.home).Point,-1,true);
+        if(Button(R(x+570,y-46,148,36),"Explore 3D   ·   N",true,16)) ResumeCity();
         if(Button(R(x+1110,y-46,45,36),"-")) zoom=Mathf.Min(1.36f,zoom*1.22f);
         if(Button(R(x+1161,y-46,47,36),"Fit",false,15)) { angle=-28; zoom=1; }
         if(Button(R(x+1214,y-46,44,36),"+")) zoom=Mathf.Max(.115f,zoom/1.22f);

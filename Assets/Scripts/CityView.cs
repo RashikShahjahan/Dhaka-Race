@@ -111,7 +111,7 @@ public partial class DhakaLife
         Label(R(x+27,y+15,234,45),"Life across Dhaka",28);
         if(Button(R(x+272,y+20,134,38),"Daily routines",!heat,16)) heat=false;
         if(Button(R(x+412,y+20,144,38),"Home density",heat,16)) heat=true;
-        if(Button(R(x+1117,y+20,68,38),"Close",false,16)) Open(Panel.None);
+        if(Button(R(x+1117,y+20,68,38),"Close",false,16)) ClosePanel();
         int minute=home.clock%1440;
         string day=new[]{"Sun","Mon","Tue","Wed","Thu","Fri","Sat"}[home.clock/1440%7];
         Label(R(x+725,y+15,151,45),day+"   "+When(minute),23,ink,true);

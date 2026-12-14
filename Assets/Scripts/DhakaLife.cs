@@ -51,6 +51,7 @@ public partial class DhakaLife : MonoBehaviour
         city = new Dhaka();
         map = city.DrawMap();
         population=new CityPopulation(city);
+        transit=new Transit(city,home,population);
         Application.targetFrameRate=60;
         QualitySettings.vSyncCount=1;
         QualitySettings.antiAliasing=4;
@@ -86,10 +87,10 @@ public partial class DhakaLife : MonoBehaviour
         outing=new Outing(clay);
         nextSave=Time.unscaledTime+45;
         if (preview) { Application.runInBackground=true; StartCoroutine(Preview()); }
-        else if(Array.IndexOf(Environment.GetCommandLineArgs(),"-street")>=0)
+        else if(Array.IndexOf(Environment.GetCommandLineArgs(),"-home")<0)
         {
             population.Advance(home.clock,city.home);
-            EnterStreet(city.home.Point,-1,true);
+            ResumeCity();
         }
     }
 
@@ -129,6 +130,11 @@ public partial class DhakaLife : MonoBehaviour
             while(fraction>=1)
             {
                 home.Tick(city,Play);
+                if(home.lines.Count>0)
+                {
+                    population.Advance(home.clock,city.home);
+                    transit.Tick();
+                }
                 fraction--;
             }
         }
@@ -155,7 +161,7 @@ public partial class DhakaLife : MonoBehaviour
         sun.transform.rotation=Quaternion.Euler(48+daylight*7,-36+Mathf.Sin(hour*.26f)*16,0);
         sun.intensity=.17f+daylight*.42f;
         Shader.SetGlobalColor("_SkyTint",Color.Lerp(new Color(.53f,.59f,.81f),new Color(.96f,.96f,1),daylight));
-        bool street=panel==Panel.Street;
+        bool street=panel==Panel.Street || cityOverlay;
         Shader.SetGlobalFloat("_Apartment",!street && away==null?1:0);
         view.cullingMask=street?1<<Neighbourhood.Layer:~(1<<Neighbourhood.Layer);
         sun.cullingMask=view.cullingMask;
@@ -165,6 +171,7 @@ public partial class DhakaLife : MonoBehaviour
             lens.focus=view.WorldToViewportPoint(StreetPlan.At(streetCentre,.86f)).z;
             return;
         }
+        view.farClipPlane=320;
         lens.focus=19;
         if(away==null)
         {
@@ -281,7 +288,58 @@ public partial class DhakaLife : MonoBehaviour
         }
         home.clock=480;
         population.Advance(home.clock,city.home);
+        EnterStreet(city.home.Point);
+        var anchor=new Vector2(W*.62f,H*.43f);
+        var offset=anchor-new Vector2(W,H)*.5f;
+        var ground=streetCentre+GroundDelta(offset);
+        StreetZoom(4,anchor);
+        if(panel!=Panel.Street || Vector2.Distance(ground,streetCentre+GroundDelta(offset))>.01f)
+            throw new InvalidDataException("Lost cursor anchor while zooming to aerial view");
+        Open(Panel.City);
+        ClosePanel();
+        if(panel!=Panel.Street) throw new InvalidDataException("Lost city while closing search");
+        EnterStreet(city.home.Point);
+        foreach(string name in new[]{"River","Transition","Aerial","Citywide","Stops","Bus","Dusk"})
+        {
+            if(name=="River") streetSize=15;
+            if(name=="Transition") streetSize=41;
+            if(name=="Aerial") streetSize=155;
+            if(name=="Citywide") { streetSize=Wide; streetCentre=city.World(Vector2.one*.5f)*StreetPlan.Units; }
+            if(name=="Stops")
+            {
+                network=true;
+                BeginLine();
+                PickStop(city.home.Point);
+                PickStop(Array.Find(city.places,p=>p.name=="Dhaka University" || p.name=="Curzon Hall").Point);
+                if(proposal==null) throw new InvalidDataException("Bus stop selection");
+                FitLine(proposal);
+            }
+            if(name=="Bus")
+            {
+                if(!transit.Launch(proposal)) throw new InvalidDataException("Launch");
+                followingBus=proposal;
+                CancelPlan();
+                streetSize=4.5f;
+                fraction=.35f;
+            }
+            if(name=="Dusk")
+            {
+                fraction=0;
+                home.clock=1120;
+                EnterStreet(Array.Find(city.places,p=>p.name=="Gulshan").Point);
+                streetSize=12;
+            }
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            var capture=ScreenCapture.CaptureScreenshotAsTexture();
+            File.WriteAllBytes(Path.Combine(Application.temporaryCachePath,"life-"+name+".png"),capture.EncodeToPNG());
+            Destroy(capture);
+        }
+        home.clock=480;
+        population.Advance(home.clock,city.home);
+        home.lines.Clear();
         int districts=0, inhabited=0;
+        float benchmark=Time.realtimeSinceStartup;
         foreach(var place in city.places)
         {
             if(place.kind!="district") continue;
@@ -295,10 +353,11 @@ public partial class DhakaLife : MonoBehaviour
                 if(screenPoint.x>.03f && screenPoint.x<.97f && screenPoint.y>.16f && screenPoint.y<.86f) seen=true;
             }
             if(seen) inhabited++;
-            else Debug.Log("No models in view at 08:00 in "+place.name);
+
             if(city.District(streetCentre/StreetPlan.Units)!=city.District(place.Point))
                 throw new InvalidDataException("Camera left "+place.name);
         }
+        Debug.Log($"District camera sweep took {Time.realtimeSinceStartup-benchmark:F2} s.");
         int moving=Nearest(streetCentre,true);
         Track(moving);
         yield return null;
@@ -325,7 +384,7 @@ public partial class DhakaLife : MonoBehaviour
             File.WriteAllBytes(Path.Combine(Application.temporaryCachePath,"life-"+kind+".png"),pose.EncodeToPNG());
             Destroy(pose);
         }
-        Debug.Log($"Street preview visited {districts} districts, {inhabited} with nearby models. Follow and map return passed.");
+        Debug.Log($"Street preview visited {districts} districts, {inhabited} with visible scheduled walkers. Follow and map return passed.");
         Debug.Log("Life preview complete in " + Application.temporaryCachePath);
         Application.Quit();
     }

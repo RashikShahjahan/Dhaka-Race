@@ -13,18 +13,23 @@ public sealed class Neighbourhood
     public readonly GameObject root=new GameObject("Residents");
     readonly Dhaka city;
     readonly CityPopulation sim;
-    readonly Material clay,ground;
+    readonly Material clay,ground,atlas;
     readonly Camera view;
     readonly Mesh plane;
-    readonly Mesh[] houses=new Mesh[24], trees=new Mesh[2], furniture=new Mesh[8];
-    readonly Mesh palm,market;
+    readonly Mesh[] furniture=new Mesh[8];
+    readonly Mesh[] models=new Mesh[CityScenery.designs.Length];
+    readonly Material[] paints=new Material[CityScenery.designs.Length];
+    readonly CityScenery scenery;
+    readonly Mesh longRoads;
+    public readonly RoadTraffic traffic;
+
     readonly Mesh[,] rooms=new Mesh[8,2];
     readonly Dictionary<Vector2Int,Mesh> roads=new Dictionary<Vector2Int,Mesh>();
-    readonly Dictionary<Vector2Int,Mesh> landmarks=new Dictionary<Vector2Int,Mesh>();
+    readonly Dictionary<Vector2,Mesh> landmarks=new Dictionary<Vector2,Mesh>();
     readonly List<Vector2Int> expired=new List<Vector2Int>();
     readonly List<int> retired=new List<int>();
     readonly Stack<Housemate>[] pools=new Stack<Housemate>[12];
-    readonly List<Vector3> pedestrians=new List<Vector3>();
+
     readonly List<Vector3> sightlines=new List<Vector3>();
     public string street;
     public float minute;
@@ -37,7 +42,13 @@ public sealed class Neighbourhood
         clay=material;
         view=camera;
         plan=new StreetPlan(city,sim);
+        scenery=new CityScenery(city,sim.density);
+        longRoads=RoadMesh(plan.longEdges);
+        traffic=new RoadTraffic(city,sim,clay,view,plan);
         ground=new Material(Resources.Load<Shader>("StreetGround")) {mainTexture=city.Terrain};
+        atlas=new Material(ground){renderQueue=3000};
+        atlas.SetInt("_DepthTest",(int)UnityEngine.Rendering.CompareFunction.Always);
+        atlas.SetInt("_DepthWrite",0);
         var groundMesh=new Pottery();
         groundMesh.Face(new Vector3(-1,0,-1),new Vector3(-1,0,1),new Vector3(1,0,1),new Vector3(1,0,-1),0xffffff);
         plane=groundMesh.BuildMesh("Land and water");
@@ -46,14 +57,15 @@ public sealed class Neighbourhood
         {
             if(i!=(int)Activity.Travel) furniture[i]=StreetArt.Furniture((Activity)i);
         }
-        for(int i=0;i<houses.Length;i++) houses[i]=StreetArt.Block(i);
-        for(int i=0;i<2;i++) trees[i]=StreetArt.Tree(i);
+        for(int i=0;i<models.Length;i++)
+        {
+            paints[i]=new Material(clay);
+            models[i]=DhakaModel.Load(CityScenery.designs[i],paints[i]);
+        }
         foreach(var act in new[]{Activity.Home,Activity.School,Activity.Work,Activity.Shopping,Activity.Visiting})
             for(int i=0;i<2;i++) rooms[(int)act,i]=StreetArt.Room(act,i==1);
-        palm=DhakaModel.Load("palm");
-        market=DhakaModel.Load("stall");
         foreach(var p in city.places)
-            if(p.kind=="landmark") landmarks[Cell(p.Point*Units)]=DhakaModel.Load(p.style);
+            if(p.kind=="landmark") landmarks[p.Point*Units]=DhakaModel.Load(p.style);
     }
 
     Mesh RoadMesh(List<int> edges)
@@ -73,24 +85,24 @@ public sealed class Neighbourhood
                 var side=across*radius;
                 m.Face(p+side,p-side,q-side,q+side,color);
                 if(!cap) return;
-                for(int i=0;i<8;i++)
+                for(int i=0;i<12;i++)
                 {
-                    var s=Quaternion.Euler(0,i*45,0)*side;
-                    var t=Quaternion.Euler(0,(i+1)*45,0)*side;
+                    var s=Quaternion.Euler(0,i*30,0)*side;
+                    var t=Quaternion.Euler(0,(i+1)*30,0)*side;
                     m.Face(p,p+s,p+t,p,color);
                     m.Face(q,q+s,q+t,q,color);
                 }
             }
             bool major=(flags&7)>=3;
-            Strip(w+.24f,.012f,0xffe4b9,true);
-            Strip(w,major?.038f:.026f,major?0x36a7077:0x3aa9180,true);
+            Strip(w+.16f,.012f,0xc1ae95,true);
+            Strip(w,major?.038f:.026f,major?0x3505b63:0x380807a,true);
             if(major)
             {
                 float length=(a-b).magnitude;
                 for(float d=.6f;d<length-.6f;d+=2)
                 {
                     var p=a+dir*d+Vector3.up*.051f;
-                    var stripe=across*.042f;
+                    var stripe=across*.022f;
                     m.Face(p+stripe,p-stripe,p+dir*.73f-stripe,p+dir*.73f+stripe,0xffdfa1);
                 }
             }
@@ -100,12 +112,13 @@ public sealed class Neighbourhood
 
     void Roads(float radius)
     {
+        Graphics.DrawMesh(longRoads,Vector3.zero,Quaternion.identity,clay,Layer,view);
         var middle=Chunk(focus);
         int reach=Mathf.CeilToInt(radius/Block)+1;
         for(int x=-reach;x<=reach;x++) for(int y=-reach;y<=reach;y++)
         {
             var key=middle+new Vector2Int(x,y);
-            if(!plan.streets.TryGetValue(key,out var edges)) continue;
+            if(!plan.streets.TryGetValue(key,out var edges) || edges.Count==0) continue;
             if(!roads.TryGetValue(key,out var mesh)) roads[key]=mesh=RoadMesh(edges);
             Graphics.DrawMesh(mesh,Vector3.zero,Quaternion.identity,clay,Layer,view);
         }
@@ -154,64 +167,46 @@ public sealed class Neighbourhood
         return false;
     }
 
-    void Lots(float radius)
+    Vector2Int? interior;
+    void Buildings(float radius,float size)
     {
-        int n=Mathf.CeilToInt(radius/Lot);
-        var center=Cell(focus);
+        float flatten=Mathf.SmoothStep(1,.54f,Mathf.InverseLerp(33,52,size));
+        int n=Mathf.CeilToInt(radius/Block);
+        var center=Chunk(focus);
+        foreach(var landmark in landmarks)
+        {
+            var at=At(landmark.Key);
+            if(!OnScreen(at,10) || Blocks(at,4,6)) continue;
+            var icon=landmark.Value;
+            var b=icon.bounds;
+            float sc=Mathf.Min(8/b.size.x,7/b.size.z,6/b.size.y);
+            Draw(icon,at-new Vector3(b.center.x,b.min.y,b.center.z)*sc,sc);
+        }
         for(int i=-n;i<=n;i++) for(int j=-n;j<=n;j++)
         {
-            var key=center+new Vector2Int(i,j);
-            Vector2 point=(Vector2)key*Lot;
-            var at=At(point);
-            if(!OnScreen(at,9)) continue;
-            int occupant=plan.Present(key);
-            if(occupant>=0)
+            if(!scenery.sites.TryGetValue(center+new Vector2Int(i,j),out var list)) continue;
+            foreach(var site in list)
             {
-                var p=sim.people[occupant];
-                int nSeats=plan.rooms[key].Count;
-                var scale=new Vector3(nSeats==1?.59f:nSeats==2?.77f:1,1,nSeats<=3?.67f:1);
-                var style=p.Outside?p.current.purpose:Activity.Home;
-                int walls=view.transform.forward.z>.05f?1:0;
-                // Let a passing pedestrian remain visible behind the back wall.
-                var wall=view.transform.InverseTransformPoint(at+Vector3.forward*2.5f*scale.z);
-                foreach(var walker in pedestrians)
-                    if(walker.z>wall.z && Mathf.Abs(walker.x-wall.x)<3*scale.x &&
-                        walker.y>wall.y-1 && walker.y<wall.y+3) walls=0;
-                var mesh=rooms[(int)style,walls];
-                Graphics.DrawMesh(mesh,Matrix4x4.TRS(at,Quaternion.identity,scale),clay,Layer,view);
-                continue;
+                var at=At(site.point);
+                if(!OnScreen(at,site.height+2)) continue;
+                if(interior.HasValue && (site.point-(Vector2)interior.Value*Lot).sqrMagnitude<17) continue;
+                int id=site.model;
+                if(Blocks(at,site.width*.64f,site.height)) continue;
+                var b=models[id].bounds;
+                var scale=new Vector3(site.width/b.size.x,site.height*flatten/b.size.y,site.depth/b.size.z);
+                var rotation=Quaternion.Euler(0,site.yaw,0);
+                var origin=at-rotation*Vector3.Scale(scale,new Vector3(b.center.x,b.min.y,b.center.z));
+                Graphics.DrawMesh(models[id],Matrix4x4.TRS(origin,rotation,scale),paints[id],Layer,view);
             }
-            int seed=(key.x*73856093^key.y*19349663)&0x7fffffff;
-            if(landmarks.TryGetValue(key,out var icon))
-            {
-                var size=icon.bounds.size;
-                float sc=Mathf.Min(8/size.x,7/size.z,6/size.y);
-                if(!Blocks(at,4,size.y*sc))
-                    Draw(icon,at-new Vector3(icon.bounds.center.x,icon.bounds.min.y,icon.bounds.center.z)*sc,sc);
-                continue;
-            }
-            byte surface=city.Surface(point/Units);
-            if(surface==2) continue;
-            if(!plan.clearance.TryGetValue(key,out float gap)) gap=12;
-            if(gap<.54f) continue;
-            int density=sim.density.Density(point/Units);
-            if(surface==0 && gap>1.58f && seed%100<Mathf.Clamp(52+density/390,53,94) && (density>0 || gap<6))
-            {
-                int floors=seed%3;
-                if(city.District(point/Units).style=="office") floors=2;
-                float sc=Mathf.Min(1,gap/2.8f);
-                if(!Blocks(at,2.9f*sc,(3.7f+floors*2.35f)*sc))
-                {
-                    Draw(houses[floors*8+seed/11%8],at,sc,90*(seed/13%4));
-                    continue;
-                }
-            }
-            if(seed%5==0 || Blocks(at,1.55f,3.9f)) continue;
-            if(gap>1.6f && gap<3.2f && seed%3==1 && surface==0)
-                Draw(market,at,3.05f/Mathf.Max(market.bounds.size.x,market.bounds.size.z),seed%180);
-            else if(seed%4==0) Draw(palm,at,4.15f/palm.bounds.size.y,seed%360);
-            else Draw(trees[seed%2],at,.55f+.065f*(seed%8));
         }
+        if(!interior.HasValue) return;
+        var key=interior.Value;
+        var p=sim.people[plan.Present(key)];
+        int count=plan.rooms[key].Count;
+        var dimensions=new Vector3(count==1?.59f:count==2?.77f:1,1,count<=3?.67f:1);
+        var style=p.Outside?p.current.purpose:Activity.Home;
+        var room=rooms[(int)style,view.transform.forward.z>.05f?1:0];
+        Graphics.DrawMesh(room,Matrix4x4.TRS(At((Vector2)key*Lot),Quaternion.identity,dimensions),clay,Layer,view);
     }
 
     Housemate Actor(int id)
@@ -231,14 +226,21 @@ public sealed class Neighbourhood
         return actor;
     }
 
-    void People(float radius)
+    bool Show(Citizen p)
     {
-        pedestrians.Clear();
+        if(view.orthographicSize>34) return false;
+        return p.activity==Activity.Travel || (interior.HasValue && plan.Station(p).lot==interior.Value);
+    }
+
+    void People(float radius,int tracking)
+    {
+        interior=tracking>=0 && sim.people[tracking].activity!=Activity.Travel && view.orthographicSize<9?
+            plan.Station(sim.people[tracking]).lot:(Vector2Int?)null;
         sightlines.Clear();
         retired.Clear();
         foreach(var entry in visible)
         {
-            if(!OnScreen(At(plan.Position(sim.people[entry.Key],minute)),4)) retired.Add(entry.Key);
+            if(!Show(sim.people[entry.Key]) || !OnScreen(At(plan.Position(sim.people[entry.Key],minute)),4)) retired.Add(entry.Key);
         }
         foreach(int id in retired)
         {
@@ -247,8 +249,10 @@ public sealed class Neighbourhood
             pools[Housemate.Design(id,sim.people[id].age)-4].Push(actor);
             visible.Remove(id);
         }
+        if(view.orthographicSize>34) return;
         foreach(var p in sim.people)
         {
+            if(!Show(p)) continue;
             if(p.activity!=Activity.Travel && (plan.Station(p).Point-focus).sqrMagnitude>radius*radius) continue;
             Vector2 pos=plan.Position(p,minute);
             bool walking=p.activity==Activity.Travel;
@@ -259,7 +263,8 @@ public sealed class Neighbourhood
             float size=actor.SizeFor(p.id,p.age);
             if(walking)
             {
-                pedestrians.Add(view.transform.InverseTransformPoint(at+Vector3.up*size));
+                size*=.32f;
+                actor.root.localScale=Vector3.one*size;
                 Vector2 v=plan.Position(p,minute+.015f)-plan.Position(p,minute-.015f);
                 yaw=Mathf.Atan2(-v.x,v.y)*Mathf.Rad2Deg;
             }
@@ -270,32 +275,49 @@ public sealed class Neighbourhood
                 Draw(furniture[(int)p.activity],at,size,yaw);
             }
             actor.Perform(p.activity,at,yaw,time+p.id%29);
-            sightlines.Add(view.transform.InverseTransformPoint(at+Vector3.up*size));
+            if(p.id==tracking) sightlines.Add(view.transform.InverseTransformPoint(at+Vector3.up*size));
         }
     }
 
-    public void Render(Vector2 point,float angle,float size,float dt,int tracking)
+    public static float Pitch(float size) => Mathf.Lerp(19,53,Mathf.InverseLerp(.65f,19,size))+
+        Mathf.SmoothStep(0,37,Mathf.InverseLerp(19,95,size));
+
+    public void Render(Vector2 point,float angle,float size,float dt,int tracking,Vector2? bus)
     {
         root.SetActive(true);
         focus=point;
         time+=dt;
         view.orthographicSize=size;
-        view.transform.rotation=Quaternion.Euler(Mathf.Lerp(17,52,Mathf.InverseLerp(1.5f,19,size)),angle,0);
-        float radius=size*(view.aspect+1.6f)+10;
-        float height=.86f;
-        if(tracking>=0)
+        view.transform.rotation=Quaternion.Euler(Pitch(size),angle,0);
+        float radius=size*Mathf.Sqrt(view.aspect*view.aspect+1/Mathf.Pow(view.transform.forward.y,2))+9;
+        view.farClipPlane=Mathf.Max(320,radius*2+70);
+        float height=0;
+        if(tracking>=0 && size<9)
         {
             var person=sim.people[tracking];
+            height=.33f;
             if(person.activity==Activity.Sleeping) height=.92f;
             else if(person.activity!=Activity.Travel) height=1.04f;
-            if(person.age<16) height-=.33f*(1-person.age/16f);
+            if(person.age<16) height-=.12f*(1-person.age/16f);
         }
         view.transform.position=At(point,height)-view.transform.forward*(radius+16);
         QualitySettings.shadowDistance=radius*2+34;
-        ground.SetVector("_Map",new Vector4(.46f,.565f,1/(32000*Units),time));
-        Graphics.DrawMesh(plane,Matrix4x4.TRS(At(point),Quaternion.identity,Vector3.one*radius),ground,Layer,view);
+        var projection=new Vector4(.46f,.565f,1/(32000*Units),time);
+        ground.SetVector("_Map",projection);
+        var transform=Matrix4x4.TRS(At(point),Quaternion.identity,Vector3.one*radius);
+        Graphics.DrawMesh(plane,transform,ground,Layer,view,0,null,false,true);
+        if(size>31 && size<52)
+        {
+            atlas.SetVector("_Map",projection);
+            atlas.SetFloat("_Opacity",Mathf.SmoothStep(0,1,Mathf.InverseLerp(31,52,size)));
+            Graphics.DrawMesh(plane,transform,atlas,Layer,view,0,null,false,false);
+        }
+        People(radius,tracking);
+        if(size>=52) { street=""; return; }
         Roads(radius);
-        People(radius);
-        Lots(radius);
+        if(bus.HasValue) sightlines.Add(view.transform.InverseTransformPoint(At(bus.Value,.33f)));
+        Buildings(radius,size);
+        if(size<32) traffic.Render(focus,radius,minute,tracking>=0 || bus.HasValue);
+
     }
 }

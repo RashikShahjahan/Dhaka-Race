@@ -1,5 +1,6 @@
 Shader "Dhaka/Terracotta"
 {
+    Properties { _MainTex ("Paint", 2D) = "white" {} }
     SubShader
     {
         Tags { "RenderType"="Opaque" }
@@ -8,6 +9,7 @@ Shader "Dhaka/Terracotta"
             Tags { "LightMode"="ForwardBase" }
             CGPROGRAM
             #pragma target 3.0
+            #pragma multi_compile_local __ PAINTED
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_fwdbase nolightmap nodirlightmap nodynlightmap novertexlight
@@ -33,6 +35,7 @@ Shader "Dhaka/Terracotta"
                 return o;
             }
             float4 _SkyTint;
+            sampler2D _MainTex;
             float _Apartment;
             float4 _Soles[4];
             float grain(float2 p) {
@@ -49,6 +52,13 @@ Shader "Dhaka/Terracotta"
                 float3 v=normalize(UNITY_MATRIX_V[2].xyz);
                 float3 l=_WorldSpaceLightPos0.xyz;
                 float3 albedo=i.color.rgb;
+                #if PAINTED
+                float4 paint=tex2D(_MainTex,i.rest.xy);
+                clip(paint.a-.36);
+                float2 origin=unity_ObjectToWorld._m03_m23;
+                float tint=frac(sin(dot(origin,float2(32.51,17.3)))*57.61);
+                albedo*=paint.rgb*lerp(float3(.78,.88,.94),float3(1.06,.95,.81),tint);
+                #endif
                 float type=round(i.color.a*255);
                 if(type<1) return float4(albedo,1);
                 float spec=.025,shine=24,rim=.055;
@@ -99,6 +109,12 @@ Shader "Dhaka/Terracotta"
                 float edge=pow(1-saturate(dot(n,v)),3);
                 lit+=edge*rim*(.4+.6*saturate(n.y)) * float3(1,.82,.64);
                 lit+=spec*pow(saturate(dot(n,normalize(l+v))),shine)*shadow*_LightColor0.rgb;
+                #if PAINTED
+                // A warm interior glow behind dark, cool glass after dusk.
+                float glass=smoothstep(.03,.12,albedo.b-albedo.r)*(1-smoothstep(.35,.57,albedo.g));
+                float on=step(.38,frac(sin(dot(floor(i.world.xyz*float3(1.6,1.2,1.6)),float3(41,13,89)))*314));
+                lit+=float3(1,.61,.24)*glass*on*saturate((.87-_SkyTint.r)*2.5);
+                #endif
                 if(_Apartment>.5) {
                     if(i.world.y<.2 && n.y>.95) {
                         [unroll] for(int j=0;j<4;j++) {

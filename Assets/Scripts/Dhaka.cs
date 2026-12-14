@@ -35,11 +35,28 @@ public sealed class Dhaka
     public int[] Edges { get; private set; }
     public string[] StreetNames { get; private set; }
     public Texture2D Terrain { get; private set; }
-    readonly byte[] cover=new byte[Size*Size];
+    // One continuous, linear data texture for the close terrain and the aerial view.
+    // Red is land cover, green road class and blue the footprint of a building.
+    const int Detail=4096;
+    readonly Color32[] cover=new Color32[Detail*Detail];
+    public int Index(Vector2 point)
+    {
+        var uv=UV(point);
+        int x=Mathf.FloorToInt(uv.x*Detail), y=Mathf.FloorToInt(uv.y*Detail);
+        return x>=0 && x<Detail && y>=0 && y<Detail?(Detail-1-y)*Detail+x:-1;
+    }
+    public int Pitch => Detail;
+    public Color32 Land(int index) => (uint)index<cover.Length?cover[index]:default;
+    public void MarkBuilding(int index,byte paint) { cover[index].b=paint; }
+    public void UploadTerrain()
+    {
+        Terrain=new Texture2D(Detail,Detail,TextureFormat.RGBA32,true,true){wrapMode=TextureWrapMode.Clamp};
+        Terrain.SetPixels32(cover);
+        Terrain.Apply(true,true);
+    }
     public byte Surface(Vector2 point)
     {
-        var p=Pixel(point);
-        return p.x>=0 && p.x<Size && p.y>=0 && p.y<Size?cover[p.y*Size+p.x]:(byte)0;
+        return (byte)(Land(Index(point)).r/127);
     }
     public Vector2 World(Vector2 uv) => (uv-new Vector2(.46f,.435f))*32000;
     public Place District(Vector2 point)
@@ -142,35 +159,36 @@ public sealed class Dhaka
         {
             bool water = file.ReadInt32() != 0;
             var ink = water ? new Color32(111, 190, 202, 255) : new Color32(132, 193, 140, 255);
-            var points = new Vector2Int[file.ReadInt32() / 8];
-            int low = Size, high = 0;
-            for (int j = 0; j < points.Length; j++)
+            var points = new Vector2[file.ReadInt32() / 8];
+            float low=Detail,high=0;
+            for(int j=0;j<points.Length;j++)
             {
-                int y = (points[j] = Pixel(new Vector2(file.ReadSingle(), file.ReadSingle()))).y;
-                low = Math.Min(y, low);
-                high = Math.Max(y, high);
+                var p=points[j]=UV(new Vector2(file.ReadSingle(),file.ReadSingle()))*Detail;
+                low=Math.Min(low,p.y);
+                high=Math.Max(high,p.y);
             }
-            for (int y = low; y < high; y++)
+            for(int y=Math.Max(0,(int)low);y<Math.Min(Detail,high);y++)
             {
                 hits.Clear();
-                var a = points[points.Length - 1];
-                foreach (var b in points)
+                var a=points[points.Length-1];
+                float row=y+.5f;
+                foreach(var b in points)
                 {
-                    if ((a.y > y) != (b.y > y)) hits.Add(a.x + (b.x - a.x) * (float)(y - a.y) / (b.y - a.y));
-                    a = b;
+                    if((a.y>row)!=(b.y>row)) hits.Add(a.x+(b.x-a.x)*(row-a.y)/(b.y-a.y));
+                    a=b;
                 }
                 hits.Sort();
-                for (int j = 1; j < hits.Count; j += 2)
-                    for (int x = (int)hits[j-1]; x <= hits[j]; x++)
+                for(int j=1;j<hits.Count;j+=2)
+                {
+                    int end=Math.Min(Detail,Mathf.CeilToInt(hits[j]-.5f));
+                    for(int x=Math.Max(0,Mathf.CeilToInt(hits[j-1]-.5f));x<end;x++)
                     {
-                        Plot(map, x, y, ink);
-                        if(x>=0 && x<Size && y>=0 && y<Size) cover[y*Size+x]=water?(byte)2:(byte)1;
+                        cover[(Detail-1-y)*Detail+x].r=water?(byte)254:(byte)127;
+                        Plot(map,x*Size/Detail,y*Size/Detail,ink);
                     }
+                }
             }
         }
-        Terrain=new Texture2D(Size,Size,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp};
-        Terrain.SetPixels32(map);
-        Terrain.Apply(false,true);
         RoadCount = edges.Length / 3;
         float nearest = float.MaxValue;
         for (int e = 0; e < edges.Length; e += 3)
@@ -184,6 +202,20 @@ public sealed class Dhaka
             var a = Pixel(start);
             var b = Pixel(end);
             bool major = (flags & 7) >= 3;
+            Vector2 u=UV(start)*Detail,v=UV(end)*Detail;
+            int steps=Math.Max(1,Mathf.CeilToInt((v-u).magnitude*1.3f));
+            for(int j=0;j<=steps;j++)
+            {
+                var at=Vector2.Lerp(u,v,(float)j/steps);
+                int x=(int)at.x,y=(int)at.y;
+                if(x<1 || x>=Detail-1 || y<1 || y>=Detail-1) continue;
+                int k=(Detail-1-y)*Detail+x;
+                if(major)
+                {
+                    cover[k].g=cover[k-1].g=cover[k+1].g=cover[k-Detail].g=cover[k+Detail].g=255;
+                }
+                else if(cover[k].g==0) cover[k].g=120;
+            }
             int count = Math.Max(1, Math.Max(Math.Abs(b.x - a.x), Math.Abs(b.y - a.y)));
             for (int i = 0; i <= count; i++)
             {

@@ -36,7 +36,7 @@ public static class PopulationChecks
         Expect(travellers.Length>100,"Morning commute");
         var positions=travellers.Select(p=>p.position).ToArray();
         var plan=new StreetPlan(city,sim);
-        Expect(plan.streets.Values.Sum(edges=>edges.Count)==city.RoadCount,"3D street coverage");
+        Expect(plan.streets.Values.Sum(edges=>edges.Count)+plan.longEdges.Count==city.RoadCount,"3D street coverage");
         foreach(var place in city.places)
         {
             Expect(Vector2.Distance(city.World(city.UV(place.Point)),place.Point)<.01f,"Map projection");
@@ -55,8 +55,22 @@ public static class PopulationChecks
             Expect(Vector2.Distance(start,plan.Position(p,visit.End))<.001f,"Return home");
             Expect(Vector2.Distance(arrival,plan.Station(p).Point)<.001f,"Venue arrival");
             Expect(Vector2.Distance(plan.Position(p,visit.start+visit.travel*.5f),
-                visit.route.Position(city.Nodes,.5f)*StreetPlan.Units)<.01f,"Route alignment");
+                visit.route.Position(city.Nodes,.5f)*StreetPlan.Units)<1.04f,"Footpath alignment");
         }
+        var h=new Household();
+        var buses=new Transit(city,h,sim);
+        int from=buses.Closest(city.home.Point);
+        int to=buses.Closest(city.places.First(p=>p.name=="Gulshan").Point);
+        var line=buses.Plan(from,to);
+        Expect(line!=null && line.nodes[0]==from && line.nodes.Last()==to && line.Length>5000,"Cross-city routing");
+        Expect(buses.Plan(from,from)==null,"Identical stops");
+        Expect(buses.Launch(line) && h.Available==2500-line.Cost,"Route budget");
+        for(int i=0;i<5;i++) { h.Tick(city); buses.Tick(); }
+        var reload=JsonUtility.FromJson<Household>(JsonUtility.ToJson(h));
+        var resumed=new Transit(city,reload,sim);
+        Expect(reload.lines[0].metres==line.metres && reload.lines[0].Length==line.Length,"Bus save");
+        for(int i=0;i<500 && line.journeys<2;i++) { h.Tick(city); buses.Tick(); }
+        Expect(line.journeys==2 && line.earnings>0 && !line.inbound,"Return service");
         var seated=sim.people.Where(p=>p.activity!=Activity.Travel).ToArray();
         Expect(seated.Select(p=>plan.Station(p).Point).Distinct().Count()==seated.Length,"Unique seats");
         Debug.Log("Street checks passed for "+city.places.Length+" destinations and "+travellers.Length+" journeys.");

@@ -56,6 +56,12 @@ public sealed class CityPopulation
             }
         }
 
+        public int Segment(float progress)
+        {
+            int hi=Array.BinarySearch(cumulative,progress*Length);
+            return Mathf.Clamp((hi<0?~hi:hi)-1,0,nodes.Length-2);
+        }
+
         public Vector2 Position(Vector2[] graph,float progress)
         {
             float along = progress*Length;

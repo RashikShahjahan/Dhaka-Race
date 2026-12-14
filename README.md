@@ -1,12 +1,50 @@
 # Dhaka Life
 
-Share a flat by the Buriganga with Maya and Rafi. Plan their days, balance a household budget, get to know neighbours and explore Dhaka. This is an offline single-player Unity 6.7 simulation.
+Explore a continuous model of Dhaka, from launches on the Buriganga to the towers of Gulshan. Follow residents through the day, run bus services and manage a household in Sadarghat. This is an offline single-player Unity 6.7 simulation.
 
-![Maya and Rafi at home in Sadarghat](docs/home.png)
+![Morning on the Buriganga](docs/street.png)
 
 ## Play
 
-Open the project root in Unity **6000.7.0f1**, open **Assets/Scenes/Sadarghat.unity** and press Play. The scene builds its geometry at runtime. The locally built Mac player is **build/Dhaka Life.app**.
+Open **build/Dhaka Life.app** on Apple silicon, or open the project in Unity **6000.7.0f1**, open **Assets/Scenes/Sadarghat.unity** and press Play. The city is built at startup from the bundled map, census, routes and scenery.
+
+New games start at Sadarghat. Saved games reopen near the last camera position. Zoom out to see [Greater Dhaka](docs/citywide.png), then double-click an area to zoom back to street level. The camera tilts toward north-up as you pull back. Dark dots in the aerial view are residents on journeys. Use **Find a place** to search for a neighbourhood or landmark and choose **Explore 3D**.
+
+| City controls | Action |
+| --- | --- |
+| WASD, arrows or left-drag | Pan across the map and release the camera from a person or bus |
+| Scroll or + / − buttons | Zoom between a street and the whole city |
+| Right-drag or Q / E | Rotate the street camera |
+| Citywide / Street | Fit Dhaka or zoom to the current centre |
+| M | Find a place |
+| L | Inspect residents and home density |
+| B | Open or close bus lines |
+| Space | Pause or resume |
+| 1, 2, 3 | City speed of 1×, 8× or 40× |
+| Esc | Cancel the current operation, unfollow or pause |
+| N | Go home or return to the neighbourhood from home |
+
+At 1×, eight seconds pass per simulated minute. **Find a walker** follows the nearest travelling resident. **See day** opens their schedule. A close-up room opens when the selected person is indoors. To follow someone at home, choose them in **Residents** and select **Follow in 3D**.
+
+![Following a resident](docs/walker.png)
+
+## Run a bus service
+
+Choose **Run a bus line**, click a street for the first stop and click again at least 300 route metres away. Pan or zoom as needed. Review the path, passenger estimate and cost, then press **Launch**. Pick another end stop before launching to try a different route. A bus runs both ways automatically. Try 8× or 40× to see several arrivals.
+
+![Planning a bus line from Sadarghat](docs/route.png)
+
+Each of up to six lines uses a shortest path through the two-way street graph. This is a game approximation without vehicle access or one-way restrictions. The launch fee and fares use the household wallet. Costs depend on length, speed follows local congestion, and estimated ridership depends on density and the number of awake residents and travellers near the departing stop. Estimates do not move residents off their scheduled paths. The bus earns money at each terminus.
+
+Use **Bus lines** to cycle through services, fit a route, follow a bus or retire a line. Retirement ends service without refunding the launch fee. Routes, progress, riders and earnings save with the household.
+
+![Following a bus through Old Dhaka](docs/bus.png)
+
+## Household
+
+Choose **Home** to spend time with Maya and Rafi. You can also launch the player with `-home` to start here.
+
+![Maya and Rafi at home in Sadarghat](docs/home.png)
 
 The camera opens close to the housemates. Scroll in to follow the selected person or click their active portrait for a full-body view. **Fit** shows [the whole apartment](docs/flat.png). Press **F** to return to the opening camera distance.
 
@@ -20,7 +58,7 @@ Click the kitchen to cook, the desk to work, or the dining table to share a meal
 | A | Activities, food delivery and neighbours |
 | M or front door | Explore Dhaka |
 | L or City life | Watch residents across Dhaka |
-| N or Explore 3D | Open the current neighbourhood or follow the selected resident in 3D |
+| N or Explore 3D | Return to the city or follow the selected resident in 3D |
 | Space | Pause or resume |
 | 1, 2, 3 | Normal, 3× or 8× speed |
 | Scroll / right-drag | Zoom / turn the view |
@@ -31,21 +69,19 @@ Four game minutes pass per second at normal speed. Menus pause the clock, except
 
 Both housemates use the same wallet. Plans reserve their costs. Cancelling an outing after an encounter still uses its fee. Up to Tk 250 of available money goes toward expenses at midnight. Cooking at home is free. Design practice and completed commissions increase skill, and higher levels pay more. Exhaustion or severe hunger halves a commission's pay.
 
-## Explore in 3D
+## City model
 
-Press **M**, search for a neighbourhood, select it and click **Explore 3D**. The view opens near a resident when possible. You can also double-click any point on the live map or scroll in past maximum map zoom. Drag to pan, right-drag to rotate and scroll to zoom. To return to the live map, zoom all the way out or press **L**.
+The same 12,614 fictional residents appear on the map and in the street simulation. The world uses the mapped roads, parks and waterways at a compressed scale. Buildings are procedurally aligned with street frontages using neighbourhood styles and population density. They are representative scenery. Vehicle sizes, waterfront launches, decorative pavement crowds and traffic are stylized. Only scheduled residents have individual profiles. Traffic does not simulate collisions.
 
-![Following a resident through Kotwali](docs/walker.png)
+![Gulshan at dusk](docs/dusk.png)
 
-Click a person to travel with them. **Find a walker** jumps to the closest person on a journey, which can take you outside the area if the streets are quiet. **See day** opens their schedule. Dragging releases the camera. At street speed 1×, eight real seconds pass per simulated minute. Use **Space** to pause, or **8×** and **40×** to move through a shift or a school day faster.
+Interior activities use assigned cutaways near mapped routes, with short connecting walks from the pavement. Several people at the same street node may share one room. All resident journeys use a walking animation. The number of people in view varies by place and time of day.
 
 ![A classroom in Darus Salam](docs/school.png)
 
-The same 12,614 fictional residents appear in both views. The 3D scene uses the mapped roads, parks and waterways at a compressed scale. Buildings, furniture, entrances and activities are stylized. The simulation assigns home and venue interiors to nearby lots, with short connecting walks at the ends of the mapped routes. Several people using the same street node may share a cutaway. All journeys use a walking animation. The number of people in view varies by place and time of day.
-
 ## Watch the city
 
-Press **L** or click **City life**. Each moving dot follows a fictional resident. Select one, choose **Follow** and speed up time to see the trip along mapped streets. **Household** cycles through the people who live at the same home. **Follow in 3D** takes you into the same person’s day at street level. To explore a particular part of Dhaka, choose a destination on the city map and click **City life**.
+Press **L** or click **Residents**. Each moving dot follows a fictional resident. Select one, choose **Follow** and speed up time to see the trip along mapped streets. **Household** cycles through the people who live at the same home. **Follow in 3D** takes you into the same person’s day at street level. To explore a particular part of Dhaka, choose a destination on the city map and click **City life**.
 
 ![The city on a Sunday morning](docs/city-life.png)
 
@@ -64,7 +100,7 @@ Switch to **Home density** to see [the residential estimates](docs/density.png).
 
 Pick a pin or search the [city map](docs/map.png). At an encounter, choose a shared activity or stay for a chat. Each housemate builds their own friendships. At 25 friendship, open **Activities → Neighbours** to call that person. Switch portraits during an outing to see the other housemate's day.
 
-The city is represented by the home and individual outing scenes. Eleven destinations use their own landmark models. Other sites use representative buildings or a park. The apartment, people, shop assignments, prices, travel times and finances are simulation details. Locations are approximate.
+The optional household outings still use individual scenes. Eleven destinations use their own landmark models. Other sites use representative buildings or a park. The apartment, people, shop assignments, prices, travel times and finances are simulation details. Locations are approximate.
 
 The game saves every 45 seconds, on quit and through **Menu → Save & resume**. On macOS the save is in `~/Library/Application Support/Buriganga/Dhaka Life/household.json`. There is no import of earlier game saves.
 
@@ -79,7 +115,7 @@ Tools/build-mac.sh
 
 The Python check uses the standard library. It reconciles census totals, checks the grid and verifies each of the 25,228 baked paths against the street graph. It also validates database hashes, place names and coordinates, congestion profiles, shop assignments, Bangla clips and credits. The build runs **Dhaka → Run simulation checks**, builds the player and verifies an ad hoc signature. The local build is for Apple silicon and has no Apple notarization.
 
-To generate preview images without touching the household save, run the following command. The player captures full-body and close-up views, the apartment and six household activities. It logs the capture directory, checks the 3D camera in all 150 neighbourhoods, verifies a moving resident and returns to the live map before exiting.
+To generate preview images without touching the household save, run the following command. The player captures full-body and close-up views, the apartment and six household activities. It logs the capture directory, captures city and bus views, checks the 3D camera in all 150 neighbourhoods, verifies a moving resident and returns to the live map before exiting.
 
 ```sh
 "build/Dhaka Life.app/Contents/MacOS/Dhaka Life" -lifePreview -screen-fullscreen 0 -logFile "$PWD/build/player.log"
@@ -100,7 +136,7 @@ The player bundles the contents of [Assets/StreamingAssets/Dhaka](Assets/Streami
 | density.json | All 3,657 WorldPop cells in map coordinates, with density in residents per square kilometre |
 | venues.json | 10,553 business records followed by 5,287 public venues, with coordinates, categories and original name fields |
 | routines.bin | Household and resident IDs by record order, sampled ages and roles, venue references and A* paths through the original graph |
-| Models | Eighteen original GLBs. The Unity reader uses the painted main meshes. |
+| Models | 32 original GLBs. The city uses embedded façade textures and the main painted meshes. |
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Congestion profiles adapt Sadia Tabassum's [Dhaka Traffic Data](https://doi.org/10.17632/phkvy2xwrt.1). See [attribution and licences](ATTRIBUTION.txt) for the original source notes, price references, voice credits and font licences.
 

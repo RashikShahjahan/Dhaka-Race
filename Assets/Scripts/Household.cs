@@ -61,6 +61,9 @@ public class Household
 {
     public int clock = 8 * 60, funds = 2500, bond = 32, selected, palette, upgrades, visits;
     public bool autonomy = true;
+    public Vector2 cityCentre;
+    public float citySize,cityYaw;
+    public List<BusLine> lines=new List<BusLine>();
     public Resident[] people = { new Resident { name = "Maya" }, new Resident { name = "Rafi", food = 74, social = 66, joy = 55 } };
     public string news = "A new morning by the Buriganga";
     public Resident Active => people[selected];

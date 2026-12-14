@@ -8,9 +8,13 @@ public sealed class StreetPlan
 {
     public const float Units=.08f, Lot=5.4f, Block=Lot*4;
     public readonly Dictionary<Vector2Int,List<int>> streets=new Dictionary<Vector2Int,List<int>>();
+    public readonly List<int> longEdges=new List<int>();
     public readonly Dictionary<Vector2Int,float> clearance=new Dictionary<Vector2Int,float>();
     public readonly Dictionary<Vector2Int,List<int>> rooms=new Dictionary<Vector2Int,List<int>>();
     readonly Dictionary<int,List<Vector2Int>> byNode=new Dictionary<int,List<Vector2Int>>();
+    readonly Dictionary<(int,int),float> widths=new Dictionary<(int,int),float>();
+    readonly Dictionary<(int,int),Vector2> outerCurbs=new Dictionary<(int,int),Vector2>();
+    static (int,int) Link(int a,int b) => (Mathf.Min(a,b),Mathf.Max(a,b));
     readonly Dhaka city;
     readonly CityPopulation sim;
     readonly Seat[,] seats;
@@ -22,7 +26,7 @@ public sealed class StreetPlan
     }
     public static Vector3 At(Vector2 p,float height=0) => new Vector3(p.x,height,-p.y);
     public static Vector2 Flat(Vector3 p) => new Vector2(p.x,-p.z);
-    public static float Width(int flags) => (flags&7)>=4?1.22f:(flags&7)>=3?.93f:.56f;
+    public static float Width(int flags) => (flags&7)>=4?.95f:(flags&7)>=3?.73f:(flags&7)==2?.49f:.36f;
     public static Vector2Int Cell(Vector2 p) => Vector2Int.RoundToInt(p/Lot);
     public static Vector2Int Chunk(Vector2 p) => Vector2Int.FloorToInt(p/Block);
 
@@ -35,8 +39,21 @@ public sealed class StreetPlan
             Vector2 a=city.Nodes[city.Edges[e]]*Units, b=city.Nodes[city.Edges[e+1]]*Units;
             var chunk=Chunk((a+b)*.5f);
             if(!streets.TryGetValue(chunk,out var list)) streets[chunk]=list=new List<int>();
-            list.Add(e);
+            if((a-b).sqrMagnitude>Block*Block) longEdges.Add(e);
+            else list.Add(e);
             float radius=Width(city.Edges[e+2]);
+            widths[Link(city.Edges[e],city.Edges[e+1])]=radius;
+            // Divided roads can have two nearby parallel paths. Prefer the
+            // outside pavement if one side falls on the other carriageway.
+            if(radius>.6f)
+            {
+                var dir=(b-a).normalized;
+                var offset=new Vector2(dir.y,-dir.x)*(radius+.08f);
+                var mid=(a+b)*.5f;
+                bool Road(Vector2 p) => city.Land(city.Index(p/Units)).g>0;
+                bool left=Road(mid+offset),right=Road(mid-offset);
+                if(left!=right) outerCurbs[Link(city.Edges[e],city.Edges[e+1])]=left?-offset:offset;
+            }
             int n=Mathf.Max(1,Mathf.CeilToInt((a-b).magnitude));
             for(int i=0;i<=n;i++)
             {
@@ -121,11 +138,33 @@ public sealed class StreetPlan
         float progress=visit.Progress(minute);
         // Include short walks between the road network and each doorway.
         float leg=.42f/visit.travel;
-        if(progress<leg) return Vector2.Lerp(seats[p.id,0].Point,visit.route.Position(city.Nodes,leg)*Units,progress/leg);
-        if(progress>1-leg)
+        Vector2 footpath=Sidewalk(visit.route,Mathf.Clamp(progress,leg,1-leg));
+        if(progress<leg) return Vector2.Lerp(seats[p.id,0].Point,footpath,progress/leg);
+        if(progress>1-leg) return Vector2.Lerp(footpath,Station(p).Point,(progress-1+leg)/leg);
+        return footpath;
+    }
+
+    // Average both adjoining normals at bends to keep footsteps continuous.
+    public Vector2 Sidewalk(Route route,float progress)
+    {
+        var nodes=route.nodes;
+        if(nodes.Length<2 || route.Length==0) return city.Nodes[nodes[0]]*Units;
+        int i=route.Segment(progress);
+        Vector2 A(int k) => city.Nodes[nodes[k]]*Units;
+        Vector2 Offset(int k)
         {
-            return Vector2.Lerp(visit.route.Position(city.Nodes,1-leg)*Units,Station(p).Point,(progress-1+leg)/leg);
+            var link=Link(nodes[k],nodes[k+1]);
+            if(outerCurbs.TryGetValue(link,out var curb)) return curb;
+            var v=(A(k+1)-A(k)).normalized;
+            float width=widths[link]+.08f;
+            return new Vector2(v.y,-v.x)*width;
         }
-        return visit.route.Position(city.Nodes,progress)*Units;
+        var side=Offset(i);
+        var left=i>0?(Offset(i-1)+side)*.5f:side;
+        var right=i+2<nodes.Length?(Offset(i+1)+side)*.5f:side;
+        var point=route.Position(city.Nodes,progress)*Units;
+        float start=Vector2.Distance(A(i),point),end=Vector2.Distance(point,A(i+1));
+        if(start+end<2) return point+Vector2.Lerp(left,right,start/Mathf.Max(start+end,.001f));
+        return point+(start<1?Vector2.Lerp(left,side,start):Vector2.Lerp(right,side,end));
     }
 }

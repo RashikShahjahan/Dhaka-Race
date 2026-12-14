@@ -7,14 +7,15 @@ using UnityEngine;
 // optional sign overlays. Read only the main tightly packed triangle mesh.
 public static class DhakaModel
 {
-    [Serializable] class FileInfo { public Accessor[] accessors; public View[] bufferViews; public Part[] meshes; }
+    [Serializable] class FileInfo { public Accessor[] accessors; public View[] bufferViews; public Part[] meshes; public Picture[] images; }
     [Serializable] class Accessor { public int bufferView, componentType, count; }
-    [Serializable] class View { public int byteOffset; }
+    [Serializable] class View { public int byteOffset, byteLength; }
+    [Serializable] class Picture { public int bufferView; }
     [Serializable] class Part { public Primitive[] primitives; }
     [Serializable] class Primitive { public int indices; public Attributes attributes; }
-    [Serializable] class Attributes { public int POSITION, NORMAL, COLOR_0; }
+    [Serializable] class Attributes { public int POSITION, NORMAL, COLOR_0, TEXCOORD_0; }
 
-    public static Mesh Load(string name)
+    public static Mesh Load(string name, Material painted=null)
     {
         string path=Path.Combine(Application.streamingAssetsPath,"Dhaka","Models",name+".glb");
         using var reader=new BinaryReader(File.OpenRead(path));
@@ -52,6 +53,18 @@ public static class DhakaModel
             triangles[i]=!indexed?i:indices.componentType==5123?reader.ReadUInt16():reader.ReadInt32();
         Array.Reverse(triangles);
         var mesh=new Mesh {name=name, vertices=vertices,normals=normals,colors32=colors,triangles=triangles};
+        if(painted && file.images!=null && file.images.Length>0)
+        {
+            var uv=new Vector2[Seek(attributes.TEXCOORD_0).count];
+            for(int i=0;i<uv.Length;i++) uv[i]=new Vector2(reader.ReadSingle(),1-reader.ReadSingle());
+            mesh.uv=uv;
+            var image=file.bufferViews[file.images[0].bufferView];
+            reader.BaseStream.Position=start+image.byteOffset;
+            var atlas=new Texture2D(2,2,TextureFormat.RGBA32,true){name=name,anisoLevel=4};
+            if(!atlas.LoadImage(reader.ReadBytes(image.byteLength),true)) throw new InvalidDataException(name);
+            painted.mainTexture=atlas;
+            painted.EnableKeyword("PAINTED");
+        }
         mesh.RecalculateBounds();
         mesh.UploadMeshData(true);
         return mesh;

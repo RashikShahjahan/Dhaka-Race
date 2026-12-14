@@ -9,8 +9,20 @@ public partial class DhakaLife
     float streetSize,streetYaw=-27;
     int streetSpeed=1, tracking=-1;
     bool streetDrag;
-    Vector2 press;
-    const float Wide=25,Close=1.37f;
+    Vector2 press,zoomAnchor;
+    float scrollRemaining;
+    void ZoomWheel(float delta)
+    {
+        zoomAnchor=pointer;
+        scrollRemaining=Mathf.Clamp(scrollRemaining+delta*.08f,-2,2);
+    }
+    const float Wide=1480,Close=.49f;
+    Transit transit;
+    BusLine followingBus, proposal;
+    bool network,planning;
+    int departure=-1,selectedLine;
+    float Yaw => streetYaw*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(30,130,streetSize)));
+    float FollowSize(int id) => population.people[id].activity==Activity.Travel?1.21f:2.45f;
     float Minute => home.clock%1440+fraction;
 
     int Nearest(Vector2 point,bool walkersOnly=false,int skip=-1,Dhaka.Place area=null)
@@ -32,7 +44,11 @@ public partial class DhakaLife
         if(streets==null) streets=new Neighbourhood(city,population,clay,view);
         streetCentre=metres*Units;
         streetYaw=-27;
-        streetSize=resident>=0?2.45f:frameLocal?13:Wide;
+        streetSize=resident>=0?FollowSize(resident):frameLocal?14:22;
+        followingBus=null;
+        network=retire=false;
+        scrollRemaining=0;
+        CancelPlan();
         tracking=resident;
         if(frameLocal)
         {
@@ -46,7 +62,7 @@ public partial class DhakaLife
                 int local=Nearest(streetCentre,area:area);
                 if(local>=0) target=streets.plan.Position(population.people[local],Minute);
                 float distance=Vector2.Distance(streetCentre,target);
-                streetSize=Mathf.Clamp(distance*.72f,13,Wide);
+                streetSize=Mathf.Clamp(distance*.72f,13,25);
                 var shifted=Vector2.MoveTowards(target,streetCentre,streetSize*.7f);
                 if(city.District(shifted/Units)==area) streetCentre=shifted;
                 else if(local>=0) streetCentre=target;
@@ -59,6 +75,18 @@ public partial class DhakaLife
         Open(Panel.Street);
     }
 
+    void ResumeCity()
+    {
+        if(streets!=null) { Open(Panel.Street); return; }
+        if(home.citySize>=Close && home.citySize<=Wide)
+        {
+            EnterStreet(home.cityCentre/Units);
+            streetSize=home.citySize;
+            streetYaw=home.cityYaw;
+        }
+        else EnterStreet(city.home.Point,-1,true);
+    }
+
     void ToMap()
     {
         watched=tracking>=0?tracking:Nearest(streetCentre);
@@ -69,15 +97,55 @@ public partial class DhakaLife
         Open(Panel.Life);
     }
 
-    void StreetFrame(float dt)
+    void EscapeStreet()
     {
-        streets.minute=Minute;
-        if(tracking>=0) streetCentre=streets.plan.Position(population.people[tracking],Minute);
-        streets.Render(streetCentre,streetYaw,streetSize,Mathf.Min(streetSpeed,2)*dt,tracking);
+        if(planning) CancelPlan();
+        else if(retire) retire=false;
+        else if(network) network=false;
+        else if(tracking>=0 || followingBus!=null) Release();
+        else streetSpeed=streetSpeed==0?1:0;
     }
 
-    Vector2 GroundDelta(Vector2 delta) => Flat(Quaternion.Euler(0,streetYaw,0)*
-        new Vector3(delta.x,0,delta.y/view.transform.forward.y))*(2*streetSize/H);
+    void Release() { tracking=-1; followingBus=null; }
+
+    void StreetFrame(float dt)
+    {
+        if(panel==Panel.Street && !preview)
+        {
+            if(Mathf.Abs(scrollRemaining)>.0001f)
+            {
+                float amount=scrollRemaining*(1-Mathf.Exp(-dt*17));
+                scrollRemaining-=amount;
+                StreetZoom(Mathf.Exp(amount),zoomAnchor);
+            }
+            float x=Input.GetAxisRaw("Horizontal"),y=Input.GetAxisRaw("Vertical");
+            if(x!=0 || y!=0)
+            {
+                Release();
+                Pan(GroundDelta(new Vector2(x,-y)*H*dt*.66f));
+            }
+            if(Input.GetKey(KeyCode.Q)) streetYaw-=dt*65;
+            if(Input.GetKey(KeyCode.E)) streetYaw+=dt*65;
+        }
+        streets.minute=Minute;
+        if(tracking>=0) streetCentre=streets.plan.Position(population.people[tracking],Minute);
+        if(followingBus!=null) streetCentre=BusPoint(followingBus)*Units;
+        home.cityCentre=streetCentre;
+        home.cityYaw=streetYaw;
+        home.citySize=tracking>=0 || followingBus!=null?Mathf.Max(streetSize,10):streetSize;
+        streets.Render(streetCentre,Yaw,streetSize,panel==Panel.Street?Mathf.Min(streetSpeed,2)*dt:0,
+            tracking,followingBus==null?(Vector2?)null:streetCentre);
+        if(streetSize<52) foreach(var line in home.lines)
+        {
+            float d=line.Position(city,home.clock,fraction);
+            Vector2 dir=line.Point(city,d+3)-line.Point(city,d-3);
+            streets.traffic.Draw(line.color,line.Point(city,d),line.inbound?-dir:dir);
+        }
+    }
+
+    Vector2 BusPoint(BusLine line) => line.Point(city,line.Position(city,home.clock,fraction));
+    Vector2 GroundDelta(Vector2 delta) => Flat(Quaternion.Euler(0,Yaw,0)*
+        new Vector3(delta.x,0,-delta.y/Mathf.Sin(Neighbourhood.Pitch(streetSize)*Mathf.Deg2Rad)))*(2*streetSize/H);
 
     void Pan(Vector2 movement)
     {
@@ -87,84 +155,35 @@ public partial class DhakaLife
 
     void StreetZoom(float factor,Vector2 anchor)
     {
-        if(factor>1 && streetSize>=Wide-.01f) { ToMap(); return; }
-        float before=streetSize;
+        var offset=anchor-new Vector2(W,H)*.5f;
+        var old=GroundDelta(offset);
         streetSize=Mathf.Clamp(streetSize*factor,Close,Wide);
-        if(tracking<0) Pan(GroundDelta(anchor-new Vector2(W,H)*.5f)*(before/streetSize-1));
+        if(tracking<0 && followingBus==null) Pan(old-GroundDelta(offset));
     }
 
     void Track(int id)
     {
+        if(id<0) return;
+        followingBus=null;
         tracking=watched=id;
-        streetSize=Mathf.Min(streetSize,2.45f);
+        streetSize=FollowSize(id);
     }
 
     void StreetPanel()
     {
-        var area=city.District(streetCentre/Units);
-        Card(R(22,19,382,76));
-        Label(R(41,25,336,34),area.name,25);
-        Label(R(41,59,342,26),string.IsNullOrEmpty(streets.street)?"Dhaka   ·   Neighbourhood view":streets.street,17,teal);
-        float x=W*.5f-185;
-        Card(R(x,19,370,63));
-        Label(R(x+15,27,127,46),When(home.clock)+"   ·   "+new[]{"Sun","Mon","Tue","Wed","Thu","Fri","Sat"}[home.clock/1440%7],20,ink,true);
-        int i=0;
-        foreach(int rate in new[]{0,1,8,40})
-        {
-            if(Button(R(x+149+51*i++,31,47,39),rate==0?"II":rate+"x",streetSpeed==rate,16)) streetSpeed=rate;
-        }
-        Card(R(W-383,19,361,63));
-        if(Button(R(W-370,31,137,39),"Find a place",true,17))
-        {
-            destination=System.Array.IndexOf(city.places,area);
-            Open(Panel.City);
-        }
-        if(Button(R(W-225,31,97,39),"Live map",false,16)) ToMap();
-        if(Button(R(W-120,31,85,39),"Home",false,16)) Open(Panel.None);
-
-        float y=H-111;
-        Card(R(22,y,626,92));
-        if(tracking>=0)
-        {
-            var p=population.people[tracking];
-            Label(R(43,y+9,327,35),p.Name+"   ·   "+p.age,22);
-            var route=p.current;
-            string place=p.Outside?route.route.venue.Label:p.district.name;
-            if(p.activity==Activity.Travel)
-                place=Minute>=route.End-route.travel?"Returning home":"To "+place;
-            Label(R(43,y+45,330,31),labels[(int)p.activity]+"   ·   "+place,17,teal);
-            if(Button(R(381,y+24,119,44),"See day",false,16)) ToMap();
-            if(Button(R(509,y+24,122,44),"Unfollow",true,16)) tracking=-1;
-        }
-        else
-        {
-            Label(R(42,y+8,334,34),"Click a resident to follow",21);
-            Label(R(42,y+43,342,32),"Drag to pan   ·   Right-drag to turn   ·   Scroll to zoom",15,mutedInk);
-            if(Button(R(394,y+24,237,44),"Find nearest resident",true,17)) Track(Nearest(streetCentre));
-        }
-        if(population.totals[(int)Activity.Travel]>0 && Button(R(661,y+24,183,44),"Find a walker",true,17))
-        {
-            int id=Nearest(streetCentre,true,tracking);
-            if(id>=0) Track(id);
-        }
-        Card(R(W-250,H-89,228,70));
-        if(Button(R(W-236,H-76,49,44),"-")) StreetZoom(1.36f,new Vector2(W,H)*.5f);
-        if(Button(R(W-181,H-76,90,44),"Reset",false,16)) { streetSize=13; streetYaw=-27; }
-        if(Button(R(W-85,H-76,49,44),"+")) StreetZoom(.72f,new Vector2(W,H)*.5f);
-        Fill(R(W-457,H-120,431,24),ink,11,184);
-        Label(R(W-451,H-120,419,24),"© OpenStreetMap contributors   ·   ODbL    /    Simulated residents",14,cream,true);
+        float y=H-110;
+        DrawCityHud();
         if(panel!=Panel.Street) return;
-
         if(input.type==EventType.KeyDown)
         {
             if(input.keyCode==KeyCode.Space) streetSpeed=streetSpeed==0?1:0;
-            if(input.keyCode==KeyCode.M)
-            {
-                destination=System.Array.IndexOf(city.places,area);
-                Open(Panel.City);
-            }
+            if(input.keyCode==KeyCode.M) SearchCity();
             if(input.keyCode==KeyCode.L) ToMap();
             if(input.keyCode==KeyCode.N) Open(Panel.None);
+            if(input.keyCode==KeyCode.B) ToggleNetwork();
+            if(input.keyCode==KeyCode.Alpha1) streetSpeed=1;
+            if(input.keyCode==KeyCode.Alpha2) streetSpeed=8;
+            if(input.keyCode==KeyCode.Alpha3) streetSpeed=40;
             input.Use();
         }
         if(input.type==EventType.MouseDown)
@@ -178,17 +197,35 @@ public partial class DhakaLife
             if(input.button==1) streetYaw+=input.delta.x*.36f;
             else
             {
-                tracking=-1;
+                Release();
                 Pan(-GroundDelta(input.delta));
             }
             input.Use();
         }
         if(input.type==EventType.ScrollWheel)
         {
-            StreetZoom(Mathf.Exp(input.delta.y*.08f),pointer);
+            ZoomWheel(input.delta.y);
             input.Use();
         }
-
+        if(planning)
+        {
+            if(input.type==EventType.MouseUp && !streetDrag && input.button==0 &&
+               (pointer-press).sqrMagnitude<36 && pointer.y>94 && pointer.y<y)
+            {
+                PickStop((streetCentre+GroundDelta(pointer-new Vector2(W,H)*.5f))/Units);
+                input.Use();
+            }
+            return;
+        }
+        if(streetSize>34 && input.type==EventType.MouseDown && input.button==0 &&
+           input.clickCount==2 && pointer.y>94 && pointer.y<y)
+        {
+            Release();
+            Pan(GroundDelta(pointer-new Vector2(W,H)*.5f));
+            scrollRemaining=Mathf.Log(15/streetSize);
+            zoomAnchor=new Vector2(W,H)*.5f;
+            input.Use();
+        }
         int over=-1;
         float best=float.MaxValue;
         foreach(var item in streets.visible)

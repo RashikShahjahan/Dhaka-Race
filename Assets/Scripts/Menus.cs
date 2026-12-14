@@ -11,7 +11,7 @@ public partial class DhakaLife
         Card(box);
         Label(R(x+30,y+18,width-117,39),title,30);
         Label(R(x+31,y+58,width-65,28),subtitle,17,mutedInk,false,true);
-        if(Button(R(x+width-72,y+21,49,40),"X") || (!box.Contains(pointer) && Click(R(0,0,W,H)))) Open(Panel.None);
+        if(Button(R(x+width-72,y+21,49,40),"X") || (!box.Contains(pointer) && Click(R(0,0,W,H)))) ClosePanel();
         return new Vector2(x+30,y+103);
     }
 
