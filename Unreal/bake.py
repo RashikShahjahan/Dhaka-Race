@@ -225,7 +225,7 @@ def build(data, work, output, inspect=None):
 
     people, stops = residents(city, routines(city, work), districts, len(nodes) // 8)
     landmarks = [(i, p['style']) for i, p in enumerate(places) if p['kind'] == 'landmark']
-    sources = [data / 'Art/Details.gz', city / 'art.bin', ROOT / 'facades.py']
+    sources = [data / 'Art/Details.gz', ROOT / 'vehicles.py', ROOT / 'facades.py']
     sources.extend(sorted((city / 'Models').glob('*.glb')))
     model_key = [(path.name, digest(path)) for path in sources]
 
@@ -313,8 +313,8 @@ def digest(path):
 
 def fingerprint(data):
     city = data / 'City'
-    files = [ROOT / name for name in ('bake.py', 'world.py', 'models.py', 'facades.py', 'layout.cpp', 'Source/DhakaLife/Life.h')]
-    files.extend(city / name for name in ('dhaka.bin', 'routines.sha256', 'census.json', 'art.bin',
+    files = [ROOT / name for name in ('bake.py', 'world.py', 'models.py', 'vehicles.py', 'facades.py', 'layout.cpp', 'Source/DhakaLife/Life.h')]
+    files.extend(city / name for name in ('dhaka.bin', 'routines.sha256', 'census.json',
                                           'places.json', 'world.json', 'contacts.json',
                                           'catalog.json', 'shops.json', 'stock.json', 'congestion.json', 'density.json', 'venues.json'))
     if (city / 'routines.bin').exists():

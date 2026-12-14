@@ -18,6 +18,30 @@ void Game::hud()
     {
         canvas.button(b, std::move(text), std::move(fn), hot);
     };
+    if (panel == Panel::Wardrobe)
+    {
+        const float x = w - 403, y = (h - 450) * .5f;
+        rect({x - 24, y - 22, 397, 494}, paper, 250, 18);
+        label({x, y, 345, 36}, "Wardrobe", 27);
+        for (int i : {0, 1})
+            button({x + 180 * float(i), y + 52, 168, 44}, names[i], [this, i]() { selected = i; }, selected == i);
+        auto& look = looks[selected];
+        label({x, y + 116, 348, 32}, "Look " + to_string(look.design + 1) + " of 28", 19, teal, true);
+        button({x, y + 110, 82, 43}, "Prev", [this]() { auto& n = looks[selected].design; n = (n + 27) % 28; });
+        button({x + 266, y + 110, 82, 43}, "Next", [this]() { auto& n = looks[selected].design; n = (n + 1) % 28; });
+        label({x, y + 172, 340, 32}, "Clothing colours", 18);
+        constexpr const char* dyes[] = {"Original", "Lagoon", "Rose", "Saffron", "Indigo", "Jade"};
+        for (int i = 0; i < 6; ++i)
+            button({x + 119.f * (i % 3), y + 208 + 46.f * (i / 3), 110, 39},
+                   !i && outfit[selected] >= 0 ? "Textile" : dyes[i],
+                   [this, i]() { looks[selected].dye = i; }, look.dye == i);
+        label({x, y + 306, 340, 32}, "Hair colour", 18);
+        constexpr const char* hair[] = {"Natural", "Black", "Copper", "Silver"};
+        for (int i = 0; i < 4; ++i)
+            button({x + 89.f * i, y + 343, 81, 39}, hair[i], [this, i]() { looks[selected].hair = i; }, look.hair == i);
+        button({x, y + 407, 348, 43}, "Done", [this]() { open(Panel::None); }, true);
+        return;
+    }
     if (!inside && zoom >= 10)
     {
         if (zoom > 28)
@@ -175,14 +199,16 @@ void Game::hud()
     rect({x - 24, y - 23, 616, 578}, paper, 255, 20);
     button({x + 496, y, 72, 37}, "Close", [this]() { open(Panel::None); });
     label({x, y, 475, 40}, "Settings", 27);
-    button({x, y + 64, 276, 52}, autonomy ? "Autonomy on" : "Autonomy off",
+    button({x, y + 64, 184, 52}, autonomy ? "Autonomy on" : "Autonomy off",
            [this]() { autonomy = !autonomy; });
-    button({x + 292, y + 64, 276, 52}, music ? "Music on" : "Music off",
+    button({x + 192, y + 64, 184, 52}, music ? "Music on" : "Music off",
            [this]()
            {
                music = !music;
                sound(music ? "music" : "", 1, music);
            });
+    button({x + 384, y + 64, 184, 52}, ambience ? "Ambience on" : "Ambience off",
+           [this]() { ambience = !ambience; });
     const int percent = renderPercent(renderScale, screen.X, screen.Y);
     auto pixels = [percent](float n) { return to_string(int(std::round(n * percent / 100))); };
     label({x, y + 138, 568, 36}, "3D resolution    " + pixels(screen.X) + " x " + pixels(screen.Y) +
@@ -211,7 +237,8 @@ void Game::hud()
                if (!quit)
                    news = "Save failed";
            });
-    button({x, y + 454, 568, 55}, "Resume", [this]() { open(Panel::None); }, true);
+    button({x, y + 454, 276, 55}, "Wardrobe   V", [this]() { open(Panel::Wardrobe); });
+    button({x + 292, y + 454, 276, 55}, "Resume", [this]() { open(Panel::None); }, true);
 }
 } // namespace Dhaka
 
@@ -384,7 +411,7 @@ void Game::exploration()
     string status = noticeTime > 0 || planning ? news : "";
     if (room && !openNow())
         status = "Closed for today. Exit at the mat.";
-    else if (room && room.table)
+    else if (room && room.table && status.empty())
         status = "Use WASD to stand up";
     else if (prompt.kind != Target::None && status == "Walk up to the counter")
         status.clear();

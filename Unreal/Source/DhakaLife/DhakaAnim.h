@@ -11,6 +11,14 @@ struct FDhakaContact
     double Height = 0;
 };
 
+// Copied in PreUpdate. Worker threads never read live gameplay state.
+struct FDhakaBody
+{
+    float Jog = 0, Sprint = 0, Phase = 0, Pivot = 0, TurnPhase = 0, Step = 0, Blink = 0, Phone = 0;
+    double Grip[2]{}, Wrist[2]{};
+    FVector Target[2]{};
+};
+
 UCLASS(Transient, Blueprintable)
 class DHAKALIFE_API UDhakaAnim : public UAnimInstance
 {
@@ -25,6 +33,7 @@ public:
     UPROPERTY(BlueprintReadOnly, Category="Dhaka")
     float StrideTime = 0;
 
+    FDhakaBody Body;
     FDhakaContact Contacts[2];
     bool Grounded = false;
 };
@@ -51,6 +60,7 @@ struct DHAKALIFE_API FAnimNode_DhakaFeet : public FAnimNode_Base
     virtual void PreUpdate(const UAnimInstance* Instance) override;
 
 private:
+    FDhakaBody Body;
     FDhakaContact Contacts[2];
     bool Grounded = false;
 };

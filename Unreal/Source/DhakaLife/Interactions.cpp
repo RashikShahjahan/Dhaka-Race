@@ -95,12 +95,25 @@ void Game::interact()
         {
             auto it = met.find({selected, t.id});
             auto& person = people[t.id];
-            menu.detail = places[person.district].name + "   /   " + residentAction(t.id).label;
-            if (it == met.end() || it->second != clock / 1440)
-                actions.push_back({Verb::Greet, it == met.end() ? "Introduce yourself" : "Catch up"});
+            Memory m = it == met.end() ? Memory{} : it->second;
+            menu.detail = string(m.relationship()) + "   /   " + places[person.district].name + "   /   " + residentAction(t.id).label;
+            if (m.last != clock / 1440)
+                actions.push_back({Verb::Greet, !m.days ? "Introduce yourself" : "Catch up"});
             else
                 menu.detail += "   /   Spoke today";
             actions.push_back({Verb::Schedule, "See day schedule"});
+            actions.push_back({Verb::Profile, "View profile"});
+            if (m.days && m.giftDay != clock / 1440 && person.life.inventory.size() < ResidentLife::Capacity)
+            {
+                // Offer the favourite first, falling back to one other edible item.
+                int slot = -1;
+                for (int i = 0; i < int(bag.size()); ++i)
+                    if (catalog[bag[i]].edible() && (slot < 0 || bag[i] == person.life.favourite))
+                        slot = i;
+                if (slot >= 0)
+                    actions.push_back({Verb::Share, "Share " + catalog[bag[slot]].name +
+                                      (bag[slot] == person.life.favourite ? "   /   Favourite" : ""), slot});
+            }
         }
         else
             menu.detail = "Local directions";
@@ -138,13 +151,32 @@ void Game::interact()
             menu.detail = "Residents’ lobby";
             actions.push_back({Verb::Rest, "Rest in the lobby", -1, 0, 15});
         }
+        int day = clock / 1440;
+        auto found = customers.find({selected, t.id, t.sign});
+        Customer history = found == customers.end() ? Customer{} : found->second;
+        bool regular = history.regular(day);
+        if (!store.stock.empty())
+        {
+            string name = keeper(t.id, t.sign);
+            if (!history.days)
+                menu.detail = name + "   /   Shop on 3 days for 10% off future visits";
+            else if (regular)
+                menu.detail = name + "   “The usual? " + catalog[history.product].name + "?”   /   10% off";
+            else if (history.regularFrom >= 0)
+                menu.detail = name + "   “Come back tomorrow for 10% off!”";
+            else
+                menu.detail = name + "   “Welcome back!”   /   " + to_string(history.days) + " of 3 shopping days";
+        }
         for (int k : store.stock)
         {
             const auto& item = catalog[k];
+            int price = regular ? std::max(1, (item.price * 9 + 5) / 10) : item.price;
             if (item.edible())
-                actions.push_back({Verb::Eat, item.name, k, item.price, item.category == "drink" ? 2 : 5});
-            actions.push_back({Verb::Pack, item.name, k, item.price});
+                actions.push_back({Verb::Eat, item.name, k, price, item.category == "drink" ? 2 : 5});
+            actions.push_back({Verb::Pack, item.name, k, price});
         }
+        if (history.invited(clock))
+            actions.push_back({Verb::AcceptTea, "Join " + keeper(t.id, t.sign) + " for Friday tea", -1, 0, 15});
         if (kind == "bank")
         {
             menu.detail = "Savings   /   Tk " + to_string(savings);
@@ -225,7 +257,10 @@ void Game::refreshBag()
 void Game::leaveBus()
 {
     V2 dir;
-    center = nearestSidewalk(busPosition(buses[bus], dir));
+    V2 vehicle = busPosition(buses[bus], dir);
+    center = nearestSidewalk(vehicle);
+    if (panel == Panel::None && zoom < 10)
+        startTransfer(Transfer::ExitBus, vehicle, dir);
     bus = riding = -1;
     zoom = .56f;
     news = "Stepped off the bus";
@@ -288,6 +323,7 @@ void Game::choose(int action)
         if (c.verb == Verb::Wear)
         {
             outfit[selected] = bag[k];
+            looks[selected].dye = 0;
             note = "Wearing " + c.label + " colours";
         }
         else if (c.verb == Verb::Use)
@@ -307,8 +343,22 @@ void Game::choose(int action)
         refreshBag();
         return;
     }
+    case Verb::Profile:
+        focus = t.id;
+        open(Panel::Profile);
+        return;
+    case Verb::Share:
+        result = shareFood(t.id, k);
+        member.social += 5;
+        break;
+    case Verb::AcceptTea:
+        customers.at({selected, t.id, t.sign}).teaDay = clock / 1440;
+        member.social += 20;
+        member.joy += 12;
+        clip = Clip::StandTalk;
+        result = "Shared Friday tea with " + keeper(t.id, t.sign);
+        break;
     case Verb::Greet:
-        met[{selected, t.id}] = clock / 1440;
         // Respond without jumping a minute down the walker's route. Never
         // interrupt a crossing or an existing conversation.
         if (auto it = nearby.find(t.id); it != nearby.end() && it->second.task == Behaviour::Walk)
@@ -321,7 +371,7 @@ void Game::choose(int action)
         }
         member.social += 12;
         clip = Clip::Wave;
-        result = "Said hello to " + t.title;
+        result = greetResident(t.id);
         break;
     case Verb::Directions:
     {
@@ -338,13 +388,24 @@ void Game::choose(int action)
         open(Panel::Day);
         return;
     case Verb::Ride:
-        explore(k);
+        if (t.kind == Target::Rickshaw && sites[t.id].model == 21)
+        {
+            dest = k;
+            startTransfer(Transfer::EnterRickshaw, sites[t.id].point, forward(sites[t.id].yaw), k);
+        }
+        else
+            explore(k);
         result = "Arrived at " + c.label;
         clip = Clip::Idle;
         break;
     case Verb::Board:
         bus = t.id;
         riding = buses[bus].trips;
+        {
+            V2 dir;
+            auto vehicle = busPosition(buses[bus], dir);
+            startTransfer(Transfer::EnterBus, vehicle, dir);
+        }
         result = "On board   /   Esc to get off";
         clip = Clip::Idle;
         break;
@@ -385,7 +446,23 @@ void Game::choose(int action)
         break;
     }
     if (purchase)
+    {
         ++sold[{t.id, t.sign, k}];
+        auto& history = customers[{selected, t.id, t.sign}];
+        int day = clock / 1440;
+        history.product = k;
+        if (history.last != day)
+        {
+            if (!history.days)
+                history.first = day;
+            history.last = day;
+            if (++history.days == 3)
+            {
+                history.regularFrom = day + 1;
+                result = keeper(t.id, t.sign) + "   “You’re a regular! 10% off from tomorrow.”";
+            }
+        }
+    }
     if (c.price && c.verb != Verb::Deposit)
     {
         Account account = purchase && catalog[k].edible()            ? Account::Food
@@ -416,7 +493,11 @@ void Game::choose(int action)
     }
     gesture = clip;
     gestureYaw = (t.point - (room ? room.pos : center)).yaw();
-    gestureUntil = seconds + 1.45f;
+    interactionPoint = t.point;
+    counterReach = room && t.kind == Target::Store && clip == Clip::Order;
+    if (counterReach)
+        interactionPoint = {room.pos.X, -1.35f};
+    gestureUntil = transfer ? 0 : seconds + 1.45f;
     news = result + (c.price ? "   -Tk " + to_string(c.price) : "");
     sound(c.verb == Verb::Eat ? (catalog[k].category == "drink" ? "sip" : "bite") : "chime");
 }

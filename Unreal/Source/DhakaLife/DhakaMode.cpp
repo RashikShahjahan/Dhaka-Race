@@ -1,5 +1,6 @@
 #include "DhakaMode.h"
 #include "Stage.h"
+#include "Soundscape.h"
 #include "UnrealClient.h"
 #include <filesystem>
 #include "Camera/CameraActor.h"
@@ -27,7 +28,13 @@
 #include "Misc/FileHelper.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/Paths.h"
-#include "Sound/SoundWaveProcedural.h"
+
+int32 UDhakaSoundscapeWave::OnGeneratePCMAudio(TArray<uint8>& OutAudio, int32 NumSamples)
+{
+    OutAudio.SetNumUninitialized(NumSamples * sizeof(int16), EAllowShrinking::No);
+    Mixer->render(reinterpret_cast<int16*>(OutAudio.GetData()), NumSamples / 2);
+    return NumSamples;
+}
 
 ADhakaMode::ADhakaMode()
 {
@@ -110,10 +117,11 @@ bool FDhakaStage::Start()
     std::filesystem::create_directories(TCHAR_TO_UTF8(*Saves), DirectoryError);
     if (DirectoryError)
         UE_LOG(LogTemp, Warning, TEXT("Could not create save folder %s"), *Saves);
+    CharacterPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaCharacterSmoke"));
     MotionPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaMotion"));
     WeatherPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaWeatherSmoke"));
     PhonePreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaPhoneSmoke"));
-    if (PhonePreview || WeatherPreview || MotionPreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaSmoke")))
+    if (CharacterPreview || PhonePreview || WeatherPreview || MotionPreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaSmoke")))
         SmokeFrame = 0;
     try
     {
@@ -146,6 +154,8 @@ bool FDhakaStage::Start()
     if (SmokeFrame >= 0)
         SavedPerformance = FParse::Param(FCommandLine::Get(), TEXT("DhakaPerformance"));
     Game.performanceMode = SavedPerformance;
+    GConfig->GetBool(TEXT("Dhaka.Audio"), TEXT("Ambience"), SavedAmbience, GGameUserSettingsIni);
+    Game.ambience = SavedAmbience;
     SetupWorld();
     if (SmokeFrame >= 0)
         CheckAnimation();
@@ -195,6 +205,27 @@ void FDhakaStage::SetupWorld()
     Fog->SetFogMaxOpacity(.62f);
     Fog->RegisterComponent();
     SetupWeather();
+    // The wave retains the mixer while the audio thread drains on shutdown.
+    // Stereo positioning is already relative to the player, independent of zoom.
+    try
+    {
+        Ambience = MakeShared<Dhaka::Soundscape, ESPMode::ThreadSafe>(TCHAR_TO_UTF8(*(Runtime / TEXT("Ambience"))));
+        auto* Component = NewObject<UAudioComponent>(WorldRoot);
+        Component->bAutoActivate = false;
+        Component->bAllowSpatialization = false;
+        Component->RegisterComponent();
+        auto* Wave = NewObject<UDhakaSoundscapeWave>(Component);
+        Wave->Mixer = Ambience;
+        Wave->NumChannels = 2;
+        Wave->SetSampleRate(Dhaka::Soundscape::Rate);
+        Wave->Duration = INDEFINITELY_LOOPING_DURATION;
+        Component->SetSound(Wave);
+        Component->Play();
+    }
+    catch (const std::exception& Error)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("Dhaka ambience unavailable. Run prepare.py. %s"), UTF8_TO_TCHAR(Error.what()));
+    }
     for (auto& Sound : Sounds)
     {
         Sound.Component = NewObject<UAudioComponent>(WorldRoot);
@@ -234,7 +265,7 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
             if (Pair.Key != -10)
                 CastChecked<UMaterialInstanceDynamic>(Pair.Value.Get())->SetScalarParameterValue(TEXT("Night"), Night);
     }
-    const bool Outdoors = !Game.inside && !Game.room &&
+    const bool Outdoors = Game.panel != Dhaka::Panel::Wardrobe && !Game.inside && !Game.room &&
                           (Game.tracked < 0 || Game.people[Game.tracked].activity == Dhaka::Travel || V.Ortho);
     const float Cloud = Outdoors ? Weather.cloud : .32f;
     Sun->SetWorldRotation(FRotator(-10 - 60 * FMath::Abs(Elevation), Azimuth, 0));
@@ -426,11 +457,77 @@ void FDhakaStage::Tick(float Dt)
             if (SmokeFrame == 210)
                 Game.quit = true;
         }
+        else if (CharacterPreview)
+        {
+            using namespace Dhaka;
+            Input.Dt = 1.f / 30;
+            ++SmokeFrame;
+            if (SmokeFrame == 1)
+            {
+                Game.bag.push_back(0);
+                Game.looks[0] = {0, 2, 2};
+            }
+            if (SmokeFrame == 60)
+                Game.open(Panel::Phone);
+            if (SmokeFrame == 80)
+                Game.open(Panel::Wardrobe);
+            if (SmokeFrame == 100)
+            {
+                Game.open(Panel::None);
+                Game.shoulder = 1;
+            }
+            if (SmokeFrame == 120)
+            {
+                Game.shoulder = 0;
+                Game.bag.clear();
+                Game.speed = 0;
+                // Compare all six vehicles on the same stretch of road.
+                float Best = 1e9f;
+                for (auto& Segment : Game.streets)
+                {
+                    V2 Mid = (Segment.start + Segment.end) * .5f;
+                    float Distance = (Mid - Game.places[Game.home].spawn).length();
+                    if (Distance < Best && Segment.width >= .73f && Segment.length > 5)
+                    {
+                        Best = Distance;
+                        Game.center = Mid + Segment.along.side() * .48f;
+                        Game.yaw = Segment.along.yaw() + 135;
+                    }
+                }
+            }
+            if (SmokeFrame == 240)
+            {
+                V2 Direction = forward(Game.yaw - 135);
+                Game.startTransfer(Transfer::ExitRickshaw, Game.center - Direction.side() * .41f + Direction * .07f, Direction);
+            }
+            if (SmokeFrame == 285)
+            {
+                Game.buses.push_back({Game.corridorRoute(0)});
+                V2 Direction;
+                V2 Stop = Game.busPosition(Game.buses[0], Direction);
+                Game.center = Stop + Direction.side() * .52f;
+                Game.startTransfer(Transfer::EnterBus, Stop, Direction);
+            }
+            if (SmokeFrame == 330)
+            {
+                Game.inside = true;
+                Game.family[0].queue = {{Trip, 30, 0, Game.home, 6, false, true, true}};
+                Game.open(Panel::Encounter);
+            }
+            if (SmokeFrame == 362)
+                Game.quit = true;
+            if (SmokeFrame >= 59 && SmokeFrame % 20 == 19)
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
+                    FString::Printf(TEXT("Character-%03d.png"), SmokeFrame), false, false);
+        }
         else if (MotionPreview)
         {
             // Fixed steps keep foot contacts and transition frames comparable across builds.
             int32 Frame = ++SmokeFrame - 60;
             Input.Dt = 1.f / 30;
+            Input.Jog = Frame >= 28 && Frame < 46;
+            Input.Sprint = Frame >= 46 && Frame < 73;
+            Input.Turn = Frame >= 87 && Frame < 105 ? 1 : 0;
             Input.Vertical = Frame >= 12 && Frame < 54 ? 1 : 0;
             Input.Horizontal = Frame >= 54 && Frame < 84 ? 1 : 0;
             if (Frame == 105)
@@ -537,6 +634,7 @@ void FDhakaStage::Tick(float Dt)
                 Game.speed = 1;
                 Game.interact();
             }
+            Input.Jog = SmokeFrame >= 901 && SmokeFrame <= 932;
             if (SmokeFrame >= 901 && SmokeFrame <= 932)
                 Input.Vertical = 1;
             else if (SmokeFrame >= 933)
@@ -596,6 +694,26 @@ void FDhakaStage::Tick(float Dt)
             PhotoPath.Reset();
         }
         Game.tick(Input);
+        if (CharacterPreview && SmokeFrame >= 120 && SmokeFrame < 240)
+        {
+            using namespace Dhaka;
+            Game.labels.clear();
+            std::erase_if(Game.draws, [](const Draw& D)
+            {
+                return D.character || D.Id == 21 || (D.Id >= 27 && D.Id <= 42) || (D.Id >= 903 && D.Id <= 906);
+            });
+            Game.draw(37 + (SmokeFrame - 120) / 20, at(Game.center, Game.streetHeight(Game.center)),
+                      Game.yaw - 135, {.87f, .87f, .87f});
+            Game.view(at(Game.center, .20f), Game.yaw, 14, .446f, false);
+        }
+        if (Game.ambience != SavedAmbience)
+        {
+            SavedAmbience = Game.ambience;
+            GConfig->SetBool(TEXT("Dhaka.Audio"), TEXT("Ambience"), SavedAmbience, GGameUserSettingsIni);
+            GConfig->Flush(false, GGameUserSettingsIni);
+        }
+        if (Ambience)
+            Ambience->update(Game, Dt);
         if (WeatherPreview && SmokeFrame >= 151 && SmokeFrame < 161)
             Game.view(Dhaka::at(Game.center, .64f), Game.yaw, -8, Game.zoom, false);
         if (Game.photoRequested)
@@ -611,7 +729,7 @@ void FDhakaStage::Tick(float Dt)
         }
         // At city scale the opaque Canvas map covers the entire scene.
         // Keep HUD/input and simulation running, skip the hidden 3D pass.
-        const bool FullMap = !Game.inside && Game.zoom > 28;
+        const bool FullMap = !Game.inside && Game.panel != Dhaka::Panel::Wardrobe && Game.zoom > 28;
         if (FullMap != MapOnly)
         {
             if (auto* Viewport = Owner.GetWorld()->GetGameViewport())
@@ -634,6 +752,8 @@ void FDhakaStage::Tick(float Dt)
 }
 void FDhakaStage::Stop()
 {
+    if (SmokeFrame >= 0 && Ambience)
+        UE_LOG(LogTemp, Display, TEXT("Dhaka ambience rendered %llu stereo frames"), uint64(Ambience->framesRendered()));
     if (MapOnly)
         if (auto* Viewport = Owner.GetWorld()->GetGameViewport())
             Viewport->bDisableWorldRendering = false;

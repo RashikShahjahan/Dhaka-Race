@@ -7,7 +7,7 @@ void Game::open(Panel next)
     auto app = [](Panel p)
     {
         return p != Panel::None && p != Panel::Phone && p != Panel::Interact && p != Panel::Bag &&
-               p != Panel::Settings && p != Panel::Encounter;
+               p != Panel::Wardrobe && p != Panel::Settings && p != Panel::Encounter;
     };
     if (!app(next) || !app(panel))
         phoneTrail.clear();
@@ -19,6 +19,8 @@ void Game::open(Panel next)
         else
             phoneTrail.erase(it, phoneTrail.end());
     }
+    if (next != Panel::None)
+        velocity = {};
     panel = next;
     menu.feedback.clear();
     hits.clear();
@@ -37,6 +39,8 @@ void Game::open(Panel next)
                 listFares();
         }
     }
+    if (panel == Panel::Acquaintances)
+        listAcquaintances();
     if (panel == Panel::Businesses || panel == Panel::Careers)
         listBusinesses();
     if (panel == Panel::Encounter && pending() >= 0)
@@ -65,6 +69,9 @@ void Game::cityView()
 }
 void Game::resetView()
 {
+    velocity = {};
+    transfer = {};
+    armLength = 100;
     room = {};
     inside = planning = false;
     tracked = bus = riding = firstStop = -1;
@@ -167,6 +174,8 @@ void Game::mapClick(V2 p, bool twice)
 }
 void Game::event(const Request& e)
 {
+    if (transfer)
+        return;
     if (e.Kind == 2)
     {
         press = {e.X, e.Y};
@@ -280,6 +289,14 @@ void Game::event(const Request& e)
             else if (panel == Panel::None)
                 openBag();
             break;
+        case 18:
+            if (panel == Panel::None && onFoot())
+                shoulder = shoulder == 0 ? 1 : shoulder == 1 ? -1 : 0;
+            break;
+        case 19:
+            if (panel == Panel::None || panel == Panel::Wardrobe)
+                toggle(Panel::Wardrobe);
+            break;
         case 16:
             toggle(Panel::Budget);
             break;
@@ -309,6 +326,8 @@ void Game::event(const Request& e)
             break;
         case 14:
             selected = 1 - selected;
+            if (panel == Panel::Acquaintances)
+                open(panel);
             if (panel == Panel::Interact)
                 interact();
             break;
@@ -386,9 +405,28 @@ V2 Game::walk(V2 start, V2 delta) const
     return p;
 }
 
+// Author movement in character metres per second. Both street and interior
+// collision consume the same displacement, scaled once at the call site.
+V2 Game::footStep(V2 direction, const Request& input)
+{
+    float dt = std::clamp(input.Dt, 0.f, .1f);
+    float pace = input.Sprint ? 5.65f : input.Jog ? 3.15f : 1.65f;
+    V2 difference = direction.unit() * pace - velocity;
+    float limit = (direction.length() < .01f ? 15.f : 11.f) * dt;
+    velocity = velocity + difference * std::min(1.f, limit / std::max(.00001f, difference.length()));
+    return velocity * dt;
+}
+
 void Game::navigate(const Request& input)
 {
     walking = false;
+    if (transfer)
+    {
+        advanceTransfer(frameDt);
+        return;
+    }
+    if (panel != Panel::None || (!room && !onFoot()) || (!speed && !input.Horizontal && !input.Vertical))
+        velocity = {};
     if (room)
     {
         if (panel == Panel::None)
@@ -399,7 +437,10 @@ void Game::navigate(const Request& input)
         riding = -1;
     else if (riding >= 0 && (buses[bus].trips != riding ||
                             (panel == Panel::None && (input.Horizontal || input.Vertical))))
+    {
         leaveBus();
+        return;
+    }
     if (panel == Panel::None)
     {
         if (inside)
@@ -409,17 +450,19 @@ void Game::navigate(const Request& input)
             yaw += input.Turn * input.Dt * 90;
             auto f = forward(zoom >= 10 ? 0 : yaw);
             V2 move = f * input.Vertical + f.side() * input.Horizontal;
-            if (move.length() > .01f)
+            V2 delta = zoom < 2 ? footStep(move, input) * .195f
+                                : move.unit() * (std::min(input.Dt, .1f) * zoom * 1.25f);
+            if (delta.length() > .000001f)
             {
                 tracked = bus = -1;
                 gestureUntil = 0;
-                walking = true;
                 V2 before = center;
-                V2 delta = move.unit() * (std::min(input.Dt, .1f) * (zoom < 2 ? .43f : zoom * 1.25f));
                 center = zoom < 2 ? walk(center, delta) : center + delta;
                 walking = (before - center).length() > .00001f;
                 if (walking)
-                    heading = move.yaw();
+                    heading = (center - before).yaw();
+                else
+                    velocity = {};
             }
         }
     }
@@ -448,8 +491,11 @@ void Game::tick(const Request& input)
     screen = {float(input.Width), float(input.Height)};
     ui = std::min(screen.X / 1180, screen.Y / 700);
     float dt = std::clamp(input.Dt, 0.f, .25f);
-    bool active = panel == Panel::None || panel == Panel::Residents || panel == Panel::Day;
-    animationDt = speed && active ? dt : 0;
+    frameDt = dt;
+    if (speed || panel == Panel::Encounter || panel == Panel::Wardrobe)
+        faceTime += dt;
+    bool active = !transfer && (panel == Panel::None || panel == Panel::Residents || panel == Panel::Day);
+    animationDt = (speed && active) || transfer || panel == Panel::Encounter || panel == Panel::Wardrobe ? dt : 0;
     weather = weatherAt(clock + double(fraction));
     syncTraffic();
     if (speed && active)

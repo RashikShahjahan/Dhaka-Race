@@ -14,10 +14,17 @@ void Game::start(const string& data, const string& savePath, bool apartmentMode)
     family[1].joy = 55;
     saveFile = savePath;
     explore(home);
-    if (!saveFile.empty() && !restore())
+    if (saveFile.empty() || !restore())
+    {
+        auto lives = initialLives();
+        for (size_t i = 0; i < lives.size(); ++i)
+            people[i].life = std::move(lives[i]);
         news = "A new morning by the Buriganga";
+    }
     inside = apartmentMode;
-    if (inside || pending() >= 0)
+    if (pending() >= 0)
+        inside = true;
+    if (inside)
         room = {};
     planDay();
     weather = weatherAt(clock);
@@ -264,6 +271,7 @@ void Game::minute(bool moveBuses, int onShift)
     weather = weatherAt(clock);
     if (clock % 1440 == 0)
     {
+        finishResidentDay();
         sold.clear();
         overdue += Economy::DailyBills;
         settleBills();
@@ -386,7 +394,9 @@ bool Game::save() const
         out << '\n';
     };
     V2 position = riding >= 0 ? nearestSidewalk(center) : center;
-    put("DhakaNative4", clock, funds, bond, selected, palette, upgrades, visits, autonomy, music, position.X,
+    if (transfer.phase == Transfer::EnterRickshaw)
+        position = places[transfer.destination].spawn;
+    put("DhakaNative6", clock, funds, bond, selected, palette, upgrades, visits, autonomy, music, position.X,
         position.Y, yaw);
     for (auto& r : family)
     {
@@ -405,8 +415,9 @@ bool Game::save() const
     for (int item : outfit)
         put(item < 0 ? "-" : catalog[item].id);
     put(met.size());
-    for (auto& [pair, day] : met)
-        put(pair.first, pair.second, day);
+    for (const auto& [key, m] : met)
+        put(key.first, key.second, m.wave, m.first, m.last, m.days, m.affinity, m.giftDay,
+            m.gift < 0 ? "-" : catalog[m.gift].id);
     // World rebakes can reorder the site vector. Save the building footprint
     // and the specific sign, never a runtime index into the scenery.
     auto address = [&](int id, int sign)
@@ -426,6 +437,21 @@ bool Game::save() const
         address(key[0], key[1]);
         put(catalog[key[2]].id, count);
     }
+    put(customers.size());
+    for (const auto& [key, c] : customers)
+    {
+        address(key[1], key[2]);
+        put(key[0], c.first, c.last, c.days, catalog[c.product].id, c.regularFrom, c.teaDay);
+    }
+    put(people.size());
+    for (const auto& p : people)
+    {
+        const auto& l = p.life;
+        put(l.wallet, l.happiness, l.stress, l.reputation, l.progress, l.chatDay, l.chatPartner,
+            l.orderDay, l.inventory.size());
+        for (int k : l.inventory)
+            put(catalog[k].id);
+    }
     put(overdue);
     for (const auto& day : statements)
     {
@@ -435,6 +461,8 @@ bool Game::save() const
     }
     for (const auto& service : buses)
         put(service.milliTaka);
+    for (auto& look : looks)
+        put(look.design, look.dye, look.hair);
     put("END");
     out.close();
     return out.good() && std::rename(tmp.c_str(), saveFile.c_str()) == 0;
@@ -450,8 +478,9 @@ bool Game::restore()
     if (!(in >> version >> t >> money >> relation >> who >> style >> flags >> trips >> automatic >> audio >>
           pos.X >> pos.Y >> angle) ||
         (version != "DhakaNative1" && version != "DhakaNative2" && version != "DhakaNative3" &&
-         version != "DhakaNative4") || t < 0 || t > 100000000 || money < 0 || money > 1000000000 || relation < 0 ||
-        relation > 100 || who < 0 || who > 1 || style < 0 || style > 2 || (flags & ~27) || trips < 0 ||
+         version != "DhakaNative4" && version != "DhakaNative5" && version != "DhakaNative6") ||
+        t < 0 || t > 100000000 || money < 0 || money > 1000000000 || relation < 0 || relation > 100 ||
+        who < 0 || who > 1 || style < 0 || style > 2 || (flags & ~27) || trips < 0 ||
         !(pos.length() < 4000) || !std::isfinite(angle))
         return false;
     Member residents[2];
@@ -500,22 +529,30 @@ bool Game::restore()
     }
     int bank = 0, colours[2] = {-1, -1};
     vector<int> items;
+    auto readItem = [&](int& item, bool optional = false)
+    {
+        string id;
+        if (!(in >> id))
+            return false;
+        if (optional && id == "-")
+            return true;
+        auto it = std::find_if(catalog.begin(), catalog.end(), [&](const Item& p) { return p.id == id; });
+        if (it == catalog.end())
+            return false;
+        item = int(it - catalog.begin());
+        return true;
+    };
     decltype(met) meetings;
+    decltype(customers) regulars;
+    auto lives = initialLives();
+    int today = t / 1440;
+    auto validDays = [today](int first, int last, int days)
+    {
+        return first >= 0 && first <= last && last <= today && days > 0 && days <= last - first + 1 &&
+               (days == 1) == (first == last);
+    };
     if (version != "DhakaNative1")
     {
-        auto readItem = [&](int& item, bool optional)
-        {
-            string id;
-            if (!(in >> id))
-                return false;
-            if (optional && id == "-")
-                return true;
-            auto it = std::find_if(catalog.begin(), catalog.end(), [&](const Item& p) { return p.id == id; });
-            if (it == catalog.end() || (optional && it->category != "apparel"))
-                return false;
-            item = int(it - catalog.begin());
-            return true;
-        };
         if (!(in >> bank >> count) || bank < 0 || bank > 1000000000 || count < 0 || count > Capacity)
             return false;
         items.resize(count);
@@ -523,21 +560,40 @@ bool Game::restore()
             if (!readItem(item, false))
                 return false;
         for (auto& item : colours)
-            if (!readItem(item, true))
+            if (!readItem(item, true) || (item >= 0 && catalog[item].category != "apparel"))
                 return false;
         if (!(in >> count) || count < 0 || size_t(count) > people.size() * 2)
             return false;
         for (int i = 0; i < count; ++i)
         {
-            int member, id, day;
-            if (!(in >> member >> id >> day) || member < 0 || member > 1 || size_t(id) >= people.size() ||
-                day < 0 || day > t / 1440 || !meetings.emplace(std::make_pair(member, id), day).second)
+            int member, id;
+            Memory m;
+            if (!(in >> member >> id) || member < 0 || member > 1 || size_t(id) >= people.size())
+                return false;
+            if (version == "DhakaNative6")
+            {
+                if (!(in >> m.wave >> m.first >> m.last >> m.days >> m.affinity >> m.giftDay) ||
+                    !readItem(m.gift, true) || m.wave < -1 || m.wave > today || m.affinity < 0 || m.affinity > 100 ||
+                    m.giftDay < -1 || m.giftDay > today || (m.gift < 0) != (m.giftDay < 0) ||
+                    (m.gift >= 0 && (!catalog[m.gift].edible() || m.giftDay < m.first)) ||
+                    (!m.days && (m.first != -1 || m.last != -1 || m.wave < 0 || m.affinity || m.gift >= 0)))
+                    return false;
+            }
+            else
+            {
+                if (!(in >> m.last))
+                    return false;
+                m.first = m.last;
+                m.days = 1;
+                m.affinity = 10;
+            }
+            if ((m.days && !validDays(m.first, m.last, m.days)) || !meetings.emplace(std::make_pair(member, id), m).second)
                 return false;
         }
     }
     VisitRoom visit;
     decltype(sold) sales;
-    if (version == "DhakaNative3" || version == "DhakaNative4")
+    if (version >= "DhakaNative3")
     {
         auto address = [&](int& id, int& sign)
         {
@@ -581,10 +637,46 @@ bool Game::restore()
                 if (catalog[product].id == key)
                     sales[{id, sign, product}] = amount;
         }
+        if (version == "DhakaNative6")
+        {
+            if (!(in >> count) || count < 0 || size_t(count) > sites.size() * 32)
+                return false;
+            for (int i = 0; i < count; ++i)
+            {
+                int id = -1, sign, member;
+                Customer c;
+                if (!address(id, sign) || !(in >> member >> c.first >> c.last >> c.days) ||
+                    !readItem(c.product) || !(in >> c.regularFrom >> c.teaDay) ||
+                    member < 0 || member > 1 || !validDays(c.first, c.last, c.days) ||
+                    (c.days < 3 ? c.regularFrom != -1 : c.regularFrom < c.first + 3 || c.regularFrom > c.last + 1) ||
+                    (c.teaDay != -1 && (!c.regular(c.teaDay) || c.teaDay > today || c.teaDay % 7 != 5)))
+                    return false;
+                if (id >= 0 && !regulars.emplace(std::array{member, id, sign}, c).second)
+                    return false;
+            }
+            if (!(in >> count) || size_t(count) != lives.size())
+                return false;
+            for (auto& l : lives)
+            {
+                if (!(in >> l.wallet >> l.happiness >> l.stress >> l.reputation >> l.progress >>
+                      l.chatDay >> l.chatPartner >> l.orderDay >> count) ||
+                    l.wallet < 0 || l.wallet > 1000000 || l.happiness < 0 || l.happiness > 100 ||
+                    l.stress < 0 || l.stress > 100 || l.reputation < 0 || l.reputation > 100 ||
+                    l.progress < 0 || l.progress > l.target() || l.chatDay < -1 || l.chatDay > today ||
+                    (l.chatDay < 0 ? l.chatPartner != -1 : size_t(l.chatPartner) >= lives.size() ||
+                     &lives[l.chatPartner] == &l) || l.orderDay < -1 || l.orderDay > today ||
+                    count < 0 || count > ResidentLife::Capacity)
+                    return false;
+                l.inventory.resize(count);
+                for (auto& k : l.inventory)
+                    if (!readItem(k) || !catalog[k].edible())
+                        return false;
+            }
+        }
     }
     int unpaid = 0;
     decltype(statements) history{};
-    if (version == "DhakaNative4")
+    if (version >= "DhakaNative4")
     {
         if (!(in >> unpaid) || unpaid < 0 || unpaid > (t / 1440) * Economy::DailyBills)
             return false;
@@ -600,8 +692,18 @@ bool Game::restore()
             if (!(in >> service.milliTaka) || service.milliTaka < 0 || service.milliTaka >= 1000)
                 return false;
     }
+    Look styles[2]{};
+    if (version >= "DhakaNative5")
+        for (auto& look : styles)
+            if (!(in >> look.design >> look.dye >> look.hair) || look.design < 0 || look.design >= 28 ||
+                look.dye < 0 || look.dye >= 6 || look.hair < 0 || look.hair >= 4)
+                return false;
     if (!(in >> version) || version != "END")
         return false;
+    looks[0] = styles[0];
+    looks[1] = styles[1];
+    velocity = {};
+    transfer = {};
     overdue = unpaid;
     statements = history;
     room = visit;
@@ -611,6 +713,9 @@ bool Game::restore()
     outfit[0] = colours[0];
     outfit[1] = colours[1];
     met = std::move(meetings);
+    customers = std::move(regulars);
+    for (size_t i = 0; i < lives.size(); ++i)
+        people[i].life = std::move(lives[i]);
     riding = bus = -1;
     nearby.clear();
     traffic.clear();

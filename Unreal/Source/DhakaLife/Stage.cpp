@@ -108,7 +108,7 @@ void FDhakaStage::ReadGeometry(int32 Id)
             M.UV.Emplace(.5 + V.Y / 200, .5 + V.X / 200);
     }
     // Batch the three signal states like other repeated street furniture.
-    if (Dhaka::streetModel(Id) > 22 && (Id < 900 || Id > 906))
+    if (Dhaka::streetModel(Id) > 22 && (Id < 37 || Id > 42) && (Id < 900 || Id > 906))
         return;
     FMeshDescription Description;
     FStaticMeshAttributes Attributes(Description);
@@ -170,6 +170,16 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
         auto Hands = (Reader->GetSocketLocation(TEXT("hand_l")) + Reader->GetSocketLocation(TEXT("hand_r"))) * .5;
         Transform.SetTranslation(Hands + Reader->GetComponentTransform().TransformVector(FVector(-9, 0, 9.5)));
     }
+    if (D.Id == 28 || D.Id == 29)
+    {
+        auto* Carrier = People.at(D.actorKey).Mesh;
+        const bool Phone = D.Id == 29;
+        auto Hand = Carrier->GetSocketLocation(Phone ? TEXT("hand_r") : TEXT("hand_l"));
+        const auto& Motion = Game.animations.at(D.actorKey);
+        double Swing = Motion.clip == Dhaka::Clip::Walk ? .24 * FMath::Sin(2 * UE_DOUBLE_PI * Motion.phase) : 0;
+        Transform.SetTranslation(Hand + Transform.TransformVector(Phone ? FVector(-4, -2, 3) : FVector(0, 0, -6)));
+        Transform.SetRotation(Transform.GetRotation() * FQuat(FVector::RightVector, Phone ? -.4 : Swing));
+    }
     if (D.Id >= 903 && D.Id <= 906)
     {
         auto* Carrier = People.at(D.actorKey).Mesh;
@@ -177,9 +187,9 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
         const auto Wind = WindParameters();
         const auto Upright = FVector(Wind.R * .21f, Wind.G * .21f, 1);
         const float Open = FMath::SmoothStep(.10f, .27f, Game.weather.rain);
-        Transform.SetTranslation(Hand + FVector(0, 0, -2.f));
+        Transform.SetTranslation(Hand + Carrier->GetComponentTransform().TransformVector(FVector(-5, 0, -9)));
         Transform.SetRotation(FRotationMatrix::MakeFromZ(Upright).ToQuat());
-        Transform.SetScale3D(FVector(Open, Open, Carrier->GetComponentScale().Z / .195f));
+        Transform.SetScale3D(FVector(Open, Open, .69) * (Carrier->GetComponentScale().Z / .195f));
     }
     if (!Meshes.Contains(D.Id))
         ReadGeometry(D.Id);

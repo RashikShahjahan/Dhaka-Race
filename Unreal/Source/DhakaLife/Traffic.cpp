@@ -476,9 +476,9 @@ void Game::trafficStep(float dt, float time, bool local)
         float clearance = a.limit / Units;
         float safe = std::sqrt(2 * braking * clearance);
         float target = std::min(safe, a.cruise);
-        float velocity = std::clamp(target, driver.velocity - braking * dt, driver.velocity + acceleration * dt);
-        float travel = std::min(clearance, (driver.velocity + velocity) * .5f * dt);
-        driver.velocity = travel >= clearance ? 0 : velocity;
+        float nextVelocity = std::clamp(target, driver.velocity - braking * dt, driver.velocity + acceleration * dt);
+        float travel = std::min(clearance, (driver.velocity + nextVelocity) * .5f * dt);
+        driver.velocity = travel >= clearance ? 0 : nextVelocity;
         driver.brake = safe <= a.cruise || driver.velocity < .1f ? a.reason
                        : pace < .88f ? Brake::Weather : Brake::None;
         driver.waiting = driver.velocity < .1f ? driver.waiting + dt : 0;

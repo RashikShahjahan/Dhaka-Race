@@ -127,14 +127,25 @@ wet = node(u.MaterialExpressionScalarParameter, -1100, 660, parameter_name='Wetn
 time = node(u.MaterialExpressionScalarParameter, -1100, 800, parameter_name='FlowTime')
 local = node(u.MaterialExpressionPreSkinnedPosition, -1100, 970)
 world = node(u.MaterialExpressionWorldPosition, -1100, 1150)
+hair = node(u.MaterialExpressionVectorParameter, -1100, 1300, parameter_name='Hair')
+motion = node(u.MaterialExpressionVectorParameter, -1100, 1450, parameter_name='Motion')
+up = node(u.MaterialExpressionVectorParameter, -1100, 1600, parameter_name='HeadUp')
+side = node(u.MaterialExpressionVectorParameter, -1100, 1750, parameter_name='HeadSide')
+position = node(u.MaterialExpressionVertexInterpolator, -800, 950)
+link(local, '', position, '')
 custom(-300,'BASE_COLOR',"""
     float3 c=pow(saturate(Base.rgb),2.2);
     if (Enabled > .5) {
         if (Dye.x > .5) c=Cloth.rgb;
         if (Dye.y > .5) c=Trim.rgb;
     }
+    // Studio hair is dark, above the nape and behind the face or above the brow.
+    if (Recolour>.5 && Local.z>146 && (Local.x>-6 || Local.z>166.5) &&
+        Base.r<.41 && Base.g<.36 && Base.b<.39 && max(Dye.x,Dye.y)<.5)
+        c=Hair.rgb*(.75+Base.r);
     return c*(1-.20*Wetness*max(Dye.x,Dye.y));
-""",dict(Base=(vertex,''),Dye=(dye,''),Cloth=(cloth,''),Enabled=(cloth,'A'),Trim=(trim,''),Wetness=(wet,'')),True)
+""",dict(Base=(vertex,''),Dye=(dye,''),Cloth=(cloth,''),Enabled=(cloth,'A'),Trim=(trim,''),Wetness=(wet,''),
+         Local=(position,''),Hair=(hair,''),Recolour=(hair,'A')),True)
 custom(80,'ROUGHNESS','return lerp(.79,.44,Wetness*max(Dye.x,Dye.y));',
        dict(Wetness=(wet,''),Dye=(dye,'')))
 custom(350,'WORLD_POSITION_OFFSET',"""
@@ -142,8 +153,26 @@ custom(350,'WORLD_POSITION_OFFSET',"""
     float hem = smoothstep(24,55,Local.z)*(1-smoothstep(116,148,Local.z));
     float edge = smoothstep(10,26,abs(Local.y));
     float wave = sin(dot(World.xy,float2(.013,.018)) + Local.z*.16 - Time*6.8);
-    return float3(Wind.xy*wave*1.65, Wind.z*.52*wave)*fabric*hem*edge;
-""",dict(Dye=(dye,''),Local=(local,''),World=(world,''),Wind=(wind,''),Time=(time,'')),True)
+    float sway = sin(Motion.x*6.283 + Local.z*.08)*Motion.y;
+    float loose = smoothstep(0,18,Local.x)*(1-smoothstep(149,179,Local.z));
+    float hair = loose*step(141,Local.z)*step(Base.r,.41)*step(Base.g,.36);
+    float3 breeze = float3(Wind.xy*wave*3.6, Wind.z*wave);
+    float3 offset = (breeze*Motion.z + Side*sway*.83)*(fabric*hem*(.42+.58*edge)+hair);
+    // Morph the lip strips, jaw and brows in evaluated head space. Local is
+    // the bind position in cm, unaffected by component scale or camera zoom.
+    float x=abs(Local.y);
+    if(Local.x < -8 && x<6 && Local.z>148 && Local.z<156) {
+        float jaw=(1-smoothstep(153.4,154.35,Local.z))*(1-smoothstep(3,6,x));
+        float lip=smoothstep(151.8,153.3,Local.z)*(1-smoothstep(154.5,155.7,Local.z));
+        float corner=smoothstep(.3,3.3,x)*(1-smoothstep(3.3,5,x))*lip;
+        offset+=Up*(Smile*corner*.76 - Speech*jaw*1.48);
+        offset+=Side*sign(Local.y)*(.31*Smile-.21*Speech)*corner;
+    }
+    if(Local.x < -8 && Local.z>163 && Local.z<166.4 && Base.r<.38)
+        offset+=Up*(.27*Smile+.15*Speech);
+    return offset;
+""",dict(Dye=(dye,''),Local=(local,''),World=(world,''),Wind=(wind,''),Time=(time,''),
+         Base=(vertex,''),Motion=(motion,''),Up=(up,''),Side=(side,''),Speech=(up,'A'),Smile=(side,'A')),True)
 edit.recompile_material(material)
 if not assets.save_loaded_asset(material,False):
     raise RuntimeError('Failed to save '+skin_path)

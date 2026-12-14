@@ -10,7 +10,7 @@ Open [DhakaLife.app](Unreal/Saved/StagedBuilds/Mac/DhakaLife.app) after packagin
 
 Press **P** or click **Phone** for the [nine phone apps](Unreal/README.md#phone). Click the minimap to search for a destination and pin it. The gold dot points toward your pin, and the distance below the map updates as you walk.
 
-Walk with WASD, drag to turn and scroll to zoom. Tap **E** at an open shop to enter. Walk to the counter, a table or a display and tap **E** again. Return to the entrance mat to leave. Press **I** for the shared bag and **K** for the [household budget](Unreal/Economy.md). Press **M** to find a place, **L** to follow residents, **B** to run a bus line or **N** to go home. **Space** pauses the game.
+Walk with WASD, hold **Control** to jog or **Shift** to sprint. Drag to turn and scroll to zoom. Press **C** to cycle shoulder views on foot and **V** to change outfits and hair colour. Tap **E** at an open shop to enter. Walk to the counter, a table or a display and tap **E** again. Return to the entrance mat to leave. Press **I** for the shared bag and **K** for the [household budget](Unreal/Economy.md). Press **M** to find a place, **L** to follow residents, **B** to run a bus line or **N** to go home. **Space** pauses the game.
 
 [Phone](docs/phone.png) · [Apartment](docs/flat.png) · [City map](docs/citywide.png) · [Resident](docs/resident.png) · [Night street](docs/night.png) · [Banani avenue](docs/banani.png) · [Ramna from above](docs/ramna.png)
 
@@ -32,7 +32,7 @@ The [character animation guide](Unreal/README.md#character-animation) covers the
 * [WorldPop's constrained Bangladesh 2022 grid](https://hub.worldpop.org/geodata/summary?id=72492) was aggregated in the supplied offline edition into blocks about 425 × 461 metres. Each block's mass is split among eligible street nodes before sampling homes. The association of nodes with their closest neighbourhood anchor approximates geographic boundaries. This grid models where people live. It cannot measure pedestrian traffic.
 * The 12,614 residents share 3,637 synthetic households. Age sampling combines regional decade totals and local under-ten proportions. Names, family groups, ages within bands, employment, opening hours and daily choices are fictional. An assignment to a mapped venue says nothing about its actual patrons or employees.
 * Each resident has two precomputed street routes. The simulation builds the day's schedule from their ID and the saved game day. School, shifts, weekends, errands, breaks and family time change who is out. Longer trips use historical congestion near the home. The same clock reconstructs the same population on reload, including overnight shifts. Existing household saves still work.
-* [Nearby residents](Unreal/README.md#resident-behaviour) check crossings, greet passersby, chat with neighbours and browse shops. Press **L** and choose **Find a walker** to follow their current activity.
+* [Nearby residents](Unreal/README.md#resident-behaviour) check crossings, greet passersby, chat with neighbours and browse shops. Press **L** and choose **Find a walker** to follow their current activity. Choose **People & shops** to message someone you’ve met or pin a familiar storefront. [Regular customers](Unreal/README.md#people-and-shops) get a discount and a Friday invitation.
 
 ## Offline Dhaka data
 

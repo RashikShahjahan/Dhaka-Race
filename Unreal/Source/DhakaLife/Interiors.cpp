@@ -370,16 +370,22 @@ int Game::remainingStock(const Prompt& target, int item) const
 
 void Game::enterBuilding()
 {
+    velocity = {};
     room = {prompt.id, prompt.sign};
     heading = gestureUntil = 0;
     open(Panel::None);
     news = "Walk up to the counter";
+    if (auto it = customers.find({selected, room.site, room.sign}); it != customers.end())
+        news = keeper(room.site, room.sign) + (it->second.invited(clock) ? "   “Join me for tea today!”"
+                                               : it->second.regular(clock / 1440) ? "   “Your usual order?”"
+                                               : "   “Welcome back!”");
     sound("chime");
 }
 
 void Game::exitBuilding()
 {
     room = {};
+    velocity = {};
     heading = yaw;
     gestureUntil = 0;
     open(Panel::None);
@@ -392,11 +398,12 @@ void Game::walkRoom(const Request& input)
     room.angle = std::clamp(room.angle + input.Turn * 80 * dt, -22.f, 22.f);
     V2 direction = forward(room.angle);
     V2 motion = direction * input.Vertical + direction.side() * input.Horizontal;
-    if (motion.length() < .01f)
+    V2 step = footStep(motion, input);
+    if (step.length() < .00001f)
         return;
     room.table = 0;
     V2 before = room.pos;
-    V2 step = motion.unit() * (dt * 2.9f);
+
     auto clear = [](V2 pos)
     {
         float x = std::abs(pos.X);
@@ -411,7 +418,9 @@ void Game::walkRoom(const Request& input)
     if (clear({room.pos.X, room.pos.Y + step.Y}))
         room.pos.Y += step.Y;
     walking = (room.pos - before).length() > .0001f;
-    if (walking)
+    if (!walking)
+        velocity = {};
+    else
     {
         gestureUntil = 0;
         heading = (room.pos - before).yaw();

@@ -282,6 +282,13 @@ void Game::updateResidents()
             if (!optionalStop(other, it->second) || gap.length() < .24f || gap.length() > .65f ||
                 (p.family != other.family && p.district != other.district) || streetHeight(other.pos) > .02f)
                 continue;
+            bool close = p.family == other.family || p.life.friendId == it->first ||
+                         p.life.chatPartner == it->first || other.life.chatPartner == id;
+            if (!close && (p.life.tense() || other.life.tense() ||
+                           (p.life.personality == Temperament::Reserved && other.life.reputation < 50) ||
+                           (other.life.personality == Temperament::Reserved && p.life.reputation < 50)))
+                continue;
+            converse(id, it->first);
             stop(mind, Behaviour::Converse, gap.unit(), .34f, it->first);
             stop(it->second, Behaviour::Converse, gap.unit() * -1, .34f, id);
             break;
@@ -289,10 +296,21 @@ void Game::updateResidents()
         if (mind.task == Behaviour::Converse)
             continue;
         V2 player = center - p.pos;
-        if (tracked < 0 && bus < 0 && player.length() > .24f && player.length() < .65f && player.dot(p.dir) > 0)
+        if (onFoot() && player.length() > .24f && player.length() < .65f && player.dot(p.dir) > 0)
         {
-            stop(mind, Behaviour::Greet, player.unit(), .22f);
-            continue;
+            auto it = met.find({selected, id});
+            bool known = it != met.end() && it->second.days;
+            if (known || (!p.life.tense() && p.life.personality != Temperament::Reserved))
+            {
+                auto& memory = met[{selected, id}];
+                if (memory.wave != clock / 1440)
+                {
+                    memory.wave = clock / 1440;
+                    p.life.feel(known ? 3 : 1, known ? -2 : 0);
+                }
+                stop(mind, Behaviour::Greet, player.unit(), known ? .32f : .22f);
+                continue;
+            }
         }
         int minute = clock % 1440;
         if (mind.elapsed >= mind.nextShopCheck && minute >= 375 && minute <= 1310 &&
@@ -312,6 +330,7 @@ void Game::updateResidents()
             if (seed % 4 && seed % 3 != 1 && vendor.length() >= .30f && vendor.length() <= .84f &&
                 std::none_of(nearby.begin(), nearby.end(), [index](auto& entry) { return entry.second.shop == index; }))
             {
+                orderSnack(id, index);
                 mind.shop = index;
                 stop(mind, Behaviour::Order, vendor.unit(), .36f);
             }
@@ -365,8 +384,17 @@ ResidentAction Game::residentAction(int id) const
         case Behaviour::Check: return {Clip::CheckRoad, "Checking the road"};
         case Behaviour::Yield: return {Clip::CheckRoad, "Waiting for traffic"};
         case Behaviour::Cross: return {Clip::Walk, "Crossing the road"};
-        case Behaviour::Greet: return {Clip::Wave, "Saying hello"};
-        case Behaviour::Converse: return {Clip::StandTalk, "Chatting with a neighbour"};
+        case Behaviour::Greet:
+        {
+            auto memory = met.find({selected, id});
+            return {Clip::Wave, memory != met.end() && memory->second.days ? "Recognised you" : "Saying hello"};
+        }
+        case Behaviour::Converse:
+            if (it->second.partner == p.life.friendId)
+                return {Clip::StandTalk, "Catching up with a friend"};
+            if (people[it->second.partner].family == p.family)
+                return {Clip::StandTalk, "Chatting with family"};
+            return {Clip::StandTalk, "Chatting with a neighbour"};
         case Behaviour::Order: return {Clip::Order, "Talking to a shopkeeper"};
         case Behaviour::Browse: return {Clip::Browse, "Looking at a shop"};
         default:

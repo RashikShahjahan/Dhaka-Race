@@ -1,19 +1,16 @@
-"""Import the city's coloured GLB triangle meshes and ART1 vehicles into DHK2."""
+"""Import the city's coloured GLB triangle meshes and procedural vehicles into DHK3."""
 import gzip
 import json
 import math
 import struct
 
 from facades import dress
+from vehicles import FLEET, vehicle
 
 
 # IDs are shared with layout.cpp and World.cpp. Landmark IDs follow the place table.
 STREET = ('old_0 old_1 old_2 old_3 suburb_0 suburb_1 suburb_2 office_0 office_1 office_2 '
           'luxury_0 luxury_1 luxury_2 mill_0 mill_1 mill_2 tree palm stall lamp').split()
-CARS = {
-    'taxi': (.39, .365, .85), 'sedan': (.393, .33, .88), 'van': (.407, .436, .94),
-    'suv': (.41, .391, .893), 'delivery': (.43, .496, 1.02), 'hatchback-sports': (.384, .323, .797),
-}
 FRUIT_MIN, FRUIT_MAX = struct.unpack('<ff', struct.pack('<ff', 1.08, 1.46))
 STRIDES = (12, 12, 4, 8, 8, 4, 1, 8)  # position, normal, tint, UV, dye, indices, image, weights
 
@@ -199,37 +196,6 @@ def street_lods(arrays):
                        compact(uv, 8), b'', tris, b'', b'')
 
 
-def vehicles(path):
-    cars = {}
-    with path.open('rb') as f:
-        if read(f, 4) != b'ART1':
-            raise ValueError('Expected ART1')
-        while length := f.read(1):
-            name = read(f, length[0]).decode()
-            count, size = number(f), number(f)
-            xyz, rgb, faces = read(f, count * 12), read(f, count * 3), read(f, size * 2)
-            if name not in CARS:
-                continue
-            width, height, depth = CARS[name]
-            points = [(-x * width, y * height, -z * depth) for x, y, z in struct.iter_unpack('<fff', xyz)]
-            normals = [[0., 0., 0.] for _ in points]
-            indices = bytearray()
-            for a, b, c in struct.iter_unpack('<HHH', faces):
-                indices.extend(struct.pack('<III', a, b, c))
-                x, y, z = (v - u for u, v in zip(points[a], points[b]))
-                i, j, k = (v - u for u, v in zip(points[a], points[c]))
-                for vertex in (a, b, c):
-                    n = normals[vertex]
-                    n[0] += y*k - z*j
-                    n[1] += z*i - x*k
-                    n[2] += x*j - y*i
-            vertices = b''.join(struct.pack('<3f', *p) for p in points)
-            directions = b''.join(struct.pack('<3f', *(v / (math.hypot(*n) or 1) for v in n)) for n in normals)
-            colors = b''.join(rgb[i:i+3] + b'\xff' for i in range(0, len(rgb), 3))
-            cars[name] = vertices, directions, colors, b'', b'', indices, b'', b''
-    return cars
-
-
 def models(data, places):
     city = data / 'City'
     sources = {i: name for i, name in enumerate(STREET, 1)}
@@ -261,7 +227,6 @@ def models(data, places):
             sizes.append(struct.pack('<3f', *((max(axis) - min(axis)) * .195 for axis in axes)))
             for level, lod in street_lods(arrays):
                 append(600 + level * 100 + model, f'{name}_lod{level}', lod)
-    cars = vehicles(city / 'art.bin')
-    for model, name in enumerate(CARS, 37):
-        append(model, name, cars[name])
+    for model, name in enumerate(FLEET, 37):
+        append(model, name, vehicle(name))
     return meshes, block(b''.join(sizes), 12)

@@ -3,18 +3,23 @@ set -euo pipefail
 cd "$(dirname "$0")"
 export DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}
 work=$(mktemp -d)
-trap 'rm -f "$work/test" "$work/test.sav" "$work/test.sav.tmp"; rmdir "$work"' EXIT
+trap 'rm -f "$work/test" "$work/test.sav" "$work/test.sav.tmp" "$work/preview.pcm"; rmdir "$work"' EXIT
 src=Source/DhakaLife
 case "${1:-}" in
     "") test_source=Tests/Native.cpp ;;
     --benchmark) test_source=Tests/Benchmark.cpp ;;
-    *) echo "Usage: $0 [--benchmark]" >&2; exit 2 ;;
+    --audio) test_source=Tests/Soundscape.cpp; python3 soundscape.py ;;
+    *) echo "Usage: $0 [--benchmark|--audio]" >&2; exit 2 ;;
 esac
 python3 bake.py
-xcrun clang++ -std=c++20 -O2 -Wall -Wextra -Werror -I"$src" "$src"/{City,Navigation,Traffic,Household,Residents,Animation,World,Controls,Interactions,Interiors,Interface,Phone,Weather}.cpp \
+xcrun clang++ -std=c++20 -O2 -Wall -Wextra -Werror -I"$src" "$src"/{City,Navigation,Traffic,Household,Residents,Social,Animation,World,Controls,Interactions,Interiors,Interface,Phone,Weather,Soundscape,SoundMix}.cpp \
     "$test_source" -lz -o "$work/test"
 if [[ "$test_source" == Tests/Native.cpp ]]; then
     "$work/test" Content/Runtime/Dhaka.dhk "$work/test.sav"
+elif [[ "$test_source" == Tests/Soundscape.cpp ]]; then
+    mkdir -p Saved
+    "$work/test" Content/Runtime/Dhaka.dhk "$work/preview.pcm"
+    ffmpeg -loglevel error -y -f s16le -ar 24000 -ac 2 -i "$work/preview.pcm" Saved/DhakaSoundscape.wav
 else
     "$work/test" Content/Runtime/Dhaka.dhk
 fi

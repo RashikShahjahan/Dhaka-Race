@@ -95,6 +95,32 @@ void icon(Canvas c, const App& app)
 }
 } // namespace
 
+void Game::listAcquaintances()
+{
+    directory.clear();
+    for (const auto& [key, m] : met)
+        if (key.first == selected && m.days)
+            directory.push_back({Target::Resident, key.second, -1, {}, float(std::max(m.last, m.giftDay)),
+                                 people[key.second].name + "   /   " + m.relationship()});
+    for (const auto& [key, history] : customers)
+    {
+        if (key[0] != selected)
+            continue;
+        int id = key[1], sign = key[2];
+        const auto& site = sites[id];
+        const auto& mesh = meshes.at(site.model);
+        const auto& shop = shopAt(id, sign);
+        V2 f = forward(site.yaw);
+        float offset = (shop.offset - mesh.pivot.X) * site.w / mesh.size.X;
+        V2 door = site.point - f * (.5f * site.d + .18f) + f.side() * offset;
+        string status = history.invited(clock) ? "Tea today" : history.regular(clock / 1440) ? "10% off"
+                        : history.regularFrom >= 0 ? "10% off tomorrow" : to_string(history.days) + "/3 days";
+        directory.push_back({Target::Store, id, sign, door, float(std::max(history.last, history.teaDay)),
+                             keeper(id, sign) + "   /   " + shop.name + "   /   " + status});
+    }
+    std::stable_sort(directory.begin(), directory.end(), [](const Prompt& a, const Prompt& b) { return a.score > b.score; });
+}
+
 void Game::listBusinesses()
 {
     directory.clear();
@@ -649,6 +675,80 @@ void Game::drawPhone()
         info(492, "Installed upgrades give +12 Fun per use.");
         break;
     }
+    case Panel::Acquaintances:
+    {
+        title("People & shops");
+        info(93, "Tap a name for their profile or a shop to pin it.");
+        if (directory.empty())
+        {
+            info(166, "Say hello to a walker or buy something", ink);
+            info(193, "to remember them here.", ink);
+        }
+        pages(int(directory.size()), 7, 517);
+        for (int j = 0; j < 7 && page * 7 + j < int(directory.size()); ++j)
+        {
+            const auto& entry = directory[page * 7 + j];
+            float y = 134 + 53.f * j;
+            if (entry.kind == Target::Store)
+                row(y, entry.title, pin(entry.point, shopAt(entry.id, entry.sign).name));
+            else
+                row(y, entry.title, [this, id = entry.id]() { focus = id; open(Panel::Profile); });
+        }
+        break;
+    }
+    case Panel::Profile:
+    {
+        const auto& person = people[focus];
+        const auto& life = person.life;
+        auto it = met.find({selected, focus});
+        Memory m = it == met.end() ? Memory{} : it->second;
+        constexpr const char* traits[] = {"Outgoing", "Reserved", "Generous"};
+        constexpr const char* goals[] = {"Save Tk", "School days", "Days out visiting", "Shopping days"};
+        title(person.name);
+        info(87, occupation(focus) + "   /   " + traits[int(life.personality)], ink, 18);
+        info(115, "Wallet Tk " + to_string(life.wallet) + (life.income ? "   /   Tk " +
+                  to_string(life.income) + " per shift" : "   /   Household allowance"));
+        if (life.favourite >= 0)
+            info(143, "Loves " + catalog[life.favourite].name);
+        string items;
+        for (int k : life.inventory)
+            items += (items.empty() ? "" : ", ") + catalog[k].name;
+        info(171, items.empty() ? "Empty bag" : "Carrying " + items);
+        c.rect({0, 210, 338, 75}, mint);
+        c.label({10, 214, 318, 29}, "Happiness " + to_string(life.happiness) + "   Stress " +
+                to_string(life.stress) + "   Reputation " + to_string(life.reputation), 15);
+        c.label({10, 246, 318, 29}, string(goals[int(life.goal)]) + "   " + to_string(life.progress) +
+                " / " + to_string(life.target()) + (life.progress == life.target() ? "   Achieved" : ""), 16, teal);
+        info(294, string(names[selected]) + "   /   " + m.relationship() + "   /   " +
+                  to_string(m.affinity) + " affinity", ink, 18);
+        if (m.days)
+            info(323, "Met day " + to_string(m.first + 1) + "   /   Last spoke day " + to_string(m.last + 1) +
+                      "   /   " + to_string(m.days) + " chats");
+        else
+            info(323, m.wave >= 0 ? "Waved to you on day " + to_string(m.wave + 1) : "You haven’t met yet");
+        if (m.gift >= 0)
+            info(351, "Remembers your " + catalog[m.gift].name);
+        else if (life.chatPartner >= 0)
+            info(351, "Last chat with " + people[life.chatPartner].name);
+        if (m.days && m.last < clock / 1440 && person.activity != Sleeping)
+            row(379, "Send a message", [this]()
+            {
+                news = greetResident(focus, true);
+                family[selected].social += 6;
+                family[selected].clamp();
+                open(Panel::None);
+                sound("chime");
+            }, true);
+        else if (m.days)
+            info(384, m.last == clock / 1440 ? "Caught up today" : "Asleep   /   Message later");
+        if (life.relative >= 0)
+            row(427, "Family   /   " + people[life.relative].name, [this, id = life.relative]() { focus = id; });
+        if (life.friendId >= 0)
+            row(475, "Friend   /   " + people[life.friendId].name, [this, id = life.friendId]() { focus = id; });
+        half(0, 523, "See day", go(Panel::Day));
+        half(1, 523, "People & shops", go(Panel::Acquaintances));
+        break;
+    }
     case Panel::Residents:
     case Panel::Day:
     {
@@ -668,8 +768,8 @@ void Game::drawPhone()
                     info(y + 23, v.weatherDelay ? "Weather delay" : v.route->name, teal, 14);
                 }
             if (person.cancelledByWeather)
-                info(359, "Outing cancelled due to rain", rust);
-            info(389, "Wake " + timeOf(person.wake) + "   Dinner " + timeOf(person.dinner) + "   Sleep " + timeOf(person.bed));
+                info(336, "Outing cancelled due to rain", rust);
+            info(361, "Wake " + timeOf(person.wake) + "   Dinner " + timeOf(person.dinner) + "   Sleep " + timeOf(person.bed));
         }
         else
         {
@@ -678,11 +778,13 @@ void Game::drawPhone()
                         string(activities[i]) + "    " + to_string(totals[i]), 16);
             int col = std::clamp(int((person.seat[0].X / Units - dx) / sx), 0, cols - 1);
             int index = std::clamp(int((person.seat[0].Y / Units - dy) / sy), 0, rows - 1);
-            info(380, "Home density   " + to_string(density[index * cols + col]) + " people / km²");
+            info(353, "Home density   " + to_string(density[index * cols + col]) + " people / km²");
         }
-        c.button({0, 438, 108, 41}, "Previous", [this]() { focus = (focus + int(people.size()) - 1) % int(people.size()); });
-        c.button({115, 438, 96, 41}, "Next", [this]() { focus = (focus + 1) % int(people.size()); });
-        c.button({218, 438, 120, 41}, panel == Panel::Day ? "Overview" : "See day",
+        half(0, 395, "View profile", go(Panel::Profile));
+        half(1, 395, "People & shops", go(Panel::Acquaintances));
+        c.button({0, 447, 108, 41}, "Previous", [this]() { focus = (focus + int(people.size()) - 1) % int(people.size()); });
+        c.button({115, 447, 96, 41}, "Next", [this]() { focus = (focus + 1) % int(people.size()); });
+        c.button({218, 447, 120, 41}, panel == Panel::Day ? "Overview" : "See day",
                  go(panel == Panel::Day ? Panel::Residents : Panel::Day));
         auto follow = [this]()
         {

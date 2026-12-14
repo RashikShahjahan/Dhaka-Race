@@ -156,6 +156,64 @@ static void validateDividedRoad()
     assert(std::abs(a.verts[7].X - (196 * Units - roadWidth(3))) < .001f);
 }
 
+static void validateCharacterControls()
+{
+    Game g;
+    Request input{1280, 720};
+    input.Dt = g.frameDt = g.animationDt = 1.f / 60;
+    ActorKey player{Role::Player, 0};
+    auto move = [&](V2 direction)
+    {
+        V2 step = g.footStep(direction, input);
+        g.center = g.center + step;
+        g.draws.clear();
+        g.actor(player, 0, at(g.center), 0, 1, Clip::Walk);
+        return g.velocity.length();
+    };
+    V2 diagonal{1, 1};
+    assert(move(diagonal) < .2f);
+    for (int i = 0; i < 30; ++i)
+        move(diagonal);
+    auto& pose = g.animations.at(player);
+    assert(std::abs(move(diagonal) - 1.65f) < .001f && pose.jog < .01f);
+    input.Jog = true;
+    for (int i = 0; i < 36; ++i)
+        move(diagonal);
+    assert(pose.jog > .99f && pose.sprint < .01f);
+    input.Sprint = true;
+    for (int i = 0; i < 40; ++i)
+        move(diagonal);
+    assert(pose.sprint > .99f && move({}) > 5);
+    for (int i = 0; i < 30; ++i)
+        move({});
+    assert(g.velocity.length() < .001f && pose.jog < .01f);
+    g.actor(player, 0, at(g.center), 90, 1, Clip::Idle);
+    assert(pose.pivot > 0 && pose.turnPhase > 0);
+    g.bag.push_back(0);
+    g.weather.rain = 1;
+    g.actor(player, 0, at(g.center), 90, 1, Clip::Idle);
+    assert(pose.bag && pose.carry == Carry::Umbrella);
+    g.open(Panel::Phone);
+    g.actor(player, 0, at(g.center), 90, 1, Clip::Idle);
+    assert(pose.bag && pose.carry == Carry::Phone && g.draws.back().Id == 29);
+    g.open(Panel::None);
+    g.center = {};
+    g.screen = {1280, 720};
+    g.sites.push_back({{0, .6f}, 0, 2, 2, .2f, 1});
+    g.blocks[{0, 0}].sites.push_back(0);
+    g.followCamera();
+    float hit = g.armLength;
+    assert(hit < .5f && hit > .4f);
+    g.blocks.clear();
+    g.shoulder = 1;
+    g.followCamera();
+    assert(g.armLength > hit && g.armLength < 1 && g.camera.Position.X > 0);
+    g.shoulder = -1;
+    for (int i = 0; i < 60; ++i)
+        g.followCamera();
+    assert(g.camera.Position.X < -.11f);
+}
+
 static void validateAnimation(Game& g)
 {
     // Hold one ankle planted for the middle of stance, including the sample
@@ -375,6 +433,7 @@ static void validateResidents()
     g.center = adult.pos + adult.dir * .5f;
     step(1.01f);
     assert(g.nearby.at(0).task == Behaviour::Greet);
+    assert(g.met.at({0, 0}).wave == 0 && !g.met.at({0, 0}).days);
     assert(g.residentAction(0).clip == Clip::Wave);
     V2 hello = adult.pos;
     step(1.08f);
@@ -391,6 +450,10 @@ static void validateResidents()
     neighbour.first = {&neighbour.primary, Working, 480, 11, 30};
     step(3);
     assert(g.nearby.at(0).partner == 2 && g.nearby.at(2).partner == 0);
+    assert(adult.life.chatPartner == 2 && neighbour.life.chatPartner == 0);
+    int joy = adult.life.happiness;
+    g.converse(0, 2);
+    assert(adult.life.happiness == joy);
     assert(g.nearby.at(0).facing.dot(g.nearby.at(2).facing) < -.99f);
     assert(g.residentAction(0).clip == Clip::StandTalk);
     V2 chat = neighbour.pos;
@@ -431,11 +494,17 @@ static void validateResidents()
     // An open shop with a lone vendor gets a conversation. Without a
     // vendor, the resident looks at the same storefront instead.
     step(7);
+    g.catalog.push_back({"Milk tea", "drink", "milk-tea", 20});
+    g.stores[19].push_back({"Tea stall", "stall", 0, {0}});
+    adult.life.wallet = 50;
     g.sites.push_back({adult.pos + V2{0, .65f}, 180, 1, 1, .5f, 19});
     g.blocks[{0, 0}].sites.push_back(0);
     step(7.05f);
     assert(g.nearby.at(0).shop == 0 && g.nearby.at(0).task == Behaviour::Order);
     assert(g.residentAction(0).clip == Clip::Order);
+    assert(adult.life.wallet == 30 && adult.life.inventory == vector<int>{0});
+    g.orderSnack(0, 0);
+    assert(adult.life.wallet == 30 && g.sold.empty());
     g.nearby.clear();
     g.sites[0].point.X -= 2.f / 113;
     step(7.05f);
@@ -443,6 +512,7 @@ static void validateResidents()
     assert(g.residentAction(0).clip == Clip::Browse);
     step(10);
     assert(adult.activity == Shopping && g.nearby.empty());
+    assert(adult.life.chatPartner == 2 && adult.life.inventory == vector<int>{0});
     step(34);
     for (int i = 1; i <= 100 && g.nearby.at(0).task != Behaviour::Check; ++i)
         step(34 + .01f * i);
@@ -506,6 +576,160 @@ static void validateClimate(Game& g)
     g.updatePeople();
 }
 
+static void validateContinuity(Game& g)
+{
+    g.explore(g.home);
+    g.autonomy = false;
+    g.funds = 20000;
+    g.clock = 1440 + 480; // Monday
+    g.planDay();
+    g.updatePeople();
+    auto nextDay = [&]()
+    {
+        g.clock = (g.clock / 1440 + 1) * 1440 - 1;
+        g.minute();
+        g.clock += 480;
+        g.updatePeople();
+    };
+    auto action = [&](Verb verb)
+    {
+        for (int i = 0; i < int(g.menu.actions.size()); ++i)
+            if (g.menu.actions[i].verb == verb)
+                return i;
+        return -1;
+    };
+    int id = 0;
+    while (g.people.at(id).role != 2 || g.people[id].nights || g.people[id].life.friendId < 0)
+        ++id;
+    auto& life = g.people[id].life;
+    assert(g.people[life.friendId].life.friendId == id);
+    assert(g.people[life.friendId].family != g.people[id].family);
+    int pay = life.income, wallet = life.wallet, favourite = life.favourite;
+    assert(pay > 0 && favourite >= 0);
+    auto meet = [&]()
+    {
+        g.open(Panel::None);
+        g.prompt = {Target::Resident, id, -1, g.center, 0, g.people[id].name};
+        g.interact();
+    };
+    meet();
+    g.choose(action(Verb::Greet));
+    g.bag = {favourite};
+    meet();
+    assert(action(Verb::Greet) < 0 && action(Verb::Share) >= 0);
+    g.choose(action(Verb::Share));
+    assert(g.bag.empty() && life.inventory.size() == 2);
+    int affinity = g.met.at({0, id}).affinity;
+    assert(affinity >= 29 && g.met.at({0, id}).gift == favourite);
+    g.selected = 1;
+    meet();
+    assert(action(Verb::Greet) >= 0 && !g.met.count({1, id}));
+    g.selected = 0;
+    meet();
+    g.choose(action(Verb::Profile));
+    assert(g.panel == Panel::Profile && g.focus == id);
+    g.open(Panel::None);
+
+    int site = 0;
+    while (g.sites.at(site).model != 1)
+        ++site;
+    auto shop = [&](Target target = Target::Store, int sign = 1)
+    {
+        g.open(Panel::None);
+        g.room = {site, sign};
+        g.prompt = {target, site, sign, {}, 0, ""};
+        g.interact();
+    };
+    std::array key{0, site, 1};
+    shop();
+    g.bag.assign(Game::Capacity, favourite);
+    g.choose(action(Verb::Pack));
+    assert(g.customers.empty());
+    g.bag.clear();
+    g.choose(action(Verb::Eat));
+    shop(Target::Table);
+    g.choose(action(Verb::Eat));
+    assert(g.customers.at(key).days == 1);
+    int happiness = life.happiness, stress = life.stress;
+    assert(g.save());
+    g.met.clear();
+    g.customers.clear();
+    life = {};
+    assert(g.restore());
+    assert(life.happiness == happiness && life.stress == stress && life.favourite == favourite &&
+           life.inventory.size() == 2 && g.met.at({0, id}).affinity == affinity);
+    nextDay();
+    assert(life.wallet >= wallet + pay - 100 && life.progress == life.wallet);
+    g.exitBuilding();
+    meet();
+    g.choose(action(Verb::Greet));
+    assert(g.met.at({0, id}).days == 2 && g.met.at({0, id}).affinity > affinity);
+    for (int day = 2; day <= 4; ++day)
+    {
+        shop();
+        assert(g.menu.actions.at(0).price == (day == 4 ? 18 : 20));
+        assert(action(Verb::AcceptTea) < 0);
+        g.choose(action(Verb::Eat));
+        nextDay();
+    }
+    assert(g.clock / 1440 == 5 && g.customers.at(key).days == 4);
+    assert(g.save());
+    g.customers.clear();
+    assert(g.restore());
+    g.selected = 1;
+    shop();
+    assert(g.menu.actions.at(0).price == 20 && action(Verb::AcceptTea) < 0);
+    g.selected = 0;
+    shop(Target::Store, 0);
+    assert(g.menu.actions.at(0).price == 20 && action(Verb::AcceptTea) < 0);
+    shop(Target::Table);
+    assert(g.menu.detail.find("Milk tea") != string::npos && action(Verb::AcceptTea) >= 0);
+    int cash = g.funds;
+    g.choose(action(Verb::Pack));
+    assert(g.funds == cash - 18 && g.statements[0].net() == -18);
+    shop();
+    int before = g.clock;
+    g.choose(action(Verb::AcceptTea));
+    assert(g.clock == before + 15 && g.funds == cash - 18);
+    assert(g.save() && g.restore());
+    shop();
+    assert(action(Verb::AcceptTea) < 0 && g.customers.at(key).teaDay == 5);
+    g.open(Panel::Acquaintances);
+    assert(g.directory.size() == 2 && g.directory.front().id == site);
+    // Remote check-ins share the daily limit with street greetings. Friendship
+    // now affects a first introduction to the resident's own friend.
+    g.greetResident(id, true);
+    assert(g.met.at({0, id}).days == 3);
+    g.greetResident(id);
+    assert(g.met.at({0, id}).days == 3);
+    assert(g.greetResident(life.friendId).find("told me about you") != string::npos);
+    // An invalid social record must not partially replace the live household.
+    std::ifstream input(g.saveFile);
+    string data((std::istreambuf_iterator<char>(input)), {});
+    string header = "\n" + to_string(g.people.size()) + " \n";
+    size_t start = data.find(header);
+    assert(start != string::npos);
+    std::ofstream(g.saveFile) << data.substr(0, start + header.size()) << "0 101 0 0 0 -1 -1 -1 0\nEND";
+    ++g.funds;
+    assert(!g.restore() && g.funds == cash - 17 && g.customers.at(key).teaDay == 5);
+    for (int version : {4, 5})
+    {
+        std::ofstream old(g.saveFile);
+        old << "DhakaNative" << version << " 1920 999 32 0 0 0 0 1 1 0 0 0\n"
+               "50 50 50 50 50 0 0 0 0 0 0 0 0 0 0 0 0 0\n"
+               "50 50 50 50 50 0 0 0 0 0 0 0 0 0 0 0 0 0\n0 100 0 - - 1 0 12 1 0 0 0 ";
+        for (size_t i = 0; i < g.statements.size() * size_t(Account::Count); ++i)
+            old << "0 ";
+        if (version == 5)
+            old << "3 1 1 0 0 0 ";
+        old << "END";
+        old.close();
+        assert(g.restore() && g.customers.empty() && g.met.size() == 1);
+        assert(g.met.at({0, 12}).last == 1 && g.met.at({0, 12}).days == 1);
+        assert(g.looks[0].design == (version == 5 ? 3 : 0));
+    }
+}
+
 int main(int argc, char** argv)
 {
     assert(argc == 3);
@@ -526,6 +750,7 @@ int main(int argc, char** argv)
         assert(std::isfinite(site.w + site.h + site.d));
     }
     validateRoads(g);
+    validateCharacterControls();
     validateAnimation(g);
     validateWaterView(g);
     assert(detailLevel(400, 2) == 0 && detailLevel(200, 0) == 1 && detailLevel(100, 0) == 2);
@@ -627,6 +852,15 @@ int main(int argc, char** argv)
     assert(!g.performanceMode && g.renderScale == 100);
     click("Auto");
     click("Resume");
+    key(19);
+    click("Next");
+    click("Jade");
+    click("Copper");
+    click("Done");
+    assert(g.save());
+    g.looks[0] = {};
+    assert(g.restore() && g.looks[0].design == 1 && g.looks[0].dye == 5 && g.looks[0].hair == 2);
+    g.looks[0] = {};
     assert(!g.renderScale && g.panel == Panel::None);
     input.Width = 1280;
     input.Height = 720;
@@ -972,7 +1206,7 @@ int main(int argc, char** argv)
         input.Dt = .1f;
         input.Horizontal = horizontal;
         input.Vertical = vertical;
-        for (int i = 0; i < 18; ++i)
+        for (int i = 0; i < 26; ++i)
             validate();
         input.Vertical = input.Horizontal = 0;
         input.Dt = 1.f / 60;
@@ -1062,7 +1296,7 @@ int main(int argc, char** argv)
     g.offer(Target::Resident, 0, g.center);
     key(6);
     click("Introduce yourself");
-    assert(g.met.at({0, 0}) == 0 && g.family[0].social > 63);
+    assert(g.met.at({0, 0}).last == 0 && g.family[0].social > 63);
     g.prompt = {};
     g.offer(Target::Resident, 0, g.center);
     key(6);
@@ -1074,7 +1308,14 @@ int main(int argc, char** argv)
     g.bag.clear();
     g.met.clear();
     g.savings = 0;
-    assert(g.restore() && g.savings == 100 && g.bag == vector<int>{tea} && g.met.at({0, 0}) == 0);
+    assert(g.restore() && g.savings == 100 && g.bag == vector<int>{tea} && g.met.at({0, 0}).last == 0);
+    key(9);
+    click("People & shops");
+    click(g.people[0].name + "   /   Acquaintance");
+    assert(g.focus == 0 && g.panel == Panel::Profile);
+    click("People & shops");
+    click(g.keeper(shop.id, shop.sign) + "   /   CHA GHOR   /   1/3 days");
+    assert(g.waypointName == "CHA GHOR" && g.panel == Panel::None);
     key(15);
     key(14);
     click("Drink   Milk tea");
@@ -1159,26 +1400,52 @@ int main(int argc, char** argv)
     assert(g.panel == Panel::None && g.prompt.kind == Target::None);
     g.explore(g.home);
     g.prompt = {};
-    g.offer(Target::Rickshaw, 0, g.center);
+    auto parked = std::find_if(g.sites.begin(), g.sites.end(), [](auto& s) { return s.model == 21; });
+    assert(parked != g.sites.end());
+    g.center = parked->point + forward(parked->yaw).side() * .32f;
+    g.yaw = (parked->point - g.center).yaw();
+    g.offer(Target::Rickshaw, int(parked - g.sites.begin()), g.center);
     key(6);
     auto ride = g.menu.actions.at(0);
     assert(ride.verb == Verb::Ride && ride.price > 0);
     g.choose(0);
     assert(g.dest == ride.index && g.clock == ride.minutes && g.funds == 400 - ride.price);
+    assert(g.transfer.phase == Transfer::EnterRickshaw);
+    bool seated = false, stepping = false;
+    for (int i = 0; i < 180 && g.transfer; ++i)
+    {
+        validate();
+        if (g.transfer)
+        {
+            auto& motion = g.animations.at({Role::Player, g.selected});
+            seated |= motion.clip == Clip::Sit;
+            stepping |= motion.step > .6f && motion.reach > .5f;
+        }
+    }
+    assert(seated && stepping && !g.transfer && (g.center - g.places[ride.index].spawn).length() < .01f);
     auto route = g.path(g.closest(g.places[g.home].point), g.closest(g.places[g.dest].point));
     assert(!route.nodes.empty());
     g.buses.push_back({route});
     V2 dir;
-    g.center = g.busPosition(g.buses[0], dir) + dir.side() * .46f;
+    auto busStop = g.busPosition(g.buses[0], dir);
+    g.center = busStop + dir.side() * .46f;
+    g.yaw = (busStop - g.center).yaw();
     validate();
     assert(g.prompt.kind == Target::Bus);
     key(6);
     assert(g.menu.actions.at(0).price == Economy::busFare(route.length()));
     g.choose(0);
     assert(g.riding == 0 && g.bus == 0);
+    assert(g.transfer.phase == Transfer::EnterBus);
+    for (int i = 0; i < 90 && g.transfer; ++i)
+        validate();
+    assert(!g.transfer && g.buses[0].distance == 0);
     g.arrive(g.buses[0]);
     validate();
-    assert(g.bus == -1 && g.riding == -1);
+    assert(g.bus == -1 && g.riding == -1 && g.transfer.phase == Transfer::ExitBus);
+    for (int i = 0; i < 90 && g.transfer; ++i)
+        validate();
+    assert(!g.transfer);
     // Walk into every building model and both signs on a shared frontage.
     g.buses.clear();
     g.clock = 480;
@@ -1299,6 +1566,7 @@ int main(int argc, char** argv)
     click(booking.label + "   /   " + to_string(booking.minutes) + " min   /   Tk " + to_string(booking.price));
     assert(g.panel == Panel::None && g.dest == booking.index && g.clock == departure + booking.minutes);
     assert(g.funds == 999 - booking.price && g.statements.front().amounts[size_t(Account::Travel)] == -booking.price);
+    validateContinuity(g);
     std::ofstream(argv[2]) << "DhakaNative1 999999";
     assert(!g.restore());
     std::cout << "Passed city, input, phone, animation, route, household, economy, weekly schedules, interactions and save checks\n";

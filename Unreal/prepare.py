@@ -7,12 +7,14 @@ import shutil
 import subprocess
 import sys
 from bake import bake
+from soundscape import bake_soundscape
 
 root = Path(__file__).resolve().parent
 data = root / 'Data'
 resources = data / 'Media'
 runtime = root / 'Content' / 'Runtime'
 bake()
+bake_soundscape()
 for path in (root.parent / 'MODEL_CREDITS.md', resources / 'Lettering.png',
              root.parent / 'ATTRIBUTION.txt'):
     target = runtime / path.name

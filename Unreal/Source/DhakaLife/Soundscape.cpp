@@ -1,0 +1,420 @@
+#include "Soundscape.h"
+
+namespace Dhaka
+{
+namespace
+{
+struct Wall
+{
+    V2 offset, axis;
+    float w, d;
+    // Separating axes for a segment from the listener to the source and
+    // an oriented footprint. This also catches very thin walls at oblique angles.
+    bool blocks(V2 ray) const
+    {
+        V2 mid = offset - ray * .5f, r = axis.side();
+        return std::abs(mid.dot(axis)) < d + .5f * std::abs(ray.dot(axis)) &&
+               std::abs(mid.dot(r)) < w + .5f * std::abs(ray.dot(r)) &&
+               std::abs(offset.dot(ray.side())) < w * std::abs(ray.dot(axis)) + d * std::abs(ray.dot(r));
+    }
+};
+
+struct Nearest
+{
+    V2 point{};
+    float distance = 1e6f;
+    int id = -1;
+    void consider(V2 ear, V2 p, int index = 0)
+    {
+        float range = (p - ear).length();
+        if (range < distance)
+            *this = {p, range, index};
+    }
+};
+
+struct Surroundings
+{
+    vector<Wall> walls;
+    Nearest tree, roof, water, park, vendor, voices;
+    float crowd = 0;
+    string call;
+    explicit Surroundings(const Game& g, V2 ear)
+    {
+        // Work from the same spatial index as collision, including behind the camera.
+        for (int x = -1; x <= 1; ++x)
+            for (int y = -1; y <= 1; ++y)
+            {
+                auto it = g.blocks.find({int(std::floor(ear.X / 16))+x, int(std::floor(ear.Y / 16))+y});
+                if (it == g.blocks.end())
+                    continue;
+                for (int j : it->second.sites)
+                {
+                    const auto& s = g.sites[j];
+                    V2 diff = s.point - ear;
+                    if (diff.dot(diff) > 18*18)
+                        continue;
+                    if (s.model == 17 || s.model == 18)
+                        tree.consider(ear, s.point, j);
+                    if (s.model <= 16 || s.model == 19)
+                    {
+                        walls.push_back({diff, forward(s.yaw), .5f*s.w, .5f*s.d});
+                        roof.consider(ear, s.point - forward(s.yaw)*(.5f*s.d), j);
+                    }
+                    if (!g.openNow() || (s.model > 7 && s.model != 19) || g.stores[s.model].empty())
+                        continue;
+                    V2 spot = s.shopSpot();
+                    float distance = (spot - ear).length();
+                    if (distance > 6 || !(s.shopSeed() % 4))
+                        continue;
+                    if (s.shopSeed() % 3 == 1)
+                    {
+                        voices.consider(ear, spot, j);
+                        crowd += 2 / (1 + distance);
+                    }
+                    auto& signs = g.stores[s.model];
+                    const auto& kind = signs[s.shopSeed() % signs.size()].kind;
+                    if (distance < vendor.distance && kind != "salon")
+                    {
+                        vendor.consider(ear, spot, j);
+                        call = kind == "tea" ? "tea" : kind == "hotel" ? "food" :
+                               kind == "transit" ? "route" : "welcome";
+                    }
+                }
+            }
+        for (const auto& [id, mind] : g.nearby)
+        {
+            V2 p = g.people[id].pos;
+            float d = (p - ear).length();
+            if (d > 7)
+                continue;
+            crowd += 1 / (1 + d);
+            if (mind.task == Behaviour::Converse || mind.task == Behaviour::Order ||
+                mind.task == Behaviour::Greet)
+                voices.consider(ear, p, id);
+        }
+        if (g.water.empty())
+            return;
+        int u = int((.46f + ear.X / 2560)*4096), v = int((.435f + ear.Y / 2560)*4096);
+        for (int y = std::max(0, v-12); y <= std::min(4095, v+12); ++y)
+            for (int x = std::max(0, u-12); x <= std::min(4095, u+12); ++x)
+            {
+                int colour = g.water[(4095-y)*4096+x];
+                if (colour > 65)
+                    (colour > 148 ? water : park).consider(ear, {((x+.5f)/4096-.46f)*2560, ((y+.5f)/4096-.435f)*2560});
+            }
+    }
+};
+
+const char* groundSound(const Game& g, V2 p, bool interior)
+{
+    if (interior)
+        return "tile";
+    float h = g.streetHeight(p);
+    if (h == TerrainHeight)
+        return "soil";
+    return h == PavingHeight ? "paving" : "asphalt";
+}
+} // namespace
+
+float Soundscape::random()
+{
+    seed = int(weatherSeed(seed) & 0x7fffffff);
+    return float(seed >> 7) / 16777216.f;
+}
+
+void Soundscape::update(const Game& g, float dt)
+{
+    dt = std::clamp(dt, 0.f, .25f);
+    scene.clear();
+    bool following = g.tracked >= 0 && g.people[g.tracked].activity != Travel && !g.camera.Ortho;
+    bool outing = g.inside && g.animations.count({Role::Outing, 0});
+    bool home = g.inside && !outing;
+    bool inside = home || g.room || following;
+    V2 ear = home ? g.movement[g.selected].pos.flat() : g.room ? g.room.pos : g.center;
+    int space = g.room ? 10 + g.room.site : home ? 1 : following ? 2 : outing ? 3 : g.camera.Ortho ? 4 : 0;
+    if (space != roomId || (ear - previous).length() > 8)
+    {
+        accents.clear();
+        feet.clear();
+        speeds.clear();
+        bell = .6f + random();
+        horn = 1.3f + random();
+        call = 1.8f + 2*random();
+        boat = 2.7f + 2*random();
+        chat = 4 + random();
+        roomId = space;
+    }
+    previous = ear;
+    const int minute = g.clock % 1440;
+    const bool day = minute >= g.weather.sunrise && minute < g.weather.sunset;
+    const float rain = g.weather.rain;
+    const bool running = g.animationDt > 0 && g.speed && !g.camera.Ortho && !outing;
+    const float elapsed = running ? dt : 0;
+    for (float* timer : {&bell, &horn, &brakes, &boat, &call, &chat, &bird, &dishes})
+        *timer -= elapsed;
+    for (auto& a : accents)
+        a.remaining -= dt;
+    std::erase_if(accents, [](const Accent& a) { return a.remaining <= 0; });
+
+    vector<Wall> walls;
+    auto place = [&](const Sample& sample, int id, V2 p, float gain, float reach, float pitch,
+                     bool loop, float cutoff)
+    {
+        V2 ray = p - ear;
+        float d = ray.length();
+        float pan = ray.dot(g.right) / std::max(d, inside ? .8f : .25f);
+        if (reach > 0)
+        {
+            float range = d / reach;
+            gain *= std::max(0.f, 1-range*range) / (1 + 5*range*range);
+            cutoff /= 1 + 2*range;
+            if (ray.dot(g.right.side()) > 0)
+                cutoff *= .69f;
+            int count = 0;
+            for (const auto& wall : walls)
+                if (wall.blocks(ray) && ++count == 2)
+                    break;
+            if (count)
+            {
+                gain *= count == 1 ? .46f : .24f;
+                cutoff = std::min(cutoff, count == 1 ? 950.f : 470.f);
+            }
+        }
+        if (gain > .0001f || !loop)
+            scene.push_back({&sample, id, gain, std::clamp(pan, -1.f, 1.f), pitch, cutoff, loop});
+    };
+    auto loop = [&](const string& name, int id, V2 p, float gain, float reach = 0, float pitch = 1, float hz = 10000)
+    {
+        if (gain > .0001f)
+            place(bank.at(name), id, p, gain, reach, pitch, true, hz);
+    };
+    auto play = [&](const string& name, V2 p, float gain, float reach, float pitch = 1, int follow = -1)
+    {
+        if (!running || accents.size() >= 14)
+            return;
+        const auto& sample = bank.at(name);
+        float duration = float(sample.pcm.size()) / (Rate * pitch);
+        accents.push_back({&sample, p, gain, reach, pitch, duration + .08f, --serial, follow});
+    };
+    auto follow = [&](int id, V2 pos)
+    {
+        for (auto& a : accents)
+            if (a.follow == id)
+                a.point = pos;
+    };
+
+    if (inside)
+    {
+        // Interior positions are in metres. The street is heard through the
+        // entrance or the apartment window, even when local drivers unload.
+        V2 opening = g.room ? V2{0, 3.84f} : home ? V2{1, 3.75f} : ear + V2{1, 1};
+        float door = g.room ? std::max(0.f, 1 - (ear-opening).length()/3) : 0;
+        bool cafe = g.room && (g.venue().kind == "tea" || g.venue().kind == "hotel");
+        bool open = g.room && g.openNow();
+        bool cooking = home && std::any_of(std::begin(g.family), std::end(g.family), [](const Member& m)
+        { return !m.queue.empty() && m.queue.front().kind == Cook; });
+        bool tv = (home && minute >= 1020 && minute < 1380) || (open && (cafe || g.venue().kind == "salon"));
+        loop("street", 0, opening, (day ? .10f : .05f) + door*.12f, 12, 1, 650+door*3400);
+        loop("rain", 0, opening, rain*(.15f+.23f*door), 12, 1, 1200+door*6000);
+        loop("tin", 0, ear, rain*.145f, 0, .89f, 3900);
+        loop("fan", 0, following ? ear : V2{.35f, -.45f}, .145f, 12, cafe ? 1.14f : .94f);
+        if (horn <= 0 && day)
+        {
+            play(random() < .5f ? "toot" : "horn", opening, .085f + .09f*door, 11, .9f + .22f*random());
+            horn = 11 + 15*random();
+        }
+        if (tv)
+            loop("tv", 0, home ? V2{-4, 2.8f} : V2{3.4f, -3}, .29f, 14);
+        if (cooking || (open && cafe) || (following && g.people[g.tracked].activity == Eating))
+        {
+            V2 stove = home ? V2{-3.32f, -2.58f} : following ? ear : V2{-2.5f, -1.8f};
+            loop("frying", 0, stove, .23f, 12);
+            if (dishes <= 0)
+            {
+                play("cup", stove, .48f, 12, .88f + random()*.24f);
+                dishes = 3 + random()*6;
+            }
+        }
+        if (open)
+        {
+            if (cafe || g.venue().kind == "market")
+                loop("crowd", 1, {-3.12f, -.06f}, .105f, 10);
+            if (call <= 0 && g.room.pos.Y < .5f)
+            {
+                play((cafe ? "serve" : "greeting") + to_string(int(random()*2)), {0, -2.64f}, .56f, 9);
+                call = 24 + random()*15;
+            }
+            if (g.venue().kind == "work")
+                loop("mill", 1, {3, -3}, .18f, 10);
+        }
+    }
+    else if (!g.camera.Ortho && !outing)
+    {
+        Surroundings area(g, ear);
+        walls = std::move(area.walls);
+        Nearest district;
+        for (int i = 0; i < int(g.places.size()); ++i)
+            if (g.places[i].kind == "district")
+                district.consider(ear, g.places[i].point * Units, i);
+        string style = district.id < 0 ? "" : g.places[district.id].style;
+        bool old = style == "old", green = area.park.distance < 2.5f;
+        float bustle = (old ? 1.3f : style == "office" ? 1.15f : .88f) * (green ? .45f : 1);
+        float street = bustle * (day ? .095f : .046f);
+        for (int side : {-1, 1})
+        {
+            V2 p = ear + V2{float(side), -.5f};
+            loop("street", side, p, street, 0, 1 + .08f*side);
+            loop("rain", side, p, rain*.21f, 0, 1 + .067f*side);
+        }
+        if (style == "mill" && g.openNow())
+            loop("mill", 0, area.roof.point, .15f, 10);
+        if (area.roof.distance < 5)
+            loop("tin", 0, area.roof.point, rain*.23f, 5);
+        auto foliage = area.tree.distance < area.park.distance ? area.tree : area.park;
+        if (foliage.distance < 8)
+        {
+            loop("leaves", 0, foliage.point, .06f + rain*.16f, 8);
+            if (!day)
+                loop("crickets", 0, foliage.point, .135f*(1-rain), 7);
+            else if (bird <= 0 && rain < .4f)
+            {
+                play("bird", foliage.point, .115f, 8, .77f + random()*.5f);
+                bird = (green ? 2 : 6) + random()*7;
+            }
+        }
+        if (area.water.distance < 8)
+            loop("lapping", 0, area.water.point, .23f + .15f*rain, 8);
+
+        // Keep engines and horns tied to route identities across culling and turns.
+        Nearest cycle, driver, ship;
+        vector<std::pair<float, int>> motors;
+        std::map<int, float> currentSpeeds;
+        auto vehicle = [&](int id, V2 p, bool rickshaw, bool heavy, const Driver& state)
+        {
+            follow(id, p);
+            float d = (p-ear).length();
+            if (d > 10)
+                return;
+            if (rickshaw)
+            {
+                if (state.velocity > .1f || state.waiting > 0)
+                    cycle.consider(ear, p, id);
+                return;
+            }
+            driver.consider(ear, p, id);
+            auto last = speeds.find(id);
+            currentSpeeds[id] = state.velocity;
+            float change = last == speeds.end() ? 0 : state.velocity - last->second;
+            if (brakes <= 0 && d < 5 && change < -.07f && state.brake != Brake::None)
+            {
+                play("brake", p, heavy ? .36f : .19f, 6, heavy ? .72f : .94f + random()*.2f, id);
+                brakes = 1.1f + random();
+            }
+            float speed = std::min(1.f, state.velocity / (heavy ? 4.4f : 7.f));
+            float pitch = .81f + speed*.93f + (id%9)*.023f + std::clamp(change, 0.f, .2f);
+            float gain = (heavy ? .22f : .16f) * (.7f + .54f*speed + std::clamp(change, 0.f, .3f));
+            size_t index = scene.size();
+            loop(heavy ? "diesel" : "motor", id, p, gain, 10, pitch);
+            if (index < scene.size())
+                motors.emplace_back(scene.back().gain, int(index));
+        };
+        for (const auto& car : g.traffic)
+            vehicle(car.route, car.pos, car.model == 21, car.model == 36, car.driver);
+        for (int i = 0; i < int(g.buses.size()); ++i)
+        {
+            V2 dir;
+            vehicle(100000 + i, g.busPosition(g.buses[i], dir), false, true, g.buses[i].driver);
+        }
+        speeds.swap(currentSpeeds);
+        if (motors.size() > 6)
+        {
+            std::sort(motors.rbegin(), motors.rend());
+            for (size_t i = 6; i < motors.size(); ++i)
+                scene[motors[i].second].gain = 0;
+            std::erase_if(scene, [](const Source& s) { return s.gain == 0; });
+        }
+        if (bell <= 0 && cycle.distance < 7)
+        {
+            play("bell", cycle.point, .37f, 9, .91f + random()*.21f, cycle.id);
+            bell = (3 + random()*5) / bustle;
+        }
+        if (horn <= 0 && driver.distance < 8)
+        {
+            play(random() < .55f ? "toot" : "horn", driver.point, .32f, 10, .84f + random()*.34f, driver.id);
+            horn = (4 + random()*5) / bustle;
+        }
+        for (int i = 0; i < 18; ++i)
+        {
+            V2 p = ferryPosition(i, minute + g.fraction);
+            follow(200000+i, p);
+            ship.consider(ear, p, 200000+i);
+        }
+        if (ship.distance < 16)
+            loop("launch", ship.id, ship.point, .34f, 16, .87f + (ship.id%5)*.062f);
+        if (boat <= 0 && ship.distance < 25)
+        {
+            play("ferry", ship.point, .49f, 28, .92f + random()*.14f, ship.id);
+            boat = 17 + random()*19;
+        }
+        if (old && g.openNow() && ship.distance < 14)
+            area.crowd += 2.5f; // passengers at the launch terminal
+        if (area.crowd > 0)
+        {
+            float gain = std::min(.18f, .027f*area.crowd*bustle) * (1-.47f*rain);
+            loop("crowd", 0, area.voices.id >= 0 ? area.voices.point : ear, gain, 9);
+        }
+        if (call <= 0 && area.vendor.distance < 4.4f && rain < .85f)
+        {
+            string phrase = area.call == "tea" && random() < .5f ? "milk" : area.call;
+            play(phrase + to_string(int(random()*2)), area.vendor.point, .59f, 6, .97f + random()*.06f);
+            call = 9 + random()*10;
+            chat = std::max(chat, 3.f);
+        }
+        if (chat <= 0 && area.voices.distance < 4)
+        {
+            play("talk" + to_string(int(random()*8)), area.voices.point, .31f, 5);
+            chat = 7 + random()*10;
+            call = std::max(call, 5.f);
+        }
+    }
+
+    // Foot contacts follow the two half-strides in the walk animation.
+    // New, teleported or stationary actors do not produce a contact.
+    std::map<ActorKey, int> next;
+    int extras = 0;
+    for (const auto& [key, motion] : g.animations)
+    {
+        if (motion.clip != Clip::Walk || !running)
+            continue;
+        bool primary = key.first == Role::Player || key.first == Role::Family ||
+                       (key.first == Role::Resident && key.second == g.tracked);
+        V2 p = motion.origin.flat();
+        if (!primary && ((p-ear).length() > 1.5f || extras >= 3 || accents.size() >= 8))
+            continue;
+        extras += !primary;
+        int side = motion.phase < .5f ? -1 : 1;
+        next[key] = side;
+        if (!feet.count(key) || feet.at(key) == side)
+            continue;
+        float pitch = .92f + random()*.17f;
+        p = p + forward(motion.yaw).side() * (side * (inside ? .1f : .023f));
+        float gain = primary ? .46f : .12f;
+        play(groundSound(g, p, inside) + to_string(int(random()*3)), p, gain, inside ? 8 : 2, pitch);
+        if (!inside && g.weather.wetness > .2f)
+            play("splash" + to_string(int(random()*3)), p, gain*(.5f*g.weather.wetness + .5f*g.weather.puddles), 2, pitch);
+    }
+    feet.swap(next);
+    for (const auto& a : accents)
+    {
+        bool streetHorn = inside && (a.sample->name == "horn" || a.sample->name == "toot");
+        place(*a.sample, a.id, a.point, a.gain, a.reach, a.pitch, false, streetHorn ? 900 : 10000);
+    }
+
+    Mix frame;
+    frame.volume = !g.ambience ? 0 : g.panel == Panel::Encounter ? .2f : running ? 1.f : .23f;
+    frame.count = std::min(int(scene.size()), Limit);
+    std::copy_n(scene.begin(), frame.count, frame.items.begin());
+    std::lock_guard lock(mutex);
+    pending = frame;
+}
+} // namespace Dhaka

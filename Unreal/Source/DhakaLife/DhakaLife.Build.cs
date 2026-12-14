@@ -11,6 +11,6 @@ public class DhakaLife : ModuleRules
         PublicDependencyModuleNames.AddRange(new string[] {
             "Core", "CoreUObject", "Engine", "InputCore", "AnimationCore", "AnimGraphRuntime", "ProceduralMeshComponent"
         });
-        PrivateDependencyModuleNames.AddRange(new string[] { "MeshDescription", "MeshConversion", "StaticMeshDescription", "ImageWrapper", "Slate", "SlateCore" });
+        PrivateDependencyModuleNames.AddRange(new string[] { "AudioExtensions", "MeshDescription", "MeshConversion", "StaticMeshDescription", "ImageWrapper", "Slate", "SlateCore" });
     }
 }

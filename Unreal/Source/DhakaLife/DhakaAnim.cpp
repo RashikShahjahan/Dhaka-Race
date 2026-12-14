@@ -22,6 +22,7 @@ void FAnimNode_DhakaFeet::PreUpdate(const UAnimInstance* Instance)
 {
     const auto* Anim = Cast<UDhakaAnim>(Instance);
     Grounded = Anim && Anim->Grounded;
+    Body = Anim ? Anim->Body : FDhakaBody{};
     if (Grounded)
         for (int Side = 0; Side < 2; ++Side)
             Contacts[Side] = Anim->Contacts[Side];
@@ -30,20 +31,65 @@ void FAnimNode_DhakaFeet::PreUpdate(const UAnimInstance* Instance)
 void FAnimNode_DhakaFeet::Evaluate_AnyThread(FPoseContext& Output)
 {
     Source.Evaluate(Output);
-    if (!Grounded || Strength <= 0)
-        return;
     // The shared skeleton has a non-moving root, then pelvis, spine, arms and legs.
     const auto& Bones = Output.Pose.GetBoneContainer();
     if (Bones.GetSkeletonAsset()->GetReferenceSkeleton().GetNum() < 17)
         return;
     auto Index = [&](int Bone) { return Bones.GetCompactPoseIndexFromSkeletonIndex(Bone + 1); };
-    for (int Id : {0, 10, 11, 12, 13, 14, 15})
+    for (int Id = 0; Id < 16; ++Id)
         if (!Index(Id).IsValid())
             return;
+    Output.Pose[Index(3)].SetScale3D(FVector(1, 1, 1 - .965 * Body.Blink));
+    if (!Grounded)
+        return;
+    // The walk sequence remains the base. A shorter support interval gives
+    // running a flight phase, with one continuous phase through both blends.
+    const double Run = Body.Jog, Fast = Body.Sprint;
+    const double Turn = FMath::Abs(Body.Pivot);
+    const double Wave = FMath::Sin(2 * UE_DOUBLE_PI * Body.Phase);
+    const double Bounce = Wave * Wave;
+    auto& Hips = Output.Pose[Index(0)];
+    auto Pelvis = Hips.GetTranslation();
+    Pelvis.Z = FMath::Lerp(Pelvis.Z, 84. + (7 + Fast * 3) * Bounce, Run) - Body.Step * 5;
+    Pelvis.Y += 2.6 * Body.Pivot * FMath::Cos(2 * UE_DOUBLE_PI * Body.TurnPhase);
+    Hips.SetTranslation(Pelvis);
+    auto Rotate = [&](int Bone, FVector Axis, double Angle)
+    {
+        auto& Local = Output.Pose[Index(Bone)];
+        Local.SetRotation((FQuat(Axis, Angle) * Local.GetRotation()).GetNormalized());
+    };
+    Rotate(1, FVector::RightVector, -.13 * Run - .16 * Fast - .18 * Body.Step);
+    Rotate(2, FVector::RightVector, .07 * Run + .09 * Fast - .23 * Body.Phone);
+    Rotate(1, FVector::UpVector, .12 * Body.Pivot);
+    Rotate(2, FVector::UpVector, .23 * Body.Pivot);
     const double Lower = FMath::Clamp(FMath::Min(Contacts[0].Height, Contacts[1].Height), -24., 18.) * Strength;
-    Output.Pose[Index(0)].AddToTranslation(FVector(0, 0, Lower));
+    Hips.AddToTranslation(FVector(0, 0, Lower));
     FCSPose<FCompactPose> Pose;
     Pose.InitPose(Output.Pose);
+    for (int Side = 0; Side < 2; ++Side)
+    {
+        const double Sign = Side ? 1 : -1;
+        const auto Upper = Index(4 + Side), Elbow = Index(6 + Side), Hand = Index(8 + Side);
+        auto A = Pose.GetComponentSpaceTransform(Upper);
+        auto B = Pose.GetComponentSpaceTransform(Elbow);
+        auto C = Pose.GetComponentSpaceTransform(Hand);
+        FVector Goal = C.GetLocation();
+        // Arms pump opposite the leading knee. A held prop takes priority.
+        FVector Pump(-20 + Sign * Wave * (24 + 8 * Fast), Sign * 23, 111 - 13 * Sign * Wave + 9 * Fast + Lower);
+        Goal = FMath::Lerp(Goal, Pump, Run);
+        const double Grip = Body.Grip[Side];
+        Goal = FMath::Lerp(Goal, Body.Target[Side], Grip);
+        if (Grip > .001 || Run > .001)
+        {
+            auto Wrist = C.GetRotation();
+            FVector Pole = A.GetLocation() + FVector(54, Sign * 34, -74);
+            AnimationCore::SolveTwoBoneIK(A, B, C, Pole, Goal, false, 1., 1.);
+            C.SetRotation(FQuat::Slerp(Wrist, FQuat(FVector::RightVector, Body.Wrist[Side]), Grip));
+            Pose.SetComponentSpaceTransform(Upper, A);
+            Pose.SetComponentSpaceTransform(Elbow, B);
+            Pose.SetComponentSpaceTransform(Hand, C);
+        }
+    }
     for (int Side = 0; Side < 2; ++Side)
     {
         const auto Thigh = Index(10 + Side), Shin = Index(12 + Side), Foot = Index(14 + Side);
@@ -51,6 +97,21 @@ void FAnimNode_DhakaFeet::Evaluate_AnyThread(FPoseContext& Output)
         auto B = Pose.GetComponentSpaceTransform(Shin);
         auto C = Pose.GetComponentSpaceTransform(Foot);
         FVector Target = C.GetTranslation();
+        const double Sign = Side ? 1 : -1;
+        double t = FMath::Frac(double(Body.Phase) + .5 * Side);
+        const double Support = .32 - .09 * Fast;
+        t = FMath::Frac(t + Support * .5);
+        double swing = FMath::Max(0., (t - Support) / (1 - Support));
+        double lift = FMath::Sin(UE_DOUBLE_PI * swing);
+        double stride = 197 + Fast * 85;
+        double forward = stride * (.5 * Support - t + FMath::SmoothStep(0., 1., swing));
+        // Fold the trailing leg early in recovery, then drive the knee up.
+        double rise = (29 + 19 * Fast) * lift * lift * (1 + .4 * FMath::Sin(2 * UE_DOUBLE_PI * swing));
+        Target = FMath::Lerp(Target, FVector(-forward, Sign * 9, Lower + AnkleHeight + rise), Run);
+        double shuffle = FMath::Sin(2 * UE_DOUBLE_PI * (Body.TurnPhase + .5 * Side));
+        Target.Z += Turn * FMath::Max(0., shuffle) * 8 + Body.Step * (Side ? 7 : 24);
+        Target.X += Sign * Body.Pivot * FMath::Cos(2 * UE_DOUBLE_PI * Body.TurnPhase) * 7;
+        Target.X -= Body.Step * (Side ? -8 : 18);
         const double Clearance = Target.Z - Lower - AnkleHeight;
         const double Plant = 1 - FMath::SmoothStep(1., 10., Clearance);
         // The pelvis already contributed Lower to this ankle. Apply only the
@@ -59,8 +120,9 @@ void FAnimNode_DhakaFeet::Evaluate_AnyThread(FPoseContext& Output)
         Target.Z += Delta;
         const FVector Pole = A.GetTranslation() + FVector(-100, Side ? 4 : -4, 0);
         const FQuat Tilt = FQuat::FindBetweenNormals(FVector::UpVector, Contacts[Side].Normal);
-        const FQuat Shoe = FQuat::Slerp(FQuat::Identity, Tilt, Plant * Strength) * C.GetRotation();
-        if (FMath::Abs(Delta) > .01)
+        const FQuat Toe = FQuat::Slerp(C.GetRotation(), FQuat(FVector::RightVector, -.8 * lift), Run);
+        const FQuat Shoe = FQuat::Slerp(FQuat::Identity, Tilt, Plant * Strength) * Toe;
+        if (FVector::DistSquared(Target, C.GetLocation()) > .0001)
             AnimationCore::SolveTwoBoneIK(A, B, C, Pole, Target, false, 1., 1.);
         C.SetRotation(Shoe);
         Pose.SetComponentSpaceTransform(Thigh, A);

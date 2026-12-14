@@ -9,7 +9,10 @@ In this edition, Unreal/Data/City contains the original DHK1
 street, park and water database (dhaka.bin), a 201-place index, 64 shop
 sign assignments (shops.json), the price catalogue, historical half-hour
 congestion profiles and the original Bangla dialogue and speech archive.
-The game uses excerpts of that archive for voiced encounters.
+The game uses excerpts of that archive for voiced encounters, street
+vendors, conversations, crowds and television. The ambient mix uses
+the supplied bird and cup sounds. Unreal/soundscape.py synthesizes the
+remaining ambient effects, including traffic, rain and footsteps.
 The census, density and venue tables were recovered from the supplied
 offline archive using Tools/recover_population.py. Census dictionaries
 are arrays with explicit keys. Density values are expanded to residents

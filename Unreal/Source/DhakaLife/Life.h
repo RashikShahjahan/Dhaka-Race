@@ -30,6 +30,7 @@ struct Request
 {
     int Width = 0, Height = 0, Kind = 0, Key = 0, Button = 0, Clicks = 0;
     float Dt = 0, X = 0, Y = 0, Dx = 0, Dy = 0, Horizontal = 0, Vertical = 0, Turn = 0;
+    bool Jog = false, Sprint = false;
 };
 struct V2
 {
@@ -59,6 +60,11 @@ inline V3 at(V2 p, float h = 0)
 inline V2 forward(float a)
 {
     return {std::sin(a * Rad), -std::cos(a * Rad)};
+}
+inline V2 ferryPosition(int i, float time)
+{
+    float t = std::fmod(time * .039f * (i % 2 ? -1 : 1) + i / 18.f + 60, 1.f);
+    return V2{260 + 1100 * t, 10095 + 720 * t + 33 + i % 3 * 48} * Units;
 }
 enum class Season { PreMonsoon, Monsoon, PostMonsoon, Winter };
 struct Weather
@@ -96,7 +102,7 @@ struct Camera
 };
 // The first eight clips correspond to the rows in Studio.gz.
 enum class Clip { Idle, Walk, Sleep, Sit, Desk, Reach, Read, Talk, StandTalk, Pedal, Wave, CheckRoad, Browse, Order, Count };
-enum class Role { Player, Family, Outing, Resident, Shop, Walker, Rider, Clerk, Customer };
+enum class Role { Player, Family, Outing, Resident, Shop, Walker, Rider, Clerk, Customer, Preview };
 using ActorKey = std::pair<Role, int>;
 struct Draw
 {
@@ -184,7 +190,7 @@ struct Prompt
     string title;
 };
 enum class Verb { Eat, Pack, Use, Wear, Gift, Greet, Directions, Schedule, Ride, Board, Deposit, Withdraw,
-                  Shift, Haircut, Rest };
+                  Shift, Haircut, Rest, Profile, Share, AcceptTea };
 struct Choice
 {
     Verb verb;
@@ -281,8 +287,40 @@ struct Visit
     int end() const { return start + 2 * travel + stay; }
     bool contains(int t) const { return route && t >= start && t < end(); }
 };
+enum class Temperament { Outgoing, Reserved, Generous };
+enum class Ambition { Savings, Study, Visits, Errands };
+struct ResidentLife
+{
+    // Identity and initial ties come from the stable population records.
+    Temperament personality = Temperament::Outgoing;
+    Ambition goal = Ambition::Errands;
+    int favourite = -1, income = 0, relative = -1, friendId = -1;
+    int wallet = 0, happiness = 60, stress = 25, reputation = 40, progress = 0;
+    int chatDay = -1, chatPartner = -1, orderDay = -1;
+    static constexpr int Capacity = 3;
+    vector<int> inventory;
+    int target() const { return goal == Ambition::Savings ? 2000 : 7; }
+    bool tense() const { return stress >= 65 || happiness < 35; }
+    void feel(int joy, int pressure, int esteem = 0);
+};
+struct Memory
+{
+    int wave = -1, first = -1, last = -1, days = 0, affinity = 0, giftDay = -1, gift = -1;
+    const char* relationship() const;
+};
+struct Customer
+{
+    int first = -1, last = -1, days = 0, product = -1, regularFrom = -1, teaDay = -1;
+    bool regular(int day) const { return regularFrom >= 0 && day >= regularFrom; }
+    bool invited(int clock) const
+    {
+        int day = clock / 1440;
+        return regular(day) && day % 7 == 5 && teaDay != day && clock % 1440 <= 1295;
+    }
+};
 struct Citizen
 {
+    ResidentLife life;
     string name;
     int family, age, role, leisure, district, companion, design;
     Tint cloth, trim;
@@ -406,6 +444,8 @@ enum class Panel
     Photo,
     Search,
     Residents,
+    Profile,
+    Acquaintances,
     Day,
     Lines,
     Activities,
@@ -417,6 +457,7 @@ enum class Panel
     Encounter,
     Interact,
     Bag,
+    Wardrobe,
     Budget
 };
 struct Hit
@@ -431,12 +472,31 @@ struct Motion
     float angle = 0;
     vector<V3> path{};
 };
+enum class Carry { None, Phone, Umbrella };
+struct Look
+{
+    int design = 0, dye = 0, hair = 0;
+};
+struct Transfer
+{
+    enum Phase { None, EnterBus, ExitBus, EnterRickshaw, ExitRickshaw } phase = None;
+    V2 vehicle{}, dir{}, pavement{};
+    float side = 1, elapsed = 0;
+    int destination = -1;
+    explicit operator bool() const { return phase != None; }
+};
 struct Animation
 {
     float activityTime = 0;
     Clip clip = Clip::Count;
     V3 target{}, origin{}, start{};
     float yaw = 0, phase = 0, elapsed = 0, duration = 0, recline = 0, startRecline = 0;
+    float jog = 0, sprint = 0, pivot = 0, turnPhase = 0, step = 0, reach = 0;
+    float blink = 0, smile = 0, speech = 0;
+    V3 hand{};
+    Carry carry = Carry::None;
+    bool bag = false;
+    int hair = 0;
     bool visible = false;
 };
 struct Game
@@ -472,12 +532,34 @@ struct Game
     void post(Account account, int amount);
     void settleBills();
     int launchFee() const { return Economy::launchFee(preview.length()); }
-    // Keyed by housemate and resident ID, value is the last day they spoke.
-    std::map<std::pair<int, int>, int> met;
+    // Housemate + resident, or housemate + building + sign.
+    std::map<std::pair<int, int>, Memory> met;
+    std::map<std::array<int, 3>, Customer> customers;
+    vector<ResidentLife> initialLives() const;
+    void finishResidentDay();
+    void converse(int id, int other);
+    void orderSnack(int id, int site);
+    string occupation(int id) const;
+    string keeper(int site, int sign) const;
+    string greetResident(int id, bool message = false);
+    string shareFood(int id, int slot);
     int outfit[2] = {-1, -1};
     Clip gesture = Clip::Idle;
     float gestureUntil = 0, gestureYaw = 0;
     int riding = -1;
+    Look looks[2]{};
+    V2 velocity{}, interactionPoint{};
+    bool counterReach = false;
+    Transfer transfer;
+    void startTransfer(Transfer::Phase phase, V2 vehicle, V2 dir, int destination = -1);
+    void drawTransfer();
+    void advanceTransfer(float dt);
+    int shoulder = 0;
+    float armLength = 100, shoulderOffset = 0, frameDt = 0, faceTime = 0;
+    void followCamera();
+    V2 footStep(V2 direction, const Request& input);
+    bool phoneVisible() const;
+
     void offer(Target kind, int id, V2 point, int sign = -1);
     void offerSite(int index);
     void interact();
@@ -486,7 +568,7 @@ struct Game
     void leaveBus();
     void refreshBag();
     void eat(int member, int product);
-    bool onFoot() const { return !inside && !room && !planning && zoom < 2 && tracked < 0 && bus < 0; }
+    bool onFoot() const { return !transfer && !inside && !room && !planning && zoom < 2 && tracked < 0 && bus < 0; }
     Friend contacts[10];
     float dx, dy, sx, sy;
     int cols, rows;
@@ -538,6 +620,7 @@ struct Game
     int totals[8]{}, nextRoad = 1000;
     int renderScale = 0;
     bool performanceMode = false;
+    bool ambience = true;
     bool autonomy = true, inside = false, planning = false, quit = false, drag = false, music = true,
          walking = false;
     Panel panel = Panel::None;
@@ -612,6 +695,7 @@ struct Game
     void minimap();
     void exploration();
     void listBusinesses();
+    void listAcquaintances();
     void listFares();
     void listBanking();
     void cityView();

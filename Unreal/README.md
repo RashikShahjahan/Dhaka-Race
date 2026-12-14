@@ -6,7 +6,9 @@ This Mac project runs the game in the DhakaLife C++ module. UnrealBuildTool uses
 
 After packaging, open `Saved/StagedBuilds/Mac/DhakaLife.app` to run the standalone game. Open [Play.command](Play.command) to run the project in game mode through Unreal Editor. The script selects Xcode for this process. It builds on first use. After changing gameplay C++, run `./build-mac.sh` from this directory to rebuild. Open [DhakaLife.uproject](DhakaLife.uproject) in Unreal Editor and press Play to work in the editor. The Entry level starts empty because the game creates the city at runtime.
 
-- Move with WASD or the arrows. Drag or press Q and E to turn. Scroll to zoom, then double-click a point on the map to return to the street.
+- Walk with WASD or the arrows. Hold Control to jog or Shift to sprint. Drag or press Q and E to turn, including while standing still. Press C at street zoom to cycle between the right shoulder, left shoulder and centred views.
+- Press V or choose **Wardrobe** in Settings. Pick Maya or Rafi, browse 28 looks per housemate and select clothing and hair colours. The household save remembers each look. Applying a purchased textile selects its colours again.
+- Scroll to zoom, then double-click a point on the map to return to the street.
 - Walk up to a storefront, resident, parked rickshaw or boarding bus at street zoom. Tap E or click the prompt to interact. Click an action to confirm. Escape closes the menu.
 - Press I for the shared bag. Tab changes who uses an item. Both controls also work at home.
 - Press M and type a place name. Select a result and choose Explore 3D or plan an outing.
@@ -15,6 +17,16 @@ After packaging, open `Saved/StagedBuilds/Mac/DhakaLife.app` to run the standalo
 - Press N to enter or leave the apartment. Tab switches housemates. Press A to plan activities, order food or call a neighbour. F restores the apartment camera. Use Fit to see all the furniture.
 - Space pauses. Keys 1, 2 and 3 select speed. Escape closes panels, clears tracking or opens settings.
 - Start with `./Play.command -home` to go directly to the apartment.
+
+### Spatial sound
+
+Turn off **Music** in Settings to hear the city on its own. **Ambience** has a separate switch saved locally on this Mac. The listener follows the person on screen. Turn the camera to hear a bus, a rickshaw or a launch move between your ears. Buildings soften and muffle sounds behind them.
+
+At Sadarghat, listen for ferry engines and horns along the Buriganga. Follow a market street during opening hours for Bangla calls and conversations. Walk from asphalt to paving, then into a tea house. Rain patters on the roof and the street gets quieter as you walk away from the door. At home, try cooking or listening for the evening television.
+
+Run `./test-native.sh --audio` to check the stereo mixer and write a listening preview to `Saved/DhakaSoundscape.wav`. The preview includes a scripted traffic crossing and five scenes driven by the simulation. It isolates ambience from the soundtrack, encounter dialogue, thunder and interface effects.
+
+[soundscape.py](soundscape.py) builds the mono source clips during `prepare.py` using Python and FFmpeg. Vendor calls, conversations, crowds and TV use the bundled synthetic Bangla readings. [Soundscape.cpp](Source/DhakaLife/Soundscape.cpp) positions sources, checks rotated building footprints and follows animation contacts. [SoundMix.cpp](Source/DhakaLife/SoundMix.cpp) renders stereo on Unreal’s audio thread. The game uses up to 32 simultaneous sources plus short fades. Shops simulate the sound coming through the entrance because local traffic stops running during a visit.
 
 ### Phone
 
@@ -42,7 +54,7 @@ Choose a **3D resolution** to adjust the pixel count independently. The game use
 
 `Play.command` requests a 2880 × 1800 window, equivalent to 1440 × 900 points at 2×. Unreal picks a smaller size when needed. To choose an output size in pixels, use `./Play.command -ResX=2560 -ResY=1600`. Offscreen tests default to 1440 × 900 unless you specify a size.
 
-The native save is `SaveGames/Native.sav` under Unreal's project Saved directory. The game saves every 30 seconds and at normal exit. For editor game mode this is usually `Unreal/Saved/SaveGames/Native.sav`. Packaged games use the platform-specific Saved directory. The game reads DhakaNative1 through DhakaNative3 households and saves in DhakaNative4 format. Indoor visits and daily purchases are matched by site position, model and sign. If a building disappears after a rebake, the player resumes outside. A save during a bus ride resumes on a nearby pavement.
+The native save is `SaveGames/Native.sav` under Unreal's project Saved directory. The game saves every 30 seconds and at normal exit. For editor game mode this is usually `Unreal/Saved/SaveGames/Native.sav`. Packaged games use the platform-specific Saved directory. The game reads DhakaNative1 through DhakaNative5 households and saves in DhakaNative6 format. Older introductions count as one conversation on the recorded day. Indoor visits, regular customers and daily purchases are matched by site position, model and sign. If a building disappears after a rebake, the player resumes outside. A save during a bus ride resumes on a nearby pavement.
 
 ## Household economy
 
@@ -64,7 +76,7 @@ The clock pauses while the menu is open. Spending respects money reserved for ho
 
 - Most counters open daily from 06:15 through 21:50. The bag holds six purchases. Food and drinks restore needs. Gifts go to the other housemate. Applying a textile consumes it and changes the selected character’s clothing colours.
 - At a bank, transfer Tk 100 or 500 between the household wallet and savings. A salon visit improves cleanliness and mood. A free housemate with at least 25 energy can earn Tk 53 for an hour of packing at a mill.
-- Introduce yourself to a scheduled walker, view their day or ask for the bearing and straight-line distance to a landmark. Each resident remembers the last day they spoke to each housemate. Background walkers can give directions.
+- Introduce yourself to a scheduled walker, view their day or ask for the bearing and straight-line distance to a landmark. Each resident remembers conversations and gifts separately for each housemate. Background walkers can give directions.
 - Parked rickshaws and travel agencies offer up to four nearby destinations. Choosing a fare advances time and moves the player to the destination. Tap E beside a household bus while it boards to ride to the next stop. Escape or walking gets you off early.
 
 [Interactions.cpp](Source/DhakaLife/Interactions.cpp) builds the actions for the current target. [shops.json](Data/City/shops.json) sets sign positions and names. [stock.json](Data/City/stock.json) maps sign names or shop types to up to five [catalog](Data/City/catalog.json) IDs. A sign name takes precedence. Keep item IDs stable across saves.
@@ -95,7 +107,7 @@ Edit [Data/City](Data/City) and start a new play session. Play.command, Play In 
 
 [bake.py](bake.py) writes the little-endian, gzip-compressed DHK3 archive to `Content/Runtime/Dhaka.dhk`. The archive and its cache under `Intermediate/Dhaka` are generated locally. SHA-256 checks cover the inputs, baker code and output. Unchanged builds skip conversion. A failed bake stops launch or packaging and preserves the last complete archive.
 
-- [models.py](models.py) reads the street kit and ferry in [Data/City/Models](Data/City/Models), landmark GLBs selected by place style, and six vehicles from `art.bin`. Keep the existing filenames and use triangle meshes with local-space positions, normals, vertex colours and one embedded atlas for textured street models. Apply transforms before export. The extra variants in [scenery](../scenery) are reference assets. Copy a replacement into the corresponding runtime model slot to use it.
+- [models.py](models.py) reads the street kit and ferry in [Data/City/Models](Data/City/Models), landmark GLBs selected by place style, and six traffic models generated by [vehicles.py](vehicles.py). The taxi, sedan, van, SUV, delivery van and sport hatchback keep mesh IDs 37–42 and the existing collision dimensions. Keep the existing filenames and use triangle meshes with local-space positions, normals, vertex colours and one embedded atlas for textured street models. Apply transforms before export. The extra variants in [scenery](../scenery) are reference assets. Copy a replacement into the corresponding runtime model slot to use it.
 - [layout.cpp](layout.cpp) uses the street graph and polygons, building dimensions, district styles and density grid to rebuild terrain, map pixels, scenery, spawn points and resident seating. The baker compiles this helper with Clang. The Python scripts use the standard library.
 - The baker reuses `routines.bin` when its inputs match `routines.sha256`. Editing census or density data, district coordinates, road topology or venue routing fields triggers [population generation](../Tools/seed_city.py) in the local cache. A hand-edited `routines.bin` takes priority. Run `python3 ../Tools/seed_city.py` to replace the bundled sample and its signature intentionally.
 - [Data/Art](Data/Art) contains artwork recovered from the original export. `Details.gz` adds storefront and rooftop geometry, `Portraits.gz` supplies the two portraits, and `Studio.gz` holds custom meshes, interiors, dressed characters and animation samples. These finished assets are independent of the optional clothing and furniture sources in `art.bin`.
@@ -189,11 +201,29 @@ Up to 160 nearby drivers retain their position and speed, including behind the c
 
 Press **L** and choose **Find a walker**. The follow view and resident panel show what the person is doing now. The day schedule still shows the planned trip. At normal speed you can see walkers pause at a kerb, wait for signals and passing traffic, then cross. Nearby residents from the same family or district can stop for a chat. Walk towards an oncoming resident to get a greeting. During shop hours, people on shopping trips or visits can look at displays or speak to a shopkeeper. These exchanges use gestures and leave the household wallet unchanged.
 
-[Residents.cpp](Source/DhakaLife/Residents.cpp) runs a native C++ priority selector for scheduled walkers near the street camera. A crossing takes priority over conversation, greetings and shopping. Young children stay with the adult whose trip they share. Timers use game time, with short stops limited by the remaining trip time. The resident catches up along the same route. A large time jump, the city map, entering the apartment or loading a save returns the simulation to scheduled positions. Brief encounters are temporary. Background extras have no daily schedules.
+[Residents.cpp](Source/DhakaLife/Residents.cpp) runs a native C++ priority selector for scheduled walkers near the street camera. A crossing takes priority over conversation, greetings and shopping. Young children stay with the adult whose trip they share. Timers use game time, with short stops limited by the remaining trip time. The resident catches up along the same route. A large time jump, the city map, entering the apartment or loading a save returns the simulation to scheduled positions. The gestures end, while the social and financial effects persist. Background extras have no daily schedules.
+
+### People and shops
+
+Walk up to a scheduled resident and press **E** to introduce yourself. **View profile** shows their favourite food, personality, occupation, wallet, inventory, mood, reputation and goal. Tap a family member or friend to see their profile. After you meet, you can offer food from the household bag once per day if they have space. The game offers their favourite first. Generous friends and close friends may share a snack in return.
+
+Press **L** and choose **People & shops**. Tap a resident to send a message while they’re awake. You can catch up once per day in person or by message. Meeting in person builds friendship faster. A passing wave leaves a memory and still lets you introduce yourself. Friends can mention you to another member of their household or a friend.
+
+Tap a shop in **People & shops** to pin the exact entrance. Buy something there on three different days with the same housemate. Starting the next day, the shopkeeper remembers your last order and gives you **10% off**. The menu shows the final price. On Fridays through 21:35 you can also join them for tea once that day. Tea takes 15 minutes and raises Social and Fun. Counters, displays and tables share a history. Other branches and signs have their own customers.
+
+[Social.cpp](Source/DhakaLife/Social.cpp) uses the resident ID and household data to generate stable traits and ties. At midnight, residents earn pay for completed shifts or receive household allowances, eat from their bags and make progress on savings, school, visits or errands. Reaching a goal improves their reputation and lifts the mood of people close to them. Nearby chats and purchases can change mood or inventory before midnight. Residents spend their own money and leave the player’s reserved shop stock alone. These are fictional gameplay values. Shopkeepers have address-based customer memories and no separate walking schedule.
 
 ## Character animation
 
-Run `./Play.command -DhakaMotion -RenderOffscreen -unattended -nosound` to capture 240 frames in `Saved/Motion` at a fixed simulation step of 1/30 second. The player walks, turns and stops, then a housemate walks to the sofa, sits and reads. This uses the smoke-test save. To view the sequence, run `ffmpeg -framerate 30 -i Saved/Motion/Frame-%03d.png -pix_fmt yuv420p Saved/Motion.mp4`.
+Movement accelerates and brakes in character metres on streets and in shops. The street camera shortens its boom against oriented obstacles and eases back out when clear. At very short distances the player mesh hides to keep the view unobstructed.
+
+[DhakaAnim.cpp](Source/DhakaLife/DhakaAnim.cpp) blends a running stride, arm swing, leaning and pivot steps over the existing clips before terrain correction. Two-bone arm IK reaches for the counter and vehicle handrail and positions the wrists for props. A nonempty shared bag puts a tote in the street player's hand. Opening the phone while standing takes priority over a rain umbrella. Physical rickshaws and buses play boarding and dismount sequences. Phone bookings and travel counters still take you straight to the destination.
+
+The eye bone blinks independently of the stride. [Materials.py](Materials.py) animates brows and lips in head space and moves loose hair and clothing with wind and stride. Voiced outings use a 40 ms window of the neighbour’s recording to drive mouth opening. Unvoiced conversations use timed gestures. The wardrobe changes the 3D character. HUD portraits stay the same.
+
+Run `./Play.command -DhakaCharacterSmoke -RenderOffscreen -unattended -nosound` for stills under `Saved/Character-*.png` covering the tote, phone, wardrobe, shoulder view, six vehicles, ride transitions and an outing. The log reports wrist targets, eyelid scale and sprint foot lift under `Dhaka body`.
+
+Run `./Play.command -DhakaMotion -RenderOffscreen -unattended -nosound` to capture 240 frames in `Saved/Motion` at a fixed simulation step of 1/30 second. The player walks, jogs, sprints, turns and stops, then a housemate walks to the sofa, sits and reads. This uses the smoke-test save. To view the sequence, run `ffmpeg -framerate 30 -i Saved/Motion/Frame-%03d.png -pix_fmt yuv420p Saved/Motion.mp4`.
 
 Open `Content/Dhaka/People/ABP_Person` in the Animation Blueprint editor. The player, household, pedestrians, residents and riders use the same 17-bone `SKEL_Person` skeleton across 56 skeletal meshes. Edit the sequence evaluators and the blend times in the AnimGraph. The input order matches `Dhaka::Clip` in [Life.h](Source/DhakaLife/Life.h).
 

@@ -20,6 +20,7 @@ class UAudioComponent;
 class UProceduralMeshComponent;
 class UMaterialInterface;
 class UTexture2D;
+namespace Dhaka { class Soundscape; }
 
 class FDhakaStage
 {
@@ -75,6 +76,7 @@ class FDhakaStage
     Dhaka::Request Input;
     int32 SavedScale = 0, AppliedPercent = 0;
     bool SavedPerformance = false;
+    bool SavedAmbience = true;
     void ApplyDisplaySettings();
     FString Runtime;
     FString PhotoPath;
@@ -109,6 +111,7 @@ class FDhakaStage
     TMap<int32, TStrongObjectPtr<UMaterialInterface>> Materials;
     TArray<FLabel> Labels;
     FSound Sounds[4];
+    TSharedPtr<Dhaka::Soundscape, ESPMode::ThreadSafe> Ambience;
     float Night = 0;
     TArray<UPointLightComponent*> Fixtures;
     void ReadLights();
@@ -117,6 +120,7 @@ class FDhakaStage
     bool Failed = false;
     bool MapOnly = false;
     int32 SmokeFrame = -1;
+    bool CharacterPreview = false;
     bool MotionPreview = false;
     bool PhonePreview = false;
     bool WeatherPreview = false;

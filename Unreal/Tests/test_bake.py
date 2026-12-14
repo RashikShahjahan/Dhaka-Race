@@ -16,9 +16,26 @@ import world
 from bake import bake, digest
 from facades import dress
 from models import STREET, details, glb, street_lods
+from vehicles import FLEET, vehicle
 
 
 class BakeTest(unittest.TestCase):
+    def test_traffic_meshes(self):
+        self.assertEqual(len(FLEET), 6)
+        for name, spec in FLEET.items():
+            with self.subTest(name=name):
+                xyz, normals, colours, _, _, indices, _, _ = vehicle(name)
+                count = len(xyz) // 12
+                self.assertEqual(len(normals), 12 * count)
+                self.assertEqual(len(colours), 4 * count)
+                self.assertTrue({0, 75, 201, 245}.issubset(colours[3::4]))
+                self.assertTrue(all(i < count for i, in struct.iter_unpack('<I', indices)))
+                self.assertTrue(all(abs(sum(v*v for v in n) - 1) < .001
+                                    for n in struct.iter_unpack('<3f', normals)))
+                for axis, size in zip(zip(*struct.iter_unpack('<3f', xyz)), spec[:3]):
+                    self.assertAlmostEqual(max(axis) - min(axis), size)
+                self.assertEqual(min(y for _, y, _ in struct.iter_unpack('<3f', xyz)), 0)
+
     def test_facade_bounds(self):
         extras = dict(details(ROOT / 'Data/Art/Details.gz'))
         for name in STREET[:16]:
@@ -214,7 +231,7 @@ class BakeTest(unittest.TestCase):
             # Verify the game sees the changed fields, not merely different compressed bytes.
             src = ROOT / 'Source/DhakaLife'
             probe = project / 'probe'
-            modules = ('City', 'Navigation', 'Traffic', 'Household', 'Residents', 'Animation', 'World', 'Controls',
+            modules = ('City', 'Navigation', 'Traffic', 'Household', 'Residents', 'Social', 'Animation', 'World', 'Controls',
                        'Interactions', 'Interiors', 'Interface', 'Phone', 'Weather')
             sources = [src / (name + '.cpp') for name in modules]
             subprocess.run(['clang++', '-std=c++20', '-I', src, *sources, '-x', 'c++', '-', '-lz',

@@ -13,6 +13,8 @@ void FDhakaStage::Poll()
 {
     auto Held = [&](FKey Key) { return Owner.IsInputKeyDown(Key); };
     auto Press = [&](FKey Key) { return Owner.WasInputKeyJustPressed(Key); };
+    Input.Jog = Held(EKeys::LeftControl) || Held(EKeys::RightControl);
+    Input.Sprint = Held(EKeys::LeftShift) || Held(EKeys::RightShift);
     Input.Horizontal = float(Held(EKeys::D) || Held(EKeys::Right)) - float(Held(EKeys::A) || Held(EKeys::Left));
     Input.Vertical = float(Held(EKeys::W) || Held(EKeys::Up)) - float(Held(EKeys::S) || Held(EKeys::Down));
     // Preserve Q/E camera controls. Only defer turning for a possible tap on a prompt.
@@ -64,7 +66,7 @@ void FDhakaStage::Poll()
     const bool Typing = Game.panel == Dhaka::Panel::Search;
     const FKey Keys[] = {EKeys::A, EKeys::One, EKeys::Two, EKeys::Three, EKeys::B, EKeys::E,        EKeys::Escape,
                          EKeys::F, EKeys::L,   EKeys::M,   EKeys::N,     EKeys::Q, EKeys::SpaceBar, EKeys::Tab,
-                         EKeys::I, EKeys::K, EKeys::P};
+                         EKeys::I, EKeys::K, EKeys::P, EKeys::C, EKeys::V};
     for (int32 I = 0; I < UE_ARRAY_COUNT(Keys); I++)
         if (Keys[I] != EKeys::E && Press(Keys[I]))
             Send(1, I + 1);

@@ -4,13 +4,24 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
+#include "Sound/SoundWaveProcedural.h"
 #include "DhakaMode.generated.h"
 
 class FDhakaStage;
 namespace Dhaka
 {
 struct Overlay;
+class Soundscape;
 }
+
+UCLASS()
+class UDhakaSoundscapeWave : public USoundWaveProcedural
+{
+    GENERATED_BODY()
+  public:
+    TSharedPtr<Dhaka::Soundscape, ESPMode::ThreadSafe> Mixer;
+    virtual int32 OnGeneratePCMAudio(TArray<uint8>& OutAudio, int32 NumSamples) override;
+};
 
 UCLASS()
 class ADhakaMode : public AGameModeBase

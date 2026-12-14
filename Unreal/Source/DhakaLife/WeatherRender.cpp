@@ -147,7 +147,7 @@ void FDhakaStage::DrawWeather()
         CloudMaterial->SetVectorParameterValue(TEXT("Drift"), FLinearColor(CloudDrift.X, CloudDrift.Y, 0, 0));
     }
 
-    const bool Outdoors = !Game.inside && !Game.room && !Game.camera.Ortho &&
+    const bool Outdoors = Game.panel != Dhaka::Panel::Wardrobe && !Game.inside && !Game.room && !Game.camera.Ortho &&
                           (Game.tracked < 0 || Game.people[Game.tracked].activity == Dhaka::Travel);
     const double Now = Game.clock + double(Game.fraction);
     if (W.strike >= 0 && W.strike != LastThunder && LastWeatherSample < W.thunderAt && Now >= W.thunderAt)
