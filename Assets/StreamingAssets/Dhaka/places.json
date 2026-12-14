@@ -1,0 +1,1411 @@
+{
+  "places": [
+    {
+      "name": "Adabar",
+      "x": -4335,
+      "z": 2926,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Badda",
+      "x": 3109,
+      "z": 1748,
+      "kind": "district",
+      "style": "office"
+    },
+    {
+      "name": "Banani",
+      "x": 785,
+      "z": 1072,
+      "kind": "district",
+      "style": "luxury"
+    },
+    {
+      "name": "Bangshal",
+      "x": 676,
+      "z": 9126,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "Bhashantek",
+      "x": -1037,
+      "z": -1505,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Bhatara",
+      "x": 3187,
+      "z": 31,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Bimanbandar",
+      "x": 902,
+      "z": -5689,
+      "kind": "district",
+      "style": "office"
+    },
+    {
+      "name": "Cantonment",
+      "x": 906,
+      "z": -2611,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Chawkbazar",
+      "x": -465,
+      "z": 9378,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "Dakshinkhan",
+      "x": 2323,
+      "z": -6629,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Darus Salam",
+      "x": -4596,
+      "z": 2433,
+      "kind": "district",
+      "style": "mill"
+    },
+    {
+      "name": "Demra",
+      "x": 9925,
+      "z": 7920,
+      "kind": "district",
+      "style": "mill"
+    },
+    {
+      "name": "Dhanmondi",
+      "x": -2589,
+      "z": 5769,
+      "kind": "district",
+      "style": "luxury"
+    },
+    {
+      "name": "Gandaria",
+      "x": 2454,
+      "z": 10753,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "Gulshan",
+      "x": 1585,
+      "z": 866,
+      "kind": "district",
+      "style": "luxury"
+    },
+    {
+      "name": "Hatirjheel",
+      "x": 1039,
+      "z": 3845,
+      "kind": "district",
+      "style": "luxury"
+    },
+    {
+      "name": "Hazaribagh",
+      "x": -3219,
+      "z": 7533,
+      "kind": "district",
+      "style": "mill"
+    },
+    {
+      "name": "Jatrabari",
+      "x": 3445,
+      "z": 10034,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "Kadamtali",
+      "x": 4989,
+      "z": 12716,
+      "kind": "district",
+      "style": "mill"
+    },
+    {
+      "name": "Kafrul",
+      "x": -1465,
+      "z": 1201,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Kalabagan",
+      "x": -1821,
+      "z": 5659,
+      "kind": "district",
+      "style": "office"
+    },
+    {
+      "name": "Kamrangirchar",
+      "x": -3200,
+      "z": 9291,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "Khilgaon",
+      "x": 2372,
+      "z": 5466,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Khilkhet",
+      "x": 2530,
+      "z": -3507,
+      "kind": "district",
+      "style": "office"
+    },
+    {
+      "name": "Kotwali",
+      "x": 1076,
+      "z": 10152,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "Lalbagh",
+      "x": -1565,
+      "z": 9073,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "Mirpur",
+      "x": -3659,
+      "z": -1369,
+      "kind": "district",
+      "style": "office"
+    },
+    {
+      "name": "Mohammadpur",
+      "x": -3746,
+      "z": 4024,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Motijheel",
+      "x": 2160,
+      "z": 8056,
+      "kind": "district",
+      "style": "office"
+    },
+    {
+      "name": "Mugda",
+      "x": 3421,
+      "z": 7850,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "New Market",
+      "x": -1660,
+      "z": 7346,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "Pallabi",
+      "x": -4282,
+      "z": -2768,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Paltan",
+      "x": 1164,
+      "z": 7558,
+      "kind": "district",
+      "style": "office"
+    },
+    {
+      "name": "Ramna",
+      "x": 231,
+      "z": 6661,
+      "kind": "district",
+      "style": "luxury"
+    },
+    {
+      "name": "Rampura",
+      "x": 2096,
+      "z": 4141,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Rupnagar",
+      "x": -4629,
+      "z": -1625,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Sabujbagh",
+      "x": 2992,
+      "z": 6950,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Shah Ali",
+      "x": -5454,
+      "z": -424,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "Shahbagh",
+      "x": -430,
+      "z": 6855,
+      "kind": "district",
+      "style": "office"
+    },
+    {
+      "name": "Shahjahanpur",
+      "x": 2447,
+      "z": 6563,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Sher-e-Bangla Nagar",
+      "x": -2478,
+      "z": 3014,
+      "kind": "district",
+      "style": "office"
+    },
+    {
+      "name": "Shyampur",
+      "x": 3983,
+      "z": 12604,
+      "kind": "district",
+      "style": "mill"
+    },
+    {
+      "name": "Sutrapur",
+      "x": 1719,
+      "z": 10361,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "Tejgaon",
+      "x": -887,
+      "z": 4118,
+      "kind": "district",
+      "style": "office"
+    },
+    {
+      "name": "Tejgaon Industrial Area",
+      "x": 591,
+      "z": 3890,
+      "kind": "district",
+      "style": "mill"
+    },
+    {
+      "name": "Turag",
+      "x": -3782,
+      "z": -8661,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Uttara East",
+      "x": 663,
+      "z": -7534,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Uttara West",
+      "x": -1292,
+      "z": -7846,
+      "kind": "district",
+      "style": "luxury"
+    },
+    {
+      "name": "Uttarkhan",
+      "x": 3557,
+      "z": -8101,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Wari",
+      "x": 1569,
+      "z": 9008,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "Sadarghat",
+      "x": 1121,
+      "z": 10473,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "Old Dhaka",
+      "x": 573,
+      "z": 9674,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "Islampur",
+      "x": 696,
+      "z": 9938,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "Shankhari Bazar",
+      "x": 898,
+      "z": 9950,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "Armanitola",
+      "x": 165,
+      "z": 9528,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "Nawabpur",
+      "x": 1203,
+      "z": 9206,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "Bakshibazar",
+      "x": -513,
+      "z": 8658,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "Azimpur",
+      "x": -1685,
+      "z": 8274,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "Keraniganj",
+      "x": -1769,
+      "z": 11020,
+      "kind": "district",
+      "style": "mill"
+    },
+    {
+      "name": "Zinjira",
+      "x": -410,
+      "z": 10367,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "South Keraniganj",
+      "x": 1182,
+      "z": 13321,
+      "kind": "district",
+      "style": "mill"
+    },
+    {
+      "name": "Postogola",
+      "x": 2925,
+      "z": 11985,
+      "kind": "district",
+      "style": "mill"
+    },
+    {
+      "name": "Dholaikhal",
+      "x": 1758,
+      "z": 9938,
+      "kind": "district",
+      "style": "mill"
+    },
+    {
+      "name": "Gulistan",
+      "x": 1231,
+      "z": 8317,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "Tikatuli",
+      "x": 2447,
+      "z": 8973,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "Sayedabad",
+      "x": 3044,
+      "z": 8898,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "Jurain",
+      "x": 3496,
+      "z": 11490,
+      "kind": "district",
+      "style": "mill"
+    },
+    {
+      "name": "Dholairpar",
+      "x": 3601,
+      "z": 10786,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Shanir Akhra",
+      "x": 5185,
+      "z": 10670,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Matuail",
+      "x": 6178,
+      "z": 10491,
+      "kind": "district",
+      "style": "mill"
+    },
+    {
+      "name": "Sarulia",
+      "x": 9765,
+      "z": 9643,
+      "kind": "district",
+      "style": "mill"
+    },
+    {
+      "name": "Kamalapur",
+      "x": 2527,
+      "z": 7708,
+      "kind": "district",
+      "style": "office"
+    },
+    {
+      "name": "Arambagh",
+      "x": 2031,
+      "z": 7736,
+      "kind": "district",
+      "style": "office"
+    },
+    {
+      "name": "Kakrail",
+      "x": 729,
+      "z": 6807,
+      "kind": "district",
+      "style": "office"
+    },
+    {
+      "name": "Shantinagar",
+      "x": 1418,
+      "z": 6807,
+      "kind": "district",
+      "style": "office"
+    },
+    {
+      "name": "Malibagh",
+      "x": 1403,
+      "z": 5862,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Moghbazar",
+      "x": 658,
+      "z": 5422,
+      "kind": "district",
+      "style": "office"
+    },
+    {
+      "name": "Eskaton",
+      "x": 105,
+      "z": 5738,
+      "kind": "district",
+      "style": "luxury"
+    },
+    {
+      "name": "Banglamotor",
+      "x": -516,
+      "z": 5998,
+      "kind": "district",
+      "style": "office"
+    },
+    {
+      "name": "Katabon",
+      "x": -1127,
+      "z": 6905,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "Elephant Road",
+      "x": -1775,
+      "z": 6745,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "Lalmatia",
+      "x": -3143,
+      "z": 4795,
+      "kind": "district",
+      "style": "luxury"
+    },
+    {
+      "name": "Rayer Bazar",
+      "x": -3774,
+      "z": 6091,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Shankar",
+      "x": -3454,
+      "z": 5581,
+      "kind": "district",
+      "style": "luxury"
+    },
+    {
+      "name": "Asad Gate",
+      "x": -2681,
+      "z": 4542,
+      "kind": "district",
+      "style": "office"
+    },
+    {
+      "name": "Panthapath",
+      "x": -1379,
+      "z": 5460,
+      "kind": "district",
+      "style": "office"
+    },
+    {
+      "name": "Karwan Bazar",
+      "x": -627,
+      "z": 5345,
+      "kind": "district",
+      "style": "office"
+    },
+    {
+      "name": "Farmgate",
+      "x": -1055,
+      "z": 4635,
+      "kind": "district",
+      "style": "office"
+    },
+    {
+      "name": "Indira Road",
+      "x": -1556,
+      "z": 4611,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Monipuripara",
+      "x": -1437,
+      "z": 4243,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Agargaon",
+      "x": -2422,
+      "z": 2038,
+      "kind": "district",
+      "style": "office"
+    },
+    {
+      "name": "Shyamoli",
+      "x": -3523,
+      "z": 2835,
+      "kind": "district",
+      "style": "office"
+    },
+    {
+      "name": "Kallyanpur",
+      "x": -3940,
+      "z": 2140,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Gabtoli",
+      "x": -5734,
+      "z": 1908,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "Mirpur 1",
+      "x": -4856,
+      "z": -213,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "Mirpur 2",
+      "x": -4227,
+      "z": -558,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Kazipara",
+      "x": -2792,
+      "z": 83,
+      "kind": "district",
+      "style": "office"
+    },
+    {
+      "name": "Shewrapara",
+      "x": -2530,
+      "z": 838,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Mirpur 11",
+      "x": -2839,
+      "z": -1985,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Mirpur 12",
+      "x": -3086,
+      "z": -2811,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Mirpur DOHS",
+      "x": -3161,
+      "z": -4119,
+      "kind": "district",
+      "style": "luxury"
+    },
+    {
+      "name": "Banasree",
+      "x": 3187,
+      "z": 4241,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Aftabnagar",
+      "x": 4606,
+      "z": 3793,
+      "kind": "district",
+      "style": "luxury"
+    },
+    {
+      "name": "Merul Badda",
+      "x": 2658,
+      "z": 3078,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Satarkul",
+      "x": 4686,
+      "z": 1543,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Gulshan 1",
+      "x": 1722,
+      "z": 2154,
+      "kind": "district",
+      "style": "office"
+    },
+    {
+      "name": "Niketan",
+      "x": 995,
+      "z": 2955,
+      "kind": "district",
+      "style": "luxury"
+    },
+    {
+      "name": "Mohakhali",
+      "x": 472,
+      "z": 2274,
+      "kind": "district",
+      "style": "office"
+    },
+    {
+      "name": "Nabisco",
+      "x": 12,
+      "z": 3354,
+      "kind": "district",
+      "style": "mill"
+    },
+    {
+      "name": "Banani 11",
+      "x": 511,
+      "z": 902,
+      "kind": "district",
+      "style": "luxury"
+    },
+    {
+      "name": "Baridhara",
+      "x": 1998,
+      "z": -318,
+      "kind": "district",
+      "style": "luxury"
+    },
+    {
+      "name": "Shahjadpur",
+      "x": 2474,
+      "z": 896,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Notun Bazar",
+      "x": 2443,
+      "z": 189,
+      "kind": "district",
+      "style": "office"
+    },
+    {
+      "name": "Bashundhara",
+      "x": 3326,
+      "z": -1663,
+      "kind": "district",
+      "style": "luxury"
+    },
+    {
+      "name": "Kuril",
+      "x": 2255,
+      "z": -2009,
+      "kind": "district",
+      "style": "office"
+    },
+    {
+      "name": "Nikunja",
+      "x": 1821,
+      "z": -3351,
+      "kind": "district",
+      "style": "luxury"
+    },
+    {
+      "name": "Joar Sahara",
+      "x": 1799,
+      "z": -1680,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Uttara",
+      "x": -745,
+      "z": -7678,
+      "kind": "district",
+      "style": "luxury"
+    },
+    {
+      "name": "Diabari",
+      "x": -3320,
+      "z": -8179,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Azampur",
+      "x": 1020,
+      "z": -7370,
+      "kind": "district",
+      "style": "office"
+    },
+    {
+      "name": "Abdullahpur",
+      "x": 189,
+      "z": -8935,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "Tongi",
+      "x": -204,
+      "z": -12015,
+      "kind": "district",
+      "style": "mill"
+    },
+    {
+      "name": "Tongi Bazar",
+      "x": 347,
+      "z": -9569,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "Ashkona",
+      "x": 1925,
+      "z": -5728,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Kawla",
+      "x": 1610,
+      "z": -4697,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Kanchkura",
+      "x": 5752,
+      "z": -6956,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Purbachal",
+      "x": 10335,
+      "z": -5916,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Beraid",
+      "x": 7717,
+      "z": 2,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Nasirabad",
+      "x": 6678,
+      "z": 4802,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Amulia",
+      "x": 8026,
+      "z": 7016,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Maniknagar",
+      "x": 3349,
+      "z": 8511,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Bosila",
+      "x": -5797,
+      "z": 5704,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Dhaka Uddyan",
+      "x": -5715,
+      "z": 4063,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Dumni",
+      "x": 7327,
+      "z": -3470,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Dasherkandi",
+      "x": 6736,
+      "z": 3810,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Trimohani",
+      "x": 5657,
+      "z": 4901,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Dakkhingaon",
+      "x": 4937,
+      "z": 6378,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Rayerbag",
+      "x": 5818,
+      "z": 11291,
+      "kind": "district",
+      "style": "mill"
+    },
+    {
+      "name": "Hatirpul",
+      "x": -918,
+      "z": 6529,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "Babubazar",
+      "x": 265,
+      "z": 9975,
+      "kind": "district",
+      "style": "old"
+    },
+    {
+      "name": "Ashulia",
+      "x": -7239,
+      "z": -10742,
+      "kind": "district",
+      "style": "mill"
+    },
+    {
+      "name": "Aminbazar",
+      "x": -7115,
+      "z": 1496,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Birulia",
+      "x": -6733,
+      "z": -5556,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Ghatarchar",
+      "x": -6579,
+      "z": 7193,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Dhour",
+      "x": -2866,
+      "z": -10099,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Shuvadda",
+      "x": -769,
+      "z": 12184,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Tarabo",
+      "x": 10594,
+      "z": 8686,
+      "kind": "district",
+      "style": "mill"
+    },
+    {
+      "name": "Shiddhirganj",
+      "x": 11220,
+      "z": 12329,
+      "kind": "district",
+      "style": "mill"
+    },
+    {
+      "name": "Fatullah",
+      "x": 7723,
+      "z": 16574,
+      "kind": "district",
+      "style": "mill"
+    },
+    {
+      "name": "Jhilmil Residential",
+      "x": -77,
+      "z": 13488,
+      "kind": "district",
+      "style": "suburb"
+    },
+    {
+      "name": "Jatiya Sangsad Bhaban",
+      "x": -2191,
+      "z": 4199,
+      "kind": "landmark",
+      "style": "parliament"
+    },
+    {
+      "name": "Lalbagh Fort",
+      "x": -1203,
+      "z": 8990,
+      "kind": "landmark",
+      "style": "fort"
+    },
+    {
+      "name": "Curzon Hall",
+      "x": 194,
+      "z": 8043,
+      "kind": "landmark",
+      "style": "curzon"
+    },
+    {
+      "name": "Central Shaheed Minar",
+      "x": -342,
+      "z": 8061,
+      "kind": "landmark",
+      "style": "shaheed"
+    },
+    {
+      "name": "Sher-e-Bangla Stadium",
+      "x": -3713,
+      "z": -760,
+      "kind": "landmark",
+      "style": "cricket"
+    },
+    {
+      "name": "Kamalapur Railway Station",
+      "x": 2685,
+      "z": 7592,
+      "kind": "landmark",
+      "style": "station"
+    },
+    {
+      "name": "Hazrat Shahjalal International Airport",
+      "x": 646,
+      "z": -5135,
+      "kind": "landmark",
+      "style": "airport"
+    },
+    {
+      "name": "Dhakeshwari Temple",
+      "x": -1024,
+      "z": 8533,
+      "kind": "landmark",
+      "style": "temple"
+    },
+    {
+      "name": "Bangladesh National Museum",
+      "x": -569,
+      "z": 6904,
+      "kind": "landmark",
+      "style": "museum"
+    },
+    {
+      "name": "Ahsan Manzil",
+      "x": 619,
+      "z": 10124,
+      "kind": "landmark",
+      "style": "palace"
+    },
+    {
+      "name": "Star Mosque",
+      "x": 158,
+      "z": 9338,
+      "kind": "landmark",
+      "style": "mosque"
+    },
+    {
+      "name": "Sadarghat Launch Terminal",
+      "x": 1164,
+      "z": 10489,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Bahadur Shah Park",
+      "x": 1258,
+      "z": 10052,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Jagannath University",
+      "x": 1203,
+      "z": 10108,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Ruplal House",
+      "x": 1373,
+      "z": 10645,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Baldha Garden",
+      "x": 1974,
+      "z": 9183,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Baitul Mukarram",
+      "x": 1282,
+      "z": 7806,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "National Stadium, Dhaka",
+      "x": 1374,
+      "z": 7977,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Shapla Square",
+      "x": 2204,
+      "z": 8132,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Ramna Park",
+      "x": 97,
+      "z": 6900,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Suhrawardy Udyan",
+      "x": -291,
+      "z": 7347,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Bangla Academy",
+      "x": -291,
+      "z": 7738,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "University of Dhaka",
+      "x": -736,
+      "z": 7407,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "TSC",
+      "x": -429,
+      "z": 7514,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Bangladesh University of Engineering and Technology",
+      "x": -733,
+      "z": 8116,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Nilkhet Book Market",
+      "x": -1417,
+      "z": 7388,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Science Lab Square",
+      "x": -1680,
+      "z": 6754,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Dhanmondi Lake",
+      "x": -2434,
+      "z": 5965,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Rabindra Sarobar",
+      "x": -2353,
+      "z": 6059,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Abahani Field",
+      "x": -3100,
+      "z": 5902,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Bashundhara City",
+      "x": -958,
+      "z": 5395,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "SAARC Fountain",
+      "x": -690,
+      "z": 5551,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Chandrima Udyan",
+      "x": -2165,
+      "z": 3728,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Bangladesh National Science Museum",
+      "x": -2883,
+      "z": 2334,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Bangladesh National Zoo",
+      "x": -5402,
+      "z": -1390,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "National Botanical Garden",
+      "x": -4992,
+      "z": -2228,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Mirpur 10 Roundabout",
+      "x": -3189,
+      "z": -772,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Hatirjheel Amphitheatre",
+      "x": 1369,
+      "z": 3194,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "East West University",
+      "x": 2598,
+      "z": 3470,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Gulshan Lake Park",
+      "x": 1002,
+      "z": -166,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Justice Shahabuddin Ahmed Park",
+      "x": 1515,
+      "z": 208,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Jamuna Future Park",
+      "x": 2417,
+      "z": -1480,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "North South University",
+      "x": 2668,
+      "z": -1703,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Independent University Bangladesh",
+      "x": 2811,
+      "z": -1730,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Uttara Lake",
+      "x": -705,
+      "z": -7977,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Rajuk Uttara Model College",
+      "x": 184,
+      "z": -7813,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Uttara North Metro Station",
+      "x": -3309,
+      "z": -7648,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Abdullahpur Bridge",
+      "x": 177,
+      "z": -9326,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Babubazar Bridge",
+      "x": -160,
+      "z": 10486,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Postogola Bridge",
+      "x": 2532,
+      "z": 12511,
+      "kind": "sight",
+      "style": ""
+    },
+    {
+      "name": "Gabtoli Bus Terminal",
+      "x": -5708,
+      "z": 2099,
+      "kind": "sight",
+      "style": ""
+    }
+  ]
+}

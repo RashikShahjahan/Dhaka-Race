@@ -1,0 +1,1573 @@
+{
+  "year": 2022,
+  "regions": [
+    {
+      "id": "north",
+      "name": "Dhaka North City Corporation",
+      "population": 5990723,
+      "areaKm2": 196.22,
+      "density": 30531,
+      "male": 3270135,
+      "female": 2720379,
+      "hijra": 209,
+      "ages": [
+        878180,
+        1051649,
+        1442169,
+        1115190,
+        715241,
+        442471,
+        236816,
+        83852,
+        19748,
+        5198
+      ],
+      "maleAges": [
+        456983,
+        557053,
+        765723,
+        616754,
+        414815,
+        257889,
+        139224,
+        49468,
+        10159,
+        2067
+      ],
+      "femaleAges": [
+        421197,
+        494596,
+        676446,
+        498436,
+        300426,
+        184582,
+        97592,
+        34384,
+        9589,
+        3131
+      ]
+    },
+    {
+      "id": "south",
+      "name": "Dhaka South City Corporation",
+      "population": 4305063,
+      "areaKm2": 109.25,
+      "density": 39406,
+      "male": 2339434,
+      "female": 1965459,
+      "hijra": 170,
+      "ages": [
+        645774,
+        801874,
+        969986,
+        758236,
+        521138,
+        337317,
+        184464,
+        66250,
+        15563,
+        4291
+      ],
+      "maleAges": [
+        334243,
+        432243,
+        507638,
+        407347,
+        300667,
+        198957,
+        110092,
+        39007,
+        7647,
+        1593
+      ],
+      "femaleAges": [
+        311531,
+        369631,
+        462348,
+        350889,
+        220471,
+        138360,
+        74372,
+        27243,
+        7916,
+        2698
+      ]
+    },
+    {
+      "id": "keraniganj",
+      "name": "Keraniganj Upazila",
+      "population": 1011063,
+      "areaKm2": 171.07,
+      "density": 5910,
+      "male": 538202,
+      "female": 472799,
+      "hijra": 62,
+      "ages": [
+        175662,
+        194890,
+        216215,
+        172783,
+        111488,
+        71213,
+        43813,
+        18471,
+        5012,
+        1454
+      ],
+      "maleAges": [
+        90708,
+        102192,
+        107274,
+        92712,
+        64592,
+        40736,
+        25781,
+        10965,
+        2571,
+        671
+      ],
+      "femaleAges": [
+        84954,
+        92698,
+        108941,
+        80071,
+        46896,
+        30477,
+        18032,
+        7506,
+        2441,
+        783
+      ]
+    },
+    {
+      "id": "savar",
+      "name": "Savar Upazila",
+      "population": 2311796,
+      "areaKm2": 291.87,
+      "density": 7921,
+      "male": 1215525,
+      "female": 1096087,
+      "hijra": 184,
+      "ages": [
+        342866,
+        403266,
+        655460,
+        467660,
+        230419,
+        117064,
+        63362,
+        23159,
+        6286,
+        2070
+      ],
+      "maleAges": [
+        177332,
+        196623,
+        316165,
+        262603,
+        140596,
+        68558,
+        36419,
+        13267,
+        3124,
+        838
+      ],
+      "femaleAges": [
+        165534,
+        206643,
+        339295,
+        205057,
+        89823,
+        48506,
+        26943,
+        9892,
+        3162,
+        1232
+      ]
+    },
+    {
+      "id": "gazipur",
+      "name": "Gazipur City Corporation",
+      "population": 2677715,
+      "areaKm2": 329.52,
+      "density": 8126,
+      "male": 1418106,
+      "female": 1259298,
+      "hijra": 311,
+      "ages": [
+        401660,
+        480797,
+        747440,
+        529310,
+        268810,
+        140330,
+        74144,
+        25784,
+        6944,
+        2185
+      ],
+      "maleAges": [
+        207696,
+        236769,
+        367033,
+        298795,
+        163309,
+        82408,
+        42697,
+        15038,
+        3419,
+        942
+      ],
+      "femaleAges": [
+        193964,
+        244028,
+        380407,
+        230515,
+        105501,
+        57922,
+        31447,
+        10746,
+        3525,
+        1243
+      ]
+    },
+    {
+      "id": "narayanganj",
+      "name": "Narayanganj City Corporation",
+      "population": 967951,
+      "areaKm2": 72.43,
+      "density": 13364,
+      "male": 499978,
+      "female": 467909,
+      "hijra": 64,
+      "ages": [
+        157307,
+        189839,
+        210657,
+        170396,
+        109960,
+        69568,
+        40505,
+        14981,
+        3639,
+        1035
+      ],
+      "maleAges": [
+        81172,
+        96021,
+        99797,
+        87577,
+        61880,
+        39646,
+        23234,
+        8603,
+        1684,
+        364
+      ],
+      "femaleAges": [
+        76135,
+        93818,
+        110860,
+        82819,
+        48080,
+        29922,
+        17271,
+        6378,
+        1955,
+        671
+      ]
+    },
+    {
+      "id": "rupganj",
+      "name": "Rupganj Upazila",
+      "population": 704869,
+      "areaKm2": 176.49,
+      "density": 3994,
+      "male": 367008,
+      "female": 337820,
+      "hijra": 41,
+      "ages": [
+        125237,
+        140137,
+        153702,
+        118786,
+        73784,
+        46647,
+        29891,
+        12238,
+        3389,
+        1017
+      ],
+      "maleAges": [
+        64416,
+        69915,
+        76413,
+        62985,
+        41551,
+        25715,
+        16848,
+        6996,
+        1751,
+        418
+      ],
+      "femaleAges": [
+        60821,
+        70222,
+        77289,
+        55801,
+        32233,
+        20932,
+        13043,
+        5242,
+        1638,
+        599
+      ]
+    },
+    {
+      "id": "sadar",
+      "name": "Narayanganj Sadar Upazila",
+      "population": 1012144,
+      "areaKm2": 68.642,
+      "density": 14745,
+      "male": 528358,
+      "female": 483722,
+      "hijra": 64,
+      "ages": [
+        169739,
+        202608,
+        231542,
+        179071,
+        110650,
+        64357,
+        36666,
+        13180,
+        3210,
+        1057
+      ],
+      "maleAges": [
+        87751,
+        101631,
+        112546,
+        93954,
+        63803,
+        36894,
+        21869,
+        7877,
+        1647,
+        386
+      ],
+      "femaleAges": [
+        81988,
+        100977,
+        118996,
+        85117,
+        46847,
+        27463,
+        14797,
+        5303,
+        1563,
+        671
+      ]
+    },
+    {
+      "id": "district",
+      "name": "Dhaka District",
+      "population": 14734701,
+      "areaKm2": 1463.6,
+      "density": 10067,
+      "male": 7900035,
+      "female": 6833989,
+      "hijra": 677,
+      "ages": [
+        2231179,
+        2669722,
+        3470693,
+        2687545,
+        1709835,
+        1064381,
+        598697,
+        227182,
+        57846,
+        16944
+      ],
+      "maleAges": [
+        1155960,
+        1397938,
+        1775428,
+        1454446,
+        985083,
+        614449,
+        348757,
+        132240,
+        28992,
+        6742
+      ],
+      "femaleAges": [
+        1075219,
+        1271784,
+        1695265,
+        1233099,
+        724752,
+        449932,
+        249940,
+        94942,
+        28854,
+        10202
+      ]
+    }
+  ],
+  "thanas": [
+    {
+      "name": "Adabar",
+      "population": 215246,
+      "male": 115659,
+      "female": 99584,
+      "hijra": 3,
+      "under10": 31753
+    },
+    {
+      "name": "Badda",
+      "population": 375604,
+      "male": 208233,
+      "female": 167365,
+      "hijra": 6,
+      "under10": 59903
+    },
+    {
+      "name": "Banani",
+      "population": 184476,
+      "male": 104980,
+      "female": 79473,
+      "hijra": 23,
+      "under10": 24845
+    },
+    {
+      "name": "Bangshal",
+      "population": 176026,
+      "male": 106946,
+      "female": 69079,
+      "hijra": 1,
+      "under10": 22312
+    },
+    {
+      "name": "Bhashantek",
+      "population": 117971,
+      "male": 61268,
+      "female": 56702,
+      "hijra": 1,
+      "under10": 20133
+    },
+    {
+      "name": "Bhatara",
+      "population": 324304,
+      "male": 183330,
+      "female": 140970,
+      "hijra": 4,
+      "under10": 46959
+    },
+    {
+      "name": "Bimanbandar",
+      "population": 7424,
+      "male": 4280,
+      "female": 3144,
+      "hijra": 0,
+      "under10": 905
+    },
+    {
+      "name": "Cantonment",
+      "population": 135785,
+      "male": 72064,
+      "female": 63721,
+      "hijra": 0,
+      "under10": 19237
+    },
+    {
+      "name": "Chawkbazar",
+      "population": 123053,
+      "male": 70811,
+      "female": 52242,
+      "hijra": 0,
+      "under10": 17276
+    },
+    {
+      "name": "Dakshinkhan",
+      "population": 396942,
+      "male": 212624,
+      "female": 184313,
+      "hijra": 5,
+      "under10": 65140
+    },
+    {
+      "name": "Darus Salam",
+      "population": 211296,
+      "male": 114572,
+      "female": 96714,
+      "hijra": 10,
+      "under10": 33618
+    },
+    {
+      "name": "Demra",
+      "population": 278836,
+      "male": 146430,
+      "female": 132400,
+      "hijra": 6,
+      "under10": 48176
+    },
+    {
+      "name": "Dhanmondi",
+      "population": 101940,
+      "male": 54749,
+      "female": 47188,
+      "hijra": 3,
+      "under10": 8856
+    },
+    {
+      "name": "Gandaria",
+      "population": 140307,
+      "male": 75837,
+      "female": 64454,
+      "hijra": 16,
+      "under10": 19393
+    },
+    {
+      "name": "Gulshan",
+      "population": 110216,
+      "male": 61383,
+      "female": 48830,
+      "hijra": 3,
+      "under10": 11516
+    },
+    {
+      "name": "Hatirjheel",
+      "population": 79974,
+      "male": 43510,
+      "female": 36464,
+      "hijra": 0,
+      "under10": 11596
+    },
+    {
+      "name": "Hazaribagh",
+      "population": 200476,
+      "male": 106459,
+      "female": 94008,
+      "hijra": 9,
+      "under10": 28375
+    },
+    {
+      "name": "Jatrabari",
+      "population": 492180,
+      "male": 268442,
+      "female": 223724,
+      "hijra": 14,
+      "under10": 80764
+    },
+    {
+      "name": "Kadamtali",
+      "population": 424217,
+      "male": 223789,
+      "female": 200401,
+      "hijra": 27,
+      "under10": 73531
+    },
+    {
+      "name": "Kafrul",
+      "population": 339789,
+      "male": 186301,
+      "female": 153483,
+      "hijra": 5,
+      "under10": 47750
+    },
+    {
+      "name": "Kalabagan",
+      "population": 114258,
+      "male": 64431,
+      "female": 49823,
+      "hijra": 4,
+      "under10": 12455
+    },
+    {
+      "name": "Kamrangirchar",
+      "population": 372302,
+      "male": 199448,
+      "female": 172839,
+      "hijra": 15,
+      "under10": 68105
+    },
+    {
+      "name": "Khilgaon",
+      "population": 380747,
+      "male": 202325,
+      "female": 178415,
+      "hijra": 7,
+      "under10": 59976
+    },
+    {
+      "name": "Khilkhet",
+      "population": 176429,
+      "male": 99472,
+      "female": 76955,
+      "hijra": 2,
+      "under10": 27495
+    },
+    {
+      "name": "Kotwali",
+      "population": 49085,
+      "male": 29257,
+      "female": 19828,
+      "hijra": 0,
+      "under10": 5356
+    },
+    {
+      "name": "Lalbagh",
+      "population": 186025,
+      "male": 94901,
+      "female": 91124,
+      "hijra": 0,
+      "under10": 26264
+    },
+    {
+      "name": "Mirpur",
+      "population": 546212,
+      "male": 293068,
+      "female": 253135,
+      "hijra": 9,
+      "under10": 79646
+    },
+    {
+      "name": "Mohammadpur",
+      "population": 527789,
+      "male": 290670,
+      "female": 237101,
+      "hijra": 18,
+      "under10": 78365
+    },
+    {
+      "name": "Motijheel",
+      "population": 83588,
+      "male": 53040,
+      "female": 30517,
+      "hijra": 31,
+      "under10": 9460
+    },
+    {
+      "name": "Mugda",
+      "population": 208974,
+      "male": 111752,
+      "female": 97212,
+      "hijra": 10,
+      "under10": 33670
+    },
+    {
+      "name": "New Market",
+      "population": 54220,
+      "male": 30956,
+      "female": 23254,
+      "hijra": 10,
+      "under10": 5978
+    },
+    {
+      "name": "Pallabi",
+      "population": 597592,
+      "male": 316937,
+      "female": 280637,
+      "hijra": 18,
+      "under10": 88655
+    },
+    {
+      "name": "Paltan",
+      "population": 53914,
+      "male": 30978,
+      "female": 22936,
+      "hijra": 0,
+      "under10": 5499
+    },
+    {
+      "name": "Ramna",
+      "population": 200457,
+      "male": 106767,
+      "female": 93669,
+      "hijra": 21,
+      "under10": 23909
+    },
+    {
+      "name": "Rampura",
+      "population": 160814,
+      "male": 86412,
+      "female": 74400,
+      "hijra": 2,
+      "under10": 23312
+    },
+    {
+      "name": "Rupnagar",
+      "population": 178030,
+      "male": 93431,
+      "female": 84552,
+      "hijra": 47,
+      "under10": 28455
+    },
+    {
+      "name": "Sabujbagh",
+      "population": 258518,
+      "male": 135390,
+      "female": 123125,
+      "hijra": 3,
+      "under10": 42968
+    },
+    {
+      "name": "Shah Ali",
+      "population": 151760,
+      "male": 82069,
+      "female": 69687,
+      "hijra": 4,
+      "under10": 22738
+    },
+    {
+      "name": "Shahbagh",
+      "population": 63765,
+      "male": 41270,
+      "female": 22491,
+      "hijra": 4,
+      "under10": 3773
+    },
+    {
+      "name": "Shahjahanpur",
+      "population": 111777,
+      "male": 58857,
+      "female": 52914,
+      "hijra": 6,
+      "under10": 15020
+    },
+    {
+      "name": "Sher-e-Bangla Nagar",
+      "population": 159676,
+      "male": 87968,
+      "female": 71705,
+      "hijra": 3,
+      "under10": 18183
+    },
+    {
+      "name": "Shyampur",
+      "population": 173805,
+      "male": 95712,
+      "female": 78092,
+      "hijra": 1,
+      "under10": 27659
+    },
+    {
+      "name": "Sutrapur",
+      "population": 85033,
+      "male": 47368,
+      "female": 37665,
+      "hijra": 0,
+      "under10": 10213
+    },
+    {
+      "name": "Tejgaon",
+      "population": 123160,
+      "male": 70763,
+      "female": 52394,
+      "hijra": 3,
+      "under10": 15268
+    },
+    {
+      "name": "Tejgaon Industrial Area",
+      "population": 108661,
+      "male": 67294,
+      "female": 41356,
+      "hijra": 11,
+      "under10": 13575
+    },
+    {
+      "name": "Turag",
+      "population": 266064,
+      "male": 144732,
+      "female": 121322,
+      "hijra": 10,
+      "under10": 43301
+    },
+    {
+      "name": "Uttara East",
+      "population": 35395,
+      "male": 19654,
+      "female": 15741,
+      "hijra": 0,
+      "under10": 3792
+    },
+    {
+      "name": "Uttara West",
+      "population": 180510,
+      "male": 99685,
+      "female": 80825,
+      "hijra": 0,
+      "under10": 21708
+    },
+    {
+      "name": "Uttarkhan",
+      "population": 126149,
+      "male": 65487,
+      "female": 60662,
+      "hijra": 0,
+      "under10": 20445
+    },
+    {
+      "name": "Wari",
+      "population": 125015,
+      "male": 67808,
+      "female": 57203,
+      "hijra": 4,
+      "under10": 16673
+    }
+  ],
+  "districts": [
+    {
+      "name": "Adabar",
+      "region": "north",
+      "thana": "Adabar"
+    },
+    {
+      "name": "Badda",
+      "region": "north",
+      "thana": "Badda"
+    },
+    {
+      "name": "Banani",
+      "region": "north",
+      "thana": "Banani"
+    },
+    {
+      "name": "Bangshal",
+      "region": "south",
+      "thana": "Bangshal"
+    },
+    {
+      "name": "Bhashantek",
+      "region": "north",
+      "thana": "Bhashantek"
+    },
+    {
+      "name": "Bhatara",
+      "region": "north",
+      "thana": "Bhatara"
+    },
+    {
+      "name": "Bimanbandar",
+      "region": "north",
+      "thana": "Bimanbandar"
+    },
+    {
+      "name": "Cantonment",
+      "region": "north",
+      "thana": "Cantonment"
+    },
+    {
+      "name": "Chawkbazar",
+      "region": "south",
+      "thana": "Chawkbazar"
+    },
+    {
+      "name": "Dakshinkhan",
+      "region": "north",
+      "thana": "Dakshinkhan"
+    },
+    {
+      "name": "Darus Salam",
+      "region": "north",
+      "thana": "Darus Salam"
+    },
+    {
+      "name": "Demra",
+      "region": "south",
+      "thana": "Demra"
+    },
+    {
+      "name": "Dhanmondi",
+      "region": "south",
+      "thana": "Dhanmondi"
+    },
+    {
+      "name": "Gandaria",
+      "region": "south",
+      "thana": "Gandaria"
+    },
+    {
+      "name": "Gulshan",
+      "region": "north",
+      "thana": "Gulshan"
+    },
+    {
+      "name": "Hatirjheel",
+      "region": "north",
+      "thana": "Hatirjheel"
+    },
+    {
+      "name": "Hazaribagh",
+      "region": "south",
+      "thana": "Hazaribagh"
+    },
+    {
+      "name": "Jatrabari",
+      "region": "south",
+      "thana": "Jatrabari"
+    },
+    {
+      "name": "Kadamtali",
+      "region": "south",
+      "thana": "Kadamtali"
+    },
+    {
+      "name": "Kafrul",
+      "region": "north",
+      "thana": "Kafrul"
+    },
+    {
+      "name": "Kalabagan",
+      "region": "south",
+      "thana": "Kalabagan"
+    },
+    {
+      "name": "Kamrangirchar",
+      "region": "south",
+      "thana": "Kamrangirchar"
+    },
+    {
+      "name": "Khilgaon",
+      "region": "south",
+      "thana": "Khilgaon"
+    },
+    {
+      "name": "Khilkhet",
+      "region": "north",
+      "thana": "Khilkhet"
+    },
+    {
+      "name": "Kotwali",
+      "region": "south",
+      "thana": "Kotwali"
+    },
+    {
+      "name": "Lalbagh",
+      "region": "south",
+      "thana": "Lalbagh"
+    },
+    {
+      "name": "Mirpur",
+      "region": "north",
+      "thana": "Mirpur"
+    },
+    {
+      "name": "Mohammadpur",
+      "region": "north",
+      "thana": "Mohammadpur"
+    },
+    {
+      "name": "Motijheel",
+      "region": "south",
+      "thana": "Motijheel"
+    },
+    {
+      "name": "Mugda",
+      "region": "south",
+      "thana": "Mugda"
+    },
+    {
+      "name": "New Market",
+      "region": "south",
+      "thana": "New Market"
+    },
+    {
+      "name": "Pallabi",
+      "region": "north",
+      "thana": "Pallabi"
+    },
+    {
+      "name": "Paltan",
+      "region": "south",
+      "thana": "Paltan"
+    },
+    {
+      "name": "Ramna",
+      "region": "south",
+      "thana": "Ramna"
+    },
+    {
+      "name": "Rampura",
+      "region": "north",
+      "thana": "Rampura"
+    },
+    {
+      "name": "Rupnagar",
+      "region": "north",
+      "thana": "Rupnagar"
+    },
+    {
+      "name": "Sabujbagh",
+      "region": "south",
+      "thana": "Sabujbagh"
+    },
+    {
+      "name": "Shah Ali",
+      "region": "north",
+      "thana": "Shah Ali"
+    },
+    {
+      "name": "Shahbagh",
+      "region": "south",
+      "thana": "Shahbagh"
+    },
+    {
+      "name": "Shahjahanpur",
+      "region": "south",
+      "thana": "Shahjahanpur"
+    },
+    {
+      "name": "Sher-e-Bangla Nagar",
+      "region": "north",
+      "thana": "Sher-e-Bangla Nagar"
+    },
+    {
+      "name": "Shyampur",
+      "region": "south",
+      "thana": "Shyampur"
+    },
+    {
+      "name": "Sutrapur",
+      "region": "south",
+      "thana": "Sutrapur"
+    },
+    {
+      "name": "Tejgaon",
+      "region": "north",
+      "thana": "Tejgaon"
+    },
+    {
+      "name": "Tejgaon Industrial Area",
+      "region": "north",
+      "thana": "Tejgaon Industrial Area"
+    },
+    {
+      "name": "Turag",
+      "region": "north",
+      "thana": "Turag"
+    },
+    {
+      "name": "Uttara East",
+      "region": "north",
+      "thana": "Uttara East"
+    },
+    {
+      "name": "Uttara West",
+      "region": "north",
+      "thana": "Uttara West"
+    },
+    {
+      "name": "Uttarkhan",
+      "region": "north",
+      "thana": "Uttarkhan"
+    },
+    {
+      "name": "Wari",
+      "region": "south",
+      "thana": "Wari"
+    },
+    {
+      "name": "Sadarghat",
+      "region": "south",
+      "thana": "Kotwali"
+    },
+    {
+      "name": "Old Dhaka",
+      "region": "south",
+      "thana": "Kotwali"
+    },
+    {
+      "name": "Islampur",
+      "region": "south",
+      "thana": "Kotwali"
+    },
+    {
+      "name": "Shankhari Bazar",
+      "region": "south",
+      "thana": "Kotwali"
+    },
+    {
+      "name": "Armanitola",
+      "region": "south",
+      "thana": "Kotwali"
+    },
+    {
+      "name": "Nawabpur",
+      "region": "south",
+      "thana": "Bangshal"
+    },
+    {
+      "name": "Bakshibazar",
+      "region": "south",
+      "thana": "Chawkbazar"
+    },
+    {
+      "name": "Azimpur",
+      "region": "south",
+      "thana": "Lalbagh"
+    },
+    {
+      "name": "Keraniganj",
+      "region": "keraniganj",
+      "thana": ""
+    },
+    {
+      "name": "Zinjira",
+      "region": "keraniganj",
+      "thana": ""
+    },
+    {
+      "name": "South Keraniganj",
+      "region": "keraniganj",
+      "thana": ""
+    },
+    {
+      "name": "Postogola",
+      "region": "south",
+      "thana": "Shyampur"
+    },
+    {
+      "name": "Dholaikhal",
+      "region": "south",
+      "thana": "Sutrapur"
+    },
+    {
+      "name": "Gulistan",
+      "region": "south",
+      "thana": "Paltan"
+    },
+    {
+      "name": "Tikatuli",
+      "region": "south",
+      "thana": "Wari"
+    },
+    {
+      "name": "Sayedabad",
+      "region": "south",
+      "thana": "Jatrabari"
+    },
+    {
+      "name": "Jurain",
+      "region": "south",
+      "thana": "Shyampur"
+    },
+    {
+      "name": "Dholairpar",
+      "region": "south",
+      "thana": "Jatrabari"
+    },
+    {
+      "name": "Shanir Akhra",
+      "region": "south",
+      "thana": "Jatrabari"
+    },
+    {
+      "name": "Matuail",
+      "region": "south",
+      "thana": "Jatrabari"
+    },
+    {
+      "name": "Sarulia",
+      "region": "south",
+      "thana": "Demra"
+    },
+    {
+      "name": "Kamalapur",
+      "region": "south",
+      "thana": "Motijheel"
+    },
+    {
+      "name": "Arambagh",
+      "region": "south",
+      "thana": "Motijheel"
+    },
+    {
+      "name": "Kakrail",
+      "region": "south",
+      "thana": "Ramna"
+    },
+    {
+      "name": "Shantinagar",
+      "region": "south",
+      "thana": "Ramna"
+    },
+    {
+      "name": "Malibagh",
+      "region": "south",
+      "thana": "Shahjahanpur"
+    },
+    {
+      "name": "Moghbazar",
+      "region": "north",
+      "thana": "Ramna"
+    },
+    {
+      "name": "Eskaton",
+      "region": "south",
+      "thana": "Ramna"
+    },
+    {
+      "name": "Banglamotor",
+      "region": "south",
+      "thana": "Ramna"
+    },
+    {
+      "name": "Katabon",
+      "region": "south",
+      "thana": "Shahbagh"
+    },
+    {
+      "name": "Elephant Road",
+      "region": "south",
+      "thana": "New Market"
+    },
+    {
+      "name": "Lalmatia",
+      "region": "north",
+      "thana": "Mohammadpur"
+    },
+    {
+      "name": "Rayer Bazar",
+      "region": "south",
+      "thana": "Hazaribagh"
+    },
+    {
+      "name": "Shankar",
+      "region": "north",
+      "thana": "Mohammadpur"
+    },
+    {
+      "name": "Asad Gate",
+      "region": "north",
+      "thana": "Mohammadpur"
+    },
+    {
+      "name": "Panthapath",
+      "region": "south",
+      "thana": "Kalabagan"
+    },
+    {
+      "name": "Karwan Bazar",
+      "region": "north",
+      "thana": "Tejgaon"
+    },
+    {
+      "name": "Farmgate",
+      "region": "north",
+      "thana": "Tejgaon"
+    },
+    {
+      "name": "Indira Road",
+      "region": "north",
+      "thana": "Tejgaon"
+    },
+    {
+      "name": "Monipuripara",
+      "region": "north",
+      "thana": "Tejgaon"
+    },
+    {
+      "name": "Agargaon",
+      "region": "north",
+      "thana": "Sher-e-Bangla Nagar"
+    },
+    {
+      "name": "Shyamoli",
+      "region": "north",
+      "thana": "Adabar"
+    },
+    {
+      "name": "Kallyanpur",
+      "region": "north",
+      "thana": "Darus Salam"
+    },
+    {
+      "name": "Gabtoli",
+      "region": "north",
+      "thana": "Darus Salam"
+    },
+    {
+      "name": "Mirpur 1",
+      "region": "north",
+      "thana": "Shah Ali"
+    },
+    {
+      "name": "Mirpur 2",
+      "region": "north",
+      "thana": "Mirpur"
+    },
+    {
+      "name": "Kazipara",
+      "region": "north",
+      "thana": "Mirpur"
+    },
+    {
+      "name": "Shewrapara",
+      "region": "north",
+      "thana": "Mirpur"
+    },
+    {
+      "name": "Mirpur 11",
+      "region": "north",
+      "thana": "Pallabi"
+    },
+    {
+      "name": "Mirpur 12",
+      "region": "north",
+      "thana": "Pallabi"
+    },
+    {
+      "name": "Mirpur DOHS",
+      "region": "north",
+      "thana": "Pallabi"
+    },
+    {
+      "name": "Banasree",
+      "region": "north",
+      "thana": "Rampura"
+    },
+    {
+      "name": "Aftabnagar",
+      "region": "north",
+      "thana": "Badda"
+    },
+    {
+      "name": "Merul Badda",
+      "region": "north",
+      "thana": "Badda"
+    },
+    {
+      "name": "Satarkul",
+      "region": "north",
+      "thana": "Badda"
+    },
+    {
+      "name": "Gulshan 1",
+      "region": "north",
+      "thana": "Gulshan"
+    },
+    {
+      "name": "Niketan",
+      "region": "north",
+      "thana": "Gulshan"
+    },
+    {
+      "name": "Mohakhali",
+      "region": "north",
+      "thana": "Banani"
+    },
+    {
+      "name": "Nabisco",
+      "region": "north",
+      "thana": "Tejgaon Industrial Area"
+    },
+    {
+      "name": "Banani 11",
+      "region": "north",
+      "thana": "Banani"
+    },
+    {
+      "name": "Baridhara",
+      "region": "north",
+      "thana": "Gulshan"
+    },
+    {
+      "name": "Shahjadpur",
+      "region": "north",
+      "thana": "Bhatara"
+    },
+    {
+      "name": "Notun Bazar",
+      "region": "north",
+      "thana": "Bhatara"
+    },
+    {
+      "name": "Bashundhara",
+      "region": "north",
+      "thana": "Bhatara"
+    },
+    {
+      "name": "Kuril",
+      "region": "north",
+      "thana": "Bhatara"
+    },
+    {
+      "name": "Nikunja",
+      "region": "north",
+      "thana": "Khilkhet"
+    },
+    {
+      "name": "Joar Sahara",
+      "region": "north",
+      "thana": "Bhatara"
+    },
+    {
+      "name": "Uttara",
+      "region": "north",
+      "thana": "Uttara West"
+    },
+    {
+      "name": "Diabari",
+      "region": "north",
+      "thana": "Turag"
+    },
+    {
+      "name": "Azampur",
+      "region": "north",
+      "thana": "Uttara East"
+    },
+    {
+      "name": "Abdullahpur",
+      "region": "north",
+      "thana": "Uttara East"
+    },
+    {
+      "name": "Tongi",
+      "region": "gazipur",
+      "thana": ""
+    },
+    {
+      "name": "Tongi Bazar",
+      "region": "gazipur",
+      "thana": ""
+    },
+    {
+      "name": "Ashkona",
+      "region": "north",
+      "thana": "Dakshinkhan"
+    },
+    {
+      "name": "Kawla",
+      "region": "north",
+      "thana": "Dakshinkhan"
+    },
+    {
+      "name": "Kanchkura",
+      "region": "north",
+      "thana": "Uttarkhan"
+    },
+    {
+      "name": "Purbachal",
+      "region": "rupganj",
+      "thana": ""
+    },
+    {
+      "name": "Beraid",
+      "region": "north",
+      "thana": "Badda"
+    },
+    {
+      "name": "Nasirabad",
+      "region": "south",
+      "thana": "Khilgaon"
+    },
+    {
+      "name": "Amulia",
+      "region": "south",
+      "thana": "Khilgaon"
+    },
+    {
+      "name": "Maniknagar",
+      "region": "south",
+      "thana": "Mugda"
+    },
+    {
+      "name": "Bosila",
+      "region": "north",
+      "thana": "Mohammadpur"
+    },
+    {
+      "name": "Dhaka Uddyan",
+      "region": "north",
+      "thana": "Mohammadpur"
+    },
+    {
+      "name": "Dumni",
+      "region": "north",
+      "thana": "Khilkhet"
+    },
+    {
+      "name": "Dasherkandi",
+      "region": "south",
+      "thana": "Khilgaon"
+    },
+    {
+      "name": "Trimohani",
+      "region": "south",
+      "thana": "Khilgaon"
+    },
+    {
+      "name": "Dakkhingaon",
+      "region": "south",
+      "thana": "Sabujbagh"
+    },
+    {
+      "name": "Rayerbag",
+      "region": "south",
+      "thana": "Kadamtali"
+    },
+    {
+      "name": "Hatirpul",
+      "region": "south",
+      "thana": "Kalabagan"
+    },
+    {
+      "name": "Babubazar",
+      "region": "south",
+      "thana": "Kotwali"
+    },
+    {
+      "name": "Ashulia",
+      "region": "savar",
+      "thana": ""
+    },
+    {
+      "name": "Aminbazar",
+      "region": "savar",
+      "thana": ""
+    },
+    {
+      "name": "Birulia",
+      "region": "savar",
+      "thana": ""
+    },
+    {
+      "name": "Ghatarchar",
+      "region": "keraniganj",
+      "thana": ""
+    },
+    {
+      "name": "Dhour",
+      "region": "north",
+      "thana": "Turag"
+    },
+    {
+      "name": "Shuvadda",
+      "region": "keraniganj",
+      "thana": ""
+    },
+    {
+      "name": "Tarabo",
+      "region": "rupganj",
+      "thana": ""
+    },
+    {
+      "name": "Shiddhirganj",
+      "region": "narayanganj",
+      "thana": ""
+    },
+    {
+      "name": "Fatullah",
+      "region": "sadar",
+      "thana": ""
+    },
+    {
+      "name": "Jhilmil Residential",
+      "region": "keraniganj",
+      "thana": ""
+    }
+  ]
+}

@@ -1,0 +1,680 @@
+{
+  "items": [
+    {
+      "id": "milk-tea",
+      "name": "Milk tea",
+      "bn": "দুধ চা",
+      "price": 20,
+      "unit": "1 cup",
+      "category": "drink",
+      "vendor": "MADHUMITA SWEETS"
+    },
+    {
+      "id": "mineral-water",
+      "name": "Mineral water",
+      "bn": "মিনারেল পানি",
+      "price": 20,
+      "unit": "500 ml",
+      "category": "drink",
+      "vendor": "CHA GHOR"
+    },
+    {
+      "id": "borhani",
+      "name": "Borhani",
+      "bn": "বোরহানি",
+      "price": 80,
+      "unit": "1 serving",
+      "category": "drink",
+      "vendor": "CHA GHOR"
+    },
+    {
+      "id": "lassi",
+      "name": "Malai lassi",
+      "bn": "মালাই লাচ্ছি",
+      "price": 100,
+      "unit": "1 serving",
+      "category": "drink",
+      "vendor": "MADHUMITA SWEETS"
+    },
+    {
+      "id": "egg",
+      "name": "Egg omelette",
+      "bn": "ডিমের অমলেট",
+      "price": 40,
+      "unit": "1 serving",
+      "category": "snack",
+      "vendor": "BONOLOTA BAKERY"
+    },
+    {
+      "id": "paratha",
+      "name": "Plain paratha",
+      "bn": "পরোটা",
+      "price": 50,
+      "unit": "2 pieces",
+      "category": "snack",
+      "vendor": "BONOLOTA BAKERY"
+    },
+    {
+      "id": "singara",
+      "name": "Chicken shingara",
+      "bn": "চিকেন শিঙাড়া",
+      "price": 70,
+      "unit": "Base portion",
+      "category": "snack",
+      "vendor": "BONOLOTA BAKERY"
+    },
+    {
+      "id": "firni",
+      "name": "Firni",
+      "bn": "ফিরনি",
+      "price": 70,
+      "unit": "1 serving",
+      "category": "snack",
+      "vendor": "MADHUMITA SWEETS"
+    },
+    {
+      "id": "naru",
+      "name": "Coconut naru",
+      "bn": "নারকেলের নাড়ু",
+      "price": 120,
+      "unit": "10 pieces",
+      "category": "snack",
+      "vendor": "MADHUMITA SWEETS"
+    },
+    {
+      "id": "bakarkhani",
+      "name": "Sweet bakarkhani",
+      "bn": "মিষ্টি বাকরখানি",
+      "price": 150,
+      "unit": "5 pieces",
+      "category": "snack",
+      "vendor": "MADHUMITA SWEETS"
+    },
+    {
+      "id": "egg-rice",
+      "name": "Egg fried rice",
+      "bn": "ডিম দিয়ে ভাত ভাজি",
+      "price": 115,
+      "unit": "1 serving",
+      "category": "meal",
+      "vendor": "MATIR HARI"
+    },
+    {
+      "id": "morog-polao",
+      "name": "Morog polao",
+      "bn": "মোরগ পোলাও",
+      "price": 200,
+      "unit": "1 order",
+      "category": "meal",
+      "vendor": "SHAHI BIRYANI"
+    },
+    {
+      "id": "chuijhal",
+      "name": "Beef chui jhal with polao",
+      "bn": "চুইঝাল গরুর মাংস ও পোলাও",
+      "price": 270,
+      "unit": "1 serving",
+      "category": "meal",
+      "vendor": "MATIR HARI"
+    },
+    {
+      "id": "kacchi",
+      "name": "Basmati kacchi biryani",
+      "bn": "বাসমতি কাচ্চি বিরিয়ানি",
+      "price": 330,
+      "unit": "1 serving",
+      "category": "meal",
+      "vendor": "SHAHI BIRYANI"
+    },
+    {
+      "id": "tehari",
+      "name": "Mutton tehari with borhani",
+      "bn": "খাসির তেহারি ও বোরহানি",
+      "price": 330,
+      "unit": "1 serving",
+      "category": "meal",
+      "vendor": "SHAHI BIRYANI"
+    },
+    {
+      "id": "rezala-polao",
+      "name": "Polao, beef rezala and borhani",
+      "bn": "পোলাও, গরুর রেজালা ও বোরহানি",
+      "price": 330,
+      "unit": "1 serving",
+      "category": "meal",
+      "vendor": "MATIR HARI"
+    },
+    {
+      "id": "budget-room",
+      "name": "Budget room",
+      "bn": "সাশ্রয়ী কক্ষ",
+      "price": 1581,
+      "unit": "1 night, fees included",
+      "category": "sleep"
+    },
+    {
+      "id": "deluxe-room",
+      "name": "AC deluxe double",
+      "bn": "শীতাতপনিয়ন্ত্রিত ডিলাক্স ডাবল",
+      "price": 6000,
+      "unit": "1 room, 1 night",
+      "category": "sleep"
+    },
+    {
+      "id": "suite",
+      "name": "AC deluxe double suite",
+      "bn": "শীতাতপনিয়ন্ত্রিত ডিলাক্স স্যুট",
+      "price": 7000,
+      "unit": "1 suite, 1 night",
+      "category": "sleep"
+    },
+    {
+      "id": "water",
+      "name": "Mum Water",
+      "bn": "মাম পানি",
+      "price": 12,
+      "unit": "500 ml",
+      "category": "drink",
+      "vendor": "MAYER DOA"
+    },
+    {
+      "id": "dalmoth",
+      "name": "Bombay Sweets Dalmoth",
+      "bn": "বোম্বে সুইটস ডালমোঠ",
+      "price": 100,
+      "unit": "300 g",
+      "category": "food",
+      "vendor": "MAYER DOA"
+    },
+    {
+      "id": "mug",
+      "name": "Ceramic Coffee Mug",
+      "bn": "সিরামিকের কফি মগ",
+      "price": 450,
+      "unit": "350 ml mug",
+      "category": "gifts",
+      "vendor": "MAYA KUTIR"
+    },
+    {
+      "id": "tee",
+      "name": "Yellow Regular Fit Solid T-Shirt",
+      "bn": "ইয়েলো একরঙা টি-শার্ট",
+      "price": 995,
+      "unit": "1 shirt",
+      "category": "apparel",
+      "vendor": "RUPOSHI BANGLA"
+    },
+    {
+      "id": "notebook",
+      "name": "Fresh English Exercise Books",
+      "bn": "ফ্রেশ ইংরেজি খাতা",
+      "price": 420,
+      "unit": "12 × 84 pages",
+      "category": "books"
+    },
+    {
+      "id": "pen",
+      "name": "Matador Orbit Blue Pens",
+      "bn": "ম্যাটাডোর অরবিট নীল কলম",
+      "price": 60,
+      "unit": "12 pens",
+      "category": "books"
+    },
+    {
+      "id": "himu",
+      "name": "Himu by Humayun Ahmed",
+      "bn": "হিমু, হুমায়ূন আহমেদ",
+      "price": 211,
+      "unit": "1 hardcover",
+      "category": "books"
+    },
+    {
+      "id": "cable",
+      "name": "XO NB282 USB to Type-C Cable",
+      "bn": "এক্সও ইউএসবি টু টাইপ সি কেবল",
+      "price": 240,
+      "unit": "1 m",
+      "category": "electronics",
+      "vendor": "JAMUNA TELECOM"
+    },
+    {
+      "id": "charger",
+      "name": "XO L37 Charger with Type-C Cable",
+      "bn": "এক্সও চার্জার ও টাইপ সি কেবল",
+      "price": 280,
+      "unit": "1 set",
+      "category": "electronics",
+      "vendor": "JAMUNA TELECOM"
+    },
+    {
+      "id": "mango",
+      "name": "PRAN Frooto Mango",
+      "bn": "প্রাণ ফ্রুটো আমের পানীয়",
+      "price": 22,
+      "unit": "250 ml",
+      "category": "drink",
+      "vendor": "TAJA FRUIT"
+    },
+    {
+      "id": "clemon",
+      "name": "Clemon",
+      "bn": "ক্লেমন",
+      "price": 18,
+      "unit": "250 ml",
+      "category": "drink",
+      "vendor": "MAYER DOA"
+    },
+    {
+      "id": "cake",
+      "name": "Kazi Farms Sliced Fruit Cake",
+      "bn": "কাজী ফার্মস ফ্রুট কেক",
+      "price": 29,
+      "unit": "65 g",
+      "category": "food",
+      "vendor": "MAYER DOA"
+    },
+    {
+      "id": "chanachur",
+      "name": "Funtastic Classic Chanachur",
+      "bn": "ফানটাস্টিক ক্লাসিক চানাচুর",
+      "price": 46,
+      "unit": "150 g",
+      "category": "food",
+      "vendor": "MAYER DOA"
+    },
+    {
+      "id": "chocolate",
+      "name": "Cadbury 5 Star Chocolate Bar",
+      "bn": "ক্যাডবেরি ফাইভ স্টার চকলেট",
+      "price": 30,
+      "unit": "24 g",
+      "category": "food",
+      "vendor": "MAYER DOA"
+    },
+    {
+      "id": "familycake",
+      "name": "All Time Family Chocolate Cake",
+      "bn": "অল টাইম ফ্যামিলি চকলেট কেক",
+      "price": 121,
+      "unit": "220 g",
+      "category": "food",
+      "vendor": "MAYER DOA"
+    },
+    {
+      "id": "chips",
+      "name": "Mister Potato Original Crisps",
+      "bn": "মিস্টার পটেটো অরিজিনাল চিপস",
+      "price": 425,
+      "unit": "100 g",
+      "category": "food",
+      "vendor": "MAYER DOA"
+    },
+    {
+      "id": "toast",
+      "name": "Akij Daily Sweet Toast",
+      "bn": "আকিজ ডেইলি মিষ্টি টোস্ট",
+      "price": 49,
+      "unit": "180 g",
+      "category": "food",
+      "vendor": "MAYER DOA"
+    },
+    {
+      "id": "biscuits",
+      "name": "Akij Daily Butter Cookies",
+      "bn": "আকিজ ডেইলি বাটার কুকিজ",
+      "price": 99,
+      "unit": "300 g",
+      "category": "food",
+      "vendor": "MAYER DOA"
+    },
+    {
+      "id": "chira",
+      "name": "GQ Spicy Chira Badam",
+      "bn": "জিকিউ ঝাল চিড়া বাদাম",
+      "price": 49,
+      "unit": "5 × 30 g",
+      "category": "food",
+      "vendor": "MAYER DOA"
+    },
+    {
+      "id": "roses",
+      "name": "Red Rose Stand Bouquet",
+      "bn": "লাল গোলাপের তোড়া",
+      "price": 2250,
+      "unit": "40 roses",
+      "category": "flowers",
+      "vendor": "FULER MELA"
+    },
+    {
+      "id": "lilies",
+      "name": "Pink Lily and Rose Bouquet",
+      "bn": "গোলাপি লিলি ও গোলাপের তোড়া",
+      "price": 2200,
+      "unit": "1 bouquet",
+      "category": "flowers",
+      "vendor": "FULER MELA"
+    },
+    {
+      "id": "moyurakkhi",
+      "name": "Moyurakkhi by Humayun Ahmed",
+      "bn": "ময়ূরাক্ষী, হুমায়ূন আহমেদ",
+      "price": 180,
+      "unit": "1 hardcover",
+      "category": "books"
+    },
+    {
+      "id": "rice",
+      "name": "Savory Aromatic Chinigura Rice",
+      "bn": "সেভরি সুগন্ধি চিনিগুঁড়া চাল",
+      "price": 175,
+      "unit": "1 kg",
+      "category": "other"
+    },
+    {
+      "id": "pickle",
+      "name": "Tuktak Chalta Pickle",
+      "bn": "টুকটাক চালতার আচার",
+      "price": 260,
+      "unit": "200 g",
+      "category": "food",
+      "vendor": "MAYER DOA"
+    },
+    {
+      "id": "batteries",
+      "name": "Maxell AA Alkaline Batteries",
+      "bn": "ম্যাক্সেল ডাবল এ অ্যালকালাইন ব্যাটারি",
+      "price": 220,
+      "unit": "2 batteries",
+      "category": "electronics",
+      "vendor": "JAMUNA TELECOM"
+    },
+    {
+      "id": "crackers",
+      "name": "Funtastic Potato Crackers",
+      "bn": "ফানটাস্টিক পটেটো ক্র্যাকার্স",
+      "price": 9,
+      "unit": "13 g",
+      "category": "food",
+      "vendor": "MAYER DOA"
+    },
+    {
+      "id": "shirt",
+      "name": "Yellow Regular Fit Casual Shirt",
+      "bn": "ইয়েলো ক্যাজুয়াল শার্ট",
+      "price": 1795,
+      "unit": "1 shirt",
+      "category": "apparel",
+      "vendor": "RUPOSHI BANGLA"
+    },
+    {
+      "id": "handwriting",
+      "name": "English Handwriting Workbook",
+      "bn": "ইংরেজি হাতের লেখার খাতা",
+      "price": 59,
+      "unit": "1 workbook",
+      "category": "books"
+    },
+    {
+      "id": "milk",
+      "name": "Aarong Dairy UHT Milk",
+      "bn": "আড়ং ডেইরি ইউএইচটি দুধ",
+      "price": 29,
+      "unit": "200 ml",
+      "category": "drink",
+      "vendor": "MAYER DOA"
+    },
+    {
+      "id": "sandals",
+      "name": "Bata Ethan 2.0 Sandals",
+      "bn": "বাটা ইথান স্যান্ডেল",
+      "price": 1499,
+      "unit": "1 pair",
+      "category": "apparel"
+    },
+    {
+      "id": "lipbalm",
+      "name": "Nivea Original Care Lip Balm",
+      "bn": "নিভিয়া অরিজিনাল কেয়ার লিপ বাম",
+      "price": 280,
+      "unit": "4.8 g",
+      "category": "other"
+    },
+    {
+      "id": "puzzlecube",
+      "name": "QYTOYS 3×3 Speed Cube",
+      "bn": "কিউওয়াই টয়স পাজল কিউব",
+      "price": 222,
+      "unit": "1 cube, 5.6 cm",
+      "category": "gifts",
+      "vendor": "MAYA KUTIR"
+    },
+    {
+      "id": "tapemeasure",
+      "name": "INGCO HSMT08316 Measuring Tape",
+      "bn": "ইংকো মাপার ফিতা",
+      "price": 200,
+      "unit": "3 m",
+      "category": "other"
+    },
+    {
+      "id": "wristwatch",
+      "name": "Curren 8359 Quartz Watch",
+      "bn": "কারেন কোয়ার্টজ হাতঘড়ি",
+      "price": 1579,
+      "unit": "1 watch",
+      "category": "other",
+      "vendor": "SONAR BANGLA JEWELLERS"
+    },
+    {
+      "id": "saree",
+      "name": "Yellow Printed Cotton Saree",
+      "bn": "ইয়েলো ছাপা সুতির শাড়ি",
+      "price": 4795,
+      "unit": "1 saree + blouse piece",
+      "category": "apparel",
+      "vendor": "RUPOSHI BANGLA"
+    },
+    {
+      "id": "apples",
+      "name": "Green Apples",
+      "bn": "সবুজ আপেল",
+      "price": 490,
+      "unit": "1 kg",
+      "category": "food",
+      "vendor": "TAJA FRUIT"
+    },
+    {
+      "id": "backpack",
+      "name": "Red Canvas Backpack",
+      "bn": "লাল ক্যানভাসের ব্যাকপ্যাক",
+      "price": 1675,
+      "unit": "1 bag",
+      "category": "other"
+    },
+    {
+      "id": "tennisballs",
+      "name": "Cricket Tennis Balls",
+      "bn": "ক্রিকেট খেলার টেনিস বল",
+      "price": 159,
+      "unit": "3 balls",
+      "category": "other"
+    },
+    {
+      "id": "greypaint",
+      "name": "Light Grey Spray Paint",
+      "bn": "হালকা ধূসর স্প্রে পেইন্ট",
+      "price": 250,
+      "unit": "400 ml",
+      "category": "other"
+    },
+    {
+      "id": "earrings",
+      "name": "Green Crystal Earrings",
+      "bn": "সবুজ ক্রিস্টালের কানের দুল",
+      "price": 229,
+      "unit": "1 set",
+      "category": "gifts",
+      "vendor": "SONAR BANGLA JEWELLERS"
+    },
+    {
+      "id": "broiler",
+      "name": "Broiler Chicken, Skin On",
+      "bn": "চামড়াসহ ব্রয়লার মুরগি",
+      "price": 210,
+      "unit": "1 kg",
+      "category": "other"
+    },
+    {
+      "id": "bananas",
+      "name": "Shobri Bananas",
+      "bn": "সবরি কলা",
+      "price": 130,
+      "unit": "12 bananas",
+      "category": "food",
+      "vendor": "TAJA FRUIT"
+    }
+  ],
+  "specialties": {
+    "FULER MELA": [
+      "roses",
+      "lilies"
+    ],
+    "PHULBAGAN": [
+      "lilies",
+      "roses"
+    ],
+    "JAMUNA TELECOM": [
+      "charger",
+      "cable",
+      "batteries"
+    ],
+    "TAJ ELECTRONICS": [
+      "cable",
+      "charger",
+      "batteries"
+    ],
+    "SURER BHUBON": [
+      "batteries",
+      "cable",
+      "charger"
+    ],
+    "TAJA FRUIT": [
+      "bananas",
+      "apples",
+      "mango"
+    ],
+    "SONAR BANGLA JEWELLERS": [
+      "earrings",
+      "wristwatch"
+    ],
+    "RUPOSHI BANGLA": [
+      "saree",
+      "shirt",
+      "tee"
+    ],
+    "PADMA TEXTILES": [
+      "shirt",
+      "tee",
+      "saree"
+    ],
+    "MAYA KUTIR": [
+      "mug",
+      "puzzlecube",
+      "earrings"
+    ],
+    "MADHUMITA SWEETS": [
+      "firni",
+      "naru",
+      "bakarkhani",
+      "lassi",
+      "milk-tea"
+    ],
+    "MISHTI GHOR": [
+      "naru",
+      "firni",
+      "lassi",
+      "milk-tea"
+    ],
+    "BONOLOTA BAKERY": [
+      "bakarkhani",
+      "paratha",
+      "singara",
+      "egg",
+      "milk-tea"
+    ],
+    "CHA GHOR": [
+      "milk-tea",
+      "paratha",
+      "singara",
+      "egg",
+      "firni",
+      "borhani",
+      "lassi",
+      "mineral-water"
+    ],
+    "SHITAL TEA HOUSE": [
+      "milk-tea",
+      "singara",
+      "paratha",
+      "egg",
+      "borhani",
+      "lassi",
+      "bakarkhani"
+    ]
+  },
+  "counters": {
+    "hotel": [
+      "budget-room",
+      "deluxe-room",
+      "suite"
+    ],
+    "books": [
+      "himu",
+      "moyurakkhi",
+      "notebook",
+      "pen",
+      "handwriting"
+    ],
+    "salon": [
+      "lipbalm",
+      "water"
+    ],
+    "gallery": [
+      "mug",
+      "notebook",
+      "pen",
+      "water"
+    ],
+    "museum": [
+      "notebook",
+      "pen",
+      "mug",
+      "water"
+    ],
+    "visitor": [
+      "water",
+      "notebook",
+      "pen"
+    ],
+    "transit": [
+      "water",
+      "mango",
+      "cake",
+      "crackers",
+      "chanachur"
+    ],
+    "bank": [
+      "pen",
+      "notebook",
+      "water"
+    ],
+    "cinema": [
+      "clemon",
+      "chips",
+      "mango",
+      "chocolate",
+      "crackers",
+      "water"
+    ]
+  }
+}

@@ -1,0 +1,100 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+// One vertex-coloured mesh per static set or moving joint.
+public class Pottery
+{
+    readonly List<Vector3> vertices = new List<Vector3>();
+    readonly List<Color32> colors = new List<Color32>();
+    readonly List<int> indices = new List<int>();
+    public static Color32 C(int rgb, byte a = 255) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, a);
+    public void Face(Vector3 a, Vector3 b, Vector3 c, Vector3 d, int color)
+    {
+        int i = vertices.Count;
+        vertices.Add(a); vertices.Add(b); vertices.Add(c); vertices.Add(d);
+        Color32 tint = C(color, (byte)((color >> 24) == 1 ? 0 : 255));
+        for (int j = 0; j < 4; j++) colors.Add(tint);
+        indices.Add(i); indices.Add(i+1); indices.Add(i+2);
+        indices.Add(i); indices.Add(i+2); indices.Add(i+3);
+    }
+
+    public void Box(float x,float y,float z,float w,float h,float depth,int color,float yaw = 0,float radius = .025f)
+    {
+        float r = Mathf.Min(radius, Mathf.Min(w,Mathf.Min(h,depth))*.45f);
+        var rot = Quaternion.Euler(0,yaw,0);
+        var center = new Vector3(x,y,z);
+        Vector3 At(float u, float v, float t) => center + rot * new Vector3(u,v,t);
+        w *= .5f; h *= .5f; depth *= .5f;
+        for (int j = 0; j < 4; j++)
+        {
+            int sx = j < 2 ? 1 : -1, sz = j == 0 || j == 3 ? 1 : -1;
+            var a = At(sx*(w-r), h, sz*(depth-r));
+            var b = At(sx*w,h-r,sz*depth);
+            var c = At(sx*w,r-h,sz*depth);
+            var d = At(sx*(w-r),-h,sz*(depth-r));
+            if (j % 2 == 0) sz *= -1; else sx *= -1;
+            var e = At(sx*(w-r),h,sz*(depth-r));
+            var f = At(sx*w,h-r,sz*depth);
+            var g = At(sx*w,r-h,sz*depth);
+            var k = At(sx*(w-r),-h,sz*(depth-r));
+            Face(a,b,f,e,color);
+            Face(b,c,g,f,color);
+            Face(c,d,k,g,color);
+        }
+        w -= r; depth -= r;
+        Face(At(w,h,depth),At(w,h,-depth),At(-w,h,-depth),At(-w,h,depth),color);
+        Face(At(w,-h,depth),At(-w,-h,depth),At(-w,-h,-depth),At(w,-h,-depth),color);
+    }
+
+    public void Pot(float x,float y,float z,float bottom,float top,float height,int color,int n = 16)
+    {
+        var lo = new Vector3(x,y-height*.5f,z);
+        var hi = lo + Vector3.up*height;
+        var a = Vector3.forward;
+        for (int j = 1; j <= n; j++)
+        {
+            float t = j*2*Mathf.PI/n;
+            var b = new Vector3(Mathf.Sin(t),0,Mathf.Cos(t));
+            Face(lo+a*bottom,lo+b*bottom,hi+b*top,hi+a*top,color);
+            Face(hi,hi+a*top,hi+b*top,hi,color);
+            Face(lo,lo+b*bottom,lo+a*bottom,lo,color);
+            a = b;
+        }
+    }
+
+    public void Oval(float x,float y,float z,float w,float h,float d,int color,float tilt=0,float yaw=0,int n=12)
+    {
+        var rot = Quaternion.Euler(0,yaw,tilt);
+        var center = new Vector3(x,y,z);
+        Vector3 Point(int i,int j)
+        {
+            float u = i*2*Mathf.PI/n, v = j*2*Mathf.PI/n - Mathf.PI/2;
+            return center + rot * new Vector3(w*Mathf.Cos(v)*Mathf.Sin(u),h*Mathf.Sin(v),d*Mathf.Cos(v)*Mathf.Cos(u))*.5f;
+        }
+        for (int i = 0; i < n; i++)
+            for (int j = 0; j < n/2; j++)
+                Face(Point(i,j),Point(i+1,j),Point(i+1,j+1),Point(i,j+1),color);
+    }
+
+    public Mesh BuildMesh(string name)
+    {
+        var mesh = new Mesh { name = name, indexFormat = IndexFormat.UInt32 };
+        mesh.SetVertices(vertices);
+        mesh.SetColors(colors);
+        mesh.SetTriangles(indices,0);
+        mesh.RecalculateNormals();
+        mesh.UploadMeshData(true);
+        return mesh;
+    }
+
+    public GameObject Bake(string name, Transform parent, Material material)
+    {
+        var mesh=BuildMesh(name);
+        var go = new GameObject(name);
+        go.transform.SetParent(parent,false);
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        go.AddComponent<MeshRenderer>().sharedMaterial = material;
+        return go;
+    }
+}

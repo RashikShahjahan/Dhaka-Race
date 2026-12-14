@@ -1,3 +1,29 @@
+# Dhaka Life • Unity edition
+
+The following source notes preserve attribution, licences and historical
+methods from the supplied offline game. Game mechanics, source paths,
+rebuild commands and counts in the historical notes refer to that upstream
+project. They do not describe the contents of this checkout.
+
+In this edition, Assets/StreamingAssets/Dhaka contains the original DHK1
+street, park and water database (dhaka.bin), a 201-place index, 64 shop
+sign assignments (shops.json), the price catalogue, historical half-hour
+congestion profiles and the original Bangla dialogue and speech archive.
+The Unity version uses excerpts of that archive for voiced encounters.
+The census, density and venue tables were recovered from the supplied
+offline archive using Tools/recover_population.py. Census dictionaries
+are arrays with explicit keys. Density values are expanded to residents
+per square kilometre, in row-major order. venues.json combines the OSM
+business and public venue records and is distributed under ODbL 1.0.
+The address assignments, age samples, schedules and journeys of the
+simulated residents are fictional. The derived route database in
+routines.bin is distributed under ODbL 1.0. See Tools/seed_city.py and
+README.md for the current model, data sources and reproduction steps.
+
+Map data © OpenStreetMap contributors, ODbL 1.0.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+
 # Dhaka map data
 
 Road names and geometry, water and park polygons, and some place coordinates are derived from [OpenStreetMap](https://www.openstreetmap.org/copyright) © OpenStreetMap contributors. The derivative database in this directory and in the bundled game is available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
@@ -752,9 +778,3 @@ Godot Engine
 https://godotengine.org/license/
 Godot third-party notices
 https://github.com/godotengine/godot/blob/4.7.2-stable/COPYRIGHT.txt
-
-The source documentation above refers to the original offline game's data
-formats. In the native project world/dhaka.bin contains the derived road
-and water database. Its layout and reading routines are in scripts/roads.gd.
-The OpenStreetMap derivative database remains available under ODbL 1.0.
-https://opendatacommons.org/licenses/odbl/1-0/
