@@ -1,5 +1,5 @@
 // Build the spatial parts of DHK2 offline. Keep floats and road widths in sync with the native game.
-#include "Life.h"
+#include "LifeTypes.h"
 #include <cstdio>
 #include <stdexcept>
 

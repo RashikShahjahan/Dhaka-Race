@@ -1,0 +1,129 @@
+#include "Life.h"
+
+namespace Dhaka
+{
+void Game::loadData(const string& data)
+{
+    city.loadData(data, population.people);
+}
+
+void Game::start(const string& data, const string& savePath, bool apartmentMode)
+{
+    loadData(data);
+    city.buildUmbrellas();
+    household.family[1].food = 74;
+    household.family[1].social = 66;
+    household.family[1].joy = 55;
+    saves.saveFile = savePath;
+    explore(city.home);
+    if (saves.saveFile.empty() || !restore())
+    {
+        auto lives = population.initialLives();
+        for (size_t i = 0; i < lives.size(); ++i)
+            population.people[i].life = std::move(lives[i]);
+        notices.news = "A new morning by the Buriganga";
+    }
+    avatar.inside = apartmentMode;
+    if (household.pending() >= 0)
+        avatar.inside = true;
+    if (avatar.inside)
+        avatar.room = {};
+    population.planDay();
+    sim.weather = weatherAt(sim.clock);
+    population.updatePeople();
+    if (household.pending() >= 0)
+        menus.open(Panel::Encounter);
+    if (music)
+        notices.sound("music", 1, true);
+}
+
+void Game::answer(bool chat)
+{
+    if (household.pending() < 0)
+        return;
+    household.answer(chat);
+    menus.open(household.pending() < 0 ? Panel::None : Panel::Encounter);
+}
+
+void Game::minute(bool moveBuses, int onShift)
+{
+    if (household.pending() >= 0)
+        return;
+    if (moveBuses && !transport.buses.empty())
+        transport.advanceTraffic(60, false);
+    ++sim.clock;
+    sim.weather = weatherAt(sim.clock);
+    if (sim.clock % 1440 == 0)
+    {
+        population.finishResidentDay();
+        shops.sold.clear();
+        household.closeDay();
+        population.planDay();
+    }
+    household.advance(onShift);
+    if (household.pending() >= 0)
+    {
+        avatar.room = {};
+        avatar.inside = true;
+        menus.open(Panel::Encounter);
+    }
+}
+
+void Game::tick(const Request& input)
+{
+    scene.screen = {float(input.Width), float(input.Height)};
+    menus.ui = std::min(scene.screen.X / 1180, scene.screen.Y / 700);
+    float dt = std::clamp(input.Dt, 0.f, .25f);
+    scene.frameDt = dt;
+    if (sim.speed || menus.panel == Panel::Encounter || menus.panel == Panel::Wardrobe)
+        scene.faceTime += dt;
+    bool active = !avatar.transfer &&
+                  (menus.panel == Panel::None || menus.panel == Panel::Residents || menus.panel == Panel::Day);
+    scene.animationDt =
+        (sim.speed && active) || avatar.transfer || menus.panel == Panel::Encounter || menus.panel == Panel::Wardrobe
+            ? dt
+            : 0;
+    sim.weather = weatherAt(sim.clock + double(sim.fraction));
+    transport.syncTraffic();
+    if (sim.speed && active)
+    {
+        constexpr float town[] = {0, .125f, 1, 5}, flat[] = {0, 4, 12, 32};
+        scene.seconds += dt;
+        float remaining = dt * (avatar.inside ? flat : town)[sim.speed];
+        while (remaining > 0 && household.pending() < 0)
+        {
+            float part = std::min(remaining, 1 - sim.fraction);
+            transport.advanceTraffic(part * 60, !avatar.inside && !avatar.room && avatar.zoom < 10);
+            remaining -= part;
+            sim.fraction += part;
+            if (sim.fraction >= 1)
+            {
+                sim.fraction = 0;
+                minute(false);
+            }
+        }
+        if (household.pending() >= 0)
+            sim.fraction = 0;
+        sim.weather = weatherAt(sim.clock + double(sim.fraction));
+        scene.moveFamily(dt * (avatar.inside ? flat[sim.speed] / 4 : 1));
+        population.updatePeople();
+        population.updateResidents(transport);
+    }
+    navigate(input);
+    scene.drawWorld();
+    if (notices.news != menus.lastNotice)
+    {
+        menus.lastNotice = notices.news;
+        menus.noticeTime = 3.5f;
+    }
+    menus.noticeTime = std::max(0.f, menus.noticeTime - dt);
+    menus.hud();
+    saves.autosave += dt;
+    if (saves.autosave >= 30 && !saves.saveFile.empty())
+    {
+        if (!save())
+            notices.news = "Could not save this household";
+        saves.autosave = 0;
+    }
+}
+} // namespace Dhaka

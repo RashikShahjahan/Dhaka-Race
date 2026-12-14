@@ -18,10 +18,10 @@ static void verify()
 {
     Game g;
     Soundscape mix("Content/Runtime/Ambience");
-    g.animationDt = .05f;
-    g.right = {1, 0};
-    g.traffic.push_back({7, 37, 1, 0, {2, 0}, {1, 0}});
-    auto& car = g.traffic[0];
+    g.scene.animationDt = .05f;
+    g.scene.right = {1, 0};
+    g.transport.traffic.push_back({7, 37, 1, 0, {2, 0}, {1, 0}});
+    auto& car = g.transport.traffic[0];
     mix.update(g, .05f);
     auto idle = *find(mix, "motor");
     assert(idle.pan > .9f);
@@ -29,19 +29,19 @@ static void verify()
     mix.update(g, .05f);
     auto rev = *find(mix, "motor");
     assert(rev.pitch > idle.pitch && rev.gain > idle.gain);
-    g.sites.push_back({{1, 0}, 37, .12f, 1, .65f, 1});
-    g.blocks[{0, 0}].sites.push_back(0);
+    g.city.sites.push_back({{1, 0}, 37, .12f, 1, .65f, 1});
+    g.city.blocks[{0, 0}].sites.push_back(0);
     mix.update(g, .05f);
     auto through = *find(mix, "motor");
     assert(through.cutoff <= 1000 && through.gain < .5f*rev.gain);
-    g.sites[0].point.Y = 1;
-    g.right = {-1, 0};
+    g.city.sites[0].point.Y = 1;
+    g.scene.right = {-1, 0};
     mix.update(g, .05f);
     assert(find(mix, "motor")->pan < -.9f && find(mix, "motor")->cutoff > 5000);
     car.driver.velocity = 0;
     car.driver.brake = Brake::Queue;
-    g.traffic.push_back({8, 21, 1, 0, {1, 0}, {1, 0}});
-    g.traffic.back().driver.velocity = 2;
+    g.transport.traffic.push_back({8, 21, 1, 0, {1, 0}, {1, 0}});
+    g.transport.traffic.back().driver.velocity = 2;
     mix.update(g, .05f);
     assert(find(mix, "brake"));
     bool bell = false, horn = false;
@@ -52,21 +52,21 @@ static void verify()
         horn |= find(mix, "horn") || find(mix, "toot");
     }
     assert(bell && horn);
-    g.weather.rain = g.weather.wetness = 1;
-    auto& player = g.animations[{Role::Player, 0}];
+    g.sim.weather.rain = g.sim.weather.wetness = 1;
+    auto& player = g.scene.animations[{Role::Player, 0}];
     player.clip = Clip::Walk;
     mix.update(g, .05f);
     assert(find(mix, "rain") && find(mix, "tin") && !find(mix, "soil"));
     player.phase = .6f;
     mix.update(g, .05f);
     assert(find(mix, "soil") && find(mix, "splash"));
-    g.room = {0, 0};
-    g.stores[1].push_back({"CHA GHOR", "tea", 0, {}});
-    g.room.pos = {0, 3.6f};
+    g.avatar.room = {0, 0};
+    g.city.stores[1].push_back({"CHA GHOR", "tea", 0, {}});
+    g.avatar.room.pos = {0, 3.6f};
     mix.update(g, .05f);
     auto openDoor = *find(mix, "street");
     assert(!find(mix, "motor") && find(mix, "fan") && find(mix, "tv") && find(mix, "frying"));
-    g.room.pos = {};
+    g.avatar.room.pos = {};
     player.phase = .1f;
     mix.update(g, .05f);
     assert(find(mix, "tile") && !find(mix, "splash"));
@@ -80,8 +80,8 @@ static void verify()
     for (int i = 0; i < 40; ++i)
         mix.render(buffer, 512);
     assert(std::all_of(std::begin(buffer), std::end(buffer), [](auto s) { return s == 0; }));
-    g.room = {};
-    g.camera.Ortho = 1;
+    g.avatar.room = {};
+    g.scene.camera.Ortho = 1;
     mix.update(g, .05f);
     assert(mix.sources().empty());
 }
@@ -107,9 +107,9 @@ int main(int argc, char** argv)
                 // Choreograph a repeatable crossing without depending on the
                 // route sampler putting a moving rickshaw next to the spawn.
                 float t = i / 30.f;
-                g.traffic[0].pos = g.center + V2{1.15f*t - 2, -.45f};
-                g.traffic[1].pos = g.center + V2{6 - std::min(3.5f, t)*1.8f, 1.4f};
-                auto& driver = g.traffic[1].driver;
+                g.transport.traffic[0].pos = g.avatar.center + V2{1.15f*t - 2, -.45f};
+                g.transport.traffic[1].pos = g.avatar.center + V2{6 - std::min(3.5f, t)*1.8f, 1.4f};
+                auto& driver = g.transport.traffic[1].driver;
                 driver.velocity = std::clamp(std::min(t, 3.5f-t)*5, 0.f, 6.f);
                 driver.brake = t >= 2.3f ? Brake::Queue : Brake::None;
             }
@@ -142,24 +142,24 @@ int main(int argc, char** argv)
     input.Vertical = 1;
     auto river = record("Sadarghat", 10);
     assert(river.count("ferry"));
-    g.center = {0, 0};
-    g.right = {1, 0};
-    g.animations.clear();
-    g.traffic = {{7, 21}, {8, 36}};
-    g.traffic[0].driver.velocity = 2;
+    g.avatar.center = {0, 0};
+    g.scene.right = {1, 0};
+    g.scene.animations.clear();
+    g.transport.traffic = {{7, 21}, {8, 36}};
+    g.transport.traffic[0].driver.velocity = 2;
     auto crossing = record("Rickshaw and braking bus", 5, true);
     assert(crossing.count("bell") && crossing.count("brake"));
-    g.traffic.clear();
-    g.center = g.places[g.home].spawn;
+    g.transport.traffic.clear();
+    g.avatar.center = g.city.places[g.city.home].spawn;
     input.Vertical = 0;
     int shop = -1;
     float best = 1e6f;
-    for (int i = 0; i < int(g.sites.size()); ++i)
+    for (int i = 0; i < int(g.city.sites.size()); ++i)
     {
-        const auto& s = g.sites[i];
+        const auto& s = g.city.sites[i];
         if (s.model != 5 || s.shopSeed()%4 == 0)
             continue;
-        float distance = (s.point-g.center).length();
+        float distance = (s.point-g.avatar.center).length();
         if (distance > 20 && distance < best)
         {
             best = distance;
@@ -167,24 +167,24 @@ int main(int argc, char** argv)
         }
     }
     assert(shop >= 0);
-    g.center = g.sites[shop].shopSpot() - forward(g.sites[shop].yaw)*.5f;
-    g.yaw = g.sites[shop].yaw + 35;
+    g.avatar.center = g.city.sites[shop].shopSpot() - forward(g.city.sites[shop].yaw)*.5f;
+    g.avatar.yaw = g.city.sites[shop].yaw + 35;
     auto stalls = record("Tea stall", 8);
     assert(stalls.count("milk0") || stalls.count("milk1") || stalls.count("tea0") || stalls.count("tea1"));
-    g.clock = 56654;
-    g.planDay();
+    g.sim.clock = 56654;
+    g.population.planDay();
     auto storm = record("Monsoon", 5);
     assert(storm.count("rain") && storm.count("tin"));
-    g.room = {shop, 0};
+    g.avatar.room = {shop, 0};
     input.Vertical = 1;
     auto cafe = record("Tea house", 7);
     assert(cafe.count("fan") && cafe.count("frying"));
     input.Vertical = 0;
-    g.room = {};
-    g.inside = true;
-    g.clock = 1110;
-    g.planDay();
-    g.family[0].queue = {{Cook, 60}};
+    g.avatar.room = {};
+    g.avatar.inside = true;
+    g.sim.clock = 1110;
+    g.population.planDay();
+    g.household.family[0].queue = {{Cook, 60}};
     auto house = record("Apartment", 6);
     assert(house.count("fan") && house.count("tv") && house.count("frying"));
 }

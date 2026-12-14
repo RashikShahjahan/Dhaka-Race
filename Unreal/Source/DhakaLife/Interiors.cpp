@@ -1,12 +1,12 @@
 #include "Life.h"
+#include "RoomLayout.h"
 
 namespace Dhaka
 {
+using RoomLayout::islandX;
+using RoomLayout::islandZ;
 namespace
 {
-// Interior coordinates are metres. The entrance is at -Z, the shopkeeper at +Z.
-// The two display islands leave a clear central aisle aligned with the doorway.
-constexpr float counterFront = 1.25f, islandX = 3.12f, islandZ = -.95f;
 enum class Layout
 {
     Tea,
@@ -360,115 +360,82 @@ struct Fittings
 };
 } // namespace
 
-int Game::remainingStock(const Prompt& target, int item) const
+const Store& Interactions::venue() const
 {
-    auto it = sold.find({target.id, target.sign, item});
-    const auto& category = catalog[item].category;
-    int capacity = category == "apparel" || category == "gifts" || category == "flowers" ? 2 : 5;
-    return std::max(0, capacity - (it == sold.end() ? 0 : it->second));
+    return game.city.shopAt(game.avatar.room.site, game.avatar.room.sign);
 }
 
-void Game::enterBuilding()
+void Interactions::enterBuilding()
 {
-    velocity = {};
-    room = {prompt.id, prompt.sign};
-    heading = gestureUntil = 0;
-    open(Panel::None);
-    news = "Walk up to the counter";
-    if (auto it = customers.find({selected, room.site, room.sign}); it != customers.end())
-        news = keeper(room.site, room.sign) + (it->second.invited(clock) ? "   “Join me for tea today!”"
-                                               : it->second.regular(clock / 1440) ? "   “Your usual order?”"
-                                               : "   “Welcome back!”");
-    sound("chime");
+    game.avatar.velocity = {};
+    game.avatar.room = {prompt.id, prompt.sign};
+    game.avatar.heading = game.avatar.gestureUntil = 0;
+    game.menus.open(Panel::None);
+    game.notices.news = "Walk up to the counter";
+    if (auto it = game.shops.customers.find({game.household.selected, game.avatar.room.site, game.avatar.room.sign});
+        it != game.shops.customers.end())
+        game.notices.news = game.city.keeper(game.avatar.room.site, game.avatar.room.sign) +
+                            (it->second.invited(game.sim.clock)          ? "   “Join me for tea today!”"
+                             : it->second.regular(game.sim.clock / 1440) ? "   “Your usual order?”"
+                                                                         : "   “Welcome back!”");
+    game.notices.sound("chime");
 }
 
-void Game::exitBuilding()
+void Interactions::exitBuilding()
 {
-    room = {};
-    velocity = {};
-    heading = yaw;
-    gestureUntil = 0;
-    open(Panel::None);
-    news = "Back on the street";
+    game.avatar.room = {};
+    game.avatar.velocity = {};
+    game.avatar.heading = game.avatar.yaw;
+    game.avatar.gestureUntil = 0;
+    game.menus.open(Panel::None);
+    game.notices.news = "Back on the street";
 }
 
-void Game::walkRoom(const Request& input)
+void Scene::drawRoom()
 {
-    float dt = std::clamp(input.Dt, 0.f, .1f);
-    room.angle = std::clamp(room.angle + input.Turn * 80 * dt, -22.f, 22.f);
-    V2 direction = forward(room.angle);
-    V2 motion = direction * input.Vertical + direction.side() * input.Horizontal;
-    V2 step = footStep(motion, input);
-    if (step.length() < .00001f)
-        return;
-    room.table = 0;
-    V2 before = room.pos;
-
-    auto clear = [](V2 pos)
-    {
-        float x = std::abs(pos.X);
-        if (x > 4.46f || pos.Y < -counterFront + .32f || pos.Y > 3.68f)
-            return false;
-        if (std::abs(x - islandX) < 1.02f && std::abs(pos.Y + islandZ) < 1.7f)
-            return false;
-        return x < 3.77f || pos.Y < 2.75f;
-    };
-    if (clear({room.pos.X + step.X, room.pos.Y}))
-        room.pos.X += step.X;
-    if (clear({room.pos.X, room.pos.Y + step.Y}))
-        room.pos.Y += step.Y;
-    walking = (room.pos - before).length() > .0001f;
-    if (!walking)
-        velocity = {};
-    else
-    {
-        gestureUntil = 0;
-        heading = (room.pos - before).yaw();
-    }
-}
-
-void Game::drawRoom()
-{
-    auto& shop = venue();
+    auto& shop = actions.venue();
     Layout layout = layoutOf(shop);
     int id = 910 + int(layout);
-    if (!meshes.count(id))
-        Fittings{meshes[id]}.build(layout);
+    if (!city.meshes.count(id))
+        Fittings{city.meshes[id]}.build(layout);
     draw(id, {});
     lights = {{{-2.1f, 2.72f, 1.7f}, 5}, {{2.1f, 2.72f, 1.7f}, 5}, {{0, 2.8f, -1.8f}, 5}};
-    V2 pos = room.pos;
+    V2 pos = avatar.room.pos;
     bool serving = std::abs(pos.X) < 2.7f && pos.Y < .22f;
-    bool acting = !walking && seconds < gestureUntil;
-    if (room.table)
-        actor({Role::Player, selected}, selected, {room.table * islandX, 0, islandZ - 1.01f}, 180, 1, Clip::Sit);
+    bool acting = !avatar.walking && seconds < avatar.gestureUntil;
+    if (avatar.room.table)
+        actor({Role::Player, household.selected}, household.selected, {avatar.room.table * islandX, 0, islandZ - 1.01f},
+              180, 1, Clip::Sit);
     else
-        actor({Role::Player, selected}, selected, at(pos), (acting ? gestureYaw : heading) + 180, 1,
-              walking  ? Clip::Walk
-              : acting ? gesture
-                       : Clip::Idle);
-    if (openNow())
+        actor({Role::Player, household.selected}, household.selected, at(pos),
+              (acting ? avatar.gestureYaw : avatar.heading) + 180, 1,
+              avatar.walking ? Clip::Walk
+              : acting       ? avatar.gesture
+                             : Clip::Idle);
+    if (sim.openNow())
     {
-        int seed = sites[room.site].shopSeed();
+        int seed = city.sites[avatar.room.site].shopSeed();
         actor({Role::Clerk, 0}, 4 + seed % 12, {0, 0, 2.64f}, 0, 1, serving ? Clip::StandTalk : Clip::Idle);
         if (layout == Layout::Tea || layout == Layout::Restaurant)
             actor({Role::Customer, 0}, 17 + seed % 8, {-islandX, 0, islandZ + 1.01f}, 0, 1, Clip::Sit);
         else if (layout == Layout::Market || layout == Layout::Fabric || layout == Layout::Flowers)
             actor({Role::Customer, 0}, 19 + seed % 8, {islandX, 0, 2.63f}, 180, 1, Clip::Browse);
     }
-    if (panel == Panel::None)
+    if (menus.panel == Panel::None)
     {
         if (std::abs(pos.X) < 1.28f && pos.Y > 2.72f)
-            prompt = {Target::Exit, room.site, room.sign, {0, 4}, 0, "Exit to street"};
-        else if (serving && openNow())
-            prompt = {Target::Store, room.site, room.sign, {0, -2.64f}, 0, "Talk to staff"};
-        else if (openNow() && !shop.stock.empty() && std::abs(pos.X) > 1.35f && pos.Y > .22f && pos.Y < 2.8f)
+            actions.prompt = {Target::Exit, avatar.room.site, avatar.room.sign, {0, 4}, 0, "Exit to street"};
+        else if (serving && sim.openNow())
+            actions.prompt = {Target::Store, avatar.room.site, avatar.room.sign, {0, -2.64f}, 0, "Talk to staff"};
+        else if (sim.openNow() && !shop.stock.empty() && std::abs(pos.X) > 1.35f && pos.Y > .22f && pos.Y < 2.8f)
         {
             bool cafe = layout == Layout::Tea || layout == Layout::Restaurant;
             V2 display{pos.X < 0 ? -islandX : islandX, -islandZ};
-            prompt = {cafe ? Target::Table : Target::Store, room.site, room.sign, display, 0, cafe ? "Order at table" : "Browse goods"};
+            actions.prompt = {cafe ? Target::Table : Target::Store,    avatar.room.site, avatar.room.sign, display, 0,
+                              cafe ? "Order at table" : "Browse goods"};
         }
     }
-    float follow = std::clamp(1.f - (room.zoom - 1.7f) * .42f, .26f, 1.f);
-    view(at(pos * follow, 1.04f), room.angle, 26, room.zoom, false);
+    float follow = std::clamp(1.f - (avatar.room.zoom - 1.7f) * .42f, .26f, 1.f);
+    view(at(pos * follow, 1.04f), avatar.room.angle, 26, avatar.room.zoom, false);
 }
 } // namespace Dhaka

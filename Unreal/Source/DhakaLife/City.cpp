@@ -1,4 +1,4 @@
-#include "Life.h"
+#include "Simulation.h"
 #include <queue>
 #include <stdexcept>
 #include <zlib.h>
@@ -69,7 +69,7 @@ void Route::measure(const vector<V2>& graph)
         prev = j;
     }
 }
-void Game::loadData(const string& data)
+void City::loadData(const string& data, vector<Citizen>& people)
 {
     Archive r(data);
     require(r.num() == 0x334b4844);
@@ -247,171 +247,7 @@ void Game::loadData(const string& data)
     for (auto& p : people)
         require(meshes.count(50 + p.design));
 }
-void Game::planDay()
-{
-    scheduleMinute = -1;
-    int day = clock / 1440;
-    // Sample each ten-minute departure window once for the whole population.
-    std::array<Weather, 288> forecast;
-    for (int i = 0; i < int(forecast.size()); ++i)
-        forecast[i] = weatherAt((day - 1) * 1440 + i * 10 + 5);
-    auto outlook = [&](int start, int d) -> const Weather&
-    {
-        return forecast[(d == day ? 144 : 0) + start / 10];
-    };
-    for (int pass = 0; pass < 2; ++pass)
-        for (auto& p : people)
-        {
-            if ((p.companion >= 0) != bool(pass))
-                continue;
-            int id = int(&p - people.data()), phase = int((id * 7919LL + day * 1723LL + p.family * 241LL) % 10007);
-            int shift = (id * 47 + p.family * 11) % 105 + phase % 29;
-            bool weekend = day % 7 >= 5;
-            auto stop = [&](const Route& route, Activity purpose, int start, int stay, int d)
-            {
-                float pace = route.length() < 1000 ? 75 : 310 / places[p.district].congestion(((d + 7) % 7) * 1440 + start);
-                int travel = std::clamp(int(std::ceil(route.length() / pace)) + 3, 5, 80);
-                const auto& conditions = outlook(start, d);
-                float delay = route.length() < 1000 ? .14f * conditions.rain + .10f * conditions.fog
-                                                   : 1 / conditions.trafficFactor() - 1;
-                int extra = std::clamp(int(std::round(travel * delay)), 0, 24);
-                return Visit{&route, purpose, start, travel + extra, stay, extra >= 2};
-            };
-            auto optional = [&](const Route& route, Activity purpose, int start, int stay, int latest)
-            {
-                bool stormConflict = false;
-                for (int shift : {0, 30, 60, 90})
-                {
-                    if (start + shift >= latest)
-                        break;
-                    auto visit = stop(route, purpose, start + shift, stay, day);
-                    if (visit.end() > latest)
-                        break;
-                    const auto& conditions = outlook(visit.start, day);
-                    const auto& returning = outlook(visit.end() - visit.travel, day);
-                    if (std::max(conditions.rain, returning.rain) < .72f &&
-                        std::max(conditions.storm, returning.storm) < .35f)
-                    {
-                        visit.weatherDelay |= shift > 0;
-                        return visit;
-                    }
-                    stormConflict = true;
-                }
-                p.cancelledByWeather |= stormConflict;
-                return Visit{};
-            };
-            auto overnight = [&](int d)
-            { return (d + id + 7) % 7 == 0 ? Visit{} : stop(p.primary, Working, 1240 + id % 87, 465 + id % 36, d); };
-            const auto& cat = p.primary.category;
-            p.first = p.second = p.previous = {};
-            p.cancelledByWeather = false;
-            p.dinner = 1140 + (p.family * 13 + day * 7) % 91;
-            p.nights = p.role == 2 && (((cat == "Hospital" || cat == "Hotel") && id % 3 == 0) ||
-                                       (cat == "Pharmacy" && id % 9 == 0));
-            if (p.nights)
-            {
-                p.previous = overnight(day - 1);
-                p.previous.start -= 1440;
-                p.first = overnight(day);
-                p.bed = std::max(405, p.previous.end() + 25);
-                p.wake = p.bed + 440;
-                p.dinner = 1130 + phase % 70;
-                continue;
-            }
-            if (pass)
-            {
-                p.wake = 405 + phase % 60;
-                p.bed = std::max(p.dinner + 32, 1230);
-                auto extra = people[p.companion].second;
-                p.cancelledByWeather = people[p.companion].cancelledByWeather;
-                if (extra.end() < p.bed)
-                    p.second = extra;
-                continue;
-            }
-            if (p.role == 1 && !weekend)
-                p.first = stop(p.primary, School, 390 + shift * 2 / 3, 295 + id % 75, day);
-            else if (p.role == 2 && (!weekend || (id + day) % 5 == 0))
-            {
-                int start = cat == "Market" || cat == "Bakery" || cat == "Groceries"     ? 280
-                            : (cat == "Restaurant" || cat == "Fast food") && id % 2 == 0 ? 700
-                                                                                         : 410;
-                p.first = stop(p.primary, Working, start + shift, 390 + id % 95, day);
-                p.first.stay -= std::max(0, p.first.end() - 1380);
-            }
-            else if (p.role == 0 && phase % 4)
-                p.first = optional(p.primary, Shopping, 405 + phase % 285, 27 + id % 55, 1325);
-            if (!p.first.route || phase % 5 < 3)
-            {
-                int start = !p.first.route ? 540 + phase % 550 : std::max(p.first.end() + 36, 975 + phase % 175);
-                p.second = optional(p.local, p.leisure ? Visiting : Shopping, start, 30 + phase % 68,
-                                    p.age < 16 ? 1229 : 1339);
-            }
-            p.wake = p.first.route ? std::min(455, p.first.start - 32 - phase % 30) : 415 + phase % 110;
-            p.dinner = std::max(p.dinner, std::max(p.first.end(), p.second.end()) + 5);
-            p.bed = std::max(p.dinner + 32, (p.age < 16 ? 1230 : 1305) + phase % 93);
-        }
-}
-// Both the timetable and local decisions sample the same sidewalk and door approaches.
-// Elapsed is measured from the start of this leg, including on the return journey.
-void Game::travelPosition(Citizen& p, float elapsed, bool returning, Crossing* crossing) const
-{
-    const Visit& v = p.current;
-    float minutes = returning ? v.travel - elapsed : elapsed;
-    constexpr float door = .42f;
-    float distance = std::clamp(minutes, door, v.travel - door) / v.travel * v.route->length();
-    V2 walk = followStreet(*v.route, distance, returning ? -1 : 1, TravelWay::Sidewalk, p.dir, crossing);
-    p.pos = walk;
-    if (minutes < door)
-        p.pos = p.seat[0] + (walk - p.seat[0]) * (minutes / door);
-    else if (minutes > v.travel - door)
-        p.pos = walk + (p.seat[p.station()] - walk) * ((minutes - v.travel + door) / door);
-}
-void Game::updatePeople()
-{
-    int t = clock % 1440;
-    // Visits and activity totals change only on integer minutes. Keep IDs in
-    // resident order so picking, conversation pairing and drawing stay stable.
-    if (scheduleMinute != clock)
-    {
-        scheduleMinute = clock;
-        travellers.clear();
-        std::fill_n(totals, 8, 0);
-        for (auto& p : people)
-        {
-            auto& v = p.current;
-            v = p.previous.contains(t) ? p.previous
-                : p.first.contains(t)  ? p.first
-                : p.second.contains(t) ? p.second
-                                       : Visit{};
-            if (!v.route)
-            {
-                bool rest = p.nights ? t >= p.bed && t < p.wake : t < p.wake || t >= p.bed;
-                bool meal = (t >= p.dinner && t < p.dinner + 30) || (t >= p.wake + 10 && t < p.wake + 30);
-                p.activity = rest ? Sleeping : meal ? Eating : Home;
-            }
-            else
-            {
-                int lunch = v.start + v.travel + v.stay / 2;
-                p.activity = t < v.start + v.travel || t >= v.end() - v.travel ? Travel : v.purpose;
-                if ((p.activity == School || p.activity == Working) && t >= lunch && t < lunch + 25)
-                    p.activity = Eating;
-            }
-            p.pos = p.seat[p.station()];
-            if (p.activity == Travel)
-                travellers.push_back(int(&p - people.data()));
-            ++totals[p.activity];
-        }
-    }
-    // Always restore the scheduled position before applying local waits.
-    for (int id : travellers)
-    {
-        auto& p = people[id];
-        const auto& v = p.current;
-        bool returning = t >= v.end() - v.travel;
-        travelPosition(p, t - (returning ? v.end() - v.travel : v.start) + fraction, returning);
-    }
-}
-int Game::closest(V2 metres) const
+int City::closest(V2 metres) const
 {
     int result = -1;
     float best = 1e30f;
@@ -426,7 +262,7 @@ int Game::closest(V2 metres) const
     }
     return result;
 }
-Route Game::path(int start, int goal) const
+Route City::path(int start, int goal) const
 {
     Route route;
     if (size_t(start) >= nodes.size() || size_t(goal) >= nodes.size() || start == goal)
@@ -462,23 +298,5 @@ Route Game::path(int start, int goal) const
     std::reverse(route.nodes.begin(), route.nodes.end());
     route.measure(nodes);
     return route;
-}
-int Game::demand(int node) const
-{
-    V2 p = nodes[node];
-    float u = std::clamp((p.X - dx) / sx, 0.f, float(cols - 1)),
-          v = std::clamp((p.Y - dy) / sy, 0.f, float(rows - 1));
-    int x = std::min(int(u), cols - 2), y = std::min(int(v), rows - 2), k = y * cols + x;
-    auto row = [&](int j) { return std::lerp(float(density[j]), float(density[j + 1]), u - x); };
-    int count = 0;
-    for (auto& person : people)
-        if (person.activity != Sleeping && (person.pos - p * Units).length() < 500 * Units)
-            count += person.activity == Travel ? 3 : 1;
-    int riders = std::min(36, 1 + count / 2 + int(std::round(std::lerp(row(k), row(k + cols), v - y))) / 3500);
-    int hour = clock / 60 % 24;
-    if (hour < 6 || hour >= 22)
-        return riders / 5;
-    bool peak = (hour >= 7 && hour < 10) || (hour >= 16 && hour < 20);
-    return peak ? riders : riders * 3 / 4;
 }
 } // namespace Dhaka

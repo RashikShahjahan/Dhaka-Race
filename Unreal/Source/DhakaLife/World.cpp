@@ -2,7 +2,7 @@
 
 namespace Dhaka
 {
-void Game::view(V3 target, float angle, float pitch, float size, bool ortho)
+void Scene::view(V3 target, float angle, float pitch, float size, bool ortho)
 {
     V2 f = forward(angle);
     right = f.side();
@@ -14,9 +14,9 @@ void Game::view(V3 target, float angle, float pitch, float size, bool ortho)
               45,
               2 * size * screen.X / screen.Y,
               int(ortho),
-              float(clock % 1440)};
+              float(sim.clock % 1440)};
 }
-V2 Game::project(V3 p) const
+V2 Scene::project(V3 p) const
 {
     V3 d = p - camera.Position;
     float depth = d.dot(camera.Forward);
@@ -25,7 +25,7 @@ V2 Game::project(V3 p) const
     float factor = camera.Ortho ? screen.X / camera.Width : screen.Y / (.82842712f * depth);
     return screen * .5f + V2{d.flat().dot(right), -d.dot(camera.Up)} * factor;
 }
-V2 Game::ground(V2 p) const
+V2 Scene::ground(V2 p) const
 {
     auto d = p - screen * .5f;
     if (camera.Ortho)
@@ -33,9 +33,9 @@ V2 Game::ground(V2 p) const
     V3 ray = camera.Forward + (at(right * d.X) - camera.Up * d.Y) * (.82842712f / screen.Y);
     return (camera.Position + ray * (-camera.Position.Y / std::min(-.01f, ray.Y))).flat();
 }
-bool Game::waterInView() const
+bool Scene::waterInView() const
 {
-    if (inside || panel == Panel::Wardrobe || camera.Ortho || water.empty())
+    if (avatar.inside || menus.panel == Panel::Wardrobe || camera.Ortho || city.water.empty())
         return false;
     // Sample the projected terrain instead of paying for a second view on
     // every street. Require more than a single distant shoreline pixel.
@@ -44,20 +44,20 @@ bool Game::waterInView() const
         for (int col = 0; col < 20; ++col)
         {
             V2 p = ground({(col + .5f) * screen.X / 20, (row + .5f) * screen.Y / 12});
-            if ((p - center).length() > 24)
+            if ((p - avatar.center).length() > 24)
                 continue;
             int x = int((.46f + p.X / 2560) * 4096), y = int((.435f + p.Y / 2560) * 4096);
             if (x >= 0 && y >= 0 && x < 4096 && y < 4096 &&
-                water[(4095 - y) * 4096 + x] > 148 && ++wetSamples >= 3)
+                city.water[(4095 - y) * 4096 + x] > 148 && ++wetSamples >= 3)
                 return true;
         }
     return false;
 }
-Draw& Game::draw(int id, V3 p, float angle, V3 scale)
+Draw& Scene::draw(int id, V3 p, float angle, V3 scale)
 {
     V2 f = forward(angle);
     draws.push_back(
-        {id, images.count(id) ? id : 0, 0, p, at(f.side() * scale.X), {0, scale.Y, 0}, at(f * scale.Z)});
+        {id, city.images.count(id) ? id : 0, 0, p, at(f.side() * scale.X), {0, scale.Y, 0}, at(f * scale.Z)});
     return draws.back();
 }
 // Plan a route only when the station changes. Quarter-metre cells keep paths
@@ -94,15 +94,15 @@ static vector<V3> routeHome(V3 start, V3 goal)
             route.push_back(world(k));
     return route;
 }
-void Game::moveFamily(float dt)
+void Scene::moveFamily(float dt)
 {
     constexpr V3 destinations[] = {{-2.85f, 0, 2.23f}, {2.2f, 0, 2.05f},  {-4.05f, 0, .42f}, {-3.f, 0, -3.25f},
                                    {4, 0, -.77f},      {-1.91f, 0, .43f}, {.28f, 0, 3.18f},  {3.34f, 0, -2.68f},
                                    {1.42f, 0, -2.08f}, {.62f, 0, .43f}};
     for (int i = 0; i < 2; ++i)
     {
-        auto p = family[i].current(), other = family[1 - i].current();
-        int goal = other && other->shared() ? 9 : p && !waiting(i) ? p->station() : -1;
+        auto p = household.family[i].current(), other = household.family[1 - i].current();
+        int goal = other && other->shared() ? 9 : p && !household.waiting(i) ? p->station() : -1;
         auto& motion = movement[i];
         if (motion.goal != goal)
         {
@@ -132,13 +132,13 @@ void Game::moveFamily(float dt)
     }
 }
 
-void Game::apartment()
+void Scene::apartment()
 {
-    int away = pending();
+    int away = household.pending();
     if (away < 0)
-        for (int i : {selected, 1 - selected})
+        for (int i : {household.selected, 1 - household.selected})
         {
-            auto p = family[i].current();
+            auto p = household.family[i].current();
             if (p && p->kind == Trip && p->met)
             {
                 away = i;
@@ -147,29 +147,29 @@ void Game::apartment()
         }
     if (away >= 0)
     {
-        int place = family[away].current()->target;
+        int place = household.family[away].current()->target;
         draw(25, {});
-        auto prop = [&](int id, V3 p, float k) { draw(id, p - meshes.at(id).pivot * k, 0, {k, k, k}); };
-        if (meshes.count(200 + place))
+        auto prop = [&](int id, V3 p, float k) { draw(id, p - city.meshes.at(id).pivot * k, 0, {k, k, k}); };
+        if (city.meshes.count(200 + place))
         {
-            auto s = meshes.at(200 + place).size;
+            auto s = city.meshes.at(200 + place).size;
             prop(200 + place, {0, .04f, 2.21f}, std::min({10 / s.X, 4.9f / s.Z, 5 / s.Y}));
         }
         else
             for (int i = -1; i <= 1; ++i)
-                prop(places[place].pastime == "Picnic" ? 18 : 5 + i, {3.58f * i, .04f, 2.5f}, .175f);
+                prop(city.places[place].pastime == "Picnic" ? 18 : 5 + i, {3.58f * i, .04f, 2.5f}, .175f);
         prop(19, {-4.42f, .04f, -1.7f}, .62f);
         prop(18, {5.49f, .04f, .88f}, .4f);
         actor({Role::Outing, 0}, away, {-.76f, .04f, -1.76f}, -60, 1, Clip::Talk);
-        actor({Role::Outing, 1}, 2 + places[place].contact % 2, {.78f, .04f, -1.76f}, 60, 1, Clip::Talk);
-        if (panel == Panel::Encounter)
+        actor({Role::Outing, 1}, 2 + city.places[place].contact % 2, {.78f, .04f, -1.76f}, 60, 1, Clip::Talk);
+        if (menus.panel == Panel::Encounter)
             view({.95f, 1.19f, -1.76f}, 35, 5, .68f, false);
         else
-            view({0, 1, -1.76f}, homeYaw, 12, homeZoom, false);
+            view({0, 1, -1.76f}, avatar.homeYaw, 12, avatar.homeZoom, false);
         return;
     }
     draw(24, {});
-    draw(500 + 16 * palette + (upgrades & 3) + ((upgrades & 24) >> 1), {});
+    draw(500 + 16 * household.palette + (household.upgrades & 3) + ((household.upgrades & 24) >> 1), {});
     draw(23, {std::sin(seconds * .025f) * 25, -1, -17}, 0, {.32f, .32f, .32f});
     constexpr V3 spots[] = {{-3.32f, .03f, 2.58f}, {3.42f, 1.145f, 1.5f}, {-5.05f, .18f, .4f},
                             {-3, .02f, -2.66f},    {4.57f, .02f, -.86f},  {-1.61f, 0, .42f},
@@ -178,9 +178,9 @@ void Game::apartment()
     V3 target{};
     for (int i = 0; i < 2; ++i)
     {
-        auto p = family[i].current(), other = family[1 - i].current();
+        auto p = household.family[i].current(), other = household.family[1 - i].current();
         bool join = other && other->shared();
-        int station = join ? 5 : p && !waiting(i) ? p->station() : -1;
+        int station = join ? 5 : p && !household.waiting(i) ? p->station() : -1;
         V3 pos = join           ? V3{.49f, 0, .42f}
                  : station >= 0 ? spots[station]
                  : i            ? V3{1.01f, 0, -1.34f}
@@ -200,30 +200,30 @@ void Game::apartment()
             clip = Clip::Walk;
         }
         auto& person = actor({Role::Family, i}, i, pos, angle, 1, clip);
-        if (i == selected)
-            target = person.Origin + V3{0, .05f + person.Y.Y * (homeZoom < 1 ? 1.43f : .89f), 0};
+        if (i == household.selected)
+            target = person.Origin + V3{0, .05f + person.Y.Y * (avatar.homeZoom < 1 ? 1.43f : .89f), 0};
     }
-    float fit = std::clamp((homeZoom - 1.2f) / 4, 0.f, 1.f);
+    float fit = std::clamp((avatar.homeZoom - 1.2f) / 4, 0.f, 1.f);
     target = target * (1 - fit) + V3{0, .85f, 0} * fit;
-    view(target, homeYaw, 8 + fit * 34, homeZoom, false);
+    view(target, avatar.homeYaw, 8 + fit * 34, avatar.homeZoom, false);
     lights = {{{-3, 2, 2}, 5}, {{3, 2, -1}, 5}, {{0, 2, .5f}, 4}};
 }
 // Sweep the camera boom against the same oriented footprints used for walking.
 // Instanced buildings have no Unreal collision. Work in each object's local
 // axes so even a thin obstacle between two frames shortens the boom.
-void Game::followCamera()
+void Scene::followCamera()
 {
-    float close = std::clamp((1.1f - zoom) / .54f, 0.f, 1.f);
-    shoulderOffset += (shoulder * close - shoulderOffset) * (1 - std::exp(-12 * frameDt));
-    float tight = std::abs(shoulderOffset);
-    V3 anchor = at(center, streetHeight(center) + .29f + .023f * tight);
-    view(anchor, yaw, 10 + zoom * 7 - tight * 7, zoom * (1 - .53f * tight), false);
-    V3 ray = camera.Position + at(right * (.122f * shoulderOffset)) - anchor;
+    float close = std::clamp((1.1f - avatar.zoom) / .54f, 0.f, 1.f);
+    avatar.shoulderOffset += (avatar.shoulder * close - avatar.shoulderOffset) * (1 - std::exp(-12 * frameDt));
+    float tight = std::abs(avatar.shoulderOffset);
+    V3 anchor = at(avatar.center, city.streetHeight(avatar.center) + .29f + .023f * tight);
+    view(anchor, avatar.yaw, 10 + avatar.zoom * 7 - tight * 7, avatar.zoom * (1 - .53f * tight), false);
+    V3 ray = camera.Position + at(right * (.122f * avatar.shoulderOffset)) - anchor;
     float length = std::sqrt(ray.dot(ray));
     float limit = length;
     auto test = [&](V2 p, V2 f, V3 size, float base = 0.f)
     {
-        V2 d = center - p;
+        V2 d = avatar.center - p;
         float near = 0, far = 1;
         auto slab = [&](float start, float delta, float radius)
         {
@@ -243,12 +243,13 @@ void Game::followCamera()
     for (int x = -1; x <= 1; ++x)
         for (int y = -1; y <= 1; ++y)
         {
-            auto it = blocks.find({int(std::floor(center.X / 16)) + x, int(std::floor(center.Y / 16)) + y});
-            if (it == blocks.end())
+            auto it = city.blocks.find(
+                {int(std::floor(avatar.center.X / 16)) + x, int(std::floor(avatar.center.Y / 16)) + y});
+            if (it == city.blocks.end())
                 continue;
             for (int j : it->second.sites)
             {
-                auto& s = sites[j];
+                auto& s = city.sites[j];
                 if (s.model <= 16 || s.model == 19 || s.model == 21)
                     test(s.point, forward(s.yaw), {s.w, s.h, s.d});
                 else if (s.model <= 20)
@@ -257,62 +258,148 @@ void Game::followCamera()
             for (auto& post : it->second.signals)
                 test(post.point, post.approach, {.1f, .95f, .1f});
         }
-    for (int i = 0; i < int(places.size()); ++i)
-        if (auto it = meshes.find(200 + i); it != meshes.end())
+    for (int i = 0; i < int(city.places.size()); ++i)
+        if (auto it = city.meshes.find(200 + i); it != city.meshes.end())
         {
             V3 size = it->second.size;
             float k = std::min({.195f, 8 / size.X, 7 / size.Z});
-            test(places[i].point * Units, forward(0), {size.X * k, size.Y * .195f, size.Z * k});
+            test(city.places[i].point * Units, forward(0), {size.X * k, size.Y * .195f, size.Z * k});
         }
-    for (auto& car : traffic)
-        test(car.pos, car.dir, meshes.at(car.model).size * car.scale(), .04f);
-    for (auto& service : buses)
+    for (auto& car : transport.traffic)
+        test(car.pos, car.dir, city.meshes.at(car.model).size * car.scale(), .04f);
+    for (auto& service : transport.buses)
     {
         V2 f;
-        auto p = busPosition(service, f);
+        auto p = city.busPosition(service, f);
         test(p, f, {.606f, .637f, 1.688f}, .045f);
     }
-    armLength = std::min(limit, armLength + (length - armLength) * (1 - std::exp(-7 * frameDt)));
-    camera.Position = anchor + ray * (armLength / length);
+    avatar.armLength = std::min(limit, avatar.armLength + (length - avatar.armLength) * (1 - std::exp(-7 * frameDt)));
+    camera.Position = anchor + ray * (avatar.armLength / length);
 }
 
-void Game::street()
+namespace
 {
-    bool wide = zoom >= 10;
-    bool followingIndoors = tracked >= 0 && people[tracked].activity != Travel && !wide;
-    V2 lot = {std::round(center.X / 5.4f) * 5.4f, std::round(center.Y / 5.4f) * 5.4f};
-    float pitch = wide ? 90 : std::min(76.f, followingIndoors ? 22.f : 10 + zoom * 7);
-    view(at(center, wide ? 0 : followingIndoors ? .48f : bus >= 0 ? .58f : .33f), wide ? 0 : yaw, pitch, zoom, wide);
-    if (transfer)
+// Three shared, vertex-coloured signal heads. Alpha zero selects the existing
+// emissive finish for the active lens. Local +Z faces approaching vehicles.
+Mesh signalHead(int lit)
+{
+    Mesh mesh;
+    mesh.size = {.144f, .91f, .145f};
+    auto face = [&](V3 p, V3 u, V3 v, V3 normal, Tint color)
     {
-        V2 side = transfer.dir.side() * transfer.side;
-        V2 focusPoint = transfer.vehicle + side * .23f;
-        if (transfer.phase == Transfer::EnterBus || transfer.phase == Transfer::ExitBus)
-            focusPoint = focusPoint + transfer.dir * .22f;
-        view(at(focusPoint, .26f), (side * -1 + transfer.dir * .39f).yaw(), 12, .42f, false);
+        int start = int(mesh.verts.size());
+        for (auto q : {p, p + u, p + u + v, p + v})
+        {
+            mesh.verts.push_back(q);
+            mesh.normals.push_back(normal);
+            mesh.colors.push_back(color);
+            mesh.uv.push_back({-2, 0});
+        }
+        for (int i : {0, 1, 2, 0, 2, 3})
+            mesh.tris.push_back(start + i);
+    };
+    auto box = [&](V3 p, float w, float h, float depth, int color)
+    {
+        V3 x{w, 0, 0}, y{0, h, 0}, z{0, 0, depth};
+        face(p, x, y, {0, 0, -1}, rgb(color));
+        face(p + z, x, y, {0, 0, 1}, rgb(color));
+        face(p, z, y, {-1, 0, 0}, rgb(color));
+        face(p + x, z, y, {1, 0, 0}, rgb(color));
+        face(p, x, z, {0, -1, 0}, rgb(color));
+        face(p + y, x, z, {0, 1, 0}, rgb(color));
+    };
+    box({-.016f, 0, -.016f}, .032f, .62f, .032f, 0x454640);
+    box({-.04f, 0, -.04f}, .08f, .09f, .08f, 0x393935);
+    box({-.072f, .54f, -.045f}, .144f, .37f, .09f, 0x222829);
+    int colors[] = {0xff2413, 0xffae08, 0x12ff78};
+    for (int i = 0; i < 3; ++i)
+    {
+        float y = .84f - i * .115f;
+        box({-.06f, y + .048f, .045f}, .12f, .01f, .055f, 0x15191b);
+        for (int j = 0; j < 12; ++j)
+        {
+            float a = j * 30 * Rad, b = (j + 1) * 30 * Rad;
+            int k = int(mesh.verts.size());
+            for (float t : {a, b, -1.f})
+            {
+                float r = t < 0 ? 0 : .044f;
+                mesh.verts.push_back({r * std::cos(t), y + r * std::sin(t), .047f});
+                mesh.normals.push_back({0, 0, 1});
+                mesh.colors.push_back(i == lit ? rgb(colors[i], 0) : rgb(0x090f12));
+                mesh.uv.push_back({-2, 0});
+            }
+            mesh.tris.insert(mesh.tris.end(), {k, k + 1, k + 2});
+        }
     }
-    else if (onFoot())
+    return mesh;
+}
+} // namespace
+
+void Scene::drawSignals()
+{
+    if (city.signalAxis.empty())
+        return;
+    int bx = int(std::floor(avatar.center.X / 16)), by = int(std::floor(avatar.center.Y / 16));
+    for (int x = bx - 1; x <= bx + 1; ++x)
+        for (int y = by - 1; y <= by + 1; ++y)
+        {
+            auto it = city.blocks.find({x, y});
+            if (it == city.blocks.end())
+                continue;
+            for (const auto& post : it->second.signals)
+            {
+                if ((post.point - avatar.center).length() > 15 || (post.point - camera.Position.flat()).length() < .85f)
+                    continue;
+                Signal phase = city.signalAt(post.node, post.approach, (sim.clock % 1440 + sim.fraction) * 60);
+                int model = 900 + int(phase) - 1;
+                if (!city.meshes.count(model))
+                    city.meshes.emplace(model, signalHead(model - 900));
+                draw(model, at(post.point, .012f), post.approach.yaw() + 180);
+            }
+        }
+}
+
+void Scene::street()
+{
+    bool wide = avatar.zoom >= 10;
+    bool followingIndoors = avatar.tracked >= 0 && population.people[avatar.tracked].activity != Travel && !wide;
+    V2 lot = {std::round(avatar.center.X / 5.4f) * 5.4f, std::round(avatar.center.Y / 5.4f) * 5.4f};
+    float pitch = wide ? 90 : std::min(76.f, followingIndoors ? 22.f : 10 + avatar.zoom * 7);
+    view(at(avatar.center, wide               ? 0
+                           : followingIndoors ? .48f
+                           : avatar.bus >= 0  ? .58f
+                                              : .33f),
+         wide ? 0 : avatar.yaw, pitch, avatar.zoom, wide);
+    if (avatar.transfer)
+    {
+        V2 side = avatar.transfer.dir.side() * avatar.transfer.side;
+        V2 focusPoint = avatar.transfer.vehicle + side * .23f;
+        if (avatar.transfer.phase == Transfer::EnterBus || avatar.transfer.phase == Transfer::ExitBus)
+            focusPoint = focusPoint + avatar.transfer.dir * .22f;
+        view(at(focusPoint, .26f), (side * -1 + avatar.transfer.dir * .39f).yaw(), 12, .42f, false);
+    }
+    else if (avatar.onFoot())
         followCamera();
     else
-        armLength = 100;
+        avatar.armLength = 100;
     auto& land = draw(26, at({102.4f, 166.4f}, TerrainHeight), 0, {1280, 1, 1280});
     land.Ground = 1;
-    land.Texture = zoom > 28 ? -1 : -2;
-    if (zoom > 28)
+    land.Texture = avatar.zoom > 28 ? -1 : -2;
+    if (avatar.zoom > 28)
         return;
     if (followingIndoors)
     {
-        auto& c = people[tracked];
+        auto& c = population.people[avatar.tracked];
         int id = c.current.route ? int(c.current.purpose) : 0;
         draw(110 + id, at(lot));
     }
     V2 eye = camera.Position.flat();
-    float radius = wide ? std::min(54.f, zoom * 2.4f) : std::min(42.f, 24 + zoom * 4);
+    float radius = wide ? std::min(54.f, avatar.zoom * 2.4f) : std::min(42.f, 24 + avatar.zoom * 4);
     const V2 ahead = camera.Forward.flat().unit();
     auto visible = [&](V2 p, float margin)
     {
         V2 diff = p - eye;
-        if ((p - center).length() > radius + margin)
+        if ((p - avatar.center).length() > radius + margin)
             return false;
         if (wide)
             return true;
@@ -326,7 +413,7 @@ void Game::street()
         V2 f = forward(angle), r = f.side();
         for (float t = 0; t <= 1; t += .125f)
         {
-            V2 subject = transfer ? transfer.vehicle : center;
+            V2 subject = avatar.transfer ? avatar.transfer.vehicle : avatar.center;
             V2 delta = subject + (eye - subject) * t - point;
             // Stay inside the walker's .071 collision margin at the counter.
             if (std::abs(delta.dot(f)) < d * .5f + .06f && std::abs(delta.dot(r)) < w * .5f + .06f)
@@ -336,7 +423,7 @@ void Game::street()
     };
     auto site = [&](int model, V2 point, float angle, V3 dimensions, int level = 0)
     {
-        auto& mesh = meshes.at(model);
+        auto& mesh = city.meshes.at(model);
         V3 scale = {dimensions.X / std::max(.001f, mesh.size.X), dimensions.Y / std::max(.001f, mesh.size.Y),
                     dimensions.Z / std::max(.001f, mesh.size.Z)};
         auto& d = draw(model, at(point), angle, scale);
@@ -344,7 +431,7 @@ void Game::street()
         for (; level > 0; --level)
         {
             int variant = 600 + level * 100 + model;
-            if (meshes.count(variant))
+            if (city.meshes.count(variant))
             {
                 d.Id = variant;
                 break;
@@ -353,37 +440,37 @@ void Game::street()
         auto pivot = mesh.pivot;
         d.Origin = d.Origin - d.X * pivot.X - d.Y * pivot.Y - d.Z * pivot.Z;
     };
-    for (int i = 0; i < int(places.size()); ++i)
-        if (meshes.count(200 + i))
+    for (int i = 0; i < int(city.places.size()); ++i)
+        if (city.meshes.count(200 + i))
         {
-            V2 p = places[i].point * Units;
+            V2 p = city.places[i].point * Units;
             if (!visible(p, 8))
                 continue;
-            V3 size = meshes.at(200 + i).size;
+            V3 size = city.meshes.at(200 + i).size;
             float k = std::min({.195f, 8 / size.X, 7 / size.Z});
             if (!blocked(p, size.X * k, size.Z * k, 0))
                 site(200 + i, p, 0, {size.X * k, size.Y * .195f, size.Z * k});
         }
-    int minute = clock % 1440;
-    float time = minute + fraction;
+    int minute = sim.clock % 1440;
+    float time = minute + sim.fraction;
     constexpr int outfits[] = {4, 5, 8, 9, 10, 11, 12, 15, 18, 21, 24, 25, 32, 29, 46, 49};
     vector<V2> occupied;
     auto extra = [&](ActorKey key, int seed, V2 pos, float angle, Clip clip, float height)
     {
-        if (!visible(pos, 1) || (pos - center).length() > 12 || occupied.size() >= 48 ||
-            (pos - center).length() < .28f)
+        if (!visible(pos, 1) || (pos - avatar.center).length() > 12 || occupied.size() >= 48 ||
+            (pos - avatar.center).length() < .28f)
             return;
         for (auto other : occupied)
             if ((other - pos).length() < .21f)
                 return;
         occupied.push_back(pos);
         if (key.first == Role::Walker)
-            height = streetHeight(pos) + .004f;
+            height = city.streetHeight(pos) + .004f;
         if (key.first == Role::Walker)
-            offer(Target::Walker, key.second, pos);
+            actions.offer(Target::Walker, key.second, pos);
         actor(key, outfits[seed % 16], at(pos, height), angle, .195f * (.944f + .016f * (seed % 8)), clip,
-              seed % int(people.size()));
-        if (key.first == Role::Walker && weather.rain >= .17f && weatherSeed(seed) % 10 < 6)
+              seed % int(population.people.size()));
+        if (key.first == Role::Walker && sim.weather.rain >= .17f && weatherSeed(seed) % 10 < 6)
         {
             animations.at(key).carry = Carry::Umbrella;
             draw(903 + weatherSeed(seed + 73) % 4, at(pos, height)).actorKey = key;
@@ -394,8 +481,9 @@ void Game::street()
     for (int x = -span; x <= span; ++x)
         for (int y = -span; y <= span; ++y)
         {
-            auto it = blocks.find({int(std::floor(center.X / 16)) + x, int(std::floor(center.Y / 16)) + y});
-            if (it == blocks.end())
+            auto it = city.blocks.find(
+                {int(std::floor(avatar.center.X / 16)) + x, int(std::floor(avatar.center.Y / 16)) + y});
+            if (it == city.blocks.end())
                 continue;
             auto& b = it->second;
             for (Block* owner : b.roadOwners)
@@ -404,16 +492,16 @@ void Game::street()
                     owner->lastDraw = roadFrame;
                     if (!owner->road)
                     {
-                        roadMesh(*owner);
+                        city.roadMesh(*owner);
                         cachedRoads.push_back(owner);
                     }
                     draw(owner->road, {});
                 }
             for (int j : b.sites)
             {
-                auto& s = sites[j];
-                if (!followingIndoors && minute >= 375 && minute <= 1310 && zoom <= 3 && (s.point - center).length() < 9.2f &&
-                    (s.model <= 7 || s.model == 19))
+                auto& s = city.sites[j];
+                if (!followingIndoors && minute >= 375 && minute <= 1310 && avatar.zoom <= 3 &&
+                    (s.point - avatar.center).length() < 9.2f && (s.model <= 7 || s.model == 19))
                 {
                     int seed = s.shopSeed();
                     if (seed % 4)
@@ -428,11 +516,11 @@ void Game::street()
                         }
                         else
                         {
-                            auto customer = std::find_if(nearby.begin(), nearby.end(),
+                            auto customer = std::find_if(population.nearby.begin(), population.nearby.end(),
                                                          [j](auto& entry) { return entry.second.shop == j; });
-                            if (customer != nearby.end())
+                            if (customer != population.nearby.end())
                                 extra({Role::Shop, 2 * j}, seed, spot, customer->second.facing.yaw(),
-                                      Clip::StandTalk, streetHeight(spot) + .004f);
+                                      Clip::StandTalk, city.streetHeight(spot) + .004f);
                             else
                                 extra({Role::Shop, 2 * j}, seed, spot, s.yaw + 180 + (seed % 5 - 2) * 19,
                                       Clip::Idle, .014f);
@@ -443,10 +531,10 @@ void Game::street()
                     continue;
                 if (wide && s.model > 18)
                     continue;
-                if (s.model != 21 && blocked(s.point, s.w, s.d, s.yaw) && (!onFoot() || armLength < .09f))
+                if (s.model != 21 && blocked(s.point, s.w, s.d, s.yaw) && (!avatar.onFoot() || avatar.armLength < .09f))
                     continue;
-                if (onFoot() && panel == Panel::None)
-                    offerSite(j);
+                if (avatar.onFoot() && menus.panel == Panel::None)
+                    actions.offerSite(j);
                 if (s.model == 22)
                     draw(22, at(s.point), s.yaw, {1, 1, s.d / 6});
                 else if (s.model == 21)
@@ -454,14 +542,14 @@ void Game::street()
                 else
                 {
                     float depth = (at(s.point, s.h * .5f) - camera.Position).dot(camera.Forward);
-                    float spanY = wide ? 2 * zoom : .82842712f * std::max(.01f, depth);
+                    float spanY = wide ? 2 * avatar.zoom : .82842712f * std::max(.01f, depth);
                     float pixels = screen.Y * std::max(s.w, s.d) / spanY;
-                    siteDetail[j] = detailLevel(pixels, siteDetail[j]);
-                    site(s.model, s.point, s.yaw, {s.w, s.h, s.d}, siteDetail[j]);
+                    city.siteDetail[j] = detailLevel(pixels, city.siteDetail[j]);
+                    site(s.model, s.point, s.yaw, {s.w, s.h, s.d}, city.siteDetail[j]);
                 }
-                if (!wide && s.model == 20 && (s.point - center).length() < 12)
+                if (!wide && s.model == 20 && (s.point - avatar.center).length() < 12)
                     lights.push_back({at(s.point, s.h * .89f), 3.1f, Fixture::Street});
-                if (!wide && (s.model == 19 || s.model <= 7) && (s.point - center).length() < 9)
+                if (!wide && (s.model == 19 || s.model <= 7) && (s.point - avatar.center).length() < 9)
                 {
                     V2 door = s.point - forward(s.yaw) * (.5f * s.d + .22f);
                     lights.push_back({at(door, .59f), 2.25f, Fixture::Shop});
@@ -469,7 +557,7 @@ void Game::street()
             }
         }
     std::sort(lights.begin(), lights.end(), [&](auto& a, auto& b)
-              { return (a.position.flat() - center).length() < (b.position.flat() - center).length(); });
+              { return (a.position.flat() - avatar.center).length() < (b.position.flat() - avatar.center).length(); });
     if (lights.size() > 12)
         lights.resize(12);
     if (followingIndoors)
@@ -477,12 +565,12 @@ void Game::street()
     if (!wide)
     {
         drawSignals();
-        for (const auto& car : traffic)
+        for (const auto& car : transport.traffic)
         {
             if (!visible(car.pos, 1))
                 continue;
             float k = car.scale();
-            draw(car.model, at(car.pos, car.model >= 37 ? streetHeight(car.pos) : .048f), car.dir.yaw(), {k, k, k});
+            draw(car.model, at(car.pos, car.model >= 37 ? city.streetHeight(car.pos) : .048f), car.dir.yaw(), {k, k, k});
             if (car.model == 21)
                 extra({Role::Rider, car.route}, car.route, car.pos + car.dir * .03f, car.dir.yaw() + 180,
                       Clip::Pedal, .082f);
@@ -490,14 +578,14 @@ void Game::street()
     }
     if (!wide && minute >= 330 && minute <= 1350 && occupied.size() < 48)
     {
-        for (int i : localRoutes(walkerRoutes, span))
+        for (int i : transport.localRoutes(walkerRoutes, span))
         {
-            const auto& route = corridorRoute(i);
+            const auto& route = population.corridorRoute(i);
             int seed = (route.nodes.front() * 53 + route.nodes.back() * 17) % 100003;
             V2 dir{};
             float t = std::fmod(time * 59 + seed % 941, route.length() * 2);
             bool back = t > route.length();
-            auto feet = followStreet(route, back ? 2 * route.length() - t : t, back ? -1 : 1, TravelWay::Sidewalk, dir);
+            auto feet = city.followStreet(route, back ? 2 * route.length() - t : t, back ? -1 : 1, TravelWay::Sidewalk, dir);
             extra({Role::Walker, i}, seed, feet, dir.yaw() + 180, Clip::Walk, 0);
             if (occupied.size() == 48)
                 break;
@@ -512,37 +600,37 @@ void Game::street()
             draw(23, at(p, .03f), i % 2 ? 213 : 33, {k, k, k});
         }
     }
-    for (int j = 0; j < int(buses.size()); ++j)
+    for (int j = 0; j < int(transport.buses.size()); ++j)
     {
-        auto& b = buses[j];
+        auto& b = transport.buses[j];
         V2 f{};
-        auto p = busPosition(b, f);
+        auto p = city.busPosition(b, f);
         if (visible(p, 2))
         {
             draw(30 + j, at(p, .045f), f.yaw());
             if (b.driver.dwell > 0 || (b.trips == 0 && b.distance == 0))
-                offer(Target::Bus, j, p + f * std::clamp((center - p).dot(f), -.78f, .78f));
+                actions.offer(Target::Bus, j, p + f * std::clamp((avatar.center - p).dot(f), -.78f, .78f));
         }
     }
     if (wide)
         return;
     // Only the follow-room view also renders residents at their seats.
-    int count = followingIndoors ? int(people.size()) : int(travellers.size());
+    int count = followingIndoors ? int(population.people.size()) : int(population.travellers.size());
     for (int index = 0; index < count; ++index)
     {
-        int i = followingIndoors ? index : travellers[index];
-        auto& c = people[i];
+        int i = followingIndoors ? index : population.travellers[index];
+        auto& c = population.people[i];
         bool moving = c.activity == Travel;
-        if (i != tracked && (!visible(c.pos, .5f) || (c.pos - center).length() > 12))
+        if (i != avatar.tracked && (!visible(c.pos, .5f) || (c.pos - avatar.center).length() > 12))
             continue;
         if (!moving && (!followingIndoors || std::abs(c.pos.X - lot.X) > 2.7f || std::abs(c.pos.Y - lot.Y) > 2.7f))
             continue;
-        Clip clip = residentAction(i).clip;
+        Clip clip = population.residentAction(i).clip;
         float k = .195f * (i % 2 ? 1.012f : .955f) *
                   (c.age < 16    ? .56f + .44f * c.age / 16
                    : c.age >= 65 ? .96f
                                  : 1);
-        V3 pos = at(c.pos, moving ? streetHeight(c.pos) + .004f : .28f);
+        V3 pos = at(c.pos, moving ? city.streetHeight(c.pos) + .004f : .28f);
         if (!moving)
         {
             draw(120 + c.activity, pos, 0, {k, k, k});
@@ -553,44 +641,48 @@ void Game::street()
         V2 facing = c.dir;
         if (moving && clip != Clip::Walk)
         {
-            auto state = nearby.find(c.companion >= 0 ? c.companion : i);
-            if (state != nearby.end())
+            auto state = population.nearby.find(c.companion >= 0 ? c.companion : i);
+            if (state != population.nearby.end())
                 facing = state->second.facing;
         }
         if (moving)
-            offer(Target::Resident, i, c.pos);
+            actions.offer(Target::Resident, i, c.pos);
         actor({Role::Resident, i}, c.design, pos, moving ? 180 + facing.yaw() : 0, k, clip, i);
-        if (moving && residentUmbrella(i))
+        if (moving && population.residentUmbrella(i))
         {
             animations.at({Role::Resident, i}).carry = Carry::Umbrella;
             draw(903 + weatherSeed(i + 73) % 4, pos).actorKey = {Role::Resident, i};
         }
     }
-    if (transfer)
+    if (avatar.transfer)
         drawTransfer();
-    else if (tracked < 0 && bus < 0 && (!onFoot() || armLength > .102f))
+    else if (avatar.tracked < 0 && avatar.bus < 0 && (!avatar.onFoot() || avatar.armLength > .102f))
     {
-        bool acting = !walking && seconds < gestureUntil;
-        actor({Role::Player, selected}, selected, at(center, streetHeight(center) + .004f),
-              (acting ? gestureYaw : heading) + 180, .195f, walking ? Clip::Walk : acting ? gesture : Clip::Idle);
+        bool acting = !avatar.walking && seconds < avatar.gestureUntil;
+        actor({Role::Player, household.selected}, household.selected,
+              at(avatar.center, city.streetHeight(avatar.center) + .004f),
+              (acting ? avatar.gestureYaw : avatar.heading) + 180, .195f,
+              avatar.walking ? Clip::Walk
+              : acting       ? avatar.gesture
+                             : Clip::Idle);
     }
 }
-void Game::drawWorld()
+void Scene::drawWorld()
 {
-    prompt = {};
+    actions.prompt = {};
     draws.clear();
     lights.clear();
     release.clear();
-    if (panel == Panel::Wardrobe)
+    if (menus.panel == Panel::Wardrobe)
     {
         draw(24, {});
-        actor({Role::Preview, selected}, selected, {-.55f, 0, -1.6f}, 0, 1, Clip::Idle);
+        actor({Role::Preview, household.selected}, household.selected, {-.55f, 0, -1.6f}, 0, 1, Clip::Idle);
         view({-.05f, .92f, -1.6f}, 0, 4, 1.12f, false);
         lights = {{{-1, 2, -3}, 4}};
     }
-    else if (room)
+    else if (avatar.room)
         drawRoom();
-    else if (inside)
+    else if (avatar.inside)
         apartment();
     else
         street();
@@ -605,7 +697,7 @@ void Game::drawWorld()
         {
             Block& block = *cachedRoads.back();
             cachedRoads.pop_back();
-            meshes.erase(block.road);
+            city.meshes.erase(block.road);
             release.push_back(block.road);
             block.road = 0;
         }

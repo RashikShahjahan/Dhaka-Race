@@ -130,34 +130,9 @@ Mesh accessory(int id)
 }
 } // namespace
 
-// Fare and trip state commit once in choose(). Hold the vehicle stationary
-// during the short boarding shot, including at accelerated clock speeds.
-void Game::startTransfer(Transfer::Phase phase, V2 vehicle, V2 dir, int destination)
+void Scene::drawTransfer()
 {
-    float side = (center - vehicle).dot(dir.side()) < 0 ? -1.f : 1.f;
-    transfer = {phase, vehicle, dir, center, side, 0, destination};
-    velocity = {};
-    gestureUntil = 0;
-}
-
-void Game::advanceTransfer(float dt)
-{
-    transfer.elapsed += dt;
-    if (transfer.elapsed < 1.35f)
-        return;
-    if (transfer.phase == Transfer::EnterRickshaw)
-    {
-        explore(transfer.destination);
-        V2 dir = forward(yaw);
-        startTransfer(Transfer::ExitRickshaw, center - dir.side() * .41f + dir * .07f, dir);
-    }
-    else
-        transfer = {};
-}
-
-void Game::drawTransfer()
-{
-    auto& t = transfer;
+    auto& t = avatar.transfer;
     bool cycle = t.phase == Transfer::EnterRickshaw || t.phase == Transfer::ExitRickshaw;
     bool entering = t.phase == Transfer::EnterRickshaw || t.phase == Transfer::EnterBus;
     float u = std::clamp(t.elapsed / 1.35f, 0.f, 1.f);
@@ -175,8 +150,8 @@ void Game::drawTransfer()
     float step = smooth((u - .4f) / .49f);
     V2 feet = t.pavement + (approach - t.pavement) * smooth(u / .43f);
     feet = feet + (sill - approach - out * (cycle ? .144f : .09f)) * step;
-    float floor = streetHeight(t.pavement) + .004f;
-    float seat = cycle ? .084f + (t.phase == Transfer::ExitRickshaw ? streetHeight(t.vehicle) : .018f) : .172f;
+    float floor = city.streetHeight(t.pavement) + .004f;
+    float seat = cycle ? .084f + (t.phase == Transfer::ExitRickshaw ? city.streetHeight(t.vehicle) : .018f) : .172f;
     float height = floor + (seat - floor) * smooth((u - .48f) / .3f);
     float angle = out.yaw() + (entering ? 0 : 180);
     if ((approach - t.pavement).length() > .05f)
@@ -190,18 +165,18 @@ void Game::drawTransfer()
     {
         // The actual body is narrower than the bus's mirror clearance.
         // Slide the glazed panel clear before the first foot crosses the sill.
-        if (!meshes.count(907))
+        if (!city.meshes.count(907))
             for (int id : {907, 908})
-                meshes.emplace(id, accessory(id));
+                city.meshes.emplace(id, accessory(id));
         const float openDoor = smooth((u - .05f) / .31f);
         draw(907, at(sill, .045f), out.yaw());
         draw(908, at(sill - t.dir * (.224f * openDoor), .045f), out.yaw());
     }
     if (t.phase == Transfer::ExitRickshaw)
-        draw(21, at(t.vehicle, streetHeight(t.vehicle)), t.dir.yaw(), {.722f, .722f, .722f});
-    actor({Role::Player, selected}, selected, at(feet, height), angle, .195f,
+        draw(21, at(t.vehicle, city.streetHeight(t.vehicle)), t.dir.yaw(), {.722f, .722f, .722f});
+    actor({Role::Player, household.selected}, household.selected, at(feet, height), angle, .195f,
           cycle && u > .79f ? Clip::Sit : Clip::Walk);
-    auto& motion = animations.at({Role::Player, selected});
+    auto& motion = animations.at({Role::Player, household.selected});
     motion.step = std::sin(step * 180 * Rad);
     motion.reach = smooth((u - .27f) / .19f) * (1 - smooth((u - .69f) / .18f));
     V2 rail = sill + t.dir * ((entering ? 1 : -1) * t.side * (cycle ? .05f : .105f));
@@ -210,20 +185,20 @@ void Game::drawTransfer()
     motion.hand = {offset.dot(facing.side()), ((cycle ? .28f : .35f) - height) / .195f, offset.dot(facing)};
 }
 
-bool Game::phoneVisible() const
+bool GameUI::phoneVisible() const
 {
     return panel != Panel::None && panel != Panel::Wardrobe && panel != Panel::Settings &&
            panel != Panel::Bag && panel != Panel::Interact && panel != Panel::Encounter;
 }
 
-Draw& Game::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip clip, int who)
+Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip clip, int who)
 {
     auto& state = animations[key];
     float distance = (p - state.target).flat().length() / scale;
     uint32_t seed = (uint32_t(key.second) + 101u * uint32_t(key.first) + 1u) * 2654435761u;
     float offset = float(seed >> 16) / 65536.f;
     // The player can still walk or rotate while the city clock is stopped.
-    float dt = key.first == Role::Player && frameDt > 0 && panel == Panel::None ? frameDt : animationDt;
+    float dt = key.first == Role::Player && frameDt > 0 && menus.panel == Panel::None ? frameDt : animationDt;
     bool familyActor = key.first == Role::Family;
     // A time-compressed route can cover many strides in one tick. Only
     // reset for a relocated player or a switch between rooms and the street.
@@ -258,7 +233,7 @@ Draw& Game::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip 
         float turn = clip == Clip::Idle ? std::clamp(rotation / (80 * dt), -1.f, 1.f) : 0;
         state.pivot += (turn - state.pivot) * (1 - std::exp(-17 * dt));
         state.turnPhase = wrap(state.turnPhase + std::min(std::abs(rotation) / 68, 2.1f * dt));
-        float pace = key.first == Role::Player && clip == Clip::Walk && !transfer ? distance / dt : 0;
+        float pace = key.first == Role::Player && clip == Clip::Walk && !avatar.transfer ? distance / dt : 0;
         float weight = 1 - std::exp(-19 * dt);
         state.jog += (ease((pace - 1.75f) / 1.08f) - state.jog) * weight;
         state.sprint += (ease((pace - 3.5f) / 1.75f) - state.sprint) * weight;
@@ -269,7 +244,9 @@ Draw& Game::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip 
         float travel = clip == Clip::Walk ? stride + .65f * state.jog + .85f * state.sprint : 4.1f;
         state.phase = wrap(state.phase + std::min(distance / travel, 2.4f * dt));
     }
-    float time = (key.first == Role::Outing || key.first == Role::Preview ? faceTime : seconds) * (.94f + .12f * float(seed & 255) / 255) + tau * offset;
+    float time = (key.first == Role::Outing || key.first == Role::Preview ? faceTime : seconds) *
+                     (.94f + .12f * float(seed & 255) / 255) +
+                 tau * offset;
     // Short interactions start at the beginning of the gesture, even when
     // a resident enters view mid-trip. Longer shop visits repeat naturally.
     if (clip == Clip::Wave || clip == Clip::CheckRoad || clip == Clip::Browse || clip == Clip::Order)
@@ -279,12 +256,13 @@ Draw& Game::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip 
     state.visible = true;
 
     const bool player = key.first == Role::Player;
-    const bool household = player || familyActor || key.first == Role::Preview || (key.first == Role::Outing && !key.second);
+    const bool isHousehold =
+        player || familyActor || key.first == Role::Preview || (key.first == Role::Outing && !key.second);
     const int member = key.first == Role::Outing ? model : key.second;
-    if (household)
+    if (isHousehold)
     {
-        model = member + 2 * looks[member].design;
-        state.hair = looks[member].hair;
+        model = member + 2 * household.looks[member].design;
+        state.hair = household.looks[member].hair;
     }
     // Drive the eyelid bone independently of the looping stride evaluator.
     float t = faceTime + 7 * offset;
@@ -292,50 +270,50 @@ Draw& Game::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip 
     state.blink = clip == Clip::Sleep ? 1 : 1 - ease(std::abs(cycle - .11f) / .098f);
     bool talking = clip == Clip::Talk || clip == Clip::StandTalk;
     state.smile = clip == Clip::Wave ? 1.f : talking ? .6f :
-                  household ? std::clamp((family[member].joy - 50) / 50, -1.f, 1.f) : 0;
+                  isHousehold ? std::clamp((household.family[member].joy - 50) / 50, -1.f, 1.f) : 0;
     if (who >= 0 && clip != Clip::Wave && clip != Clip::Sleep)
     {
-        const auto& life = people[who].life;
+        const auto& life = population.people[who].life;
         state.smile = std::clamp(state.smile + (life.happiness - life.stress - 25) / 75.f, -1.f, 1.f);
     }
-    state.speech = talking && panel != Panel::Encounter
+    state.speech = talking && menus.panel != Panel::Encounter
                        ? ease(.45f + .56f * std::sin(23 * t) + .23f * std::sin(37 * t)) * ease(.5f + std::sin(3 * t))
                        : 0;
     state.step = state.reach = 0;
-    if (player && counterReach && clip == Clip::Order)
+    if (player && avatar.counterReach && clip == Clip::Order)
     {
-        V2 f = forward(state.yaw), delta = interactionPoint - p.flat();
+        V2 f = forward(state.yaw), delta = avatar.interactionPoint - p.flat();
         state.hand = {delta.dot(f.side()) + .14f, 1.08f, delta.dot(f)};
         state.reach = ease(state.elapsed / .44f) * (1 - ease((state.elapsed - .94f) / .45f));
     }
-    const bool free = (clip == Clip::Idle || clip == Clip::Walk) && !transfer && panel != Panel::Wardrobe;
+    const bool free = (clip == Clip::Idle || clip == Clip::Walk) && !avatar.transfer && menus.panel != Panel::Wardrobe;
     state.carry = Carry::None;
-    state.bag = player && !transfer && !bag.empty() && (free || clip == Clip::Order || clip == Clip::Wave);
-    if (who >= 0 && free && people[who].life.inventory.size() > 1)
+    state.bag = player && !avatar.transfer && !household.bag.empty() && (free || clip == Clip::Order || clip == Clip::Wave);
+    if (who >= 0 && free && population.people[who].life.inventory.size() > 1)
         state.bag = true;
-    if (free && (player || (familyActor && member == selected)) && phoneVisible())
+    if (free && (player || (familyActor && member == household.selected)) && menus.phoneVisible())
         state.carry = Carry::Phone;
-    else if (familyActor && free && family[member].current() && family[member].current()->kind == Call)
+    else if (familyActor && free && household.family[member].current() && household.family[member].current()->kind == Call)
         state.carry = Carry::Phone;
-    else if (free && player && !room && weather.rain >= .17f)
+    else if (free && player && !avatar.room && sim.weather.rain >= .17f)
         state.carry = Carry::Umbrella;
     const size_t index = draws.size();
     auto& d = draw(50 + model, state.origin, state.yaw, {scale, scale, scale});
     if (who >= 0)
     {
-        d.Cloth = people[who].cloth;
-        d.Trim = people[who].trim;
+        d.Cloth = population.people[who].cloth;
+        d.Trim = population.people[who].trim;
     }
-    if (household && looks[member].dye)
+    if (isHousehold && household.looks[member].dye)
     {
         constexpr int cloth[] = {0, 0x127a84, 0xbd385d, 0xe68a22, 0x394a94, 0x24805c};
         constexpr int trim[] = {0, 0xfee0a2, 0xffc9b4, 0x652745, 0x9ed5df, 0xf9cb52};
-        d.Cloth = rgb(cloth[looks[member].dye]);
-        d.Trim = rgb(trim[looks[member].dye]);
+        d.Cloth = rgb(cloth[household.looks[member].dye]);
+        d.Trim = rgb(trim[household.looks[member].dye]);
     }
-    else if (household && outfit[member] >= 0)
+    else if (isHousehold && household.outfit[member] >= 0)
     {
-        const auto& id = catalog[outfit[member]].id;
+        const auto& id = city.catalog[household.outfit[member]].id;
         d.Cloth = rgb(id == "tee" ? 0x15766c : id == "shirt" ? 0x31579a : 0x894284);
         d.Trim = rgb(0xffcf77);
     }
@@ -352,16 +330,16 @@ Draw& Game::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip 
     for (int id : {28, 29})
         if (id == 28 ? state.bag : state.carry == Carry::Phone)
         {
-            if (!meshes.count(id))
-                meshes.emplace(id, accessory(id));
+            if (!city.meshes.count(id))
+                city.meshes.emplace(id, accessory(id));
             draw(id, state.origin, state.yaw, {scale, scale, scale}).actorKey = key;
         }
     if (state.carry == Carry::Umbrella)
         draw(903 + member, state.origin).actorKey = key;
     if (clip == Clip::Read && blend > .55f)
     {
-        if (!meshes.count(bookId))
-            meshes.emplace(bookId, openBook());
+        if (!city.meshes.count(bookId))
+            city.meshes.emplace(bookId, openBook());
         // The stage positions the prop from the evaluated hand bones.
         float size = scale * ease((blend - .55f) / .45f);
         draw(bookId, state.origin, state.yaw, {size, size, size}).actorKey = key;

@@ -1,0 +1,371 @@
+#include "Life.h"
+#include <cstdio>
+#include <fstream>
+#include <iomanip>
+
+namespace Dhaka
+{
+// Stable, field-by-field save format. Never persist pointers, padding or cached paths.
+bool SaveStore::save(const Game& game) const
+{
+    if (saveFile.empty())
+        return false;
+    string tmp = saveFile + ".tmp";
+    std::ofstream out(tmp);
+    out << std::setprecision(9);
+    auto put = [&](auto... fields)
+    {
+        ((out << fields << ' '), ...);
+        out << '\n';
+    };
+    V2 position = game.avatar.riding >= 0 ? game.transport.nearestSidewalk(game.avatar.center) : game.avatar.center;
+    if (game.avatar.transfer.phase == Transfer::EnterRickshaw)
+        position = game.city.places[game.avatar.transfer.destination].spawn;
+    put("DhakaNative6", game.sim.clock, game.household.budget.funds, game.household.bond, game.household.selected,
+        game.household.palette, game.household.upgrades, game.household.visits, game.household.autonomy, game.music,
+        position.X, position.Y, game.avatar.yaw);
+    for (auto& r : game.household.family)
+    {
+        put(r.food, r.energy, r.clean, r.social, r.joy, r.craft, r.cooking, r.queue.size());
+        for (auto score : r.friends)
+            put(score);
+        for (auto& p : r.queue)
+            put(int(p.kind), p.duration, p.cost, p.target, p.elapsed, p.automatic, p.met, p.pending);
+    }
+    put(game.transport.buses.size());
+    for (auto& b : game.transport.buses)
+        put(b.route.nodes.front(), b.route.nodes.back(), b.distance, b.sign, b.riders, b.earnings, b.trips);
+    put(game.household.budget.savings, game.household.bag.size());
+    for (int item : game.household.bag)
+        put(game.city.catalog[item].id);
+    for (int item : game.household.outfit)
+        put(item < 0 ? "-" : game.city.catalog[item].id);
+    put(game.population.met.size());
+    for (const auto& [key, m] : game.population.met)
+        put(key.first, key.second, m.wave, m.first, m.last, m.days, m.affinity, m.giftDay,
+            m.gift < 0 ? "-" : game.city.catalog[m.gift].id);
+    // World rebakes can reorder the site vector. Save the building footprint
+    // and the specific sign, never a runtime index into the scenery.
+    auto address = [&](int id, int sign)
+    {
+        const auto& site = game.city.sites[id];
+        put(site.point.X, site.point.Y, site.model, sign);
+    };
+    put(bool(game.avatar.room));
+    if (game.avatar.room)
+    {
+        address(game.avatar.room.site, game.avatar.room.sign);
+        put(game.avatar.room.pos.X, game.avatar.room.pos.Y, game.avatar.room.zoom, game.avatar.room.angle,
+            game.avatar.room.table);
+    }
+    put(game.shops.sold.size());
+    for (const auto& [key, count] : game.shops.sold)
+    {
+        address(key[0], key[1]);
+        put(game.city.catalog[key[2]].id, count);
+    }
+    put(game.shops.customers.size());
+    for (const auto& [key, c] : game.shops.customers)
+    {
+        address(key[1], key[2]);
+        put(key[0], c.first, c.last, c.days, game.city.catalog[c.product].id, c.regularFrom, c.teaDay);
+    }
+    put(game.population.people.size());
+    for (const auto& p : game.population.people)
+    {
+        const auto& l = p.life;
+        put(l.wallet, l.happiness, l.stress, l.reputation, l.progress, l.chatDay, l.chatPartner,
+            l.orderDay, l.inventory.size());
+        for (int k : l.inventory)
+            put(game.city.catalog[k].id);
+    }
+    put(game.household.budget.overdue);
+    for (const auto& day : game.household.budget.statements)
+    {
+        for (int amount : day.amounts)
+            out << amount << ' ';
+        out << '\n';
+    }
+    for (const auto& service : game.transport.buses)
+        put(service.milliTaka);
+    for (auto& look : game.household.looks)
+        put(look.design, look.dye, look.hair);
+    put("END");
+    out.close();
+    return out.good() && std::rename(tmp.c_str(), saveFile.c_str()) == 0;
+}
+
+bool SaveStore::restore(Game& game) const
+{
+    std::ifstream in(saveFile);
+    string version;
+    int t, money, relation, who, style, flags, trips, count;
+    bool automatic, audio;
+    V2 pos;
+    float angle;
+    if (!(in >> version >> t >> money >> relation >> who >> style >> flags >> trips >> automatic >> audio >>
+          pos.X >> pos.Y >> angle) ||
+        (version != "DhakaNative1" && version != "DhakaNative2" && version != "DhakaNative3" &&
+         version != "DhakaNative4" && version != "DhakaNative5" && version != "DhakaNative6") ||
+        t < 0 || t > 100000000 || money < 0 || money > 1000000000 || relation < 0 || relation > 100 ||
+        who < 0 || who > 1 || style < 0 || style > 2 || (flags & ~27) || trips < 0 ||
+        !(pos.length() < 4000) || !std::isfinite(angle))
+        return false;
+    Member residents[2];
+    int remaining = money;
+    for (auto& r : residents)
+    {
+        if (!(in >> r.food >> r.energy >> r.clean >> r.social >> r.joy >> r.craft >> r.cooking >> count) ||
+            count < 0 || count > 4 || r.craft < 0 || r.craft > 1000000 || r.cooking < 0 || r.cooking > 1000000)
+            return false;
+        for (float v : {r.food, r.energy, r.clean, r.social, r.joy})
+            if (!(v >= 0 && v <= 100))
+                return false;
+        for (auto& score : r.friends)
+            if (!(in >> score) || score < 0 || score > 100)
+                return false;
+        for (int j = 0; j < count; ++j)
+        {
+            Plan p{};
+            int k;
+            if (!(in >> k >> p.duration >> p.cost >> p.target >> p.elapsed >> p.automatic >> p.met >> p.pending) ||
+                k < 0 || k > Tea || p.cost < 0 || p.cost > remaining || p.duration <= 0 || p.duration > 100000 ||
+                p.elapsed < 0 || p.elapsed >= p.duration || (k == Tea && size_t(p.target) >= game.city.catalog.size()) ||
+                (k == Trip && size_t(p.target) >= game.city.places.size()) ||
+                (k == Call && (p.target < -1 || p.target >= 10)) || (p.pending && (k != Trip || !p.met || j != 0)))
+                return false;
+            remaining -= p.cost;
+            p.kind = Task(k);
+            // Old menus offered the entire catalog as food. Release those reservations.
+            if (p.kind == Tea && !game.city.catalog[p.target].edible())
+                continue;
+            r.queue.push_back(p);
+        }
+    }
+    if (!(in >> count) || count < 0 || count > 6)
+        return false;
+    vector<Bus> lines(count);
+    for (auto& b : lines)
+    {
+        int a, z;
+        if (!(in >> a >> z >> b.distance >> b.sign >> b.riders >> b.earnings >> b.trips) ||
+            (b.sign != 1 && b.sign != -1) || b.riders < 0 || b.riders > 36 || b.earnings < 0 || b.trips < 0)
+            return false;
+        b.route = game.city.path(a, z);
+        if (b.route.nodes.empty() || !(b.distance >= 0 && b.distance <= b.route.length()))
+            return false;
+    }
+    int bank = 0, colours[2] = {-1, -1};
+    vector<int> items;
+    auto readItem = [&](int& item, bool optional = false)
+    {
+        string id;
+        if (!(in >> id))
+            return false;
+        if (optional && id == "-")
+            return true;
+        auto it =
+            std::find_if(game.city.catalog.begin(), game.city.catalog.end(), [&](const Item& p) { return p.id == id; });
+        if (it == game.city.catalog.end())
+            return false;
+        item = int(it - game.city.catalog.begin());
+        return true;
+    };
+    decltype(game.population.met) meetings;
+    decltype(game.shops.customers) regulars;
+    auto lives = game.population.initialLives();
+    int today = t / 1440;
+    auto validDays = [today](int first, int last, int days)
+    {
+        return first >= 0 && first <= last && last <= today && days > 0 && days <= last - first + 1 &&
+               (days == 1) == (first == last);
+    };
+    if (version != "DhakaNative1")
+    {
+        if (!(in >> bank >> count) || bank < 0 || bank > 1000000000 || count < 0 || count > Household::Capacity)
+            return false;
+        items.resize(count);
+        for (auto& item : items)
+            if (!readItem(item, false))
+                return false;
+        for (auto& item : colours)
+            if (!readItem(item, true) || (item >= 0 && game.city.catalog[item].category != "apparel"))
+                return false;
+        if (!(in >> count) || count < 0 || size_t(count) > game.population.people.size() * 2)
+            return false;
+        for (int i = 0; i < count; ++i)
+        {
+            int member, id;
+            Memory m;
+            if (!(in >> member >> id) || member < 0 || member > 1 || size_t(id) >= game.population.people.size())
+                return false;
+            if (version == "DhakaNative6")
+            {
+                if (!(in >> m.wave >> m.first >> m.last >> m.days >> m.affinity >> m.giftDay) ||
+                    !readItem(m.gift, true) || m.wave < -1 || m.wave > today || m.affinity < 0 || m.affinity > 100 ||
+                    m.giftDay < -1 || m.giftDay > today || (m.gift < 0) != (m.giftDay < 0) ||
+                    (m.gift >= 0 && (!game.city.catalog[m.gift].edible() || m.giftDay < m.first)) ||
+                    (!m.days && (m.first != -1 || m.last != -1 || m.wave < 0 || m.affinity || m.gift >= 0)))
+                    return false;
+            }
+            else
+            {
+                if (!(in >> m.last))
+                    return false;
+                m.first = m.last;
+                m.days = 1;
+                m.affinity = 10;
+            }
+            if ((m.days && !validDays(m.first, m.last, m.days)) || !meetings.emplace(std::make_pair(member, id), m).second)
+                return false;
+        }
+    }
+    VisitRoom visit;
+    decltype(game.shops.sold) sales;
+    if (version >= "DhakaNative3")
+    {
+        auto address = [&](int& id, int& sign)
+        {
+            V2 p;
+            int model;
+            if (!(in >> p.X >> p.Y >> model >> sign) || !(p.length() < 4000) || model <= 0 ||
+                size_t(model) >= game.city.stores.size() || size_t(sign) >= game.city.stores[model].size())
+                return false;
+            auto block = game.city.blocks.find({int(std::floor(p.X / 16)), int(std::floor(p.Y / 16))});
+            if (block != game.city.blocks.end())
+                for (int j : block->second.sites)
+                    if (game.city.sites[j].model == model && (game.city.sites[j].point - p).length() < .0001f)
+                    {
+                        id = j;
+                        break;
+                    }
+            // If a district edit removed the store, fall back to the street.
+            return true;
+        };
+        bool visiting;
+        if (!(in >> visiting))
+            return false;
+        if (visiting)
+        {
+            if (!address(visit.site, visit.sign) ||
+                !(in >> visit.pos.X >> visit.pos.Y >> visit.zoom >> visit.angle >> visit.table) ||
+                !(std::abs(visit.pos.X) <= 4.46f && visit.pos.Y >= -.94f && visit.pos.Y <= 3.68f && visit.table >= -1 &&
+                  visit.table <= 1 && visit.zoom >= 1.7f && visit.zoom <= 4.2f && std::abs(visit.angle) <= 22))
+                return false;
+        }
+        if (!(in >> count) || count < 0 || count > 100000)
+            return false;
+        for (int i = 0; i < count; ++i)
+        {
+            int id = -1, sign, amount;
+            string key;
+            if (!address(id, sign) || !(in >> key >> amount) || amount < 1 || amount > 5)
+                return false;
+            if (id < 0)
+                continue;
+            for (int product : game.city.shopAt(id, sign).stock)
+                if (game.city.catalog[product].id == key)
+                    sales[{id, sign, product}] = amount;
+        }
+        if (version == "DhakaNative6")
+        {
+            if (!(in >> count) || count < 0 || size_t(count) > game.city.sites.size() * 32)
+                return false;
+            for (int i = 0; i < count; ++i)
+            {
+                int id = -1, sign, member;
+                Customer c;
+                if (!address(id, sign) || !(in >> member >> c.first >> c.last >> c.days) ||
+                    !readItem(c.product) || !(in >> c.regularFrom >> c.teaDay) ||
+                    member < 0 || member > 1 || !validDays(c.first, c.last, c.days) ||
+                    (c.days < 3 ? c.regularFrom != -1 : c.regularFrom < c.first + 3 || c.regularFrom > c.last + 1) ||
+                    (c.teaDay != -1 && (!c.regular(c.teaDay) || c.teaDay > today || c.teaDay % 7 != 5)))
+                    return false;
+                if (id >= 0 && !regulars.emplace(std::array{member, id, sign}, c).second)
+                    return false;
+            }
+            if (!(in >> count) || size_t(count) != lives.size())
+                return false;
+            for (auto& l : lives)
+            {
+                if (!(in >> l.wallet >> l.happiness >> l.stress >> l.reputation >> l.progress >>
+                      l.chatDay >> l.chatPartner >> l.orderDay >> count) ||
+                    l.wallet < 0 || l.wallet > 1000000 || l.happiness < 0 || l.happiness > 100 ||
+                    l.stress < 0 || l.stress > 100 || l.reputation < 0 || l.reputation > 100 ||
+                    l.progress < 0 || l.progress > l.target() || l.chatDay < -1 || l.chatDay > today ||
+                    (l.chatDay < 0 ? l.chatPartner != -1 : size_t(l.chatPartner) >= lives.size() ||
+                     &lives[l.chatPartner] == &l) || l.orderDay < -1 || l.orderDay > today ||
+                    count < 0 || count > ResidentLife::Capacity)
+                    return false;
+                l.inventory.resize(count);
+                for (auto& k : l.inventory)
+                    if (!readItem(k) || !game.city.catalog[k].edible())
+                        return false;
+            }
+        }
+    }
+    int unpaid = 0;
+    decltype(game.household.budget.statements) history{};
+    if (version >= "DhakaNative4")
+    {
+        if (!(in >> unpaid) || unpaid < 0 || unpaid > (t / 1440) * Economy::DailyBills)
+            return false;
+        for (auto& day : history)
+            for (size_t i = 0; i < day.amounts.size(); ++i)
+            {
+                int& amount = day.amounts[i];
+                if (!(in >> amount) || amount < -100000000 || amount > 100000000 ||
+                    (i <= size_t(Account::Bus) ? amount < 0 : amount > 0))
+                    return false;
+            }
+        for (auto& service : lines)
+            if (!(in >> service.milliTaka) || service.milliTaka < 0 || service.milliTaka >= 1000)
+                return false;
+    }
+    Look styles[2]{};
+    if (version >= "DhakaNative5")
+        for (auto& look : styles)
+            if (!(in >> look.design >> look.dye >> look.hair) || look.design < 0 || look.design >= 28 ||
+                look.dye < 0 || look.dye >= 6 || look.hair < 0 || look.hair >= 4)
+                return false;
+    if (!(in >> version) || version != "END")
+        return false;
+    game.household.looks[0] = styles[0];
+    game.household.looks[1] = styles[1];
+    game.avatar.velocity = {};
+    game.avatar.transfer = {};
+    game.household.budget.overdue = unpaid;
+    game.household.budget.statements = history;
+    game.avatar.room = visit;
+    game.shops.sold = std::move(sales);
+    game.household.budget.savings = bank;
+    game.household.bag = std::move(items);
+    game.household.outfit[0] = colours[0];
+    game.household.outfit[1] = colours[1];
+    game.population.met = std::move(meetings);
+    game.shops.customers = std::move(regulars);
+    for (size_t i = 0; i < lives.size(); ++i)
+        game.population.people[i].life = std::move(lives[i]);
+    game.avatar.riding = game.avatar.bus = -1;
+    game.population.nearby.clear();
+    game.transport.traffic.clear();
+    game.transport.refreshIn = game.sim.fraction = 0;
+    game.sim.clock = t;
+    game.sim.weather = weatherAt(game.sim.clock);
+    game.household.budget.funds = money;
+    game.household.bond = relation;
+    game.household.selected = who;
+    game.household.palette = style;
+    game.household.upgrades = flags;
+    game.household.visits = trips;
+    game.household.autonomy = automatic;
+    game.music = audio;
+    game.avatar.center = pos;
+    game.avatar.yaw = angle;
+    game.transport.buses = std::move(lines);
+    game.household.family[0] = std::move(residents[0]);
+    game.household.family[1] = std::move(residents[1]);
+    game.notices.news = "Welcome back";
+    return true;
+}
+} // namespace Dhaka

@@ -231,21 +231,21 @@ class BakeTest(unittest.TestCase):
             # Verify the game sees the changed fields, not merely different compressed bytes.
             src = ROOT / 'Source/DhakaLife'
             probe = project / 'probe'
-            modules = ('City', 'Navigation', 'Traffic', 'Household', 'Residents', 'Social', 'Animation', 'World', 'Controls',
-                       'Interactions', 'Interiors', 'Interface', 'Phone', 'Weather')
+            modules = ('City', 'Navigation', 'Traffic', 'Population', 'Commerce', 'Household', 'Weather')
             sources = [src / (name + '.cpp') for name in modules]
             subprocess.run(['clang++', '-std=c++20', '-I', src, *sources, '-x', 'c++', '-', '-lz',
                             '-o', probe], check=True, input=b"""
-#include "Life.h"
+#include "Simulation.h"
 #include <cassert>
 int main(int argc, char** argv) {
-    Dhaka::Game game;
-    game.loadData(argv[1]);
-    assert(game.catalog.at(0).name == "Test tea");
-    assert(game.stores[1][1].name == "CHA GHOR");
-    assert(game.catalog.at(game.stores[1][1].stock.at(0)).id == "water");
-    assert(game.meshes.at(2).verts.at(0).X == -9.25f);
-    assert(game.meshes.at(50).weights.size() > 0);
+    Dhaka::City city;
+    Dhaka::vector<Dhaka::Citizen> residents;
+    city.loadData(argv[1], residents);
+    assert(city.catalog.at(0).name == "Test tea");
+    assert(city.stores[1][1].name == "CHA GHOR");
+    assert(city.catalog.at(city.stores[1][1].stock.at(0)).id == "water");
+    assert(city.meshes.at(2).verts.at(0).X == -9.25f);
+    assert(city.meshes.at(50).weights.size() > 0);
 }
 """)
             subprocess.run([probe, archive], check=True)

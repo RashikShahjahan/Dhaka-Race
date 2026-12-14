@@ -93,6 +93,8 @@ Install Unreal Engine 5.9, Xcode with the Metal toolchain, Python 3 and FFmpeg. 
 
 The first command builds a standalone test executable with Apple Clang and uses a temporary save. It exercises data loading, all 201 place spawns, weekly schedules, movement, the map, household routines, outings, bus planning, fare collection and save validation. Its timing covers the C++ simulation and draw list only. It excludes Unreal and Metal.
 
+Run `./test-native.sh --systems` for a smaller check of movement, household plans, banking, upgrades, shop loyalty and bus earnings. It builds the simulation with [small test fixtures](Tests/Systems.cpp) and needs neither the city archive nor the presentation code.
+
 For a repeatable CPU comparison, run `./test-native.sh --benchmark` with the same city data and compiler before and after a change. It measures the native tick at a fixed simulation step of 1/60 second. It reports mean, 95th and 99th percentile milliseconds for street, map, apartment, all 201 spawns, a crowded block and fast-forward. The checksums cover draw IDs and positions, label counts, traffic distances and sampled resident activity and positions. They exclude transient road tile IDs and are a regression check, not an image comparison.
 
 The second command stages offline data and builds the Mac editor module. [Materials.py](Materials.py) authors the environment and character materials. [RoadMaterial.py](RoadMaterial.py) builds the street material from [Road.ush](Road.ush) and generates the tileable noise lookup if missing. The last command also builds, cooks and stages the Mac Development game under `Saved/StagedBuilds`. It is a local development build without distribution signing or notarization.
@@ -225,7 +227,7 @@ Run `./Play.command -DhakaCharacterSmoke -RenderOffscreen -unattended -nosound` 
 
 Run `./Play.command -DhakaMotion -RenderOffscreen -unattended -nosound` to capture 240 frames in `Saved/Motion` at a fixed simulation step of 1/30 second. The player walks, jogs, sprints, turns and stops, then a housemate walks to the sofa, sits and reads. This uses the smoke-test save. To view the sequence, run `ffmpeg -framerate 30 -i Saved/Motion/Frame-%03d.png -pix_fmt yuv420p Saved/Motion.mp4`.
 
-Open `Content/Dhaka/People/ABP_Person` in the Animation Blueprint editor. The player, household, pedestrians, residents and riders use the same 17-bone `SKEL_Person` skeleton across 56 skeletal meshes. Edit the sequence evaluators and the blend times in the AnimGraph. The input order matches `Dhaka::Clip` in [Life.h](Source/DhakaLife/Life.h).
+Open `Content/Dhaka/People/ABP_Person` in the Animation Blueprint editor. The player, household, pedestrians, residents and riders use the same 17-bone `SKEL_Person` skeleton across 56 skeletal meshes. Edit the sequence evaluators and the blend times in the AnimGraph. The input order matches `Dhaka::Clip` in [LifeTypes.h](Source/DhakaLife/LifeTypes.h).
 
 | Action index | Sequence | Time input |
 | --- | --- | --- |
@@ -245,9 +247,15 @@ The [DhakaRig commandlet](Source/DhakaRig/DhakaRig.cpp) builds the meshes, seque
 
 ## Implementation
 
-- [City.cpp](Source/DhakaLife/City.cpp) reads the city, manages resident schedules and builds bus paths with A*.
-- [Household.cpp](Source/DhakaLife/Household.cpp) manages needs, plans, shared funds, relationships, bus revenue and saves.
-- [Controls.cpp](Source/DhakaLife/Controls.cpp) and [World.cpp](Source/DhakaLife/World.cpp) handle camera movement, contacts, the apartment walking grid, nearby scenery, traffic, actors and street geometry.
+[LifeTypes.h](Source/DhakaLife/LifeTypes.h) defines shared records. [Simulation.h](Source/DhakaLife/Simulation.h) declares the simulation systems and their dependencies. [Life.h](Source/DhakaLife/Life.h) assembles them with the UI, scene and save store in one `Game` per session. The systems borrow references from their owner, so the session stays at a stable address.
+
+[Game.cpp](Source/DhakaLife/Game.cpp) coordinates startup and frame updates. Traffic advances to each minute boundary before the household advances. At midnight the session closes the resident day, replenishes shops, settles household bills and builds new schedules. [Controls.cpp](Source/DhakaLife/Controls.cpp) directs input and changes between street, map and apartment views. [Player.cpp](Source/DhakaLife/Player.cpp) handles foot movement, indoor collision and the start of vehicle transfers.
+
+- [City.cpp](Source/DhakaLife/City.cpp) loads the city and finds routes with A*. [Population.cpp](Source/DhakaLife/Population.cpp) builds schedules, updates activity and estimates passenger demand. [Residents.cpp](Source/DhakaLife/Residents.cpp) and [Social.cpp](Source/DhakaLife/Social.cpp) handle nearby behaviour and social memory.
+- [Household.cpp](Source/DhakaLife/Household.cpp) manages needs, plans and upgrades. [Commerce.cpp](Source/DhakaLife/Commerce.cpp) handles the budget, bank transfers, shop stock and loyalty. Available cash is calculated from the two live plan queues.
+- [Traffic.cpp](Source/DhakaLife/Traffic.cpp) runs the bus services and local traffic. Bus payments go through the same budget as household purchases.
+- [Persistence.cpp](Source/DhakaLife/Persistence.cpp) reads and writes the versioned household save. It validates the records before applying them to the live systems.
+- [Interactions.cpp](Source/DhakaLife/Interactions.cpp) handles street and inventory actions. [World.cpp](Source/DhakaLife/World.cpp) builds the scene, camera and draw lists. Visible objects nominate nearby interaction targets during scene construction.
 - [Navigation.cpp](Source/DhakaLife/Navigation.cpp) builds the road mesh, directional lane paths, sidewalks and collision triangles from the same street profiles. Each street has one mesh owner even where it spans several blocks. Active road meshes respond to Unreal visibility traces. The native walker uses the same triangle outlines to stay on the bridge deck over water.
 - The source graph is two-way. The game infers one lane per direction with left-hand travel and rounds vehicle turns between links. It has no authoritative one-way or turn restrictions. Bus timing, fares and saves still use the original centreline distance. Double-clicking the map projects the player onto an unobstructed sidewalk.
 - [Road.ush](Road.ush) uses signed width and length in UV1 to distinguish paving and divided streets. Vertex red and green encode junction setbacks in hundredths of a world unit. Pedestrian routes cross intervening arms at the setback plus 0.25, clipped on short links. Only sufficiently long, wide approaches get zebra paint.

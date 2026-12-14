@@ -283,7 +283,7 @@ int32 UDhakaRigCommandlet::Main(const FString& Params)
                 Edit.Add(FMeshBoneInfo(Name, Name.ToString(), Parent + 1), FTransform(Axis(Offset) * 100));
             }
         }
-        auto* First = Outfit(Game.meshes.at(50), 0, Rig, Skin);
+        auto* First = Outfit(Game.city.meshes.at(50), 0, Rig, Skin);
         Rig->MergeAllBonesToBoneTree(First);
         Rig->SetPreviewMesh(First);
         Save(Rig);
@@ -292,7 +292,7 @@ int32 UDhakaRigCommandlet::Main(const FString& Params)
             Clips.Add(Sequence(Game, Rig, I));
         Blueprint(Rig, First, Clips);
         for (int I = 1; I < 56; ++I)
-            Outfit(Game.meshes.at(50 + I), I, Rig, Skin);
+            Outfit(Game.city.meshes.at(50 + I), I, Rig, Skin);
         UE_LOG(LogTemp, Display, TEXT("Saved 56 skeletal meshes, 14 sequences and ABP_Person"));
         return 0;
     }

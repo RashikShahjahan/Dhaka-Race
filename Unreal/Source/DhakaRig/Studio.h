@@ -95,7 +95,7 @@ Pose sample(const Game& game, Clip clip, float phase, float time)
 {
     Clip base = clip == Clip::Pedal ? Clip::Reach : clip >= Clip::StandTalk ? Clip::Idle : clip;
     float frame = 32 * (clip == Clip::Walk ? phase : wrap(time / tau));
-    const V3* a = game.bones.data() + int(base) * 32 * 64;
+    const V3* a = game.city.bones.data() + int(base) * 32 * 64;
     const V3* b = a + ((int(frame) + 1) % 32) * 64;
     a += int(frame) * 64;
     Pose out;

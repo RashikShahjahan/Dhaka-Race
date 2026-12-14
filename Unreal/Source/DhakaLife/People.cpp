@@ -21,7 +21,7 @@ bool FDhakaStage::LoadPeople()
             return false;
         }
         Wardrobe.Emplace(Mesh);
-        Game.meshes.erase(50 + I);
+        Game.city.meshes.erase(50 + I);
     }
     UE_LOG(LogTemp, Display, TEXT("Dhaka loaded %d skeletal designs using %s"), Wardrobe.Num(), *PersonBlueprint->GetName());
     return true;
@@ -30,7 +30,7 @@ bool FDhakaStage::LoadPeople()
 void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
 {
     auto& Person = People[D.actorKey];
-    const auto& Motion = Game.animations.at(D.actorKey);
+    const auto& Motion = Game.scene.animations.at(D.actorKey);
     const bool Fresh = !Person.Mesh;
     if (Fresh && !SparePeople.IsEmpty())
         Person = SparePeople.Pop();
@@ -102,9 +102,9 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     }
     // Raising the phone continues while the city clock is paused. Keep
     // contact targets locked through the stride once the hand has arrived.
-    if (!Fresh && Game.frameDt > 0 && Motion.reach == 0)
+    if (!Fresh && Game.scene.frameDt > 0 && Motion.reach == 0)
     {
-        double Weight = 1 - FMath::Exp(-17. * Game.frameDt);
+        double Weight = 1 - FMath::Exp(-17. * Game.scene.frameDt);
         for (int Side = 0; Side < 2; ++Side)
         {
             if (!Body.Grip[Side])
@@ -117,31 +117,35 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
         Body.Phone = FMath::Lerp(PreviousBody.Phone, Body.Phone, float(Weight));
     }
     const bool Street = D.actorKey.first != Role::Family && D.actorKey.first != Role::Preview &&
-                        !Game.inside && !Game.room &&
-                        (D.actorKey.first != Role::Resident || Game.people[D.actorKey.second].activity == Travel);
+                        !Game.avatar.inside && !Game.avatar.room &&
+                        (D.actorKey.first != Role::Resident || Game.population.people[D.actorKey.second].activity == Travel);
     Person.Material->SetVectorParameterValue(TEXT("Wind"), Street ? WindParameters() : FLinearColor::Transparent);
-    Person.Material->SetScalarParameterValue(TEXT("FlowTime"), Game.seconds);
-    Person.Material->SetScalarParameterValue(TEXT("Wetness"), Street ? Game.weather.rain : 0);
+    Person.Material->SetScalarParameterValue(TEXT("FlowTime"), Game.scene.seconds);
+    Person.Material->SetScalarParameterValue(TEXT("Wetness"), Street ? Game.sim.weather.rain : 0);
     const bool WasGrounded = Anim->Grounded;
     Anim->Grounded = Motion.clip != Clip::Pedal && Motion.clip != Clip::Sleep && Motion.recline < .01f;
     if (Anim->Grounded)
     {
-        const bool Boarding = Game.transfer && D.actorKey.first == Role::Player;
+        const bool Boarding = Game.avatar.transfer && D.actorKey.first == Role::Player;
         const double Scale = Transform.GetScale3D().Z;
         const double Base = Transform.GetLocation().Z;
-        const bool Reset = Fresh || !WasGrounded || FVector::Dist(Previous.GetLocation(), Transform.GetLocation()) > 60 * Scale;
-        const double Alpha = Reset ? 1 : 1 - FMath::Exp(-28. * Game.animationDt);
+        const bool Reset =
+            Fresh || !WasGrounded || FVector::Dist(Previous.GetLocation(), Transform.GetLocation()) > 60 * Scale;
+        const double Alpha = Reset ? 1 : 1 - FMath::Exp(-28. * Game.scene.animationDt);
         for (int Side = 0; Side < 2; ++Side)
         {
             // Project the last evaluated ankle through the new component transform.
             const FVector Foot = Mesh->GetSocketLocation(Side ? TEXT("foot_r") : TEXT("foot_l"));
-            double Floor = Street && !Boarding ? 100 * Game.streetHeight({float(Foot.Y / 100), float(-Foot.X / 100)}) : Base;
+            double Floor =
+                Street && !Boarding ? 100 * Game.city.streetHeight({float(Foot.Y / 100), float(-Foot.X / 100)}) : Base;
             FVector Normal = FVector::UpVector;
             FVector Origin(Foot.X, Foot.Y, Base);
             FHitResult Hit;
             const FVector Offset(0, 0, Scale * 26);
-            if (!Boarding && WorldRoot->GetWorld()->LineTraceSingleByChannel(Hit, Origin + Offset, Origin - Offset, ECC_Visibility)
-                && Hit.ImpactNormal.Z > .68 && (!Street || Hit.ImpactPoint.Z >= Floor))
+            if (!Boarding &&
+                WorldRoot->GetWorld()->LineTraceSingleByChannel(Hit, Origin + Offset, Origin - Offset,
+                                                                ECC_Visibility) &&
+                Hit.ImpactNormal.Z > .68 && (!Street || Hit.ImpactPoint.Z >= Floor))
             {
                 Floor = Hit.ImpactPoint.Z;
                 Normal = Hit.ImpactNormal;
@@ -156,14 +160,15 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
         }
     }
     // Drive once from simulation time, before reading hand sockets for props.
-    const float Delta = D.actorKey.first == Role::Player && Game.frameDt > 0 ? Game.frameDt : Game.animationDt;
+    const float Delta =
+        D.actorKey.first == Role::Player && Game.scene.frameDt > 0 ? Game.scene.frameDt : Game.scene.animationDt;
     Mesh->TickAnimation(Delta, false);
     Mesh->RefreshBoneTransforms();
 
     // Read a short window at the current playhead. Only the neighbour speaking
     // in an encounter uses the recording. Other conversations use gesture timing.
     float Mouth = Motion.speech;
-    if (D.actorKey == ActorKey{Role::Outing, 1} && Game.panel == Panel::Encounter)
+    if (D.actorKey == ActorKey{Role::Outing, 1} && Game.menus.panel == Panel::Encounter)
     {
         const auto& Voice = Sounds[2];
         int32 Samples = Voice.PCM.Num() / 2;
@@ -211,9 +216,9 @@ void FDhakaStage::CheckAnimation()
     Dhaka::Draw Probe{};
     Probe.Id = 50;
     Probe.actorKey = {Dhaka::Role::Player, -1};
-    auto& State = Game.animations[Probe.actorKey];
+    auto& State = Game.scene.animations[Probe.actorKey];
     State.clip = Dhaka::Clip::Idle;
-    Game.animationDt = 1.f / 30;
+    Game.scene.animationDt = 1.f / 30;
     DrawPerson(Probe, FTransform(Base));
     auto* Mesh = People.at(Probe.actorKey).Mesh;
     auto Socket = [&](FName Name) { return Mesh->GetSocketTransform(Name, RTS_Component); };
@@ -230,8 +235,9 @@ void FDhakaStage::CheckAnimation()
     State.phase = .25f;
     DrawPerson(Probe, FTransform(Base));
     double Swing = FVector::Distance(Start, Socket(TEXT("foot_l")).GetLocation());
-    UE_LOG(LogTemp, Display, TEXT("Dhaka ABP test: feet %.2f / %.2f cm, slope alignment %.5f, drift %.2f cm, stride %.2f cm"),
-           Left, Right, Alignment, Drift, Swing);
+    UE_LOG(LogTemp, Display,
+           TEXT("Dhaka ABP test: feet %.2f / %.2f cm, slope alignment %.5f, drift %.2f cm, stride %.2f cm"), Left,
+           Right, Alignment, Drift, Swing);
     if (FMath::Abs(Left - 8.9) > 1 || Right - Left < 9 || Alignment < .996 || Drift > .5 || Swing < 20)
         UE_LOG(LogTemp, Error, TEXT("Dhaka Animation Blueprint or terrain IK check failed"));
     // Sample the actual graph after the transition, including the cooked clips.
@@ -270,6 +276,6 @@ void FDhakaStage::CheckAnimation()
         UE_LOG(LogTemp, Error, TEXT("Dhaka hand IK, blink or sprint check failed"));
     Mesh->DestroyComponent();
     People.erase(Probe.actorKey);
-    Game.animations.erase(Probe.actorKey);
-    Game.animationDt = 0;
+    Game.scene.animations.erase(Probe.actorKey);
+    Game.scene.animationDt = 0;
 }

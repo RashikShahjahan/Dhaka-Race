@@ -19,7 +19,7 @@ void FDhakaStage::Poll()
     Input.Vertical = float(Held(EKeys::W) || Held(EKeys::Up)) - float(Held(EKeys::S) || Held(EKeys::Down));
     // Preserve Q/E camera controls. Only defer turning for a possible tap on a prompt.
     const double NowSeconds = FPlatformTime::Seconds();
-    if (Press(EKeys::E) && (Game.prompt.kind != Dhaka::Target::None || Game.panel == Dhaka::Panel::Interact))
+    if (Press(EKeys::E) && (Game.actions.prompt.kind != Dhaka::Target::None || Game.menus.panel == Dhaka::Panel::Interact))
         InteractPressed = NowSeconds;
     if (NowSeconds - InteractPressed >= .2)
         InteractPressed = -1;
@@ -63,7 +63,7 @@ void FDhakaStage::Poll()
         Send(1, 6);
         InteractPressed = -1;
     }
-    const bool Typing = Game.panel == Dhaka::Panel::Search;
+    const bool Typing = Game.menus.panel == Dhaka::Panel::Search;
     const FKey Keys[] = {EKeys::A, EKeys::One, EKeys::Two, EKeys::Three, EKeys::B, EKeys::E,        EKeys::Escape,
                          EKeys::F, EKeys::L,   EKeys::M,   EKeys::N,     EKeys::Q, EKeys::SpaceBar, EKeys::Tab,
                          EKeys::I, EKeys::K, EKeys::P, EKeys::C, EKeys::V};

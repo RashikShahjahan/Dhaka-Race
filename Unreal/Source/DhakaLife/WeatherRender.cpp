@@ -25,12 +25,12 @@ bool Covered(const Dhaka::Game& Game, Dhaka::V2 Point)
     for (int32 A = FMath::FloorToInt((Point.X - 5) / 16); A <= FMath::FloorToInt((Point.X + 5) / 16); ++A)
         for (int32 B = FMath::FloorToInt((Point.Y - 5) / 16); B <= FMath::FloorToInt((Point.Y + 5) / 16); ++B)
         {
-            auto Block = Game.blocks.find({A, B});
-            if (Block == Game.blocks.end())
+            auto Block = Game.city.blocks.find({A, B});
+            if (Block == Game.city.blocks.end())
                 continue;
             for (int32 Id : Block->second.sites)
             {
-                const auto& Site = Game.sites[Id];
+                const auto& Site = Game.city.sites[Id];
                 if (Site.model > 16 && Site.model != 19)
                     continue;
                 const auto Delta = Point - Site.point;
@@ -82,13 +82,13 @@ void FDhakaStage::SetupWeather()
 
 FLinearColor FDhakaStage::WindParameters() const
 {
-    const auto Wind = Game.weather.wind;
+    const auto Wind = Game.sim.weather.wind;
     return FLinearColor(-Wind.Y, Wind.X, Wind.length(), 0);
 }
 
 void FDhakaStage::SetWeatherLighting(float Day, float Twilight, bool Outdoors)
 {
-    const auto& W = Game.weather;
+    const auto& W = Game.sim.weather;
     auto& Post = Camera->GetCameraComponent()->PostProcessSettings;
     float Look = FMath::Clamp(W.cloud * .32f + W.rain * .42f + W.fog * .47f, 0.f, 1.f);
     FVector4 Gain = W.season == Dhaka::Season::Winter ? FVector4(.96, 1, 1.04, 1)
@@ -122,12 +122,12 @@ void FDhakaStage::SetWeatherLighting(float Day, float Twilight, bool Outdoors)
 
 void FDhakaStage::DrawWeather()
 {
-    const auto& W = Game.weather;
+    const auto& W = Game.sim.weather;
     const FLinearColor Finish(W.rain, W.wetness, W.puddles, 0);
     const FLinearColor Wind = WindParameters();
     auto* RoadFinish = CastChecked<UMaterialInstanceDynamic>(Road.Get());
     RoadFinish->SetVectorParameterValue(TEXT("Weather"), Finish);
-    RoadFinish->SetScalarParameterValue(TEXT("FlowTime"), Game.seconds);
+    RoadFinish->SetScalarParameterValue(TEXT("FlowTime"), Game.scene.seconds);
     RoadFinish->SetScalarParameterValue(TEXT("Night"), Night);
     for (auto& Pair : Materials)
         if (Pair.Key >= 1001 && Pair.Key <= 1026)
@@ -135,10 +135,10 @@ void FDhakaStage::DrawWeather()
             auto* Material = CastChecked<UMaterialInstanceDynamic>(Pair.Value.Get());
             Material->SetVectorParameterValue(TEXT("Weather"), Finish);
             Material->SetVectorParameterValue(TEXT("Wind"), Wind);
-            Material->SetScalarParameterValue(TEXT("FlowTime"), Game.seconds);
+            Material->SetScalarParameterValue(TEXT("FlowTime"), Game.scene.seconds);
         }
-    const float Dt = FMath::Max(0.f, Game.seconds - PreviousWeatherTime);
-    PreviousWeatherTime = Game.seconds;
+    const float Dt = FMath::Max(0.f, Game.scene.seconds - PreviousWeatherTime);
+    PreviousWeatherTime = Game.scene.seconds;
     CloudDrift += FVector2D(Wind.R, Wind.G) * (Dt * .012);
     if (Clouds && Clouds->IsVisible())
     {
@@ -147,9 +147,11 @@ void FDhakaStage::DrawWeather()
         CloudMaterial->SetVectorParameterValue(TEXT("Drift"), FLinearColor(CloudDrift.X, CloudDrift.Y, 0, 0));
     }
 
-    const bool Outdoors = Game.panel != Dhaka::Panel::Wardrobe && !Game.inside && !Game.room && !Game.camera.Ortho &&
-                          (Game.tracked < 0 || Game.people[Game.tracked].activity == Dhaka::Travel);
-    const double Now = Game.clock + double(Game.fraction);
+    const bool Outdoors =
+        Game.menus.panel != Dhaka::Panel::Wardrobe && !Game.avatar.inside && !Game.avatar.room &&
+        !Game.scene.camera.Ortho &&
+        (Game.avatar.tracked < 0 || Game.population.people[Game.avatar.tracked].activity == Dhaka::Travel);
+    const double Now = Game.sim.clock + double(Game.sim.fraction);
     if (W.strike >= 0 && W.strike != LastThunder && LastWeatherSample < W.thunderAt && Now >= W.thunderAt)
     {
         LastThunder = W.strike;
@@ -186,8 +188,8 @@ void FDhakaStage::DrawWeather()
         if (BoltStrike != W.strike)
         {
             BoltStrike = W.strike;
-            const auto Ahead = Game.camera.Forward.flat().unit();
-            const auto Point = Game.center + Ahead * (64 + 28 * WeatherRandom(Seed)) +
+            const auto Ahead = Game.scene.camera.Forward.flat().unit();
+            const auto Point = Game.avatar.center + Ahead * (64 + 28 * WeatherRandom(Seed)) +
                                Ahead.side() * (WeatherRandom(Seed + 21) - .5f) * 24;
             BoltOrigin = Axis(Dhaka::at(Point, 25));
         }
@@ -213,7 +215,7 @@ void FDhakaStage::DrawWeather()
     {
         using namespace Dhaka;
         const FLinearColor RainColor(.49f, .64f, .77f, 1);
-        const auto Near = Game.camera.Position.flat() + Game.camera.Forward.flat().unit() * 3.4f;
+        const auto Near = Game.scene.camera.Position.flat() + Game.scene.camera.Forward.flat().unit() * 3.4f;
         const int32 X = FMath::FloorToInt(Near.X / 5), Y = FMath::FloorToInt(Near.Y / 5);
         const int32 Drops = FMath::CeilToInt(W.rain * (Game.performanceMode ? 67 : 173));
         const auto Air = W.wind * .78f;
@@ -222,13 +224,13 @@ void FDhakaStage::DrawWeather()
                 for (int32 K = 0; K < Drops; ++K)
                 {
                     int32 Seed = ((I + 1024) * 31337 + (J + 1024) * 827) ^ (K * 2939);
-                    float Life = Game.seconds * (1.33f + .5f * WeatherRandom(Seed + 9)) + WeatherRandom(Seed);
+                    float Life = Game.scene.seconds * (1.33f + .5f * WeatherRandom(Seed + 9)) + WeatherRandom(Seed);
                     int32 Cycle = FMath::FloorToInt(Life);
                     float Phase = Life - Cycle;
                     Seed += int32(uint32_t(Cycle) % 99991u) * 131;
                     V2 Ground{(I + WeatherRandom(Seed + 2)) * 5, (J + WeatherRandom(Seed + 6)) * 5};
-                    float Depth = (Ground - Game.camera.Position.flat()).dot(Game.camera.Forward.flat());
-                    if (Depth < .36f || FMath::Abs((Ground - Near).dot(Game.right)) > .8f + .8f * Depth)
+                    float Depth = (Ground - Game.scene.camera.Position.flat()).dot(Game.scene.camera.Forward.flat());
+                    if (Depth < .36f || FMath::Abs((Ground - Near).dot(Game.scene.right)) > .8f + .8f * Depth)
                         continue;
                     if (Phase < .83f)
                     {
@@ -245,8 +247,8 @@ void FDhakaStage::DrawWeather()
                     else if (K % 2 == 0 && Depth < 8 && !Covered(Game, Ground))
                     {
                         const float Splash = (Phase - .83f) / .17f;
-                        float Floor = Game.streetHeight(Ground) + .008f;
-                        FVector Start = Axis(at(Ground, Floor)), Lateral = Axis(at(Game.right, 0)) * .01;
+                        float Floor = Game.city.streetHeight(Ground) + .008f;
+                        FVector Start = Axis(at(Ground, Floor)), Lateral = Axis(at(Game.scene.right, 0)) * .01;
                         FLinearColor Tint = RainColor;
                         Tint.A = (.38f + .5f * W.rain) * (1 - Splash) * FMath::SmoothStep(.36f, .9f, Depth);
                         float Radius = .9f + 4.3f * Splash;

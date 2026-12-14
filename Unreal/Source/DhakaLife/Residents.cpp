@@ -1,16 +1,16 @@
-#include "Life.h"
+#include "Simulation.h"
 
 namespace Dhaka
 {
 namespace
 {
-bool trafficApproaching(const Game& game, Crossing crossing)
+bool trafficApproaching(const Transport& transport, Crossing crossing)
 {
     // The marked crossing belongs to the near end of this street arm.
-    const auto& arm = game.streets[crossing.street];
+    const auto& arm = transport.city.streets[crossing.street];
     int end = (crossing.centre - arm.start).dot(arm.along) > arm.length * .5f;
-    int node = game.edges[crossing.street * 3 + end];
-    Signal light = game.signalAt(node, arm.along, (game.clock % 1440 + game.fraction) * 60);
+    int node = transport.city.edges[crossing.street * 3 + end];
+    Signal light = transport.city.signalAt(node, arm.along, (transport.sim.clock % 1440 + transport.sim.fraction) * 60);
     if (light == Signal::Green || light == Signal::Amber)
         return true;
 
@@ -21,20 +21,20 @@ bool trafficApproaching(const Game& game, Crossing crossing)
         return ahead >= -.55f && ahead < reach &&
                std::abs(delta.dot(dir.side())) < arm.width + .16f;
     };
-    for (auto& bus : game.buses)
+    for (auto& bus : transport.buses)
     {
         V2 dir;
-        auto pos = game.busPosition(bus, dir);
+        auto pos = transport.city.busPosition(bus, dir);
         if (conflict(pos, dir, bus.driver.velocity > .1f ? 3.2f : .55f))
             return true;
     }
-    for (const auto& car : game.traffic)
+    for (const auto& car : transport.traffic)
         if (car.driver.velocity > .1f && conflict(car.pos, car.dir, car.model == 21 ? 1.3f : 2.6f))
             return true;
     return false;
 }
 
-int storefront(const Game& game, V2 pos, V2& facing)
+int storefront(const City& city, V2 pos, V2& facing)
 {
     int result = -1;
     float nearest = .84f;
@@ -42,12 +42,12 @@ int storefront(const Game& game, V2 pos, V2& facing)
     for (int i = x - 1; i <= x + 1; ++i)
         for (int j = y - 1; j <= y + 1; ++j)
         {
-            auto block = game.blocks.find({i, j});
-            if (block == game.blocks.end())
+            auto block = city.blocks.find({i, j});
+            if (block == city.blocks.end())
                 continue;
             for (int index : block->second.sites)
             {
-                const auto& site = game.sites[index];
+                const auto& site = city.sites[index];
                 if (site.model > 7 && site.model != 19)
                     continue;
                 V2 front = forward(site.yaw);
@@ -77,19 +77,19 @@ bool carriesUmbrella(int id)
     return weatherSeed(id) % 10 < 7;
 }
 
-bool findShelter(const Game& game, const Citizen& resident, V2& shelter)
+bool findShelter(const Transport& transport, const Citizen& resident, V2& shelter)
 {
     float best = 1.25f;
     int x = int(std::floor(resident.pos.X / 16)), y = int(std::floor(resident.pos.Y / 16));
     for (int i = x - 1; i <= x + 1; ++i)
         for (int j = y - 1; j <= y + 1; ++j)
         {
-            auto block = game.blocks.find({i, j});
-            if (block == game.blocks.end())
+            auto block = transport.city.blocks.find({i, j});
+            if (block == transport.city.blocks.end())
                 continue;
             for (int index : block->second.sites)
             {
-                const auto& site = game.sites[index];
+                const auto& site = transport.city.sites[index];
                 if (site.model > 7 && site.model != 19)
                     continue;
                 V2 front = forward(site.yaw), side = front.side();
@@ -98,13 +98,13 @@ bool findShelter(const Game& game, const Citizen& resident, V2& shelter)
                 V2 delta = covered - resident.pos;
                 float distance = delta.length();
                 if (distance < .10f || distance >= best || delta.dot(front) < -.05f ||
-                    (game.walk(resident.pos, delta) - covered).length() > .045f)
+                    (transport.walk(resident.pos, delta) - covered).length() > .045f)
                     continue;
                 // A resident stays on the same side of the street to wait out a downpour.
                 bool throughRoad = false;
                 for (float t : {.25f, .5f, .75f})
                 {
-                    float height = game.streetHeight(resident.pos + delta * t);
+                    float height = transport.city.streetHeight(resident.pos + delta * t);
                     throughRoad |= height > PavingHeight;
                 }
                 if (!throughRoad)
@@ -128,20 +128,20 @@ void stop(ResidentState& mind, Behaviour task, V2 facing, float duration, int pa
 
 // Priority selector for one outdoor leg. Running tasks hold route progress,
 // never the city clock. All times below are game minutes relative to departure.
-void advance(const Game& game, int id, Citizen& p, ResidentState& mind)
+void advance(const Population& group, const Transport& transport, int id, Citizen& p, ResidentState& mind)
 {
-    int minute = game.clock % 1440;
+    int minute = group.sim.clock % 1440;
     bool returning = minute >= p.current.end() - p.current.travel;
     int start = returning ? p.current.end() - p.current.travel : p.current.start;
-    int departure = game.clock - minute + start;
-    float elapsed = minute - start + game.fraction;
+    int departure = group.sim.clock - minute + start;
+    float elapsed = minute - start + group.sim.fraction;
     float dt = elapsed - mind.elapsed;
     if (mind.departure != departure || dt < 0 || dt > .25f)
     {
         mind = {};
         mind.departure = departure;
         mind.elapsed = mind.progress = elapsed;
-        game.travelPosition(p, elapsed, returning, &mind.crossing);
+        group.travelPosition(p, elapsed, returning, &mind.crossing);
         if (mind.crossing.street >= 0)
             mind.task = Behaviour::Cross;
         return;
@@ -152,7 +152,7 @@ void advance(const Game& game, int id, Citizen& p, ResidentState& mind)
     bool canWait = slack > .55f && lag < std::min(.5f, (slack - .42f) * .5f);
     auto hold = [&]()
     {
-        game.travelPosition(p, mind.progress, returning);
+        group.travelPosition(p, mind.progress, returning);
     };
     if (mind.task == Behaviour::SeekShelter || mind.task == Behaviour::Shelter || mind.task == Behaviour::LeaveShelter)
     {
@@ -161,7 +161,7 @@ void advance(const Game& game, int id, Citizen& p, ResidentState& mind)
             mind.task = Behaviour::Shelter;
             mind.facing = (mind.pavement - mind.shelter).unit();
         }
-        if (mind.task == Behaviour::Shelter && (elapsed >= mind.until || game.weather.rain < .36f))
+        if (mind.task == Behaviour::Shelter && (elapsed >= mind.until || group.sim.weather.rain < .36f))
         {
             mind.task = Behaviour::LeaveShelter;
             mind.shelterStart = elapsed;
@@ -169,7 +169,9 @@ void advance(const Game& game, int id, Citizen& p, ResidentState& mind)
         float progress = std::clamp((elapsed - mind.shelterStart) / mind.shelterTravel, 0.f, 1.f);
         if (mind.task != Behaviour::LeaveShelter || progress < 1)
         {
-            float approach = mind.task == Behaviour::Shelter ? 1 : mind.task == Behaviour::LeaveShelter ? 1 - progress : progress;
+            float approach = mind.task == Behaviour::Shelter        ? 1
+                             : mind.task == Behaviour::LeaveShelter ? 1 - progress
+                                                                    : progress;
             p.pos = mind.pavement + (mind.shelter - mind.pavement) * approach;
             p.dir = mind.task == Behaviour::SeekShelter ? (mind.shelter - mind.pavement).unit() : mind.facing;
             return;
@@ -178,7 +180,7 @@ void advance(const Game& game, int id, Citizen& p, ResidentState& mind)
     }
     else if (mind.task == Behaviour::Check || mind.task == Behaviour::Yield)
     {
-        if (canWait && (elapsed < mind.until || trafficApproaching(game, mind.crossing)))
+        if (canWait && (elapsed < mind.until || trafficApproaching(transport, mind.crossing)))
         {
             if (elapsed >= mind.until)
                 mind.task = Behaviour::Yield;
@@ -189,11 +191,11 @@ void advance(const Game& game, int id, Citizen& p, ResidentState& mind)
     else if (mind.task == Behaviour::Converse || mind.task == Behaviour::Browse ||
              mind.task == Behaviour::Order || mind.task == Behaviour::Greet)
     {
-        bool valid = mind.task == Behaviour::Converse ? game.nearby.count(mind.partner) != 0
-                     : mind.task == Behaviour::Greet ? game.tracked < 0 && game.bus < 0 &&
-                                                       (p.pos - game.center).length() < 1.2f
+        bool valid = mind.task == Behaviour::Converse ? group.nearby.count(mind.partner) != 0
+                     : mind.task == Behaviour::Greet ? group.avatar.tracked < 0 && group.avatar.bus < 0 &&
+                                                       (p.pos - group.avatar.center).length() < 1.2f
                                                     : true;
-        if (valid && canWait && elapsed < mind.until && game.weather.rain < .56f)
+        if (valid && canWait && elapsed < mind.until && group.sim.weather.rain < .56f)
         {
             hold();
             return;
@@ -201,15 +203,15 @@ void advance(const Game& game, int id, Citizen& p, ResidentState& mind)
         mind.partner = mind.shop = -1;
         mind.task = Behaviour::Walk;
     }
-    if (game.weather.rain > (carriesUmbrella(id) ? .88f : .53f) && optionalStop(p, mind))
+    if (group.sim.weather.rain > (carriesUmbrella(id) ? .88f : .53f) && optionalStop(p, mind))
     {
-        if (findShelter(game, p, mind.shelter))
+        if (findShelter(transport, p, mind.shelter))
         {
             mind.pavement = p.pos;
             mind.shelterStart = elapsed;
             mind.shelterTravel = std::max(.035f, (mind.shelter - p.pos).length() * .058f);
             stop(mind, Behaviour::SeekShelter, (mind.shelter - p.pos).unit(),
-                 mind.shelterTravel + std::lerp(.12f, .25f, game.weather.rain));
+                 mind.shelterTravel + std::lerp(.12f, .25f, group.sim.weather.rain));
             return;
         }
         mind.cooldown = elapsed + .13f;
@@ -218,7 +220,7 @@ void advance(const Game& game, int id, Citizen& p, ResidentState& mind)
     // the entry kerb, even for a multi-arm intersection.
     float next = std::min(elapsed, mind.progress + dt * 1.5f);
     Crossing crossing;
-    game.travelPosition(p, next, returning, &crossing);
+    group.travelPosition(p, next, returning, &crossing);
     if (crossing.street >= 0 && crossing.street != mind.crossing.street && canWait && mind.progress > .42f)
     {
         mind.crossing = crossing;
@@ -235,16 +237,16 @@ void advance(const Game& game, int id, Citizen& p, ResidentState& mind)
 }
 } // namespace
 
-void Game::updateResidents()
+void Population::updateResidents(const Transport& transport)
 {
-    if (inside || room || zoom >= 10)
+    if (avatar.inside || avatar.room || avatar.zoom >= 10)
     {
         nearby.clear();
         return;
     }
-    V2 origin = tracked >= 0 ? people[tracked].pos : center;
-    if (tracked >= 0 && people[tracked].companion >= 0 && people[tracked].activity == Travel)
-        origin = people[people[tracked].companion].pos;
+    V2 origin = avatar.tracked >= 0 ? people[avatar.tracked].pos : avatar.center;
+    if (avatar.tracked >= 0 && people[avatar.tracked].companion >= 0 && people[avatar.tracked].activity == Travel)
+        origin = people[people[avatar.tracked].companion].pos;
     // Promote outside the draw radius and release a little farther away.
     for (int i : travellers)
     {
@@ -264,23 +266,23 @@ void Game::updateResidents()
             ++it;
     }
     for (auto& [id, mind] : nearby)
-        advance(*this, id, people[id], mind);
+        advance(*this, transport, id, people[id], mind);
 
     // Match only after everyone has moved. Stable ID order prevents two
     // residents from claiming the same conversation partner.
     for (auto& [id, mind] : nearby)
     {
-        if (weather.rain >= .56f)
+        if (sim.weather.rain >= .56f)
             break;
         auto& p = people[id];
-        if (!optionalStop(p, mind) || streetHeight(p.pos) > .02f)
+        if (!optionalStop(p, mind) || city.streetHeight(p.pos) > .02f)
             continue;
         for (auto it = nearby.upper_bound(id); it != nearby.end(); ++it)
         {
             auto& other = people[it->first];
             V2 gap = other.pos - p.pos;
             if (!optionalStop(other, it->second) || gap.length() < .24f || gap.length() > .65f ||
-                (p.family != other.family && p.district != other.district) || streetHeight(other.pos) > .02f)
+                (p.family != other.family && p.district != other.district) || city.streetHeight(other.pos) > .02f)
                 continue;
             bool close = p.family == other.family || p.life.friendId == it->first ||
                          p.life.chatPartner == it->first || other.life.chatPartner == id;
@@ -295,36 +297,36 @@ void Game::updateResidents()
         }
         if (mind.task == Behaviour::Converse)
             continue;
-        V2 player = center - p.pos;
-        if (onFoot() && player.length() > .24f && player.length() < .65f && player.dot(p.dir) > 0)
+        V2 player = avatar.center - p.pos;
+        if (avatar.onFoot() && player.length() > .24f && player.length() < .65f && player.dot(p.dir) > 0)
         {
-            auto it = met.find({selected, id});
+            auto it = met.find({household.selected, id});
             bool known = it != met.end() && it->second.days;
             if (known || (!p.life.tense() && p.life.personality != Temperament::Reserved))
             {
-                auto& memory = met[{selected, id}];
-                if (memory.wave != clock / 1440)
+                auto& memory = met[{household.selected, id}];
+                if (memory.wave != sim.clock / 1440)
                 {
-                    memory.wave = clock / 1440;
+                    memory.wave = sim.clock / 1440;
                     p.life.feel(known ? 3 : 1, known ? -2 : 0);
                 }
                 stop(mind, Behaviour::Greet, player.unit(), known ? .32f : .22f);
                 continue;
             }
         }
-        int minute = clock % 1440;
+        int minute = sim.clock % 1440;
         if (mind.elapsed >= mind.nextShopCheck && minute >= 375 && minute <= 1310 &&
             (p.current.purpose == Shopping || p.current.purpose == Visiting))
         {
             V2 facing;
-            int index = storefront(*this, p.pos, facing);
+            int index = storefront(city, p.pos, facing);
             if (index < 0)
             {
                 mind.nextShopCheck = mind.elapsed + .04f;
                 continue;
             }
             // A lone shopkeeper can respond. Leave existing conversations alone.
-            const auto& site = sites[index];
+            const auto& site = city.sites[index];
             int seed = site.shopSeed();
             V2 vendor = site.shopSpot() - p.pos;
             if (seed % 4 && seed % 3 != 1 && vendor.length() >= .30f && vendor.length() <= .84f &&
@@ -351,10 +353,10 @@ void Game::updateResidents()
         }
 }
 
-bool Game::residentUmbrella(int id) const
+bool Population::residentUmbrella(int id) const
 {
     const auto& resident = people[id];
-    if (weather.rain < .17f || resident.activity != Travel)
+    if (sim.weather.rain < .17f || resident.activity != Travel)
         return false;
     int adult = resident.companion >= 0 ? resident.companion : id;
     auto state = nearby.find(adult);
@@ -362,7 +364,7 @@ bool Game::residentUmbrella(int id) const
            (state == nearby.end() || state->second.task != Behaviour::Shelter);
 }
 
-ResidentAction Game::residentAction(int id) const
+ResidentAction Population::residentAction(int id) const
 {
     const auto& p = people[id];
     if (p.activity == Travel)
@@ -386,7 +388,7 @@ ResidentAction Game::residentAction(int id) const
         case Behaviour::Cross: return {Clip::Walk, "Crossing the road"};
         case Behaviour::Greet:
         {
-            auto memory = met.find({selected, id});
+            auto memory = met.find({household.selected, id});
             return {Clip::Wave, memory != met.end() && memory->second.days ? "Recognised you" : "Saying hello"};
         }
         case Behaviour::Converse:
@@ -400,10 +402,10 @@ ResidentAction Game::residentAction(int id) const
         default:
             if (residentUmbrella(id))
                 return {Clip::Walk, "Walking with an umbrella"};
-            return {Clip::Walk, clock % 1440 >= p.current.end() - p.current.travel ? "Walking home" : "Walking"};
+            return {Clip::Walk, sim.clock % 1440 >= p.current.end() - p.current.travel ? "Walking home" : "Walking"};
         }
     }
-    int phase = (clock / 15 + id) % 4;
+    int phase = (sim.clock / 15 + id) % 4;
     switch (p.activity)
     {
     case Sleeping: return {Clip::Sleep, "Sleeping"};

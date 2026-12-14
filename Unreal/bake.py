@@ -262,7 +262,7 @@ def build(data, work, output, inspect=None):
         return subprocess.check_output([binary], input=inputs)
 
     layout = io.BytesIO(cached('layout', [inputs, (ROOT / 'layout.cpp').read_bytes(),
-                                         (ROOT / 'Source/DhakaLife/Life.h').read_bytes()], place_lots))
+                                         (ROOT / 'Source/DhakaLife/LifeTypes.h').read_bytes()], place_lots))
     if number(layout) != len(places):
         raise ValueError('Missing place spawns')
     spawns = read(layout, 12 * len(places))
@@ -313,7 +313,7 @@ def digest(path):
 
 def fingerprint(data):
     city = data / 'City'
-    files = [ROOT / name for name in ('bake.py', 'world.py', 'models.py', 'vehicles.py', 'facades.py', 'layout.cpp', 'Source/DhakaLife/Life.h')]
+    files = [ROOT / name for name in ('bake.py', 'world.py', 'models.py', 'vehicles.py', 'facades.py', 'layout.cpp', 'Source/DhakaLife/LifeTypes.h')]
     files.extend(city / name for name in ('dhaka.bin', 'routines.sha256', 'census.json',
                                           'places.json', 'world.json', 'contacts.json',
                                           'catalog.json', 'shops.json', 'stock.json', 'congestion.json', 'density.json', 'venues.json'))

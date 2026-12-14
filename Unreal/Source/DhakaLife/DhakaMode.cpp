@@ -108,7 +108,8 @@ bool FDhakaStage::Start()
     Exterior.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Exterior.M_Exterior")));
     Skin.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Person.M_Person")));
     Road.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Road.M_Road")));
-    ParticleMaterial.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_WeatherParticles.M_WeatherParticles")));
+    ParticleMaterial.Reset(
+        LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_WeatherParticles.M_WeatherParticles")));
     if (!Surface.IsValid() || !Exterior.IsValid() || !Skin.IsValid() || !Road.IsValid() || !ParticleMaterial.IsValid())
         return false;
     const FString Saves = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("SaveGames"));
@@ -121,21 +122,22 @@ bool FDhakaStage::Start()
     MotionPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaMotion"));
     WeatherPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaWeatherSmoke"));
     PhonePreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaPhoneSmoke"));
-    if (CharacterPreview || PhonePreview || WeatherPreview || MotionPreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaSmoke")))
+    if (CharacterPreview || PhonePreview || WeatherPreview || MotionPreview ||
+        FParse::Param(FCommandLine::Get(), TEXT("DhakaSmoke")))
         SmokeFrame = 0;
     try
     {
         Game.start(TCHAR_TO_UTF8(*(Runtime / TEXT("Dhaka.dhk"))),
                    SmokeFrame >= 0 ? "" : TCHAR_TO_UTF8(*(Saves / TEXT("Native.sav"))),
                    FParse::Param(FCommandLine::Get(), TEXT("home")));
-        UE_LOG(LogTemp, Display, TEXT("Dhaka native simulation loaded %d residents"), int32(Game.people.size()));
+        UE_LOG(LogTemp, Display, TEXT("Dhaka native simulation loaded %d residents"), int32(Game.population.people.size()));
         if (SmokeFrame >= 0)
         {
             UE_LOG(LogTemp, Display, TEXT("Dhaka smoke save folder %s"), *Saves);
-            Game.saveFile = TCHAR_TO_UTF8(*(Saves / TEXT("DhakaSmoke.sav")));
+            Game.saves.saveFile = TCHAR_TO_UTF8(*(Saves / TEXT("DhakaSmoke.sav")));
             if (!Game.save() || !Game.restore())
                 UE_LOG(LogTemp, Error, TEXT("Dhaka smoke save round trip failed"));
-            Game.saveFile.clear();
+            Game.saves.saveFile.clear();
         }
     }
     catch (const std::exception& Error)
@@ -247,8 +249,8 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
     const float Aspect = float(Input.Width) / Input.Height;
     Lens->SetFieldOfView(
         2 * FMath::RadiansToDegrees(FMath::Atan(Aspect * FMath::Tan(FMath::DegreesToRadians(V.Fov * .5f)))));
-    const auto& Weather = Game.weather;
-    const float Minute = V.Minute + Game.fraction;
+    const auto& Weather = Game.sim.weather;
+    const float Minute = V.Minute + Game.sim.fraction;
     const float Noon = .5f * (Weather.sunrise + Weather.sunset);
     const float HalfDay = .5f * (Weather.sunset - Weather.sunrise);
     const float Offset = FMath::Abs(Minute - Noon);
@@ -265,8 +267,9 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
             if (Pair.Key != -10)
                 CastChecked<UMaterialInstanceDynamic>(Pair.Value.Get())->SetScalarParameterValue(TEXT("Night"), Night);
     }
-    const bool Outdoors = Game.panel != Dhaka::Panel::Wardrobe && !Game.inside && !Game.room &&
-                          (Game.tracked < 0 || Game.people[Game.tracked].activity == Dhaka::Travel || V.Ortho);
+    const bool Outdoors =
+        Game.menus.panel != Dhaka::Panel::Wardrobe && !Game.avatar.inside && !Game.avatar.room &&
+        (Game.avatar.tracked < 0 || Game.population.people[Game.avatar.tracked].activity == Dhaka::Travel || V.Ortho);
     const float Cloud = Outdoors ? Weather.cloud : .32f;
     Sun->SetWorldRotation(FRotator(-10 - 60 * FMath::Abs(Elevation), Azimuth, 0));
     Sun->SetIntensity(FMath::Lerp(.52f, 4.1f + High * 2.1f, Day) * (1 - .75f * Cloud) +
@@ -290,8 +293,8 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
 
 void FDhakaStage::ReadLights()
 {
-    const float Strength = Game.room ? .4f + .6f * Night : Night;
-    const int32 Count = Strength > 0 ? int32(Game.lights.size()) : 0;
+    const float Strength = Game.avatar.room ? .4f + .6f * Night : Night;
+    const int32 Count = Strength > 0 ? int32(Game.scene.lights.size()) : 0;
     while (Fixtures.Num() < Count)
     {
         auto* Light = NewObject<UPointLightComponent>(WorldRoot);
@@ -306,7 +309,7 @@ void FDhakaStage::ReadLights()
         Light->SetVisibility(I < Count);
         if (I >= Count)
             continue;
-        const auto& [P, Range, Kind] = Game.lights[I];
+        const auto& [P, Range, Kind] = Game.scene.lights[I];
         const bool Street = Kind == Dhaka::Fixture::Street;
         Light->SetLightColor(Street ? FLinearColor(.7f, .84f, 1) : FLinearColor(1, .56f, .29f));
         Light->SetSourceRadius(Street ? 7.f : 4.f);
@@ -406,15 +409,15 @@ void FDhakaStage::Tick(float Dt)
                 Panel::Lines, Panel::Careers, Panel::Marketplace, Panel::Plans, Panel::Contacts, Panel::Photo};
             const int32 Frame = ++SmokeFrame - 60;
             if (Frame == 0)
-                Game.noticeTime = 0;
+                Game.menus.noticeTime = 0;
             if (Frame >= 0 && Frame % 6 == 0 && Frame / 6 < UE_ARRAY_COUNT(Screens))
             {
-                Game.open(Screens[Frame / 6]);
+                Game.menus.open(Screens[Frame / 6]);
                 FScreenshotRequest::RequestScreenshot(
                     FPaths::ProjectSavedDir() / FString::Printf(TEXT("Phone-%02d.png"), Frame / 6), false, false);
             }
             if (Frame == 64)
-                Game.photoRequested = true;
+                Game.menus.photoRequested = true;
             if (Frame == 72)
                 Game.quit = true;
         }
@@ -425,30 +428,30 @@ void FDhakaStage::Tick(float Dt)
             // Usual simulation and materials, with a known monsoon front and winter dawn.
             if (SmokeFrame == 1 || SmokeFrame == 106 || SmokeFrame == 151 || SmokeFrame == 161)
             {
-                Game.inside = false;
-                Game.explore(Game.home);
-                Game.speed = SmokeFrame == 151 ? 0 : 1;
-                Game.clock = SmokeFrame == 1 ? 480 : SmokeFrame == 161 ? 230 * 1440 + 413
+                Game.avatar.inside = false;
+                Game.explore(Game.city.home);
+                Game.sim.speed = SmokeFrame == 151 ? 0 : 1;
+                Game.sim.clock = SmokeFrame == 1 ? 480 : SmokeFrame == 161 ? 230 * 1440 + 413
                              : SmokeFrame == 151 ? 56657 : 56654;
-                Game.fraction = SmokeFrame == 151 ? .26f : 0.f;
+                Game.sim.fraction = SmokeFrame == 151 ? .26f : 0.f;
                 if (SmokeFrame == 151)
                 {
-                    Game.center = {-184.47f, 482.4f};
-                    Game.yaw = 78;
-                    Game.zoom = .76f;
+                    Game.avatar.center = {-184.47f, 482.4f};
+                    Game.avatar.yaw = 78;
+                    Game.avatar.zoom = .76f;
                 }
-                Game.news.clear();
-                Game.planDay();
-                Game.updatePeople();
-                Game.traffic.clear();
-                Game.nearby.clear();
-                Game.refreshIn = 0;
+                Game.notices.news.clear();
+                Game.population.planDay();
+                Game.population.updatePeople();
+                Game.transport.traffic.clear();
+                Game.population.nearby.clear();
+                Game.transport.refreshIn = 0;
             }
             const TCHAR* Name = SmokeFrame == 105 ? TEXT("Fair") : SmokeFrame == 150 ? TEXT("Monsoon")
                               : SmokeFrame == 157 ? TEXT("Lightning") : SmokeFrame == 205 ? TEXT("Fog") : nullptr;
             if (Name)
             {
-                const auto& Weather = Game.weather;
+                const auto& Weather = Game.sim.weather;
                 FScreenshotRequest::RequestScreenshot(
                     FPaths::ProjectSavedDir() / FString::Printf(TEXT("Weather-%s.png"), Name), false, false);
                 UE_LOG(LogTemp, Display, TEXT("Dhaka %s rain %.2f puddles %.2f fog %.2f flash %.2f"),
@@ -464,55 +467,56 @@ void FDhakaStage::Tick(float Dt)
             ++SmokeFrame;
             if (SmokeFrame == 1)
             {
-                Game.bag.push_back(0);
-                Game.looks[0] = {0, 2, 2};
+                Game.household.bag.push_back(0);
+                Game.household.looks[0] = {0, 2, 2};
             }
             if (SmokeFrame == 60)
-                Game.open(Panel::Phone);
+                Game.menus.open(Panel::Phone);
             if (SmokeFrame == 80)
-                Game.open(Panel::Wardrobe);
+                Game.menus.open(Panel::Wardrobe);
             if (SmokeFrame == 100)
             {
-                Game.open(Panel::None);
-                Game.shoulder = 1;
+                Game.menus.open(Panel::None);
+                Game.avatar.shoulder = 1;
             }
             if (SmokeFrame == 120)
             {
-                Game.shoulder = 0;
-                Game.bag.clear();
-                Game.speed = 0;
+                Game.avatar.shoulder = 0;
+                Game.household.bag.clear();
+                Game.sim.speed = 0;
                 // Compare all six vehicles on the same stretch of road.
                 float Best = 1e9f;
-                for (auto& Segment : Game.streets)
+                for (auto& Segment : Game.city.streets)
                 {
                     V2 Mid = (Segment.start + Segment.end) * .5f;
-                    float Distance = (Mid - Game.places[Game.home].spawn).length();
+                    float Distance = (Mid - Game.city.places[Game.city.home].spawn).length();
                     if (Distance < Best && Segment.width >= .73f && Segment.length > 5)
                     {
                         Best = Distance;
-                        Game.center = Mid + Segment.along.side() * .48f;
-                        Game.yaw = Segment.along.yaw() + 135;
+                        Game.avatar.center = Mid + Segment.along.side() * .48f;
+                        Game.avatar.yaw = Segment.along.yaw() + 135;
                     }
                 }
             }
             if (SmokeFrame == 240)
             {
-                V2 Direction = forward(Game.yaw - 135);
-                Game.startTransfer(Transfer::ExitRickshaw, Game.center - Direction.side() * .41f + Direction * .07f, Direction);
+                V2 Direction = forward(Game.avatar.yaw - 135);
+                Game.avatar.startTransfer(Transfer::ExitRickshaw,
+                                          Game.avatar.center - Direction.side() * .41f + Direction * .07f, Direction);
             }
             if (SmokeFrame == 285)
             {
-                Game.buses.push_back({Game.corridorRoute(0)});
+                Game.transport.buses.push_back({Game.population.corridorRoute(0)});
                 V2 Direction;
-                V2 Stop = Game.busPosition(Game.buses[0], Direction);
-                Game.center = Stop + Direction.side() * .52f;
-                Game.startTransfer(Transfer::EnterBus, Stop, Direction);
+                V2 Stop = Game.city.busPosition(Game.transport.buses[0], Direction);
+                Game.avatar.center = Stop + Direction.side() * .52f;
+                Game.avatar.startTransfer(Transfer::EnterBus, Stop, Direction);
             }
             if (SmokeFrame == 330)
             {
-                Game.inside = true;
-                Game.family[0].queue = {{Trip, 30, 0, Game.home, 6, false, true, true}};
-                Game.open(Panel::Encounter);
+                Game.avatar.inside = true;
+                Game.household.family[0].queue = {{Trip, 30, 0, Game.city.home, 6, false, true, true}};
+                Game.menus.open(Panel::Encounter);
             }
             if (SmokeFrame == 362)
                 Game.quit = true;
@@ -533,11 +537,11 @@ void FDhakaStage::Tick(float Dt)
             if (Frame == 105)
             {
                 Game.toggleHome();
-                Game.homeZoom = 1.82f;
-                Game.autonomy = false;
+                Game.avatar.homeZoom = 1.82f;
+                Game.household.autonomy = false;
             }
             if (Frame == 124)
-                Game.add(0, Game.make(Dhaka::Read));
+                Game.household.add(0, Game.household.make(Dhaka::Read));
             if (Frame >= 0 && Frame < 240)
             {
                 FString Path = FPaths::ConvertRelativePathToFull(
@@ -553,86 +557,86 @@ void FDhakaStage::Tick(float Dt)
             if (SmokeFrame == 121)
                 Game.toggleHome();
             if (SmokeFrame == 181)
-                Game.homeZoom = 5.8f;
+                Game.avatar.homeZoom = 5.8f;
             if (SmokeFrame == 241)
             {
                 Game.toggleHome();
-                Game.zoom = 1480;
-                Game.center = {102.4f, 166.4f};
+                Game.avatar.zoom = 1480;
+                Game.avatar.center = {102.4f, 166.4f};
             }
             if (SmokeFrame == 301)
             {
-                Game.tracked = 0;
-                Game.zoom = .7f;
-                Game.yaw = 0;
+                Game.avatar.tracked = 0;
+                Game.avatar.zoom = .7f;
+                Game.avatar.yaw = 0;
             }
             if (SmokeFrame == 361)
             {
-                Game.explore(Game.home);
-                Game.clock = 1260;
-                Game.updatePeople();
+                Game.explore(Game.city.home);
+                Game.sim.clock = 1260;
+                Game.population.updatePeople();
             }
             if (SmokeFrame == 421 || SmokeFrame == 481)
             {
-                Game.clock = 540;
-                Game.updatePeople();
-                for (int I = 0; I < int(Game.places.size()); ++I)
-                    if (Game.places[I].name == (SmokeFrame == 421 ? "Banani" : "Ramna"))
+                Game.sim.clock = 540;
+                Game.population.updatePeople();
+                for (int I = 0; I < int(Game.city.places.size()); ++I)
+                    if (Game.city.places[I].name == (SmokeFrame == 421 ? "Banani" : "Ramna"))
                         Game.explore(I);
                 if (SmokeFrame == 481)
-                    Game.zoom = 10;
+                    Game.avatar.zoom = 10;
             }
             if (SmokeFrame == 541)
             {
                 // Close shore, opposite bank, and a fixed view of moving ripples.
-                Game.center = {-184.47f, 482.4f};
-                Game.yaw = 78;
-                Game.zoom = .76f;
-                Game.clock = 990;
-                Game.updatePeople();
+                Game.avatar.center = {-184.47f, 482.4f};
+                Game.avatar.yaw = 78;
+                Game.avatar.zoom = .76f;
+                Game.sim.clock = 990;
+                Game.population.updatePeople();
             }
             if (SmokeFrame == 661)
             {
                 // Pick a busy signalised crossroad from the loaded graph.
                 size_t Best = 0;
-                for (int I = 0; I < int(Game.signalAxis.size()); ++I)
+                for (int I = 0; I < int(Game.city.signalAxis.size()); ++I)
                 {
-                    const auto Axis = Game.signalAxis[I];
-                    if (!Axis.dot(Axis) || Game.arms[I].size() != 4)
+                    const auto Axis = Game.city.signalAxis[I];
+                    if (!Axis.dot(Axis) || Game.city.arms[I].size() != 4)
                         continue;
-                    const auto Point = Game.nodes[I] * Dhaka::Units;
-                    const auto& Block = Game.blocks.at({int(std::floor(Point.X / 16)), int(std::floor(Point.Y / 16))});
+                    const auto Point = Game.city.nodes[I] * Dhaka::Units;
+                    const auto& Block = Game.city.blocks.at({int(std::floor(Point.X / 16)), int(std::floor(Point.Y / 16))});
                     if (Block.corridors.size() <= Best)
                         continue;
                     Best = Block.corridors.size();
-                    Game.center = Point - Axis * 1.9f - Axis.side() * 1.24f;
-                    Game.yaw = Axis.yaw() + 16;
+                    Game.avatar.center = Point - Axis * 1.9f - Axis.side() * 1.24f;
+                    Game.avatar.yaw = Axis.yaw() + 16;
                 }
-                Game.clock = 540;
-                Game.fraction = 0;
-                Game.zoom = 1.75f;
-                Game.speed = 1;
-                Game.updatePeople();
+                Game.sim.clock = 540;
+                Game.sim.fraction = 0;
+                Game.avatar.zoom = 1.75f;
+                Game.sim.speed = 1;
+                Game.population.updatePeople();
             }
             if (SmokeFrame == 781)
             {
-                Game.explore(Game.home);
-                Game.speed = 0;
+                Game.explore(Game.city.home);
+                Game.sim.speed = 0;
                 float Best = 1e9f;
-                const auto Start = Game.center;
-                for (auto& Site : Game.sites)
+                const auto Start = Game.avatar.center;
+                for (auto& Site : Game.city.sites)
                 {
                     if (Site.model != 5 || (Site.point - Start).length() >= Best)
                         continue;
                     Best = (Site.point - Start).length();
-                    Game.center = Site.point - Dhaka::forward(Site.yaw) * (.5f * Site.d + .55f);
-                    Game.yaw = Site.yaw;
+                    Game.avatar.center = Site.point - Dhaka::forward(Site.yaw) * (.5f * Site.d + .55f);
+                    Game.avatar.yaw = Site.yaw;
                 }
             }
             if (SmokeFrame == 841)
             {
-                Game.speed = 1;
-                Game.interact();
+                Game.sim.speed = 1;
+                Game.actions.interact();
             }
             Input.Jog = SmokeFrame >= 901 && SmokeFrame <= 932;
             if (SmokeFrame >= 901 && SmokeFrame <= 932)
@@ -640,20 +644,20 @@ void FDhakaStage::Tick(float Dt)
             else if (SmokeFrame >= 933)
                 Input.Vertical = 0;
             if (SmokeFrame == 961)
-                Game.interact();
+                Game.actions.interact();
             if (SmokeFrame == 1021)
             {
-                if (Game.panel == Dhaka::Panel::Interact && Game.menu.actions.size() > 1 &&
-                    Game.menu.actions[1].verb == Dhaka::Verb::Pack)
-                    Game.choose(1);
+                if (Game.menus.panel == Dhaka::Panel::Interact && Game.actions.menu.actions.size() > 1 &&
+                    Game.actions.menu.actions[1].verb == Dhaka::Verb::Pack)
+                    Game.actions.choose(1);
                 else
                     UE_LOG(LogTemp, Warning, TEXT("Dhaka smoke did not find tea counter"));
-                Game.openBag();
+                Game.actions.openBag();
             }
             if (SmokeFrame == 1081)
             {
-                Game.open(Dhaka::Panel::None);
-                Game.exitBuilding();
+                Game.menus.open(Dhaka::Panel::None);
+                Game.actions.exitBuilding();
             }
             if (SmokeFrame >= 661)
                 Input.Dt = 1.f / 30;
@@ -672,24 +676,24 @@ void FDhakaStage::Tick(float Dt)
             if (SmokeFrame == 1141 || SmokeFrame == 1201 || SmokeFrame == 1261)
             {
                 const int Model = SmokeFrame == 1141 ? 7 : SmokeFrame == 1201 ? 4 : 8;
-                for (int I = 0; I < int(Game.sites.size()); ++I)
-                    if (Game.sites[I].model == Model)
+                for (int I = 0; I < int(Game.city.sites.size()); ++I)
+                    if (Game.city.sites[I].model == Model)
                     {
-                        Game.prompt = {Dhaka::Target::Store, I, 0, {}, 0, Game.shopAt(I, 0).name};
-                        Game.enterBuilding();
+                        Game.actions.prompt = {Dhaka::Target::Store, I, 0, {}, 0, Game.city.shopAt(I, 0).name};
+                        Game.actions.enterBuilding();
                         break;
                     }
             }
             if (SmokeFrame == 1321)
-                Game.open(Dhaka::Panel::Budget);
+                Game.menus.open(Dhaka::Panel::Budget);
             if (SmokeFrame == 1385)
                 Game.quit = true;
         }
         if (!PhotoPath.IsEmpty() && !FScreenshotRequest::IsScreenshotRequested())
         {
             const bool Saved = FPaths::FileExists(PhotoPath);
-            Game.news = Saved ? "Photo saved to Screenshots" : "Could not save photo";
-            Game.noticeTime = 3.5f;
+            Game.notices.news = Saved ? "Photo saved to Screenshots" : "Could not save photo";
+            Game.menus.noticeTime = 3.5f;
             UE_LOG(LogTemp, Display, TEXT("Dhaka photo %s %s"), Saved ? TEXT("saved") : TEXT("failed"), *PhotoPath);
             PhotoPath.Reset();
         }
@@ -697,14 +701,14 @@ void FDhakaStage::Tick(float Dt)
         if (CharacterPreview && SmokeFrame >= 120 && SmokeFrame < 240)
         {
             using namespace Dhaka;
-            Game.labels.clear();
-            std::erase_if(Game.draws, [](const Draw& D)
+            Game.menus.labels.clear();
+            std::erase_if(Game.scene.draws, [](const Draw& D)
             {
                 return D.character || D.Id == 21 || (D.Id >= 27 && D.Id <= 42) || (D.Id >= 903 && D.Id <= 906);
             });
-            Game.draw(37 + (SmokeFrame - 120) / 20, at(Game.center, Game.streetHeight(Game.center)),
-                      Game.yaw - 135, {.87f, .87f, .87f});
-            Game.view(at(Game.center, .20f), Game.yaw, 14, .446f, false);
+            Game.scene.draw(37 + (SmokeFrame - 120) / 20, at(Game.avatar.center, Game.city.streetHeight(Game.avatar.center)),
+                      Game.avatar.yaw - 135, {.87f, .87f, .87f});
+            Game.scene.view(at(Game.avatar.center, .20f), Game.avatar.yaw, 14, .446f, false);
         }
         if (Game.ambience != SavedAmbience)
         {
@@ -715,21 +719,21 @@ void FDhakaStage::Tick(float Dt)
         if (Ambience)
             Ambience->update(Game, Dt);
         if (WeatherPreview && SmokeFrame >= 151 && SmokeFrame < 161)
-            Game.view(Dhaka::at(Game.center, .64f), Game.yaw, -8, Game.zoom, false);
-        if (Game.photoRequested)
+            Game.scene.view(Dhaka::at(Game.avatar.center, .64f), Game.avatar.yaw, -8, Game.avatar.zoom, false);
+        if (Game.menus.photoRequested)
         {
-            Game.photoRequested = false;
+            Game.menus.photoRequested = false;
             if (PhotoPath.IsEmpty() && !FScreenshotRequest::IsScreenshotRequested())
             {
                 PhotoPath = FPaths::ConvertRelativePathToFull(FPaths::ScreenShotDir() /
                     FString::Printf(TEXT("Dhaka-%lld.png"), FDateTime::Now().GetTicks()));
                 FScreenshotRequest::RequestScreenshot(PhotoPath, false, false);
-                Game.open(Dhaka::Panel::None);
+                Game.menus.open(Dhaka::Panel::None);
             }
         }
         // At city scale the opaque Canvas map covers the entire scene.
         // Keep HUD/input and simulation running, skip the hidden 3D pass.
-        const bool FullMap = !Game.inside && Game.panel != Dhaka::Panel::Wardrobe && Game.zoom > 28;
+        const bool FullMap = !Game.avatar.inside && Game.menus.panel != Dhaka::Panel::Wardrobe && Game.avatar.zoom > 28;
         if (FullMap != MapOnly)
         {
             if (auto* Viewport = Owner.GetWorld()->GetGameViewport())

@@ -1,4 +1,4 @@
-#include "Life.h"
+#include "Simulation.h"
 #include <stdexcept>
 
 namespace Dhaka
@@ -10,15 +10,15 @@ static float asphaltHeight(float width) { return .022f + .017f * width; }
 // Divided avenues can have separate centre lines less than one road width
 // apart. Trim only the facing edges, leaving a slim paved median. Use the
 // existing block index so this search stays local even at the edge of a tile.
-static V2 roadSides(const Game& game, V2 p, V2 dir, float width)
+static V2 roadSides(const City& city, V2 p, V2 dir, float width)
 {
     V2 sides{width, width};
     if (width <= .5f)
         return sides;
     int bx = int(std::floor(p.X / 16)), by = int(std::floor(p.Y / 16));
-    for (int j : game.blocks.at({bx, by}).edges)
+    for (int j : city.blocks.at({bx, by}).edges)
     {
-        const auto& other = game.streets[j / 3];
+        const auto& other = city.streets[j / 3];
         if (other.width <= .5f || std::abs(other.along.dot(dir)) < .96f)
             continue;
         float t = (p - other.start).dot(other.along);
@@ -35,7 +35,7 @@ static V2 roadSides(const Game& game, V2 p, V2 dir, float width)
 
 // A street can be queried from several tiles but has just one render owner.
 // std::map keeps block addresses stable as more scenery is loaded.
-void Game::buildStreets()
+void City::buildStreets()
 {
     graph.resize(nodes.size());
     arms.resize(nodes.size());
@@ -127,7 +127,7 @@ V2 Street::corner(int k, int side, bool paving) const
     return (k ? end : start) + along * extension + along.side() * lateral;
 }
 
-void Game::roadMesh(Block& b)
+void City::roadMesh(Block& b)
 {
     b.road = nextRoad++;
     auto& mesh = meshes[b.road];
@@ -166,7 +166,7 @@ void Game::roadMesh(Block& b)
 
 // Test the same two triangles as the renderer, including clipped medians and
 // mitred corners. The topmost surface wins at overlapping junctions.
-float Game::streetHeight(V2 p) const
+float City::streetHeight(V2 p) const
 {
     auto it = blocks.find({int(std::floor(p.X / 16)), int(std::floor(p.Y / 16))});
     float height = TerrainHeight;
@@ -194,13 +194,82 @@ float Game::streetHeight(V2 p) const
     return height;
 }
 
+// Substep the footprint so a slow frame cannot carry the walker through a shop.
+V2 Transport::walk(V2 start, V2 delta) const
+{
+    int steps = std::max(1, int(std::ceil(delta.length() / .055f)));
+    V2 p = start;
+    for (int step = 0; step < steps; ++step)
+    {
+        V2 trial = p + delta * (1.f / steps);
+        auto resolve = [&](V2 origin, V2 f, float halfWidth, float halfDepth)
+        {
+            V2 d = trial - origin;
+            if (d.dot(d) > 36)
+                return;
+            V2 r = f.side();
+            float x = d.dot(r), z = d.dot(f);
+            float side = std::abs(x) - halfWidth, end = std::abs(z) - halfDepth;
+            constexpr float skin = .071f;
+            if (side >= skin || end >= skin)
+                return;
+            V2 a = r * (x < 0 ? -1.f : 1.f), b = f * (z < 0 ? -1.f : 1.f);
+            if (side > 0 && end > 0)
+            {
+                V2 corner = a * side + b * end;
+                if (corner.length() < skin)
+                    trial = trial + corner.unit() * skin - corner;
+            }
+            else
+                trial = trial + (side > end ? a * (skin - side) : b * (skin - end));
+        };
+        for (int pass = 0; pass < 2; ++pass)
+        {
+            for (int x = -1; x <= 1; ++x)
+                for (int y = -1; y <= 1; ++y)
+                {
+                    auto it = city.blocks.find({int(std::floor(p.X / 16)) + x, int(std::floor(p.Y / 16)) + y});
+                    if (it == city.blocks.end())
+                        continue;
+                    for (const auto& post : it->second.signals)
+                        resolve(post.point, post.approach, .04f, .04f);
+                    for (int j : it->second.sites)
+                    {
+                        auto& s = city.sites[j];
+                        if (s.model <= 16 || s.model == 19 || s.model == 21)
+                            resolve(s.point, forward(s.yaw), s.w * .5f, s.d * .5f);
+                    }
+                }
+            // Use live positions, including traffic outside the camera frustum.
+            for (const auto& car : traffic)
+            {
+                auto size = city.meshes.at(car.model).size * (.5f * car.scale());
+                resolve(car.pos, car.dir, size.X, size.Z);
+            }
+            for (const auto& service : buses)
+            {
+                V2 dir;
+                V2 pos = city.busPosition(service, dir);
+                resolve(pos, dir, .303f, .844f);
+            }
+        }
+        int tx = int((.46f + trial.X / 2560) * 4096), ty = int((.435f + trial.Y / 2560) * 4096);
+        if (tx < 0 || ty < 0 || tx >= 4096 || ty >= 4096)
+            break;
+        if (city.water[(4095 - ty) * 4096 + tx] > 148 && city.streetHeight(trial) == TerrainHeight)
+            break;
+        p = trial;
+    }
+    return p;
+}
+
 // A map click can be midway along a long link. Project onto both sidewalks
 // and reject spots hidden under crossing streets or occupied by scenery.
-V2 Game::nearestSidewalk(V2 p) const
+V2 Transport::nearestSidewalk(V2 p) const
 {
     V2 best = p;
     float score = 1e30f;
-    for (const auto& s : streets)
+    for (const auto& s : city.streets)
     {
         float t = (p - s.start).dot(s.along);
         V2 nearest = s.start + s.along * std::clamp(t, 0.f, s.length);
@@ -214,7 +283,7 @@ V2 Game::nearestSidewalk(V2 p) const
         {
             V2 point = s.start + s.along * t + s.along.side() * offset;
             float dist = (point - p).length();
-            if (dist >= score || streetHeight(point) != PavingHeight)
+            if (dist >= score || city.streetHeight(point) != PavingHeight)
                 continue;
             if ((walk(point, {}) - point).length() > .001f)
                 continue;
@@ -263,7 +332,7 @@ struct Leg
 };
 } // namespace
 
-V2 Game::followStreet(const Route& route, float distance, int sign, TravelWay way, V2& dir,
+V2 City::followStreet(const Route& route, float distance, int sign, TravelWay way, V2& dir,
                       Crossing* crossing) const
 {
     if (crossing)
@@ -390,7 +459,7 @@ V2 Game::followStreet(const Route& route, float distance, int sign, TravelWay wa
     return a * (u * u * u) + c * (3 * u * u * t) + d * (3 * t * t * u) + b * (t * t * t);
 }
 
-V2 Game::busPosition(const Bus& service, V2& dir) const
+V2 City::busPosition(const Bus& service, V2& dir) const
 {
     return followStreet(service.route, service.distance, service.sign, TravelWay::Lane, dir);
 }

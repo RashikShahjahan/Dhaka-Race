@@ -27,7 +27,7 @@ int main(int argc, char** argv)
             auto start = std::chrono::steady_clock::now();
             g.tick(input);
             samples.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
-            for (const auto& d : g.draws)
+            for (const auto& d : g.scene.draws)
             {
                 // Tile IDs are ephemeral and depend on eviction order.
                 add(std::min(d.Id, 1000));
@@ -35,12 +35,12 @@ int main(int argc, char** argv)
                 add(d.Origin.Y);
                 add(d.Origin.Z);
             }
-            add(g.labels.size());
-            add(g.totals[Travel]);
-            for (const auto& v : g.traffic)
+            add(g.menus.labels.size());
+            add(g.population.totals[Travel]);
+            for (const auto& v : g.transport.traffic)
                 add(v.distance);
             if (i % 60 == 0)
-                for (const auto& p : g.people)
+                for (const auto& p : g.population.people)
                 {
                     add(p.pos.X);
                     add(p.pos.Y);
@@ -55,21 +55,21 @@ int main(int argc, char** argv)
                samples[count * 95 / 100], samples[count * 99 / 100], (unsigned long long)hash);
     };
     run("Street", 600);
-    g.zoom = 1480;
+    g.avatar.zoom = 1480;
     run("Map", 300);
     g.toggleHome();
     run("Apartment", 300);
     g.toggleHome();
-    run("All spawns", int(g.places.size()), true);
+    run("All spawns", int(g.city.places.size()), true);
     size_t most = 0;
-    for (const auto& [cell, block] : g.blocks)
+    for (const auto& [cell, block] : g.city.blocks)
         if (block.corridors.size() > most)
         {
             most = block.corridors.size();
-            g.center = {cell.first * 16.f + 8, cell.second * 16.f + 8};
+            g.avatar.center = {cell.first * 16.f + 8, cell.second * 16.f + 8};
         }
     input.Turn = .25f;
     run("Dense traffic", 600);
-    g.speed = 3;
+    g.sim.speed = 3;
     run("Fast forward", 300);
 }

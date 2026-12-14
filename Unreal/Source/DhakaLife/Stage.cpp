@@ -36,7 +36,7 @@ void FDhakaStage::ReadTexture(int32 Id)
 {
     if (Images.Contains(Id))
         return;
-    auto& Source = Game.images.at(Id);
+    auto& Source = Game.city.images.at(Id);
     const int32 N = Source.side;
     UTexture2D* Texture = nullptr;
     if (!N)
@@ -67,7 +67,7 @@ void FDhakaStage::ReadTexture(int32 Id)
 
 void FDhakaStage::ReadGeometry(int32 Id)
 {
-    auto& Source = Game.meshes.at(Id);
+    auto& Source = Game.city.meshes.at(Id);
     auto& M = Meshes.Add(Id);
     M.Points.Reserve(Source.verts.size());
     M.Normals.Reserve(Source.normals.size());
@@ -175,7 +175,7 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
         auto* Carrier = People.at(D.actorKey).Mesh;
         const bool Phone = D.Id == 29;
         auto Hand = Carrier->GetSocketLocation(Phone ? TEXT("hand_r") : TEXT("hand_l"));
-        const auto& Motion = Game.animations.at(D.actorKey);
+        const auto& Motion = Game.scene.animations.at(D.actorKey);
         double Swing = Motion.clip == Dhaka::Clip::Walk ? .24 * FMath::Sin(2 * UE_DOUBLE_PI * Motion.phase) : 0;
         Transform.SetTranslation(Hand + Transform.TransformVector(Phone ? FVector(-4, -2, 3) : FVector(0, 0, -6)));
         Transform.SetRotation(Transform.GetRotation() * FQuat(FVector::RightVector, Phone ? -.4 : Swing));
@@ -186,7 +186,7 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
         const auto Hand = Carrier->GetSocketLocation(TEXT("hand_r"));
         const auto Wind = WindParameters();
         const auto Upright = FVector(Wind.R * .21f, Wind.G * .21f, 1);
-        const float Open = FMath::SmoothStep(.10f, .27f, Game.weather.rain);
+        const float Open = FMath::SmoothStep(.10f, .27f, Game.sim.weather.rain);
         Transform.SetTranslation(Hand + Carrier->GetComponentTransform().TransformVector(FVector(-5, 0, -9)));
         Transform.SetRotation(FRotationMatrix::MakeFromZ(Upright).ToQuat());
         Transform.SetScale3D(FVector(Open, Open, .69) * (Carrier->GetComponentScale().Z / .195f));
@@ -259,10 +259,10 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
 
 void FDhakaStage::ReflectWater()
 {
-    if (Game.inside || Game.room || Game.zoom > 28)
+    if (Game.avatar.inside || Game.avatar.room || Game.avatar.zoom > 28)
         return;
     auto* Terrain = CastChecked<UMaterialInstanceDynamic>(Materials.FindChecked(1026).Get());
-    const bool Visible = !Game.performanceMode && Game.waterInView();
+    const bool Visible = !Game.performanceMode && Game.scene.waterInView();
     Terrain->SetScalarParameterValue(TEXT("MirrorEnabled"), Visible ? 1.f : 0.f);
     if (!Visible)
         return;
@@ -298,13 +298,13 @@ void FDhakaStage::ReflectWater()
     const float Fov = Camera->GetCameraComponent()->FieldOfView;
     // Ripples still move every frame. Only reuse an image if the projection
     // is unchanged, so the opposite bank stays registered while walking.
-    if (Game.seconds - LastReflectionTime < 1.f / 24 && Target->SizeY == Height &&
+    if (Game.scene.seconds - LastReflectionTime < 1.f / 24 && Target->SizeY == Height &&
         Reflection->GetComponentLocation().Equals(Eye, .001) &&
         Reflection->GetComponentRotation().Equals(Angle, .001) && Fov == Reflection->FOVAngle)
         return;
     if (Target->SizeY != Height)
         Target->ResizeTarget(512, Height);
-    LastReflectionTime = Game.seconds;
+    LastReflectionTime = Game.scene.seconds;
     Reflection->SetWorldLocationAndRotation(Eye, Angle);
     Reflection->FOVAngle = Fov;
     Reflection->CaptureScene();
@@ -314,7 +314,7 @@ void FDhakaStage::Consume()
 {
     for (auto It = People.begin(); It != People.end();)
     {
-        if (Game.animations.count(It->first))
+        if (Game.scene.animations.count(It->first))
         {
             ++It;
             continue;
@@ -323,9 +323,9 @@ void FDhakaStage::Consume()
         SparePeople.Add(It->second);
         It = People.erase(It);
     }
-    SetCamera(Game.camera);
+    SetCamera(Game.scene.camera);
     ReadLights();
-    for (int32 Id : Game.release)
+    for (int32 Id : Game.scene.release)
     {
         if (auto* M = Meshes.Find(Id))
             for (auto* Part : M->Pool)
@@ -337,7 +337,7 @@ void FDhakaStage::Consume()
         Pair.Value.Drawn = 0;
         Pair.Value.Transforms.Reset();
     }
-    for (const auto& D : Game.draws)
+    for (const auto& D : Game.scene.draws)
         DrawInstance(D);
     for (auto& Pair : Meshes)
     {
@@ -373,8 +373,8 @@ void FDhakaStage::Consume()
     }
     DrawWeather();
     ReflectWater();
-    Labels.Reset(int32(Game.labels.size()));
-    for (auto& D : Game.labels)
+    Labels.Reset(int32(Game.menus.labels.size()));
+    for (auto& D : Game.menus.labels)
     {
         if (D.Texture)
             ReadTexture(D.Texture);
@@ -383,9 +383,9 @@ void FDhakaStage::Consume()
             L.Text = UTF8_TO_TCHAR(D.caption.c_str());
         L.Item = std::move(D);
     }
-    for (const auto& Cue : Game.cues)
+    for (const auto& Cue : Game.notices.cues)
         Play(Cue);
-    Game.cues.clear();
+    Game.notices.cues.clear();
     if (Game.quit)
         UKismetSystemLibrary::QuitGame(&Owner, &Owner, EQuitPreference::Quit, false);
 }

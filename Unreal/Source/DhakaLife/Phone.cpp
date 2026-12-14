@@ -95,70 +95,71 @@ void icon(Canvas c, const App& app)
 }
 } // namespace
 
-void Game::listAcquaintances()
+void GameUI::listAcquaintances()
 {
     directory.clear();
-    for (const auto& [key, m] : met)
-        if (key.first == selected && m.days)
+    for (const auto& [key, m] : game.population.met)
+        if (key.first == game.household.selected && m.days)
             directory.push_back({Target::Resident, key.second, -1, {}, float(std::max(m.last, m.giftDay)),
-                                 people[key.second].name + "   /   " + m.relationship()});
-    for (const auto& [key, history] : customers)
+                                 game.population.people[key.second].name + "   /   " + m.relationship()});
+    for (const auto& [key, history] : game.shops.customers)
     {
-        if (key[0] != selected)
+        if (key[0] != game.household.selected)
             continue;
         int id = key[1], sign = key[2];
-        const auto& site = sites[id];
-        const auto& mesh = meshes.at(site.model);
-        const auto& shop = shopAt(id, sign);
+        const auto& site = game.city.sites[id];
+        const auto& mesh = game.city.meshes.at(site.model);
+        const auto& shop = game.city.shopAt(id, sign);
         V2 f = forward(site.yaw);
         float offset = (shop.offset - mesh.pivot.X) * site.w / mesh.size.X;
         V2 door = site.point - f * (.5f * site.d + .18f) + f.side() * offset;
-        string status = history.invited(clock) ? "Tea today" : history.regular(clock / 1440) ? "10% off"
+        string status = history.invited(game.sim.clock) ? "Tea today" : history.regular(game.sim.clock / 1440) ? "10% off"
                         : history.regularFrom >= 0 ? "10% off tomorrow" : to_string(history.days) + "/3 days";
         directory.push_back({Target::Store, id, sign, door, float(std::max(history.last, history.teaDay)),
-                             keeper(id, sign) + "   /   " + shop.name + "   /   " + status});
+                             game.city.keeper(id, sign) + "   /   " + shop.name + "   /   " + status});
     }
     std::stable_sort(directory.begin(), directory.end(), [](const Prompt& a, const Prompt& b) { return a.score > b.score; });
 }
 
-void Game::listBusinesses()
+void GameUI::listBusinesses()
 {
     directory.clear();
     std::array<int, 21> nearest;
     nearest.fill(-1);
-    for (int i = 0; i < int(sites.size()); ++i)
+    for (int i = 0; i < int(game.city.sites.size()); ++i)
     {
-        const auto& s = sites[i];
-        if (size_t(s.model) >= stores.size() || stores[s.model].empty())
+        const auto& s = game.city.sites[i];
+        if (size_t(s.model) >= game.city.stores.size() || game.city.stores[s.model].empty())
             continue;
         int& best = nearest[s.model];
-        if (best < 0 || (s.point - center).length() < (sites[best].point - center).length())
+        if (best < 0 ||
+            (s.point - game.avatar.center).length() < (game.city.sites[best].point - game.avatar.center).length())
             best = i;
     }
     for (int i : nearest)
     {
         if (i < 0)
             continue;
-        const auto& s = sites[i];
-        const auto& mesh = meshes.at(s.model);
+        const auto& s = game.city.sites[i];
+        const auto& mesh = game.city.meshes.at(s.model);
         V2 f = forward(s.yaw);
-        for (int j = 0; j < int(stores[s.model].size()); ++j)
+        for (int j = 0; j < int(game.city.stores[s.model].size()); ++j)
         {
-            const auto& shop = shopAt(i, j);
+            const auto& shop = game.city.shopAt(i, j);
             if (shop.kind == "home" || (panel == Panel::Careers && shop.kind != "work"))
                 continue;
             float offset = (shop.offset - mesh.pivot.X) * s.w / mesh.size.X;
             V2 point = s.point - f * (.5f * s.d + .18f) + f.side() * offset;
-            directory.push_back({Target::Store, i, j, point, (point - center).length(), shop.name});
+            directory.push_back({Target::Store, i, j, point, (point - game.avatar.center).length(), shop.name});
         }
     }
     std::sort(directory.begin(), directory.end(), [](const Prompt& a, const Prompt& b) { return a.score < b.score; });
 }
 
-void Game::drawPhone()
+void GameUI::drawPhone()
 {
     using namespace Ui;
-    const float w = screen.X / ui, h = screen.Y / ui;
+    const float w = game.scene.screen.X / ui, h = game.scene.screen.Y / ui;
     auto go = [this](Panel next) { return [this, next]() { open(next); }; };
     Canvas screenUI{*this};
     if (panel == Panel::Photo)
@@ -184,8 +185,9 @@ void Game::drawPhone()
     c.rect({-16, 9, 370, 640}, launcher ? ink : ivory, 255, 31);
     c.rect({123, 17, 92, 21}, shell, 255, 11);
     c.rect({197, 23, 9, 9}, 0x23414e);
-    c.label({9, 14, 111, 27}, string(days[clock / 1440 % 7]) + "   " + timeOf(clock), 15, launcher ? mint : teal);
-    c.label({226, 14, 108, 27}, names[selected], 15, launcher ? mint : teal, true);
+    c.label({9, 14, 111, 27}, string(days[game.sim.clock / 1440 % 7]) + "   " + timeOf(game.sim.clock), 15,
+            launcher ? mint : teal);
+    c.label({226, 14, 108, 27}, names[game.household.selected], 15, launcher ? mint : teal, true);
     c.rect({111, 635, 116, 5}, launcher ? mint : ink);
     if (!encounter)
     {
@@ -204,7 +206,7 @@ void Game::drawPhone()
             c.hit({91, 591, 156, 36}, go(Panel::Phone));
         }
     }
-    auto& r = family[selected];
+    auto& r = game.household.family[game.household.selected];
     auto title = [&](string text) { c.label({2, 47, 334, 40}, std::move(text), 27, ink); };
     auto info = [&](float y, string text, int color = teal, float size = 16)
     {
@@ -233,23 +235,23 @@ void Game::drawPhone()
     {
         return [this, p]()
         {
-            if (add(selected, p))
+            if (game.household.add(game.household.selected, p))
             {
                 open(Panel::None);
-                sound("cup");
+                game.notices.sound("cup");
             }
             else
-                menu.feedback = news;
+                game.actions.menu.feedback = game.notices.news;
         };
     };
     auto name = [this](Plan p)
     {
         if (p.kind == Trip)
-            return places[p.target].name;
+            return game.city.places[p.target].name;
         if (p.kind == Tea)
-            return catalog[p.target].name;
+            return game.city.catalog[p.target].name;
         if (p.kind == Call && p.target >= 0)
-            return "Call " + contacts[p.target].name;
+            return "Call " + game.city.contacts[p.target].name;
         return string(tasks[p.kind]);
     };
     auto pin = [this](V2 point, string caption)
@@ -258,7 +260,7 @@ void Game::drawPhone()
         {
             waypoint = point;
             waypointName = caption;
-            news = caption + " pinned on the minimap";
+            game.notices.news = caption + " pinned on the minimap";
             open(Panel::None);
         };
     };
@@ -268,11 +270,16 @@ void Game::drawPhone()
     {
         constexpr const char* seasons[] = {"Pre-monsoon", "Monsoon", "Post-monsoon", "Winter"};
         c.rect({0, 51, 338, 106}, 0x245055, 255, 19);
-        c.image({11, 58, 54, 54}, -3 - selected);
-        c.label({77, 57, 251, 28}, "Tk " + to_string(funds) + (overdue ? "   /   Bills due" : ""), 21, gold);
-        c.label({77, 85, 250, 23}, string(seasons[int(weather.season)]) + "   /   " + weather.conditions() +
-                "   /   " + to_string(int(std::round(weather.humidity * 100))) + "% humidity", 14, mint);
-        c.hit({0, 51, 68, 61}, [this]() { selected = 1 - selected; });
+        c.image({11, 58, 54, 54}, -3 - game.household.selected);
+        c.label({77, 57, 251, 28},
+                "Tk " + to_string(game.household.budget.funds) +
+                    (game.household.budget.overdue ? "   /   Bills due" : ""),
+                21, gold);
+        c.label({77, 85, 250, 23},
+                string(seasons[int(game.sim.weather.season)]) + "   /   " + game.sim.weather.conditions() + "   /   " +
+                    to_string(int(std::round(game.sim.weather.humidity * 100))) + "% humidity",
+                14, mint);
+        c.hit({0, 51, 68, 61}, [this]() { game.household.selected = 1 - game.household.selected; });
         c.hit({69, 51, 269, 61}, go(Panel::Budget));
         int i = 0;
         for (float v : {r.food, r.energy, r.clean, r.social, r.joy})
@@ -290,10 +297,10 @@ void Game::drawPhone()
             c.label({x - 55, y + 62, 110, 26}, app.name, 16, paper, true);
             c.hit({x - 54, y - 5, 108, 96}, [this, app]()
             {
-                if (app.panel == Panel::Photo && !room && !inside && zoom >= 10)
+                if (app.panel == Panel::Photo && !game.avatar.room && !game.avatar.inside && game.avatar.zoom >= 10)
                 {
-                    news = "Return to street view to take a photo";
-                    menu.feedback = news;
+                    game.notices.news = "Return to street view to take a photo";
+                    game.actions.menu.feedback = game.notices.news;
                     return;
                 }
                 open(app.panel);
@@ -303,25 +310,32 @@ void Game::drawPhone()
         for (int j = 0; j < 3; ++j)
         {
             Box b{j * 113.f, 493, 112, 48};
-            c.label(b, j == 0 ? (inside ? "Explore 3D" : "Home") : j == 1 ? "Bag   " + to_string(bag.size()) : "Settings",
+            c.label(b,
+                    j == 0   ? (game.avatar.inside ? "Explore 3D" : "Home")
+                    : j == 1 ? "Bag   " + to_string(game.household.bag.size())
+                             : "Settings",
                     16, paper, true);
             c.hit(b, [this, j]()
             {
                 if (!j)
-                    toggleHome();
+                    game.toggleHome();
                 else if (j == 1)
-                    openBag();
+                    game.actions.openBag();
                 else
                     open(Panel::Settings);
             });
         }
         for (int j = 0; j < 4; ++j)
         {
-            string rate = j == 0 ? (speed ? "Pause" : "Play") : j == 1 ? "1x" :
-                          j == 2 ? (inside ? "3x" : "8x") : (inside ? "8x" : "40x");
-            c.button({j * 86.f, 552, 80, 33}, rate, [this, j]() { speed = j ? j : (speed ? 0 : 1); }, speed == j);
+            string rate = j == 0 ? (game.sim.speed ? "Pause" : "Play") : j == 1 ? "1x" :
+                          j == 2 ? (game.avatar.inside ? "3x" : "8x") : (game.avatar.inside ? "8x" : "40x");
+            c.button(
+                {j * 86.f, 552, 80, 33}, rate, [this, j]() { game.sim.speed = j ? j : (game.sim.speed ? 0 : 1); },
+                game.sim.speed == j);
         }
-        c.label({4, 591, 251, 36}, menu.feedback.empty() ? "Tap portrait to switch player" : menu.feedback, 14, mint);
+        c.label({4, 591, 251, 36},
+                game.actions.menu.feedback.empty() ? "Tap portrait to switch player" : game.actions.menu.feedback, 14,
+                mint);
         return;
     }
     case Panel::Search:
@@ -330,9 +344,9 @@ void Game::drawPhone()
         c.rect({0, 94, 338, 39}, mint);
         c.label({10, 94, 318, 39}, query.empty() ? "Type a neighbourhood or landmark" : query + "_", 16, teal);
         vector<int> match;
-        for (int i = 0; i < int(places.size()); ++i)
+        for (int i = 0; i < int(game.city.places.size()); ++i)
         {
-            string key = places[i].name;
+            string key = game.city.places[i].name;
             for (auto& ch : key)
                 ch = char(std::tolower((unsigned char)ch));
             if (key.find(query) != string::npos)
@@ -344,26 +358,27 @@ void Game::drawPhone()
             row(215, "Clear search", [this]() { query.clear(); });
             break;
         }
-        if (std::find(match.begin(), match.end(), dest) == match.end())
-            dest = match.front();
+        if (std::find(match.begin(), match.end(), game.avatar.dest) == match.end())
+            game.avatar.dest = match.front();
         pages(int(match.size()), 5, 368);
         for (int j = 0; j < 5 && page * 5 + j < int(match.size()); ++j)
         {
             int k = match[page * 5 + j];
-            row(141 + j * 45.f, places[k].name, [this, k]() { dest = k; }, dest == k);
+            row(141 + j * 45.f, game.city.places[k].name, [this, k]() { game.avatar.dest = k; }, game.avatar.dest == k);
         }
-        auto trip = make(Trip, dest);
-        const auto& place = places[dest];
-        info(405, place.name + "   /   " + to_string(int((place.spawn - center).length() / Units)) + " m", ink, 18);
+        auto trip = game.household.make(Trip, game.avatar.dest);
+        const auto& place = game.city.places[game.avatar.dest];
+        info(405, place.name + "   /   " + to_string(int((place.spawn - game.avatar.center).length() / Units)) + " m",
+             ink, 18);
         info(432, place.pastime + "   /   " + to_string(trip.duration) + " min   /   Tk " + to_string(trip.cost));
         half(0, 467, "Plan outing", schedule(trip));
-        half(1, 467, "Explore 3D", [this]() { explore(dest); }, true);
+        half(1, 467, "Explore 3D", [this]() { game.explore(game.avatar.dest); }, true);
         if (waypointName == place.name)
             half(0, 515, "Clear pin", [this]() { waypointName.clear(); });
         else
             half(0, 515, "Pin destination", pin(place.spawn, place.name));
-        half(1, 515, zoom >= 10 && !planning ? "Street" : "Citywide", [this]() { cityView(); });
-        if (menu.feedback.empty() && !waypointName.empty() && waypointName != place.name)
+        half(1, 515, game.avatar.zoom >= 10 && !game.avatar.planning ? "Street" : "Citywide", [this]() { game.cityView(); });
+        if (game.actions.menu.feedback.empty() && !waypointName.empty() && waypointName != place.name)
         {
             info(561, "Clear pin   /   " + waypointName);
             c.hit({0, 559, 338, 31}, [this]() { waypointName.clear(); });
@@ -373,18 +388,22 @@ void Game::drawPhone()
     case Panel::Messages:
     {
         title("Messages");
-        info(91, string(names[1 - selected]) + "   /   Household bond " + to_string(bond) + "/100", ink, 19);
-        const auto meal = make(Meal);
-        half(0, 128, "Chat together", schedule(make(Chat)));
+        info(91,
+             string(names[1 - game.household.selected]) + "   /   Household bond " + to_string(game.household.bond) +
+                 "/100",
+             ink, 19);
+        const auto meal = game.household.make(Meal);
+        half(0, 128, "Chat together", schedule(game.household.make(Chat)));
         half(1, 128, "Dinner   Tk " + to_string(meal.cost), schedule(meal));
         info(185, "Outing invitations", ink, 19);
         // Each invitation goes to a real place served by that neighbour's encounter.
         std::array<int, 10> invitations;
         invitations.fill(-1);
-        for (int k = 0; k < int(places.size()); ++k)
+        for (int k = 0; k < int(game.city.places.size()); ++k)
         {
-            int& best = invitations[places[k].contact];
-            if (best < 0 || (places[k].spawn - center).length() < (places[best].spawn - center).length())
+            int& best = invitations[game.city.places[k].contact];
+            if (best < 0 || (game.city.places[k].spawn - game.avatar.center).length() <
+                                (game.city.places[best].spawn - game.avatar.center).length())
                 best = k;
         }
         vector<int> trips;
@@ -394,12 +413,13 @@ void Game::drawPhone()
         pages(int(trips.size()), 4, 526);
         for (int j = 0; j < 4 && 4 * page + j < int(trips.size()); ++j)
         {
-            int k = trips[4 * page + j], id = places[k].contact;
-            Plan trip = make(Trip, k);
+            int k = trips[4 * page + j], id = game.city.places[k].contact;
+            Plan trip = game.household.make(Trip, k);
             float y = 225 + j * 74.f;
             c.rect({0, y, 338, 66}, mint);
-            c.label({10, y + 3, 218, 28}, contacts[id].name + "   /   Friendship " + to_string(r.friends[id]), 16);
-            c.label({10, y + 31, 218, 27}, places[k].name + "   /   " + to_string(trip.duration) + " min", 15, teal);
+            c.label({10, y + 3, 218, 28}, game.city.contacts[id].name + "   /   Friendship " + to_string(r.friends[id]), 16);
+            c.label({10, y + 31, 218, 27}, game.city.places[k].name + "   /   " + to_string(trip.duration) + " min", 15,
+                    teal);
             c.button({235, y + 10, 94, 46}, "Join   Tk " + to_string(trip.cost), schedule(trip));
         }
         break;
@@ -408,27 +428,29 @@ void Game::drawPhone()
     {
         title("Wallet");
         c.rect({0, 91, 338, 74}, ink);
-        int free = available(), projected = free - overdue - Economy::DailyBills;
+        int free = game.household.budget.available(), projected = free - game.household.budget.overdue - Economy::DailyBills;
         int j = 0;
-        for (int v : {funds, free, savings})
+        for (int v : {game.household.budget.funds, free, game.household.budget.savings})
         {
             constexpr const char* captions[] = {"Cash", "Available", "Savings"};
             float x = j * 112.f;
             c.label({x, 97, 112, 23}, captions[j++], 15, mint, true);
             c.label({x + 3, 120, 106, 36}, "Tk " + to_string(v), 19, paper, true);
         }
-        info(168, "Reserved   Tk " + to_string(funds - free) + "     /     Overdue   Tk " + to_string(overdue),
-             overdue ? rust : teal);
+        info(168,
+             "Reserved   Tk " + to_string(game.household.budget.funds - free) + "     /     Overdue   Tk " +
+                 to_string(game.household.budget.overdue),
+             game.household.budget.overdue ? rust : teal);
         info(193, "Midnight bills   Tk " + to_string(Economy::DailyBills) + "     /     After bills   Tk " +
                   to_string(projected), projected < 0 ? rust : teal);
-        for (int i = 0; i < int(menu.actions.size()); ++i)
+        for (int i = 0; i < int(game.actions.menu.actions.size()); ++i)
         {
-            auto& a = menu.actions[i];
+            auto& a = game.actions.menu.actions[i];
             string text = a.price ? "Deposit Tk " + to_string(a.price) : a.label;
-            c.button({173.f * (i % 2), 228 + 38.f * (i / 2), 165, 33}, text, [this, i]() { choose(i); });
+            c.button({173.f * (i % 2), 228 + 38.f * (i / 2), 165, 33}, text, [this, i]() { game.actions.choose(i); });
         }
         Statement week;
-        for (const auto& day : statements)
+        for (const auto& day : game.household.budget.statements)
             for (size_t i = 0; i < day.amounts.size(); ++i)
                 week.amounts[i] += day.amounts[i];
         auto ledger = [&](float y, string caption, string today, string total)
@@ -443,11 +465,12 @@ void Game::drawPhone()
                                             "Travel and outings", "Home upgrades", "Bus launches", "Bills paid"};
         static_assert(std::size(captions) == size_t(Account::Count));
         for (size_t i = 0; i < week.amounts.size(); ++i)
-            ledger(332 + 25 * i, captions[i], to_string(statements.front().amounts[i]), to_string(week.amounts[i]));
+            ledger(332 + 25 * i, captions[i], to_string(game.household.budget.statements.front().amounts[i]),
+                   to_string(week.amounts[i]));
         c.rect({0, 535, 338, 25}, mint);
-        ledger(535, "Net change", to_string(statements.front().net()), to_string(week.net()));
-        if (menu.feedback.empty())
-            info(561, overdue ? "Overdue bills are paid from available cash first."
+        ledger(535, "Net change", to_string(game.household.budget.statements.front().net()), to_string(week.net()));
+        if (game.actions.menu.feedback.empty())
+            info(561, game.household.budget.overdue ? "Overdue bills are paid from available cash first."
                               : "Housing and utilities   Tk " + to_string(Economy::Housing) + "   /   Pantry   Tk " +
                                 to_string(Economy::Pantry), teal, 14);
         break;
@@ -455,47 +478,49 @@ void Game::drawPhone()
     case Panel::Lines:
     {
         title("Transport");
-        info(89, "Book a ride   /   Tk " + to_string(available()) + " available", ink, 18);
-        if (!onFoot())
+        info(89, "Book a ride   /   Tk " + to_string(game.household.budget.available()) + " available", ink, 18);
+        if (!game.avatar.onFoot())
             info(129, "Return to street level on foot to book a ride.");
-        else if (menu.actions.empty())
-            info(129, menu.detail);
-        for (int j = 0; j < int(menu.actions.size()); ++j)
+        else if (game.actions.menu.actions.empty())
+            info(129, game.actions.menu.detail);
+        for (int j = 0; j < int(game.actions.menu.actions.size()); ++j)
         {
-            auto& a = menu.actions[j];
+            auto& a = game.actions.menu.actions[j];
             row(122 + j * 46.f, a.label + "   /   " + to_string(a.minutes) + " min   /   Tk " + to_string(a.price),
-                [this, j]() { choose(j); });
+                [this, j]() { game.actions.choose(j); });
         }
-        info(311, "Bus lines   " + to_string(buses.size()) + " / 6", ink, 19);
-        if (!buses.empty())
+        info(311, "Bus lines   " + to_string(game.transport.buses.size()) + " / 6", ink, 19);
+        if (!game.transport.buses.empty())
         {
-            const auto& b = buses[line];
-            info(340, "Line " + to_string(line + 1) + "   /   " + to_string(int(b.route.length())) + " m   /   " + busStatus(b));
+            const auto& b = game.transport.buses[game.transport.line];
+            info(340, "Line " + to_string(game.transport.line + 1) + "   /   " + to_string(int(b.route.length())) +
+                          " m   /   " + busStatus(b));
             info(366, to_string(b.trips) + " arrivals   /   Tk " + to_string(b.earnings) + " after costs");
-            half(0, 402, "Next service", [this]() { line = (line + 1) % int(buses.size()); });
+            half(0, 402, "Next service",
+                 [this]() { game.transport.line = (game.transport.line + 1) % int(game.transport.buses.size()); });
             half(1, 402, "Fit route", [this]()
             {
-                const auto& pathNodes = buses[line].route.nodes;
-                resetView();
-                center = (nodes[pathNodes.front()] + nodes[pathNodes.back()]) * (Units * .5f);
-                zoom = 10;
+                const auto& pathNodes = game.transport.buses[game.transport.line].route.nodes;
+                game.resetView();
+                game.avatar.center =
+                    (game.city.nodes[pathNodes.front()] + game.city.nodes[pathNodes.back()]) * (Units * .5f);
+                game.avatar.zoom = 10;
                 for (int n : pathNodes)
-                    zoom = std::max(zoom, (nodes[n] * Units - center).length() * 1.28f);
+                    game.avatar.zoom =
+                        std::max(game.avatar.zoom, (game.city.nodes[n] * Units - game.avatar.center).length() * 1.28f);
             });
             half(0, 450, "Retire without refund", [this]()
             {
-                if (riding >= 0)
-                    leaveBus();
-                buses.erase(buses.begin() + line);
-                bus = -1;
-                line = 0;
+                if (game.avatar.riding >= 0)
+                    game.actions.leaveBus();
+                game.transport.retire();
                 open(Panel::Lines);
             });
             half(1, 450, "Follow bus", [this]()
             {
-                resetView();
-                bus = line;
-                zoom = 1.58f;
+                game.resetView();
+                game.avatar.bus = game.transport.line;
+                game.avatar.zoom = 1.58f;
             });
         }
         else
@@ -504,13 +529,13 @@ void Game::drawPhone()
             info(387, "Earn 20% after diesel and crew costs.");
             info(420, "Peak hours   07:00 – 10:00 and 16:00 – 20:00");
         }
-        if (buses.size() < 6)
+        if (game.transport.buses.size() < 6)
             row(515, "Run a bus line", [this]()
             {
-                resetView();
-                planning = true;
-                zoom = std::max(zoom, 55.f);
-                news = "Pick the first stop";
+                game.resetView();
+                game.avatar.planning = true;
+                game.avatar.zoom = std::max(game.avatar.zoom, 55.f);
+                game.notices.news = "Pick the first stop";
             }, true);
         break;
     }
@@ -518,10 +543,10 @@ void Game::drawPhone()
     {
         title("Careers");
         info(93, "Freelance design   /   Level " + to_string(r.level()), ink, 19);
-        Plan job = make(Work);
+        Plan job = game.household.make(Work);
         row(137, "Commission   /   " + to_string(job.duration) + " min   /   Up to Tk " + to_string(r.pay()),
             schedule(job), true);
-        Plan practice = make(Learn);
+        Plan practice = game.household.make(Learn);
         row(186, "Practice design   /   " + to_string(practice.duration) + " min", schedule(practice));
         info(257, "Packing shifts   /   Tk " + to_string(Economy::ShiftPay) + " per hour", ink, 19);
         info(290, "Pin a mill and ask at the counter.");
@@ -537,22 +562,23 @@ void Game::drawPhone()
     }
     case Panel::Marketplace:
         title("Marketplace");
-        info(99, "Tk " + to_string(available()) + " available", ink, 19);
+        info(99, "Tk " + to_string(game.household.budget.available()) + " available", ink, 19);
         row(143, "Food delivery", go(Panel::Delivery), true);
         row(195, "Find local shops", go(Panel::Businesses));
-        row(247, "Household bag   " + to_string(bag.size()) + " / " + to_string(Capacity), [this]() { openBag(); });
+        row(247, "Household bag   " + to_string(game.household.bag.size()) + " / " + to_string(Household::Capacity),
+            [this]() { game.actions.openBag(); });
         info(333, "Sadarghat apartment", ink, 19);
         row(379, "Decor and upgrades", go(Panel::Decor));
-        row(431, inside ? "Explore 3D" : "Go home", [this]() { toggleHome(); });
+        row(431, game.avatar.inside ? "Explore 3D" : "Go home", [this]() { game.toggleHome(); });
         break;
     case Panel::Businesses:
         title("Businesses");
-        info(90, openNow() ? "Open until 21:50   /   Tap to pin" : "Opens at 06:15   /   Tap to pin");
+        info(90, game.sim.openNow() ? "Open until 21:50   /   Tap to pin" : "Opens at 06:15   /   Tap to pin");
         pages(int(directory.size()), 8, 516);
         for (int j = 0; j < 8 && page * 8 + j < int(directory.size()); ++j)
         {
             const auto& p = directory[page * 8 + j];
-            row(125 + 48.f * j, p.title + "   /   " + shopAt(p.id, p.sign).kind + "   /   " +
+            row(125 + 48.f * j, p.title + "   /   " + game.city.shopAt(p.id, p.sign).kind + "   /   " +
                 to_string(int(p.score / Units)) + " m", pin(p.point, p.title));
         }
         break;
@@ -564,14 +590,15 @@ void Game::drawPhone()
         vector<int> items;
         if (food)
         {
-            info(92, "Tk " + to_string(Economy::DeliveryFee) + " fee included   /   Tk " + to_string(available()) + " free");
-            for (int i = 0; i < int(catalog.size()); ++i)
-                if (catalog[i].edible())
+            info(92, "Tk " + to_string(Economy::DeliveryFee) + " fee included   /   Tk " +
+                         to_string(game.household.budget.available()) + " free");
+            for (int i = 0; i < int(game.city.catalog.size()); ++i)
+                if (game.city.catalog[i].edible())
                     items.push_back(i);
         }
         else
         {
-            row(94, string(names[1 - selected]) + "   /   Family   /   Send message", go(Panel::Messages));
+            row(94, string(names[1 - game.household.selected]) + "   /   Family   /   Send message", go(Panel::Messages));
             half(0, 143, "Residents", go(Panel::Residents));
             half(1, 143, "Businesses", go(Panel::Businesses));
             info(192, "Neighbours   /   Tap a friend to call");
@@ -581,22 +608,24 @@ void Game::drawPhone()
         for (int j = 0; j < limit && page * limit + j < n; ++j)
         {
             int k = page * limit + j;
-            auto p = make(food ? Tea : Call, food ? items[k] : k);
+            auto p = game.household.make(food ? Tea : Call, food ? items[k] : k);
             float y = (food ? 127 : 227) + j * 48.f;
             if (food)
                 row(y, name(p) + "   /   Tk " + to_string(p.cost), schedule(p));
             else if (r.friends[k])
-                row(y, contacts[k].name + "   /   Friendship " + to_string(r.friends[k]) + "   /   30 min", schedule(p));
+                row(y, game.city.contacts[k].name + "   /   Friendship " + to_string(r.friends[k]) + "   /   30 min",
+                    schedule(p));
             else
-                info(y + 6, contacts[k].name + "   /   Meet on an outing");
+                info(y + 6, game.city.contacts[k].name + "   /   Meet on an outing");
         }
         break;
     }
     case Panel::Plans:
     {
         title("Calendar");
-        info(91, string(names[selected]) + "   /   " + to_string(r.queue.size()) + " of 4 plans", ink, 19);
-        c.button({204, 89, 134, 34}, "View " + string(names[1 - selected]), [this]() { selected = 1 - selected; });
+        info(91, string(names[game.household.selected]) + "   /   " + to_string(r.queue.size()) + " of 4 plans", ink, 19);
+        c.button({204, 89, 134, 34}, "View " + string(names[1 - game.household.selected]),
+                 [this]() { game.household.selected = 1 - game.household.selected; });
         if (r.queue.empty())
         {
             c.rect({0, 146, 338, 105}, mint, 255, 14);
@@ -604,7 +633,7 @@ void Game::drawPhone()
             c.button({18, 197, 145, 39}, "Plan outing", go(Panel::Search));
             c.button({175, 197, 145, 39}, "Find work", go(Panel::Careers));
         }
-        int start = clock;
+        int start = game.sim.clock;
         for (int j = 0; j < int(r.queue.size()); ++j)
         {
             auto p = r.queue[j];
@@ -613,10 +642,13 @@ void Game::drawPhone()
             c.label({10, y + 3, 215, 27}, name(p), 17);
             int end = start + p.duration - p.elapsed;
             c.label({10, y + 30, 215, 26}, timeOf(start) + " – " + timeOf(end) + "   /   Tk " + to_string(p.cost), 15, teal);
-            c.button({237, y + 11, 93, 40}, "Cancel", [this, j]() { cancel(selected, j); });
+            c.button({237, y + 11, 93, 40}, "Cancel", [this, j]() { game.household.cancel(game.household.selected, j); });
             start = end;
         }
-        info(413, waiting(selected) ? "Waiting for furniture. Times may change." : "Daily events", ink, 18);
+        info(413,
+             game.household.waiting(game.household.selected) ? "Waiting for furniture. Times may change."
+                                                             : "Daily events",
+             ink, 18);
         info(440, "06:15 – 21:50    Shops open");
         info(466, "00:00    Restock and bills of Tk " + to_string(Economy::DailyBills));
         half(0, 505, "Add activity", go(Panel::Activities), true);
@@ -629,7 +661,7 @@ void Game::drawPhone()
         int j = 0;
         for (Task kind : {Cook, Nap, Sleep, Shower, Read, Music, Work, Learn, Chat, Meal, Garden, Call})
         {
-            auto p = make(kind);
+            auto p = game.household.make(kind);
             float x = 173.f * (j % 2), y = 92 + 63.f * (j / 2);
             c.rect({x, y, 165, 56}, teal);
             c.hit({x, y, 165, 56}, schedule(p));
@@ -648,28 +680,17 @@ void Game::drawPhone()
         info(96, "Colour palette");
         for (int i = 0; i < 3; ++i)
             c.button({115.f * i, 132, 108, 41}, i == 0 ? "Jade" : i == 1 ? "Hibiscus" : "Indigo",
-                     [this, i]() { palette = i; }, palette == i);
-        constexpr int prices[] = {620, 890, 480, 1800}, bits[] = {1, 2, 8, 16};
-        constexpr const char* items[] = {"Pressure cooker", "Woven bedside rug", "Indoor palms", "Second monitor"};
-        info(207, "Upgrades   /   Tk " + to_string(available()) + " available", ink, 18);
-        for (int i = 0; i < 4; ++i)
+                     [this, i]() { game.household.palette = i; }, game.household.palette == i);
+        info(207, "Upgrades   /   Tk " + to_string(game.household.budget.available()) + " available", ink, 18);
+        for (int i = 0; i < int(std::size(Household::upgradesForSale)); ++i)
         {
-            int bit = bits[i], price = prices[i];
-            bool owned = upgrades & bit;
-            row(249 + 57.f * i, string(items[i]) + (owned ? "   /   Installed" : "   /   Tk " + to_string(price)),
-                [this, bit, price]()
+            const auto& item = Household::upgradesForSale[i];
+            bool owned = game.household.upgrades & item.bit;
+            row(249 + 57.f * i, string(item.name) + (owned ? "   /   Installed" : "   /   Tk " + to_string(item.price)),
+                [this, i, owned]()
                 {
-                    if (upgrades & bit)
-                        return;
-                    if (available() < price)
-                    {
-                        menu.feedback = "Not enough unreserved money";
-                        return;
-                    }
-                    upgrades |= bit;
-                    post(Account::Home, -price);
-                    menu.feedback.clear();
-                    sound("chime");
+                    if (!owned)
+                        game.actions.menu.feedback = game.household.buyUpgrade(i) ? "" : "Not enough unreserved money";
                 }, owned);
         }
         info(492, "Installed upgrades give +12 Fun per use.");
@@ -690,7 +711,7 @@ void Game::drawPhone()
             const auto& entry = directory[page * 7 + j];
             float y = 134 + 53.f * j;
             if (entry.kind == Target::Store)
-                row(y, entry.title, pin(entry.point, shopAt(entry.id, entry.sign).name));
+                row(y, entry.title, pin(entry.point, game.city.shopAt(entry.id, entry.sign).name));
             else
                 row(y, entry.title, [this, id = entry.id]() { focus = id; open(Panel::Profile); });
         }
@@ -698,28 +719,28 @@ void Game::drawPhone()
     }
     case Panel::Profile:
     {
-        const auto& person = people[focus];
+        const auto& person = game.population.people[focus];
         const auto& life = person.life;
-        auto it = met.find({selected, focus});
-        Memory m = it == met.end() ? Memory{} : it->second;
+        auto it = game.population.met.find({game.household.selected, focus});
+        Memory m = it == game.population.met.end() ? Memory{} : it->second;
         constexpr const char* traits[] = {"Outgoing", "Reserved", "Generous"};
         constexpr const char* goals[] = {"Save Tk", "School days", "Days out visiting", "Shopping days"};
         title(person.name);
-        info(87, occupation(focus) + "   /   " + traits[int(life.personality)], ink, 18);
+        info(87, game.population.occupation(focus) + "   /   " + traits[int(life.personality)], ink, 18);
         info(115, "Wallet Tk " + to_string(life.wallet) + (life.income ? "   /   Tk " +
                   to_string(life.income) + " per shift" : "   /   Household allowance"));
         if (life.favourite >= 0)
-            info(143, "Loves " + catalog[life.favourite].name);
+            info(143, "Loves " + game.city.catalog[life.favourite].name);
         string items;
         for (int k : life.inventory)
-            items += (items.empty() ? "" : ", ") + catalog[k].name;
+            items += (items.empty() ? "" : ", ") + game.city.catalog[k].name;
         info(171, items.empty() ? "Empty bag" : "Carrying " + items);
         c.rect({0, 210, 338, 75}, mint);
         c.label({10, 214, 318, 29}, "Happiness " + to_string(life.happiness) + "   Stress " +
                 to_string(life.stress) + "   Reputation " + to_string(life.reputation), 15);
         c.label({10, 246, 318, 29}, string(goals[int(life.goal)]) + "   " + to_string(life.progress) +
                 " / " + to_string(life.target()) + (life.progress == life.target() ? "   Achieved" : ""), 16, teal);
-        info(294, string(names[selected]) + "   /   " + m.relationship() + "   /   " +
+        info(294, string(names[game.household.selected]) + "   /   " + m.relationship() + "   /   " +
                   to_string(m.affinity) + " affinity", ink, 18);
         if (m.days)
             info(323, "Met day " + to_string(m.first + 1) + "   /   Last spoke day " + to_string(m.last + 1) +
@@ -727,24 +748,24 @@ void Game::drawPhone()
         else
             info(323, m.wave >= 0 ? "Waved to you on day " + to_string(m.wave + 1) : "You haven’t met yet");
         if (m.gift >= 0)
-            info(351, "Remembers your " + catalog[m.gift].name);
+            info(351, "Remembers your " + game.city.catalog[m.gift].name);
         else if (life.chatPartner >= 0)
-            info(351, "Last chat with " + people[life.chatPartner].name);
-        if (m.days && m.last < clock / 1440 && person.activity != Sleeping)
+            info(351, "Last chat with " + game.population.people[life.chatPartner].name);
+        if (m.days && m.last < game.sim.clock / 1440 && person.activity != Sleeping)
             row(379, "Send a message", [this]()
             {
-                news = greetResident(focus, true);
-                family[selected].social += 6;
-                family[selected].clamp();
+                game.notices.news = game.population.greetResident(focus, true);
                 open(Panel::None);
-                sound("chime");
+                game.notices.sound("chime");
             }, true);
         else if (m.days)
-            info(384, m.last == clock / 1440 ? "Caught up today" : "Asleep   /   Message later");
+            info(384, m.last == game.sim.clock / 1440 ? "Caught up today" : "Asleep   /   Message later");
         if (life.relative >= 0)
-            row(427, "Family   /   " + people[life.relative].name, [this, id = life.relative]() { focus = id; });
+            row(427, "Family   /   " + game.population.people[life.relative].name,
+                [this, id = life.relative]() { focus = id; });
         if (life.friendId >= 0)
-            row(475, "Friend   /   " + people[life.friendId].name, [this, id = life.friendId]() { focus = id; });
+            row(475, "Friend   /   " + game.population.people[life.friendId].name,
+                [this, id = life.friendId]() { focus = id; });
         half(0, 523, "See day", go(Panel::Day));
         half(1, 523, "People & shops", go(Panel::Acquaintances));
         break;
@@ -753,9 +774,9 @@ void Game::drawPhone()
     case Panel::Day:
     {
         title(panel == Panel::Day ? "Day schedule" : "Residents");
-        auto& person = people[focus];
+        auto& person = game.population.people[focus];
         info(93, person.name + "   /   " + to_string(person.age) + " years", ink, 20);
-        info(129, places[person.district].name + "   /   " + residentAction(focus).label);
+        info(129, game.city.places[person.district].name + "   /   " + game.population.residentAction(focus).label);
         info(158, person.current.route ? person.current.route->name : "At home");
         if (panel == Panel::Day)
         {
@@ -769,41 +790,45 @@ void Game::drawPhone()
                 }
             if (person.cancelledByWeather)
                 info(336, "Outing cancelled due to rain", rust);
-            info(361, "Wake " + timeOf(person.wake) + "   Dinner " + timeOf(person.dinner) + "   Sleep " + timeOf(person.bed));
+            info(361, "Wake " + timeOf(person.wake) + "   Dinner " + timeOf(person.dinner) + "   Sleep " +
+                          timeOf(person.bed));
         }
         else
         {
             for (int i = 0; i < 8; ++i)
                 c.label({3 + 170.f * (i % 2), 211 + 36.f * (i / 2), 162, 31},
-                        string(activities[i]) + "    " + to_string(totals[i]), 16);
-            int col = std::clamp(int((person.seat[0].X / Units - dx) / sx), 0, cols - 1);
-            int index = std::clamp(int((person.seat[0].Y / Units - dy) / sy), 0, rows - 1);
-            info(353, "Home density   " + to_string(density[index * cols + col]) + " people / km²");
+                        string(activities[i]) + "    " + to_string(game.population.totals[i]), 16);
+            int col = std::clamp(int((person.seat[0].X / Units - game.city.dx) / game.city.sx), 0, game.city.cols - 1);
+            int index = std::clamp(int((person.seat[0].Y / Units - game.city.dy) / game.city.sy), 0, game.city.rows - 1);
+            info(353, "Home density   " + to_string(game.city.density[index * game.city.cols + col]) + " people / km²");
         }
         half(0, 395, "View profile", go(Panel::Profile));
         half(1, 395, "People & shops", go(Panel::Acquaintances));
-        c.button({0, 447, 108, 41}, "Previous", [this]() { focus = (focus + int(people.size()) - 1) % int(people.size()); });
-        c.button({115, 447, 96, 41}, "Next", [this]() { focus = (focus + 1) % int(people.size()); });
+        c.button({0, 447, 108, 41}, "Previous", [this]() {
+            focus = (focus + int(game.population.people.size()) - 1) % int(game.population.people.size());
+        });
+        c.button({115, 447, 96, 41}, "Next", [this]() { focus = (focus + 1) % int(game.population.people.size()); });
         c.button({218, 447, 120, 41}, panel == Panel::Day ? "Overview" : "See day",
                  go(panel == Panel::Day ? Panel::Residents : Panel::Day));
         auto follow = [this]()
         {
-            resetView();
-            tracked = focus;
-            zoom = .69f;
-            yaw = people[focus].activity == Travel ? people[focus].dir.yaw() : 0;
+            game.resetView();
+            game.avatar.tracked = focus;
+            game.avatar.zoom = .69f;
+            game.avatar.yaw = game.population.people[focus].activity == Travel ? game.population.people[focus].dir.yaw() : 0;
         };
         half(0, 501, "Find a walker", [this, follow]()
         {
-            if (travellers.empty())
+            if (game.population.travellers.empty())
             {
-                menu.feedback = "No residents are walking right now";
+                game.actions.menu.feedback = "No residents are walking right now";
                 return;
             }
-            focus = *std::min_element(travellers.begin(), travellers.end(), [this](int a, int b)
-            {
-                return (people[a].pos - center).length() < (people[b].pos - center).length();
-            });
+            focus = *std::min_element(game.population.travellers.begin(), game.population.travellers.end(),
+                                      [this](int a, int b) {
+                                          return (game.population.people[a].pos - game.avatar.center).length() <
+                                                 (game.population.people[b].pos - game.avatar.center).length();
+                                      });
             follow();
         });
         half(1, 501, "Follow in 3D", follow, true);
@@ -811,8 +836,8 @@ void Game::drawPhone()
     }
     case Panel::Encounter:
     {
-        auto& place = places[family[pending()].current()->target];
-        auto& person = contacts[place.contact];
+        auto& place = game.city.places[game.household.family[game.household.pending()].current()->target];
+        auto& person = game.city.contacts[place.contact];
         title("Messages");
         info(108, person.name + "   /   " + place.name, ink, 19);
         c.rect({0, 156, 338, 220}, mint, 255, 18);
@@ -830,13 +855,13 @@ void Game::drawPhone()
                 text += ch;
         }
         c.label({16, y, 306, 31}, text, 18);
-        row(424, "Chat with " + person.name, [this]() { answer(true); }, true);
-        row(480, person.activity, [this]() { answer(false); });
+        row(424, "Chat with " + person.name, [this]() { game.answer(true); }, true);
+        row(480, person.activity, [this]() { game.answer(false); });
         break;
     }
     default: break;
     }
-    if (!menu.feedback.empty())
-        c.label({0, 561, 338, 29}, menu.feedback, 15, ink, true);
+    if (!game.actions.menu.feedback.empty())
+        c.label({0, 561, 338, 29}, game.actions.menu.feedback, 15, ink, true);
 }
 } // namespace Dhaka

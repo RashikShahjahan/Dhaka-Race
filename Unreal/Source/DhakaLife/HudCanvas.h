@@ -40,7 +40,7 @@ inline constexpr const char* needs[] = {"Food", "Energy", "Clean", "Social", "Fu
 
 struct Canvas
 {
-    Game& game;
+    GameUI& game;
     float x = 0, y = 0;
     Box scaled(Box b) const
     {

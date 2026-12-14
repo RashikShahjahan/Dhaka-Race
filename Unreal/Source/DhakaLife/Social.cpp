@@ -1,4 +1,4 @@
-#include "Life.h"
+#include "Simulation.h"
 
 namespace Dhaka
 {
@@ -18,17 +18,17 @@ const char* Memory::relationship() const
     return days ? "Acquaintance" : wave >= 0 ? "Familiar face" : "Stranger";
 }
 
-vector<ResidentLife> Game::initialLives() const
+vector<ResidentLife> Population::initialLives() const
 {
     // Pick treats that the player can actually find on the street.
     vector<int> treats;
-    for (const auto& model : stores)
+    for (const auto& model : city.stores)
         for (const auto& shop : model)
             for (int k : shop.stock)
-                if (catalog[k].edible() && catalog[k].price <= 100 &&
+                if (city.catalog[k].edible() && city.catalog[k].price <= 100 &&
                     std::find(treats.begin(), treats.end(), k) == treats.end())
                     treats.push_back(k);
-    std::sort(treats.begin(), treats.end(), [&](int a, int b) { return catalog[a].id < catalog[b].id; });
+    std::sort(treats.begin(), treats.end(), [&](int a, int b) { return city.catalog[a].id < city.catalog[b].id; });
     vector<ResidentLife> lives(people.size());
     std::map<int, vector<int>> households;
     std::map<std::pair<int, int>, vector<int>> peers;
@@ -73,7 +73,7 @@ vector<ResidentLife> Game::initialLives() const
     return lives;
 }
 
-string Game::occupation(int id) const
+string Population::occupation(int id) const
 {
     const auto& p = people[id];
     if (p.role == 2)
@@ -83,11 +83,11 @@ string Game::occupation(int id) const
     return p.age < 5 ? "Preschooler" : p.age >= 66 ? "Retired" : "Homemaker";
 }
 
-void Game::finishResidentDay()
+void Population::finishResidentDay()
 {
     // Settle the outgoing timetable once, even for off-camera residents.
     // A night shift pays on its return day, never on both sides of midnight.
-    int day = clock / 1440 - 1;
+    int day = sim.clock / 1440 - 1;
     for (auto& p : people)
     {
         auto& life = p.life;
@@ -108,7 +108,7 @@ void Game::finishResidentDay()
         }
         if (shopped && life.orderDay != day && life.favourite >= 0)
         {
-            int cost = catalog[life.favourite].price;
+            int cost = city.catalog[life.favourite].price;
             if (life.wallet >= cost)
             {
                 life.wallet -= cost;
@@ -136,9 +136,9 @@ void Game::finishResidentDay()
     }
 }
 
-void Game::converse(int id, int other)
+void Population::converse(int id, int other)
 {
-    int day = clock / 1440;
+    int day = sim.clock / 1440;
     auto& a = people[id].life;
     auto& b = people[other].life;
     if (a.chatDay == day || b.chatDay == day)
@@ -151,39 +151,39 @@ void Game::converse(int id, int other)
     b.feel(close ? 8 : 4, close ? -9 : -4, 1);
 }
 
-void Game::orderSnack(int id, int site)
+void Population::orderSnack(int id, int site)
 {
     auto& life = people[id].life;
-    if (life.orderDay == clock / 1440 || life.inventory.size() >= ResidentLife::Capacity)
+    if (life.orderDay == sim.clock / 1440 || life.inventory.size() >= ResidentLife::Capacity)
         return;
     int choice = -1;
-    for (const auto& store : stores[sites[site].model])
+    for (const auto& store : city.stores[city.sites[site].model])
         for (int k : store.stock)
-            if (catalog[k].edible() && catalog[k].price <= life.wallet &&
+            if (city.catalog[k].edible() && city.catalog[k].price <= life.wallet &&
                 (choice < 0 || k == life.favourite ||
-                 (choice != life.favourite && catalog[k].price < catalog[choice].price)))
+                 (choice != life.favourite && city.catalog[k].price < city.catalog[choice].price)))
                 choice = k;
     if (choice < 0)
         return;
-    life.wallet -= catalog[choice].price;
+    life.wallet -= city.catalog[choice].price;
     life.inventory.push_back(choice);
-    life.orderDay = clock / 1440;
+    life.orderDay = sim.clock / 1440;
     life.feel(choice == life.favourite ? 5 : 2, -2);
 }
 
-string Game::keeper(int site, int sign) const
+string City::keeper(int site, int sign) const
 {
     constexpr const char* names[] = {"Nasrin", "Jamal", "Laila", "Salim", "Ayesha", "Parvez",
                                      "Rubi", "Faisal", "Rehana", "Masud", "Shirin", "Anis"};
     return names[weatherSeed(sites[site].shopSeed() + 31 * sign) % std::size(names)];
 }
 
-string Game::greetResident(int id, bool message)
+string Population::greetResident(int id, bool message)
 {
     auto& p = people[id];
     auto& life = p.life;
-    auto& memory = met[{selected, id}];
-    int day = clock / 1440;
+    auto& memory = met[{household.selected, id}];
+    int day = sim.clock / 1440;
     if (memory.last == day)
         return "Already caught up today";
     int referral = -1;
@@ -191,7 +191,7 @@ string Game::greetResident(int id, bool message)
     {
         memory.first = day;
         for (int other : {life.relative, life.friendId})
-            if (auto it = met.find({selected, other}); it != met.end() && it->second.affinity >= 35)
+            if (auto it = met.find({household.selected, other}); it != met.end() && it->second.affinity >= 35)
             {
                 referral = other;
                 memory.affinity += 8;
@@ -201,26 +201,31 @@ string Game::greetResident(int id, bool message)
     bool tense = life.tense();
     int gain = life.personality == Temperament::Outgoing ? 15 : life.personality == Temperament::Reserved ? 9 : 12;
     if (message)
+    {
         gain = (gain + 1) / 2;
+        auto& sender = household.family[household.selected];
+        sender.social += 6;
+        sender.clamp();
+    }
     memory.affinity = std::min(100, memory.affinity + (tense ? gain / 2 : gain));
     ++memory.days;
     memory.last = day;
     life.feel(6, -5, 1);
     if (referral >= 0)
         return p.name + "   “" + people[referral].name + " told me about you!”";
-    if (!message && memory.affinity >= 35 && !life.inventory.empty() && bag.size() < Capacity &&
+    if (!message && memory.affinity >= 35 && !life.inventory.empty() && household.bag.size() < Household::Capacity &&
         (life.personality == Temperament::Generous || memory.affinity >= 70))
     {
         int item = life.inventory.back();
         life.inventory.pop_back();
-        bag.push_back(item);
+        household.bag.push_back(item);
         life.feel(4, 0, 3);
-        return p.name + " shared " + catalog[item].name + " with you";
+        return p.name + " shared " + city.catalog[item].name + " with you";
     }
     if (tense)
         return p.name + "   “It’s been a long day. Thanks for checking in.”";
     if (memory.gift >= 0 && day - memory.giftDay <= 2)
-        return p.name + "   “Thanks again for the " + catalog[memory.gift].name + "!”";
+        return p.name + "   “Thanks again for the " + city.catalog[memory.gift].name + "!”";
     if (message)
         return p.name + (life.progress == life.target() ? "   “I finally reached my goal!”"
                          : p.activity == Working ? "   “Busy shift today. See you after work!”"
@@ -228,20 +233,20 @@ string Game::greetResident(int id, bool message)
                          : p.activity == Shopping ? "   “Just picking up a few things!”"
                          : "   “Glad you wrote. How’s your day?”");
     if (memory.days == 1 && life.favourite >= 0)
-        return p.name + "   “Nice to meet you! I love " + catalog[life.favourite].name + ".”";
+        return p.name + "   “Nice to meet you! I love " + city.catalog[life.favourite].name + ".”";
     return p.name + (memory.affinity >= 35 ? "   “There’s my friend!”" : "   “Good to see you again!”");
 }
 
-string Game::shareFood(int id, int slot)
+string Population::shareFood(int id, int slot)
 {
     auto& p = people[id];
-    auto& memory = met.at({selected, id});
-    int item = bag[slot];
+    auto& memory = met.at({household.selected, id});
+    int item = household.bag[slot];
     bool favourite = p.life.favourite == item;
     p.life.inventory.push_back(item);
-    bag.erase(bag.begin() + slot);
+    household.bag.erase(household.bag.begin() + slot);
     p.life.feel(favourite ? 15 : 7, -8);
-    memory.giftDay = clock / 1440;
+    memory.giftDay = sim.clock / 1440;
     memory.gift = item;
     memory.affinity = std::min(100, memory.affinity + (favourite ? 20 : 8));
     return p.name + (favourite ? "   “You remembered my favourite!”" : "   “I’ll save it for later. Thank you!”");

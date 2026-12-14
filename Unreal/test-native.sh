@@ -5,14 +5,21 @@ export DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer
 work=$(mktemp -d)
 trap 'rm -f "$work/test" "$work/test.sav" "$work/test.sav.tmp" "$work/preview.pcm"; rmdir "$work"' EXIT
 src=Source/DhakaLife
+simulation=("$src"/{City,Navigation,Traffic,Player,Population,Commerce,Household,Residents,Social,Weather}.cpp)
+compiler=(xcrun clang++ -std=c++20 -O2 -Wall -Wextra -Werror -I"$src")
 case "${1:-}" in
+    --systems)
+        "${compiler[@]}" "${simulation[@]}" Tests/Systems.cpp -lz -o "$work/test"
+        "$work/test"
+        exit 0 ;;
     "") test_source=Tests/Native.cpp ;;
     --benchmark) test_source=Tests/Benchmark.cpp ;;
     --audio) test_source=Tests/Soundscape.cpp; python3 soundscape.py ;;
-    *) echo "Usage: $0 [--benchmark|--audio]" >&2; exit 2 ;;
+    *) echo "Usage: $0 [--systems|--benchmark|--audio]" >&2; exit 2 ;;
 esac
 python3 bake.py
-xcrun clang++ -std=c++20 -O2 -Wall -Wextra -Werror -I"$src" "$src"/{City,Navigation,Traffic,Household,Residents,Social,Animation,World,Controls,Interactions,Interiors,Interface,Phone,Weather,Soundscape,SoundMix}.cpp \
+"${compiler[@]}" "${simulation[@]}" \
+    "$src"/{Game,Persistence,Animation,World,Controls,Interactions,Interiors,Interface,Phone,Soundscape,SoundMix}.cpp \
     "$test_source" -lz -o "$work/test"
 if [[ "$test_source" == Tests/Native.cpp ]]; then
     "$work/test" Content/Runtime/Dhaka.dhk "$work/test.sav"

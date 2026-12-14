@@ -1,4 +1,4 @@
-#include "Life.h"
+#include "Simulation.h"
 
 namespace Dhaka
 {
@@ -127,7 +127,7 @@ const char* Weather::conditions() const
     return "Fair";
 }
 
-void Game::buildUmbrellas()
+void City::buildUmbrellas()
 {
     constexpr int cloth[] = {0x164760, 0xa13945, 0x645080, 0x286459};
     for (int style = 0; style < 4; ++style)
