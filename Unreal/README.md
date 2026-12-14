@@ -36,7 +36,7 @@ The first command builds a standalone test executable with Apple Clang and uses 
 
 The second command stages offline data and builds the Mac editor module. [Materials.py](Materials.py) authors the environment and character materials. [RoadMaterial.py](RoadMaterial.py) builds the street material from [Road.ush](Road.ush) and generates the tileable noise lookup if missing. The last command also builds, cooks and stages the Mac Development game under `Saved/StagedBuilds`. It is a local development build without distribution signing or notarization.
 
-Run `./Play.command -DhakaSmoke -RenderOffscreen -unattended -nosound` for a rendering check. This mode uses a separate `DhakaSmoke.sav` for a save and reload check and exits after 665 frames. The screenshots in Saved include Sadarghat in daylight and at night (120 and 420), a divided avenue in Banani (480), a local overhead view of Ramna (540), the apartment, the city map and an indoor resident. Compare the two lake views (600 and 660) to check ripple motion and shoreline reflections.
+Run `./Play.command -DhakaSmoke -RenderOffscreen -unattended -nosound` for a rendering check. This mode uses a separate `DhakaSmoke.sav` for a save and reload check and exits after 785 frames. The screenshots in Saved include Sadarghat in daylight and at night (120 and 420), a divided avenue in Banani (480), a local overhead view of Ramna (540), the apartment, the city map and an indoor resident. Compare the two lake views (600 and 660) to check ripple motion and shoreline reflections. Frames 720 and 780 show the same busy junction 15 simulated seconds apart.
 
 ## Editing the city
 
@@ -62,6 +62,14 @@ In perspective views, [Stage.cpp](Source/DhakaLife/Stage.cpp) captures a mirrore
 [models.py](models.py) creates up to two smaller meshes for each street model. It removes small disconnected parts as units, preserves the original vertex attributes and skips levels that save less than 5% of triangles. The extra IDs are 701–720 and 801–820. [World.cpp](Source/DhakaLife/World.cpp) selects a level by the projected footprint, with separate thresholds for approaching and receding. All levels use the full model's atlas, pivot and transform.
 
 `./test-native.sh` compares the submitted street scenery triangle count with full detail across all 201 spawns at 1280 × 720. The smoke test logs mean elapsed time over the 30 frames before each screenshot. This includes engine and presentation overhead and can vary with shader compilation and frame caps.
+
+## Citywide traffic
+
+Use **B → Follow bus** on an active line to see speed, waiting and boarding status. Cars, vans, CNGs and rickshaws follow the left-hand lanes. Drivers slow for turns, queues and pedestrians, and can pass a slower rickshaw on a wide, undivided approach with clearance. At unsignalled junctions the first movement gets priority based on waiting time, approach width and proximity. Vehicles making the same turn can follow one another through.
+
+[Traffic.cpp](Source/DhakaLife/Traffic.cpp) assigns each link the nearest district’s half-hour congestion profile. It infers signal locations and phases from road widths and approach angles. The bundled map does not provide surveyed traffic lights or live traffic. Every controlled approach needs room for a signal on the pavement. Where a post cannot fit, the junction uses yield rules. Opposing major approaches share a 40-second cycle with amber and all-red intervals. Resident crossing checks, vehicle decisions and rendered lights read the same phase.
+
+Up to 160 nearby drivers retain their position and speed, including behind the camera. Distant ambient traffic uses clock-based route positions until it enters the active area. Buses continue to simulate on the map and indoors, including stops, signals and fares. Household saves retain bus distance and earnings. Local queues, velocities and stop timers are transient.
 
 ## Resident behaviour
 
@@ -105,5 +113,5 @@ The [DhakaRig commandlet](Source/DhakaRig/DhakaRig.cpp) builds the meshes, seque
 
 [prepare.py](prepare.py) runs the baker and stages credits, lettering and converted audio from [Data/Media](Data/Media). Keep [model credits](../MODEL_CREDITS.md) and the [data attribution](../ATTRIBUTION.txt) with distributions.
 
-The native version uses its own HUD, simplified collision and traffic motion, and Unreal Animation Blueprints. It has been tested on macOS only.
+The native version uses its own HUD, kinematic vehicle motion, simplified collision and Unreal Animation Blueprints. It has been tested on macOS only.
 

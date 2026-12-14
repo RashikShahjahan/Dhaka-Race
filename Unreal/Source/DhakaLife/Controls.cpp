@@ -262,6 +262,8 @@ V2 Game::walk(V2 start, V2 delta) const
                     auto it = blocks.find({int(std::floor(p.X / 16)) + x, int(std::floor(p.Y / 16)) + y});
                     if (it == blocks.end())
                         continue;
+                    for (const auto& post : it->second.signals)
+                        resolve(post.point, post.approach, .04f, .04f);
                     for (int j : it->second.sites)
                     {
                         auto& s = sites[j];
@@ -269,13 +271,18 @@ V2 Game::walk(V2 start, V2 delta) const
                             resolve(s.point, forward(s.yaw), s.w * .5f, s.d * .5f);
                     }
                 }
-            for (auto& d : draws)
-                if (d.Id >= 30 && d.Id <= 42)
-                {
-                    auto size = meshes.at(d.Id).size;
-                    resolve(d.Origin.flat(), d.Z.flat().unit(), size.X * d.X.flat().length() * .5f,
-                            size.Z * d.Z.flat().length() * .5f);
-                }
+            // Use live positions, including traffic outside the camera frustum.
+            for (const auto& car : traffic)
+            {
+                auto size = meshes.at(car.model).size * (.5f * car.scale());
+                resolve(car.pos, car.dir, size.X, size.Z);
+            }
+            for (const auto& service : buses)
+            {
+                V2 dir;
+                V2 pos = busPosition(service, dir);
+                resolve(pos, dir, .303f, .844f);
+            }
         }
         int tx = int((.46f + trial.X / 2560) * 4096), ty = int((.435f + trial.Y / 2560) * 4096);
         if (tx < 0 || ty < 0 || tx >= 4096 || ty >= 4096)

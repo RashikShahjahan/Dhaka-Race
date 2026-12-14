@@ -27,6 +27,8 @@ struct Agent
     int street = -1, next = -1;
     float stop = 0, limit = 1e6f, lateral = 0;
     Brake reason = Brake::None;
+    std::pair<int, int> movement{};
+    bool admitted = false;
 
     void restrictTo(float gap, Brake cause)
     {
@@ -84,6 +86,65 @@ void Game::prepareTraffic()
                 if (streets[id].width >= .49f && std::abs(axis.dot(streets[id].along)) < .7f)
                     signalAxis[i] = axis;
     }
+    // Locate the full base on paving. A parallel carriageway or the
+    // apron of a neighbouring junction can occupy the nominal kerb.
+    for (int node = 0; node < int(nodes.size()); ++node)
+    {
+        if (signalAxis[node].dot(signalAxis[node]) == 0)
+            continue;
+        vector<SignalPost> proposed;
+        for (int id : arms[node])
+        {
+            const Street& s = streets[id];
+            int end = edges[id * 3] == node ? 0 : 1;
+            V2 towards = s.along * (end ? 1 : -1);
+            auto place = [&](float setback, int side, float offset)
+            {
+                // Short links can end before the stop line on divided roads.
+                float t = std::min(1.f, setback / s.length);
+                V2 widths = s.widths[end] + (s.widths[1 - end] - s.widths[end]) * t;
+                float width = (end ? side : -side) < 0 ? widths.X : widths.Y;
+                V2 p = nodes[node] * Units - towards * setback + towards.side() * (side * (width + offset));
+                for (float x : {-.065f, .065f})
+                    for (float y : {-.065f, .065f})
+                    {
+                        float h = streetHeight(p + towards * x + towards.side() * y);
+                        if (h <= 0 || h >= .02f)
+                            return false;
+                    }
+                for (const auto& other : proposed)
+                    if ((p - other.point).length() < .32f)
+                        return false;
+                const auto& posts = blocks.at({int(std::floor(p.X / 16)), int(std::floor(p.Y / 16))}).signals;
+                for (const auto& other : posts)
+                    if ((p - other.point).length() < .32f)
+                        return false;
+                proposed.push_back({node, p, towards});
+                return true;
+            };
+            bool placed = false;
+            for (float offset : {.115f, .52f, .86f, 1.24f, 1.62f})
+            {
+                for (float extra : {.52f, .82f, 1.16f, 1.55f})
+                    if (place(s.setback[end] + extra, -1, offset) || place(s.setback[end] + extra, 1, offset))
+                    {
+                        placed = true;
+                        break;
+                    }
+                if (placed)
+                    break;
+            }
+            if (!placed)
+                break;
+        }
+        // No invisible red lights. Fall back to yield rules if any approach
+        // lacks space for a signal head on the pavement.
+        if (proposed.size() != arms[node].size())
+            signalAxis[node] = {};
+        else
+            for (const auto& post : proposed)
+                blocks.at({int(std::floor(post.point.X / 16)), int(std::floor(post.point.Y / 16))}).signals.push_back(post);
+    }
     districtByStreet.assign(streets.size(), -1);
     vector<int> districts;
     for (int i = 0; i < int(places.size()); ++i)
@@ -125,7 +186,7 @@ void Game::syncTraffic()
     float moved = (trafficOrigin - center).length();
     if (refreshIn > 0 && moved < 4)
         return;
-    bool entering = moved > 32 || refreshIn == 0;
+    bool entering = moved > 32 || traffic.empty();
     trafficOrigin = center;
     refreshIn = 2;
     std::erase_if(traffic, [&](const Vehicle& v) { return (v.pos - center).length() > 55; });
@@ -225,7 +286,7 @@ void Game::trafficStep(float dt, float time, bool local)
     std::sort(ordered.begin(), ordered.end(), [](const Agent* a, const Agent* b)
               { return a->pos.X < b->pos.X; });
 
-    // Choose one entrant per junction. A driver already in the box keeps
+    // Choose one movement per junction. A driver already in the box keeps
     // priority through a phase change until its rear clears the junction.
     std::map<int, Agent*> owners;
     for (auto& a : vehicles)
@@ -259,6 +320,7 @@ void Game::trafficStep(float dt, float time, bool local)
             if (arms[node].size() < 3)
                 continue;
             a.next = node;
+            a.movement = {route.nodes[j - a.sign], route.nodes[j + a.sign]};
             a.stop = gap - junctionWidth[node] - .56f - a.halfLength;
             V2 approach = (nodes[node] - nodes[route.nodes[j - a.sign]]).unit();
             V2 departure = (nodes[route.nodes[j + a.sign]] - nodes[node]).unit();
@@ -290,9 +352,15 @@ void Game::trafficStep(float dt, float time, bool local)
     for (auto* agent : ordered)
     {
         auto& a = *agent;
-        if (a.next >= 0 && a.driver.junction != a.next && a.stop <= 1.3f &&
-            a.reason != Brake::Signal && owners[a.next] != &a)
-            a.restrictTo(a.stop, Brake::Junction);
+        if (a.next >= 0 && a.driver.junction != a.next && a.stop <= 1.3f && a.reason != Brake::Signal)
+        {
+            const Agent& owner = *owners.at(a.next);
+            // Cars in the same stream may follow at normal headway. A
+            // different turn or crossing approach must wait for the tail.
+            a.admitted = a.movement == (owner.driver.junction == a.next ? owner.driver.movement : owner.movement);
+            if (!a.admitted)
+                a.restrictTo(a.stop, Brake::Junction);
+        }
         auto avoid = [&](V2 p, float radius)
         {
             V2 delta = p - a.pos;
@@ -345,7 +413,7 @@ void Game::trafficStep(float dt, float time, bool local)
             if (alignment < .6f)
             {
                 // The admitted vehicle must be able to clear waiting traffic.
-                if (a.driver.junction >= 0 || (a.next >= 0 && owners[a.next] == &a))
+                if (a.driver.junction >= 0 || a.admitted)
                     continue;
                 if (b.driver.junction < 0 && b.next == a.next)
                     continue;
@@ -357,7 +425,7 @@ void Game::trafficStep(float dt, float time, bool local)
             float following = b.driver.velocity + (gap / Units - a.driver.velocity * .85f) * .65f;
             a.cruise = std::min(a.cruise, std::max(0.f, following));
         }
-        if (wide && cycle)
+        if (cycle && (wide || (occupied && a.driver.shift < 0)))
             a.lateral = -.21f;
         else if (wide && !a.service && pass && !occupied)
             a.lateral = .22f;
@@ -384,9 +452,11 @@ void Game::trafficStep(float dt, float time, bool local)
         driver.velocity = travel >= room ? 0 : velocity;
         driver.brake = safe <= a.cruise || driver.velocity < .1f ? a.reason : Brake::None;
         driver.waiting = driver.velocity < .1f ? driver.waiting + dt : 0;
-        if (a.next >= 0 && a.stop <= travel * Units + .01f && owners[a.next] == &a &&
-            a.reason != Brake::Signal && travel > 0)
+        if (a.admitted && a.stop <= travel * Units + .01f && travel > 0)
+        {
             driver.junction = a.next;
+            driver.movement = a.movement;
+        }
         a.distance = std::clamp(a.distance + a.sign * travel, 0.f, a.route.length());
         if ((a.sign > 0 ? a.route.length() - a.distance : a.distance) < .0001f)
         {
@@ -416,6 +486,7 @@ namespace
 Mesh signalHead(int lit)
 {
     Mesh mesh;
+    mesh.size = {.144f, .91f, .145f};
     auto face = [&](V3 p, V3 u, V3 v, V3 normal, Tint color)
     {
         int start = int(mesh.verts.size());
@@ -470,7 +541,6 @@ void Game::drawSignals()
 {
     if (signalAxis.empty())
         return;
-    std::set<int> junctions;
     int bx = int(std::floor(center.X / 16)), by = int(std::floor(center.Y / 16));
     for (int x = bx - 1; x <= bx + 1; ++x)
         for (int y = by - 1; y <= by + 1; ++y)
@@ -478,27 +548,16 @@ void Game::drawSignals()
             auto it = blocks.find({x, y});
             if (it == blocks.end())
                 continue;
-            for (int e : it->second.edges)
-                for (int node : {edges[e], edges[e + 1]})
-                    if (signalAxis[node].dot(signalAxis[node]) > 0 && (nodes[node] * Units - center).length() < 15)
-                        junctions.insert(node);
-        }
-    for (int node : junctions)
-        for (int id : arms[node])
-        {
-            const Street& s = streets[id];
-            int end = edges[id * 3] == node ? 0 : 1;
-            V2 towards = s.along * (end ? 1 : -1);
-            float setback = s.setback[end] + .52f;
-            if (s.length < setback + .12f)
-                continue;
-            float width = end ? s.widths[end].X : s.widths[end].Y;
-            V2 p = nodes[node] * Units - towards * setback - towards.side() * (width + .10f);
-            Signal phase = signalAt(node, towards, (clock % 1440 + fraction) * 60);
-            int model = 900 + int(phase) - 1;
-            if (!meshes.count(model))
-                meshes.emplace(model, signalHead(model - 900));
-            draw(model, at(p, .012f), towards.yaw() + 180);
+            for (const auto& post : it->second.signals)
+            {
+                if ((post.point - center).length() > 15 || (post.point - camera.Position.flat()).length() < .85f)
+                    continue;
+                Signal phase = signalAt(post.node, post.approach, (clock % 1440 + fraction) * 60);
+                int model = 900 + int(phase) - 1;
+                if (!meshes.count(model))
+                    meshes.emplace(model, signalHead(model - 900));
+                draw(model, at(post.point, .012f), post.approach.yaw() + 180);
+            }
         }
 }
 } // namespace Dhaka

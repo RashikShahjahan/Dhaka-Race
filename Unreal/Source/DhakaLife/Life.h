@@ -192,8 +192,14 @@ struct Street
     V2 corner(int endIndex, int side, bool paving) const;
 };
 enum class TravelWay { Lane, Sidewalk };
+struct SignalPost
+{
+    int node;
+    V2 point, approach;
+};
 struct Block
 {
+    vector<SignalPost> signals;
     vector<int> sites, edges, corridors, ownedEdges;
     vector<Block*> roadOwners;
     int road = 0;
@@ -243,6 +249,7 @@ struct Driver
 {
     float velocity = 0, waiting = 0, dwell = 0, shift = 0;
     int junction = -1;
+    std::pair<int, int> movement{}; // incoming and outgoing neighbours
     Brake brake = Brake::None;
 };
 struct Vehicle

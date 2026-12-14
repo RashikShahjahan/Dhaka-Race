@@ -13,6 +13,22 @@ const char* tasks[] = {"Make dal and rice",    "Power nap",       "Sleep",
                        "Design commission",    "Practice design", "Chat together",
                        "Share egg fried rice", "Call a friend",   "Outing",
                        "Tend the garden",      "Delivery"};
+string busStatus(const Bus& service)
+{
+    const auto& driver = service.driver;
+    if (driver.dwell > 0)
+        return "Boarding passengers";
+    string rate = to_string(int(std::round(driver.velocity * 3.6f))) + " km/h";
+    switch (driver.brake)
+    {
+    case Brake::Queue: return rate + "   /   In traffic";
+    case Brake::Signal: return rate + "   /   Traffic light";
+    case Brake::Junction: return rate + "   /   Giving way";
+    case Brake::Pedestrian: return rate + "   /   Crossing";
+    case Brake::Stop: return rate + "   /   Arriving";
+    default: return rate + "   /   " + to_string(service.riders) + " riders";
+    }
+}
 string timeOf(int m)
 {
     m = (m + 1440) % 1440;
@@ -239,6 +255,7 @@ void Game::hud()
         label({39, h - 64, 288, 32},
               tracked >= 0
                   ? residentAction(tracked).label
+                  : bus >= 0 ? busStatus(buses[bus])
                   : to_string(totals[Travel]) + " travelling   /   " + to_string(people.size()) + " residents",
               15, mint);
         if (planning)
@@ -403,6 +420,7 @@ void Game::hud()
                   23);
             label({x, y + 175, 568, 42},
                   to_string(b.trips) + " arrivals     /     Tk " + to_string(b.earnings) + " earned", 18);
+            label({x, y + 208, 568, 26}, busStatus(b), 16);
             button({x, y + 241, 275, 45}, "Next service", [this]() { line = (line + 1) % int(buses.size()); });
             button({x + 289, y + 241, 279, 45}, "Fit route",
                    [this]()

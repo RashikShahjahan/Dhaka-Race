@@ -403,6 +403,31 @@ void FDhakaStage::Tick(float Dt)
                 Game.clock = 990;
                 Game.updatePeople();
             }
+            if (SmokeFrame == 661)
+            {
+                // Pick a busy signalised crossroad from the loaded graph.
+                size_t Best = 0;
+                for (int I = 0; I < int(Game.signalAxis.size()); ++I)
+                {
+                    const auto Axis = Game.signalAxis[I];
+                    if (!Axis.dot(Axis) || Game.arms[I].size() != 4)
+                        continue;
+                    const auto Point = Game.nodes[I] * Dhaka::Units;
+                    const auto& Block = Game.blocks.at({int(std::floor(Point.X / 16)), int(std::floor(Point.Y / 16))});
+                    if (Block.corridors.size() <= Best)
+                        continue;
+                    Best = Block.corridors.size();
+                    Game.center = Point - Axis * 1.9f - Axis.side() * 1.24f;
+                    Game.yaw = Axis.yaw() + 16;
+                }
+                Game.clock = 540;
+                Game.fraction = 0;
+                Game.zoom = 1.75f;
+                Game.speed = 1;
+                Game.updatePeople();
+            }
+            if (SmokeFrame >= 661)
+                Input.Dt = 1.f / 30;
             // Exclude scene changes, screenshot readback and initial shader warmup.
             if (SmokeFrame % 60 == 30)
                 SampleStart = FPlatformTime::Seconds();
@@ -415,7 +440,7 @@ void FDhakaStage::Tick(float Dt)
                 UE_LOG(LogTemp, Display, TEXT("Dhaka smoke frame %d, last 30 frames %.2f ms/frame"),
                        SmokeFrame, FrameMs);
             }
-            if (SmokeFrame == 665)
+            if (SmokeFrame == 785)
                 Game.quit = true;
         }
         Game.tick(Input);

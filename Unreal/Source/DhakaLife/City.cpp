@@ -142,12 +142,23 @@ void Game::loadData(const string& data)
         auto& route = i % 2 ? people[i / 2].local : people[i / 2].primary;
         if (route.length() < 80)
             continue;
-        for (int node : route.nodes)
+        auto indexPoint = [&](V2 p)
         {
-            auto p = nodes[node] * Units;
             auto& ids = blocks[{int(std::floor(p.X / 16)), int(std::floor(p.Y / 16))}].corridors;
             if (ids.empty() || ids.back() != i)
                 ids.push_back(i);
+        };
+        V2 previous = nodes[route.nodes.front()] * Units;
+        indexPoint(previous);
+        for (size_t j = 1; j < route.nodes.size(); ++j)
+        {
+            V2 point = nodes[route.nodes[j]] * Units;
+            // A bridge can span several blocks without intermediate nodes.
+            int steps = int(std::ceil((point - previous).length() / 12));
+            for (int k = 1; k < steps; ++k)
+                indexPoint(previous + (point - previous) * (float(k) / steps));
+            indexPoint(point);
+            previous = point;
         }
     }
     sites.resize(r.count());

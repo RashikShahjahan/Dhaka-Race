@@ -17,6 +17,18 @@ static void validateRoads(Game& g)
     for (auto& [cell, block] : g.blocks)
         for (int edge : block.ownedEdges)
             ++owners[edge / 3];
+    int posts = 0;
+    for (const auto& [cell, block] : g.blocks)
+        for (const auto& post : block.signals)
+        {
+            assert(g.streetHeight(post.point) > 0 && g.streetHeight(post.point) < .02f);
+            ++posts;
+        }
+    assert(posts > 0);
+    for (size_t i = 0; i < g.signalAxis.size(); ++i)
+        if (g.signalAxis[i].dot(g.signalAxis[i]) > 0)
+            posts -= int(g.arms[i].size());
+    assert(posts == 0);
     for (int count : owners)
         assert(count == 1);
     const int first = g.nextRoad;
@@ -230,6 +242,21 @@ static void validateTraffic()
     assert(g.signalAt(1, {1, 0}, 0) == Signal::Amber);
     assert(g.signalAt(1, {-1, 0}, 6) == Signal::Red);
     assert(g.signalAt(1, {0, 1}, 6) == Signal::Green);
+    g.center = {};
+    for (int second : {0, 6, 24})
+    {
+        g.fraction = second / 60.f;
+        g.draws.clear();
+        g.drawSignals();
+        assert(g.draws.size() == 4);
+        for (const auto& draw : g.draws)
+        {
+            int phase = int(g.signalAt(1, draw.Z.flat(), second));
+            assert(draw.Id == 899 + phase && !g.meshes.at(draw.Id).tris.empty());
+        }
+    }
+    g.fraction = 0;
+    g.center = {20, 20};
     g.traffic = {car(0, 165), car(0, 145)};
     run(120, 6);
     auto& lead = g.traffic[0];
@@ -240,6 +267,25 @@ static void validateTraffic()
     assert(lead.driver.velocity > 0 && lead.driver.velocity < 1);
     run(112, 24);
     assert(rear.distance > 200 && lead.distance > rear.distance);
+
+    // A bus on the far side of the city still follows the signal when
+    // the local simulation is disabled. The map uses its stopped position.
+    g.buses.push_back({g.people[0].primary, 154});
+    g.buses.front().driver.velocity = 5;
+    for (int i = 0; i < 64; ++i)
+        g.trafficStep(.25f, 6, false);
+    auto& bus = g.buses.front();
+    assert(bus.driver.velocity == 0 && bus.driver.brake == Brake::Signal);
+    V2 heading;
+    auto stopped = g.busPosition(bus, heading);
+    assert(stopped.X < -2.34f && heading.X > .99f);
+    g.fraction = .9f;
+    assert((stopped - g.busPosition(bus, heading)).length() < .001f);
+    for (int i = 0; i < 60; ++i)
+        g.trafficStep(.25f, 24, false);
+    assert(bus.distance > 200);
+    g.buses.clear();
+    g.fraction = 0;
 
     // Uncontrolled junctions grant the box to one approach until its tail clears.
     g.signalAxis[1] = {};
@@ -278,6 +324,15 @@ static void validateTraffic()
         passed |= taxi.distance > bike.distance + 10;
     }
     assert(passed);
+
+    // Player collision still works with an empty draw list.
+    g.water.assign(4096 * 4096, 0);
+    g.traffic = {car(0, 40)};
+    V2 start = g.traffic[0].pos - V2{2, 0};
+    assert(g.walk(start, {4, 0}).X < g.traffic[0].pos.X - .37f);
+    g.center = g.traffic[0].pos + V2{1.4f, 0};
+    run(80, 0);
+    assert(g.traffic[0].driver.brake == Brake::Pedestrian && g.traffic[0].driver.velocity == 0);
 }
 
 static void validateResidents()
@@ -595,7 +650,18 @@ int main(int argc, char** argv)
     {
         g.explore(i);
         validate();
-        populated += !g.traffic.empty();
+        // Advance one simulated second at every place. A list of parked
+        // models alone must not count as a working traffic system.
+        const auto beforeTraffic = g.traffic;
+        g.advanceTraffic(1);
+        bool moving = false;
+        for (size_t j = 0; j < g.traffic.size(); ++j)
+        {
+            const auto& v = g.traffic[j];
+            assert(v.driver.velocity >= 0 && std::isfinite(v.driver.velocity));
+            moving |= (v.pos - beforeTraffic[j].pos).length() > .001f;
+        }
+        populated += moving;
         vehicles += int(g.traffic.size());
         for (auto& v : g.traffic)
             assert(v.distance >= 0 && v.distance <= g.corridorRoute(v.route).length() && std::isfinite(v.pos.X));
@@ -613,6 +679,7 @@ int main(int argc, char** argv)
             ++levels[d.Id == base ? 0 : d.Id / 100 - 6];
         }
     }
+    assert(populated == int(g.places.size()));
     std::cout << "Traffic at " << populated << " spawns, " << vehicles << " drivers, "
               << std::count_if(g.signalAxis.begin(), g.signalAxis.end(), [](V2 d) { return d.dot(d) > 0; })
               << " signalized junctions\n";
@@ -641,6 +708,9 @@ int main(int argc, char** argv)
     click("Launch   Tk " + to_string(240 + int(std::ceil(g.preview.length() * .08f))));
     assert(g.buses.size() == 1 && !g.planning);
     g.speed = 0;
+    float pausedDistance = g.buses[0].distance;
+    validate();
+    assert(g.buses[0].distance == pausedDistance);
     for (int i = 0; i < 100 && g.buses[0].trips < 2; ++i)
         g.minute();
     assert(g.buses[0].trips == 2 && g.buses[0].earnings > 0);

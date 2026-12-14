@@ -96,7 +96,8 @@ void FDhakaStage::ReadGeometry(int32 Id)
         for (auto V : M.Points)
             M.UV.Emplace(.5 + V.Y / 200, .5 + V.X / 200);
     }
-    if (Dhaka::streetModel(Id) > 22)
+    // Batch the three signal states like other repeated street furniture.
+    if (Dhaka::streetModel(Id) > 22 && (Id < 900 || Id > 902))
         return;
     FMeshDescription Description;
     FStaticMeshAttributes Attributes(Description);
