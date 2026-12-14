@@ -10,7 +10,7 @@ Open [DhakaLife.app](Unreal/Saved/StagedBuilds/Mac/DhakaLife.app) after packagin
 
 Walk with WASD, drag to turn and scroll to zoom. Press **M** to find a place, **L** to follow residents, **B** to run a bus line or **N** to go home. **Space** pauses the game.
 
-[Apartment](docs/flat.png) · [City map](docs/citywide.png) · [Resident](docs/resident.png) · [Night street](docs/night.png)
+[Apartment](docs/flat.png) · [City map](docs/citywide.png) · [Resident](docs/resident.png) · [Night street](docs/night.png) · [Banani avenue](docs/banani.png) · [Ramna from above](docs/ramna.png)
 
 ## Build and verify
 

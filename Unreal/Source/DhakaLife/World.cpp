@@ -202,46 +202,107 @@ void Game::apartment()
     view(target, homeYaw, 8 + fit * 34, homeZoom, false);
     lights = {{{-3, 2, 2}, 5}, {{3, 2, -1}, 5}, {{0, 2, .5f}, 4}};
 }
-static float roadWidth(int flags)
+// Divided avenues can have separate centre lines less than one road width
+// apart. Trim only the facing edges, leaving a slim paved median. Use the
+// existing block index so this search stays local even at the edge of a tile.
+static V2 roadSides(const Game& game, V2 p, V2 dir, float width)
 {
-    int level = flags & 7;
-    return level >= 4 ? .95f : level >= 3 ? .73f : level == 2 ? .49f : .36f;
+    V2 sides{width, width};
+    if (width <= .5f)
+        return sides;
+    int bx = int(std::floor(p.X / 16)), by = int(std::floor(p.Y / 16));
+    for (int x = bx - 1; x <= bx + 1; ++x)
+        for (int y = by - 1; y <= by + 1; ++y)
+        {
+            auto it = game.blocks.find({x, y});
+            if (it == game.blocks.end())
+                continue;
+            for (int j : it->second.edges)
+            {
+                if (roadWidth(game.edges[j + 2]) <= .5f)
+                    continue;
+                V2 a = game.nodes[game.edges[j]] * Units;
+                V2 d = game.nodes[game.edges[j + 1]] * Units - a;
+                float len = d.length();
+                if (len < .01f || std::abs(d.dot(dir)) < .96f * len)
+                    continue;
+                float t = (p - a).dot(d) / len;
+                if (t < -.08f || t > len + .08f)
+                    continue;
+                float gap = (a + d * (t / len) - p).dot(dir.side());
+                if (std::abs(gap) < .36f)
+                    continue;
+                float& side = gap < 0 ? sides.X : sides.Y;
+                side = std::min(side, std::max(.18f, std::abs(gap) * .5f - .042f));
+            }
+        }
+    return sides;
 }
+
 void Game::roadMesh(Block& b)
 {
     b.road = nextRoad++;
     auto& mesh = meshes[b.road];
-    auto strip = [&](V2 a, V2 z, float width, float h, int color)
-    {
-        V2 dir = (z - a).unit(), side = dir.side() * width;
-        int k = int(mesh.verts.size());
-        for (auto p : {a - side, z - side, z + side, a + side})
-        {
-            mesh.verts.push_back(at(p, h));
-            mesh.normals.push_back({0, 1, 0});
-            mesh.colors.push_back(rgb(color));
-        }
-        for (int index : {0, 1, 2, 0, 2, 3})
-            mesh.tris.push_back(k + index);
-    };
     for (int i : b.edges)
     {
-        V2 a = nodes[edges[i]] * Units, z = nodes[edges[i + 1]] * Units;
+        int start = edges[i], end = edges[i + 1];
+        V2 a = nodes[start] * Units, z = nodes[end] * Units;
+        float length = (z - a).length();
+        if (length < .001f)
+            continue;
         float w = roadWidth(edges[i + 2]);
-        V2 d = (z - a).unit();
-        float height = w > .5f ? .038f : .026f;
-        strip(a - d * (w * .68f), z + d * (w * .68f), w + .16f, .012f, 0xc2b4a2);
-        strip(a - d * (w * .58f), z + d * (w * .58f), w, height, w > .5f ? 0x595a5c : 0x716e6b);
-        if (w > .5f)
+        V2 dir = (z - a).unit(), side = dir.side();
+        V2 widthsA = roadSides(*this, a, dir, w), widthsZ = roadSides(*this, z, dir, w);
+        bool divided = std::min({widthsA.X, widthsA.Y, widthsZ.X, widthsZ.Y}) < w;
+        // Join continuous bends at their angle bisector. Fall back to an
+        // overlapping apron on hairpins and links too short for the mitre.
+        auto bevel = [&](int node, int other, V2 along)
         {
-            for (float t = .4f; t < (z - a).length() - .5f; t += 1.4f)
-                strip(a + d * t, a + d * (t + .5f), .013f, height + .002f, 0xe9dbaf);
-            for (float side : {-1.f, 1.f})
+            auto& links = graph[node];
+            if (links.size() != 2 || junctionWidth[node] != w)
+                return 0.f;
+            int next = links[0] == other ? links[1] : links[0];
+            V2 previous = (nodes[node] - nodes[next]) * Units;
+            V2 incoming = previous.unit();
+            float alignment = incoming.dot(along);
+            if (alignment < -.4f)
+                return 0.f;
+            float slope = -incoming.dot(side) / (1 + alignment);
+            return std::abs(slope) * (w + .85f) < .48f * std::min(length, previous.length()) ? slope : 0.f;
+        };
+        float first = bevel(start, end, dir), last = bevel(end, start, dir * -1);
+        auto clearance = [&](int node)
+        {
+            return uint8_t(graph[node].size() >= 3 ? std::round(100 * (junctionWidth[node] + .14f)) : 0);
+        };
+        Tint info{clearance(start), clearance(end), uint8_t(uint32_t(i) * 2654435761u >> 24), 255};
+        // A single material draws paint and fittings without coplanar decal
+        // triangles. Keep the pavement below the asphalt at crossing streets.
+        auto strip = [&](float radius, float height, bool paving)
+        {
+            int k = int(mesh.verts.size());
+            auto corner = [&](float x, float y, float slope, float sign, V2 widths)
             {
-                V2 offset = d.side() * ((w - .06f) * side);
-                strip(a + offset, z + offset, .012f, height + .003f, 0xe8c17a);
-            }
-        }
+                float limit = x < 0 ? widths.X : widths.Y;
+                float lateral = std::copysign(limit + (radius - w), x);
+                // Both layers must put the kerb at the same world position.
+                float u = w + (radius - w) * (2 * w / (widths.X + widths.Y));
+                float t = y + (slope != 0 ? lateral * slope : sign * radius * .57f);
+                mesh.verts.push_back(at(a + dir * t + side * lateral, height));
+                mesh.normals.push_back({0, 1, 0});
+                mesh.colors.push_back(info);
+                mesh.uv.push_back({std::copysign(u, x), t});
+                mesh.roadSize.push_back({paving ? -w : w, divided ? -length : length});
+            };
+            corner(-radius, 0, first, -1, widthsA);
+            corner(-radius, length, -last, 1, widthsZ);
+            corner(radius, length, -last, 1, widthsZ);
+            corner(radius, 0, first, -1, widthsA);
+            for (int index : {0, 1, 2, 0, 2, 3})
+                mesh.tris.push_back(k + index);
+        };
+        strip(w + .738f, .012f, true);
+        strip(w, .022f + .017f * w, false);
     }
 }
 void Game::street()

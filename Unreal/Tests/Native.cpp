@@ -7,13 +7,70 @@
 
 using namespace Dhaka;
 
+// Check each link once, including short bends, transitions and distant districts.
+static void validateRoads(Game& g)
+{
+    assert(g.edges.size() == 3 * 140255);
+    const int first = g.nextRoad;
+    for (int i = 0; i < int(g.edges.size());)
+    {
+        Block batch;
+        for (; i < int(g.edges.size()) && batch.edges.size() < 1024; i += 3)
+            batch.edges.push_back(i);
+        g.roadMesh(batch);
+        const auto& m = g.meshes.at(batch.road);
+        size_t n = batch.edges.size() * 8;
+        assert(m.verts.size() == n && m.uv.size() == n && m.roadSize.size() == n);
+        assert(m.colors.size() == n && m.normals.size() == n && m.tris.size() == n * 3 / 2);
+        for (size_t k = 0; k < n; k += 8)
+        {
+            int edge = batch.edges[k / 8];
+            float w = roadWidth(g.edges[edge + 2]);
+            assert(m.roadSize[k].X == -w && m.roadSize[k + 4].X == w);
+            assert(m.verts[k].Y < m.verts[k + 4].Y);
+            assert((m.colors[k].R > 0) == (g.graph[g.edges[edge]].size() > 2));
+            assert((m.colors[k].G > 0) == (g.graph[g.edges[edge + 1]].size() > 2));
+            for (size_t j : {k, k + 4})
+            {
+                assert(m.uv[j].Y < m.uv[j + 1].Y && m.uv[j + 3].Y < m.uv[j + 2].Y);
+                assert(m.uv[j].X < 0 && m.uv[j + 2].X > 0);
+            }
+        }
+        g.meshes.erase(batch.road);
+    }
+    g.nextRoad = first;
+}
+
+static void validateDividedRoad()
+{
+    // Opposite directions in neighbouring blocks, eight map metres apart.
+    Game g;
+    g.nodes = {{196, 0}, {196, 80}, {204, 80}, {204, 0}};
+    g.graph = {{1}, {0}, {3}, {2}};
+    g.edges = {0, 1, 3, 2, 3, 3};
+    g.junctionWidth.assign(4, roadWidth(3));
+    auto& west = g.blocks[{0, 0}];
+    auto& east = g.blocks[{1, 0}];
+    west.edges = {0};
+    east.edges = {3};
+    g.roadMesh(west);
+    g.roadMesh(east);
+    const auto& a = g.meshes.at(west.road);
+    const auto& b = g.meshes.at(east.road);
+    assert(a.roadSize[4].Y < 0 && b.roadSize[4].Y < 0);
+    assert(a.verts[4].X < 16 && b.verts[4].X > 16);
+    assert(std::abs(a.verts[7].X - (196 * Units - roadWidth(3))) < .001f);
+}
+
 int main(int argc, char** argv)
 {
     assert(argc == 3);
+    validateDividedRoad();
     Game g;
     g.start(argv[1], argv[2]);
     assert(g.clock == 480 && g.people.size() == 12614 && g.totals[Travel] == 1281);
     assert(g.places.size() == 201 && g.sites.size() == 506515 && g.nodes.size() == 121923);
+    validateRoads(g);
     assert(g.images.at(-3).side == 192 && g.images.at(-4).side == 192);
     for (int i = 50; i < 106; ++i)
         assert(g.meshes.at(i).weights.size() == g.meshes.at(i).verts.size());

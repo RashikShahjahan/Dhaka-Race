@@ -8,8 +8,10 @@ if [[ ! -x "$editor" ]]; then
     echo "Set UE_ROOT to the installed Unreal 5.9 directory." >&2
     exit 1
 fi
-if [[ ! -f Binaries/Mac/libUnrealEditor-DhakaLife.dylib || ! -f Content/Runtime/Dhaka.dhk ]]; then
+if [[ ! -f Binaries/Mac/libUnrealEditor-DhakaLife.dylib ]]; then
     ./build-mac.sh
+else
+    python3 prepare.py
 fi
 exec "$editor" "$PWD/DhakaLife.uproject" -game -windowed -ResX=1440 -ResY=900 -NoSplash "$@"
 

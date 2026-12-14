@@ -1,0 +1,72 @@
+[
+  {
+    "name": "Rumi",
+    "area": "Ahsan Manzil",
+    "voice": 44,
+    "line": "I'm sketching the pink dome of Ahsan Manzil from the river.",
+    "activity": "Trade sketches"
+  },
+  {
+    "name": "Fahim",
+    "area": "Mirpur",
+    "voice": 45,
+    "line": "I want our local team to train like the big players in Mirpur.",
+    "activity": "Join practice"
+  },
+  {
+    "name": "Joya",
+    "area": "Nilkhet Book Market",
+    "voice": 46,
+    "line": "I went to Nilkhet for a dictionary and came back with five books.",
+    "activity": "Swap books"
+  },
+  {
+    "name": "Sami",
+    "area": "Dhanmondi Lake",
+    "voice": 47,
+    "line": "I was sketching by the water. Just as I got the light right, the wind picked up.",
+    "activity": "Help finish the drawing"
+  },
+  {
+    "name": "Mita",
+    "area": "Kamalapur Railway Station",
+    "voice": 48,
+    "line": "I'm making a tiny model of Kamalapur station. The roof alone took three Fridays.",
+    "activity": "Build the model"
+  },
+  {
+    "name": "Anik",
+    "area": "Karwan Bazar",
+    "voice": 49,
+    "line": "Visit Karwan Bazar at dawn sometime. I came back with a basket of lemons.",
+    "activity": "Make lemonade"
+  },
+  {
+    "name": "Tania",
+    "area": "Bimanbandar",
+    "voice": 50,
+    "line": "I'm keeping track of every plane that lands at the airport.",
+    "activity": "Watch the planes"
+  },
+  {
+    "name": "Ratul",
+    "area": "Shahbagh",
+    "voice": 51,
+    "line": "I'm choosing flowers in Shahbagh for my parents' anniversary.",
+    "activity": "Arrange a bouquet"
+  },
+  {
+    "name": "Shirin",
+    "area": "Lalbagh Fort",
+    "voice": 52,
+    "line": "I'm drawing Lalbagh Fort with just two pencils, brick red and green.",
+    "activity": "Try two colours"
+  },
+  {
+    "name": "Arif",
+    "area": "Uttara",
+    "voice": 20,
+    "line": "My rooftop garden grew its first chilli. Everyone in the house knows about it.",
+    "activity": "Exchange seeds"
+  }
+]

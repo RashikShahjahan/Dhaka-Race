@@ -96,7 +96,7 @@ struct Mesh
 {
     vector<V3> verts, normals;
     vector<Tint> colors;
-    vector<V2> uv, dye;
+    vector<V2> uv, dye, roadSize;
     vector<int> tris;
     vector<std::array<uint16_t, 4>> weights;
     V3 size{}, pivot{};
@@ -139,6 +139,11 @@ struct Site
     float yaw, w, h, d;
     int model;
 };
+inline float roadWidth(int flags)
+{
+    int level = flags & 7;
+    return level >= 4 ? .95f : level >= 3 ? .73f : level == 2 ? .49f : .36f;
+}
 struct Block
 {
     vector<int> sites, edges, corridors;
@@ -254,6 +259,7 @@ struct Game
     vector<int> edges;
     vector<string> roads;
     vector<vector<int>> graph;
+    vector<float> junctionWidth;
     vector<Place> places;
     vector<Item> catalog;
     Friend contacts[10];

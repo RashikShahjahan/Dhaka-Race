@@ -2,13 +2,14 @@
 from pathlib import Path
 import shutil
 import subprocess
+from bake import bake
 
 root = Path(__file__).resolve().parent
 data = root / 'Data'
 resources = data / 'Media'
 runtime = root / 'Content' / 'Runtime'
-runtime.mkdir(parents=True, exist_ok=True)
-for path in (root.parent / 'MODEL_CREDITS.md', data / 'Dhaka.dhk', resources / 'Lettering.png',
+bake()
+for path in (root.parent / 'MODEL_CREDITS.md', resources / 'Lettering.png',
              root.parent / 'ATTRIBUTION.txt'):
     target = runtime / path.name
     if not target.exists() or path.stat().st_mtime_ns != target.stat().st_mtime_ns:

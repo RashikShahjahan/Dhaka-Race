@@ -5,6 +5,7 @@ from heapq import heappush, heappop
 from math import hypot, floor
 from pathlib import Path
 from random import Random
+import hashlib
 import itertools
 import json
 import struct
@@ -13,12 +14,30 @@ import sys
 DATA = Path(__file__).resolve().parents[1] / "Unreal/Data/City"
 
 
-def read(name):
-    return json.loads((DATA / (name + ".json")).read_text(encoding="utf-8"))
+def read(data, name):
+    return json.loads((data / (name + ".json")).read_text(encoding="utf-8"))
 
 
-def graph():
-    with (DATA / "dhaka.bin").open("rb") as stream:
+def input_key(data):
+    """Only spatial and population inputs affect the route sample. Labels are baked separately."""
+    digest = hashlib.sha256(Path(__file__).read_bytes())
+    with (data / "dhaka.bin").open("rb") as stream:
+        stream.read(4)
+        for i in range(3):
+            size, = struct.unpack("<I", stream.read(4))
+            payload = stream.read(size)
+            if i:  # node and edge arrays, excluding the display names in the header
+                digest.update(payload)
+    for name in ("census", "density"):
+        digest.update((data / (name + ".json")).read_bytes())
+    districts = [(p["x"], p["z"]) for p in read(data, "places")["places"] if p["kind"] == "district"]
+    venues = [(v["x"], v["z"], v["type"], v["category"]) for v in read(data, "venues")["venues"]]
+    digest.update(json.dumps([districts, venues], separators=(",", ":")).encode())
+    return digest.hexdigest()
+
+
+def graph(data):
+    with (data / "dhaka.bin").open("rb") as stream:
         assert stream.read(4) == b'DHK1'
         def block(kind):
             length, = struct.unpack("<I", stream.read(4))
@@ -95,14 +114,14 @@ def allocate(total, weights):
     return parts
 
 
-def generate():
+def generate(data=DATA, output=DATA):
     rng = Random(202212)
-    census, grid, venues = read("census"), read("density"), read("venues")["venues"]
+    census, grid, venues = read(data, "census"), read(data, "density"), read(data, "venues")["venues"]
     regions = {r["id"]: r for r in census["regions"]}
     thanas = {r["name"]: r for r in census["thanas"]}
     districts = {d["name"]: d for d in census["districts"]}
-    anchors = [p for p in read("places")["places"] if p["kind"]=="district"]
-    nodes, adj, housing = graph()
+    anchors = [p for p in read(data, "places")["places"] if p["kind"]=="district"]
+    nodes, adj, housing = graph(data)
     roads = Index()
     for i, pt in enumerate(nodes):
         roads.add(pt, i)
@@ -213,7 +232,8 @@ def generate():
                                trip(home,purpose)+trip(home,extra))
             remaining -= size
     result = struct.pack("<4sI",b"DAY1",len(records))+b"".join(records)
-    (DATA/"routines.bin").write_bytes(result)
+    (output / "routines.bin").write_bytes(result)
+    (output / "routines.sha256").write_text(input_key(data) + " " + hashlib.sha256(result).hexdigest() + "\n")
     print(len(records),"sample residents,",family,"households,",len(paths),"distinct paths,",len(result),"bytes")
 
 

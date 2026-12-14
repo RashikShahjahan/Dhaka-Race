@@ -19,6 +19,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformFileManager.h"
+#include "HAL/PlatformProcess.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
@@ -77,10 +78,26 @@ void ADhakaHud::DrawHUD()
 
 bool FDhakaStage::Start()
 {
+#if WITH_EDITOR && PLATFORM_MAC
+    // Play In Editor can start repeatedly without going through Play.command or a build.
+    if (GIsEditor)
+    {
+        const FString Project = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir());
+        int32 Code = -1;
+        FString Output, Error;
+        if (!FPlatformProcess::ExecProcess(TEXT("/usr/bin/python3"), TEXT("bake.py"), &Code, &Output, &Error,
+                                           *Project) || Code != 0)
+        {
+            UE_LOG(LogTemp, Error, TEXT("Dhaka bake failed (%d): %s %s"), Code, *Output, *Error);
+            return false;
+        }
+    }
+#endif
     Runtime = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Runtime"));
     Surface.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Dhaka.M_Dhaka")));
     Skin.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Person.M_Person")));
-    if (!Surface.IsValid() || !Skin.IsValid())
+    Road.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Road.M_Road")));
+    if (!Surface.IsValid() || !Skin.IsValid() || !Road.IsValid())
         return false;
     const FString Saves = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("SaveGames"));
     // Native saves use the OS filesystem, including in a cooked Mac bundle.
@@ -287,6 +304,16 @@ void FDhakaStage::Tick(float Dt)
                 Game.clock = 1260;
                 Game.updatePeople();
             }
+            if (SmokeFrame == 421 || SmokeFrame == 481)
+            {
+                Game.clock = 540;
+                Game.updatePeople();
+                for (int I = 0; I < int(Game.places.size()); ++I)
+                    if (Game.places[I].name == (SmokeFrame == 421 ? "Banani" : "Ramna"))
+                        Game.explore(I);
+                if (SmokeFrame == 481)
+                    Game.zoom = 10;
+            }
             if (SmokeFrame >= 120 && SmokeFrame % 60 == 0)
             {
                 FString Path = FPaths::ConvertRelativePathToFull(
@@ -294,7 +321,7 @@ void FDhakaStage::Tick(float Dt)
                 FScreenshotRequest::RequestScreenshot(Path, false, false);
                 UE_LOG(LogTemp, Display, TEXT("Dhaka smoke frame %d"), SmokeFrame);
             }
-            if (SmokeFrame == 425)
+            if (SmokeFrame == 545)
                 Game.quit = true;
         }
         Game.tick(Input);

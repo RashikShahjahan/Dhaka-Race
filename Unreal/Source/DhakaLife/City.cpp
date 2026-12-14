@@ -87,12 +87,16 @@ void Game::loadData(const string& data)
     r.list(edges);
     require(!nodes.empty() && edges.size() % 3 == 0);
     graph.resize(nodes.size());
+    junctionWidth.resize(nodes.size());
     for (int i = 0; i < int(edges.size()); i += 3)
     {
         int a = edges[i], b = edges[i + 1];
         require(size_t(a) < nodes.size() && size_t(b) < nodes.size());
         graph[a].push_back(b);
         graph[b].push_back(a);
+        float width = roadWidth(edges[i + 2]);
+        for (int node : {a, b})
+            junctionWidth[node] = std::max(junctionWidth[node], width);
         V2 start = nodes[a] * Units, end = nodes[b] * Units;
         int steps = std::max(1, int((end - start).length() / 4));
         for (int j = 0; j <= steps; ++j)

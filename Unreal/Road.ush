@@ -1,0 +1,104 @@
+// StreetUV is signed cross-street distance and distance along the link.
+// Negative half-width selects the paved verge below the carriageway.
+float x = StreetUV.x, y = StreetUV.y;
+// A negative length denotes a divided road with an independently mapped far side.
+float w = abs(Dimensions.x), len = abs(Dimensions.y);
+float edge = w - abs(x);
+float2 world = PositionCM.xy * .01;
+float2 footprint = max(fwidth(StreetUV), .0003);
+float ax = footprint.x, ay = footprint.y;
+float detail = 1-smoothstep(.004,.032,max(ax,ay));
+
+// Fixed world coordinates keep the asphalt continuous through joins and bends.
+// The lookup is imported as sRGB. Approximate the original noise distribution.
+float3 fine = sqrt(saturate(Texture2DSample(NoiseMap,NoiseMapSampler,world*.61).rgb));
+float3 mid = sqrt(saturate(Texture2DSample(NoiseMap,NoiseMapSampler,world*.21).rgb));
+float3 large = sqrt(saturate(Texture2DSample(NoiseMap,NoiseMapSampler,world*.052).rgb));
+float grit = fine.r-.52;
+float dust = .53*large.g + .31*mid.g + .16*fine.g;
+float fractures = sqrt(saturate(Texture2DSample(NoiseMap,NoiseMapSampler,
+    world*.255+.014*(fine.gb-.5)).b));
+float cracks = smoothstep(.26,.85,fractures)*smoothstep(.32,.59,large.g);
+float2 bumps = float2(grit,mid.r-.52);
+RoadNormal = normalize(float3(bumps*.36*detail,1));
+RoadRoughness = .84;
+
+if (Dimensions.x < 0) {
+    // Offset courses of warm stone pavers and a narrow segmented kerb.
+    float across = -edge;
+    float curb = 1-smoothstep(.054-ax,.054+ax,across);
+    float row = floor((across-.054)/.114);
+    float2 tile = float2((across-.054)/.114, y/.215+.5*row);
+    tile = lerp(tile,float2(across/.054,y/.265),curb);
+    float2 cell = floor(tile);
+    float variation = frac(52.982*frac(dot(cell,float2(.06711,.00584))));
+    float2 seam = abs(frac(tile+.5)-.5) * lerp(float2(.114,.215),float2(.054,.265),curb);
+    float joint = 1-min(smoothstep(.001-ax,.003+ax,seam.x),smoothstep(.001-ay,.003+ay,seam.y));
+    float3 stone = lerp(float3(.32,.244,.18),float3(.49,.405,.32),variation);
+    float3 rim = lerp(float3(.5,.46,.39),float3(.64,.56,.43),variation);
+    if (w>.6) rim = frac(y/.53)<.5 ? float3(.105,.109,.11) : float3(.72,.51,.19);
+    float3 paving = lerp(stone,rim,curb)*(.77+.43*dust+.26*grit);
+    paving *= 1-detail*(.41*joint+.16*cracks);
+    return paving * (.68+.32*smoothstep(0,.035,across));
+}
+
+// Keep paint, wheel tracks and fittings out of intersections.
+float2 ends = float2(y,len-y);
+float2 clear = round(Info.rg*255)*.01;
+float2 room = ends-clear;
+float inside = min(room.x,room.y);
+float openRoad = smoothstep(-.03,.12,inside);
+float3 bitumen = lerp(float3(.111,.114,.121),float3(.074,.083,.094),smoothstep(.32,.8,w));
+float track = 1-smoothstep(.035,.155,abs(abs(x)/w-.52));
+float sediment = 1-smoothstep(.018,.155,edge);
+float2 repair = abs(float2(x+.36*w,(frac(y/5.3+Info.b*.71)-.5)*5.3));
+float border = max(repair.x-.115,repair.y-.235)+.029*(fine.g-.5)+.012*grit;
+float patch = (1-smoothstep(-ax,ax,border))*smoothstep(.4,.5,inside);
+float seal = max(patch,smoothstep(.69,.74,mid.g+.08*grit));
+float3 road = bitumen * (.62+.69*dust+.45*grit+.12*(mid.r-.5));
+road *= 1-.21*seal-.10*track*openRoad-.55*cracks*(1-patch);
+road = lerp(road,float3(.211,.17,.125),.38*sediment*dust*openRoad);
+
+// Shallow, irregular damp areas gather at the edge. Reduce both roughness
+// and micro-normal strength so street lamps can catch the smooth surface.
+float wet = smoothstep(.67,.735,.56*mid.g+.44*large.g+.16*sediment+.035*grit);
+road *= 1-.32*wet;
+RoadRoughness = lerp(.83-.12*seal-.085*track*openRoad,.19,wet);
+RoadNormal = normalize(float3(bumps*.47*detail*(1-wet),1));
+
+float gutter = (1-smoothstep(.026-ax,.038+ax,edge))*openRoad;
+road *= 1-.47*gutter;
+// Slotted storm drains and round access covers sit flush with the asphalt.
+float dy = abs(frac(y/3.85+Info.b+.29*sign(x))-.5)*3.85;
+float grate = (1-smoothstep(.028-ax,.029+ax,abs(edge-.043)))*(1-smoothstep(.065-ay,.066+ay,dy));
+float slot = (1-smoothstep(.019-ax,.02+ax,abs(edge-.043)))*(1-smoothstep(.003-ay,.004+ay,abs(frac(dy/.016)-.5)*.016));
+float2 offset = float2(x-.22*w,(frac(y/6.2+Info.b)-.5)*6.2);
+float radius = length(offset);
+float cover = 1-smoothstep(.083-ax,.085+ax,radius);
+float ring = 1-smoothstep(.002-ax,.003+ax,abs(radius-.073));
+float2 hatch = abs(frac(float2(offset.x+offset.y,offset.y-offset.x)*62)-.5);
+float iron = .063+.024*step(.34,max(hatch.x,hatch.y))-.046*ring+.047*grit;
+float fitting = detail*smoothstep(.12,.24,inside);
+road = lerp(road,iron.xxx,cover*fitting);
+road = lerp(road,(.08-.067*slot+.038*grit).xxx,grate*fitting);
+RoadRoughness = lerp(RoadRoughness,.53,max(cover,grate)*fitting);
+
+if (w>.45) {
+    // Zebra bands on long approaches to junctions. Leave bends clear.
+    float2 approach = step(.5,clear)*step(2.55,Dimensions.y-clear.x-clear.y);
+    float t = min(room.x+(1-approach.x)*100,room.y+(1-approach.y)*100);
+    float crossing = (1-smoothstep(.173-ay,.173+ay,abs(t-.25))) * smoothstep(.075-ax,.075+ax,edge);
+    float stripes = 1-smoothstep(.043-ax,.043+ax,abs(frac(x/.161+.5)-.5)*.161);
+    float paint = crossing*stripes;
+    float gold = 0;
+    if (w>.6) {
+        float space = smoothstep(-.012,.01,inside)*smoothstep(.46,.52,t);
+        float dash = 1-smoothstep(.235-ay,.235+ay,abs(frac(y/1.18)-.5)*1.18);
+        paint = max(paint,space*dash*(1-smoothstep(.013-ax,.013+ax,abs(x))));
+        gold = space*(1-smoothstep(.012-ax,.012+ax,abs(edge-.087)));
+    }
+    float wear = saturate(.78+.69*grit-.54*cracks-.27*seal-.4*patch);
+    road = lerp(road,float3(.83,.78,.63),paint*wear);
+    road = lerp(road,float3(.89,.56,.125),gold*wear);
+}
+return road;

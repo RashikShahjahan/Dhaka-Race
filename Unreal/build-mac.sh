@@ -17,6 +17,11 @@ if [[ ! -f Content/Dhaka/M_Person.uasset || ! -f Content/Dhaka/M_Dhaka.uasset ||
     "$editor" "$project" -run=pythonscript -AllowCommandletRendering -script="$PWD/Materials.py" -unattended -nop4 -stdout
     test -f Content/Dhaka/M_Person.uasset && test -f Content/Dhaka/M_Dhaka.uasset
 fi
+road=Content/Dhaka/M_Road.uasset
+if [[ ! -f "$road" || ! -f Content/Dhaka/T_RoadNoise.uasset || RoadMaterial.py -nt "$road" || Road.ush -nt "$road" ]]; then
+    "$editor" "$project" -run=pythonscript -AllowCommandletRendering -script="$PWD/RoadMaterial.py" -unattended -nop4 -stdout
+    test -f "$road" && test -f Content/Dhaka/T_RoadNoise.uasset
+fi
 if [[ "${1:-}" == "--package" ]]; then
     "$ue/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun -project="$project" -platform=Mac -clientconfig=Development \
         -build -cook -stage -pak -package -NoDebugInfo -nocompileeditor -nop4 -unattended

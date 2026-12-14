@@ -28,15 +28,16 @@ Install Unreal Engine 5.9, Xcode with the Metal toolchain, Python 3 and FFmpeg. 
 
 The first command builds a standalone test executable with Apple Clang and uses a temporary save. It exercises data loading, all 201 place spawns, weekly schedules, movement, the map, household routines, outings, bus planning, fare collection and save validation. Its timing covers the C++ simulation and draw list only. It excludes Unreal and Metal.
 
-The second command stages offline data and builds the Mac editor module. [Materials.py](Materials.py) authors the two materials in the editor when regeneration is needed. The last command also builds, cooks and stages the Mac Development game under `Saved/StagedBuilds`. It is a local development build without distribution signing or notarization.
+The second command stages offline data and builds the Mac editor module. [Materials.py](Materials.py) authors the environment and character materials. [RoadMaterial.py](RoadMaterial.py) builds the street material from [Road.ush](Road.ush) and generates the tileable noise lookup if missing. The last command also builds, cooks and stages the Mac Development game under `Saved/StagedBuilds`. It is a local development build without distribution signing or notarization.
 
-Run `./Play.command -DhakaSmoke -RenderOffscreen -unattended -nosound` for a rendering check. This mode uses a separate `DhakaSmoke.sav` for a save and reload check, steps through the street, apartment, map, indoor resident and night views, requests screenshots in Saved and exits after 425 frames.
+Run `./Play.command -DhakaSmoke -RenderOffscreen -unattended -nosound` for a rendering check. This mode uses a separate `DhakaSmoke.sav` for a save and reload check and exits after 545 frames. The screenshots in Saved include Sadarghat in daylight and at night (120 and 420), a divided avenue in Banani (480), a local overhead view of Ramna (540), the apartment, the city map and an indoor resident.
 
 ## Implementation
 
 - [City.cpp](Source/DhakaLife/City.cpp) reads the city, manages resident schedules and builds bus paths with A*.
 - [Household.cpp](Source/DhakaLife/Household.cpp) manages needs, plans, shared funds, relationships, bus revenue and saves.
 - [Controls.cpp](Source/DhakaLife/Controls.cpp) and [World.cpp](Source/DhakaLife/World.cpp) handle camera movement, contacts, the apartment walking grid, nearby scenery, traffic, actors and street geometry.
+- Roads use a pair of quads per link. UV0 measures distance across and along the link. UV1 stores half-width and length, with negative signs indicating paving and divided roads respectively. Vertex red and green encode junction setbacks and blue varies the position of street fittings. Crossings, wear and wet patches are procedural visual details. They do not affect routing, collision or the citywide map.
 - [Stage.cpp](Source/DhakaLife/Stage.cpp) builds instanced scenery, caches geometry and uploads an animation texture. A vertex shader applies up to four bone influences for each character vertex. The CPU selects the animation frame. The animation uses sampled poses and rest-pose normals.
 - [Interface.cpp](Source/DhakaLife/Interface.cpp) defines the controls and overlays. [Hud.cpp](Source/DhakaLife/Hud.cpp) sends input and draws them through Unreal Canvas.
 - [DhakaMode.cpp](Source/DhakaLife/DhakaMode.cpp) owns Unreal cameras, atmosphere, time-of-day lighting, audio and the game lifecycle.

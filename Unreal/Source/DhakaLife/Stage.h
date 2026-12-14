@@ -57,6 +57,7 @@ class FDhakaStage
     USkyLightComponent* Sky = nullptr;
     UExponentialHeightFogComponent* Fog = nullptr;
     TStrongObjectPtr<UMaterialInterface> Surface;
+    TStrongObjectPtr<UMaterialInterface> Road;
     TMap<int32, TStrongObjectPtr<UTexture2D>> Images;
     TMap<int32, FGeometry> Meshes;
     TMap<int32, TStrongObjectPtr<UMaterialInterface>> Materials;

@@ -105,6 +105,9 @@ void FDhakaStage::ReadGeometry(int32 Id)
         if (FVector::DotProduct(Cross, M.Normals[A] + M.Normals[B] + M.Normals[C]) > 0)
             Swap(M.Triangles[I + 1], M.Triangles[I + 2]);
     }
+    // UV1 holds the strip dimensions on roads and bone weights on people.
+    for (auto V : Source.roadSize)
+        M.AB.Add(UVOf(V));
     for (auto W : Source.weights)
     {
         // Leave half a unit between weights and the next bone ID for half-precision UVs.
@@ -172,7 +175,8 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
     const FVector Scale(Forward.Size(), Right.Size(), Up.Size());
     const FTransform Transform(FRotationMatrix::MakeFromXZ(Forward, Up).ToQuat(), Axis(D.Origin) * 100, Scale);
     const int32 Key = D.pose >= 0 ? -10 : D.Texture;
-    if (!Materials.Contains(Key))
+    const bool IsRoad = D.Id >= 1000;
+    if (!IsRoad && !Materials.Contains(Key))
     {
         auto* Material = UMaterialInstanceDynamic::Create(D.pose >= 0 ? Skin.Get() : Surface.Get(), WorldRoot);
         if (D.pose >= 0)
@@ -188,7 +192,7 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
         }
         Materials.Add(Key, TStrongObjectPtr<UMaterialInterface>(Material));
     }
-    auto* Material = Materials.FindChecked(Key).Get();
+    auto* Material = IsRoad ? Road.Get() : Materials.FindChecked(Key).Get();
     if (M.Instances)
     {
         if (M.Transforms.IsEmpty())
