@@ -76,7 +76,7 @@ Both housemates use the same wallet. Plans reserve their costs. Cancelling an ou
 
 Residents draw from 52 base designs across three age groups. Browse the cast in [part one](docs/residents.png), [part two](docs/residents-2.png) and [part three](docs/residents-3.png). A stable ID determines clothing colours and proportions. The [painted cycle rickshaws](docs/rickshaw.png) share the roads with green CNGs, buses and cars. See [model credits and conversion instructions](MODEL_CREDITS.md) for the free asset packs.
 
-The same 12,614 fictional residents appear on the map and in the street simulation. The world uses the mapped roads, parks and waterways at a compressed scale. Buildings are procedurally aligned with street frontages using neighbourhood styles and population density. They are representative scenery. Vehicle sizes, waterfront launches, decorative pavement crowds and traffic are stylized. Only scheduled residents have individual profiles. Traffic does not simulate collisions.
+The same 12,614 fictional residents appear on the map and in the street simulation. The world uses the mapped roads, parks and waterways at a compressed scale. Buildings are procedurally aligned with street frontages using neighbourhood styles and population density. They are representative scenery. Vehicle sizes, waterfront launches, decorative pavement crowds and traffic are stylized. Only scheduled residents have individual profiles. At street level, you can slide along buildings and parked rickshaws. Nearby pedestrians step around you and each other. Moving vehicles can nudge people aside. These local adjustments leave resident schedules and bus timetables intact. Vehicles still follow their routes without checking for other vehicles.
 
 ![Gulshan at dusk](docs/dusk.png)
 
@@ -120,7 +120,7 @@ Tools/build-mac.sh
 
 The Python check uses the standard library. It reconciles census totals, checks the grid and verifies each of the 25,228 baked paths against the street graph. It also validates database hashes, place names and coordinates, congestion profiles, shop assignments, Bangla clips and credits. The build runs **Dhaka → Run simulation checks**, builds the player and verifies an ad hoc signature. The local build is for Apple silicon and has no Apple notarization.
 
-To generate preview images without touching the household save, run the following command. The player captures full-body and close-up views, the apartment and six household activities. It logs the capture directory, captures city and bus views, tests walking and camera rotation, checks the 3D view in all 150 neighbourhoods, follows a moving resident and returns to the live map before exiting.
+To generate preview images without touching the household save, run the following command. The player captures full-body and close-up views, the apartment and six household activities. It logs the capture directory, captures city and bus views, tests walking, pedestrian contact and camera rotation, checks the 3D view in all 150 neighbourhoods, follows a moving resident and returns to the live map before exiting.
 
 ```sh
 "build/Dhaka Life.app/Contents/MacOS/Dhaka Life" -lifePreview -screen-fullscreen 0 -logFile "$PWD/build/player.log"

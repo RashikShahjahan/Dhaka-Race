@@ -143,9 +143,7 @@ public partial class DhakaLife
         var travel=Flat(Quaternion.Euler(0,Yaw,0)*new Vector3(local.x,0,local.y));
         var start=streetCentre;
         var move=travel*(dt*.68f);
-        if(streets.CanWalk(start+move)) streetCentre+=move;
-        else if(streets.CanWalk(start+Vector2.right*move.x)) streetCentre.x+=move.x;
-        else if(streets.CanWalk(start+Vector2.up*move.y)) streetCentre.y+=move.y;
+        streetCentre=streets.contacts.Move(start,move);
         if(start==streetCentre) return;
         avatarYaw=Mathf.MoveTowardsAngle(avatarYaw,Mathf.Atan2(travel.x,-travel.y)*Mathf.Rad2Deg,dt*600);
         walkingNow=true;
@@ -197,19 +195,20 @@ public partial class DhakaLife
             streetCentre=RoadTraffic.Lane(line.Point(city,d),dir);
             FaceTravel(dir,dt);
         }
-        home.cityCentre=streetCentre;
-        home.cityYaw=streetYaw;
-        home.onFoot=OnFoot;
-        home.citySize=streetSize;
-        streets.Render(streetCentre,Yaw,pitchOffset,streetSize,panel==Panel.Street?Mathf.Min(streetSpeed,2)*dt:0,
-            tracking,followingBus!=null);
-        streets.Explorer(OnFoot?home.selected:-1,avatarYaw,walkPhase,walkingNow);
-        walkingNow=false;
+        streets.contacts.Begin(streetCentre,streetSize<Neighbourhood.Overview);
         if(streetSize<52) foreach(var line in home.lines)
         {
             float d=line.Position(city,home.clock,fraction);
             streets.traffic.Draw(line.color,line.Point(city,d),BusDirection(line,d));
         }
+        home.cityYaw=streetYaw;
+        home.onFoot=OnFoot;
+        home.citySize=streetSize;
+        streetCentre=streets.Render(streetCentre,Yaw,pitchOffset,streetSize,panel==Panel.Street?Mathf.Min(streetSpeed,2)*dt:0,
+            tracking,followingBus!=null);
+        home.cityCentre=streetCentre;
+        streets.Explorer(OnFoot?home.selected:-1,avatarYaw,walkPhase,walkingNow);
+        walkingNow=false;
     }
 
     Vector2 BusPoint(BusLine line) => line.Point(city,line.Position(city,home.clock,fraction));

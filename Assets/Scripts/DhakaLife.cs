@@ -401,6 +401,34 @@ public partial class DhakaLife : MonoBehaviour
         if(Mathf.Abs(feet.x-.5f)>.01f || feet.y<.14f || feet.y>.5f || feet.z<=0 ||
            Mathf.Abs(Vector3.Dot(view.transform.forward,forward))>.01f)
             throw new InvalidDataException("Camera lost the explorer while turning");
+        // With the clock frozen, walk directly up to a nearby extra. Check
+        // the rendered position since pooled rigs can change between frames.
+        Vector2 target=default;
+        float nearest=4;
+        var scheduled=new System.Collections.Generic.HashSet<Transform>();
+        foreach(var person in streets.visible.Values) scheduled.Add(person.root);
+        foreach(Transform actor in streets.root.transform)
+        {
+            if(actor==explorer || !actor.gameObject.activeInHierarchy || scheduled.Contains(actor)) continue;
+            var point=StreetPlan.Flat(actor.position);
+            var delta=point-streetCentre;
+            if(delta.sqrMagnitude>=nearest || delta.sqrMagnitude<.09f) continue;
+            if(Vector2.Distance(streets.contacts.Move(streetCentre,delta),point)>StreetContacts.Radius*2+.005f) continue;
+            target=point;
+            nearest=delta.sqrMagnitude;
+        }
+        if(nearest==4) throw new InvalidDataException("No reachable street crowd");
+        var approach=target-streetCentre;
+        streetYaw=Mathf.Atan2(approach.x,-approach.y)*Mathf.Rad2Deg;
+        MoveStreet(Vector2.up,approach.magnitude/.68f);
+        yield return null;
+        float separation=Vector2.Distance(streetCentre,target);
+        bool present=false;
+        foreach(Transform actor in streets.root.transform)
+            if(actor.gameObject.activeInHierarchy && Vector2.Distance(StreetPlan.Flat(actor.position),target)<.01f) present=true;
+        if(!present || Mathf.Abs(separation-2*StreetContacts.Radius)>.005f)
+            throw new InvalidDataException("Lost pedestrian at contact");
+        Debug.Log($"Street crowd stayed visible at contact, separation {separation:F3}.");
         StreetZoom(22/streetSize,new Vector2(W,H)*.5f);
         yield return null;
         if(!view.orthographic || explorer.gameObject.activeInHierarchy)

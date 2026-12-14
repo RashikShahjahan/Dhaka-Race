@@ -27,6 +27,7 @@ public sealed class Neighbourhood
     readonly Mesh longRoads;
     readonly Mesh wires=StreetFront.Wires();
     public readonly RoadTraffic traffic;
+    public readonly StreetContacts contacts;
 
     readonly Mesh[,] rooms=new Mesh[8,2];
     readonly Dictionary<Vector2Int,Mesh> roads=new Dictionary<Vector2Int,Mesh>();
@@ -49,7 +50,8 @@ public sealed class Neighbourhood
         plan=new StreetPlan(city,sim);
         scenery=new CityScenery(city,sim.density);
         longRoads=RoadMesh(plan.longEdges);
-        traffic=new RoadTraffic(city,sim,clay,view,plan,CreateActor);
+        contacts=new StreetContacts(city,scenery.sites);
+        traffic=new RoadTraffic(city,sim,clay,view,plan,contacts,CreateActor);
         ground=new Material(Resources.Load<Shader>("StreetGround")) {mainTexture=city.Terrain};
         atlas=new Material(ground){renderQueue=3000};
         atlas.SetInt("_DepthTest",(int)UnityEngine.Rendering.CompareFunction.Always);
@@ -189,27 +191,7 @@ public sealed class Neighbourhood
         return best;
     }
 
-    public bool CanWalk(Vector2 point)
-    {
-        int index=city.Index(point/Units);
-        if(index<0) return false;
-        var surface=city.Land(index);
-        if(surface.r>127 && surface.g==0) return false;
-        var centre=Chunk(point);
-        for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++)
-        {
-            if(!scenery.sites.TryGetValue(centre+new Vector2Int(i,j),out var sites)) continue;
-            foreach(var site in sites)
-            {
-                if(site.model>=CityScenery.Tree && site.model!=CityScenery.Shop && site.model!=CityScenery.Rickshaw) continue;
-                var delta=point-site.point;
-                if(delta.sqrMagnitude>6) continue;
-                var local=Quaternion.Euler(0,-site.yaw,0)*At(delta);
-                if(Mathf.Abs(local.x)<site.width*.5f+.1f && Mathf.Abs(local.z)<site.depth*.5f+.1f) return false;
-            }
-        }
-        return true;
-    }
+    public bool CanWalk(Vector2 point) => contacts.CanStand(point);
 
     public void Explorer(int selected,float yaw,float steps,bool moving)
     {
@@ -275,10 +257,13 @@ public sealed class Neighbourhood
             foreach(var site in list)
             {
                 var at=At(site.point);
+                // A cutaway wall must not take its customers with it.
+                if(!interior.HasValue && (site.model<7 || site.model==CityScenery.Shop))
+                    traffic.Shopfront(focus,at,site.yaw,site.width,site.depth,minute);
                 if(!OnScreen(at,site.height+2)) continue;
                 if(interior.HasValue && (site.point-(Vector2)interior.Value*Lot).sqrMagnitude<17) continue;
                 int id=site.model;
-                if(Blocks(at,site.width*.64f,site.height)) continue;
+                if(id!=CityScenery.Rickshaw && Blocks(at,site.width*.64f,site.height)) continue;
                 if(id==CityScenery.Wires)
                 {
                     if(!interior.HasValue && view.orthographicSize<8)
@@ -293,8 +278,6 @@ public sealed class Neighbourhood
                             Mathf.Abs(Mathf.RoundToInt(at.x*10)),0,true);
                     continue;
                 }
-                if(!interior.HasValue && (id<7 || id==CityScenery.Shop))
-                    traffic.Shopfront(at,site.yaw,site.width,site.depth,minute);
                 var b=models[id].bounds;
                 var scale=new Vector3(site.width/b.size.x,site.height*flatten/b.size.y,site.depth/b.size.z);
                 var rotation=Quaternion.Euler(0,site.yaw,0);
@@ -371,6 +354,7 @@ public sealed class Neighbourhood
                 size*=.32f;
                 actor.root.localScale=Vector3.one*size;
                 Vector2 v=plan.Direction(p,minute);
+                at=At(p.id==tracking?focus:contacts.Walker(pos,v),at.y);
                 yaw=Mathf.Atan2(-v.x,v.y)*Mathf.Rad2Deg;
             }
             else
@@ -387,7 +371,7 @@ public sealed class Neighbourhood
     public static float Pitch(float size) => Mathf.Lerp(19,53,Mathf.InverseLerp(.65f,19,size))+
         Mathf.SmoothStep(0,37,Mathf.InverseLerp(19,95,size));
 
-    public void Render(Vector2 point,float angle,float tilt,float size,float dt,int tracking,bool bus)
+    public Vector2 Render(Vector2 point,float angle,float tilt,float size,float dt,int tracking,bool bus)
     {
         root.SetActive(true);
         focus=point;
@@ -414,6 +398,10 @@ public sealed class Neighbourhood
         }
         view.transform.rotation=Quaternion.Euler(pitch,angle,0);
         float radius=view.orthographic?size*Mathf.Sqrt(view.aspect*view.aspect+1/Mathf.Pow(view.transform.forward.y,2))+9:36;
+        traffic.BeginFrame();
+        if(size<32) traffic.Render(point,radius,minute,size);
+        if(!view.orthographic && !bus)
+            focus=point=tracking<0?contacts.Explorer(point):contacts.Walker(point,plan.Direction(sim.people[tracking],minute));
         float distance=view.orthographic?radius+16:size/halfFov;
         view.nearClipPlane=view.orthographic?.3f:Mathf.Max(.035f,distance-radius);
         view.farClipPlane=view.orthographic?Mathf.Max(320,radius*2+70):distance+radius;
@@ -429,14 +417,15 @@ public sealed class Neighbourhood
             atlas.SetFloat("_Opacity",Mathf.SmoothStep(0,1,Mathf.InverseLerp(31,52,size)));
             Graphics.DrawMesh(plane,transform,atlas,Layer,view,0,null,false,false);
         }
-        if(size>=32) traffic.HidePedestrians();
         People(radius,tracking);
-        if(size>=52) { street=""; return; }
-        Roads(radius);
-        if(bus) sightlines.Add(view.transform.InverseTransformPoint(At(point,.33f)));
-        traffic.BeginFrame();
-        Buildings(radius,size);
-        if(size<32) traffic.Render(focus,radius,minute,tracking>=0 || bus || !view.orthographic);
-
+        if(size<52)
+        {
+            Roads(radius);
+            if(bus) sightlines.Add(view.transform.InverseTransformPoint(At(point,.33f)));
+            Buildings(radius,size);
+        }
+        else street="";
+        traffic.RenderPedestrians(minute);
+        return point;
     }
 }

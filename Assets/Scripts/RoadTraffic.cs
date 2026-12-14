@@ -8,6 +8,8 @@ public sealed class RoadTraffic
     readonly Mesh[] vehicles=new Mesh[13];
     readonly Mesh ferry;
     readonly StreetPlan plan;
+    readonly StreetContacts contacts;
+    readonly List<(int seed,Vector2 feet,Vector3 heading)> pedestrians=new();
     static readonly int[] styles={4,5,8,9,10,11,12,15,18,21,24,25,32,29,46,49};
     readonly Mesh[][] footTraffic=new Mesh[styles.Length][];
     readonly Mesh[] cycles={VehicleModels.Rickshaw(0xc52241,0x009b91),VehicleModels.Rickshaw(0x126dac,0xefa527)};
@@ -22,10 +24,11 @@ public sealed class RoadTraffic
     readonly Dictionary<Vector2Int,List<CityPopulation.Route>> corridors=new Dictionary<Vector2Int,List<CityPopulation.Route>>();
     readonly HashSet<CityPopulation.Route> drawn=new HashSet<CityPopulation.Route>();
 
-    public RoadTraffic(Dhaka city,CityPopulation sim,Material clay,Camera camera,StreetPlan plan,System.Func<int,Housemate> createActor)
+    public RoadTraffic(Dhaka city,CityPopulation sim,Material clay,Camera camera,StreetPlan plan,StreetContacts contacts,System.Func<int,Housemate> createActor)
     {
         this.city=city;
         this.plan=plan;
+        this.contacts=contacts;
         this.createActor=createActor;
         for(int i=0;i<nearby.Length;i++) nearby[i]=new List<Housemate>();
         for(int outfit=0;outfit<styles.Length;outfit++)
@@ -59,8 +62,10 @@ public sealed class RoadTraffic
 
     public void Rickshaw(Vector3 at,Quaternion rotation,int seed,float minute,bool parked)
     {
-        Graphics.DrawMesh(cycles[seed%2],at,rotation,clay,Neighbourhood.Layer,camera);
+        var mesh=cycles[seed%2];
+        Graphics.DrawMesh(mesh,at,rotation,clay,Neighbourhood.Layer,camera);
         if(parked) return;
+        contacts.Vehicle(Flat(at),Flat(rotation*Vector3.forward),mesh.bounds,1);
         int frame=((int)(minute*53)+seed)%8;
         var seat=at+rotation*new Vector3(0,.048f,.042f);
         var transform=Matrix4x4.TRS(seat,rotation*Quaternion.Euler(0,180,0),Vector3.one*.27f);
@@ -69,7 +74,11 @@ public sealed class RoadTraffic
 
     // Only nearby extras need a full articulated rig. Reuse it across
     // frames and routes, independently of the selectable population.
-    public void BeginFrame() => System.Array.Clear(used,0,used.Length);
+    public void BeginFrame()
+    {
+        System.Array.Clear(used,0,used.Length);
+        pedestrians.Clear();
+    }
 
     Housemate Extra(int seed)
     {
@@ -84,28 +93,28 @@ public sealed class RoadTraffic
         return actor;
     }
 
-    public void Shopfront(Vector3 center,float yaw,float width,float depth,float minute)
+    public void Shopfront(Vector2 focus,Vector3 center,float yaw,float width,float depth,float minute)
     {
         if(minute<375 || minute>1310 || camera.orthographicSize>3 ||
-            (camera.transform.position-center).sqrMagnitude>84) return;
+            (focus-Flat(center)).sqrMagnitude>84) return;
         int seed=Mathf.Abs(Mathf.RoundToInt(center.x*113+center.z*153));
         if(seed%4==0) return;
         var rot=Quaternion.Euler(0,yaw,0);
         var at=center+rot*new Vector3(width*(seed%2==0?.25f:-.28f),.016f,-depth*.5f-.327f);
-        if((camera.transform.position-at).sqrMagnitude<.65f) return;
+        var first=At(contacts.Walker(Flat(at),Vector2.zero),at.y);
         if(seed%3==1)
         {
-            var next=at+rot*new Vector3(.273f,0,-.065f);
-            Extra(seed).Converse(at.x,at.z,yaw-81,minute*8+seed%43,at.y);
+            var next=At(contacts.Walker(Flat(at+rot*new Vector3(.273f,0,-.065f)),Vector2.zero),at.y);
+            Extra(seed).Converse(first.x,first.z,yaw-81,minute*8+seed%43,at.y);
             Extra(seed+7).Converse(next.x,next.z,yaw+84,minute*8+seed%31,next.y);
         }
-        else Extra(seed).Explore(at,yaw+(seed%5-2)*19,minute*8+seed%41,false);
+        else Extra(seed).Explore(first,yaw+(seed%5-2)*19,minute*8+seed%41,false);
     }
 
     void Pedestrian(int seed,Vector2 feet,Vector3 heading,float minutes)
     {
         int outfit=seed%styles.Length;
-        var at=At(feet,.031f);
+        var at=At(contacts.Walker(feet,Flat(heading)),.041f);
         float scale=.92f+.016f*(seed%8);
         var rot=Quaternion.LookRotation(heading);
         if(camera.orthographicSize<5 && (camera.transform.position-at).sqrMagnitude<144)
@@ -121,12 +130,6 @@ public sealed class RoadTraffic
         }
     }
 
-    public void HidePedestrians()
-    {
-        for(int i=0;i<nearby.Length;i++)
-            while(used[i]>0) nearby[i][--used[i]].root.gameObject.SetActive(false);
-    }
-
     public static Vector2 Lane(Vector2 metres,Vector2 direction) =>
         metres*Units+Flat(Vector3.Cross(At(direction).normalized,Vector3.up))*.18f;
 
@@ -135,10 +138,13 @@ public sealed class RoadTraffic
         var along=At(direction).normalized;
         if(along.sqrMagnitude<.01f) return;
         var point=At(Lane(metres,direction),.048f);
+        contacts.Vehicle(Flat(point),Flat(along),vehicles[type].bounds,scale);
         Graphics.DrawMesh(vehicles[type],Matrix4x4.TRS(point,Quaternion.LookRotation(along),Vector3.one*scale),clay,Neighbourhood.Layer,camera);
     }
 
-    public void Render(Vector2 focus,float radius,float minutes,bool following)
+    // Submit vehicles first so walkers can use every footprint, regardless
+    // of which route or chunk happened to be enumerated first.
+    public void Render(Vector2 focus,float radius,float minutes,float size)
     {
         int n=Mathf.CeilToInt(radius/Block);
         drawn.Clear();
@@ -155,7 +161,7 @@ public sealed class RoadTraffic
                 float t=Mathf.PingPong(phase,1);
                 var pos=route.Position(city.Nodes,t);
                 float distance=(pos*Units-focus).sqrMagnitude;
-                if(distance<radius*radius && (!following || distance>1.15f))
+                if(distance<radius*radius)
                 {
                     float sign=Mathf.Repeat(phase,2)>1?-1:1;
                     var v=route.Position(city.Nodes,t+.002f)-route.Position(city.Nodes,t-.002f);
@@ -165,20 +171,23 @@ public sealed class RoadTraffic
                 }
                 // Background pedestrians provide street scale between sampled
                 // residents. Only scheduled residents are selectable.
-                if(minutes<330 || minutes>1350 || camera.orthographicSize>24) continue;
+                if(minutes<330 || minutes>1350 || size>24) continue;
                 float walk=(minutes*59+seed%941)/route.Length;
                 float progress=Mathf.PingPong(walk,1);
                 if((route.Position(city.Nodes,progress)*Units-focus).sqrMagnitude>radius*radius) continue;
                 var feet=plan.Sidewalk(route,progress);
-                if((feet-focus).sqrMagnitude>radius*radius || following && (feet-focus).sqrMagnitude<.55f) continue;
+                if((feet-focus).sqrMagnitude>radius*radius) continue;
                 var heading=At(route.Position(city.Nodes,progress+.003f)-route.Position(city.Nodes,progress-.003f));
-                if(heading.sqrMagnitude<.001f) continue;
+                if(heading.sqrMagnitude<.001f)
+                {
+                    int segment=route.Segment(progress);
+                    heading=At(city.Nodes[route.nodes[segment+1]]-city.Nodes[route.nodes[segment]]);
+                    if(heading.sqrMagnitude<.001f) heading=Vector3.forward;
+                }
                 if(Mathf.Repeat(walk,2)>1) heading=-heading;
-                Pedestrian(seed,feet,heading,minutes);
+                pedestrians.Add((seed,feet,heading));
             }
         }
-        for(int i=0;i<nearby.Length;i++)
-            for(int j=used[i];j<nearby[i].Count;j++) nearby[i][j].root.gameObject.SetActive(false);
         // The launches run along the Buriganga below Sadarghat.
         for(int i=0;i<18;i++)
         {
@@ -189,5 +198,12 @@ public sealed class RoadTraffic
             float yaw=i%2==0?33:213;
             Graphics.DrawMesh(ferry,Matrix4x4.TRS(At(p*Units,.03f),Quaternion.Euler(0,yaw,0),Vector3.one*(.067f+.014f*(i%4))),clay,Neighbourhood.Layer,camera);
         }
+    }
+
+    public void RenderPedestrians(float minutes)
+    {
+        foreach(var p in pedestrians) Pedestrian(p.seed,p.feet,p.heading,minutes);
+        for(int i=0;i<nearby.Length;i++)
+            for(int j=used[i];j<nearby[i].Count;j++) nearby[i][j].root.gameObject.SetActive(false);
     }
 }

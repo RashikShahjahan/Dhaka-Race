@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using static CityPopulation;
@@ -11,8 +12,54 @@ public static class PopulationChecks
         if(!ok) throw new InvalidDataException("Population: "+problem);
     }
 
+    static void CheckContacts(Dhaka city)
+    {
+        var sites=new Dictionary<Vector2Int,List<CityScenery.Site>>();
+        var contacts=new StreetContacts(city,sites);
+        var origin=city.home.Point*StreetPlan.Units;
+        const float gap=2*StreetContacts.Radius;
+        contacts.Begin(origin,true);
+        contacts.Explorer(origin);
+        var walker=contacts.Walker(origin,Vector2.up);
+        var customer=contacts.Walker(origin,Vector2.zero);
+        Expect(Vector2.Distance(walker,origin)>=gap && Vector2.Distance(customer,origin)>=gap &&
+            Vector2.Distance(customer,walker)>=gap,"Coincident people separate");
+        contacts.Begin(origin,true);
+        contacts.Explorer(origin);
+        contacts.Walker(origin+Vector2.right*.5f,Vector2.zero);
+        var stop=contacts.Move(origin,Vector2.right);
+        Expect(Mathf.Abs(stop.x-origin.x-(.5f-gap))<.002f,"Long step stops at customer");
+        contacts.Begin(origin,true);
+        Expect(Vector2.Distance(contacts.Move(stop,Vector2.right*.5f),stop)>.49f,"Retired people release space");
+
+        var forward=new Vector2(.6f,-.8f);
+        var side=new Vector2(.8f,.6f);
+        sites[StreetPlan.Chunk(origin)]=new List<CityScenery.Site>{
+            new CityScenery.Site{point=origin+side*.5f,yaw=36.87f,width=.4f,depth=1.8f,model=CityScenery.Shop}
+        };
+        contacts.Begin(origin,true);
+        var slide=contacts.Move(origin,side*.6f+forward*.4f)-origin;
+        Expect(Mathf.Abs(Vector2.Dot(slide,side)-(.3f-StreetContacts.Radius))<.003f &&
+            Vector2.Dot(slide,forward)>.39f,"Slide along rotated shop");
+        for(int frame=-12;frame<=12;frame++)
+        {
+            contacts.Begin(origin,true);
+            contacts.Explorer(origin);
+            var passing=contacts.Walker(origin+forward*(frame*.02f),forward);
+            Expect(Vector2.Distance(origin,passing)>=gap && contacts.CanStand(passing) &&
+                Vector2.Dot(passing-origin,side)<.001f,"Stay on the open side while passing a shop");
+        }
+        sites.Clear();
+        contacts.Begin(origin,true);
+        contacts.Vehicle(origin,forward,new Bounds(Vector3.zero,new Vector3(.4f,.5f,1.6f)),1);
+        var clear=contacts.Explorer(origin);
+        Expect(Mathf.Abs(Vector2.Dot(clear-origin,side))>=.2f+StreetContacts.Radius,"Vehicle separates idle explorer");
+        Debug.Log("Street collision checks passed.");
+    }
+
     public static void Run(Dhaka city)
     {
+        CheckContacts(city);
         var sim=new CityPopulation(city);
         Expect(sim.population==10295786 && sim.coreSample==10296,"Census totals");
         Expect(sim.people.Length==12614 && sim.households==3637,"Sample");
