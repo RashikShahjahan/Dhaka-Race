@@ -4,6 +4,7 @@ using UnityEngine;
 // the entrance faces -Z. Keep additions within the existing parcel.
 public static class StreetFront
 {
+    public const float EntranceHeight=2.21f;
     const int timber=0x78422e, frame=0x31323d, sandstone=0xdfba93, brass=0xffc568,
         pane=0x28445a, terracotta=0xb55536, plaster=0xfbe4bf;
     static readonly int[] dyes={0xe7543c,0x36958f,0xffb628,0xb3355e,0x5382b8,0xffe19e};
@@ -149,7 +150,7 @@ public static class StreetFront
         // Stone plinth, glazed entry with transom, paired brass pulls.
         m.Box(0,.12f,wall-.4f,14.48f,.24f,.95f,sandstone);
         m.Box(-1.08f,.116f,wall-1,3.01f,.14f,.54f,plaster);
-        m.Box(-1.08f,1.29f,z,2.61f,2.21f,.24f,frame);
+        m.Box(-1.08f,1.29f,z,2.61f,EntranceHeight,.24f,frame);
         for(int s=-1;s<=1;s+=2)
         {
             m.Box(-1.08f+s*.597f,1.35f,z-.132f,1.1f,1.77f,.055f,pane);

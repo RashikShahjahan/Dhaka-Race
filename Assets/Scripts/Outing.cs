@@ -189,7 +189,7 @@ public class Outing
         time+=dt;
         for(int i=0;i<guests.Length;i++) guests[i].root.gameObject.SetActive(i==who);
         for(int i=0;i<locals.Length;i++) locals[i].root.gameObject.SetActive(i==contact);
-        guests[who].Converse(-.91f,-1.78f,-59,time);
-        locals[contact].Converse(.94f,-1.86f,54,time+2.1f);
+        guests[who].Converse(-.91f,-1.78f,-59,time,false);
+        locals[contact].Converse(.94f,-1.86f,54,time,true);
     }
 }

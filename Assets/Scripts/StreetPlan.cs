@@ -7,6 +7,11 @@ using static CityPopulation;
 public sealed class StreetPlan
 {
     public const float Units=.08f, Lot=5.4f, Block=Lot*4;
+    // Geographic distances are compressed. People and architecture use the
+    // same local metre so a 1.75 m adult fits beneath a 2.21 m entrance.
+    public const float ModelScale=.195f;
+    public const float RickshawScale=ModelScale/.27f;
+    public const float Pavement=.012f, SideStreet=.026f, MainRoad=.038f;
     public readonly Dictionary<Vector2Int,List<int>> streets=new Dictionary<Vector2Int,List<int>>();
     public readonly List<int> longEdges=new List<int>();
     public readonly Dictionary<Vector2Int,float> clearance=new Dictionary<Vector2Int,float>();
@@ -29,6 +34,33 @@ public sealed class StreetPlan
     public static float Width(int flags) => (flags&7)>=4?.95f:(flags&7)>=3?.73f:(flags&7)==2?.49f:.36f;
     public static Vector2Int Cell(Vector2 p) => Vector2Int.RoundToInt(p/Lot);
     public static Vector2Int Chunk(Vector2 p) => Vector2Int.FloorToInt(p/Block);
+
+    // At walking scale even the step from the road to a shop is visible.
+    // Match the strips and rounded ends drawn by Neighbourhood.RoadMesh.
+    public float GroundHeight(Vector2 p)
+    {
+        float height=0;
+        void Check(int e)
+        {
+            var a=city.Nodes[city.Edges[e]]*Units;
+            var b=city.Nodes[city.Edges[e+1]]*Units;
+            if(p.x<Mathf.Min(a.x,b.x)-1.12f || p.x>Mathf.Max(a.x,b.x)+1.12f ||
+               p.y<Mathf.Min(a.y,b.y)-1.12f || p.y>Mathf.Max(a.y,b.y)+1.12f) return;
+            var v=b-a;
+            if(v.sqrMagnitude<.00001f) return;
+            var nearest=a+v*Mathf.Clamp01(Vector2.Dot(p-a,v)/v.sqrMagnitude);
+            int flags=city.Edges[e+2];
+            float gap=Vector2.Distance(p,nearest)-Width(flags);
+            if(gap<=0) height=Mathf.Max(height,(flags&7)>=3?MainRoad:SideStreet);
+            else if(gap<=.16f) height=Mathf.Max(height,Pavement);
+        }
+        var chunk=Chunk(p);
+        for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++)
+            if(streets.TryGetValue(chunk+new Vector2Int(i,j),out var edges))
+                foreach(int e in edges) Check(e);
+        if(height<MainRoad) foreach(int e in longEdges) Check(e);
+        return height;
+    }
 
     public StreetPlan(Dhaka city,CityPopulation sim)
     {
@@ -72,11 +104,24 @@ public sealed class StreetPlan
         // Allocate stable places in cutaways before the clock starts, so a family
         // member leaving or arriving never moves anyone else's furniture.
         foreach(var p in sim.people) seats[p.id,0]=Reserve(p.primary.nodes[0],p.id);
+        var children=new Dictionary<Citizen,List<Citizen>>();
         foreach(var p in sim.people)
         {
-            seats[p.id,1]=Reserve(p.primary.nodes[p.primary.nodes.Length-1],p.id);
-            int end=p.local.nodes[p.local.nodes.Length-1];
-            seats[p.id,2]=end==p.primary.nodes[p.primary.nodes.Length-1]?seats[p.id,1]:Reserve(end,p.id);
+            if(p.companion==null) continue;
+            if(!children.TryGetValue(p.companion,out var group)) children[p.companion]=group=new List<Citizen>();
+            group.Add(p);
+        }
+        foreach(var p in sim.people)
+        {
+            if(p.companion!=null) continue;
+            int primary=p.primary.nodes[^1],local=p.local.nodes[^1];
+            children.TryGetValue(p,out var group);
+            int party=1+(group?.Count??0);
+            seats[p.id,1]=Reserve(primary,p.id,primary==local?party:1);
+            seats[p.id,2]=primary==local?seats[p.id,1]:Reserve(local,p.id,party);
+            // Small children only travel on their companion's second visit.
+            if(group!=null) foreach(var child in group)
+                seats[child.id,1]=seats[child.id,2]=Reserve(local,child.id);
         }
         foreach(var p in sim.people)
         for(int i=0;i<3;i++)
@@ -89,12 +134,12 @@ public sealed class StreetPlan
         }
     }
 
-    Seat Reserve(int node,int id)
+    Seat Reserve(int node,int id,int party=1)
     {
         if(!byNode.TryGetValue(node,out var lots)) byNode[node]=lots=new List<Vector2Int>();
         Vector2 point=city.Nodes[node]*Units;
         Vector2Int origin=Cell(point), bestLot=origin;
-        if(lots.Count==0 || rooms[lots[lots.Count-1]].Count>=6)
+        if(lots.Count==0 || rooms[lots[^1]].Count+party>6)
         {
             float best=float.MaxValue;
             for(int reach=2;best==float.MaxValue;reach++)
@@ -130,6 +175,25 @@ public sealed class StreetPlan
     }
 
     public Seat Station(Citizen p) => seats[p.id,!p.Outside?0:p.current.route==p.primary?1:2];
+
+    // A room lists reserved seats, including people who are currently away.
+    // Pick one pair seated side by side, rotating the first choice each exchange.
+    public (int left,int right) Conversation(Vector2Int lot,int round)
+    {
+        var seatsHere=rooms[lot];
+        for(int i=0;i<seatsHere.Count;i++)
+        {
+            int n=(round+i)%seatsHere.Count;
+            if(n%3==2 || n+1==seatsHere.Count) continue;
+            var a=sim.people[seatsHere[n]];
+            var b=sim.people[seatsHere[n+1]];
+            if(a.activity!=b.activity || Station(a).lot!=lot || Station(b).lot!=lot) continue;
+            if(a.activity==Activity.Home && a.family==b.family ||
+               a.activity==Activity.Visiting && a.current.route.venue==b.current.route.venue)
+                return (a.id,b.id);
+        }
+        return (-1,-1);
+    }
 
     public Vector2 Position(Citizen p,float minute)
     {

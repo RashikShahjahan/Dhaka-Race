@@ -14,7 +14,7 @@ public sealed partial class Figure
         new(-93,510,-13),new(93,510,-13),new(-93,89,0),new(93,89,0)
     };
     static readonly int[] parent={-1,0,1,2,1,1,4,5,6,7,0,0,10,11,12,13};
-    static readonly Dictionary<int,Mesh> designs=new();
+    static readonly Dictionary<int,(Mesh mesh,float lapLift)> designs=new();
 
     public static void CheckMeshes()
     {
@@ -28,7 +28,7 @@ public sealed partial class Figure
                     throw new System.IO.InvalidDataException($"Invalid skin weight on resident {i}");
         }
     }
-    public static Transform[] Dress(Transform pose,Material material,int style)
+    public static Transform[] Dress(Transform pose,Material material,int style,out float lapLift)
     {
         var bones=new Transform[joints.Length];
         for(int i=0;i<bones.Length;i++)
@@ -38,10 +38,14 @@ public sealed partial class Figure
             bone.SetParent(p<0?pose:bones[p],false);
             bone.localPosition=(joints[i]-(p<0?Vector3.zero:joints[p]))*.001f;
         }
-        if(!designs.TryGetValue(style,out var mesh) || !mesh)
-            designs[style]=mesh=new Figure(style).Build();
+        if(!designs.TryGetValue(style,out var design) || !design.mesh)
+        {
+            var figure=new Figure(style);
+            designs[style]=design=(figure.Build(),figure.lapLift);
+        }
+        lapLift=design.lapLift;
         var skin=pose.gameObject.AddComponent<SkinnedMeshRenderer>();
-        skin.sharedMesh=mesh;
+        skin.sharedMesh=design.mesh;
         skin.bones=bones;
         skin.rootBone=bones[Hips];
         skin.localBounds=new Bounds(Vector3.zero,new Vector3(1.6f,2.3f,2.2f));
@@ -272,11 +276,14 @@ public sealed partial class Figure
         return new BoneWeight { boneIndex0=Hips,weight0=1-fall,boneIndex1=Thigh,
             weight1=fall*(1-right),boneIndex2=Thigh+1,weight2=fall*right };
     }
+    float lapLift;
     void Tunic()
     {
         Part(Spine,Skin);
         Loft(skin,0,0,new(1350,81,73),new(1420,56,53),new(1480,46,47),new(1540,56,54));
         float hem=sari?832:woman?casual?720:look==7?513:625:casual?845:look==5?635:774;
+        // Extra elbow bend (degrees) for cloth draped over the thighs.
+        lapLift=sari || lungi || hem<600?11:hem<700?9:0;
         float width=sari?207:woman?235:211;
         Part(Hips,casual?(byte)255:Cotton,Torso);
         Ring[] profile={new(hem, width,154),new(hem+60,width-6,147),new(915,202,144,6),new(938,199,142,5),

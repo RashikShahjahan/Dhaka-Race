@@ -94,6 +94,7 @@ public sealed class CityPopulation
         public Dhaka.Place district;
         public Thana thana;
         public Route primary, local;
+        public Citizen companion;
         public bool leisure;
         public Vector2 home, position;
         public Visit first, second, current, previous;
@@ -119,7 +120,7 @@ public sealed class CityPopulation
             return Stop(city,day,primary,Activity.Work,1240+id%87,465+id%36);
         }
 
-        public void PlanDay(Dhaka city,int day,Citizen adult)
+        public void PlanDay(Dhaka city,int day)
         {
             // School and office weeks, staggered shifts and optional social stops are game rules.
             // Rebuild from ID and the saved day so loading never reshuffles the city.
@@ -142,11 +143,11 @@ public sealed class CityPopulation
                 dinner=1130+phase%70;
                 return;
             }
-            if(age<5)
+            if(companion!=null)
             {
                 wake=405+phase%60;
                 bed=Math.Max(dinner+32,1230);
-                if(adult!=this && adult.second.route!=null && adult.second.End<bed) second=adult.second;
+                if(companion.second.route!=null && companion.second.End<bed) second=companion.second;
                 return;
             }
             if(role==Role.Student && !weekend)
@@ -221,6 +222,7 @@ public sealed class CityPopulation
         using var file=new BinaryReader(File.OpenRead(Dhaka.FilePath("routines.bin")));
         if(file.ReadUInt32()!=0x31594144) throw new InvalidDataException("Expected DAY1");
         people=new Citizen[file.ReadInt32()];
+        Citizen adult=null;
         for(int i=0;i<people.Length;i++)
         {
             var p=new Citizen {
@@ -229,6 +231,9 @@ public sealed class CityPopulation
                 primary=new Route(file,venues,city.Nodes), local=new Route(file,venues,city.Nodes)
             };
             p.home=city.Nodes[p.primary.nodes[0]];
+            // Families are stored together, with the accompanying adult first.
+            if(adult==null || adult.family!=p.family) adult=p;
+            if(p.age<5) p.companion=adult;
             p.thana=byDistrict[p.district.name];
             if(p.thana!=null) coreSample++;
             people[i]=p;
@@ -242,12 +247,7 @@ public sealed class CityPopulation
         int day=clock/1440;
         if(Clock<0 || day!=Clock/1440)
         {
-            var adult=people[0];
-            foreach(var person in people)
-            {
-                if(person.family!=adult.family) adult=person;
-                person.PlanDay(city,day,adult);
-            }
+            foreach(var person in people) person.PlanDay(city,day);
         }
         Area=area;
         Clock=clock;

@@ -9,7 +9,7 @@ public sealed class RoadTraffic
     readonly Mesh ferry;
     readonly StreetPlan plan;
     readonly StreetContacts contacts;
-    readonly List<(int seed,Vector2 feet,Vector3 heading)> pedestrians=new();
+    readonly List<(CityPopulation.Route route,int seed,Vector2 feet,Vector3 heading)> pedestrians=new();
     static readonly int[] styles={4,5,8,9,10,11,12,15,18,21,24,25,32,29,46,49};
     readonly Mesh[][] footTraffic=new Mesh[styles.Length][];
     readonly Mesh[] cycles={VehicleModels.Rickshaw(0xc52241,0x009b91),VehicleModels.Rickshaw(0x126dac,0xefa527)};
@@ -63,12 +63,12 @@ public sealed class RoadTraffic
     public void Rickshaw(Vector3 at,Quaternion rotation,int seed,float minute,bool parked)
     {
         var mesh=cycles[seed%2];
-        Graphics.DrawMesh(mesh,at,rotation,clay,Neighbourhood.Layer,camera);
+        Graphics.DrawMesh(mesh,Matrix4x4.TRS(at,rotation,Vector3.one*RickshawScale),clay,Neighbourhood.Layer,camera);
         if(parked) return;
-        contacts.Vehicle(Flat(at),Flat(rotation*Vector3.forward),mesh.bounds,1);
+        contacts.Vehicle(Flat(at),Flat(rotation*Vector3.forward),mesh.bounds,RickshawScale);
         int frame=((int)(minute*53)+seed)%8;
-        var seat=at+rotation*new Vector3(0,.048f,.042f);
-        var transform=Matrix4x4.TRS(seat,rotation*Quaternion.Euler(0,180,0),Vector3.one*.27f);
+        var seat=at+rotation*new Vector3(0,.048f,.042f)*RickshawScale;
+        var transform=Matrix4x4.TRS(seat,rotation*Quaternion.Euler(0,180,0),Vector3.one*ModelScale);
         Graphics.DrawMesh(rider[frame],transform,clay,Neighbourhood.Layer,camera,0,Figure.Fabric(seed));
     }
 
@@ -80,6 +80,8 @@ public sealed class RoadTraffic
         pedestrians.Clear();
     }
 
+    static float ExtraScale(int seed) => ModelScale*(.944f+.016f*(seed%8));
+
     Housemate Extra(int seed)
     {
         int outfit=seed%styles.Length;
@@ -88,45 +90,48 @@ public sealed class RoadTraffic
         if(index==group.Count) group.Add(createActor(styles[outfit]));
         var actor=group[index];
         actor.root.gameObject.SetActive(true);
-        actor.root.localScale=Vector3.one*(.286f*(.92f+.016f*(seed%8)));
+        actor.root.localScale=Vector3.one*ExtraScale(seed);
         actor.Fit(seed);
         return actor;
     }
 
-    public void Shopfront(Vector2 focus,Vector3 center,float yaw,float width,float depth,float minute)
+    public void Shopfront(Vector2 focus,Vector3 center,float yaw,float width,float depth,float minute,float time)
     {
         if(minute<375 || minute>1310 || camera.orthographicSize>3 ||
             (focus-Flat(center)).sqrMagnitude>84) return;
         int seed=Mathf.Abs(Mathf.RoundToInt(center.x*113+center.z*153));
         if(seed%4==0) return;
         var rot=Quaternion.Euler(0,yaw,0);
-        var at=center+rot*new Vector3(width*(seed%2==0?.25f:-.28f),.016f,-depth*.5f-.327f);
+        var at=center+rot*new Vector3(width*(seed%2==0?.25f:-.28f),.008f,-depth*.5f-ModelScale);
         var first=At(contacts.Walker(Flat(at),Vector2.zero),at.y);
         if(seed%3==1)
         {
-            var next=At(contacts.Walker(Flat(at+rot*new Vector3(.273f,0,-.065f)),Vector2.zero),at.y);
-            Extra(seed).Converse(first.x,first.z,yaw-81,minute*8+seed%43,at.y);
-            Extra(seed+7).Converse(next.x,next.z,yaw+84,minute*8+seed%31,next.y);
+            var next=At(contacts.Walker(Flat(at+rot*new Vector3(1,0,-.22f)*ModelScale),Vector2.zero),at.y);
+            float chat=time+seed%43;
+            Extra(seed).Converse(first.x,first.z,yaw-81,chat,false,at.y);
+            Extra(seed+7).Converse(next.x,next.z,yaw+84,chat,true,next.y);
         }
         else Extra(seed).Explore(first,yaw+(seed%5-2)*19,minute*8+seed%41,false);
     }
 
-    void Pedestrian(int seed,Vector2 feet,Vector3 heading,float minutes)
+    void Pedestrian(CityPopulation.Route route,int seed,Vector2 feet,Vector3 heading,float minutes)
     {
         int outfit=seed%styles.Length;
-        var at=At(contacts.Walker(feet,Flat(heading)),.041f);
-        float scale=.92f+.016f*(seed%8);
-        var rot=Quaternion.LookRotation(heading);
-        if(camera.orthographicSize<5 && (camera.transform.position-at).sqrMagnitude<144)
+        float scale=ExtraScale(seed);
+        var actor=camera.orthographicSize<5 && (camera.transform.position-At(feet)).sqrMagnitude<144?Extra(seed):null;
+        float stride=actor!=null?actor.Stride:1.36f*scale;
+        var step=contacts.Walk(route,feet,Flat(heading),stride,(minutes*59+seed%941)*Units/stride);
+        var at=At(step.point,(camera.transform.position-At(step.point)).sqrMagnitude<9?
+            plan.GroundHeight(step.point):.02f);
+        if(actor!=null)
         {
-            var actor=Extra(seed);
-            actor.Walk(at,rot.eulerAngles.y+180,minutes*8+seed%41);
+            actor.Walk(at,step.yaw,step.cycle*Housemate.CycleTime);
         }
         else
         {
-            int frame=((int)(minutes*69)+seed)%8;
-            Graphics.DrawMesh(footTraffic[outfit][frame],Matrix4x4.TRS(at,Quaternion.LookRotation(-heading),
-                Vector3.one*(scale*.286f)),clay,Neighbourhood.Layer,camera,0,Figure.Fabric(seed));
+            int frame=Mathf.FloorToInt(step.cycle*8)%8;
+            Graphics.DrawMesh(footTraffic[outfit][frame],Matrix4x4.TRS(at,Quaternion.Euler(0,step.yaw,0),
+                Vector3.one*scale),clay,Neighbourhood.Layer,camera,0,Figure.Fabric(seed));
         }
     }
 
@@ -185,7 +190,7 @@ public sealed class RoadTraffic
                     if(heading.sqrMagnitude<.001f) heading=Vector3.forward;
                 }
                 if(Mathf.Repeat(walk,2)>1) heading=-heading;
-                pedestrians.Add((seed,feet,heading));
+                pedestrians.Add((route,seed,feet,heading));
             }
         }
         // The launches run along the Buriganga below Sadarghat.
@@ -202,7 +207,7 @@ public sealed class RoadTraffic
 
     public void RenderPedestrians(float minutes)
     {
-        foreach(var p in pedestrians) Pedestrian(p.seed,p.feet,p.heading,minutes);
+        foreach(var p in pedestrians) Pedestrian(p.route,p.seed,p.feet,p.heading,minutes);
         for(int i=0;i<nearby.Length;i++)
             for(int j=used[i];j<nearby[i].Count;j++) nearby[i][j].root.gameObject.SetActive(false);
     }

@@ -11,6 +11,8 @@ public class Plan
     public string title, item;
     public int duration, cost, place = -1, elapsed;
     public bool automatic, met;
+    // Meeting commits the fee. Only answering clears the pending choice.
+    public bool pendingEncounter;
     public int friend = -1;
     public Plan(TaskKind kind, string title, int minutes, int cost = 0)
     {
@@ -78,6 +80,42 @@ public class Household
         }
     }
     public bool Visiting(Resident r) => r.Current?.kind == TaskKind.Trip && r.Current.elapsed > 5;
+    public Resident PendingVisitor => Array.Find(people,r=>r.Current?.pendingEncounter==true);
+
+    public void RestoreEncounters(Dhaka city)
+    {
+        foreach(var person in people)
+        {
+            if(!Visiting(person)) continue;
+            var plan=person.Current;
+            // Old saves set met on opening. Both answers increase friendship
+            // permanently, so a zero score proves no answer was given.
+            if(!plan.met || person.friends[city.Contact(city.places[plan.place])]==0)
+            {
+                plan.met=true;
+                plan.pendingEncounter=true;
+            }
+        }
+    }
+
+    public void Answer(Resident visitor,Dhaka city,bool chat)
+    {
+        var plan=visitor.Current;
+        if(plan?.pendingEncounter!=true) return;
+        plan.pendingEncounter=false;
+        int contact=city.Contact(city.places[plan.place]);
+        if(chat) { visitor.social+=20; visitor.Clamp(); }
+        else visitor.craft++;
+        visitor.friends[contact]=Math.Min(100,visitor.friends[contact]+(chat?25:12));
+        news=visitor.name+" and "+Neighbour.All[contact].name+"   ·   "+visitor.friends[contact]+"/100";
+    }
+
+    public void Cancel(Resident person,int index)
+    {
+        var plan=person.queue[index];
+        if(plan.met) funds-=plan.cost;
+        person.queue.RemoveAt(index);
+    }
     public bool Joining(Resident r) => (r == Active ? Other : Active).Current?.Together == true;
     public string Add(Resident r, Plan p)
     {
@@ -103,6 +141,7 @@ public class Household
 
     public void Tick(Dhaka city, Action<string> sound = null)
     {
+        if(PendingVisitor!=null) return;
         clock++;
         if (clock % 1440 == 0)
         {
@@ -133,7 +172,13 @@ public class Household
             }
             if (p != null && !Waiting(r))
             {
-                if (++p.elapsed >= p.duration)
+                p.elapsed++;
+                if(Visiting(r) && !p.met)
+                {
+                    p.met=true;
+                    p.pendingEncounter=true;
+                }
+                else if (p.elapsed >= p.duration)
                 {
                     Finish(city, r, p);
                     r.queue.RemoveAt(0);

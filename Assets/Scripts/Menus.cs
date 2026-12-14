@@ -11,7 +11,8 @@ public partial class DhakaLife
         Card(box);
         Label(R(x+30,y+18,width-117,39),title,30);
         Label(R(x+31,y+58,width-65,28),subtitle,17,mutedInk,false,true);
-        if(Button(R(x+width-72,y+21,49,40),"X") || (!box.Contains(pointer) && Click(R(0,0,W,H)))) ClosePanel();
+        if(panel!=Panel.Encounter && (Button(R(x+width-72,y+21,49,40),"X") ||
+            (!box.Contains(pointer) && Click(R(0,0,W,H))))) ClosePanel();
         return new Vector2(x+30,y+103);
     }
 
@@ -95,8 +96,7 @@ public partial class DhakaLife
             Label(R(pos.x+19,y+32,402,26),$"{plan.duration-plan.elapsed} min remaining   ·   Tk {plan.cost} reserved",16,mutedInk);
             if(Button(R(pos.x+448,y+12,102,42),"Cancel",true,16))
             {
-                if(plan.met) home.funds-=plan.cost;
-                r.queue.RemoveAt(i);
+                home.Cancel(r,i);
                 break;
             }
         }

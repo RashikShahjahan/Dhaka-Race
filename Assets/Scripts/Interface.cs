@@ -101,7 +101,6 @@ public partial class DhakaLife
     }
     void Open(Panel target,int spot=-1)
     {
-        if(panel==Panel.Encounter && voice) voice.Stop();
         cityOverlay=(panel==Panel.Street || cityOverlay) && (target==Panel.City || target==Panel.Life);
         panel=target;
         station=spot;
@@ -131,7 +130,7 @@ public partial class DhakaLife
             {
                 if(panel==Panel.Street) EscapeStreet();
                 else if(panel==Panel.None) Open(Panel.Settings);
-                else ClosePanel();
+                else if(panel!=Panel.Encounter) ClosePanel();
                 input.Use();
             }
             else if(key==KeyCode.L && (panel==Panel.None || panel==Panel.Life))

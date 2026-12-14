@@ -16,6 +16,7 @@ public sealed class CityScenery
     readonly Dictionary<Vector2Int,int> styles=new Dictionary<Vector2Int,int>();
     readonly Dhaka city;
     readonly CityPopulation.Grid density;
+    readonly Vector3[] dimensions=new Vector3[designs.Length];
     readonly System.Random rng=new System.Random(1712);
     public const int Tree=16,Palm=17,Shop=18,Lamp=19,Rickshaw=20,Wires=21;
     public static readonly string[] designs={
@@ -57,10 +58,11 @@ public sealed class CityScenery
         return true;
     }
 
-    public CityScenery(Dhaka city,CityPopulation.Grid density)
+    public CityScenery(Dhaka city,CityPopulation.Grid density,Mesh[] models)
     {
         this.city=city;
         this.density=density;
+        for(int i=0;i<models.Length;i++) dimensions[i]=models[i].bounds.size*ModelScale;
         foreach(var p in city.places)
         {
             if(p.kind!="landmark") continue;
@@ -87,7 +89,7 @@ public sealed class CityScenery
                 var stop=a+along*(.89f+.08f*(e%7))+sideward*(radius+.2f);
                 var ground=city.Land(city.Index(stop/Units));
                 if(ground.r==0 && ground.g==0)
-                    Add(stop,angle+(e%2==0?86:-87),.41f,.606f,.85f,Rickshaw);
+                    Add(stop,angle+(e%2==0?86:-87),.41f*RickshawScale,.606f*RickshawScale,.85f*RickshawScale,Rickshaw);
             }
             for(int side=-1;side<=1;side+=2)
             {
@@ -150,10 +152,11 @@ public sealed class CityScenery
             {
                 int model=Design(point);
                 float w=Rand(1.48f,1.96f)+(r-1)*.95f;
-                float h=w*Rand(.81f,1.6f)*(.88f+crowd*.29f);
-                if(model>=7 && model<=12) h*=Rand(1.26f,2.32f);
-                if(model>=13 || model>=4 && model<=6) h*=.71f;
-                Add(point,yaw,w,h,w*Rand(.83f,1.07f),model);
+                // Keep the original seeded parcels and road clearances. Only
+                // the footprint adapts to its lot, never the floor heights.
+                rng.NextDouble();
+                if(model>=7 && model<=12) rng.NextDouble();
+                Add(point,yaw,w,dimensions[model].y,w*Rand(.83f,1.07f),model);
                 byte tint=(byte)rng.Next(100,240);
                 for(int y=-r;y<=r;y++) for(int x=-r;x<=r;x++)
                     city.MarkBuilding(k+x+y*city.Pitch,tint);
@@ -161,7 +164,11 @@ public sealed class CityScenery
             }
         }
         if(rng.Next(4)!=0) return;
-        if(surface.r==0 && row==0 && rng.Next(4)==0) Add(point,yaw,1.23f,1.02f,.97f,Shop);
+        if(surface.r==0 && row==0 && rng.Next(4)==0)
+        {
+            var stall=dimensions[Shop];
+            Add(point,yaw,stall.x,stall.y,stall.z,Shop);
+        }
         else Shrub(point);
         city.MarkBuilding(k,16);
     }

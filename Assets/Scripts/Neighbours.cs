@@ -31,21 +31,19 @@ public partial class DhakaLife
 {
     int contact;
     Resident visitor;
+    Panel beforeEncounter;
     AudioSource music, voice;
 
     void CheckEncounters()
     {
-        foreach(var person in home.people)
-        {
-            var plan=person.Current;
-            if(!home.Visiting(person) || plan.met) continue;
-            plan.met=true;
-            visitor=person;
-            contact=city.Contact(city.places[plan.place]);
-            Open(Panel.Encounter);
-            Speak();
-            return;
-        }
+        if(panel==Panel.Encounter) return;
+        visitor=home.PendingVisitor;
+        if(visitor==null) return;
+        contact=city.Contact(city.places[visitor.Current.place]);
+        // Suspend the current view without clearing the map's return target.
+        beforeEncounter=panel;
+        panel=Panel.Encounter;
+        Speak();
     }
     void Speak()
     {
@@ -62,25 +60,17 @@ public partial class DhakaLife
         Fill(R(x,y,654,76),sand,16);
         Label(R(x+14,y+3,626,68),friend.line,18,ink,true,true);
         if(Button(R(x,y+94,654,40),"Replay Bangla voice",false,16)) Speak();
-        if(Button(R(x,y+162,318,53),friend.activity,true))
-        {
-            visitor.craft++;
-            Connect(12);
-        }
-        if(Button(R(x+336,y+162,318,53),"Stay and chat",true))
-        {
-            visitor.social+=20;
-            visitor.Clamp();
-            Connect(25);
-        }
+        if(Button(R(x,y+162,318,53),friend.activity,true)) Connect(false);
+        if(Button(R(x+336,y+162,318,53),"Stay and chat",true)) Connect(true);
         Label(R(x,y+220,318,30),"+1 Design   ·   +12 Friendship",16,mutedInk,true);
         Label(R(x+336,y+220,318,30),"+20 Social   ·   +25 Friendship",16,mutedInk,true);
     }
-    void Connect(int amount)
+    void Connect(bool chat)
     {
-        visitor.friends[contact]=Math.Min(100,visitor.friends[contact]+amount);
-        home.news=visitor.name+" and "+Neighbour.All[contact].name+"   ·   "+visitor.friends[contact]+"/100";
-        Open(Panel.None);
+        voice.Stop();
+        home.Answer(visitor,city,chat);
+        panel=beforeEncounter;
+        CheckEncounters();
     }
 
     void People()

@@ -268,6 +268,6 @@ public partial class DhakaLife
         }
         if(Button(R(x+327,y+670,151,37),"Follow in 3D",true,16)) EnterStreet(selected.position,selected.id);
         Label(R(x,y+720,482,24),$"BBS 2022   ·   {population.population:N0} in Dhaka North and South",15,mutedInk);
-        Label(R(x,y+747,484,23),"Fictional people and schedules. The game clock runs here.",15,mutedInk);
+        Label(R(x,y+747,484,23),paused?"Paused. Press Space to resume.":"Fictional people and schedules. The game clock runs here.",15,mutedInk);
     }
 }

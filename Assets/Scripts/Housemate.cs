@@ -8,6 +8,7 @@ public class Housemate
     public readonly Transform root;
     readonly Transform body;
     readonly Transform[] bones;
+    readonly float lapLift;
     readonly int id;
     readonly SkinnedMeshRenderer skin;
     int fitted=-1;
@@ -28,7 +29,7 @@ public class Housemate
         root.localScale=Vector3.one*(id%2==0?.97f:1.035f);
         body=new GameObject("Pose").transform;
         body.SetParent(root,false);
-        bones=Figure.Dress(body,material,id);
+        bones=Figure.Dress(body,material,id,out lapLift);
         skin=body.GetComponent<SkinnedMeshRenderer>();
         if(id>=4 && (id==8 || id==12 || id==21 || id==31 || id==25 || id>=36 && id<=43))
         {
@@ -105,7 +106,9 @@ public class Housemate
         path.Enqueue(target);
     }
 
-    public void Update(Household family,float delta)
+    public bool AtTable { get; private set; }
+
+    public void Update(Household family,float delta,float chatTime=0)
     {
         var r = family.people[id];
         root.gameObject.SetActive(!family.Visiting(r));
@@ -134,6 +137,7 @@ public class Housemate
         if(forward.sqrMagnitude>0) root.rotation=Quaternion.Slerp(root.rotation,Quaternion.LookRotation(-forward),delta*11);
         int station=resting?p.Station:-1;
         bool sleep=station==1, dining=station==5 || joining && !walking;
+        AtTable=dining;
         bool seat=station==3 || station==4 || dining;
         body.localPosition=Vector3.zero;
         body.localRotation=Quaternion.identity;
@@ -152,9 +156,10 @@ public class Housemate
             body.rotation=Quaternion.Euler(0,station==3?0:-90,0);
             body.position=station==3?new Vector3(-3,.02f,-2.66f):new Vector3(4.57f,.02f,-.86f);
         }
-        Pose(phase,walking,sleep,seat,dining,station==4 || station==0 || station==7 || station==2,
-             station==3 || station==8);
-        book.gameObject.SetActive(station==3 && p.kind==TaskKind.Read);
+        bool reading=station==3 && p.kind==TaskKind.Read;
+        Pose(phase,walking,sleep,seat,reach:station==4 || station==0 || station==7 || station==2,
+             hold:reading || station==8,gesture:dining?Gesture(chatTime,joining):0,table:dining);
+        book.gameObject.SetActive(reading);
         phone.gameObject.SetActive(station==8);
         if(book.gameObject.activeSelf || phone.gameObject.activeSelf)
         {
@@ -169,20 +174,38 @@ public class Housemate
         }
     }
 
+    // With a 24 degree hip swing each foot covers 0.68 model units in stance.
+    public float Stride => 1.36f*root.localScale.y*proportions.z;
+    public const float CycleTime=2*Mathf.PI/6.8f;
+
+    // Both participants use one clock. A short lift and a slower return,
+    // separated by a listening pause before the other person responds.
+    public static float Gesture(float seconds,bool reply)
+    {
+        float t=Mathf.Repeat(seconds,12)-(reply?4.2f:1.1f);
+        return Mathf.SmoothStep(0,1,t/.52f)*Mathf.SmoothStep(1,0,(t-.6f)/.83f);
+    }
+
     // Bend in local joint space. The lower leg counter-rotates so the sole
     // stays level in stance and the shin hangs vertically when seated.
-    void Pose(float t,bool walk=false,bool sleep=false,bool seat=false,bool talk=false,bool reach=false,bool hold=false)
+    void Pose(float t,bool walk=false,bool sleep=false,bool seat=false,bool reach=false,bool hold=false,
+              float gesture=0,float look=0,bool table=false)
     {
-        float stride=t*6.8f,wave=Mathf.Sin(stride),breath=Mathf.Sin(t*2),gesture=Mathf.Sin(t*3);
+        float stride=t*6.8f,wave=Mathf.Sin(stride),breath=Mathf.Sin(t*2),beat=Mathf.Sin(t*3);
         if(backpack && backpack.activeSelf!=walk) backpack.SetActive(walk);
-        bool relaxed=!(seat || walk || sleep || talk || reach || hold);
-        float drop=seat?-.337f:walk?-.004f-.065f*wave*wave:0;
-        bones[Hips].localPosition=new Vector3(walk?.027f*Mathf.Cos(stride):relaxed?.021f*Mathf.Sin(t):0,.925f+drop,0);
+        bool relaxed=!(seat || walk || sleep || reach || hold);
+        bool lap=seat && !reach && !hold;
+        // During ground contact the foot moves back linearly with distance.
+        float stance=walk?Mathf.Asin(wave)*(2/Mathf.PI):0;
+        float drop=seat?-.337f:walk?-.004f-.071f*stance*stance:0;
+        // Shift weight towards the planted leg as it passes under the hips.
+        bones[Hips].localPosition=new Vector3(walk?-.015f*Mathf.Cos(stride):relaxed?.021f*Mathf.Sin(t):0,.925f+drop,0);
         void Turn(int index,float x,float y=0,float z=0)=>bones[index].localRotation=Quaternion.Euler(x,y,z);
-        Turn(Hips,0,walk?-5*wave:0);
-        Turn(Spine,sleep?0:reach?-11:walk?-4:1+breath,walk?11*wave:talk?6*gesture:0,sleep?0:relaxed?2.4f*Mathf.Sin(t):1.2f*breath);
-        Turn(Figure.Head,sleep?0:reach||hold?-12:talk?4*gesture:4+breath,
-            sleep?15:walk?-6*wave:6*Mathf.Sin(t*1.15f),sleep?0:2*gesture);
+        Turn(Hips,0,walk?-2.5f*wave:0);
+        Turn(Spine,sleep?0:reach?-11:walk?-4:lap?.35f*breath:1+breath,walk?11*wave:0,
+             sleep || lap?0:relaxed?2.4f*Mathf.Sin(t):1.2f*breath);
+        Turn(Figure.Head,sleep?0:reach||hold?-12:4+breath-5*gesture,
+            sleep?15:walk?-6*wave:look+6*Mathf.Sin(t*1.15f),sleep?0:2*beat);
         float blink=Mathf.Abs(Mathf.Repeat(t,4.13f)-2.6f);
         bones[Eyes].localScale=new Vector3(1,sleep?.035f:Mathf.Clamp(blink*11,.035f,1),1);
         for(int i=0;i<2;i++)
@@ -191,15 +214,27 @@ public class Housemate
             float swing=wave*s;
             float lift=walk?Mathf.Max(0,s*Mathf.Cos(stride)):0;
             float knee=seat?82:walk?6+lift*46:relaxed && i==id%2?9:0;
-            float hip=seat?81:walk?swing*24+knee*.5f:relaxed && i==id%2?11:0;
+            float hip=seat?81:walk?(lift>0?swing*24:Mathf.Asin(.407f*s*stance)*Mathf.Rad2Deg)+knee*.5f:relaxed && i==id%2?11:0;
             Turn(Thigh+i,hip,0,s*(seat?3:1));
             Turn(Knee+i,-knee);
             Turn(Foot+i,knee-hip-lift*21,-s*(sleep?21:7));
-            float shoulder=walk?-swing*21-9:sleep?0:talk?12+12*s*gesture:reach?(seat?38:49)+4*gesture:hold?23:-10+4*s+breath;
-            float elbow=walk?19:sleep?8:talk?52+26*s*gesture:reach?(seat?68:52)+5*s*gesture:hold?85:19-s*9;
-            Turn(Arm+i,shoulder,s*(hold?12:reach?7:talk?14:0),s*(talk?17:walk?9:relaxed?12+s:7));
-            Turn(Elbow+i,elbow,0,-s*(sleep?0:10));
-            Turn(Wrist+i,reach?-9:talk?11*s*gesture:0,0,-s*4);
+            float g=i==(fitted<0?id:fitted)%2?gesture:0;
+            if(lap)
+            {
+                // Palms down along the thighs. Draw the hand back before
+                // lifting it past the edge of the apartment dining table.
+                float back=table?10+14*Mathf.Sin(Mathf.PI*g*(2-g)):0;
+                Turn(Arm+i,3-14*g-back,s*(16-7*g),s*9);
+                float cloth=lapLift*(1-g);
+                Turn(Elbow+i,62+53*g+back+cloth,0,-s*10);
+                Turn(Wrist+i,0,s*(76-70*g),s*(12-14*g-cloth));
+                continue;
+            }
+            float shoulder=walk?-swing*21-9:sleep?0:reach?(seat?38:49)+4*beat:hold?23:-10+4*s+breath;
+            float elbow=walk?19:sleep?8:reach?(seat?68:52)+5*s*beat:hold?85:19-s*9;
+            Turn(Arm+i,Mathf.Lerp(shoulder,14,g),s*(hold?12:reach?7:14*g),s*(walk?9:relaxed?12+s:7));
+            Turn(Elbow+i,Mathf.Lerp(elbow,82,g),0,-s*(sleep?0:10));
+            Turn(Wrist+i,reach?-9:8*g,0,-s*4);
         }
     }
 
@@ -231,20 +266,21 @@ public class Housemate
         Pose(t,walking);
     }
 
-    public void Converse(float x,float z,float yaw,float t,float floor=.06f)
+    public void Converse(float x,float z,float yaw,float t,bool reply,float floor=.06f)
     {
         root.SetPositionAndRotation(new Vector3(x,floor,z),Quaternion.Euler(0,yaw,0));
-        Pose(t,talk:true);
+        Pose(t+(reply?2.1f:0),gesture:Gesture(t,reply));
     }
 
-    public void Perform(Activity act,Vector3 at,float yaw,float t)
+    public void Perform(Activity act,Vector3 at,float yaw,float t,float gesture=0,float look=0)
     {
         bool sleep=act==Activity.Sleeping,walk=act==Activity.Travel;
-        bool chat=act==Activity.Home || act==Activity.Visiting;
+        bool lounge=act==Activity.Home || act==Activity.Visiting;
         root.SetPositionAndRotation(at,Quaternion.Euler(0,yaw,0));
         body.localRotation=sleep?Quaternion.Euler(90,0,0):Quaternion.identity;
         body.localPosition=sleep?new Vector3(0,.64f,-.9f):Vector3.zero;
-        Pose(t,walk,sleep,!sleep && !walk && act!=Activity.Shopping,chat,!sleep && !walk && !chat);
+        Pose(t,walk,sleep,!sleep && !walk && act!=Activity.Shopping,reach:!sleep && !walk && !lounge,
+             gesture:gesture,look:look);
     }
 
     public Vector3 Sole(int side) => bones[Foot+side].TransformPoint(0,-.087f,-.047f);

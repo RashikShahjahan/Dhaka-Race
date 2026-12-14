@@ -27,7 +27,7 @@ Zoom out to see [Greater Dhaka](docs/citywide.png), then double-click an area to
 | Esc | Cancel the current operation, unfollow or pause |
 | N | Go home or return to the neighbourhood from home |
 
-At 1×, eight seconds pass per simulated minute. **Find a walker** follows the nearest travelling resident. **See day** opens their schedule. A close-up room opens when the selected person is indoors. To follow someone at home, choose them in **Residents** and select **Follow in 3D**.
+At 1×, eight seconds pass per simulated minute. Pause carries across the street, Residents and Home. Press **Space** or select a speed to resume. **Find a walker** follows the nearest travelling resident. **See day** opens their schedule. A close-up room opens when the selected person is indoors. To follow someone at home, choose them in **Residents** and select **Follow in 3D**.
 
 ![Following a resident](docs/walker.png)
 
@@ -103,7 +103,7 @@ Switch to **Home density** to see [the residential estimates](docs/density.png).
 
 ![An outing to Ahsan Manzil](docs/outing.png)
 
-Pick a pin or search the [city map](docs/map.png). At an encounter, choose a shared activity or stay for a chat. Each housemate builds their own friendships. At 25 friendship, open **Activities → Neighbours** to call that person. Switch portraits during an outing to see the other housemate's day.
+Pick a pin or search the [city map](docs/map.png). An encounter pauses time even when you're on the street or watching Residents. Choose a shared activity or stay for a chat to return to your previous view. If you quit before answering, the choice reopens on reload. Each housemate builds their own friendships. At 25 friendship, open **Activities → Neighbours** to call that person. Switch portraits during an outing to see the other housemate's day.
 
 The optional household outings still use individual scenes. Eleven destinations use their own landmark models. Other sites use representative buildings or a park. The apartment, people, shop assignments, prices, travel times and finances are simulation details. Locations are approximate.
 

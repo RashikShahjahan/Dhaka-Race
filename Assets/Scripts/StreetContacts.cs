@@ -7,7 +7,7 @@ using static StreetPlan;
 // the city is drawn with DrawMesh, so it has no GameObjects or physics bodies.
 public sealed class StreetContacts
 {
-    public const float Radius=.11f;
+    public const float Radius=.36f*ModelScale;
     const float Range=12;
     const float Skin=.0003f; // larger than one float step at the map edges
 
@@ -50,6 +50,14 @@ public sealed class StreetContacts
     readonly List<Box> solids=new();
     readonly List<Box> vehicles=new();
     readonly List<Vector2> people=new();
+    // Rigs are pooled, so keep motion with the citizen or background route.
+    // Swapping buffers drops anyone who left the neighbourhood last frame.
+    public struct Step
+    {
+        public Vector2 target,point;
+        public float yaw,cycle;
+    }
+    Dictionary<object,Step> previous=new(),current=new();
     readonly Dhaka city;
     readonly Dictionary<Vector2Int,List<CityScenery.Site>> sitesByChunk;
     Vector2 focus;
@@ -92,6 +100,8 @@ public sealed class StreetContacts
     public void Begin(Vector2 center,bool street)
     {
         focus=center;
+        (previous,current)=(current,previous);
+        current.Clear();
         people.Clear();
         vehicles.Clear();
         solids.Clear();
@@ -122,6 +132,13 @@ public sealed class StreetContacts
         return false;
     }
 
+    Vector2 PassingOffset(Vector2 person,Vector2 side,float across)
+    {
+        var offset=side*((across<-.001f?-1:1)*(2*Radius+Skin));
+        if(Blocked(person+offset) && !Blocked(person-offset)) offset=-offset;
+        return offset;
+    }
+
     bool Resolve(ref Vector2 p,Vector2 heading,bool input)
     {
         const float gap=2*Radius;
@@ -149,11 +166,9 @@ public sealed class StreetContacts
                     float across=Vector2.Dot(delta,side),along=Vector2.Dot(delta,heading);
                     // Check the widest part of the pass up front so the
                     // walker won't switch sides halfway along a wall.
-                    float sign=across<-.001f?-1:1;
-                    var offset=side*(sign*(gap+Skin));
-                    if(Blocked(people[i]+offset) && !Blocked(people[i]-offset)) sign=-sign;
+                    var offset=PassingOffset(people[i],side,across);
                     float distance=Sqrt(Max(0,(gap+Skin)*(gap+Skin)-along*along));
-                    p+=side*(distance*sign-across);
+                    p+=offset*(distance/(gap+Skin))-side*across;
                 }
                 else
                 {
@@ -232,5 +247,53 @@ public sealed class StreetContacts
         p=Place(p,direction.normalized);
         people.Add(p);
         return p;
+    }
+
+    // Begin the pass before reaching the other person's collision circle.
+    // Keep the chosen side through the pass, then ease back onto the route.
+    Vector2 Steer(Vector2 target,Vector2 heading,Vector2 offset,float distance)
+    {
+        var side=new Vector2(-heading.y,heading.x);
+        const float look=.65f, gap=2*Radius+Skin;
+        float desired=0;
+        foreach(var person in people)
+        {
+            var delta=target-person;
+            float along=Abs(Vector2.Dot(delta,heading)),across=Vector2.Dot(delta,side);
+            if(along>=look || Abs(across)>=gap) continue;
+            var pass=PassingOffset(person,side,across+Vector2.Dot(offset,side));
+            float shift=(Vector2.Dot(pass,side)-across)*SmoothStep(1,0,InverseLerp(gap,look,along));
+            if(Abs(shift)>Abs(desired)) desired=shift;
+        }
+        var probe=target+heading*.24f;
+        foreach(var box in solids)
+        {
+            float shift=Vector2.Dot(box.Push(probe,false),side);
+            if(Abs(shift)>Abs(desired)) desired=shift;
+        }
+        return target+Vector2.MoveTowards(offset,side*desired,distance*.85f);
+    }
+
+    public Step Walk(object identity,Vector2 target,Vector2 direction,float stride,float cycle)
+    {
+        var heading=direction.normalized;
+        var step=new Step {target=target,point=target,yaw=Atan2(-heading.x,heading.y)*Rad2Deg,cycle=Repeat(cycle,1)};
+        if(!active || (target-focus).sqrMagnitude>Range*Range) return step;
+        if(previous.TryGetValue(identity,out var last) && (target-last.target).sqrMagnitude<1)
+        {
+            float travel=Vector2.Distance(target,last.target);
+            var next=Steer(target,heading,last.point-last.target,travel);
+            step.point=Place(next,heading);
+            var movement=step.point-last.point;
+            float distance=movement.magnitude;
+            step.cycle=Repeat(last.cycle+distance/stride,1);
+            step.yaw=last.yaw;
+            if(distance>0)
+                step.yaw=LerpAngle(last.yaw,Atan2(-movement.x,movement.y)*Rad2Deg,1-Exp(-distance*32));
+        }
+        else step.point=Place(target,heading);
+        current[identity]=step;
+        people.Add(step.point);
+        return step;
     }
 }

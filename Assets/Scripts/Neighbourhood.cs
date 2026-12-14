@@ -48,7 +48,12 @@ public sealed class Neighbourhood
         clay=material;
         view=camera;
         plan=new StreetPlan(city,sim);
-        scenery=new CityScenery(city,sim.density);
+        for(int i=0;i<models.Length;i++)
+        {
+            paints[i]=new Material(clay);
+            models[i]=DhakaModel.Load(CityScenery.designs[i],paints[i]);
+        }
+        scenery=new CityScenery(city,sim.density,models);
         longRoads=RoadMesh(plan.longEdges);
         contacts=new StreetContacts(city,scenery.sites);
         traffic=new RoadTraffic(city,sim,clay,view,plan,contacts,CreateActor);
@@ -63,11 +68,6 @@ public sealed class Neighbourhood
         for(int i=0;i<8;i++)
         {
             if(i!=(int)Activity.Travel) furniture[i]=StreetArt.Furniture((Activity)i);
-        }
-        for(int i=0;i<models.Length;i++)
-        {
-            paints[i]=new Material(clay);
-            models[i]=DhakaModel.Load(CityScenery.designs[i],paints[i]);
         }
         foreach(var act in new[]{Activity.Home,Activity.School,Activity.Work,Activity.Shopping,Activity.Visiting})
             for(int i=0;i<2;i++) rooms[(int)act,i]=StreetArt.Room(act,i==1);
@@ -101,8 +101,8 @@ public sealed class Neighbourhood
                 }
             }
             bool major=(flags&7)>=3;
-            Strip(w+.16f,.012f,0xc1ae95,true);
-            Strip(w,major?.038f:.026f,major?0x3505b63:0x380807a,true);
+            Strip(w+.16f,Pavement,0xc1ae95,true);
+            Strip(w,major?MainRoad:SideStreet,major?0x3505b63:0x380807a,true);
             if(major)
             {
                 float length=(a-b).magnitude;
@@ -193,19 +193,20 @@ public sealed class Neighbourhood
 
     public bool CanWalk(Vector2 point) => contacts.CanStand(point);
 
-    public void Explorer(int selected,float yaw,float steps,bool moving)
+    public void Explorer(int selected,float yaw,float distance,bool moving)
     {
         for(int i=0;i<explorers.Length;i++)
         {
             if(selected==i && explorers[i]==null)
             {
                 explorers[i]=CreateActor(i);
-                explorers[i].root.localScale*=.32f;
+                explorers[i].root.localScale*=ModelScale;
             }
             var actor=explorers[i];
             if(actor==null) continue;
             actor.root.gameObject.SetActive(i==selected);
-            if(i==selected) actor.Explore(At(focus,.052f),yaw,moving?steps:time,moving);
+            if(i==selected) actor.Explore(At(focus,plan.GroundHeight(focus)),yaw,
+                moving?distance*Housemate.CycleTime/actor.Stride:time,moving);
         }
     }
 
@@ -217,18 +218,22 @@ public sealed class Neighbourhood
         return Mathf.Abs(pos.x)<halfHeight*view.aspect+pad && Mathf.Abs(pos.y)<halfHeight+pad;
     }
 
-    // Remove tall foreground scenery when it would conceal a resident.
-    bool Blocks(Vector3 at,float width,float height)
+    // Test the finite sightline in the building's local coordinates. A wall
+    // just beyond the subject can be within a radius but cannot obscure them.
+    public static bool Obscures(Vector3 subject,Vector3 camera,Vector3 at,float yaw,Vector3 size)
+    {
+        var local=Quaternion.Euler(0,-yaw,0);
+        var ray=new Ray(local*(subject-at),local*(camera-subject));
+        var bounds=new Bounds(Vector3.up*(size.y*.5f),size);
+        return bounds.Contains(ray.origin) ||
+            bounds.IntersectRay(ray,out float distance) && distance<Vector3.Distance(subject,camera);
+    }
+
+    bool Blocks(Vector3 at,float width,float height,float depth,float yaw)
     {
         if(!view.orthographic)
-        {
-            // Test the segment from the subject to the camera in world space.
-            var arm=view.transform.position-At(focus);
-            var delta=at-At(focus);
-            float t=Mathf.Clamp01(Vector3.Dot(delta,arm)/arm.sqrMagnitude);
-            var nearest=arm*t;
-            return nearest.y<height+width && Flat(delta-nearest).sqrMagnitude<width*width;
-        }
+            return Obscures(At(focus,ModelScale*1.1f),view.transform.position,at,yaw,new Vector3(width,height,depth));
+        width*=.64f;
         Vector3 p=view.transform.InverseTransformPoint(at);
         float h=height*view.transform.up.y;
         foreach(var target in sightlines)
@@ -245,11 +250,13 @@ public sealed class Neighbourhood
         foreach(var landmark in landmarks)
         {
             var at=At(landmark.Key);
-            if(!OnScreen(at,10) || Blocks(at,4,6)) continue;
             var icon=landmark.Value;
             var b=icon.bounds;
-            float sc=Mathf.Min(8/b.size.x,7/b.size.z,6/b.size.y);
-            Draw(icon,at-new Vector3(b.center.x,b.min.y,b.center.z)*sc,sc);
+            float footprint=Mathf.Min(ModelScale,8/b.size.x,7/b.size.z);
+            var scale=new Vector3(footprint,ModelScale,footprint);
+            if(!OnScreen(at,10) || Blocks(at,b.size.x*footprint,b.size.y*ModelScale,b.size.z*footprint,0)) continue;
+            var origin=at-Vector3.Scale(new Vector3(b.center.x,b.min.y,b.center.z),scale);
+            Graphics.DrawMesh(icon,Matrix4x4.TRS(origin,Quaternion.identity,scale),clay,Layer,view);
         }
         for(int i=-n;i<=n;i++) for(int j=-n;j<=n;j++)
         {
@@ -259,11 +266,11 @@ public sealed class Neighbourhood
                 var at=At(site.point);
                 // A cutaway wall must not take its customers with it.
                 if(!interior.HasValue && (site.model<7 || site.model==CityScenery.Shop))
-                    traffic.Shopfront(focus,at,site.yaw,site.width,site.depth,minute);
+                    traffic.Shopfront(focus,at,site.yaw,site.width,site.depth,minute,time);
                 if(!OnScreen(at,site.height+2)) continue;
                 if(interior.HasValue && (site.point-(Vector2)interior.Value*Lot).sqrMagnitude<17) continue;
                 int id=site.model;
-                if(id!=CityScenery.Rickshaw && Blocks(at,site.width*.64f,site.height)) continue;
+                if(id!=CityScenery.Rickshaw && Blocks(at,site.width,site.height,site.depth,site.yaw)) continue;
                 if(id==CityScenery.Wires)
                 {
                     if(!interior.HasValue && view.orthographicSize<8)
@@ -320,7 +327,13 @@ public sealed class Neighbourhood
         return p.activity==Activity.Travel || (interior.HasValue && plan.Station(p).lot==interior.Value);
     }
 
-    void People(float radius,int tracking)
+    StreetContacts.Step Walk(Citizen p,Vector2 pos,Housemate actor)
+    {
+        actor.root.localScale=Vector3.one*(actor.SizeFor(p.id,p.age)*ModelScale);
+        return contacts.Walk(p,pos,plan.Direction(p,minute),actor.Stride,(time+p.id%29)/Housemate.CycleTime);
+    }
+
+    void People(float radius,int tracking,StreetContacts.Step tracked)
     {
         interior=tracking>=0 && sim.people[tracking].activity!=Activity.Travel && view.orthographicSize<9?
             plan.Station(sim.people[tracking]).lot:(Vector2Int?)null;
@@ -338,33 +351,51 @@ public sealed class Neighbourhood
             visible.Remove(id);
         }
         if(view.orthographicSize>34) return;
+        // A brief exchange, followed by quiet time. Both faces turn toward
+        // the partner before the first speaker lifts a hand.
+        (int left,int right) pair=(-1,-1);
+        float chat=0;
+        if(interior.HasValue)
+        {
+            var lot=interior.Value;
+            float clock=time+Mathf.Abs((lot.x*7+lot.y*13)%23);
+            chat=Mathf.Repeat(clock,23);
+            if(chat<7) pair=plan.Conversation(lot,Mathf.FloorToInt(clock/23));
+        }
         foreach(var p in sim.people)
         {
             if(!Show(p)) continue;
             if(p.activity!=Activity.Travel && (plan.Station(p).Point-focus).sqrMagnitude>radius*radius) continue;
             Vector2 pos=plan.Position(p,minute);
             bool walking=p.activity==Activity.Travel;
-            Vector3 at=At(pos,walking?.06f:.28f);
+            Vector3 at=At(pos,walking?.02f:.28f);
             if(!OnScreen(at,4)) continue;
             var actor=Actor(p.id);
             float yaw=0;
-            float size=actor.SizeFor(p.id,p.age);
+            float animation=time+p.id%29;
             if(walking)
             {
-                size*=.32f;
-                actor.root.localScale=Vector3.one*size;
-                Vector2 v=plan.Direction(p,minute);
-                at=At(p.id==tracking?focus:contacts.Walker(pos,v),at.y);
-                yaw=Mathf.Atan2(-v.x,v.y)*Mathf.Rad2Deg;
+                var step=p.id==tracking && !view.orthographic?tracked:Walk(p,pos,actor);
+                at=At(step.point,(step.point-focus).sqrMagnitude<9?plan.GroundHeight(step.point):at.y);
+                yaw=step.yaw;
+                animation=step.cycle*Housemate.CycleTime;
             }
             else
             {
+                float size=actor.SizeFor(p.id,p.age);
                 if(p.activity==Activity.Visiting || p.activity==Activity.Home)
                     yaw=plan.rooms[plan.Station(p).lot].Count==1?0:(plan.Station(p).number%3-1)*27;
                 Draw(furniture[(int)p.activity],at,size,yaw);
             }
-            actor.Perform(p.activity,at,yaw,time+p.id%29);
-            if(p.id==tracking) sightlines.Add(view.transform.InverseTransformPoint(at+Vector3.up*size));
+            if(p.id==pair.left || p.id==pair.right)
+            {
+                bool reply=p.id==pair.right;
+                float attention=Mathf.SmoothStep(0,1,Mathf.Min(chat,7-chat));
+                float look=Mathf.Clamp((reply?90:-90)-yaw,-52,52);
+                actor.Perform(p.activity,at,yaw,animation,Housemate.Gesture(chat,reply),look*attention);
+            }
+            else actor.Perform(p.activity,at,yaw,animation);
+            if(p.id==tracking) sightlines.Add(view.transform.InverseTransformPoint(at+Vector3.up*actor.root.localScale.y));
         }
     }
 
@@ -391,17 +422,21 @@ public sealed class Neighbourhood
             // Keep the same vertical span at the subject as we narrow the
             // perspective lens towards the orthographic map.
             float blend=Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.6f,Overview,size));
-            view.fieldOfView=Mathf.Lerp(54,1,blend);
+            view.fieldOfView=Mathf.Lerp(bus?54:45,1,blend);
             halfFov=Mathf.Tan(view.fieldOfView*.5f*Mathf.Deg2Rad);
             pitch=Mathf.Lerp((bus?15:10)+tilt,pitch,blend);
-            height=(bus?.62f:.46f)*(1-blend);
+            height=(bus?.62f:ModelScale*1.7f)*(1-blend);
         }
         view.transform.rotation=Quaternion.Euler(pitch,angle,0);
         float radius=view.orthographic?size*Mathf.Sqrt(view.aspect*view.aspect+1/Mathf.Pow(view.transform.forward.y,2))+9:36;
         traffic.BeginFrame();
         if(size<32) traffic.Render(point,radius,minute,size);
+        StreetContacts.Step tracked=default;
         if(!view.orthographic && !bus)
-            focus=point=tracking<0?contacts.Explorer(point):contacts.Walker(point,plan.Direction(sim.people[tracking],minute));
+        {
+            if(tracking>=0) tracked=Walk(sim.people[tracking],point,Actor(tracking));
+            focus=point=tracking<0?contacts.Explorer(point):tracked.point;
+        }
         float distance=view.orthographic?radius+16:size/halfFov;
         view.nearClipPlane=view.orthographic?.3f:Mathf.Max(.035f,distance-radius);
         view.farClipPlane=view.orthographic?Mathf.Max(320,radius*2+70):distance+radius;
@@ -417,7 +452,7 @@ public sealed class Neighbourhood
             atlas.SetFloat("_Opacity",Mathf.SmoothStep(0,1,Mathf.InverseLerp(31,52,size)));
             Graphics.DrawMesh(plane,transform,atlas,Layer,view,0,null,false,false);
         }
-        People(radius,tracking);
+        People(radius,tracking,tracked);
         if(size<52)
         {
             Roads(radius);

@@ -15,11 +15,22 @@ public partial class DhakaLife : MonoBehaviour
     Material clay;
     GameObject flat;
     Housemate[] actors;
+    float chatTime;
     Outing outing;
     Dhaka.Place away;
     Texture2D map;
     AudioSource speaker;
-    int speed=1;
+    // Both clocks share pause, but their speed scales are different.
+    bool paused;
+    int homeRate=1, streetRate=1;
+    int speed {
+        get => paused?0:homeRate;
+        set { paused=value==0; if(!paused) homeRate=value; }
+    }
+    int streetSpeed {
+        get => paused?0:streetRate;
+        set { paused=value==0; if(!paused) streetRate=value; }
+    }
     float fraction, zoom=.32f, angle=-17, toastTime, nextSave;
     bool preview, muted;
     string toast;
@@ -49,6 +60,7 @@ public partial class DhakaLife : MonoBehaviour
             }
         }
         city = new Dhaka();
+        home.RestoreEncounters(city);
         map = city.DrawMap();
         population=new CityPopulation(city);
         transit=new Transit(city,home,population);
@@ -121,25 +133,35 @@ public partial class DhakaLife : MonoBehaviour
     void OnApplicationQuit() => Save();
     void OnApplicationPause(bool paused) { if(paused) Save(); }
 
+    void AdvanceClock(float seconds)
+    {
+        if(panel!=Panel.None && panel!=Panel.Life && panel!=Panel.Street) return;
+        CheckEncounters(); // Also restore an unanswered choice before the first tick.
+        if(panel==Panel.Encounter) return;
+        fraction+=seconds*(panel==Panel.Street?streetSpeed/8f:speed*4);
+        while(fraction>=1)
+        {
+            home.Tick(city,Play);
+            if(home.lines.Count>0)
+            {
+                population.Advance(home.clock,city.home);
+                transit.Tick();
+            }
+            fraction--;
+            if(home.PendingVisitor!=null)
+            {
+                fraction=0;
+                CheckEncounters();
+                break;
+            }
+        }
+    }
+
     void Update()
     {
         if (Time.unscaledTime>=nextSave) { Save(); nextSave=Time.unscaledTime+45; }
+        if(!preview) AdvanceClock(Time.deltaTime);
         float dt=panel == Panel.None || panel == Panel.Life ? Time.deltaTime*speed : 0;
-        if(!preview)
-        {
-            fraction += panel==Panel.Street?Time.deltaTime*streetSpeed/8:dt*4;
-            while(fraction>=1)
-            {
-                home.Tick(city,Play);
-                if(home.lines.Count>0)
-                {
-                    population.Advance(home.clock,city.home);
-                    transit.Tick();
-                }
-                fraction--;
-            }
-        }
-        if(panel==Panel.None && speed!=0) CheckEncounters();
         bool listening = Array.Exists(home.people, r=>r.Current?.kind==TaskKind.Music && !home.Waiting(r));
         if (listening && dt>0 && !muted && !preview)
         {
@@ -151,9 +173,12 @@ public partial class DhakaLife : MonoBehaviour
         population.Advance(home.clock,away??city.home);
         Walkers(dt);
         flat.SetActive(away==null);
+        bool chatting=actors[0].AtTable && actors[1].AtTable &&
+            (home.people[0].Current?.kind==TaskKind.Chat || home.people[1].Current?.kind==TaskKind.Chat);
+        chatTime=chatting?chatTime+dt:0;
         foreach (var actor in actors)
         {
-            actor.Update(home,dt);
+            actor.Update(home,dt,chatTime);
             if(away!=null) actor.root.gameObject.SetActive(false);
         }
         outing.Show(away,focus==home.people[0]?0:1,away==null?0:city.Contact(away),dt);
@@ -169,7 +194,7 @@ public partial class DhakaLife : MonoBehaviour
         if(street)
         {
             StreetFrame(Time.deltaTime);
-            lens.focus=view.WorldToViewportPoint(StreetPlan.At(streetCentre,.86f)).z;
+            lens.focus=view.WorldToViewportPoint(StreetPlan.At(streetCentre,view.orthographic?.86f:StreetPlan.ModelScale*1.1f)).z;
             return;
         }
         view.orthographic=true;
@@ -294,6 +319,48 @@ public partial class DhakaLife : MonoBehaviour
         return texture;
     }
 
+    void CheckViewClock()
+    {
+        home=new Household {autonomy=false};
+        fraction=0;
+        Open(Panel.Street);
+        streetSpeed=0;
+        ToMap();
+        AdvanceClock(4);
+        ClosePanel();
+        if(home.clock!=480 || streetSpeed!=0 || panel!=Panel.Street)
+            throw new InvalidDataException("Residents overrode the street pause");
+        ToMap();
+        speed=8;
+        foreach(var person in home.people)
+            home.Add(person,new Plan(TaskKind.Trip,"Ahsan Manzil",66,20){place=159});
+        AdvanceClock(3);
+        if(panel!=Panel.Encounter || home.clock!=486 || visitor!=home.Active)
+            throw new InvalidDataException("Missed outing in Residents");
+        Connect(true);
+        if(panel!=Panel.Encounter || visitor!=home.Other) throw new InvalidDataException("Lost simultaneous encounter");
+        Connect(false);
+        if(panel!=Panel.Life || home.Active.friends[0]!=25 || home.Other.friends[0]!=12)
+            throw new InvalidDataException("Failed to return to Residents after encounters");
+        ClosePanel();
+        if(panel!=Panel.Street || streetSpeed==0) throw new InvalidDataException("Lost street resume");
+        AdvanceClock(480);
+        if(home.visits!=2 || home.funds!=2460) throw new InvalidDataException("Outing settlement");
+        home.Add(home.Active,new Plan(TaskKind.Trip,"Ahsan Manzil",66,20){place=159});
+        AdvanceClock(48);
+        if(panel!=Panel.Encounter) throw new InvalidDataException("Missed street encounter");
+        home=JsonUtility.FromJson<Household>(JsonUtility.ToJson(home));
+        home.RestoreEncounters(city);
+        Open(Panel.Street);
+        AdvanceClock(8);
+        if(panel!=Panel.Encounter || visitor!=home.Active || visitor.Current.elapsed!=6)
+            throw new InvalidDataException("Missed repeat encounter on reload");
+        Connect(false);
+        if(panel!=Panel.Street || home.Active.friends[0]!=37) throw new InvalidDataException("Street encounter reward");
+        speed=1;
+        Debug.Log("Street pause, Residents resume, simultaneous encounters and reloaded street choice passed.");
+    }
+
     // Take deterministic standalone screenshots without reading or altering a household save.
     IEnumerator Preview()
     {
@@ -307,7 +374,8 @@ public partial class DhakaLife : MonoBehaviour
             {
                 cameraReady=false;
                 home.Add(home.Active,new Plan(TaskKind.Trip,"Ahsan Manzil",66,20){place=159});
-                for(int i=0;i<8;i++) home.Tick(city);
+                Open(Panel.None);
+                for(int i=0;i<6;i++) home.Tick(city);
                 CheckEncounters();
             }
             panel=screen;
@@ -349,7 +417,7 @@ public partial class DhakaLife : MonoBehaviour
                 Destroy(routeImage);
             }
         }
-        Connect(25);
+        Connect(true);
         yield return null;
         yield return new WaitForEndOfFrame();
         var photo=PreviewFrame();
@@ -384,11 +452,17 @@ public partial class DhakaLife : MonoBehaviour
         yield return null;
         var explorer=streets.ExplorerRoot(home.selected);
         var initial=explorer.position;
+        float doorway=StreetFront.EntranceHeight*StreetPlan.ModelScale;
+        float Height(Transform actor) => actor.GetComponentInChildren<SkinnedMeshRenderer>().sharedMesh.bounds.size.y*actor.lossyScale.y;
+        float playerHeight=Height(explorer);
+        if(playerHeight<doorway*.70f || playerHeight>doorway*.9f)
+            throw new InvalidDataException("Explorer out of proportion to the shop entrance");
+        Debug.Log($"Explorer {playerHeight:F3}, shop entrance {doorway:F3} street units.");
         var forward=StreetPlan.At(StreetPlan.Flat(view.transform.forward)).normalized;
         if(view.orthographic || !explorer.gameObject.activeInHierarchy ||
            Vector3.Dot(forward,-explorer.forward)<.99f || Vector3.Dot(forward,initial-view.transform.position)<1)
             throw new InvalidDataException("Expected a third-person street camera");
-        for(int i=0;i<12;i++)
+        for(int i=0;i<18;i++)
         {
             MoveStreet(Vector2.up,1f/30);
             yield return null;
@@ -410,6 +484,8 @@ public partial class DhakaLife : MonoBehaviour
         foreach(Transform actor in streets.root.transform)
         {
             if(actor==explorer || !actor.gameObject.activeInHierarchy || scheduled.Contains(actor)) continue;
+            if(Mathf.Abs(Height(actor)/playerHeight-1)>.18f)
+                throw new InvalidDataException("Street extra out of proportion to explorer");
             var point=StreetPlan.Flat(actor.position);
             var delta=point-streetCentre;
             if(delta.sqrMagnitude>=nearest || delta.sqrMagnitude<.09f) continue;
@@ -420,7 +496,7 @@ public partial class DhakaLife : MonoBehaviour
         if(nearest==4) throw new InvalidDataException("No reachable street crowd");
         var approach=target-streetCentre;
         streetYaw=Mathf.Atan2(approach.x,-approach.y)*Mathf.Rad2Deg;
-        MoveStreet(Vector2.up,approach.magnitude/.68f);
+        MoveStreet(Vector2.up,approach.magnitude/WalkSpeed);
         yield return null;
         float separation=Vector2.Distance(streetCentre,target);
         bool present=false;
@@ -429,6 +505,22 @@ public partial class DhakaLife : MonoBehaviour
         if(!present || Mathf.Abs(separation-2*StreetContacts.Radius)>.005f)
             throw new InvalidDataException("Lost pedestrian at contact");
         Debug.Log($"Street crowd stayed visible at contact, separation {separation:F3}.");
+        // Replay the Ahsanullah Road camera at Sonar Bangla Jewellers.
+        streetCentre=new Vector2(93.0627f,837.5482f);
+        streetYaw=109.84f;
+        yield return null;
+        MoveStreet(Vector2.up,.96f/WalkSpeed);
+        yield return null;
+        var wall=streetCentre;
+        MoveStreet(Vector2.up,1.4f);
+        yield return null;
+        var expectedWall=new Vector2(93.8697f,837.8393f)-StreetPlan.Flat(view.transform.forward).normalized*StreetContacts.Radius;
+        if(Vector2.Distance(wall,streetCentre)>.01f || Vector2.Distance(wall,expectedWall)>.03f)
+            throw new InvalidDataException("Shop wall contact moved");
+        yield return new WaitForEndOfFrame();
+        var shop=PreviewFrame();
+        File.WriteAllBytes(Path.Combine(Application.temporaryCachePath,"life-Shop.png"),shop.EncodeToPNG());
+        Destroy(shop);
         StreetZoom(22/streetSize,new Vector2(W,H)*.5f);
         yield return null;
         if(!view.orthographic || explorer.gameObject.activeInHierarchy)
@@ -527,6 +619,8 @@ public partial class DhakaLife : MonoBehaviour
         Open(Panel.None);
         yield return null;
         if(!view.orthographic) throw new InvalidDataException("Street perspective leaked into apartment");
+        CheckViewClock();
+        Open(Panel.None);
         // Exercise seated, inclined and standing poses in the furnished flat.
         foreach(var kind in new[]{TaskKind.Chat,TaskKind.Cook,TaskKind.Work,TaskKind.Read,TaskKind.Sleep,TaskKind.Shower})
         {

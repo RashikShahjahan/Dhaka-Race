@@ -7,7 +7,7 @@ public partial class DhakaLife
     Neighbourhood streets;
     Vector2 streetCentre;
     float streetSize,streetYaw=-27;
-    int streetSpeed=1, tracking=-1;
+    int tracking=-1;
     bool streetDrag;
     Vector2 press,zoomAnchor;
     float scrollRemaining;
@@ -16,8 +16,9 @@ public partial class DhakaLife
         zoomAnchor=pointer;
         scrollRemaining=Mathf.Clamp(scrollRemaining+delta*.08f,-2,2);
     }
-    const float Wide=1480,Close=.61f,WalkSize=.72f,BusSize=1.58f;
-    float pitchOffset,avatarYaw,orbitHold,walkPhase;
+    const float Wide=1480,Close=.45f,WalkSize=.56f,BusSize=1.58f;
+    const float WalkSpeed=2.35f*ModelScale;
+    float pitchOffset,avatarYaw,orbitHold,walkDistance;
     bool alignCamera,followingWalker,walkingNow;
     bool OnFoot => tracking<0 && followingBus==null && streetSize<Neighbourhood.Overview;
     Transit transit;
@@ -51,7 +52,7 @@ public partial class DhakaLife
         CancelPlan();
         if(resident>=0) Track(resident);
         else StartWalk();
-        streetSpeed=speed==0?0:1;
+        streetRate=1;
         streetDrag=false;
         if(Event.current!=null) GUI.FocusControl(null);
         Open(Panel.Street);
@@ -142,12 +143,12 @@ public partial class DhakaLife
         var local=Vector2.ClampMagnitude(inputAxis,1);
         var travel=Flat(Quaternion.Euler(0,Yaw,0)*new Vector3(local.x,0,local.y));
         var start=streetCentre;
-        var move=travel*(dt*.68f);
+        var move=travel*(dt*WalkSpeed);
         streetCentre=streets.contacts.Move(start,move);
         if(start==streetCentre) return;
         avatarYaw=Mathf.MoveTowardsAngle(avatarYaw,Mathf.Atan2(travel.x,-travel.y)*Mathf.Rad2Deg,dt*600);
         walkingNow=true;
-        walkPhase+=Vector2.Distance(start,streetCentre)*2.2f;
+        walkDistance+=Vector2.Distance(start,streetCentre);
     }
 
     Vector2 BusDirection(BusLine line,float d)
@@ -207,7 +208,7 @@ public partial class DhakaLife
         streetCentre=streets.Render(streetCentre,Yaw,pitchOffset,streetSize,panel==Panel.Street?Mathf.Min(streetSpeed,2)*dt:0,
             tracking,followingBus!=null);
         home.cityCentre=streetCentre;
-        streets.Explorer(OnFoot?home.selected:-1,avatarYaw,walkPhase,walkingNow);
+        streets.Explorer(OnFoot?home.selected:-1,avatarYaw,walkDistance,walkingNow);
         walkingNow=false;
     }
 
