@@ -41,6 +41,20 @@ static void validateRoads(Game& g)
     g.nextRoad = first;
 }
 
+static void validateWaterView(Game& g)
+{
+    g.screen = {1440, 900};
+    g.center = {-184.47f, 482.4f};
+    g.view(at(g.center, .33f), 78, 15, .76f, false);
+    assert(g.waterInView());
+    g.inside = true;
+    assert(!g.waterInView());
+    g.inside = false;
+    g.view(at(g.center), 0, 90, 10, true);
+    assert(!g.waterInView());
+    g.explore(g.home);
+}
+
 static void validateDividedRoad()
 {
     // Opposite directions in neighbouring blocks, eight map metres apart.
@@ -71,6 +85,21 @@ int main(int argc, char** argv)
     assert(g.clock == 480 && g.people.size() == 12614 && g.totals[Travel] == 1281);
     assert(g.places.size() == 201 && g.sites.size() == 506515 && g.nodes.size() == 121923);
     validateRoads(g);
+    validateWaterView(g);
+    assert(detailLevel(400, 2) == 0 && detailLevel(200, 0) == 1 && detailLevel(100, 0) == 2);
+    for (uint8_t previous : {0, 1})
+    {
+        assert(detailLevel(300, previous) == previous);
+        assert(detailLevel(145, previous + 1) == previous + 1);
+    }
+    for (const auto& [id, mesh] : g.meshes)
+    {
+        int base = streetModel(id);
+        if (base == id)
+            continue;
+        assert(!mesh.tris.empty() && mesh.tris.size() < g.meshes.at(base).tris.size());
+        assert(mesh.uv.empty() == g.meshes.at(base).uv.empty() && !g.images.count(id));
+    }
     assert(g.images.at(-3).side == 192 && g.images.at(-4).side == 192);
     for (int i = 50; i < 106; ++i)
         assert(g.meshes.at(i).weights.size() == g.meshes.at(i).verts.size());
@@ -200,11 +229,27 @@ int main(int argc, char** argv)
     key(10);
     assert(g.panel == Panel::Search);
     key(7);
+    size_t fullTriangles = 0, drawnTriangles = 0;
+    int levels[3]{};
     for (int i = 0; i < int(g.places.size()); ++i)
     {
         g.explore(i);
         validate();
+        for (const auto& d : g.draws)
+        {
+            const int base = streetModel(d.Id);
+            if (base < 1 || base > 20)
+                continue;
+            assert(d.Texture == (g.images.count(base) ? base : 0));
+            fullTriangles += g.meshes.at(base).tris.size() / 3;
+            drawnTriangles += g.meshes.at(d.Id).tris.size() / 3;
+            ++levels[d.Id == base ? 0 : d.Id / 100 - 6];
+        }
     }
+    assert(levels[0] && levels[1] && levels[2] && drawnTriangles < fullTriangles);
+    std::cout << "Street scenery at 201 spawns: " << drawnTriangles << " of " << fullTriangles
+              << " full-detail triangles, instances by level " << levels[0] << ", " << levels[1] << ", "
+              << levels[2] << "\n";
     g.explore(g.home);
     validate();
     click("Run a bus line");

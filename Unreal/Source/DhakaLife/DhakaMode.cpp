@@ -95,9 +95,10 @@ bool FDhakaStage::Start()
 #endif
     Runtime = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Runtime"));
     Surface.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Dhaka.M_Dhaka")));
+    Exterior.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Exterior.M_Exterior")));
     Skin.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Person.M_Person")));
     Road.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Road.M_Road")));
-    if (!Surface.IsValid() || !Skin.IsValid() || !Road.IsValid())
+    if (!Surface.IsValid() || !Exterior.IsValid() || !Skin.IsValid() || !Road.IsValid())
         return false;
     const FString Saves = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("SaveGames"));
     // Native saves use the OS filesystem, including in a cooked Mac bundle.
@@ -137,6 +138,17 @@ void FDhakaStage::SetupWorld()
     UWorld* World = Owner.GetWorld();
     Camera = World->SpawnActor<ACameraActor>();
     Camera->GetCameraComponent()->bConstrainAspectRatio = false;
+    auto& Post = Camera->GetCameraComponent()->PostProcessSettings;
+    Post.bOverride_AmbientOcclusionIntensity = true;
+    Post.AmbientOcclusionIntensity = .85f;
+    Post.bOverride_AmbientOcclusionRadius = true;
+    Post.AmbientOcclusionRadius = 42.f;
+    Post.bOverride_ScreenSpaceReflectionMaxRoughness = true;
+    Post.ScreenSpaceReflectionMaxRoughness = .48f;
+    Post.bOverride_ScreenSpaceReflectionQuality = true;
+    Post.ScreenSpaceReflectionQuality = 70.f;
+    Post.bOverride_BloomIntensity = true;
+    Post.BloomIntensity = .36f;
     Owner.SetViewTarget(Camera);
     WorldRoot = World->SpawnActor<AActor>();
     auto* Root = NewObject<USceneComponent>(WorldRoot);
@@ -147,15 +159,20 @@ void FDhakaStage::SetupWorld()
     Sun->SetAtmosphereSunLight(true);
     Sun->SetDynamicShadowDistanceMovableLight(9500);
     Sun->SetDynamicShadowCascades(3);
+    Sun->SetLightSourceAngle(1.15f);
+    Sun->SetShadowBias(.34f);
+    Sun->ContactShadowLength = .025f;
+    Sun->ContactShadowCastingIntensity = .62f;
     Sun->RegisterComponent();
     auto* Atmosphere = NewObject<USkyAtmosphereComponent>(WorldRoot);
     Atmosphere->RegisterComponent();
     Sky = NewObject<USkyLightComponent>(WorldRoot);
     Sky->SetMobility(EComponentMobility::Movable);
+    Sky->SetLowerHemisphereColor(FLinearColor(.035f, .03f, .026f));
     Sky->RegisterComponent();
     Fog = NewObject<UExponentialHeightFogComponent>(WorldRoot);
-    Fog->SetFogDensity(.035f);
-    Fog->SetStartDistance(650);
+    Fog->SetStartDistance(480);
+    Fog->SetFogMaxOpacity(.62f);
     Fog->RegisterComponent();
     for (auto& Sound : Sounds)
     {
@@ -183,18 +200,26 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
     const float Day = FMath::SmoothStep(-.2f, .22f, Elevation);
     const float High = FMath::SmoothStep(.04f, .74f, Elevation);
     const float Azimuth = 70 * FMath::Sin((Hour - 12) * PI / 12);
-    Night = 1 - FMath::SmoothStep(-.14f, .11f, Elevation);
-    for (auto& Pair : Materials)
-        CastChecked<UMaterialInstanceDynamic>(Pair.Value.Get())->SetScalarParameterValue(TEXT("Night"), Night);
+    const float NewNight = 1 - FMath::SmoothStep(-.14f, .11f, Elevation);
+    if (NewNight != Night)
+    {
+        Night = NewNight;
+        for (auto& Pair : Materials)
+            if (Pair.Key != -10)
+                CastChecked<UMaterialInstanceDynamic>(Pair.Value.Get())->SetScalarParameterValue(TEXT("Night"), Night);
+    }
     Sun->SetWorldRotation(FRotator(-10 - 55 * FMath::Abs(Elevation), Azimuth, 0));
-    Sun->SetIntensity(FMath::Lerp(.36f, 4.8f + High * 3, Day));
+    Sun->SetIntensity(FMath::Lerp(.52f, 4.1f + High * 2.1f, Day));
     const auto Warm = FMath::Lerp(FLinearColor(1, .44f, .19f), FLinearColor(1, .93f, .81f), High);
     Sun->SetLightColor(FMath::Lerp(FLinearColor(.35f, .54f, 1), Warm, Day));
-    Sky->SetIntensity(1.06f + (1 - Day) * .48f);
-    Sky->SetLightColor(FMath::Lerp(FLinearColor(.46f, .61f, 1), FLinearColor::White, Day));
+    Sky->SetIntensity(FMath::Lerp(1.92f, 1.02f, Day));
+    Sky->SetLightColor(FMath::Lerp(FLinearColor(.52f, .68f, 1), FLinearColor::White, Day));
+    const float Twilight = 4 * Day * (1 - Day);
+    Fog->SetFogDensity(.064f + .048f * Twilight);
     Fog->SetFogInscatteringColor(
-        FMath::Lerp(FLinearColor(.012f, .025f, .067f), FLinearColor(.65f, .74f, .82f), Day));
-    Fog->SetVisibility(!V.Ortho);
+        FMath::Lerp(FMath::Lerp(FLinearColor(.02f, .042f, .099f), FLinearColor(.63f, .72f, .81f), Day),
+                    FLinearColor(.76f, .39f, .21f), .55f * Twilight));
+    Fog->SetVisibility(!V.Ortho && !Game.inside);
     if (FMath::Abs(Hour - LastSkyHour) > .5f)
     {
         Sky->RecaptureSky();
@@ -204,13 +229,12 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
 
 void FDhakaStage::ReadLights()
 {
-    const int32 Count = int32(Game.lights.size());
+    const int32 Count = Night > 0 ? int32(Game.lights.size()) : 0;
     while (Fixtures.Num() < Count)
     {
         auto* Light = NewObject<UPointLightComponent>(WorldRoot);
         Light->SetMobility(EComponentMobility::Movable);
         Light->SetCastShadows(false);
-        Light->SetLightColor(FLinearColor(1, .51f, .21f));
         Light->RegisterComponent();
         Fixtures.Add(Light);
     }
@@ -220,10 +244,13 @@ void FDhakaStage::ReadLights()
         Light->SetVisibility(I < Count);
         if (I >= Count)
             continue;
-        const auto& [P, Range] = Game.lights[I];
+        const auto& [P, Range, Kind] = Game.lights[I];
+        const bool Street = Kind == Dhaka::Fixture::Street;
+        Light->SetLightColor(Street ? FLinearColor(.7f, .84f, 1) : FLinearColor(1, .56f, .29f));
+        Light->SetSourceRadius(Street ? 7.f : 4.f);
         Light->SetWorldLocation(FVector(P.Z, P.X, P.Y) * 100);
         Light->SetAttenuationRadius(Range * 100);
-        Light->SetIntensity(Night * 36 * Range * Range);
+        Light->SetIntensity(Night * (Street ? 52 : 36) * Range * Range);
     }
 }
 
@@ -314,14 +341,28 @@ void FDhakaStage::Tick(float Dt)
                 if (SmokeFrame == 481)
                     Game.zoom = 10;
             }
+            if (SmokeFrame == 541)
+            {
+                // Close shore, opposite bank, and a fixed view of moving ripples.
+                Game.center = {-184.47f, 482.4f};
+                Game.yaw = 78;
+                Game.zoom = .76f;
+                Game.clock = 990;
+                Game.updatePeople();
+            }
+            // Exclude scene changes, screenshot readback and initial shader warmup.
+            if (SmokeFrame % 60 == 30)
+                SampleStart = FPlatformTime::Seconds();
             if (SmokeFrame >= 120 && SmokeFrame % 60 == 0)
             {
+                const double FrameMs = 1000 * (FPlatformTime::Seconds() - SampleStart) / 30;
                 FString Path = FPaths::ConvertRelativePathToFull(
                     FPaths::ProjectSavedDir() / FString::Printf(TEXT("Dhaka-%d.png"), SmokeFrame));
                 FScreenshotRequest::RequestScreenshot(Path, false, false);
-                UE_LOG(LogTemp, Display, TEXT("Dhaka smoke frame %d"), SmokeFrame);
+                UE_LOG(LogTemp, Display, TEXT("Dhaka smoke frame %d, last 30 frames %.2f ms/frame"),
+                       SmokeFrame, FrameMs);
             }
-            if (SmokeFrame == 545)
+            if (SmokeFrame == 665)
                 Game.quit = true;
         }
         Game.tick(Input);

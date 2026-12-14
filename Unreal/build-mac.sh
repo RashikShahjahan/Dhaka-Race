@@ -22,6 +22,11 @@ if [[ ! -f "$road" || ! -f Content/Dhaka/T_RoadNoise.uasset || RoadMaterial.py -
     "$editor" "$project" -run=pythonscript -AllowCommandletRendering -script="$PWD/RoadMaterial.py" -unattended -nop4 -stdout
     test -f "$road" && test -f Content/Dhaka/T_RoadNoise.uasset
 fi
+exterior=Content/Dhaka/M_Exterior.uasset
+if [[ ! -f "$exterior" || Exterior.py -nt "$exterior" || Exterior.ush -nt "$exterior" ]]; then
+    "$editor" "$project" -run=pythonscript -AllowCommandletRendering -script="$PWD/Exterior.py" -unattended -nop4 -stdout
+    test -f "$exterior"
+fi
 if [[ "${1:-}" == "--package" ]]; then
     "$ue/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun -project="$project" -platform=Mac -clientconfig=Development \
         -build -cook -stage -pak -package -NoDebugInfo -nocompileeditor -nop4 -unattended

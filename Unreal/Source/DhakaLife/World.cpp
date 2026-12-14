@@ -34,6 +34,26 @@ V2 Game::ground(V2 p) const
     V3 ray = camera.Forward + (at(right * d.X) - camera.Up * d.Y) * (.82842712f / screen.Y);
     return (camera.Position + ray * (-camera.Position.Y / std::min(-.01f, ray.Y))).flat();
 }
+bool Game::waterInView() const
+{
+    if (inside || camera.Ortho || water.empty())
+        return false;
+    // Sample the projected terrain instead of paying for a second view on
+    // every street. Require more than a single distant shoreline pixel.
+    int wetSamples = 0;
+    for (int row = 0; row < 12; ++row)
+        for (int col = 0; col < 20; ++col)
+        {
+            V2 p = ground({(col + .5f) * screen.X / 20, (row + .5f) * screen.Y / 12});
+            if ((p - center).length() > 24)
+                continue;
+            int x = int((.46f + p.X / 2560) * 4096), y = int((.435f + p.Y / 2560) * 4096);
+            if (x >= 0 && y >= 0 && x < 4096 && y < 4096 &&
+                water[(4095 - y) * 4096 + x] > 148 && ++wetSamples >= 3)
+                return true;
+        }
+    return false;
+}
 Draw& Game::draw(int id, V3 p, float angle, V3 scale)
 {
     V2 f = forward(angle);
@@ -312,7 +332,7 @@ void Game::street()
     V2 lot = {std::round(center.X / 5.4f) * 5.4f, std::round(center.Y / 5.4f) * 5.4f};
     float pitch = wide ? 90 : std::min(76.f, room ? 22.f : 10 + zoom * 7);
     view(at(center, wide ? 0 : room ? .48f : bus >= 0 ? .58f : .33f), wide ? 0 : yaw, pitch, zoom, wide);
-    auto& land = draw(26, at({102.4f, 166.4f}, -.006f), 0, {1280, 1, 1280});
+    auto& land = draw(26, at({102.4f, 166.4f}, TerrainHeight), 0, {1280, 1, 1280});
     land.Ground = 1;
     land.Texture = zoom > 28 ? -1 : -2;
     if (zoom > 28)
@@ -348,12 +368,22 @@ void Game::street()
         }
         return false;
     };
-    auto site = [&](int model, V2 point, float angle, V3 dimensions)
+    auto site = [&](int model, V2 point, float angle, V3 dimensions, int level = 0)
     {
         auto& mesh = meshes.at(model);
         V3 scale = {dimensions.X / std::max(.001f, mesh.size.X), dimensions.Y / std::max(.001f, mesh.size.Y),
                     dimensions.Z / std::max(.001f, mesh.size.Z)};
         auto& d = draw(model, at(point), angle, scale);
+        // Keep the original atlas, pivot and scale even when small parts vanish.
+        for (; level > 0; --level)
+        {
+            int variant = 600 + level * 100 + model;
+            if (meshes.count(variant))
+            {
+                d.Id = variant;
+                break;
+            }
+        }
         auto pivot = mesh.pivot;
         d.Origin = d.Origin - d.X * pivot.X - d.Y * pivot.Y - d.Z * pivot.Z;
     };
@@ -432,18 +462,24 @@ void Game::street()
                 else if (s.model == 21)
                     draw(21, at(s.point, .018f), s.yaw, {.722f, .722f, .722f});
                 else
-                    site(s.model, s.point, s.yaw, {s.w, s.h, s.d});
+                {
+                    float depth = (at(s.point, s.h * .5f) - camera.Position).dot(camera.Forward);
+                    float spanY = wide ? 2 * zoom : .82842712f * std::max(.01f, depth);
+                    float pixels = screen.Y * std::max(s.w, s.d) / spanY;
+                    siteDetail[j] = detailLevel(pixels, siteDetail[j]);
+                    site(s.model, s.point, s.yaw, {s.w, s.h, s.d}, siteDetail[j]);
+                }
                 if (!wide && s.model == 20 && (s.point - center).length() < 12)
-                    lights.push_back({at(s.point, s.h * .89f), 3.1f});
+                    lights.push_back({at(s.point, s.h * .89f), 3.1f, Fixture::Street});
                 if (!wide && (s.model == 19 || s.model <= 7) && (s.point - center).length() < 9)
                 {
                     V2 door = s.point - forward(s.yaw) * (.5f * s.d + .22f);
-                    lights.push_back({at(door, .59f), 2.25f});
+                    lights.push_back({at(door, .59f), 2.25f, Fixture::Shop});
                 }
             }
         }
     std::sort(lights.begin(), lights.end(), [&](auto& a, auto& b)
-              { return (a.first.flat() - center).length() < (b.first.flat() - center).length(); });
+              { return (a.position.flat() - center).length() < (b.position.flat() - center).length(); });
     if (lights.size() > 12)
         lights.resize(12);
     if (room)

@@ -175,6 +175,7 @@ void Game::loadData(const string& data)
         }
     }
     sites.resize(r.count());
+    siteDetail.resize(sites.size());
     for (auto& s : sites)
     {
         s = r.get<Site>();

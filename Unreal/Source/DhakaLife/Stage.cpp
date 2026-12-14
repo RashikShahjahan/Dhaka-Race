@@ -1,6 +1,10 @@
 #include "Stage.h"
 #include "DhakaMode.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "ImageUtils.h"
@@ -121,7 +125,7 @@ void FDhakaStage::ReadGeometry(int32 Id)
         for (auto V : M.Points)
             M.UV.Emplace(.5 + V.Y / 200, .5 + V.X / 200);
     }
-    if (Id > 22)
+    if (Dhaka::streetModel(Id) > 22)
         return;
     FMeshDescription Description;
     FStaticMeshAttributes Attributes(Description);
@@ -174,20 +178,26 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
     const auto Forward = Axis(D.Z), Right = Axis(D.X), Up = Axis(D.Y);
     const FVector Scale(Forward.Size(), Right.Size(), Up.Size());
     const FTransform Transform(FRotationMatrix::MakeFromXZ(Forward, Up).ToQuat(), Axis(D.Origin) * 100, Scale);
-    const int32 Key = D.pose >= 0 ? -10 : D.Texture;
+    const int32 Model = Dhaka::streetModel(D.Id);
+    const bool Outdoor = (Model >= 1 && Model <= 20) || (D.Ground && D.Texture == -2);
+    // Exterior variants share a model-specific finish even without an atlas.
+    const int32 Key = Outdoor ? 1000 + Model : D.pose >= 0 ? -10 : D.Texture;
     const bool IsRoad = D.Id >= 1000;
     if (!IsRoad && !Materials.Contains(Key))
     {
-        auto* Material = UMaterialInstanceDynamic::Create(D.pose >= 0 ? Skin.Get() : Surface.Get(), WorldRoot);
+        auto* Parent = Outdoor ? Exterior.Get() : D.pose >= 0 ? Skin.Get() : Surface.Get();
+        auto* Material = UMaterialInstanceDynamic::Create(Parent, WorldRoot);
         if (D.pose >= 0)
             Material->SetTextureParameterValue(TEXT("Bones"), Bones.Get());
         else
         {
             Material->SetScalarParameterValue(TEXT("Night"), Night);
-            if (Key)
+            if (Outdoor)
+                Material->SetScalarParameterValue(TEXT("Model"), float(Model));
+            if (D.Texture)
             {
-                ReadTexture(Key);
-                Material->SetTextureParameterValue(TEXT("Paint"), Images.FindChecked(Key).Get());
+                ReadTexture(D.Texture);
+                Material->SetTextureParameterValue(TEXT("Paint"), Images.FindChecked(D.Texture).Get());
             }
         }
         Materials.Add(Key, TStrongObjectPtr<UMaterialInterface>(Material));
@@ -242,6 +252,59 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
                             Colors.IsEmpty() ? M.Colors : Colors, TArray<FProcMeshTangent>(), false);
 }
 
+void FDhakaStage::ReflectWater()
+{
+    if (Game.inside || Game.zoom > 28)
+        return;
+    auto* Terrain = CastChecked<UMaterialInstanceDynamic>(Materials.FindChecked(1026).Get());
+    Terrain->SetScalarParameterValue(TEXT("FlowTime"), Game.seconds);
+    const bool Visible = Game.waterInView();
+    Terrain->SetScalarParameterValue(TEXT("MirrorEnabled"), Visible ? 1.f : 0.f);
+    if (!Visible)
+        return;
+    if (!Reflection)
+    {
+        Reflection = NewObject<USceneCaptureComponent2D>(WorldRoot);
+        Reflection->bCaptureEveryFrame = false;
+        Reflection->bCaptureOnMovement = false;
+        Reflection->CaptureSource = SCS_SceneColorHDRNoAlpha;
+        Reflection->ShowFlags.SetDynamicShadows(false);
+        Reflection->ShowFlags.SetScreenSpaceReflections(false);
+        Reflection->ShowFlags.SetAmbientOcclusion(false);
+        Reflection->ShowFlags.SetAntiAliasing(false);
+        Reflection->MaxViewDistanceOverride = 4800;
+        auto* Target = NewObject<UTextureRenderTarget2D>(Reflection);
+        Target->InitCustomFormat(512, 320, PF_FloatRGBA, true);
+        Reflection->TextureTarget = Target;
+        // The single terrain plane covers both banks and water. Excluding it
+        // keeps the reflected view unobstructed and avoids sampling itself.
+        Reflection->HideComponent(Meshes.FindChecked(26).Pool[0]);
+        Reflection->RegisterComponent();
+        Terrain->SetTextureParameterValue(TEXT("MirrorMap"), Target);
+    }
+    // Match the main projection, reflecting the eye and pitch across the
+    // horizontal water plane. The shader reverses the viewport's vertical UV.
+    auto* Target = Reflection->TextureTarget.Get();
+    int32 Height = FMath::Clamp(FMath::RoundToInt(512.f * Input.Height / Input.Width), 1, 1024);
+    auto Eye = Camera->GetActorLocation();
+    auto Angle = Camera->GetActorRotation();
+    Eye.Z = 200 * Dhaka::TerrainHeight - Eye.Z;
+    Angle.Pitch *= -1;
+    const float Fov = Camera->GetCameraComponent()->FieldOfView;
+    // Ripples still move every frame. Only reuse an image if the projection
+    // is unchanged, so the opposite bank stays registered while walking.
+    if (Game.seconds - LastReflectionTime < 1.f / 24 && Target->SizeY == Height &&
+        Reflection->GetComponentLocation().Equals(Eye, .001) &&
+        Reflection->GetComponentRotation().Equals(Angle, .001) && Fov == Reflection->FOVAngle)
+        return;
+    if (Target->SizeY != Height)
+        Target->ResizeTarget(512, Height);
+    LastReflectionTime = Game.seconds;
+    Reflection->SetWorldLocationAndRotation(Eye, Angle);
+    Reflection->FOVAngle = Fov;
+    Reflection->CaptureScene();
+}
+
 void FDhakaStage::Consume()
 {
     SetCamera(Game.camera);
@@ -288,6 +351,7 @@ void FDhakaStage::Consume()
         }
         Swap(M.Previous, M.Transforms);
     }
+    ReflectWater();
     Labels.Reset();
     for (const auto& D : Game.labels)
     {

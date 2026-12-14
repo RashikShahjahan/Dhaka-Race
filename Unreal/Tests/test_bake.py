@@ -12,9 +12,50 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from bake import bake, digest
+from facades import dress
+from models import STREET, details, glb, street_lods
 
 
 class BakeTest(unittest.TestCase):
+    def test_facade_bounds(self):
+        extras = dict(details(ROOT / 'Data/Art/Details.gz'))
+        for name in STREET[:16]:
+            with self.subTest(name=name):
+                arrays = glb(ROOT / 'Data/City/Models' / (name + '.glb'), extras.get(name))
+                def bounds():
+                    axes = zip(*struct.iter_unpack('<3f', arrays[0]))
+                    return [(min(axis), max(axis)) for axis in axes]
+                before = bounds()
+                start = len(arrays[0]) // 12
+                dress(name, arrays)
+                self.assertEqual(bounds(), before)
+                n = len(arrays[0]) // 12
+                self.assertGreater(n, start)
+                self.assertEqual([len(a) for a in arrays[1:4]], [12*n, 4*n, 8*n])
+                self.assertTrue(all(u < -1 for u, v in struct.iter_unpack('<2f', arrays[3][start*8:])))
+                self.assertTrue(all(i < n for i, in struct.iter_unpack('<I', arrays[5])))
+
+    def test_street_lods(self):
+        # Small trim at a UV seam belongs to the main wall. Two isolated
+        # details of different widths should disappear one level at a time.
+        points = [(0, 0, 0), (10, 0, 0), (0, 10, 0),
+                  (6, 1, 1), (6.3, 1, 1), (6, 1.3, 1),
+                  (0, 0, 0), (.1, .2, 0), (.1, .3, 0),
+                  (3, 2, 2), (4, 2, 2), (3, 3, 2)]
+        xyz = b''.join(struct.pack('<3f', *p) for p in points)
+        colors = bytes(range(48))
+        uv = bytes(range(96))
+        full = (xyz, xyz, colors, uv, b'', struct.pack('<12I', *range(12)), b'atlas', b'')
+        levels = dict(street_lods(full))
+        self.assertEqual(set(levels), {1, 2})
+        for level, count in ((1, 9), (2, 6)):
+            lod = levels[level]
+            for i, stride in enumerate((12, 12, 4, 8)):
+                self.assertEqual(lod[i], full[i][:3*stride] + full[i][6*stride:(count+3)*stride])
+            self.assertEqual(lod[5], struct.pack(f'<{count}I', *range(count)))
+            self.assertFalse(lod[6])
+        self.assertEqual(list(street_lods(levels[2])), [])
+
     def test_source_edits(self):
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp)

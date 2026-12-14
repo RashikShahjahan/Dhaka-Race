@@ -15,6 +15,7 @@ using std::string;
 using std::to_string;
 using std::vector;
 constexpr float Units = .08f, Rad = .01745329252f;
+constexpr float TerrainHeight = -.006f;
 struct Request
 {
     int Width = 0, Height = 0, Kind = 0, Key = 0, Button = 0, Clicks = 0;
@@ -92,6 +93,13 @@ struct Audio
     bool Loop;
     string name;
 };
+struct Fixture
+{
+    enum Kind { Interior, Street, Shop };
+    V3 position;
+    float range;
+    Kind kind = Interior;
+};
 struct Mesh
 {
     vector<V3> verts, normals;
@@ -139,6 +147,18 @@ struct Site
     float yaw, w, h, d;
     int model;
 };
+// The baker reserves 701..720 and 801..820 for compact street meshes.
+inline int streetModel(int id)
+{
+    return (id >= 701 && id <= 720) || (id >= 801 && id <= 820) ? id % 100 : id;
+}
+inline uint8_t detailLevel(float pixels, uint8_t previous)
+{
+    // Different entry and exit thresholds avoid repeated switches while walking.
+    if (pixels < (previous == 2 ? 155.f : 135.f))
+        return 2;
+    return pixels < (previous >= 1 ? 320.f : 280.f) ? 1 : 0;
+}
 inline float roadWidth(int flags)
 {
     int level = flags & 7;
@@ -268,6 +288,7 @@ struct Game
     vector<int> density;
     vector<Citizen> people;
     vector<Site> sites;
+    vector<uint8_t> siteDetail;
     vector<uint8_t> water;
     std::map<std::pair<int, int>, Block> blocks;
     std::map<int, Mesh> meshes;
@@ -276,7 +297,7 @@ struct Game
     vector<Draw> draws;
     vector<Overlay> labels;
     vector<Audio> cues;
-    vector<std::pair<V3, float>> lights;
+    vector<Fixture> lights;
     vector<int> release;
     vector<Hit> hits;
     Camera camera{};
@@ -327,6 +348,7 @@ struct Game
     void view(V3 target, float angle, float pitch, float size, bool ortho);
     V2 project(V3 p) const;
     V2 ground(V2 p) const;
+    bool waterInView() const;
     Draw& draw(int id, V3 p, float angle = 0, V3 scale = {1, 1, 1});
     void actor(int model, V3 p, float angle, float scale, int clip, int who = -1);
     void hud();

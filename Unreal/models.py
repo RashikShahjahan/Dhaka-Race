@@ -4,6 +4,8 @@ import json
 import math
 import struct
 
+from facades import dress
+
 
 # IDs are shared with layout.cpp and World.cpp. Landmark IDs follow the place table.
 STREET = ('old_0 old_1 old_2 old_3 suburb_0 suburb_1 suburb_2 office_0 office_1 office_2 '
@@ -154,6 +156,49 @@ def glb(path, extra):
     return positions, normals, colors, uv, b'', triangles, image, b''
 
 
+def street_lods(arrays):
+    """Drop whole small parts, never individual faces or UV seams of a retained part."""
+    xyz, normals, colors, uv, _, indices, _, _ = arrays
+    points = list(struct.iter_unpack('<3f', xyz))
+    faces = list(struct.iter_unpack('<3I', indices))
+    # Exporters split vertices at hard edges. Weld positions for connectivity
+    # only, keeping all original attributes when compacting the index buffer.
+    roots = {}
+    parent = [roots.setdefault(p, i) for i, p in enumerate(points)]
+
+    def root(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for a, b, c in faces:
+        first = root(a)
+        parent[root(b)] = first
+        parent[root(c)] = first
+    parts = {}
+    for i, point in enumerate(points):
+        parts.setdefault(root(i), []).append(point)
+    spans = {k: max(max(axis) - min(axis) for axis in zip(*group)) for k, group in parts.items()}
+    # Scale by footprint so taller variants retain the same street-level detail.
+    footprint = max(max(axis) - min(axis) for axis in list(zip(*points))[::2])
+    previous = len(faces)
+    for level, fraction in enumerate((.065, .15), 1):
+        keep = [face for face in faces if spans[root(face[0])] >= fraction * footprint]
+        if not keep or len(keep) >= .95 * previous:
+            continue
+        previous = len(keep)
+        remap = {}
+        tris = bytearray()
+        for face in keep:
+            tris.extend(struct.pack('<3I', *(remap.setdefault(i, len(remap)) for i in face)))
+        def compact(data, stride):
+            return b''.join(data[i*stride:(i+1)*stride] for i in remap) if data else b''
+        # The renderer shares the full model's atlas and placement transform.
+        yield level, (compact(xyz, 12), compact(normals, 12), compact(colors, 4),
+                       compact(uv, 8), b'', tris, b'', b'')
+
+
 def vehicles(path):
     cars = {}
     with path.open('rb') as f:
@@ -209,10 +254,13 @@ def models(data, places):
             arrays = glb(path, extras.get(name))
         except Exception as error:
             raise ValueError(f'Cannot bake {path}: {error}') from error
+        dress(name, arrays)
         append(model, name, arrays)
         if model <= len(STREET):
             axes = zip(*struct.iter_unpack('<3f', arrays[0]))
             sizes.append(struct.pack('<3f', *((max(axis) - min(axis)) * .195 for axis in axes)))
+            for level, lod in street_lods(arrays):
+                append(600 + level * 100 + model, f'{name}_lod{level}', lod)
     cars = vehicles(city / 'art.bin')
     for model, name in enumerate(CARS, 37):
         append(model, name, cars[name])

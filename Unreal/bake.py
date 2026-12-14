@@ -232,7 +232,7 @@ def digest(path):
 
 def fingerprint(data):
     city = data / 'City'
-    files = [ROOT / name for name in ('bake.py', 'models.py', 'layout.cpp', 'Source/DhakaLife/Life.h')]
+    files = [ROOT / name for name in ('bake.py', 'models.py', 'facades.py', 'layout.cpp', 'Source/DhakaLife/Life.h')]
     files.extend(city / name for name in ('dhaka.bin', 'routines.sha256', 'census.json', 'art.bin',
                                           'places.json', 'contacts.json',
                                           'catalog.json', 'congestion.json', 'density.json', 'venues.json'))

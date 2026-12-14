@@ -1,0 +1,126 @@
+// Model follows the base street IDs in models.py. All detail levels use the
+// same world-space grain so changing geometry never moves the finish.
+float3 pos = PositionCM * .01;
+float3 texel = Texture2DSample(Palette,PaletteSampler,float2(Coords.x,1-Coords.y)).rgb;
+float3 base = pow(saturate(Tint.rgb),2.2);
+bool painted = Coords.x >= -1;
+if (painted) base *= texel;
+float3 dx = ddx(pos), dy = ddy(pos);
+float3 face = abs(cross(dx,dy));
+float2 uv = face.z > max(face.x,face.y) ? pos.xy : float2(face.x > face.y ? pos.y : pos.x,pos.z);
+float footprint = max(length(dx),length(dy));
+float detail = 1-smoothstep(.003,.035,footprint);
+float3 fine = sqrt(saturate(Texture2DSample(NoiseMap,NoiseMapSampler,uv*.69).rgb));
+float3 patch = sqrt(saturate(Texture2DSample(NoiseMap,NoiseMapSampler,uv*.113).rgb));
+float grain = (fine.r-.52)*detail;
+float stain = .62*patch.g+.38*fine.g-.5;
+float2 bumps = float2(grain,(patch.r-.52)*detail);
+
+OutROUGHNESS = .82;
+OutNORMAL = normalize(float3(bumps*.34,1));
+OutMETALLIC = 0;
+OutEMISSIVE_COLOR = 0;
+
+if (Model == 26) {
+    // Terrain classes are encoded by the red, green and blue ordering of
+    // the baked land-cover palette. Preserve smooth edges at river banks.
+    float water = smoothstep(.018,.095,texel.b-texel.r);
+    float park = smoothstep(.01,.13,texel.g-max(texel.r,texel.b));
+    float3 soil = lerp(float3(.26,.205,.15),float3(.49,.405,.30),saturate(.49+stain*1.7));
+    soil *= 1+.23*grain-.18*smoothstep(.38,.8,fine.b)*detail;
+    float3 grass = lerp(float3(.056,.135,.039),float3(.28,.38,.103),saturate(.52+stain*1.72));
+    float3 land = lerp(soil,grass*(1+.47*grain),park);
+    OutNORMAL = normalize(float3(.48*bumps,1));
+    OutROUGHNESS = .89;
+    if (water < .001) return land;
+
+    // Two travelling wave fields. The normal and the reflected image follow
+    // the same slopes, with the short wavelengths filtered in the distance.
+    float2 wind = float2(.67,.74);
+    float2 crossWind = float2(-.92,.39);
+    float drift = sqrt(saturate(Texture2DSampleLevel(NoiseMap,NoiseMapSampler,
+                        pos.xy*.49-FlowTime*float2(.036,.061),1).g));
+    float swell = dot(pos.xy,wind)*15.7 + 4*patch.g + 2.2*drift - FlowTime*2.45;
+    float chop = dot(pos.xy,crossWind)*42 + 3*fine.g + 2*drift - FlowTime*4.32;
+    float2 slope = wind*(.049*cos(swell)+.019*cos(2.3*swell))
+                 + crossWind*(.043*cos(chop)*detail+.023*cos(chop*.38))
+                 + float2(.012,.021)*sin(pos.x*91+pos.y*31+6*drift-FlowTime*6.7)*detail;
+    slope *= 1-smoothstep(.03,.29,footprint);
+    float3 n = normalize(float3(slope,1));
+    float facing = saturate(abs(dot(n,EyeDir)));
+    float fresnel = .032 + .90*pow(1-facing,5);
+    float shore = 4*water*(1-water);
+    float3 river = lerp(float3(.019,.082,.088),float3(.12,.17,.126),shore);
+    river *= 1+.44*stain+.045*sin(swell)+.035*sin(chop)*detail;
+    float2 reflectedUV = float2(ScreenUV.x,1-ScreenUV.y) + slope*float2(.115,.28);
+    float3 reflected = Texture2DSampleLevel(MirrorMap,MirrorMapSampler,saturate(reflectedUV),0).rgb;
+    float2 border = min(reflectedUV,1-reflectedUV);
+    float blend = MirrorEnabled*smoothstep(0,.035,min(border.x,border.y));
+    OutEMISSIVE_COLOR = water*blend*min(reflected,4)*fresnel*float3(.75,.91,.93);
+    OutNORMAL = normalize(lerp(OutNORMAL,n,water));
+    OutROUGHNESS = lerp(.89,.135+.06*shore+.03*stain,water);
+    float damp = shore*saturate(.86+.64*stain+.3*grain);
+    return lerp(lerp(land,float3(.109,.081,.049),damp),river*(1-.64*fresnel),water);
+}
+
+if (Model == 17 || Model == 18) {
+    float leaf = smoothstep(.01,.09,base.g-base.r);
+    OutROUGHNESS = lerp(.91,.62,leaf);
+    OutEMISSIVE_COLOR = base*leaf*.065*(1-Night);
+    return base*(.92+.28*stain+.09*grain);
+}
+
+// Finish codes on the added fittings are shared with facades.py.
+float tag = round(Finish*255);
+if (tag == 73) {
+    float2 st = float2(Coords.x+3,Coords.y);
+    float radius = length((st-float2(.33,.5))*float2(1.73,1));
+    float rings = smoothstep(.1,.6,cos(radius*133))*detail;
+    float fins = smoothstep(.2,.6,cos(st.y*104))*detail;
+    float fan = 1-smoothstep(.42,.45,radius);
+    float3 enamel = float3(.63,.61,.51);
+    float3 panel = lerp(enamel,base,.84*fins*step(.67,st.x));
+    OutMETALLIC = .42;
+    OutROUGHNESS = .48;
+    return lerp(panel,lerp(base*.36,enamel,.57*rings),fan*smoothstep(.07,.10,radius));
+}
+// Mask blue-grey glazing and amber lit panes independently. The sign bands
+// and awnings have their own painted colours in the original atlases.
+float pane = smoothstep(.024,.10,texel.b-texel.r)*(1-smoothstep(.11,.28,texel.b-texel.g));
+float amber = smoothstep(.18,.46,texel.r-texel.b)*smoothstep(.12,.34,texel.g);
+bool signBand = Model <= 4 ? Coords.y>.862 : Coords.y>.75 && Coords.y<.905;
+float glazing = painted && !signBand && Model <= 16 ? saturate(pane+amber) : 0;
+float metal = Model == 20 || tag == 71 || tag == 74 ? 1 : 0;
+float upright = face.z < max(face.x,face.y) ? 1 : 0;
+float wallMask = (painted && !signBand && Model<=16 && Coords.y<.91 || tag==72)
+                 ? (1-glazing)*upright : 0;
+// Rain streaks and broken plaster concentrate around the bases of walls.
+float runoff = sqrt(saturate(Texture2DSample(NoiseMap,NoiseMapSampler,uv*float2(.36,.049)).g));
+float splash = (1-smoothstep(.015,.47+.39*stain,pos.z))*saturate(.48+stain);
+float wear = saturate(1.22*stain+.27*grain+.12);
+float weather = saturate((runoff-.48)*1.16+wear*.64+.8*splash)*wallMask;
+float3 wall = base*(.97+.16*grain-.23*wear-.30*splash);
+wall *= lerp(float3(1,1,1),float3(.62,.55,.41),weather);
+// Running bond brickwork below flaking plaster, tile joints on concrete.
+float2 cells = uv*float2(22,51);
+cells.x += .5*fmod(abs(floor(cells.y)),2);
+float2 edge = abs(frac(cells)-.5);
+float mortar = smoothstep(.411,.493,max(edge.x,edge.y));
+float bond = wallMask*detail*(Model>=14 && Model<=16 ? .62 :
+             (Model<=7 ? smoothstep(.64,.93,weather+fine.b*.44)*.88 : 0));
+float3 brick = lerp(float3(.35,.105,.052)*(1+.49*stain+.31*grain),float3(.37,.29,.20),mortar);
+wall = lerp(wall,brick,bond);
+float2 tile = abs(frac(uv*float2(4,9))-.5);
+float joint = smoothstep(.469,.5,max(tile.x,tile.y))*detail;
+if (tag == 72) wall *= 1-.34*joint;
+float3 unitFace = face/max(length(face),1.e-12);
+float grazing = pow(1-saturate(dot(unitFace,abs(EyeDir))),3);
+float3 glass = base*float3(.74,.89,1.02)+float3(.015,.03,.049)*(1-Night);
+glass += float3(.058,.105,.16)*grazing*(1-.86*Night);
+OutROUGHNESS = lerp(lerp(.79+.09*stain,.34+.16*wear,metal),.11+.065*wear,glazing);
+OutMETALLIC = metal*.82;
+OutNORMAL = normalize(float3(bumps*lerp(.34+.32*bond,.018,max(glazing,metal)),1));
+float3 glow = lerp(float3(.28,.39,.54),float3(1,.5,.16),saturate(amber+.26));
+OutEMISSIVE_COLOR = Night*glazing*glow*(.26+amber*.72);
+if (Finish < .002) OutEMISSIVE_COLOR = base*(.8+2.5*Night);
+return lerp(wall,glass,glazing);
