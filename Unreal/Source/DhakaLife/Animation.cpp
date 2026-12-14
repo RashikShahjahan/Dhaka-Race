@@ -118,6 +118,12 @@ Draw& Game::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip 
         d.Cloth = people[who].cloth;
         d.Trim = people[who].trim;
     }
+    if ((key.first == Role::Player || key.first == Role::Family) && outfit[key.second] >= 0)
+    {
+        const auto& id = catalog[outfit[key.second]].id;
+        d.Cloth = rgb(id == "tee" ? 0x15766c : id == "shirt" ? 0x31579a : 0x894284);
+        d.Trim = rgb(0xffcf77);
+    }
     if (state.recline > 0)
     {
         float tilt = state.recline * 90 * Rad;

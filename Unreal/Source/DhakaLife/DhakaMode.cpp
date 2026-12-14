@@ -442,6 +442,32 @@ void FDhakaStage::Tick(float Dt)
                 Game.speed = 1;
                 Game.updatePeople();
             }
+            if (SmokeFrame == 781)
+            {
+                Game.explore(Game.home);
+                Game.speed = 0;
+                float Best = 1e9f;
+                const auto Start = Game.center;
+                for (auto& Site : Game.sites)
+                {
+                    if (Site.model != 5 || (Site.point - Start).length() >= Best)
+                        continue;
+                    Best = (Site.point - Start).length();
+                    Game.center = Site.point - Dhaka::forward(Site.yaw) * (.5f * Site.d + .55f);
+                    Game.yaw = Site.yaw;
+                }
+            }
+            if (SmokeFrame == 841)
+                Game.interact();
+            if (SmokeFrame == 901)
+            {
+                if (Game.panel == Dhaka::Panel::Interact && Game.menu.actions.size() > 1 &&
+                    Game.menu.actions[1].verb == Dhaka::Verb::Pack)
+                    Game.choose(1);
+                else
+                    UE_LOG(LogTemp, Warning, TEXT("Dhaka smoke did not find tea counter"));
+                Game.openBag();
+            }
             if (SmokeFrame >= 661)
                 Input.Dt = 1.f / 30;
             // Exclude scene changes, screenshot readback and initial shader warmup.
@@ -456,7 +482,7 @@ void FDhakaStage::Tick(float Dt)
                 UE_LOG(LogTemp, Display, TEXT("Dhaka smoke frame %d, last 30 frames %.2f ms/frame"),
                        SmokeFrame, FrameMs);
             }
-            if (SmokeFrame == 785)
+            if (SmokeFrame == 965)
                 Game.quit = true;
         }
         Game.tick(Input);

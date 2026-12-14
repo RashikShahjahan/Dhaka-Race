@@ -4,6 +4,7 @@ namespace Dhaka
 void Game::open(Panel next)
 {
     panel = next;
+    hits.clear();
     page = 0;
     if (panel == Panel::Search)
         query.clear();
@@ -174,6 +175,8 @@ void Game::event(const Request& e)
                 firstStop = -1;
                 preview = {};
             }
+            else if (riding >= 0)
+                leaveBus();
             else if (tracked >= 0 || bus >= 0)
                 tracked = bus = -1;
             else
@@ -198,6 +201,15 @@ void Game::event(const Request& e)
             if (!inside)
                 toggle(Panel::Lines);
             break;
+        case 6:
+            interact();
+            break;
+        case 15:
+            if (panel == Panel::Bag)
+                open(Panel::None);
+            else if (panel == Panel::None)
+                openBag();
+            break;
         case 8:
             if (inside)
             {
@@ -219,6 +231,8 @@ void Game::event(const Request& e)
             break;
         case 14:
             selected = 1 - selected;
+            if (panel == Panel::Interact)
+                interact();
             break;
         default:
             break;
@@ -297,6 +311,11 @@ V2 Game::walk(V2 start, V2 delta) const
 void Game::navigate(const Request& input)
 {
     walking = false;
+    if (bus < 0)
+        riding = -1;
+    else if (riding >= 0 && (buses[bus].trips != riding ||
+                            (panel == Panel::None && (input.Horizontal || input.Vertical))))
+        leaveBus();
     if (panel == Panel::None)
     {
         if (inside)
@@ -309,6 +328,7 @@ void Game::navigate(const Request& input)
             if (move.length() > .01f)
             {
                 tracked = bus = -1;
+                gestureUntil = 0;
                 walking = true;
                 V2 before = center;
                 V2 delta = move.unit() * (std::min(input.Dt, .1f) * (zoom < 2 ? .43f : zoom * 1.25f));

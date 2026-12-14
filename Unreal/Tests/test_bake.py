@@ -188,6 +188,16 @@ class BakeTest(unittest.TestCase):
             changed = digest(archive)
             self.assertNotEqual(initial, changed)
 
+            stock = city / 'stock.json'
+            original = stock.read_bytes()
+            stock.write_bytes(original.replace(b'milk-tea', b'missing-item'))
+            with self.assertRaisesRegex(ValueError, 'catalog ids'):
+                bake(project)
+            self.assertEqual(changed, digest(archive))
+            stock.write_bytes(original.replace(b'milk-tea', b'water'))
+            self.assertTrue(bake(project))
+            self.assertNotEqual(changed, digest(archive))
+
             model = city / 'Models/old_1.glb'
             glb = bytearray(model.read_bytes())
             size, = struct.unpack_from('<I', glb, 12)
@@ -204,7 +214,7 @@ class BakeTest(unittest.TestCase):
             # Verify the game sees the changed fields, not merely different compressed bytes.
             src = ROOT / 'Source/DhakaLife'
             probe = project / 'probe'
-            modules = ('City', 'Navigation', 'Traffic', 'Household', 'Residents', 'Animation', 'World', 'Controls', 'Interface')
+            modules = ('City', 'Navigation', 'Traffic', 'Household', 'Residents', 'Animation', 'World', 'Controls', 'Interactions', 'Interface')
             sources = [src / (name + '.cpp') for name in modules]
             subprocess.run(['clang++', '-std=c++20', '-I', src, *sources, '-x', 'c++', '-', '-lz',
                             '-o', probe], check=True, input=b"""
@@ -214,6 +224,8 @@ int main(int argc, char** argv) {
     Dhaka::Game game;
     game.loadData(argv[1]);
     assert(game.catalog.at(0).name == "Test tea");
+    assert(game.stores[1][1].name == "CHA GHOR");
+    assert(game.catalog.at(game.stores[1][1].stock.at(0)).id == "water");
     assert(game.meshes.at(2).verts.at(0).X == -9.25f);
     assert(game.meshes.at(50).weights.size() > 0);
 }

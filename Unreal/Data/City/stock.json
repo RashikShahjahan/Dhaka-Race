@@ -1,0 +1,11 @@
+{
+  "tea": ["milk-tea", "singara", "paratha", "egg", "lassi"],
+  "stall": ["water", "bananas", "apples", "mango"],
+  "market": ["water", "biscuits", "cake", "bananas", "chanachur"],
+  "store": ["water", "toast", "chocolate", "milk"],
+  "hotel": ["milk-tea", "egg-rice", "tehari", "kacchi"],
+  "PADMA TEXTILES": ["tee", "shirt", "saree"],
+  "SONAR BANGLA JEWELLERS": ["earrings", "wristwatch"],
+  "PHULBAGAN": ["roses", "lilies"],
+  "MISHTI GHOR": ["milk-tea", "firni", "naru", "bakarkhani"]
+}

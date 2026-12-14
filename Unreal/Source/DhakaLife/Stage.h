@@ -96,7 +96,7 @@ class FDhakaStage
     float Night = 0;
     TArray<UPointLightComponent*> Fixtures;
     void ReadLights();
-    double LastClick = -1;
+    double LastClick = -1, InteractPressed = -1;
     FVector2D LastMouse = FVector2D::ZeroVector;
     bool Failed = false;
     bool MapOnly = false;

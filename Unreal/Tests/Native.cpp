@@ -519,10 +519,17 @@ int main(int argc, char** argv)
         g.event(e);
         validate();
     };
-    auto click = [&](string text)
+    auto click = [&](string text, string row = "")
     {
+        float top = -1;
+        if (!row.empty())
+        {
+            auto match = std::find_if(g.labels.begin(), g.labels.end(), [&](auto& l) { return l.caption == row; });
+            assert(match != g.labels.end());
+            top = match->Area.Y;
+        }
         for (auto it = g.labels.rbegin(); it != g.labels.rend(); ++it)
-            if (it->caption == text)
+            if (it->caption == text && (row.empty() || top == it->Area.Y))
             {
                 auto b = it->Area;
                 Request e{};
@@ -783,7 +790,158 @@ int main(int argc, char** argv)
             g.answer(true);
         }
     }
+    // Play a counter transaction through the actual street prompt, HUD and save.
+    g.explore(g.home);
+    g.buses.clear();
+    g.family[0] = g.family[1] = {};
+    g.autonomy = false;
+    g.speed = 0;
+    g.selected = 0;
+    g.clock = 480;
+    g.planDay();
+    g.updatePeople();
+    g.funds = 500;
+    auto counter = [&](int model, int sign)
+    {
+        auto it = std::find_if(g.sites.begin(), g.sites.end(), [&](auto& site) { return site.model == model; });
+        assert(it != g.sites.end());
+        auto& mesh = g.meshes.at(model);
+        auto& store = g.stores[model][sign];
+        g.yaw = it->yaw;
+        V2 f = forward(it->yaw);
+        g.center = it->point - f * (it->d * .5f + .29f) +
+                   f.side() * ((store.offset - mesh.pivot.X) * it->w / mesh.size.X);
+        validate();
+        assert(g.prompt.title == store.name);
+    };
+    counter(1, 1);
+    assert(g.prompt.title == "CHA GHOR");
+    g.center = g.center + forward(g.yaw) * (.29f - .071f);
+    validate();
+    assert(g.prompt.title == "CHA GHOR");
+    key(6);
+    assert(g.panel == Panel::Interact && g.menu.actions.front().verb == Verb::Eat);
+    int tea = g.menu.actions.front().index;
+    assert(g.catalog[tea].id == "milk-tea");
+    click("Pack", "Milk tea   Tk 20");
+    assert(g.bag == vector<int>{tea} && g.funds == 480 && g.panel == Panel::None);
+    click("E");
+    click("Drink   2 min", "Milk tea   Tk 20");
+    assert(g.clock == 482 && g.funds == 460 && g.family[0].food > 70);
+    assert(g.add(0, g.make(Tea, tea)));
+    g.funds = 25;
+    key(6);
+    click("Pack", "Milk tea   Tk 20");
+    assert(g.funds == 25 && g.bag.size() == 1 && g.menu.feedback == "Not enough unreserved money");
+    key(7);
+    g.cancel(0, 0);
+    g.funds = 500;
+    counter(8, 0);
+    key(6);
+    click("Deposit   Tk 100");
+    assert(g.savings == 100 && g.funds == 400);
+    key(6);
+    click("Withdraw Tk 500");
+    assert(g.savings == 100 && g.funds == 400);
+    key(7);
+    g.prompt = {};
+    g.offer(Target::Resident, 0, g.center);
+    key(6);
+    click("Introduce yourself");
+    assert(g.met.at({0, 0}) == 0 && g.family[0].social > 63);
+    g.prompt = {};
+    g.offer(Target::Resident, 0, g.center);
+    key(6);
+    assert(g.menu.actions.front().verb == Verb::Schedule);
+    click("Ask about the nearest landmark");
+    assert(g.menu.feedback.find(" m ") != string::npos);
+    key(7);
+    assert(g.save());
+    g.bag.clear();
+    g.met.clear();
+    g.savings = 0;
+    assert(g.restore() && g.savings == 100 && g.bag == vector<int>{tea} && g.met.at({0, 0}) == 0);
+    key(15);
+    key(14);
+    click("Drink   Milk tea");
+    assert(g.bag.empty() && g.funds == 400 && g.family[1].food > 70);
+    key(7);
+    counter(8, 0);
+    key(6);
+    click("Withdraw Tk 100");
+    assert(g.funds == 500 && g.savings == 0);
+    counter(5, 0);
+    g.bag.assign(Game::Capacity, tea);
+    key(6);
+    click("Pack", "Milk tea   Tk 20");
+    assert(g.funds == 500 && g.bag.size() == Game::Capacity && g.menu.feedback.starts_with("Bag full"));
+    key(7);
+    g.bag.clear();
+    g.funds = 5000;
+    counter(4, 0);
+    key(6);
+    int colour = g.menu.actions.at(0).index;
+    assert(g.catalog[colour].category == "apparel");
+    g.choose(0);
+    key(15);
+    assert(g.menu.actions.at(0).verb == Verb::Wear);
+    g.choose(0);
+    assert(g.outfit[1] == colour && g.bag.empty());
+    key(7);
+    counter(3, 0);
+    key(6);
+    g.choose(0);
+    key(15);
+    assert(g.menu.actions.at(0).verb == Verb::Gift);
+    g.bond = 50;
+    g.choose(0);
+    assert(g.bond == 62 && g.bag.empty());
+    key(7);
+    counter(14, 0);
+    key(6);
+    int beforePay = g.funds;
+    click("Help pack orders   +Tk 180   60 min");
+    assert(g.funds == beforePay + 180 && g.clock == 542);
+    assert(g.save());
+    g.outfit[1] = -1;
+    assert(g.restore() && g.outfit[1] == colour);
+    g.funds = 400;
+    g.clock = 0;
+    counter(1, 1);
+    key(6);
+    assert(g.menu.actions.empty() && g.menu.detail.starts_with("Closed"));
+    key(7);
+    g.zoom = 10;
+    validate();
+    key(6);
+    assert(g.panel == Panel::None && g.prompt.kind == Target::None);
+    g.explore(g.home);
+    g.prompt = {};
+    g.offer(Target::Rickshaw, 0, g.center);
+    key(6);
+    auto ride = g.menu.actions.at(0);
+    assert(ride.verb == Verb::Ride && ride.price > 0);
+    g.choose(0);
+    assert(g.dest == ride.index && g.clock == ride.minutes && g.funds == 400 - ride.price);
+    auto route = g.path(g.closest(g.places[g.home].point), g.closest(g.places[g.dest].point));
+    assert(!route.nodes.empty());
+    g.buses.push_back({route});
+    V2 dir;
+    g.center = g.busPosition(g.buses[0], dir) + dir.side() * .46f;
+    validate();
+    assert(g.prompt.kind == Target::Bus);
+    key(6);
+    g.choose(0);
+    assert(g.riding == 0 && g.bus == 0);
+    g.arrive(g.buses[0]);
+    validate();
+    assert(g.bus == -1 && g.riding == -1);
+    // A version-one household has no bag, meetings, wardrobe or savings section.
+    std::ofstream(argv[2]) << "DhakaNative1 480 999 32 0 0 0 0 1 1 0 0 0\n"
+                             "50 50 50 50 50 0 0 0 0 0 0 0 0 0 0 0 0 0\n"
+                             "50 50 50 50 50 0 0 0 0 0 0 0 0 0 0 0 0 0\n0 END";
+    assert(g.restore() && g.funds == 999 && g.savings == 0 && g.met.empty() && g.bag.empty());
     std::ofstream(argv[2]) << "DhakaNative1 999999";
     assert(!g.restore());
-    std::cout << "Passed city, input, animation, route, household, weekly schedules and save checks\n";
+    std::cout << "Passed city, input, animation, route, household, weekly schedules, interactions and save checks\n";
 }

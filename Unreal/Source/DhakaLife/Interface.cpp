@@ -307,11 +307,82 @@ void Game::hud()
             button({w - 74, h * .5f - 56 + i * 60.f, 54, 52}, i ? "-" : "+",
                    [this, i]() { zoom = std::clamp(zoom * (i ? 1.9f : .53f), planning ? 10.f : .44f, 1480.f); });
     }
+    if (panel == Panel::None)
+    {
+        if (onFoot() || inside)
+            button({20, 94, 146, 38}, "I   Bag   " + to_string(bag.size()) + "/" + to_string(Capacity),
+                   [this]() { openBag(); });
+        if (prompt.kind != Target::None)
+        {
+            float left = w * .5f - 144;
+            rect({left, h - 134, 288, 54}, ink, 248, 14);
+            button({left + 9, h - 125, 38, 36}, "E", [this]() { interact(); }, true);
+            label({left + 61, h - 134, 211, 54}, prompt.title, 18, paper);
+            hits.push_back({{left * ui, (h - 134) * ui, 288 * ui, 54 * ui}, [this]() { interact(); }});
+        }
+        if (riding >= 0)
+            button({w * .5f - 100, h - 134, 200, 46}, "Get off   Esc", [this]() { leaveBus(); }, true);
+    }
     rect({w * .5f - 175, h - 66, 350, 42}, ink, 215, 15);
     label({w * .5f - 163, h - 66, 326, 42}, news, 15, paper, true);
     if (panel == Panel::None)
         return;
     hits.clear();
+    if (panel == Panel::Interact || panel == Panel::Bag)
+    {
+        // Keep the counter and player visible. Pair eat/pack choices in one row.
+        const auto& actions = menu.actions;
+        int actionRows = 0;
+        for (auto& c : actions)
+            actionRows += c.verb != Verb::Eat;
+        const float height = 220 + 54.f * actionRows;
+        const float left = w - 490, top = (h - height) * .5f;
+        rect({0, 0, w, h}, 0x081c24, 70, 0);
+        rect({left - 20, top, 470, height}, paper, 255, 18);
+        label({left, top + 16, 336, 36}, menu.target.title, 23);
+        button({left + 350, top + 16, 80, 34}, "Close", [this]() { open(Panel::None); });
+        label({left, top + 55, 430, 28}, menu.detail, 16, teal);
+        rect({left, top + 92, 430, 38}, mint);
+        label({left + 12, top + 92, 405, 38}, string(names[selected]) + "    /    Tk " + to_string(available()) +
+              " free    /    Bag " + to_string(bag.size()) + "/" + to_string(Capacity), 16);
+        float row = top + 144;
+        for (int j = 0; j < int(actions.size()); ++j)
+        {
+            const auto& c = actions[j];
+            string text = c.label;
+            if (c.minutes)
+                text += "   " + to_string(c.minutes) + " min";
+            if (c.price)
+                text += "   Tk " + to_string(c.price);
+            auto run = [this, j]() { choose(j); };
+            if (c.verb == Verb::Eat)
+            {
+                label({left, row, 192, 43}, c.label + "   Tk " + to_string(c.price), 17);
+                bool drink = catalog[c.index].category == "drink";
+                button({left + 200, row, 138, 43}, string(drink ? "Drink" : "Eat") + "   " +
+                       to_string(c.minutes) + " min", run, true);
+                button({left + 346, row, 84, 43}, "Pack", [this, j]() { choose(j + 1); });
+                ++j;
+            }
+            else
+            {
+                if (c.verb == Verb::Pack)
+                    text = "Buy   " + text;
+                if (c.verb == Verb::Use)
+                    text = (catalog[bag[c.index]].category == "drink" ? "Drink   " : "Eat   ") + text;
+                if (c.verb == Verb::Wear)
+                    text = "Apply colours   /   " + text;
+                if (c.verb == Verb::Gift)
+                    text = "Give " + text + " to " + names[1 - selected];
+                button({left, row, 430, 43}, text, run, j == 0);
+            }
+            row += 54;
+        }
+        string stats = "Food " + to_string(int(r.food)) + "    Energy " + to_string(int(r.energy)) +
+                       "    Social " + to_string(int(r.social));
+        label({left, row + 5, 430, 30}, menu.feedback.empty() ? stats : menu.feedback, 16, teal);
+        return;
+    }
     rect({0, 0, w, h}, 0x081c24, 117, 0);
     float x = (w - 568) * .5f, y = (h - 532) * .5f;
     rect({x - 24, y - 23, 616, 578}, paper, 255, 20);
@@ -441,6 +512,7 @@ void Game::hud()
             button({x + 289, y + 300, 279, 45}, "Follow bus",
                    [this]()
                    {
+                       riding = -1;
                        bus = line;
                        tracked = -1;
                        zoom = 1.58f;

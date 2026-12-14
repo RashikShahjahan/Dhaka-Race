@@ -8,7 +8,7 @@ Explore Dhaka on foot, follow residents through their day, run bus services and 
 
 Open [DhakaLife.app](Unreal/Saved/StagedBuilds/Mac/DhakaLife.app) after packaging, or run [Play.command](Unreal/Play.command) with Unreal Engine installed. See the [Unreal guide](Unreal/README.md) for prerequisites, controls, saves and testing.
 
-Walk with WASD, drag to turn and scroll to zoom. Press **M** to find a place, **L** to follow residents, **B** to run a bus line or **N** to go home. **Space** pauses the game.
+Walk with WASD, drag to turn and scroll to zoom. Approach a shop or walker and tap **E** or click the prompt. Press **I** for the shared bag. Press **M** to find a place, **L** to follow residents, **B** to run a bus line or **N** to go home. **Space** pauses the game.
 
 [Apartment](docs/flat.png) · [City map](docs/citywide.png) · [Resident](docs/resident.png) · [Night street](docs/night.png) · [Banani avenue](docs/banani.png) · [Ramna from above](docs/ramna.png)
 
@@ -42,7 +42,7 @@ Edit the tables and models in [Unreal/Data/City](Unreal/Data/City). The next lau
 | places.json | All 201 location anchors from the binary header, including 150 districts, 11 landmarks and 40 other sights |
 | [world.json](Unreal/Data/City/world.json) | [World generation](Unreal/README.md#world-generation) seed, building profiles, tree mix, street furniture, [lot overrides](Unreal/README.md#lot-editor) and [free-form placements](Unreal/README.md#free-form-placements) |
 | contacts.json | Ten neighbours, their home areas, encounter lines, activities and voice clip IDs |
-| shops.json and catalog.json | 64 shop sign assignments, 61 food, lodging and retail records with Bangla and English names, historical prices and stock groupings |
+| shops.json, stock.json and catalog.json | 64 shop sign assignments, 61 food, lodging and retail records with Bangla and English names, historical prices and stock groupings |
 | congestion.json | City and 81 local profiles with 96 half-hour values each, plus 1,591 projected sample points. Outing estimates combine distance with the city and nearest local profiles. |
 | dialogue.json and speech.bin | Original 92 stories and 285 voiced lines with two readings each. Ten excerpts are playable in encounters. |
 | census.json | Nine regional profiles, 50 thana totals and 150 neighbourhood associations |

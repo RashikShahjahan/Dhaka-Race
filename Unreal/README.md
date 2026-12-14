@@ -7,6 +7,8 @@ This Mac project runs the game in the DhakaLife C++ module. UnrealBuildTool uses
 After packaging, open `Saved/StagedBuilds/Mac/DhakaLife.app` to run the standalone game. Open [Play.command](Play.command) to run the project in game mode through Unreal Editor. The script selects Xcode for this process. It builds on first use. After changing gameplay C++, run `./build-mac.sh` from this directory to rebuild. Open [DhakaLife.uproject](DhakaLife.uproject) in Unreal Editor and press Play to work in the editor. The Entry level starts empty because the game creates the city at runtime.
 
 - Move with WASD or the arrows. Drag or press Q and E to turn. Scroll to zoom, then double-click a point on the map to return to the street.
+- Walk up to a counter, resident, parked rickshaw or boarding bus at street zoom. Tap E or click the prompt to interact. Click an action to confirm. Escape closes the menu.
+- Press I for the shared bag. Tab changes who uses an item. Both controls also work at home.
 - Press M and type a place name. Select a result and choose Explore 3D or plan an outing.
 - Press L to inspect residents and their schedules. Find a walker follows the nearest scheduled traveller.
 - Press B to open bus lines. Start a route, pick two street stops at least 300 route metres apart and launch the line. Up to six services can share the household wallet.
@@ -22,7 +24,18 @@ Choose a **3D resolution** to adjust the pixel count independently. The game use
 
 `Play.command` requests a 2880 × 1800 window, equivalent to 1440 × 900 points at 2×. Unreal picks a smaller size when needed. To choose an output size in pixels, use `./Play.command -ResX=2560 -ResY=1600`. Offscreen tests default to 1440 × 900 unless you specify a size.
 
-The native save is `SaveGames/Native.sav` under Unreal's project Saved directory. The game saves every 30 seconds and at normal exit. For editor game mode this is usually `Unreal/Saved/SaveGames/Native.sav`. Packaged games use the platform-specific Saved directory. Saves from earlier versions are not imported.
+The native save is `SaveGames/Native.sav` under Unreal's project Saved directory. The game saves every 30 seconds and at normal exit. For editor game mode this is usually `Unreal/Saved/SaveGames/Native.sav`. Packaged games use the platform-specific Saved directory. The game reads DhakaNative1 households and saves in DhakaNative2 format. A save during a bus ride resumes on a nearby pavement.
+
+## Street interactions
+
+Start at Sadarghat and walk to the Shital Tea House counter. Tap E, then drink milk tea for Tk 20 or pack it for later. The clock pauses while the menu is open. Spending respects money reserved for household plans. Finish pending outings before starting another timed action.
+
+- Most counters open daily from 06:15 through 21:50. The bag holds six purchases. Food and drinks restore needs. Gifts go to the other housemate. Applying a textile consumes it and changes the selected character’s clothing colours.
+- At a bank, transfer Tk 100 or 500 between the household wallet and savings. A salon visit improves cleanliness and mood. A free housemate with at least 25 energy can earn Tk 180 for an hour of packing at a mill.
+- Introduce yourself to a scheduled walker, view their day or ask for the bearing and straight-line distance to a landmark. Each resident remembers the last day they spoke to each housemate. Background walkers can give directions.
+- Parked rickshaws and travel agencies offer up to four nearby destinations. Choosing a fare advances time and moves the player to the destination. Tap E beside a household bus while it boards to ride to the next stop. Escape or walking gets you off early.
+
+[Interactions.cpp](Source/DhakaLife/Interactions.cpp) builds the actions for the current target. [shops.json](Data/City/shops.json) sets sign positions and names. [stock.json](Data/City/stock.json) maps sign names or shop types to up to five [catalog](Data/City/catalog.json) IDs. A sign name takes precedence. Keep item IDs stable across saves.
 
 ## Build and test
 
@@ -40,13 +53,13 @@ For a repeatable CPU comparison, run `./test-native.sh --benchmark` with the sam
 
 The second command stages offline data and builds the Mac editor module. [Materials.py](Materials.py) authors the environment and character materials. [RoadMaterial.py](RoadMaterial.py) builds the street material from [Road.ush](Road.ush) and generates the tileable noise lookup if missing. The last command also builds, cooks and stages the Mac Development game under `Saved/StagedBuilds`. It is a local development build without distribution signing or notarization.
 
-Run `./Play.command -DhakaSmoke -RenderOffscreen -unattended -nosound` for a rendering check. This mode uses a separate `DhakaSmoke.sav` for a save and reload check and exits after 785 frames. The screenshots in Saved include Sadarghat in daylight and at night (120 and 420), a divided avenue in Banani (480), a local overhead view of Ramna (540), the apartment, the city map and an indoor resident. Compare the two lake views (600 and 660) to check ripple motion and shoreline reflections. Frames 720 and 780 show the same busy junction 15 simulated seconds apart. Smoke tests use Full effects by default. Add `-DhakaPerformance` to test Performance without changing the saved preference. Compare the same viewport and resolution settings after shader warmup.
+Run `./Play.command -DhakaSmoke -RenderOffscreen -unattended -nosound` for a rendering check. This mode uses a separate `DhakaSmoke.sav` for a save and reload check and exits after 965 frames. The screenshots in Saved include Sadarghat in daylight and at night (120 and 420), a divided avenue in Banani (480), a local overhead view of Ramna (540), the apartment, the city map and an indoor resident. Compare the two lake views (600 and 660) to check ripple motion and shoreline reflections. Frames 720 and 780 show the same busy junction 15 simulated seconds apart. Frames 840, 900 and 960 show the tea counter, its menu and the shared bag. Smoke tests use Full effects by default. Add `-DhakaPerformance` to test Performance without changing the saved preference. Compare the same viewport and resolution settings after shader warmup.
 
 ## Editing the city
 
 Edit [Data/City](Data/City) and start a new play session. Play.command, Play In Editor, the native test and both Mac build modes check the source files before loading or staging the city. To refresh just the archive, run `python3 bake.py` here. To update a packaged app, run `./build-mac.sh --package` again.
 
-[bake.py](bake.py) writes the little-endian, gzip-compressed DHK2 archive to `Content/Runtime/Dhaka.dhk`. The archive and its cache under `Intermediate/Dhaka` are generated locally. SHA-256 checks cover the inputs, baker code and output. Unchanged builds skip conversion. A failed bake stops launch or packaging and preserves the last complete archive.
+[bake.py](bake.py) writes the little-endian, gzip-compressed DHK3 archive to `Content/Runtime/Dhaka.dhk`. The archive and its cache under `Intermediate/Dhaka` are generated locally. SHA-256 checks cover the inputs, baker code and output. Unchanged builds skip conversion. A failed bake stops launch or packaging and preserves the last complete archive.
 
 - [models.py](models.py) reads the street kit and ferry in [Data/City/Models](Data/City/Models), landmark GLBs selected by place style, and six vehicles from `art.bin`. Keep the existing filenames and use triangle meshes with local-space positions, normals, vertex colours and one embedded atlas for textured street models. Apply transforms before export. The extra variants in [scenery](../scenery) are reference assets. Copy a replacement into the corresponding runtime model slot to use it.
 - [layout.cpp](layout.cpp) uses the street graph and polygons, building dimensions, district styles and density grid to rebuild terrain, map pixels, scenery, spawn points and resident seating. The baker compiles this helper with Clang. The Python scripts use the standard library.

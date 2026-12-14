@@ -15,7 +15,13 @@ void FDhakaStage::Poll()
     auto Press = [&](FKey Key) { return Owner.WasInputKeyJustPressed(Key); };
     Input.Horizontal = float(Held(EKeys::D) || Held(EKeys::Right)) - float(Held(EKeys::A) || Held(EKeys::Left));
     Input.Vertical = float(Held(EKeys::W) || Held(EKeys::Up)) - float(Held(EKeys::S) || Held(EKeys::Down));
-    Input.Turn = float(Held(EKeys::E)) - float(Held(EKeys::Q));
+    // Preserve Q/E camera controls. Only defer turning for a possible tap on a prompt.
+    const double NowSeconds = FPlatformTime::Seconds();
+    if (Press(EKeys::E) && (Game.prompt.kind != Dhaka::Target::None || Game.panel == Dhaka::Panel::Interact))
+        InteractPressed = NowSeconds;
+    if (NowSeconds - InteractPressed >= .2)
+        InteractPressed = -1;
+    Input.Turn = float(Held(EKeys::E) && InteractPressed < 0) - float(Held(EKeys::Q));
     auto Send = [&](int32 Kind, int32 Key = 0)
     {
         Input.Kind = Kind;
@@ -50,11 +56,16 @@ void FDhakaStage::Poll()
         Input.Dy = Press(EKeys::MouseScrollUp) ? -3 : 3;
         Send(5);
     }
+    if (Owner.WasInputKeyJustReleased(EKeys::E) && InteractPressed >= 0)
+    {
+        Send(1, 6);
+        InteractPressed = -1;
+    }
     const bool Typing = Game.panel == Dhaka::Panel::Search;
     const FKey Keys[] = {EKeys::A, EKeys::One, EKeys::Two, EKeys::Three, EKeys::B, EKeys::E,        EKeys::Escape,
-                         EKeys::F, EKeys::L,   EKeys::M,   EKeys::N,     EKeys::Q, EKeys::SpaceBar, EKeys::Tab};
+                         EKeys::F, EKeys::L,   EKeys::M,   EKeys::N,     EKeys::Q, EKeys::SpaceBar, EKeys::Tab, EKeys::I};
     for (int32 I = 0; I < UE_ARRAY_COUNT(Keys); I++)
-        if (Press(Keys[I]))
+        if (Keys[I] != EKeys::E && Press(Keys[I]))
             Send(1, I + 1);
     static const FKey Letters[] = {EKeys::A, EKeys::B, EKeys::C, EKeys::D, EKeys::E, EKeys::F, EKeys::G,
                                    EKeys::H, EKeys::I, EKeys::J, EKeys::K, EKeys::L, EKeys::M, EKeys::N,

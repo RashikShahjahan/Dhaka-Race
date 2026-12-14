@@ -14,7 +14,7 @@ import sys
 import tempfile
 
 import world
-from models import block, models, number, read, text
+from models import STREET, block, models, number, read, text
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parent / 'Tools'))
@@ -142,6 +142,25 @@ def destinations(city, places, spawns):
     result.extend(struct.pack('<I', len(items)))
     for item in items:
         result.extend(text(item['name']) + text(item['category']) + text(item['id']) + struct.pack('<i', item['price']))
+    # Signs are positioned in the same local X coordinates as the imported meshes.
+    signs, stock = table(city, 'shops'), table(city, 'stock')
+    ids = {item['id']: i for i, item in enumerate(items)}
+    if len(ids) != len(items) or any(not 0 <= item['price'] <= 1000000 for item in items):
+        raise ValueError('Invalid catalog ids or prices')
+    for products in stock.values():
+        if len(products) > 5 or any(key not in ids for key in products):
+            raise ValueError('Expected at most five known catalog ids per shop')
+    for name in STREET:
+        shops = signs[name]
+        if name == 'stall':
+            shops = [dict(en='Fruit stall', type='stall', offset=0)]
+        result.extend(struct.pack('<I', len(shops)))
+        for sign in shops:
+            kind = sign['type'] or ('work' if name.startswith('mill') else 'home')
+            products = stock.get(sign['en'], stock.get(kind, []))
+            result.extend(text(sign['en']) + text(kind) + struct.pack('<fI', sign['offset'], len(products)))
+            for key in products:
+                result.extend(struct.pack('<I', ids[key]))
     for c in contacts:
         result.extend(text(c['name']) + text(c['line']) + text(c['activity']) + struct.pack('<i', c['voice']))
     return result
@@ -263,7 +282,7 @@ def build(data, work, output, inspect=None):
     # the original custom meshes, sampled bones and END1, with no city tables.
     with output.open('wb') as raw:
         with gzip.GzipFile(filename='', fileobj=raw, mode='wb', compresslevel=3, mtime=0) as archive:
-            archive.write(b'DHK2' + block(nodes, 8) + block(edges, 4))
+            archive.write(b'DHK3' + block(nodes, 8) + block(edges, 4))
             archive.write(struct.pack('<I', len(names)) + b''.join(map(text, names)))
             archive.write(destinations(city, places, spawns))
             archive.write(density + struct.pack('<I', len(people)))
@@ -281,7 +300,7 @@ def build(data, work, output, inspect=None):
         while chunk := check.read(1024 * 1024):
             tail = (tail + chunk)[-4:]
         if tail != b'END1':
-            raise ValueError('Missing DHK2 end marker')
+            raise ValueError('Missing DHK3 end marker')
 
 
 def digest(path):
@@ -297,7 +316,7 @@ def fingerprint(data):
     files = [ROOT / name for name in ('bake.py', 'world.py', 'models.py', 'facades.py', 'layout.cpp', 'Source/DhakaLife/Life.h')]
     files.extend(city / name for name in ('dhaka.bin', 'routines.sha256', 'census.json', 'art.bin',
                                           'places.json', 'world.json', 'contacts.json',
-                                          'catalog.json', 'congestion.json', 'density.json', 'venues.json'))
+                                          'catalog.json', 'shops.json', 'stock.json', 'congestion.json', 'density.json', 'venues.json'))
     if (city / 'routines.bin').exists():
         files.append(city / 'routines.bin')
     files.extend((city / 'Models').glob('*.glb'))

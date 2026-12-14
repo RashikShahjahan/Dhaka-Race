@@ -132,6 +132,17 @@ void Game::answer(bool chat)
     sound("", 2);
     open(pending() < 0 ? Panel::None : Panel::Encounter);
 }
+void Game::eat(int i, int product)
+{
+    auto& r = family[i];
+    const auto& cat = catalog.at(product).category;
+    r.food += cat == "drink" ? 9 : cat == "meal" ? 75 : 32;
+    r.joy += 10;
+    if (cat == "drink")
+        r.energy += 18;
+    r.clamp();
+}
+
 void Game::finish(int i, Plan p)
 {
     auto& r = family[i];
@@ -143,14 +154,8 @@ void Game::finish(int i, Plan p)
         r.food += 50 + std::min(25, 4 * r.cooking++);
         break;
     case Tea:
-    {
-        const auto& cat = catalog[p.target].category;
-        r.food += cat == "drink" ? 9 : cat == "meal" ? 75 : 32;
-        r.joy += 10;
-        if (cat == "drink")
-            r.energy += 18;
+        eat(i, p.target);
         break;
-    }
     case Sleep:
         r.energy = 100;
         break;
@@ -333,8 +338,9 @@ bool Game::save() const
         ((out << fields << ' '), ...);
         out << '\n';
     };
-    put("DhakaNative1", clock, funds, bond, selected, palette, upgrades, visits, autonomy, music, center.X,
-        center.Y, yaw);
+    V2 position = riding >= 0 ? nearestSidewalk(center) : center;
+    put("DhakaNative2", clock, funds, bond, selected, palette, upgrades, visits, autonomy, music, position.X,
+        position.Y, yaw);
     for (auto& r : family)
     {
         put(r.food, r.energy, r.clean, r.social, r.joy, r.craft, r.cooking, r.queue.size());
@@ -346,6 +352,14 @@ bool Game::save() const
     put(buses.size());
     for (auto& b : buses)
         put(b.route.nodes.front(), b.route.nodes.back(), b.distance, b.sign, b.riders, b.earnings, b.trips);
+    put(savings, bag.size());
+    for (int item : bag)
+        put(catalog[item].id);
+    for (int item : outfit)
+        put(item < 0 ? "-" : catalog[item].id);
+    put(met.size());
+    for (auto& [pair, day] : met)
+        put(pair.first, pair.second, day);
     put("END");
     out.close();
     return out.good() && std::rename(tmp.c_str(), saveFile.c_str()) == 0;
@@ -360,7 +374,7 @@ bool Game::restore()
     float angle;
     if (!(in >> version >> t >> money >> relation >> who >> style >> flags >> trips >> automatic >> audio >>
           pos.X >> pos.Y >> angle) ||
-        version != "DhakaNative1" || t < 0 || t > 100000000 || money < 0 || money > 1000000000 || relation < 0 ||
+        (version != "DhakaNative1" && version != "DhakaNative2") || t < 0 || t > 100000000 || money < 0 || money > 1000000000 || relation < 0 ||
         relation > 100 || who < 0 || who > 1 || style < 0 || style > 2 || (flags & ~27) || trips < 0 ||
         !(pos.length() < 4000) || !std::isfinite(angle))
         return false;
@@ -405,8 +419,51 @@ bool Game::restore()
         if (b.route.nodes.empty() || !(b.distance >= 0 && b.distance <= b.route.length()))
             return false;
     }
+    int bank = 0, colours[2] = {-1, -1};
+    vector<int> items;
+    decltype(met) meetings;
+    if (version == "DhakaNative2")
+    {
+        auto readItem = [&](int& item, bool optional)
+        {
+            string id;
+            if (!(in >> id))
+                return false;
+            if (optional && id == "-")
+                return true;
+            auto it = std::find_if(catalog.begin(), catalog.end(), [&](const Item& p) { return p.id == id; });
+            if (it == catalog.end() || (optional && it->category != "apparel"))
+                return false;
+            item = int(it - catalog.begin());
+            return true;
+        };
+        if (!(in >> bank >> count) || bank < 0 || bank > 1000000000 || count < 0 || count > Capacity)
+            return false;
+        items.resize(count);
+        for (auto& item : items)
+            if (!readItem(item, false))
+                return false;
+        for (auto& item : colours)
+            if (!readItem(item, true))
+                return false;
+        if (!(in >> count) || count < 0 || size_t(count) > people.size() * 2)
+            return false;
+        for (int i = 0; i < count; ++i)
+        {
+            int member, id, day;
+            if (!(in >> member >> id >> day) || member < 0 || member > 1 || size_t(id) >= people.size() ||
+                day < 0 || day > t / 1440 || !meetings.emplace(std::make_pair(member, id), day).second)
+                return false;
+        }
+    }
     if (!(in >> version) || version != "END")
         return false;
+    savings = bank;
+    bag = std::move(items);
+    outfit[0] = colours[0];
+    outfit[1] = colours[1];
+    met = std::move(meetings);
+    riding = bus = -1;
     nearby.clear();
     traffic.clear();
     refreshIn = fraction = 0;

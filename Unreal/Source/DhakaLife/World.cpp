@@ -244,7 +244,8 @@ void Game::street()
         for (float t = 0; t <= 1; t += .125f)
         {
             V2 delta = center + (eye - center) * t - point;
-            if (std::abs(delta.dot(f)) < d * .5f + .08f && std::abs(delta.dot(r)) < w * .5f + .08f)
+            // Stay inside the walker's .071 collision margin at the counter.
+            if (std::abs(delta.dot(f)) < d * .5f + .06f && std::abs(delta.dot(r)) < w * .5f + .06f)
                 return true;
         }
         return false;
@@ -294,6 +295,8 @@ void Game::street()
         occupied.push_back(pos);
         if (key.first == Role::Walker)
             height = streetHeight(pos) + .004f;
+        if (key.first == Role::Walker)
+            offer(Target::Walker, key.second, pos);
         actor(key, outfits[seed % 16], at(pos, height), angle, .195f * (.944f + .016f * (seed % 8)), clip,
               seed % int(people.size()));
     };
@@ -353,6 +356,8 @@ void Game::street()
                     continue;
                 if (s.model != 21 && blocked(s.point, s.w, s.d, s.yaw))
                     continue;
+                if (onFoot() && panel == Panel::None)
+                    offerSite(j);
                 if (s.model == 22)
                     draw(22, at(s.point), s.yaw, {1, 1, s.d / 6});
                 else if (s.model == 21)
@@ -425,7 +430,11 @@ void Game::street()
         V2 f{};
         auto p = busPosition(b, f);
         if (visible(p, 2))
+        {
             draw(30 + j, at(p, .045f), f.yaw());
+            if (b.driver.dwell > 0 || (b.trips == 0 && b.distance == 0))
+                offer(Target::Bus, j, p + f * std::clamp((center - p).dot(f), -.78f, .78f));
+        }
     }
     if (wide)
         return;
@@ -460,14 +469,20 @@ void Game::street()
             if (state != nearby.end())
                 facing = state->second.facing;
         }
+        if (moving)
+            offer(Target::Resident, i, c.pos);
         actor({Role::Resident, i}, c.design, pos, moving ? 180 + facing.yaw() : 0, k, clip, i);
     }
     if (tracked < 0 && bus < 0)
-        actor({Role::Player, selected}, selected, at(center, streetHeight(center) + .004f), heading + 180, .195f,
-              walking ? Clip::Walk : Clip::Idle);
+    {
+        bool acting = !walking && seconds < gestureUntil;
+        actor({Role::Player, selected}, selected, at(center, streetHeight(center) + .004f),
+              (acting ? gestureYaw : heading) + 180, .195f, walking ? Clip::Walk : acting ? gesture : Clip::Idle);
+    }
 }
 void Game::drawWorld()
 {
+    prompt = {};
     draws.clear();
     lights.clear();
     release.clear();

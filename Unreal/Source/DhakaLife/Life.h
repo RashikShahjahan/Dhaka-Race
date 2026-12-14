@@ -149,6 +149,35 @@ struct Item
     string name, category, id;
     int price;
 };
+struct Store
+{
+    string name, kind;
+    float offset;
+    vector<int> stock;
+};
+enum class Target { None, Store, Resident, Walker, Rickshaw, Bus };
+struct Prompt
+{
+    Target kind = Target::None;
+    int id = -1, sign = -1;
+    V2 point{};
+    float score = 1e6f;
+    string title;
+};
+enum class Verb { Eat, Pack, Use, Wear, Gift, Greet, Directions, Schedule, Ride, Board, Deposit, Withdraw,
+                  Shift, Haircut };
+struct Choice
+{
+    Verb verb;
+    string label;
+    int index = -1, price = 0, minutes = 0;
+};
+struct StreetMenu
+{
+    Prompt target;
+    string detail, feedback;
+    vector<Choice> actions;
+};
 struct Friend
 {
     string name, line, activity;
@@ -333,7 +362,9 @@ enum class Panel
     Decor,
     Contacts,
     Settings,
-    Encounter
+    Encounter,
+    Interact,
+    Bag
 };
 struct Hit
 {
@@ -366,6 +397,27 @@ struct Game
     vector<vector<int>> arms; // street indices parallel to graph neighbours
     vector<Place> places;
     vector<Item> catalog;
+    std::array<vector<Store>, 21> stores;
+    Prompt prompt;
+    StreetMenu menu;
+    static constexpr int Capacity = 6;
+    vector<int> bag;
+    int savings = 0;
+    // Keyed by housemate and resident ID, value is the last day they spoke.
+    std::map<std::pair<int, int>, int> met;
+    int outfit[2] = {-1, -1};
+    Clip gesture = Clip::Idle;
+    float gestureUntil = 0, gestureYaw = 0;
+    int riding = -1;
+    void offer(Target kind, int id, V2 point, int sign = -1);
+    void offerSite(int index);
+    void interact();
+    void openBag();
+    void choose(int action);
+    void leaveBus();
+    void refreshBag();
+    void eat(int member, int product);
+    bool onFoot() const { return !inside && !planning && zoom < 2 && tracked < 0 && bus < 0; }
     Friend contacts[10];
     float dx, dy, sx, sy;
     int cols, rows;

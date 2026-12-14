@@ -72,7 +72,7 @@ void Route::measure(const vector<V2>& graph)
 void Game::loadData(const string& data)
 {
     Archive r(data);
-    require(r.num() == 0x324b4844);
+    require(r.num() == 0x334b4844);
     r.list(nodes);
     r.list(edges);
     require(!nodes.empty() && edges.size() % 3 == 0);
@@ -97,6 +97,14 @@ void Game::loadData(const string& data)
     require(!places.empty());
     for (int n = r.count(1000); n--;)
         catalog.push_back({r.text(), r.text(), r.text(), r.num()});
+    for (int model = 1; model <= 20; ++model)
+        for (int n = r.count(16); n--;)
+        {
+            Store shop{r.text(), r.text(), r.get<float>(), {}};
+            for (int k = r.count(5); k--;)
+                shop.stock.push_back(r.count(int(catalog.size()) - 1));
+            stores[model].push_back(std::move(shop));
+        }
     for (auto& c : contacts)
         c = {r.text(), r.text(), r.text(), r.num()};
     dx = r.get<float>();
