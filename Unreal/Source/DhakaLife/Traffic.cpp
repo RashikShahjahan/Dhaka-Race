@@ -237,7 +237,7 @@ void Game::syncTraffic()
         float range = (v.pos - center).length();
         if (range > 48 || (!entering && range < 32) || range < 1.15f)
             continue;
-        v.driver.velocity = cruise * .55f;
+        v.driver.velocity = cruise * .55f * weather.trafficFactor();
         arriving.emplace_back(range, v);
     }
     std::sort(arriving.begin(), arriving.end(), [](const auto& a, const auto& b)
@@ -281,6 +281,9 @@ void Game::advanceTraffic(float duration, bool local)
 
 void Game::trafficStep(float dt, float time, bool local)
 {
+    const float pace = weather.trafficFactor();
+    const float grip = 1 - .26f * weather.wetness;
+    const float headway = .85f + .65f * (1 - pace);
     vector<Agent> vehicles;
     vehicles.reserve(buses.size() + (local ? traffic.size() : 0));
     for (auto& b : buses)
@@ -350,11 +353,12 @@ void Game::trafficStep(float dt, float time, bool local)
             if (driver.junction == node)
                 break;
             Signal phase = signalAt(node, approach, time);
-            float braking = driver.velocity * driver.velocity * Units / 6;
+            float braking = driver.velocity * driver.velocity * Units / (6 * grip);
             if (a.stop >= -.01f && (phase == Signal::Red || (phase == Signal::Amber && a.stop > braking)))
                 a.restrictTo(a.stop, Brake::Signal);
             break;
         }
+        a.cruise *= pace;
     }
     for (const auto& a : vehicles)
         if (a.driver.junction >= 0)
@@ -397,7 +401,8 @@ void Game::trafficStep(float dt, float time, bool local)
             if (tracked < 0 && bus < 0)
                 avoid(center, .1f);
             for (const auto& [id, mind] : nearby)
-                if (mind.task == Behaviour::Cross || mind.task == Behaviour::Walk)
+                if (mind.task == Behaviour::Cross || mind.task == Behaviour::Walk ||
+                    mind.task == Behaviour::SeekShelter || mind.task == Behaviour::LeaveShelter)
                     avoid(people[id].pos, .09f);
         }
         bool cycle = a.car && a.car->model == 21;
@@ -446,12 +451,12 @@ void Game::trafficStep(float dt, float time, bool local)
                 continue;
             float gap = ahead - span - .075f;
             a.restrictTo(gap, Brake::Queue);
-            float following = b.driver.velocity + (gap / Units - a.driver.velocity * .85f) * .65f;
+            float following = b.driver.velocity + (gap / Units - a.driver.velocity * headway) * .65f;
             a.cruise = std::min(a.cruise, std::max(0.f, following));
         }
         if (cycle && (wide || (occupied && a.driver.shift < 0)))
             a.lateral = -.21f;
-        else if (wide && !a.service && pass && !occupied)
+        else if (wide && pace > .77f && !a.service && pass && !occupied)
             a.lateral = .22f;
         else if (alongside && a.driver.shift > 0)
             a.lateral = a.driver.shift;
@@ -466,15 +471,16 @@ void Game::trafficStep(float dt, float time, bool local)
             driver.brake = Brake::Stop;
             continue;
         }
-        float acceleration = a.service ? 1.1f : 1.8f;
-        float braking = a.service ? 2.4f : 3.2f;
+        float acceleration = (a.service ? 1.1f : 1.8f) * grip;
+        float braking = (a.service ? 2.4f : 3.2f) * grip;
         float clearance = a.limit / Units;
         float safe = std::sqrt(2 * braking * clearance);
         float target = std::min(safe, a.cruise);
         float velocity = std::clamp(target, driver.velocity - braking * dt, driver.velocity + acceleration * dt);
         float travel = std::min(clearance, (driver.velocity + velocity) * .5f * dt);
         driver.velocity = travel >= clearance ? 0 : velocity;
-        driver.brake = safe <= a.cruise || driver.velocity < .1f ? a.reason : Brake::None;
+        driver.brake = safe <= a.cruise || driver.velocity < .1f ? a.reason
+                       : pace < .88f ? Brake::Weather : Brake::None;
         driver.waiting = driver.velocity < .1f ? driver.waiting + dt : 0;
         if (a.admitted && a.stop <= travel * Units + .01f && travel > 0)
         {

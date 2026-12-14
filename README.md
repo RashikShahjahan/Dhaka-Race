@@ -8,9 +8,11 @@ Explore Dhaka on foot, follow residents through their day, run bus services and 
 
 Open [DhakaLife.app](Unreal/Saved/StagedBuilds/Mac/DhakaLife.app) after packaging, or run [Play.command](Unreal/Play.command) with Unreal Engine installed. See the [Unreal guide](Unreal/README.md) for prerequisites, controls, saves and testing.
 
-Walk with WASD, drag to turn and scroll to zoom. Tap **E** at an open shop to enter. Walk to the counter, a table or a display and tap **E** again. Return to the entrance mat to leave. Press **I** for the shared bag. Press **M** to find a place, **L** to follow residents, **B** to run a bus line or **N** to go home. **Space** pauses the game.
+Press **P** or click **Phone** for the [nine phone apps](Unreal/README.md#phone). Click the minimap to search for a destination and pin it. The gold dot points toward your pin, and the distance below the map updates as you walk.
 
-[Apartment](docs/flat.png) · [City map](docs/citywide.png) · [Resident](docs/resident.png) · [Night street](docs/night.png) · [Banani avenue](docs/banani.png) · [Ramna from above](docs/ramna.png)
+Walk with WASD, drag to turn and scroll to zoom. Tap **E** at an open shop to enter. Walk to the counter, a table or a display and tap **E** again. Return to the entrance mat to leave. Press **I** for the shared bag and **K** for the [household budget](Unreal/Economy.md). Press **M** to find a place, **L** to follow residents, **B** to run a bus line or **N** to go home. **Space** pauses the game.
+
+[Phone](docs/phone.png) · [Apartment](docs/flat.png) · [City map](docs/citywide.png) · [Resident](docs/resident.png) · [Night street](docs/night.png) · [Banani avenue](docs/banani.png) · [Ramna from above](docs/ramna.png)
 
 ## Build and verify
 

@@ -4,12 +4,6 @@ namespace Dhaka
 {
 namespace
 {
-bool edible(const Item& item)
-{
-    return item.category == "drink" || item.category == "meal" || item.category == "food" ||
-           item.category == "snack";
-}
-
 string bearings(const Place& place, V2 from)
 {
     constexpr const char* compass[] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
@@ -123,7 +117,7 @@ void Game::interact()
         });
         menu.detail = "Near " + nearest->name + "   /   " + to_string(int(service.route.length())) + " m";
         actions.push_back({Verb::Board, "Ride to the next stop", -1,
-                           int(std::round(1.3f + service.route.length() * .00055f))});
+                           Economy::busFare(service.route.length())});
         return;
     }
     if (t.kind == Target::Rickshaw)
@@ -147,27 +141,40 @@ void Game::interact()
         for (int k : store.stock)
         {
             const auto& item = catalog[k];
-            if (edible(item))
+            if (item.edible())
                 actions.push_back({Verb::Eat, item.name, k, item.price, item.category == "drink" ? 2 : 5});
             actions.push_back({Verb::Pack, item.name, k, item.price});
         }
         if (kind == "bank")
         {
             menu.detail = "Savings   /   Tk " + to_string(savings);
-            for (int value : {100, 500})
-            {
-                actions.push_back({Verb::Deposit, "Deposit", -1, value});
-                actions.push_back({Verb::Withdraw, "Withdraw Tk " + to_string(value), value});
-            }
+            listBanking();
         }
         if (kind == "work")
-            actions.push_back({Verb::Shift, "Help pack orders   +Tk 180", -1, 0, 60});
+            actions.push_back({Verb::Shift, "Help pack orders   +Tk " + to_string(Economy::ShiftPay),
+                               -1, 0, Economy::ShiftMinutes});
         if (kind == "salon")
             actions.push_back({Verb::Haircut, "Wash and trim", -1, 80, 15});
         if (kind != "transit")
             return;
     }
 
+    listFares();
+}
+
+void Game::listBanking()
+{
+    auto& actions = menu.actions;
+    for (int value : {100, 500})
+    {
+        actions.push_back({Verb::Deposit, "Deposit", -1, value});
+        actions.push_back({Verb::Withdraw, "Withdraw Tk " + to_string(value), value});
+    }
+}
+
+void Game::listFares()
+{
+    auto& actions = menu.actions;
     // Route only when opening the fare list, never in the per-frame scan.
     vector<std::pair<float, int>> destinations;
     for (int i = 0; i < int(places.size()); ++i)
@@ -206,7 +213,7 @@ void Game::refreshBag()
     for (int i = 0; i < int(bag.size()); ++i)
     {
         auto& item = catalog[bag[i]];
-        if (edible(item))
+        if (item.edible())
             menu.actions.push_back({Verb::Use, item.name, i});
         else if (item.category == "apparel")
             menu.actions.push_back({Verb::Wear, item.name, i});
@@ -226,7 +233,8 @@ void Game::leaveBus()
 
 void Game::choose(int action)
 {
-    if ((panel != Panel::Interact && panel != Panel::Bag) || size_t(action) >= menu.actions.size())
+    if ((panel != Panel::Interact && panel != Panel::Bag && panel != Panel::Budget && panel != Panel::Lines) ||
+        size_t(action) >= menu.actions.size())
         return;
     const Choice c = menu.actions[action];
     const auto& t = menu.target;
@@ -341,6 +349,7 @@ void Game::choose(int action)
         clip = Clip::Idle;
         break;
     case Verb::Deposit:
+        funds -= c.price;
         savings += c.price;
         result = "Savings   Tk " + to_string(savings);
         break;
@@ -352,6 +361,7 @@ void Game::choose(int action)
         }
         savings -= k;
         funds += k;
+        settleBills();
         result = "Withdrew Tk " + to_string(k);
         break;
     case Verb::Shift:
@@ -361,8 +371,7 @@ void Game::choose(int action)
             return;
         }
         member.energy -= 18;
-        funds += 180;
-        result = "Shift complete   +Tk 180";
+        result = "Shift complete   +Tk " + to_string(Economy::ShiftPay);
         break;
     case Verb::Rest:
         member.energy += 12;
@@ -377,14 +386,28 @@ void Game::choose(int action)
     }
     if (purchase)
         ++sold[{t.id, t.sign, k}];
-    funds -= c.price;
+    if (c.price && c.verb != Verb::Deposit)
+    {
+        Account account = purchase && catalog[k].edible()            ? Account::Food
+                        : c.verb == Verb::Ride || c.verb == Verb::Board ? Account::Travel
+                                                                        : Account::Shopping;
+        post(account, -c.price);
+    }
     member.clamp();
+    if (panel == Panel::Budget)
+    {
+        note = result;
+        sound("chime");
+        return;
+    }
     open(Panel::None);
     for (int i = 0; i < c.minutes; ++i)
     {
-        minute();
+        minute(true, c.verb == Verb::Shift ? selected : -1);
         updatePeople();
     }
+    if (c.verb == Verb::Shift)
+        post(Account::Work, Economy::ShiftPay);
     if (c.minutes)
     {
         nearby.clear();

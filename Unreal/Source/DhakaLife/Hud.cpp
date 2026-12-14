@@ -63,7 +63,8 @@ void FDhakaStage::Poll()
     }
     const bool Typing = Game.panel == Dhaka::Panel::Search;
     const FKey Keys[] = {EKeys::A, EKeys::One, EKeys::Two, EKeys::Three, EKeys::B, EKeys::E,        EKeys::Escape,
-                         EKeys::F, EKeys::L,   EKeys::M,   EKeys::N,     EKeys::Q, EKeys::SpaceBar, EKeys::Tab, EKeys::I};
+                         EKeys::F, EKeys::L,   EKeys::M,   EKeys::N,     EKeys::Q, EKeys::SpaceBar, EKeys::Tab,
+                         EKeys::I, EKeys::K, EKeys::P};
     for (int32 I = 0; I < UE_ARRAY_COUNT(Keys); I++)
         if (Keys[I] != EKeys::E && Press(Keys[I]))
             Send(1, I + 1);
@@ -130,7 +131,7 @@ void FDhakaStage::Paint(ADhakaHud& Hud)
         else if (D.Radius > 1)
         {
             const float Radius = FMath::Min(D.Radius, FMath::Min(R.W, R.H) * .5f);
-            const int32 Steps = FMath::Clamp(FMath::CeilToInt(Radius), 2, 8);
+            const int32 Steps = FMath::Clamp(FMath::CeilToInt(Radius), 2, 64);
             const float Step = Radius / Steps;
             if (R.H > Radius * 2)
                 Hud.DrawRect(Tint, R.X, R.Y + Radius, R.W, R.H - Radius * 2);

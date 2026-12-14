@@ -299,6 +299,8 @@ void Game::street()
             offer(Target::Walker, key.second, pos);
         actor(key, outfits[seed % 16], at(pos, height), angle, .195f * (.944f + .016f * (seed % 8)), clip,
               seed % int(people.size()));
+        if (key.first == Role::Walker && weather.rain >= .17f && weatherSeed(seed) % 10 < 6)
+            draw(903 + weatherSeed(seed + 73) % 4, at(pos, height)).actorKey = key;
     };
     ++roadFrame;
     int span = int(std::ceil(radius / 16));
@@ -472,6 +474,8 @@ void Game::street()
         if (moving)
             offer(Target::Resident, i, c.pos);
         actor({Role::Resident, i}, c.design, pos, moving ? 180 + facing.yaw() : 0, k, clip, i);
+        if (moving && residentUmbrella(i))
+            draw(903 + weatherSeed(i + 73) % 4, pos).actorKey = {Role::Resident, i};
     }
     if (tracked < 0 && bus < 0)
     {

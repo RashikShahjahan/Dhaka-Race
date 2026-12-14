@@ -1,0 +1,270 @@
+#include "Stage.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "ProceduralMeshComponent.h"
+
+namespace
+{
+constexpr int32 MaxQuads = 1280;
+
+FVector Axis(Dhaka::V3 Point)
+{
+    return FVector(Point.Z, Point.X, Point.Y) * 100;
+}
+
+float WeatherRandom(int32 Seed)
+{
+    return float(Dhaka::weatherSeed(Seed) >> 8) / 16777216.f;
+}
+
+bool Covered(const Dhaka::Game& Game, Dhaka::V2 Point)
+{
+    // Only examine neighbouring blocks when their sites can overlap this point.
+    for (int32 A = FMath::FloorToInt((Point.X - 5) / 16); A <= FMath::FloorToInt((Point.X + 5) / 16); ++A)
+        for (int32 B = FMath::FloorToInt((Point.Y - 5) / 16); B <= FMath::FloorToInt((Point.Y + 5) / 16); ++B)
+        {
+            auto Block = Game.blocks.find({A, B});
+            if (Block == Game.blocks.end())
+                continue;
+            for (int32 Id : Block->second.sites)
+            {
+                const auto& Site = Game.sites[Id];
+                if (Site.model > 16 && Site.model != 19)
+                    continue;
+                const auto Delta = Point - Site.point;
+                if (FMath::Abs(Delta.X) > Site.w + Site.d || FMath::Abs(Delta.Y) > Site.w + Site.d)
+                    continue;
+                const auto Facing = Dhaka::forward(Site.yaw);
+                if (FMath::Abs(Delta.dot(Facing)) < .5f * Site.d &&
+                    FMath::Abs(Delta.dot(Facing.side())) < .5f * Site.w)
+                    return true;
+            }
+        }
+    return false;
+}
+} // namespace
+
+void FDhakaStage::SetupWeather()
+{
+    auto NewEffect = [&](UMaterialInterface* Material)
+    {
+        auto* Effect = NewObject<UProceduralMeshComponent>(WorldRoot);
+        Effect->SetMobility(EComponentMobility::Movable);
+        Effect->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Effect->SetCanEverAffectNavigation(false);
+        Effect->SetCastShadow(false);
+        Effect->SetVisibility(false);
+        Effect->SetMaterial(0, Material);
+        Effect->RegisterComponent();
+        return Effect;
+    };
+    auto* CloudAsset = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_WeatherClouds.M_WeatherClouds"));
+    if (CloudAsset)
+    {
+        CloudMaterial = UMaterialInstanceDynamic::Create(CloudAsset, WorldRoot);
+        Clouds = NewEffect(CloudMaterial);
+        Clouds->SetTranslucentSortPriority(-4);
+        constexpr int32 Span = 50000;
+        Clouds->CreateMeshSection(0, {{-Span, -Span, 0}, {Span, -Span, 0}, {Span, Span, 0}, {-Span, Span, 0}},
+                                  {0, 1, 2, 0, 2, 3}, {}, {}, {}, {}, false);
+    }
+    Precipitation = NewEffect(ParticleMaterial.Get());
+    WeatherVertices.SetNumZeroed(MaxQuads * 4);
+    WeatherColors.Init(FLinearColor::Transparent, MaxQuads * 4);
+    TArray<int32> Indices;
+    Indices.Reserve(MaxQuads * 6);
+    for (int32 I = 0; I < MaxQuads * 4; I += 4)
+        Indices.Append({I, I + 1, I + 2, I, I + 2, I + 3});
+    Precipitation->CreateMeshSection_LinearColor(0, WeatherVertices, Indices, {}, {}, WeatherColors, {}, false);
+}
+
+FLinearColor FDhakaStage::WindParameters() const
+{
+    const auto Wind = Game.weather.wind;
+    return FLinearColor(-Wind.Y, Wind.X, Wind.length(), 0);
+}
+
+void FDhakaStage::SetWeatherLighting(float Day, float Twilight, bool Outdoors)
+{
+    const auto& W = Game.weather;
+    auto& Post = Camera->GetCameraComponent()->PostProcessSettings;
+    float Look = FMath::Clamp(W.cloud * .32f + W.rain * .42f + W.fog * .47f, 0.f, 1.f);
+    FVector4 Gain = W.season == Dhaka::Season::Winter ? FVector4(.96, 1, 1.04, 1)
+                   : W.season == Dhaka::Season::PreMonsoon ? FVector4(1.055, 1.015, .94, 1)
+                   : W.season == Dhaka::Season::PostMonsoon ? FVector4(1.035, 1.02, .972, 1)
+                   : FVector4(.987, 1.018, 1.03, 1);
+    Post.ColorGain = Outdoors ? FMath::Lerp(Gain, FVector4(.89, .991, 1.085, 1), Look) : FVector4(1, 1, 1, 1);
+    Post.ColorSaturation = FVector4(1, 1, 1, Outdoors ? 1 - .23 * Look : 1);
+    Fog->SetFogDensity(.064f + .048f * Twilight + .18f * W.haze + .44f * W.fog);
+    Fog->SetFogHeightFalloff(.22f + .65f * W.fog);
+    Fog->SetStartDistance(FMath::Lerp(480.f, 52.f, FMath::Max(W.fog, .70f * W.rain)));
+    Fog->SetFogMaxOpacity(.62f + .36f * FMath::Max(W.fog, W.haze));
+    const auto Noon = FMath::Lerp(FLinearColor(.63f, .72f, .81f), FLinearColor(.53f, .6f, .67f), W.cloud);
+    auto Haze = FMath::Lerp(Noon, FLinearColor(.77f, .82f, .84f), W.fog);
+    Haze = FMath::Lerp(FLinearColor(.02f, .042f, .099f), Haze, Day);
+    Fog->SetFogInscatteringColor(FMath::Lerp(Haze + FLinearColor(.2f, .28f, .4f) * W.flash,
+                                              FLinearColor(.76f, .39f, .21f), .45f * Twilight * (1-W.cloud)));
+    Fog->SetVisibility(Outdoors);
+    if (Clouds)
+    {
+        Clouds->SetVisibility(Outdoors && W.cloud > .13f);
+        if (Clouds->IsVisible())
+        {
+            CloudMaterial->SetScalarParameterValue(TEXT("Day"), Day);
+            CloudMaterial->SetScalarParameterValue(TEXT("Coverage"), W.cloud);
+            CloudMaterial->SetScalarParameterValue(TEXT("Storm"), FMath::Max(W.storm, W.rain * .53f));
+            CloudMaterial->SetScalarParameterValue(TEXT("Flash"), W.flash);
+        }
+    }
+}
+
+void FDhakaStage::DrawWeather()
+{
+    const auto& W = Game.weather;
+    const FLinearColor Finish(W.rain, W.wetness, W.puddles, 0);
+    const FLinearColor Wind = WindParameters();
+    auto* RoadFinish = CastChecked<UMaterialInstanceDynamic>(Road.Get());
+    RoadFinish->SetVectorParameterValue(TEXT("Weather"), Finish);
+    RoadFinish->SetScalarParameterValue(TEXT("FlowTime"), Game.seconds);
+    RoadFinish->SetScalarParameterValue(TEXT("Night"), Night);
+    for (auto& Pair : Materials)
+        if (Pair.Key >= 1001 && Pair.Key <= 1026)
+        {
+            auto* Material = CastChecked<UMaterialInstanceDynamic>(Pair.Value.Get());
+            Material->SetVectorParameterValue(TEXT("Weather"), Finish);
+            Material->SetVectorParameterValue(TEXT("Wind"), Wind);
+            Material->SetScalarParameterValue(TEXT("FlowTime"), Game.seconds);
+        }
+    const float Dt = FMath::Max(0.f, Game.seconds - PreviousWeatherTime);
+    PreviousWeatherTime = Game.seconds;
+    CloudDrift += FVector2D(Wind.R, Wind.G) * (Dt * .012);
+    if (Clouds && Clouds->IsVisible())
+    {
+        const FVector Eye = Camera->GetActorLocation();
+        Clouds->SetWorldLocation(FVector(Eye.X, Eye.Y, 3700));
+        CloudMaterial->SetVectorParameterValue(TEXT("Drift"), FLinearColor(CloudDrift.X, CloudDrift.Y, 0, 0));
+    }
+
+    const bool Outdoors = !Game.inside && !Game.room && !Game.camera.Ortho &&
+                          (Game.tracked < 0 || Game.people[Game.tracked].activity == Dhaka::Travel);
+    const double Now = Game.clock + double(Game.fraction);
+    if (W.strike >= 0 && W.strike != LastThunder && LastWeatherSample < W.thunderAt && Now >= W.thunderAt)
+    {
+        LastThunder = W.strike;
+        Play({3, Outdoors ? .62f : .27f, false, "thunder"});
+    }
+    LastWeatherSample = Now;
+    if (!Outdoors || (W.rain < .045f && W.flash < .005f))
+    {
+        Precipitation->SetVisibility(false);
+        BoltStrike = -1;
+        return;
+    }
+
+    int32 Num = 0;
+    const FVector Eye = Camera->GetActorLocation();
+    auto Line = [&](FVector A, FVector B, float Width, FLinearColor Bottom, FLinearColor Top)
+    {
+        if (Num >= MaxQuads * 4)
+            return;
+        const FVector Side = FVector::CrossProduct(B - A, (A + B) * .5 - Eye).GetSafeNormal() * Width;
+        WeatherVertices[Num] = A - Side;
+        WeatherVertices[Num + 1] = A + Side;
+        WeatherVertices[Num + 2] = B + Side;
+        WeatherVertices[Num + 3] = B - Side;
+        WeatherColors[Num++] = Bottom;
+        WeatherColors[Num++] = Bottom;
+        WeatherColors[Num++] = Top;
+        WeatherColors[Num++] = Top;
+    };
+
+    if (W.flash > .013f)
+    {
+        const int32 Seed = int32(Dhaka::weatherSeed(W.strike) % 200000);
+        if (BoltStrike != W.strike)
+        {
+            BoltStrike = W.strike;
+            const auto Ahead = Game.camera.Forward.flat().unit();
+            const auto Point = Game.center + Ahead * (64 + 28 * WeatherRandom(Seed)) +
+                               Ahead.side() * (WeatherRandom(Seed + 21) - .5f) * 24;
+            BoltOrigin = Axis(Dhaka::at(Point, 25));
+        }
+        const FLinearColor Glow(.72f, .84f, 1.f, FMath::Min(.94f, W.flash * 1.5f));
+        FVector A = BoltOrigin;
+        for (int32 I = 0; I < 12; ++I)
+        {
+            FVector B = A + FVector((WeatherRandom(Seed + 2 * I) - .5f) * 220,
+                                    (WeatherRandom(Seed + 2 * I + 1) - .5f) * 290, -195);
+            Line(A, B, 5.8f - .27f * I, Glow, Glow);
+            if (I == 3 || I == 6)
+            {
+                FVector C = B + FVector(-178, I == 3 ? 231 : -197, -235);
+                FVector D = C + FVector(32, I == 3 ? 154 : -205, -315);
+                Line(B, C, 2.1f, Glow, Glow);
+                Line(C, D, 1.2f, Glow, FLinearColor::Transparent);
+            }
+            A = B;
+        }
+    }
+
+    if (W.rain >= .045f)
+    {
+        using namespace Dhaka;
+        const FLinearColor RainColor(.49f, .64f, .77f, 1);
+        const auto Near = Game.camera.Position.flat() + Game.camera.Forward.flat().unit() * 3.4f;
+        const int32 X = FMath::FloorToInt(Near.X / 5), Y = FMath::FloorToInt(Near.Y / 5);
+        const int32 Drops = FMath::CeilToInt(W.rain * (Game.performanceMode ? 67 : 173));
+        const auto Air = W.wind * .78f;
+        for (int32 I = X - 1; I <= X + 1; ++I)
+            for (int32 J = Y - 1; J <= Y + 1; ++J)
+                for (int32 K = 0; K < Drops; ++K)
+                {
+                    int32 Seed = ((I + 1024) * 31337 + (J + 1024) * 827) ^ (K * 2939);
+                    float Life = Game.seconds * (1.33f + .5f * WeatherRandom(Seed + 9)) + WeatherRandom(Seed);
+                    int32 Cycle = FMath::FloorToInt(Life);
+                    float Phase = Life - Cycle;
+                    Seed += int32(uint32_t(Cycle) % 99991u) * 131;
+                    V2 Ground{(I + WeatherRandom(Seed + 2)) * 5, (J + WeatherRandom(Seed + 6)) * 5};
+                    float Depth = (Ground - Game.camera.Position.flat()).dot(Game.camera.Forward.flat());
+                    if (Depth < .36f || FMath::Abs((Ground - Near).dot(Game.right)) > .8f + .8f * Depth)
+                        continue;
+                    if (Phase < .83f)
+                    {
+                        float Height = (1 - Phase / .83f) * 4.5f;
+                        if (Height < .8f && Covered(Game, Ground))
+                            continue;
+                        auto Foot = Axis(at(Ground - Air * Height, Height));
+                        const float Length = .19f + .23f * WeatherRandom(Seed + 15);
+                        auto Tail = Axis(at(Ground - Air * (Height + Length), Height + Length));
+                        FLinearColor Tint = RainColor;
+                        Tint.A = (.14f + .25f * W.rain) * FMath::SmoothStep(.36f, .9f, Depth);
+                        Line(Foot, Tail, .15f + .09f * WeatherRandom(Seed + 23), Tint, FLinearColor::Transparent);
+                    }
+                    else if (K % 2 == 0 && Depth < 8 && !Covered(Game, Ground))
+                    {
+                        const float Splash = (Phase - .83f) / .17f;
+                        float Floor = Game.streetHeight(Ground) + .008f;
+                        FVector Start = Axis(at(Ground, Floor)), Lateral = Axis(at(Game.right, 0)) * .01;
+                        FLinearColor Tint = RainColor;
+                        Tint.A = (.38f + .5f * W.rain) * (1 - Splash) * FMath::SmoothStep(.36f, .9f, Depth);
+                        float Radius = .9f + 4.3f * Splash;
+                        FVector Rise(0, 0, 1.4f + 9.f * Splash * (1 - Splash));
+                        for (int32 Side : {-1, 1})
+                            Line(Start + Lateral * Side, Start + Lateral * (Side * Radius) + Rise,
+                                 .49f, Tint, FLinearColor::Transparent);
+                    }
+                }
+    }
+    Precipitation->SetVisibility(Num > 0);
+    if (Num > 0)
+    {
+        for (; Num < WeatherVertices.Num(); ++Num)
+        {
+            WeatherVertices[Num] = Eye;
+            WeatherColors[Num] = FLinearColor::Transparent;
+        }
+        Precipitation->UpdateMeshSection_LinearColor(0, WeatherVertices, {}, {}, WeatherColors, {}, false);
+    }
+}

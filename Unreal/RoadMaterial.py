@@ -86,7 +86,11 @@ sources = dict(
     Dimensions=node(u.MaterialExpressionTextureCoordinate, -1100, -160, coordinate_index=1),
     Info=node(u.MaterialExpressionVertexColor, -1100, 40),
     PositionCM=node(u.MaterialExpressionWorldPosition, -1100, 270),
-    NoiseMap=node(u.MaterialExpressionTextureObject, -1100, 480, texture=noise))
+    NoiseMap=node(u.MaterialExpressionTextureObject, -1100, 480, texture=noise),
+    Weather=node(u.MaterialExpressionVectorParameter, -1100, 650, parameter_name='Weather'),
+    Eye=node(u.MaterialExpressionCameraVectorWS, -1100, 810),
+    Night=node(u.MaterialExpressionScalarParameter, -1100, 990, parameter_name='Night'),
+    FlowTime=node(u.MaterialExpressionScalarParameter, -1100, 1150, parameter_name='FlowTime'))
 inputs = []
 for name in sources:
     pin = u.CustomInput()
@@ -94,7 +98,8 @@ for name in sources:
     inputs.append(pin)
 outputs = []
 types = u.CustomMaterialOutputType
-for name, kind in [('RoadRoughness', types.CMOT_FLOAT1), ('RoadNormal', types.CMOT_FLOAT3)]:
+for name, kind in [('RoadRoughness', types.CMOT_FLOAT1), ('RoadNormal', types.CMOT_FLOAT3),
+                   ('Reflection', types.CMOT_FLOAT3)]:
     pin = u.CustomOutput()
     pin.set_editor_property('output_name', name)
     pin.set_editor_property('output_type', kind)
@@ -105,7 +110,8 @@ expr = node(u.MaterialExpressionCustom, -495, -150, code=(root/'Road.ush').read_
 for name, src in sources.items():
     if not edit.connect_material_expressions(src, '', expr, name):
         raise RuntimeError('Cannot connect '+name)
-for name, prop in [('', 'BASE_COLOR'), ('RoadRoughness', 'ROUGHNESS'), ('RoadNormal', 'NORMAL')]:
+for name, prop in [('', 'BASE_COLOR'), ('RoadRoughness', 'ROUGHNESS'), ('RoadNormal', 'NORMAL'),
+                   ('Reflection', 'EMISSIVE_COLOR')]:
     if not edit.connect_material_property(expr, name, getattr(u.MaterialProperty, 'MP_'+prop)):
         raise RuntimeError('Cannot connect '+prop)
 edit.recompile_material(material)

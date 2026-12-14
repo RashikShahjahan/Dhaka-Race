@@ -5,7 +5,6 @@ namespace Dhaka
 {
 constexpr float Pavement = .738f;
 constexpr float WalkingOffset = .32f;
-constexpr float PavingHeight = .012f;
 static float asphaltHeight(float width) { return .022f + .017f * width; }
 
 // Divided avenues can have separate centre lines less than one road width

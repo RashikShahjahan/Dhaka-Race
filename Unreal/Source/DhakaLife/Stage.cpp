@@ -108,7 +108,7 @@ void FDhakaStage::ReadGeometry(int32 Id)
             M.UV.Emplace(.5 + V.Y / 200, .5 + V.X / 200);
     }
     // Batch the three signal states like other repeated street furniture.
-    if (Dhaka::streetModel(Id) > 22 && (Id < 900 || Id > 902))
+    if (Dhaka::streetModel(Id) > 22 && (Id < 900 || Id > 906))
         return;
     FMeshDescription Description;
     FStaticMeshAttributes Attributes(Description);
@@ -169,6 +169,17 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
         auto* Reader = People.at(D.actorKey).Mesh;
         auto Hands = (Reader->GetSocketLocation(TEXT("hand_l")) + Reader->GetSocketLocation(TEXT("hand_r"))) * .5;
         Transform.SetTranslation(Hands + Reader->GetComponentTransform().TransformVector(FVector(-9, 0, 9.5)));
+    }
+    if (D.Id >= 903 && D.Id <= 906)
+    {
+        auto* Carrier = People.at(D.actorKey).Mesh;
+        const auto Hand = Carrier->GetSocketLocation(TEXT("hand_r"));
+        const auto Wind = WindParameters();
+        const auto Upright = FVector(Wind.R * .21f, Wind.G * .21f, 1);
+        const float Open = FMath::SmoothStep(.10f, .27f, Game.weather.rain);
+        Transform.SetTranslation(Hand + FVector(0, 0, -2.f));
+        Transform.SetRotation(FRotationMatrix::MakeFromZ(Upright).ToQuat());
+        Transform.SetScale3D(FVector(Open, Open, Carrier->GetComponentScale().Z / .195f));
     }
     if (!Meshes.Contains(D.Id))
         ReadGeometry(D.Id);
@@ -241,7 +252,6 @@ void FDhakaStage::ReflectWater()
     if (Game.inside || Game.room || Game.zoom > 28)
         return;
     auto* Terrain = CastChecked<UMaterialInstanceDynamic>(Materials.FindChecked(1026).Get());
-    Terrain->SetScalarParameterValue(TEXT("FlowTime"), Game.seconds);
     const bool Visible = !Game.performanceMode && Game.waterInView();
     Terrain->SetScalarParameterValue(TEXT("MirrorEnabled"), Visible ? 1.f : 0.f);
     if (!Visible)
@@ -263,6 +273,7 @@ void FDhakaStage::ReflectWater()
         // The single terrain plane covers both banks and water. Excluding it
         // keeps the reflected view unobstructed and avoids sampling itself.
         Reflection->HideComponent(Meshes.FindChecked(26).Pool[0]);
+        Reflection->HideComponent(Precipitation);
         Reflection->RegisterComponent();
         Terrain->SetTextureParameterValue(TEXT("MirrorMap"), Target);
     }
@@ -350,6 +361,7 @@ void FDhakaStage::Consume()
         }
         Swap(M.Previous, M.Transforms);
     }
+    DrawWeather();
     ReflectWater();
     Labels.Reset(int32(Game.labels.size()));
     for (auto& D : Game.labels)

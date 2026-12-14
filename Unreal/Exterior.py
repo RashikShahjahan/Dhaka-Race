@@ -42,6 +42,7 @@ sources = dict(
     NoiseMap=node(u.MaterialExpressionTextureObject, 250, texture=noise),
     Model=node(u.MaterialExpressionScalarParameter, 450, parameter_name='Model', default_value=1.),
     Night=node(u.MaterialExpressionScalarParameter, 630, parameter_name='Night', default_value=0.),
+    Weather=node(u.MaterialExpressionVectorParameter, 710, parameter_name='Weather'),
     EyeDir=node(u.MaterialExpressionCameraVectorWS, 820),
     FlowTime=node(u.MaterialExpressionScalarParameter, 980, parameter_name='FlowTime', default_value=0.),
     MirrorEnabled=node(u.MaterialExpressionScalarParameter, 1150, parameter_name='MirrorEnabled', default_value=0.),
@@ -88,6 +89,30 @@ mask = shader(310, 'Atlas cutout', """
     return Coords.x < -1 ? 1 : coverage;
 """, ['Coords', 'Palette'], types.CMOT_FLOAT1, [])
 connect(mask, 'OPACITY_MASK')
+sources['Wind'] = node(u.MaterialExpressionVectorParameter, 1700, parameter_name='Wind')
+sources['Time'] = sources['FlowTime']
+sources['Local'] = node(u.MaterialExpressionPreSkinnedPosition, 1830)
+sway = shader(650, 'Tree and awning wind', """
+    float phase = dot(PositionCM.xy, float2(.0069,.0043)) - Time*2.8;
+    float flutter = sin(phase)*.69 + .31*sin(phase*1.73+Local.z*.072);
+    if (Model == 17 || Model == 18) {
+        float crown = smoothstep(48, Model == 18 ? 1130 : 860, Local.z);
+        return float3(Wind.xy, .06*Wind.z) * crown * (7 + 25*flutter);
+    }
+    // Bend the free hems and pin the fabric where it meets the storefront.
+    float canopy = 0;
+    if (Model == 19) {
+        float edge = smoothstep(19, 136, max(abs(Local.x), abs(Local.y)));
+        canopy = step(210, Local.z) * (.3+.7*edge);
+    } else if (Model <= 4) {
+        canopy = smoothstep(751, 888, -Local.x) * step(204, Local.z) * step(Local.z, 231);
+    } else if (Model <= 7) {
+        canopy = smoothstep(696, 750, -Local.x) * step(203, Local.z) * step(Local.z, 257);
+    }
+    canopy *= step(0, Coords.x);
+    return float3(Wind.xy*canopy*4, Wind.z*canopy*flutter*6);
+""", ['Model', 'Coords', 'PositionCM', 'Local', 'Wind', 'Time'], types.CMOT_FLOAT3, [])
+connect(sway, 'WORLD_POSITION_OFFSET')
 edit.recompile_material(material)
 if not assets.save_loaded_asset(material, False):
     raise RuntimeError('Cannot save ' + path)

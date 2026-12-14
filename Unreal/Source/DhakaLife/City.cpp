@@ -251,6 +251,14 @@ void Game::planDay()
 {
     scheduleMinute = -1;
     int day = clock / 1440;
+    // Sample each ten-minute departure window once for the whole population.
+    std::array<Weather, 288> forecast;
+    for (int i = 0; i < int(forecast.size()); ++i)
+        forecast[i] = weatherAt((day - 1) * 1440 + i * 10 + 5);
+    auto outlook = [&](int start, int d) -> const Weather&
+    {
+        return forecast[(d == day ? 144 : 0) + start / 10];
+    };
     for (int pass = 0; pass < 2; ++pass)
         for (auto& p : people)
         {
@@ -261,20 +269,48 @@ void Game::planDay()
             bool weekend = day % 7 >= 5;
             auto stop = [&](const Route& route, Activity purpose, int start, int stay, int d)
             {
-                float pace = route.length() < 1000 ? 75 : 310 / places[p.district].congestion(d * 1440 + start);
-                return Visit{&route, purpose, start, std::clamp(int(std::ceil(route.length() / pace)) + 3, 5, 80),
-                             stay};
+                float pace = route.length() < 1000 ? 75 : 310 / places[p.district].congestion(((d + 7) % 7) * 1440 + start);
+                int travel = std::clamp(int(std::ceil(route.length() / pace)) + 3, 5, 80);
+                const auto& conditions = outlook(start, d);
+                float delay = route.length() < 1000 ? .14f * conditions.rain + .10f * conditions.fog
+                                                   : 1 / conditions.trafficFactor() - 1;
+                int extra = std::clamp(int(std::round(travel * delay)), 0, 24);
+                return Visit{&route, purpose, start, travel + extra, stay, extra >= 2};
+            };
+            auto optional = [&](const Route& route, Activity purpose, int start, int stay, int latest)
+            {
+                bool stormConflict = false;
+                for (int shift : {0, 30, 60, 90})
+                {
+                    if (start + shift >= latest)
+                        break;
+                    auto visit = stop(route, purpose, start + shift, stay, day);
+                    if (visit.end() > latest)
+                        break;
+                    const auto& conditions = outlook(visit.start, day);
+                    const auto& returning = outlook(visit.end() - visit.travel, day);
+                    if (std::max(conditions.rain, returning.rain) < .72f &&
+                        std::max(conditions.storm, returning.storm) < .35f)
+                    {
+                        visit.weatherDelay |= shift > 0;
+                        return visit;
+                    }
+                    stormConflict = true;
+                }
+                p.cancelledByWeather |= stormConflict;
+                return Visit{};
             };
             auto overnight = [&](int d)
-            { return (d + id) % 7 == 0 ? Visit{} : stop(p.primary, Working, 1240 + id % 87, 465 + id % 36, d); };
+            { return (d + id + 7) % 7 == 0 ? Visit{} : stop(p.primary, Working, 1240 + id % 87, 465 + id % 36, d); };
             const auto& cat = p.primary.category;
             p.first = p.second = p.previous = {};
+            p.cancelledByWeather = false;
             p.dinner = 1140 + (p.family * 13 + day * 7) % 91;
             p.nights = p.role == 2 && (((cat == "Hospital" || cat == "Hotel") && id % 3 == 0) ||
                                        (cat == "Pharmacy" && id % 9 == 0));
             if (p.nights)
             {
-                p.previous = overnight((day + 6) % 7);
+                p.previous = overnight(day - 1);
                 p.previous.start -= 1440;
                 p.first = overnight(day);
                 p.bed = std::max(405, p.previous.end() + 25);
@@ -287,6 +323,7 @@ void Game::planDay()
                 p.wake = 405 + phase % 60;
                 p.bed = std::max(p.dinner + 32, 1230);
                 auto extra = people[p.companion].second;
+                p.cancelledByWeather = people[p.companion].cancelledByWeather;
                 if (extra.end() < p.bed)
                     p.second = extra;
                 continue;
@@ -302,13 +339,12 @@ void Game::planDay()
                 p.first.stay -= std::max(0, p.first.end() - 1380);
             }
             else if (p.role == 0 && phase % 4)
-                p.first = stop(p.primary, Shopping, 405 + phase % 285, 27 + id % 55, day);
+                p.first = optional(p.primary, Shopping, 405 + phase % 285, 27 + id % 55, 1325);
             if (!p.first.route || phase % 5 < 3)
             {
                 int start = !p.first.route ? 540 + phase % 550 : std::max(p.first.end() + 36, 975 + phase % 175);
-                auto extra = stop(p.local, p.leisure ? Visiting : Shopping, start, 30 + phase % 68, day);
-                if (extra.end() < (p.age < 16 ? 1230 : 1340))
-                    p.second = extra;
+                p.second = optional(p.local, p.leisure ? Visiting : Shopping, start, 30 + phase % 68,
+                                    p.age < 16 ? 1229 : 1339);
             }
             p.wake = p.first.route ? std::min(455, p.first.start - 32 - phase % 30) : 415 + phase % 110;
             p.dinner = std::max(p.dinner, std::max(p.first.end(), p.second.end()) + 5);
@@ -438,6 +474,11 @@ int Game::demand(int node) const
     for (auto& person : people)
         if (person.activity != Sleeping && (person.pos - p * Units).length() < 500 * Units)
             count += person.activity == Travel ? 3 : 1;
-    return std::min(36, 1 + count / 2 + int(std::round(std::lerp(row(k), row(k + cols), v - y))) / 3500);
+    int riders = std::min(36, 1 + count / 2 + int(std::round(std::lerp(row(k), row(k + cols), v - y))) / 3500);
+    int hour = clock / 60 % 24;
+    if (hour < 6 || hour >= 22)
+        return riders / 5;
+    bool peak = (hour >= 7 && hour < 10) || (hour >= 16 && hour < 20);
+    return peak ? riders : riders * 3 / 4;
 }
 } // namespace Dhaka

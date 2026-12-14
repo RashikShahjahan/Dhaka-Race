@@ -11,7 +11,7 @@ case "${1:-}" in
     *) echo "Usage: $0 [--benchmark]" >&2; exit 2 ;;
 esac
 python3 bake.py
-xcrun clang++ -std=c++20 -O2 -Wall -Wextra -Werror -I"$src" "$src"/{City,Navigation,Traffic,Household,Residents,Animation,World,Controls,Interactions,Interiors,Interface}.cpp \
+xcrun clang++ -std=c++20 -O2 -Wall -Wextra -Werror -I"$src" "$src"/{City,Navigation,Traffic,Household,Residents,Animation,World,Controls,Interactions,Interiors,Interface,Phone,Weather}.cpp \
     "$test_source" -lz -o "$work/test"
 if [[ "$test_source" == Tests/Native.cpp ]]; then
     "$work/test" Content/Runtime/Dhaka.dhk "$work/test.sav"

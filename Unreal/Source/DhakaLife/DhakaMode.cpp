@@ -101,7 +101,8 @@ bool FDhakaStage::Start()
     Exterior.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Exterior.M_Exterior")));
     Skin.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Person.M_Person")));
     Road.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Road.M_Road")));
-    if (!Surface.IsValid() || !Exterior.IsValid() || !Skin.IsValid() || !Road.IsValid())
+    ParticleMaterial.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_WeatherParticles.M_WeatherParticles")));
+    if (!Surface.IsValid() || !Exterior.IsValid() || !Skin.IsValid() || !Road.IsValid() || !ParticleMaterial.IsValid())
         return false;
     const FString Saves = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("SaveGames"));
     // Native saves use the OS filesystem, including in a cooked Mac bundle.
@@ -110,7 +111,9 @@ bool FDhakaStage::Start()
     if (DirectoryError)
         UE_LOG(LogTemp, Warning, TEXT("Could not create save folder %s"), *Saves);
     MotionPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaMotion"));
-    if (MotionPreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaSmoke")))
+    WeatherPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaWeatherSmoke"));
+    PhonePreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaPhoneSmoke"));
+    if (PhonePreview || WeatherPreview || MotionPreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaSmoke")))
         SmokeFrame = 0;
     try
     {
@@ -164,12 +167,15 @@ void FDhakaStage::SetupWorld()
     Post.bOverride_ScreenSpaceReflectionQuality = true;
     Post.ScreenSpaceReflectionQuality = 70.f;
     Post.bOverride_BloomIntensity = true;
+    Post.bOverride_ColorGain = true;
+    Post.bOverride_ColorSaturation = true;
 
     Owner.SetViewTarget(Camera);
     WorldRoot = World->SpawnActor<AActor>();
     auto* Root = NewObject<USceneComponent>(WorldRoot);
     WorldRoot->SetRootComponent(Root);
     Root->RegisterComponent();
+    Road.Reset(UMaterialInstanceDynamic::Create(Road.Get(), WorldRoot));
     Sun = NewObject<UDirectionalLightComponent>(WorldRoot);
     Sun->SetMobility(EComponentMobility::Movable);
     Sun->SetAtmosphereSunLight(true);
@@ -188,6 +194,7 @@ void FDhakaStage::SetupWorld()
     Fog->SetStartDistance(480);
     Fog->SetFogMaxOpacity(.62f);
     Fog->RegisterComponent();
+    SetupWeather();
     for (auto& Sound : Sounds)
     {
         Sound.Component = NewObject<UAudioComponent>(WorldRoot);
@@ -209,11 +216,16 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
     const float Aspect = float(Input.Width) / Input.Height;
     Lens->SetFieldOfView(
         2 * FMath::RadiansToDegrees(FMath::Atan(Aspect * FMath::Tan(FMath::DegreesToRadians(V.Fov * .5f)))));
-    const float Hour = V.Minute / 60;
-    const float Elevation = FMath::Sin((Hour - 6) * PI / 12);
+    const auto& Weather = Game.weather;
+    const float Minute = V.Minute + Game.fraction;
+    const float Noon = .5f * (Weather.sunrise + Weather.sunset);
+    const float HalfDay = .5f * (Weather.sunset - Weather.sunrise);
+    const float Offset = FMath::Abs(Minute - Noon);
+    const float Phase = Offset <= HalfDay ? Offset / HalfDay : 1 + (Offset - HalfDay) / (720 - HalfDay);
+    const float Elevation = FMath::Cos(Phase * HALF_PI) * Weather.sunHeight;
     const float Day = FMath::SmoothStep(-.2f, .22f, Elevation);
     const float High = FMath::SmoothStep(.04f, .74f, Elevation);
-    const float Azimuth = 70 * FMath::Sin((Hour - 12) * PI / 12);
+    const float Azimuth = 70 * FMath::Sin((Minute - Noon) * PI / 720);
     const float NewNight = 1 - FMath::SmoothStep(-.14f, .11f, Elevation);
     if (NewNight != Night)
     {
@@ -222,18 +234,22 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
             if (Pair.Key != -10)
                 CastChecked<UMaterialInstanceDynamic>(Pair.Value.Get())->SetScalarParameterValue(TEXT("Night"), Night);
     }
-    Sun->SetWorldRotation(FRotator(-10 - 55 * FMath::Abs(Elevation), Azimuth, 0));
-    Sun->SetIntensity(FMath::Lerp(.52f, 4.1f + High * 2.1f, Day));
+    const bool Outdoors = !Game.inside && !Game.room &&
+                          (Game.tracked < 0 || Game.people[Game.tracked].activity == Dhaka::Travel || V.Ortho);
+    const float Cloud = Outdoors ? Weather.cloud : .32f;
+    Sun->SetWorldRotation(FRotator(-10 - 60 * FMath::Abs(Elevation), Azimuth, 0));
+    Sun->SetIntensity(FMath::Lerp(.52f, 4.1f + High * 2.1f, Day) * (1 - .75f * Cloud) +
+                      (Outdoors ? 4.8f * Weather.flash : 0));
+    Sun->SetLightSourceAngle(1.15f + 6 * Cloud);
     const auto Warm = FMath::Lerp(FLinearColor(1, .44f, .19f), FLinearColor(1, .93f, .81f), High);
-    Sun->SetLightColor(FMath::Lerp(FLinearColor(.35f, .54f, 1), Warm, Day));
-    Sky->SetIntensity(FMath::Lerp(1.92f, 1.02f, Day));
+    Sun->SetLightColor(FMath::Lerp(FMath::Lerp(FLinearColor(.35f, .54f, 1), Warm, Day),
+                                   FLinearColor(.61f, .77f, 1), Outdoors ? Weather.flash : 0));
+    Sky->SetIntensity(FMath::Lerp(1.92f, 1.02f, Day) * (1 - .24f * Cloud) +
+                      (Outdoors ? .82f * Weather.flash : 0));
     Sky->SetLightColor(FMath::Lerp(FLinearColor(.52f, .68f, 1), FLinearColor::White, Day));
     const float Twilight = 4 * Day * (1 - Day);
-    Fog->SetFogDensity(.064f + .048f * Twilight);
-    Fog->SetFogInscatteringColor(
-        FMath::Lerp(FMath::Lerp(FLinearColor(.02f, .042f, .099f), FLinearColor(.63f, .72f, .81f), Day),
-                    FLinearColor(.76f, .39f, .21f), .55f * Twilight));
-    Fog->SetVisibility(!V.Ortho && !Game.inside && !Game.room);
+    SetWeatherLighting(Day, Twilight, Outdoors && !V.Ortho);
+    const float Hour = Minute / 60;
     if (FMath::Abs(Hour - LastSkyHour) > .5f)
     {
         Sky->RecaptureSky();
@@ -272,7 +288,7 @@ void FDhakaStage::ReadLights()
 void FDhakaStage::Play(const Dhaka::Audio& Cue)
 {
     const auto& Name = Cue.name;
-    if (Cue.Channel < 0 || Cue.Channel >= 3)
+    if (Cue.Channel < 0 || Cue.Channel >= UE_ARRAY_COUNT(Sounds))
         return;
     auto& Sound = Sounds[Cue.Channel];
     Sound.Component->Stop();
@@ -352,6 +368,64 @@ void FDhakaStage::Tick(float Dt)
     {
         if (SmokeFrame < 0)
             Poll();
+        else if (PhonePreview)
+        {
+            using Dhaka::Panel;
+            constexpr Panel Screens[] = {Panel::None, Panel::Phone, Panel::Search, Panel::Messages, Panel::Budget,
+                Panel::Lines, Panel::Careers, Panel::Marketplace, Panel::Plans, Panel::Contacts, Panel::Photo};
+            const int32 Frame = ++SmokeFrame - 60;
+            if (Frame == 0)
+                Game.noticeTime = 0;
+            if (Frame >= 0 && Frame % 6 == 0 && Frame / 6 < UE_ARRAY_COUNT(Screens))
+            {
+                Game.open(Screens[Frame / 6]);
+                FScreenshotRequest::RequestScreenshot(
+                    FPaths::ProjectSavedDir() / FString::Printf(TEXT("Phone-%02d.png"), Frame / 6), false, false);
+            }
+            if (Frame == 64)
+                Game.photoRequested = true;
+            if (Frame == 72)
+                Game.quit = true;
+        }
+        else if (WeatherPreview)
+        {
+            ++SmokeFrame;
+            Input.Dt = 1.f / 30;
+            // Usual simulation and materials, with a known monsoon front and winter dawn.
+            if (SmokeFrame == 1 || SmokeFrame == 106 || SmokeFrame == 151 || SmokeFrame == 161)
+            {
+                Game.inside = false;
+                Game.explore(Game.home);
+                Game.speed = SmokeFrame == 151 ? 0 : 1;
+                Game.clock = SmokeFrame == 1 ? 480 : SmokeFrame == 161 ? 230 * 1440 + 413
+                             : SmokeFrame == 151 ? 56657 : 56654;
+                Game.fraction = SmokeFrame == 151 ? .26f : 0.f;
+                if (SmokeFrame == 151)
+                {
+                    Game.center = {-184.47f, 482.4f};
+                    Game.yaw = 78;
+                    Game.zoom = .76f;
+                }
+                Game.news.clear();
+                Game.planDay();
+                Game.updatePeople();
+                Game.traffic.clear();
+                Game.nearby.clear();
+                Game.refreshIn = 0;
+            }
+            const TCHAR* Name = SmokeFrame == 105 ? TEXT("Fair") : SmokeFrame == 150 ? TEXT("Monsoon")
+                              : SmokeFrame == 157 ? TEXT("Lightning") : SmokeFrame == 205 ? TEXT("Fog") : nullptr;
+            if (Name)
+            {
+                const auto& Weather = Game.weather;
+                FScreenshotRequest::RequestScreenshot(
+                    FPaths::ProjectSavedDir() / FString::Printf(TEXT("Weather-%s.png"), Name), false, false);
+                UE_LOG(LogTemp, Display, TEXT("Dhaka %s rain %.2f puddles %.2f fog %.2f flash %.2f"),
+                       Name, Weather.rain, Weather.puddles, Weather.fog, Weather.flash);
+            }
+            if (SmokeFrame == 210)
+                Game.quit = true;
+        }
         else if (MotionPreview)
         {
             // Fixed steps keep foot contacts and transition frames comparable across builds.
@@ -508,10 +582,33 @@ void FDhakaStage::Tick(float Dt)
                         break;
                     }
             }
-            if (SmokeFrame == 1325)
+            if (SmokeFrame == 1321)
+                Game.open(Dhaka::Panel::Budget);
+            if (SmokeFrame == 1385)
                 Game.quit = true;
         }
+        if (!PhotoPath.IsEmpty() && !FScreenshotRequest::IsScreenshotRequested())
+        {
+            const bool Saved = FPaths::FileExists(PhotoPath);
+            Game.news = Saved ? "Photo saved to Screenshots" : "Could not save photo";
+            Game.noticeTime = 3.5f;
+            UE_LOG(LogTemp, Display, TEXT("Dhaka photo %s %s"), Saved ? TEXT("saved") : TEXT("failed"), *PhotoPath);
+            PhotoPath.Reset();
+        }
         Game.tick(Input);
+        if (WeatherPreview && SmokeFrame >= 151 && SmokeFrame < 161)
+            Game.view(Dhaka::at(Game.center, .64f), Game.yaw, -8, Game.zoom, false);
+        if (Game.photoRequested)
+        {
+            Game.photoRequested = false;
+            if (PhotoPath.IsEmpty() && !FScreenshotRequest::IsScreenshotRequested())
+            {
+                PhotoPath = FPaths::ConvertRelativePathToFull(FPaths::ScreenShotDir() /
+                    FString::Printf(TEXT("Dhaka-%lld.png"), FDateTime::Now().GetTicks()));
+                FScreenshotRequest::RequestScreenshot(PhotoPath, false, false);
+                Game.open(Dhaka::Panel::None);
+            }
+        }
         // At city scale the opaque Canvas map covers the entire scene.
         // Keep HUD/input and simulation running, skip the hidden 3D pass.
         const bool FullMap = !Game.inside && Game.zoom > 28;

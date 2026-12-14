@@ -77,6 +77,7 @@ class FDhakaStage
     bool SavedPerformance = false;
     void ApplyDisplaySettings();
     FString Runtime;
+    FString PhotoPath;
     ACameraActor* Camera = nullptr;
     USceneCaptureComponent2D* Reflection = nullptr;
     float LastReflectionTime = -1;
@@ -85,6 +86,21 @@ class FDhakaStage
     UDirectionalLightComponent* Sun = nullptr;
     USkyLightComponent* Sky = nullptr;
     UExponentialHeightFogComponent* Fog = nullptr;
+    UProceduralMeshComponent* Clouds = nullptr;
+    UProceduralMeshComponent* Precipitation = nullptr;
+    class UMaterialInstanceDynamic* CloudMaterial = nullptr;
+    TStrongObjectPtr<UMaterialInterface> ParticleMaterial;
+    double LastWeatherSample = -1;
+    int32 LastThunder = -1, BoltStrike = -1;
+    FVector BoltOrigin = FVector::ZeroVector;
+    FVector2D CloudDrift = FVector2D::ZeroVector;
+    float PreviousWeatherTime = 0;
+    TArray<FVector> WeatherVertices;
+    TArray<FLinearColor> WeatherColors;
+    void SetupWeather();
+    void DrawWeather();
+    void SetWeatherLighting(float Day, float Twilight, bool Outdoors);
+    FLinearColor WindParameters() const;
     TStrongObjectPtr<UMaterialInterface> Surface;
     TStrongObjectPtr<UMaterialInterface> Exterior;
     TStrongObjectPtr<UMaterialInterface> Road;
@@ -92,7 +108,7 @@ class FDhakaStage
     TMap<int32, FGeometry> Meshes;
     TMap<int32, TStrongObjectPtr<UMaterialInterface>> Materials;
     TArray<FLabel> Labels;
-    FSound Sounds[3];
+    FSound Sounds[4];
     float Night = 0;
     TArray<UPointLightComponent*> Fixtures;
     void ReadLights();
@@ -102,6 +118,8 @@ class FDhakaStage
     bool MapOnly = false;
     int32 SmokeFrame = -1;
     bool MotionPreview = false;
+    bool PhonePreview = false;
+    bool WeatherPreview = false;
     double SampleStart = 0;
     float LastSkyHour = -100;
     void SetupWorld();

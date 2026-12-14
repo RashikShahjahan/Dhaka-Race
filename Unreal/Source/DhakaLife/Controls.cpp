@@ -3,11 +3,42 @@ namespace Dhaka
 {
 void Game::open(Panel next)
 {
+    // Keep Back tied to the entry point. Several apps share the same pages.
+    auto app = [](Panel p)
+    {
+        return p != Panel::None && p != Panel::Phone && p != Panel::Interact && p != Panel::Bag &&
+               p != Panel::Settings && p != Panel::Encounter;
+    };
+    if (!app(next) || !app(panel))
+        phoneTrail.clear();
+    else if (next != panel)
+    {
+        auto it = std::find(phoneTrail.begin(), phoneTrail.end(), next);
+        if (it == phoneTrail.end())
+            phoneTrail.push_back(panel);
+        else
+            phoneTrail.erase(it, phoneTrail.end());
+    }
     panel = next;
+    menu.feedback.clear();
     hits.clear();
     page = 0;
     if (panel == Panel::Search)
         query.clear();
+    if (panel == Panel::Budget || panel == Panel::Lines)
+    {
+        menu = {};
+        if (panel == Panel::Budget)
+            listBanking();
+        else
+        {
+            line = std::clamp(line, 0, std::max(0, int(buses.size()) - 1));
+            if (onFoot())
+                listFares();
+        }
+    }
+    if (panel == Panel::Businesses || panel == Panel::Careers)
+        listBusinesses();
     if (panel == Panel::Encounter && pending() >= 0)
     {
         int i = pending(), k = places[family[i].current()->target].contact;
@@ -15,28 +46,46 @@ void Game::open(Panel next)
         sound("Voices/story" + to_string(contacts[k].voice), 2);
     }
 }
-void Game::toggleHome()
+void Game::cityView()
 {
     room = {};
-    inside = !inside;
-    tracked = bus = firstStop = -1;
-    planning = false;
+    inside = false;
+    tracked = bus = riding = -1;
+    if (zoom >= 10 && !planning)
+    {
+        center = nearestSidewalk(center);
+        zoom = .56f;
+    }
+    else
+    {
+        center = {102.4f, 166.4f};
+        zoom = 1480;
+    }
+    open(Panel::None);
+}
+void Game::resetView()
+{
+    room = {};
+    inside = planning = false;
+    tracked = bus = riding = firstStop = -1;
     preview = {};
     open(Panel::None);
-    if (!inside)
+}
+void Game::toggleHome()
+{
+    bool leaving = inside;
+    resetView();
+    inside = !leaving;
+    if (leaving)
         zoom = .56f;
 }
 void Game::explore(int place)
 {
-    room = {};
+    resetView();
     center = places[place].spawn;
     yaw = places[place].yaw;
     zoom = .56f;
-    inside = planning = false;
-    bus = tracked = firstStop = -1;
-    preview = {};
     dest = place;
-    open(Panel::None);
 }
 void Game::mapClick(V2 p, bool twice)
 {
@@ -80,7 +129,12 @@ void Game::mapClick(V2 p, bool twice)
             news = "Choose a farther connected stop";
         }
         else
-            news = to_string(int(preview.length())) + " m   /   " + to_string(demand(firstStop)) + " riders";
+        {
+            int riders = demand(firstStop);
+            int payout = Economy::payoutMilliTaka(preview.length(), riders);
+            news = to_string(int(preview.length())) + " m   /   " + to_string(riders) + " riders   /   Tk " +
+                   to_string(payout / 1000) + "." + to_string(payout / 100 % 10) + " first trip";
+        }
     }
     else if (twice && zoom >= 10)
     {
@@ -122,7 +176,7 @@ void Game::event(const Request& e)
     {
         if ((V2{e.X, e.Y} - press).length() > 4)
             drag = true;
-        if (!drag || panel != Panel::None)
+        if (!drag || (panel != Panel::None && panel != Panel::Photo))
             return;
         if (room)
             room.angle = std::clamp(room.angle + e.Dx * .18f, -22.f, 22.f);
@@ -148,7 +202,7 @@ void Game::event(const Request& e)
         if (panel == Panel::None && !room)
             mapClick({e.X, e.Y}, e.Clicks > 1);
     }
-    else if (e.Kind == 5 && panel == Panel::None)
+    else if (e.Kind == 5 && (panel == Panel::None || panel == Panel::Photo))
     {
         float factor = std::pow(1.1f, e.Dy);
         if (room)
@@ -156,7 +210,7 @@ void Game::event(const Request& e)
         else if (inside)
             homeZoom = std::clamp(homeZoom * factor, .58f, 8.f);
         else
-            zoom = std::clamp(zoom * factor, planning ? 10.f : .44f, 1480.f);
+            zoom = std::clamp(zoom * factor, planning ? 10.f : .44f, panel == Panel::Photo ? 9.f : 1480.f);
     }
     else if (e.Kind == 6 && panel == Panel::Search)
     {
@@ -191,9 +245,15 @@ void Game::event(const Request& e)
         }
         if (panel == Panel::Search)
             return;
-        if (room && (e.Key == 5 || e.Key == 9 || e.Key == 10))
+        if (e.Key == 17)
         {
-            news = "Return to the street first";
+            open(panel == Panel::None ? Panel::Phone : Panel::None);
+            return;
+        }
+        if (panel == Panel::Photo)
+        {
+            if (e.Key == 13)
+                photoRequested = true;
             return;
         }
         auto toggle = [&](Panel p) { open(panel == p ? Panel::None : p); };
@@ -209,8 +269,7 @@ void Game::event(const Request& e)
             speed = e.Key - 1;
             break;
         case 5:
-            if (!inside)
-                toggle(Panel::Lines);
+            toggle(Panel::Lines);
             break;
         case 6:
             interact();
@@ -220,6 +279,9 @@ void Game::event(const Request& e)
                 open(Panel::None);
             else if (panel == Panel::None)
                 openBag();
+            break;
+        case 16:
+            toggle(Panel::Budget);
             break;
         case 8:
             if (room)
@@ -388,6 +450,7 @@ void Game::tick(const Request& input)
     float dt = std::clamp(input.Dt, 0.f, .25f);
     bool active = panel == Panel::None || panel == Panel::Residents || panel == Panel::Day;
     animationDt = speed && active ? dt : 0;
+    weather = weatherAt(clock + double(fraction));
     syncTraffic();
     if (speed && active)
     {
@@ -408,12 +471,19 @@ void Game::tick(const Request& input)
         }
         if (pending() >= 0)
             fraction = 0;
+        weather = weatherAt(clock + double(fraction));
         moveFamily(dt * (inside ? flat[speed] / 4 : 1));
         updatePeople();
         updateResidents();
     }
     navigate(input);
     drawWorld();
+    if (news != lastNotice)
+    {
+        lastNotice = news;
+        noticeTime = 3.5f;
+    }
+    noticeTime = std::max(0.f, noticeTime - dt);
     hud();
     autosave += dt;
     if (autosave >= 30 && !saveFile.empty())

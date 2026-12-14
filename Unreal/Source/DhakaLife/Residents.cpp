@@ -72,6 +72,51 @@ bool optionalStop(const Citizen& person, const ResidentState& mind)
            mind.elapsed - mind.progress < .04f;
 }
 
+bool carriesUmbrella(int id)
+{
+    return weatherSeed(id) % 10 < 7;
+}
+
+bool findShelter(const Game& game, const Citizen& resident, V2& shelter)
+{
+    float best = 1.25f;
+    int x = int(std::floor(resident.pos.X / 16)), y = int(std::floor(resident.pos.Y / 16));
+    for (int i = x - 1; i <= x + 1; ++i)
+        for (int j = y - 1; j <= y + 1; ++j)
+        {
+            auto block = game.blocks.find({i, j});
+            if (block == game.blocks.end())
+                continue;
+            for (int index : block->second.sites)
+            {
+                const auto& site = game.sites[index];
+                if (site.model > 7 && site.model != 19)
+                    continue;
+                V2 front = forward(site.yaw), side = front.side();
+                V2 covered = site.point - front * (.5f * site.d + .091f);
+                covered = covered + side * std::clamp((resident.pos - covered).dot(side), -.35f * site.w, .35f * site.w);
+                V2 delta = covered - resident.pos;
+                float distance = delta.length();
+                if (distance < .10f || distance >= best || delta.dot(front) < -.05f ||
+                    (game.walk(resident.pos, delta) - covered).length() > .045f)
+                    continue;
+                // A resident stays on the same side of the street to wait out a downpour.
+                bool throughRoad = false;
+                for (float t : {.25f, .5f, .75f})
+                {
+                    float height = game.streetHeight(resident.pos + delta * t);
+                    throughRoad |= height > PavingHeight;
+                }
+                if (!throughRoad)
+                {
+                    best = distance;
+                    shelter = covered;
+                }
+            }
+        }
+    return best < 1.25f;
+}
+
 void stop(ResidentState& mind, Behaviour task, V2 facing, float duration, int partner = -1)
 {
     mind.task = task;
@@ -83,7 +128,7 @@ void stop(ResidentState& mind, Behaviour task, V2 facing, float duration, int pa
 
 // Priority selector for one outdoor leg. Running tasks hold route progress,
 // never the city clock. All times below are game minutes relative to departure.
-void advance(const Game& game, Citizen& p, ResidentState& mind)
+void advance(const Game& game, int id, Citizen& p, ResidentState& mind)
 {
     int minute = game.clock % 1440;
     bool returning = minute >= p.current.end() - p.current.travel;
@@ -109,7 +154,29 @@ void advance(const Game& game, Citizen& p, ResidentState& mind)
     {
         game.travelPosition(p, mind.progress, returning);
     };
-    if (mind.task == Behaviour::Check || mind.task == Behaviour::Yield)
+    if (mind.task == Behaviour::SeekShelter || mind.task == Behaviour::Shelter || mind.task == Behaviour::LeaveShelter)
+    {
+        if (mind.task == Behaviour::SeekShelter && elapsed >= mind.shelterStart + mind.shelterTravel)
+        {
+            mind.task = Behaviour::Shelter;
+            mind.facing = (mind.pavement - mind.shelter).unit();
+        }
+        if (mind.task == Behaviour::Shelter && (elapsed >= mind.until || game.weather.rain < .36f))
+        {
+            mind.task = Behaviour::LeaveShelter;
+            mind.shelterStart = elapsed;
+        }
+        float progress = std::clamp((elapsed - mind.shelterStart) / mind.shelterTravel, 0.f, 1.f);
+        if (mind.task != Behaviour::LeaveShelter || progress < 1)
+        {
+            float approach = mind.task == Behaviour::Shelter ? 1 : mind.task == Behaviour::LeaveShelter ? 1 - progress : progress;
+            p.pos = mind.pavement + (mind.shelter - mind.pavement) * approach;
+            p.dir = mind.task == Behaviour::SeekShelter ? (mind.shelter - mind.pavement).unit() : mind.facing;
+            return;
+        }
+        mind.task = Behaviour::Walk;
+    }
+    else if (mind.task == Behaviour::Check || mind.task == Behaviour::Yield)
     {
         if (canWait && (elapsed < mind.until || trafficApproaching(game, mind.crossing)))
         {
@@ -126,12 +193,26 @@ void advance(const Game& game, Citizen& p, ResidentState& mind)
                      : mind.task == Behaviour::Greet ? game.tracked < 0 && game.bus < 0 &&
                                                        (p.pos - game.center).length() < 1.2f
                                                     : true;
-        if (valid && canWait && elapsed < mind.until)
+        if (valid && canWait && elapsed < mind.until && game.weather.rain < .56f)
         {
             hold();
             return;
         }
         mind.partner = mind.shop = -1;
+        mind.task = Behaviour::Walk;
+    }
+    if (game.weather.rain > (carriesUmbrella(id) ? .88f : .53f) && optionalStop(p, mind))
+    {
+        if (findShelter(game, p, mind.shelter))
+        {
+            mind.pavement = p.pos;
+            mind.shelterStart = elapsed;
+            mind.shelterTravel = std::max(.035f, (mind.shelter - p.pos).length() * .058f);
+            stop(mind, Behaviour::SeekShelter, (mind.shelter - p.pos).unit(),
+                 mind.shelterTravel + std::lerp(.12f, .25f, game.weather.rain));
+            return;
+        }
+        mind.cooldown = elapsed + .13f;
     }
     // At most 50% faster after stopping. Check each new crossing once, at
     // the entry kerb, even for a multi-arm intersection.
@@ -183,12 +264,14 @@ void Game::updateResidents()
             ++it;
     }
     for (auto& [id, mind] : nearby)
-        advance(*this, people[id], mind);
+        advance(*this, id, people[id], mind);
 
     // Match only after everyone has moved. Stable ID order prevents two
     // residents from claiming the same conversation partner.
     for (auto& [id, mind] : nearby)
     {
+        if (weather.rain >= .56f)
+            break;
         auto& p = people[id];
         if (!optionalStop(p, mind) || streetHeight(p.pos) > .02f)
             continue;
@@ -249,6 +332,17 @@ void Game::updateResidents()
         }
 }
 
+bool Game::residentUmbrella(int id) const
+{
+    const auto& resident = people[id];
+    if (weather.rain < .17f || resident.activity != Travel)
+        return false;
+    int adult = resident.companion >= 0 ? resident.companion : id;
+    auto state = nearby.find(adult);
+    return adult == id && carriesUmbrella(adult) &&
+           (state == nearby.end() || state->second.task != Behaviour::Shelter);
+}
+
 ResidentAction Game::residentAction(int id) const
 {
     const auto& p = people[id];
@@ -256,6 +350,13 @@ ResidentAction Game::residentAction(int id) const
     {
         auto it = nearby.find(p.companion >= 0 ? p.companion : id);
         Behaviour task = it == nearby.end() ? Behaviour::Walk : it->second.task;
+        switch (task)
+        {
+        case Behaviour::SeekShelter: return {Clip::Walk, "Heading for shelter"};
+        case Behaviour::Shelter: return {Clip::Idle, "Waiting under cover"};
+        case Behaviour::LeaveShelter: return {Clip::Walk, "Leaving shelter"};
+        default: break;
+        }
         if (p.companion >= 0 && task != Behaviour::Cross)
             return task == Behaviour::Walk ? ResidentAction{Clip::Walk, "Walking with family"}
                                            : ResidentAction{Clip::Idle, "Waiting with family"};
@@ -268,7 +369,10 @@ ResidentAction Game::residentAction(int id) const
         case Behaviour::Converse: return {Clip::StandTalk, "Chatting with a neighbour"};
         case Behaviour::Order: return {Clip::Order, "Talking to a shopkeeper"};
         case Behaviour::Browse: return {Clip::Browse, "Looking at a shop"};
-        default: return {Clip::Walk, clock % 1440 >= p.current.end() - p.current.travel ? "Walking home" : "Walking"};
+        default:
+            if (residentUmbrella(id))
+                return {Clip::Walk, "Walking with an umbrella"};
+            return {Clip::Walk, clock % 1440 >= p.current.end() - p.current.travel ? "Walking home" : "Walking"};
         }
     }
     int phase = (clock / 15 + id) % 4;
@@ -281,6 +385,8 @@ ResidentAction Game::residentAction(int id) const
     case Shopping: return phase ? ResidentAction{Clip::Browse, "Shopping"} : ResidentAction{Clip::Order, "Ordering"};
     case Visiting: return {Clip::Talk, "Visiting"};
     default:
+        if (p.cancelledByWeather)
+            return {Clip::Sit, "Staying home because of rain"};
         if (p.age >= 5 && phase == 0)
             return {Clip::Read, "Reading at home"};
         return {Clip::Sit, "Relaxing at home"};

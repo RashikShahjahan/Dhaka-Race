@@ -73,6 +73,9 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     Anim->StrideTime = Motion.phase;
     using namespace Dhaka;
     const bool Street = !Game.inside && !Game.room && (D.actorKey.first != Role::Resident || Game.people[D.actorKey.second].activity == Travel);
+    Person.Material->SetVectorParameterValue(TEXT("Wind"), Street ? WindParameters() : FLinearColor::Transparent);
+    Person.Material->SetScalarParameterValue(TEXT("FlowTime"), Game.seconds);
+    Person.Material->SetScalarParameterValue(TEXT("Wetness"), Street ? Game.weather.rain : 0);
     const bool WasGrounded = Anim->Grounded;
     Anim->Grounded = Motion.clip != Clip::Pedal && Motion.clip != Clip::Sleep && Motion.recline < .01f;
     if (Anim->Grounded)

@@ -8,6 +8,7 @@ namespace Dhaka
 void Game::start(const string& data, const string& savePath, bool apartmentMode)
 {
     loadData(data);
+    buildUmbrellas();
     family[1].food = 74;
     family[1].social = 66;
     family[1].joy = 55;
@@ -19,6 +20,7 @@ void Game::start(const string& data, const string& savePath, bool apartmentMode)
     if (inside || pending() >= 0)
         room = {};
     planDay();
+    weather = weatherAt(clock);
     updatePeople();
     if (pending() >= 0)
         open(Panel::Encounter);
@@ -42,6 +44,23 @@ int Game::available() const
             free -= p.cost;
     return free;
 }
+void Game::post(Account account, int amount)
+{
+    funds += amount;
+    statements.front().amounts[size_t(account)] += amount;
+    if (amount > 0 && overdue)
+        settleBills();
+}
+void Game::settleBills()
+{
+    int payment = std::min(overdue, available());
+    if (payment > 0)
+    {
+        overdue -= payment;
+        funds -= payment;
+        statements.front().amounts[size_t(Account::Bills)] -= payment;
+    }
+}
 int Game::pending()
 {
     for (int i = 0; i < 2; ++i)
@@ -57,12 +76,12 @@ bool Game::waiting(int i)
 }
 Plan Game::make(Task kind, int target) const
 {
-    constexpr int durations[] = {35, 75, 420, 25, 50, 40, 150, 80, 35, 60, 30, 60, 35, 30};
+    constexpr int durations[] = {35, 75, 420, 25, 50, 40, Economy::CommissionMinutes, 80, 35, 60, 30, 60, 35, 30};
     Plan p{kind, durations[kind], 0, target};
     if (kind == Tea)
     {
         const auto& item = catalog.at(target);
-        p.cost = item.price;
+        p.cost = item.price + Economy::DeliveryFee;
         if (item.category == "drink")
             p.duration = 15;
     }
@@ -86,7 +105,9 @@ bool Game::add(int i, Plan p)
 {
     auto& a = family[i];
     auto& b = family[1 - i];
-    if (b.current() && b.current()->shared())
+    if (p.kind == Tea && (size_t(p.target) >= catalog.size() || !catalog[p.target].edible()))
+        news = "Choose food or a drink for delivery";
+    else if (b.current() && b.current()->shared())
         news = "Already spending time together";
     else if (p.shared() && ((a.current() && !a.current()->automatic) || (b.current() && !b.current()->automatic)))
         news = "Finish both routines first";
@@ -110,8 +131,9 @@ void Game::cancel(int i, int j)
 {
     auto& q = family[i].queue;
     if (q.at(j).met)
-        funds -= q[j].cost;
+        post(Account::Travel, -q[j].cost);
     q.erase(q.begin() + j);
+    settleBills();
 }
 void Game::answer(bool chat)
 {
@@ -148,7 +170,8 @@ void Game::eat(int i, int product)
 void Game::finish(int i, Plan p)
 {
     auto& r = family[i];
-    funds -= p.cost;
+    if (p.cost)
+        post(p.kind == Trip ? Account::Travel : Account::Food, -p.cost);
     news = i ? "Rafi finished a plan" : "Maya finished a plan";
     switch (p.kind)
     {
@@ -182,7 +205,7 @@ void Game::finish(int i, Plan p)
     case Work:
     {
         int pay = r.pay() / (r.food < 12 || r.energy < 12 ? 2 : 1);
-        funds += pay;
+        post(Account::Work, pay);
         ++r.craft;
         r.joy -= 12;
         news = "Commission paid   +Tk " + to_string(pay);
@@ -231,20 +254,24 @@ void Game::finish(int i, Plan p)
         r.joy += 12;
     sound(p.kind == Tea ? "sip" : p.kind == Cook ? "bite" : "chime");
 }
-void Game::minute(bool moveBuses)
+void Game::minute(bool moveBuses, int onShift)
 {
     if (pending() >= 0)
         return;
     if (moveBuses && !buses.empty())
         advanceTraffic(60, false);
     ++clock;
+    weather = weatherAt(clock);
     if (clock % 1440 == 0)
     {
         sold.clear();
-        int expense = std::min(available(), 250);
-        funds -= expense;
+        overdue += Economy::DailyBills;
+        settleBills();
+        // Midnight closes the day that incurred the bills.
+        std::move_backward(statements.begin(), statements.end() - 1, statements.end());
+        statements.front() = {};
         bond = std::max(0, bond - 2);
-        news = "Household expenses   -Tk " + to_string(expense);
+        news = overdue ? "Bills due   Tk " + to_string(overdue) : "Daily bills paid   -Tk " + to_string(Economy::DailyBills);
         planDay();
     }
     for (int i = 0; i < 2; ++i)
@@ -257,15 +284,19 @@ void Game::minute(bool moveBuses)
         r.clean -= .068f;
         r.social -= .048f;
         r.joy -= .052f;
-        if (!p && autonomy && (!other || !other->shared()) && clock % 15 == 0)
+        if (!p && i != onShift && autonomy && (!other || !other->shared()) && clock % 15 == 0)
         {
             constexpr Task leisure[] = {Read, Call, Garden};
+            int hour = clock / 60 % 24;
+            bool needsWork = hour >= 7 && hour < 19 && available() < 2 * Economy::DailyBills &&
+                             std::none_of(family[1 - i].queue.begin(), family[1 - i].queue.end(),
+                                          [](const Plan& plan) { return plan.kind == Work; });
             Task task = r.energy < 24                              ? Sleep
                         : r.food < 34                              ? Cook
+                        : needsWork                                ? Work
                         : r.clean < 35                             ? Shower
                         : r.social < 36                            ? Call
                         : r.joy < 40                               ? Music
-                        : clock % 1440 == 540 && available() < 600 ? Work
                         : clock % 240 == (i ? 15 : 135)            ? leisure[(clock / 240 + 1 - i) % 3]
                                                                    : Tea;
             if (task != Tea)
@@ -299,13 +330,22 @@ bool Game::launch()
 {
     if (preview.nodes.empty() || preview.length() < 300 || buses.size() >= 6)
         return false;
-    int fee = 240 + int(std::ceil(preview.length() * .08f));
+    for (const auto& service : buses)
+    {
+        const auto& stops = service.route.nodes;
+        if (std::minmax(stops.front(), stops.back()) == std::minmax(preview.nodes.front(), preview.nodes.back()))
+        {
+            news = "These stops already have a service";
+            return false;
+        }
+    }
+    int fee = launchFee();
     if (fee > available())
     {
         news = "Not enough unreserved money";
         return false;
     }
-    funds -= fee;
+    post(Account::Routes, -fee);
     int riders = demand(preview.nodes.front());
     line = int(buses.size());
     buses.push_back({std::move(preview), 0, 1, riders});
@@ -318,15 +358,18 @@ bool Game::launch()
 }
 void Game::arrive(Bus& service)
 {
-    int pay = int(std::round(service.riders * (1.3f + service.route.length() * .00055f)));
+    // The operator takes fuel and crew costs from fares first. Carry fractional
+    // taka so frequent short hops cannot profit from rounding up each arrival.
+    service.milliTaka += Economy::payoutMilliTaka(service.route.length(), service.riders);
+    int pay = service.milliTaka / 1000;
+    service.milliTaka %= 1000;
     service.earnings += pay;
-    funds += pay;
+    post(Account::Bus, pay);
     ++service.trips;
     service.sign = -service.sign;
     service.riders = demand(service.sign > 0 ? service.route.nodes.front() : service.route.nodes.back());
     service.driver = {};
     service.driver.dwell = 6;
-    news = "Bus arrived   +Tk " + to_string(pay);
 }
 
 // Stable, field-by-field save format. Never persist pointers, padding or cached paths.
@@ -343,7 +386,7 @@ bool Game::save() const
         out << '\n';
     };
     V2 position = riding >= 0 ? nearestSidewalk(center) : center;
-    put("DhakaNative3", clock, funds, bond, selected, palette, upgrades, visits, autonomy, music, position.X,
+    put("DhakaNative4", clock, funds, bond, selected, palette, upgrades, visits, autonomy, music, position.X,
         position.Y, yaw);
     for (auto& r : family)
     {
@@ -383,6 +426,15 @@ bool Game::save() const
         address(key[0], key[1]);
         put(catalog[key[2]].id, count);
     }
+    put(overdue);
+    for (const auto& day : statements)
+    {
+        for (int amount : day.amounts)
+            out << amount << ' ';
+        out << '\n';
+    }
+    for (const auto& service : buses)
+        put(service.milliTaka);
     put("END");
     out.close();
     return out.good() && std::rename(tmp.c_str(), saveFile.c_str()) == 0;
@@ -397,7 +449,8 @@ bool Game::restore()
     float angle;
     if (!(in >> version >> t >> money >> relation >> who >> style >> flags >> trips >> automatic >> audio >>
           pos.X >> pos.Y >> angle) ||
-        (version != "DhakaNative1" && version != "DhakaNative2" && version != "DhakaNative3") || t < 0 || t > 100000000 || money < 0 || money > 1000000000 || relation < 0 ||
+        (version != "DhakaNative1" && version != "DhakaNative2" && version != "DhakaNative3" &&
+         version != "DhakaNative4") || t < 0 || t > 100000000 || money < 0 || money > 1000000000 || relation < 0 ||
         relation > 100 || who < 0 || who > 1 || style < 0 || style > 2 || (flags & ~27) || trips < 0 ||
         !(pos.length() < 4000) || !std::isfinite(angle))
         return false;
@@ -426,6 +479,9 @@ bool Game::restore()
                 return false;
             remaining -= p.cost;
             p.kind = Task(k);
+            // Old menus offered the entire catalog as food. Release those reservations.
+            if (p.kind == Tea && !catalog[p.target].edible())
+                continue;
             r.queue.push_back(p);
         }
     }
@@ -481,7 +537,7 @@ bool Game::restore()
     }
     VisitRoom visit;
     decltype(sold) sales;
-    if (version == "DhakaNative3")
+    if (version == "DhakaNative3" || version == "DhakaNative4")
     {
         auto address = [&](int& id, int& sign)
         {
@@ -526,8 +582,28 @@ bool Game::restore()
                     sales[{id, sign, product}] = amount;
         }
     }
+    int unpaid = 0;
+    decltype(statements) history{};
+    if (version == "DhakaNative4")
+    {
+        if (!(in >> unpaid) || unpaid < 0 || unpaid > (t / 1440) * Economy::DailyBills)
+            return false;
+        for (auto& day : history)
+            for (size_t i = 0; i < day.amounts.size(); ++i)
+            {
+                int& amount = day.amounts[i];
+                if (!(in >> amount) || amount < -100000000 || amount > 100000000 ||
+                    (i <= size_t(Account::Bus) ? amount < 0 : amount > 0))
+                    return false;
+            }
+        for (auto& service : lines)
+            if (!(in >> service.milliTaka) || service.milliTaka < 0 || service.milliTaka >= 1000)
+                return false;
+    }
     if (!(in >> version) || version != "END")
         return false;
+    overdue = unpaid;
+    statements = history;
     room = visit;
     sold = std::move(sales);
     savings = bank;
@@ -540,6 +616,7 @@ bool Game::restore()
     traffic.clear();
     refreshIn = fraction = 0;
     clock = t;
+    weather = weatherAt(clock);
     funds = money;
     bond = relation;
     selected = who;

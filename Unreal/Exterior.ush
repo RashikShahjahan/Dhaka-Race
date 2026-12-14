@@ -31,7 +31,8 @@ if (Model == 26) {
     float3 grass = lerp(float3(.056,.135,.039),float3(.28,.38,.103),saturate(.52+stain*1.72));
     float3 land = lerp(soil,grass*(1+.47*grain),park);
     OutNORMAL = normalize(float3(.48*bumps,1));
-    OutROUGHNESS = .89;
+    OutROUGHNESS = lerp(.89,.42,Weather.g);
+    land *= 1-.25*Weather.g;
     if (water < .001) return land;
 
     // Two travelling wave fields. The normal and the reflected image follow
@@ -65,9 +66,9 @@ if (Model == 26) {
 
 if (Model == 17 || Model == 18) {
     float leaf = smoothstep(.01,.09,base.g-base.r);
-    OutROUGHNESS = lerp(.91,.62,leaf);
+    OutROUGHNESS = lerp(lerp(.91,.62,leaf),.31,Weather.g*.5);
     OutEMISSIVE_COLOR = base*leaf*.065*(1-Night);
-    return base*(.92+.28*stain+.09*grain);
+    return base*(.92+.28*stain+.09*grain-.15*Weather.g);
 }
 
 // Finish codes on the added fittings are shared with facades.py.
@@ -118,9 +119,10 @@ float grazing = pow(1-saturate(dot(unitFace,abs(EyeDir))),3);
 float3 glass = base*float3(.74,.89,1.02)+float3(.015,.03,.049)*(1-Night);
 glass += float3(.058,.105,.16)*grazing*(1-.86*Night);
 OutROUGHNESS = lerp(lerp(.79+.09*stain,.34+.16*wear,metal),.11+.065*wear,glazing);
+OutROUGHNESS = lerp(OutROUGHNESS,.31,Weather.g*(1-glazing)*.63);
 OutMETALLIC = metal*.82;
 OutNORMAL = normalize(float3(bumps*lerp(.34+.32*bond,.018,max(glazing,metal)),1));
 float3 glow = lerp(float3(.28,.39,.54),float3(1,.5,.16),saturate(amber+.26));
 OutEMISSIVE_COLOR = Night*glazing*glow*(.26+amber*.72);
 if (Finish < .002) OutEMISSIVE_COLOR = base*(.8+2.5*Night);
-return lerp(wall,glass,glazing);
+return lerp(wall*(1-Weather.g*(.12+.19*wallMask)),glass,glazing);

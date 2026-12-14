@@ -22,6 +22,8 @@ float cracks = smoothstep(.26,.85,fractures)*smoothstep(.32,.59,large.g);
 float2 bumps = float2(grit,mid.r-.52);
 RoadNormal = normalize(float3(bumps*.36*detail,1));
 RoadRoughness = .84;
+Reflection = 0;
+float rain = Weather.r, film = Weather.g, standing = Weather.b;
 
 if (Dimensions.x < 0) {
     // Offset courses of warm stone pavers and a narrow segmented kerb.
@@ -39,7 +41,8 @@ if (Dimensions.x < 0) {
     if (w>.6) rim = frac(y/.53)<.5 ? float3(.105,.109,.11) : float3(.72,.51,.19);
     float3 paving = lerp(stone,rim,curb)*(.77+.43*dust+.26*grit);
     paving *= 1-detail*(.41*joint+.16*cracks);
-    return paving * (.68+.32*smoothstep(0,.035,across));
+    RoadRoughness = lerp(.84,.36,film);
+    return paving * (.68+.32*smoothstep(0,.035,across)) * (1-.28*film);
 }
 
 // Keep paint, wheel tracks and fittings out of intersections.
@@ -59,11 +62,11 @@ float3 road = bitumen * (.62+.69*dust+.45*grit+.12*(mid.r-.5));
 road *= 1-.21*seal-.10*track*openRoad-.55*cracks*(1-patch);
 road = lerp(road,float3(.211,.17,.125),.38*sediment*dust*openRoad);
 
-// Shallow, irregular damp areas gather at the edge. Reduce both roughness
-// and micro-normal strength so street lamps can catch the smooth surface.
-float wet = smoothstep(.67,.735,.56*mid.g+.44*large.g+.16*sediment+.035*grit);
-road *= 1-.32*wet;
-RoadRoughness = lerp(.83-.12*seal-.085*track*openRoad,.19,wet);
+// Small depressions fill first, then spread out from the gutter during sustained rain.
+float basin = .52*mid.g+.35*large.g+.19*sediment+.025*grit;
+float pool = smoothstep(.76,.81,basin + .24*standing) * smoothstep(.015,.23,standing);
+float wet = saturate(.56*film + .67*pool);
+RoadRoughness = lerp(.83-.12*seal-.085*track*openRoad,.34,.75*film);
 RoadNormal = normalize(float3(bumps*.47*detail*(1-wet),1));
 
 float gutter = (1-smoothstep(.026-ax,.038+ax,edge))*openRoad;
@@ -101,4 +104,17 @@ if (w>.45) {
     road = lerp(road,float3(.83,.78,.63),paint*wear);
     road = lerp(road,float3(.89,.56,.125),gold*wear);
 }
-return road;
+if (pool > .001) {
+    float2 cell = floor(world*9);
+    float seed = frac(sin(dot(cell,float2(53.31,68.29)))*43758.5453);
+    float phase = frac(FlowTime*(2+.72*seed) + seed);
+    float2 ripple = frac(world*9)-.5-.19*sin(seed*float2(46.7,78.1));
+    float circle = length(ripple);
+    float wave = (1-smoothstep(.025,.076,abs(circle-.51*phase))) * (1-phase)*detail*rain;
+    RoadNormal = normalize(float3(lerp(RoadNormal.xy,.13*wave*ripple/max(.01,circle),pool),1));
+    RoadRoughness = lerp(RoadRoughness,.096+.15*wave,pool);
+    float sky = .14+.73*pow(1-saturate(abs(Eye.z)),4);
+    Reflection = pool*sky*(1-.85*Night)*float3(.075,.113,.155)*(.63+.37*rain);
+    Reflection += pool*wave*float3(.021,.035,.048);
+}
+return road * (1 - .26*film - .44*pool);

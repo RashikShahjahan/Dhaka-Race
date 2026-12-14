@@ -1,4 +1,5 @@
 #pragma once
+#include "Economy.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -15,7 +16,7 @@ using std::string;
 using std::to_string;
 using std::vector;
 constexpr float Units = .08f, Rad = .01745329252f;
-constexpr float TerrainHeight = -.006f;
+constexpr float TerrainHeight = -.006f, PavingHeight = .012f;
 inline constexpr std::array<int, 6> RenderScales{0, 50, 60, 75, 85, 100};
 inline int renderPercent(int choice, float width, float height)
 {
@@ -59,6 +60,20 @@ inline V2 forward(float a)
 {
     return {std::sin(a * Rad), -std::cos(a * Rad)};
 }
+enum class Season { PreMonsoon, Monsoon, PostMonsoon, Winter };
+struct Weather
+{
+    Season season = Season::PreMonsoon;
+    float rain = 0, wetness = 0, puddles = 0, cloud = 0, humidity = 0, haze = 0, fog = 0, storm = 0;
+    float sunrise = 360, sunset = 1080, sunHeight = .9f, flash = 0;
+    V2 wind{};
+    int strike = -1;
+    double thunderAt = -1;
+    float trafficFactor() const;
+    const char* conditions() const;
+};
+Weather weatherAt(double minutes);
+uint32_t weatherSeed(int id);
 struct Tint
 {
     uint8_t R, G, B, A;
@@ -148,6 +163,10 @@ struct Item
 {
     string name, category, id;
     int price;
+    bool edible() const
+    {
+        return category == "drink" || category == "meal" || category == "food" || category == "snack";
+    }
 };
 struct Store
 {
@@ -258,6 +277,7 @@ struct Visit
     const Route* route = nullptr;
     Activity purpose = Home;
     int start = 0, travel = 0, stay = 0;
+    bool weatherDelay = false;
     int end() const { return start + 2 * travel + stay; }
     bool contains(int t) const { return route && t >= start && t < end(); }
 };
@@ -271,6 +291,7 @@ struct Citizen
     Visit first, second, previous, current;
     int bed = 0, wake = 0, dinner = 0;
     bool nights = false;
+    bool cancelledByWeather = false;
     Activity activity = Home;
     V2 pos{}, dir{};
     int station() const { return !current.route ? 0 : current.route == &primary ? 1 : 2; }
@@ -282,7 +303,7 @@ struct Crossing
     float fromKerb = 0; // distance along the route in map metres
 };
 enum class Signal { Uncontrolled, Red, Amber, Green };
-enum class Brake { None, Queue, Junction, Signal, Pedestrian, Stop };
+enum class Brake { None, Queue, Junction, Signal, Pedestrian, Stop, Weather };
 struct Driver
 {
     float velocity = 0, waiting = 0, dwell = 0, shift = 0;
@@ -298,13 +319,15 @@ struct Vehicle
     Driver driver{};
     float scale() const { return model == 21 ? .722f : .87f; }
 };
-enum class Behaviour { Walk, Check, Yield, Cross, Greet, Converse, Browse, Order };
+enum class Behaviour { Walk, Check, Yield, Cross, Greet, Converse, Browse, Order, SeekShelter, Shelter, LeaveShelter };
 struct ResidentState
 {
     int departure = -1, partner = -1, shop = -1;
     Behaviour task = Behaviour::Walk;
     float elapsed = 0, progress = 0, until = 0, cooldown = 0, nextShopCheck = 0;
     V2 facing{};
+    V2 shelter{}, pavement{};
+    float shelterStart = 0, shelterTravel = 0;
     Crossing crossing{};
 };
 struct ResidentAction
@@ -318,6 +341,20 @@ struct Bus
     float distance = 0;
     int sign = 1, riders = 0, earnings = 0, trips = 0;
     Driver driver{};
+    int milliTaka = 0;
+};
+// Signed cash flows. Bank transfers and reservations leave household wealth unchanged.
+enum class Account { Work, Bus, Food, Shopping, Travel, Home, Routes, Bills, Count };
+struct Statement
+{
+    std::array<int, size_t(Account::Count)> amounts{};
+    int net() const
+    {
+        int total = 0;
+        for (int amount : amounts)
+            total += amount;
+        return total;
+    }
 };
 enum Task
 {
@@ -354,12 +391,19 @@ struct Member
     int craft = 0, cooking = 0, friends[10]{};
     vector<Plan> queue;
     Plan* current() { return queue.empty() ? nullptr : &queue.front(); }
-    int pay() const { return 450 + 90 * (craft / 3); }
+    int level() const { return std::min(7, 1 + craft / 3); }
+    int pay() const { return Economy::commission(level()); }
     void clamp();
 };
 enum class Panel
 {
     None,
+    Phone,
+    Messages,
+    Careers,
+    Marketplace,
+    Businesses,
+    Photo,
     Search,
     Residents,
     Day,
@@ -372,7 +416,8 @@ enum class Panel
     Settings,
     Encounter,
     Interact,
-    Bag
+    Bag,
+    Budget
 };
 struct Hit
 {
@@ -422,6 +467,11 @@ struct Game
     static constexpr int Capacity = 6;
     vector<int> bag;
     int savings = 0;
+    int overdue = 0;
+    std::array<Statement, 7> statements{};
+    void post(Account account, int amount);
+    void settleBills();
+    int launchFee() const { return Economy::launchFee(preview.length()); }
     // Keyed by housemate and resident ID, value is the last day they spoke.
     std::map<std::pair<int, int>, int> met;
     int outfit[2] = {-1, -1};
@@ -472,6 +522,7 @@ struct Game
     uint64_t roadFrame = 0;
     vector<Hit> hits;
     Camera camera{};
+    Weather weather{};
     Member family[2];
     Motion movement[2] = {{{-.78f, 0, -1.79f}}, {{1.01f, 0, -1.34f}}};
     vector<Bus> buses;
@@ -490,6 +541,13 @@ struct Game
     bool autonomy = true, inside = false, planning = false, quit = false, drag = false, music = true,
          walking = false;
     Panel panel = Panel::None;
+    vector<Panel> phoneTrail;
+    string waypointName, lastNotice;
+    V2 waypoint{};
+    float noticeTime = 0;
+    bool photoRequested = false;
+    // Nearest frontage of each business type, refreshed on opening the directory.
+    vector<Prompt> directory;
     V2 center{}, press{}, screen{}, right{};
     float heading = 0, yaw = 0, zoom = .56f, homeZoom = 2.65f, homeYaw = -12, seconds = 0, fraction = 0,
           autosave = 0, ui = 1;
@@ -502,6 +560,8 @@ struct Game
     void updatePeople();
     void updateResidents();
     ResidentAction residentAction(int id) const;
+    bool residentUmbrella(int id) const;
+    void buildUmbrellas();
     const Route& corridorRoute(int index) const;
     void prepareTraffic();
     void syncTraffic();
@@ -522,7 +582,7 @@ struct Game
     void cancel(int i, int j);
     void answer(bool chat);
     void finish(int i, Plan p);
-    void minute(bool moveBuses = true);
+    void minute(bool moveBuses = true, int onShift = -1);
     bool launch();
     bool save() const;
     bool restore();
@@ -548,6 +608,14 @@ struct Game
     Draw& draw(int id, V3 p, float angle = 0, V3 scale = {1, 1, 1});
     Draw& actor(ActorKey key, int model, V3 p, float angle, float scale, Clip clip, int who = -1);
     void hud();
+    void drawPhone();
+    void minimap();
+    void exploration();
+    void listBusinesses();
+    void listFares();
+    void listBanking();
+    void cityView();
+    void resetView();
     void open(Panel next);
     void explore(int place);
     void mapClick(V2 p, bool twice);

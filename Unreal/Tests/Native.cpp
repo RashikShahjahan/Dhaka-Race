@@ -333,6 +333,16 @@ static void validateTraffic()
     g.center = g.traffic[0].pos + V2{1.4f, 0};
     run(80, 0);
     assert(g.traffic[0].driver.brake == Brake::Pedestrian && g.traffic[0].driver.velocity == 0);
+
+    // The same trip covers less ground in a downpour and surfaces the delay.
+    g.tracked = 0;
+    g.traffic = {car(0, 30)};
+    run(24, 0);
+    float fairDistance = g.traffic[0].distance;
+    g.traffic = {car(0, 30)};
+    g.weather.rain = g.weather.puddles = g.weather.wetness = 1;
+    run(24, 0);
+    assert(g.traffic[0].distance < fairDistance && g.traffic[0].driver.brake == Brake::Weather);
 }
 
 static void validateResidents()
@@ -442,6 +452,58 @@ static void validateResidents()
     assert(g.nearby.empty());
     step(40);
     assert(adult.activity != Travel && child.activity != Travel);
+
+    g.zoom = .56f;
+    g.weather.rain = 1;
+    g.water.assign(4096 * 4096, 0);
+    step(7);
+    assert(!g.residentUmbrella(1));
+    assert(g.residentUmbrella(0) == (weatherSeed(0) % 10 < 7));
+    g.sites[0].point = adult.pos + V2{0, .65f};
+    step(7.02f);
+    assert(g.nearby.at(0).task == Behaviour::SeekShelter);
+    step(7.10f);
+    assert(g.nearby.at(0).task == Behaviour::Shelter && !g.residentUmbrella(0));
+    assert(std::abs((child.pos - adult.pos).length() - .19f) < .001f);
+    g.weather.rain = 0;
+    step(7.12f);
+    assert(g.nearby.at(0).task == Behaviour::LeaveShelter);
+    step(7.22f);
+    assert(g.nearby.at(0).task == Behaviour::Walk);
+}
+
+static void validateClimate(Game& g)
+{
+    const auto winter = weatherAt(230 * 1440 + 406);
+    const auto winterNoon = weatherAt(230 * 1440 + 720);
+    const auto summer = weatherAt(52 * 1440 + 720);
+    assert(winter.season == Season::Winter && winter.fog > .2f && winterNoon.fog == 0.f);
+    assert(winter.rain < .15f);
+    assert(summer.season == Season::Monsoon && summer.sunrise < winter.sunrise && summer.sunset > winter.sunset);
+    assert(weatherAt(170 * 1440).season == Season::PostMonsoon);
+    assert(weatherAt(480).season == Season::PreMonsoon);
+    bool storm = false, drying = false;
+    for (int minute = 35 * 1440; minute < 44 * 1440; minute += 2)
+    {
+        auto state = weatherAt(minute);
+        storm |= state.storm > .45f;
+        drying |= state.rain < .05f && state.wetness > .12f && state.puddles > .12f;
+        assert(state.humidity >= 0 && state.humidity <= 1 && state.wind.length() <= 1.001f);
+    }
+    assert(storm && drying);
+    int clock = g.clock;
+    bool cancelled = false, delayed = false;
+    for (int day = 35; day < 44 && (!cancelled || !delayed); ++day)
+    {
+        g.clock = day * 1440;
+        g.planDay();
+        cancelled |= std::any_of(g.people.begin(), g.people.end(), [](const Citizen& p) { return p.cancelledByWeather; });
+        delayed |= std::any_of(g.people.begin(), g.people.end(), [](const Citizen& p) { return p.first.weatherDelay; });
+    }
+    assert(cancelled && delayed);
+    g.clock = clock;
+    g.planDay();
+    g.updatePeople();
 }
 
 int main(int argc, char** argv)
@@ -453,6 +515,7 @@ int main(int argc, char** argv)
     validateTraffic();
     Game g;
     g.start(argv[1], argv[2]);
+    validateClimate(g);
     assert(g.clock == 480 && g.people.size() == 12614 && g.totals[Travel] == 1281);
     // The baker checks the base lot count. Retention rules can remove individual sites.
     assert(g.places.size() == 201 && !g.sites.empty() && g.nodes.size() == 121923);
@@ -593,6 +656,92 @@ int main(int argc, char** argv)
     for (const auto& [id, state] : pausedResidents)
         assert(g.nearby.at(id).task == state.task && g.nearby.at(id).progress == state.progress);
     key(13);
+    // The phone owns the management controls. The street has a live, cropped map.
+    auto visible = [&](const string& text)
+    {
+        return std::any_of(g.labels.begin(), g.labels.end(), [&](const auto& item) { return item.caption == text; });
+    };
+    assert(visible("Phone") && !visible("Citywide") && !visible("Run a bus line") && !visible("Pause"));
+    assert(std::any_of(g.labels.begin(), g.labels.end(), [](const Overlay& l)
+    {
+        return l.Texture == -2 && l.UV.W < .01f && l.UV.H == l.UV.W;
+    }));
+    click("Phone");
+    assert(g.panel == Panel::Phone);
+    auto phoneCenter = g.center;
+    auto phoneTime = g.fraction;
+    input.Vertical = 1;
+    validate();
+    input.Vertical = 0;
+    assert(g.fraction == phoneTime && (g.center - phoneCenter).length() == 0);
+    for (auto app : {"Maps", "Messages", "Wallet", "Transport", "Careers", "Marketplace", "Calendar", "Camera", "Contacts"})
+        assert(visible(app));
+    click("Wallet");
+    int initial = g.funds;
+    click("Withdraw Tk 500");
+    assert(!g.savings && g.funds == initial && visible("Not enough savings"));
+    click("Deposit Tk 100");
+    assert(g.savings == 100 && g.funds == initial - 100);
+    click("Withdraw Tk 100");
+    assert(!g.savings && g.funds == initial && !g.statements.front().net());
+    click("All apps");
+    click("Messages");
+    click("Chat together");
+    assert(g.family[0].current()->kind == Chat);
+    key(17);
+    click("Calendar");
+    click("View Rafi");
+    assert(g.selected == 1);
+    click("View Maya");
+    click("Cancel");
+    assert(!g.family[0].current());
+    click("Invitations");
+    auto invite = std::find_if(g.labels.begin(), g.labels.end(), [](const Overlay& l)
+    {
+        return l.caption.starts_with("Join   Tk ");
+    });
+    assert(invite != g.labels.end());
+    click(invite->caption);
+    assert(g.family[0].current()->kind == Trip && g.available() < initial);
+    g.cancel(0, 0);
+    key(17);
+    click("Careers");
+    assert(!g.directory.empty());
+    click("Practice design   /   80 min");
+    assert(g.family[0].current()->kind == Learn);
+    g.cancel(0, 0);
+    key(17);
+    click("Marketplace");
+    click("Decor and upgrades");
+    click("Indigo");
+    assert(g.palette == 2);
+    click("Jade");
+    click("<  Back");
+    click("Find local shops");
+    click("<  Back");
+    assert(g.panel == Panel::Marketplace);
+    click("All apps");
+    click("Contacts");
+    click("Businesses");
+    assert(!g.directory.empty());
+    click("All apps");
+    click("Camera");
+    assert(g.panel == Panel::Photo && !visible("Phone"));
+    Request shutter{};
+    shutter.Kind = 1;
+    shutter.Key = 13;
+    g.event(shutter);
+    g.tick(input);
+    assert(g.photoRequested && g.labels.empty() && g.hits.empty());
+    g.photoRequested = false;
+    key(7);
+    key(17);
+    click("Maps");
+    click("Pin destination");
+    assert(g.waypointName == g.places[g.dest].name);
+    key(10);
+    click("Clear pin");
+    assert(g.waypointName.empty());
     click("Citywide");
     assert(g.zoom >= 1000);
     auto place = g.places[g.home].spawn;
@@ -601,10 +750,11 @@ int main(int argc, char** argv)
     g.mapClick(uv, true);
     validate();
     assert(g.zoom < 1 && g.streetHeight(g.center) > 0 && g.streetHeight(g.center) < .02f);
+    click("Phone");
     click("Home");
     assert(g.inside);
     click("Activities");
-    click("Read a novel   50 min");
+    click("Read a novel");
     assert(g.family[0].current()->kind == Read);
     assert(!g.movement[0].path.empty());
     for (int i = 0; i < 300; ++i)
@@ -648,7 +798,11 @@ int main(int argc, char** argv)
     g.cancel(0, 0);
     assert(g.funds == funds - trip.cost);
     validate();
+    click("Phone");
     click("Explore 3D");
+    click("Phone");
+    click("Contacts");
+    click("Residents");
     click("Find a walker");
     assert(g.tracked >= 0);
     auto action = g.residentAction(g.tracked);
@@ -720,7 +874,9 @@ int main(int argc, char** argv)
               << levels[2] << "\n";
     g.explore(g.home);
     validate();
-    click("Run a bus line");
+    click("Phone");
+    click("Transport");
+    assert(!g.menu.actions.empty() && g.menu.actions.front().verb == Verb::Ride);
     click("Run a bus line");
     assert(g.planning);
     g.mapClick(g.project(at(g.places[g.home].point * Units)), false);
@@ -736,8 +892,14 @@ int main(int argc, char** argv)
     g.mapClick(g.project(at(end)), false);
     validate();
     assert(!g.preview.nodes.empty() && g.preview.length() >= 300);
-    click("Launch   Tk " + to_string(240 + int(std::ceil(g.preview.length() * .08f))));
+    int launchCost = g.launchFee();
+    int beforeLaunch = g.funds;
+    click("Launch   Tk " + to_string(launchCost));
     assert(g.buses.size() == 1 && !g.planning);
+    assert(g.funds == beforeLaunch - launchCost);
+    g.preview = g.path(g.buses[0].route.nodes.back(), g.buses[0].route.nodes.front());
+    assert(!g.launch() && g.funds == beforeLaunch - launchCost);
+    g.preview = {};
     g.speed = 0;
     float pausedDistance = g.buses[0].distance;
     validate();
@@ -746,9 +908,12 @@ int main(int argc, char** argv)
         g.minute();
     assert(g.buses[0].trips == 2 && g.buses[0].earnings > 0);
     int earnings = g.buses[0].earnings;
+    int fraction = g.buses[0].milliTaka;
+    assert(g.funds == beforeLaunch - launchCost + earnings);
     assert(g.save());
     g.buses.clear();
     assert(g.restore() && g.buses.size() == 1 && g.buses[0].earnings == earnings);
+    assert(g.buses[0].milliTaka == fraction);
     for (int day = 0; day < 7; ++day)
     {
         g.clock = day * 1440;
@@ -801,6 +966,7 @@ int main(int argc, char** argv)
     g.planDay();
     g.updatePeople();
     g.funds = 500;
+    g.statements = {};
     auto moveInside = [&](float horizontal, float vertical)
     {
         input.Dt = .1f;
@@ -856,11 +1022,17 @@ int main(int argc, char** argv)
     click("E");
     click("Drink   2 min", "Milk tea");
     assert(g.clock == 482 && g.funds == 460 && g.family[0].food > 70);
+    assert(g.statements[0].amounts[size_t(Account::Food)] == -40);
+    key(16);
+    assert(g.panel == Panel::Budget);
+    assert(std::any_of(g.labels.begin(), g.labels.end(), [](const auto& label) { return label.caption == "Net change"; }));
+    key(16);
+    assert(g.panel == Panel::None);
     assert(g.add(0, g.make(Tea, tea)));
-    g.funds = 25;
+    g.funds = 40;
     key(6);
     click("Pack", "Milk tea");
-    assert(g.funds == 25 && g.bag.size() == 1 && g.menu.feedback == "Not enough unreserved money");
+    assert(g.funds == 40 && g.bag.size() == 1 && g.menu.feedback == "Not enough unreserved money");
     key(7);
     g.cancel(0, 0);
     assert(g.remainingStock(g.prompt, tea) == 3);
@@ -913,6 +1085,7 @@ int main(int argc, char** argv)
     key(6);
     click("Withdraw Tk 100");
     assert(g.funds == 500 && g.savings == 0);
+    assert(g.statements[0].net() == -40);
     counter(5, 0);
     enter();
     g.bag.assign(Game::Capacity, tea);
@@ -947,8 +1120,9 @@ int main(int argc, char** argv)
     enter();
     key(6);
     int beforePay = g.funds;
-    click("Help pack orders   +Tk 180   60 min");
-    assert(g.funds == beforePay + 180 && g.clock == 542);
+    click("Help pack orders   +Tk 53   60 min");
+    assert(g.funds == beforePay + 53 && g.clock == 542);
+    assert(g.statements[0].amounts[size_t(Account::Work)] == 53);
     assert(g.save());
     g.outfit[1] = -1;
     assert(g.restore() && g.outfit[1] == colour);
@@ -966,13 +1140,14 @@ int main(int argc, char** argv)
     g.choose(1);
     assert(g.funds == 300 && g.bag.size() == 5 && g.menu.feedback.starts_with("Sold out"));
     key(7);
+    g.funds = Economy::DailyBills + 400;
     g.clock = 1439;
     g.minute();
     validate();
+    assert(g.funds == 400 && !g.overdue);
     assert(g.sold.empty() && g.room && g.prompt.kind == Target::None);
     click("Exit to street");
     assert(!g.room);
-    g.funds = 400;
     g.clock = 0;
     counter(1, 1);
     key(6);
@@ -998,6 +1173,7 @@ int main(int argc, char** argv)
     validate();
     assert(g.prompt.kind == Target::Bus);
     key(6);
+    assert(g.menu.actions.at(0).price == Economy::busFare(route.length()));
     g.choose(0);
     assert(g.riding == 0 && g.bus == 0);
     g.arrive(g.buses[0]);
@@ -1044,6 +1220,68 @@ int main(int argc, char** argv)
     key(6);
     assert(!g.room && g.panel == Panel::Interact && !g.menu.actions.empty());
     key(7);
+    // A pre-budget household keeps its money but starts with a blank statement.
+    std::ofstream(argv[2]) << "DhakaNative3 480 999 32 0 0 0 0 1 1 0 0 0\n"
+                             "50 50 50 50 50 0 0 0 0 0 0 0 0 0 0 0 0 0\n"
+                             "50 50 50 50 50 0 0 0 0 0 0 0 0 0 0 0 0 0\n0 100 1 milk-tea - - 0 0 0 END";
+    assert(g.restore() && g.funds == 999 && g.savings == 100 && !g.overdue && !g.statements[0].net());
+    g.autonomy = false;
+    g.toggleHome();
+    validate();
+    click("Activities");
+    click("Food delivery");
+    click("Milk tea   /   Tk 35");
+    assert(g.available() == 964 && !g.statements[0].net());
+    int nonFood = 0;
+    while (g.catalog.at(nonFood).edible())
+        ++nonFood;
+    assert(!g.add(0, g.make(Tea, nonFood)));
+    g.clock = 1439;
+    g.funds = Economy::DailyBills - 225 + 35;
+    g.minute();
+    assert(!g.available() && g.funds == 35 && g.savings == 100 && g.overdue == 225);
+    assert(g.statements[1].net() == 225 - Economy::DailyBills && !g.statements[0].net());
+    assert(g.save());
+    g.cancel(0, 0);
+    assert(g.overdue == 190 && !g.funds && g.statements[0].net() == -35);
+    assert(g.restore() && g.overdue == 225 && g.statements[1].net() == 225 - Economy::DailyBills);
+    for (int i = 0; i < 14; ++i)
+        g.minute();
+    assert(!g.funds && g.overdue == 225 && !g.family[0].current());
+    assert(g.add(0, g.make(Work)));
+    for (int i = 0; i < 150; ++i)
+        g.minute();
+    assert(!g.overdue && g.funds == 75 && g.savings == 100);
+    assert(g.statements[0].net() == 40 && g.statements[0].amounts[size_t(Account::Bills)] == -225);
+    assert(std::abs(Economy::payoutMilliTaka(400, 20) * 10 - Economy::payoutMilliTaka(4000, 20)) <= 5);
+    assert(Economy::payoutMilliTaka(1000, 5) == 0);
+    assert(Economy::payoutMilliTaka(1000, 36) == 10023);
+    g.family[0].craft = 100000;
+    assert(g.family[0].pay() == 361);
+    assert(Economy::DailyBills == 908 && Economy::commission(1) == 300);
+    assert(Economy::busFare(400) == 10 && Economy::busFare(10000) == 27);
+    // Recovery after missing the old 09:00 work window, then two full weeks.
+    g.clock = 601;
+    g.funds = 0;
+    g.autonomy = true;
+    g.family[0] = g.family[1] = {};
+    g.statements = {};
+    for (int i = 0; i < 14; ++i)
+        g.minute();
+    assert(g.family[0].current() && g.family[0].current()->kind == Work);
+    assert(!g.family[1].current() || g.family[1].current()->kind != Work);
+    int opening = 0;
+    for (int i = 0; i < 14 * 1440; ++i)
+    {
+        g.minute();
+        assert(g.available() >= 0 && !g.overdue);
+        if (g.clock == 8 * 1440)
+            opening = g.funds;
+    }
+    int change = 0;
+    for (const auto& day : g.statements)
+        change += day.net();
+    assert(g.funds == opening + change && g.funds > 0 && g.funds < 3 * Economy::DailyBills);
     std::ofstream(argv[2]) << "DhakaNative2 480 999 32 0 0 0 0 1 1 0 0 0\n"
                              "50 50 50 50 50 0 0 0 0 0 0 0 0 0 0 0 0 0\n"
                              "50 50 50 50 50 0 0 0 0 0 0 0 0 0 0 0 0 0\n0 100 1 milk-tea - - 0 END";
@@ -1053,7 +1291,15 @@ int main(int argc, char** argv)
                              "50 50 50 50 50 0 0 0 0 0 0 0 0 0 0 0 0 0\n"
                              "50 50 50 50 50 0 0 0 0 0 0 0 0 0 0 0 0 0\n0 END";
     assert(g.restore() && g.funds == 999 && g.savings == 0 && g.met.empty() && g.bag.empty());
+    g.explore(g.home);
+    key(17);
+    click("Transport");
+    const auto booking = g.menu.actions.at(0);
+    int departure = g.clock;
+    click(booking.label + "   /   " + to_string(booking.minutes) + " min   /   Tk " + to_string(booking.price));
+    assert(g.panel == Panel::None && g.dest == booking.index && g.clock == departure + booking.minutes);
+    assert(g.funds == 999 - booking.price && g.statements.front().amounts[size_t(Account::Travel)] == -booking.price);
     std::ofstream(argv[2]) << "DhakaNative1 999999";
     assert(!g.restore());
-    std::cout << "Passed city, input, animation, route, household, weekly schedules, interactions and save checks\n";
+    std::cout << "Passed city, input, phone, animation, route, household, economy, weekly schedules, interactions and save checks\n";
 }

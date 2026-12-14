@@ -38,6 +38,12 @@ if [[ ! -f "$exterior" || Exterior.py -nt "$exterior" || Exterior.ush -nt "$exte
     "$editor" "$project" -run=pythonscript -AllowCommandletRendering -script="$PWD/Exterior.py" -unattended -nop4 -stdout
     test -f "$exterior"
 fi
+clouds=Content/Dhaka/M_WeatherClouds.uasset
+precipitation=Content/Dhaka/M_WeatherParticles.uasset
+if [[ ! -s "$clouds" || ! -s "$precipitation" || WeatherMaterials.py -nt "$clouds" || WeatherMaterials.py -nt "$precipitation" ]]; then
+    "$editor" "$project" -run=pythonscript -AllowCommandletRendering -script="$PWD/WeatherMaterials.py" -unattended -nop4 -stdout
+    test -s "$clouds" && test -s "$precipitation"
+fi
 if [[ "${1:-}" == "--package" ]]; then
     "$ue/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun -project="$project" -platform=Mac -clientconfig=Development \
         -build -cook -stage -pak -package -NoDebugInfo -nocompileeditor -nop4 -unattended

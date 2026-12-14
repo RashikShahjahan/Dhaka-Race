@@ -122,14 +122,28 @@ cloth = node(u.MaterialExpressionVectorParameter, -1100, 100, parameter_name='Cl
              default_value=u.LinearColor(0,0,0,0))
 trim = node(u.MaterialExpressionVectorParameter, -1100, 350, parameter_name='Trim',
             default_value=u.LinearColor(0,0,0,0))
+wind = node(u.MaterialExpressionVectorParameter, -1100, 520, parameter_name='Wind')
+wet = node(u.MaterialExpressionScalarParameter, -1100, 660, parameter_name='Wetness')
+time = node(u.MaterialExpressionScalarParameter, -1100, 800, parameter_name='FlowTime')
+local = node(u.MaterialExpressionPreSkinnedPosition, -1100, 970)
+world = node(u.MaterialExpressionWorldPosition, -1100, 1150)
 custom(-300,'BASE_COLOR',"""
     float3 c=pow(saturate(Base.rgb),2.2);
     if (Enabled > .5) {
         if (Dye.x > .5) c=Cloth.rgb;
         if (Dye.y > .5) c=Trim.rgb;
     }
-    return c;
-""",dict(Base=(vertex,''),Dye=(dye,''),Cloth=(cloth,''),Enabled=(cloth,'A'),Trim=(trim,'')),True)
+    return c*(1-.20*Wetness*max(Dye.x,Dye.y));
+""",dict(Base=(vertex,''),Dye=(dye,''),Cloth=(cloth,''),Enabled=(cloth,'A'),Trim=(trim,''),Wetness=(wet,'')),True)
+custom(80,'ROUGHNESS','return lerp(.79,.44,Wetness*max(Dye.x,Dye.y));',
+       dict(Wetness=(wet,''),Dye=(dye,'')))
+custom(350,'WORLD_POSITION_OFFSET',"""
+    float fabric = max(Dye.x,Dye.y);
+    float hem = smoothstep(24,55,Local.z)*(1-smoothstep(116,148,Local.z));
+    float edge = smoothstep(10,26,abs(Local.y));
+    float wave = sin(dot(World.xy,float2(.013,.018)) + Local.z*.16 - Time*6.8);
+    return float3(Wind.xy*wave*1.65, Wind.z*.52*wave)*fabric*hem*edge;
+""",dict(Dye=(dye,''),Local=(local,''),World=(world,''),Wind=(wind,''),Time=(time,'')),True)
 edit.recompile_material(material)
 if not assets.save_loaded_asset(material,False):
     raise RuntimeError('Failed to save '+skin_path)

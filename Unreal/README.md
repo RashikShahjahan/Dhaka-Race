@@ -16,6 +16,24 @@ After packaging, open `Saved/StagedBuilds/Mac/DhakaLife.app` to run the standalo
 - Space pauses. Keys 1, 2 and 3 select speed. Escape closes panels, clears tracking or opens settings.
 - Start with `./Play.command -home` to go directly to the apartment.
 
+### Phone
+
+Press **P** or click **Phone**. Tap the portrait to switch between Maya and Rafi. The phone also has controls for game speed, the apartment, the shared bag and settings. Choose **All apps** to return to the grid. Press **Escape** or click outside the phone to close it. During an outing, reply to the message to continue.
+
+The street minimap faces north. The chevron points in the direction of the camera. A gold dot marks your destination or points toward it at the map edge. Distances are straight-line estimates. Click the map to change or clear a pin. Pins last for the current session.
+
+| App | What you can do |
+| --- | --- |
+| Maps | Search, pin a destination, explore it in 3D, plan an outing or open the citywide map. While searching, letter keys enter text. |
+| Messages | Chat or share dinner with your housemate. Join an outing to meet a neighbour and reply when they get in touch. |
+| Wallet | Check spending by category, reserves and bills. Transfer Tk 100 or 500 between cash and savings. |
+| Transport | Book a nearby ride while on foot. Plan, track or retire a bus line. |
+| Careers | Take a design commission, practise design or pin a mill to work a shift at its counter. |
+| Marketplace | Order food, locate shops, check the bag, redecorate or upgrade the Sadarghat apartment. |
+| Calendar | View each housemate’s estimated schedule, add or cancel plans and check daily events. Waiting for furniture can change the times. |
+| Camera | In a 3D view, drag to turn, scroll to zoom and press **Space** or click **Take photo**. The game saves a PNG without the HUD under `Saved/Screenshots` in the platform folder. |
+| Contacts | Message family, call neighbours you’ve met, pin businesses and inspect residents’ schedules. |
+
 ### Rendering performance and 3D resolution
 
 Press Escape to open Settings. **Full effects** is the default. **Performance** shortens the shadow distance, uses two shadow cascades, and skips ambient occlusion, bloom, screen-space reflections and the mirrored river capture. Water still moves. The population, traffic, models, animation and resolution stay the same. The game remembers this choice separately from the household.
@@ -24,7 +42,13 @@ Choose a **3D resolution** to adjust the pixel count independently. The game use
 
 `Play.command` requests a 2880 × 1800 window, equivalent to 1440 × 900 points at 2×. Unreal picks a smaller size when needed. To choose an output size in pixels, use `./Play.command -ResX=2560 -ResY=1600`. Offscreen tests default to 1440 × 900 unless you specify a size.
 
-The native save is `SaveGames/Native.sav` under Unreal's project Saved directory. The game saves every 30 seconds and at normal exit. For editor game mode this is usually `Unreal/Saved/SaveGames/Native.sav`. Packaged games use the platform-specific Saved directory. The game reads DhakaNative1 and DhakaNative2 households and saves in DhakaNative3 format. Indoor visits and daily purchases are matched by site position, model and sign. If a building disappears after a rebake, the player resumes outside. A save during a bus ride resumes on a nearby pavement.
+The native save is `SaveGames/Native.sav` under Unreal's project Saved directory. The game saves every 30 seconds and at normal exit. For editor game mode this is usually `Unreal/Saved/SaveGames/Native.sav`. Packaged games use the platform-specific Saved directory. The game reads DhakaNative1 through DhakaNative3 households and saves in DhakaNative4 format. Indoor visits and daily purchases are matched by site position, model and sign. If a building disappears after a rebake, the player resumes outside. A save during a bus ride resumes on a nearby pavement.
+
+## Household economy
+
+Press **K**, click the cash balance or open **Wallet** for today’s budget and seven days of cash flow. Tk 908 is due at midnight for housing, utilities and the pantry. Plans reserve cash immediately. Bills use only unreserved money and carry over any unpaid balance. Deposits and withdrawals move money between accounts without affecting household income.
+
+At home, open Activities to earn Tk 300–361 per design commission or cook using pantry ingredients. Delivery prices include a Tk 15 fee. A bus line pays a 20% share of positive operating margins after diesel and crew costs. The [economic data notes](Economy.md) describe the Dhaka price and wage sources, dates and game assumptions.
 
 ## Street interactions
 
@@ -39,7 +63,7 @@ Each shop starts the day with five of each product, or two for apparel, gifts an
 The clock pauses while the menu is open. Spending respects money reserved for household plans. Finish pending outings before starting another timed action.
 
 - Most counters open daily from 06:15 through 21:50. The bag holds six purchases. Food and drinks restore needs. Gifts go to the other housemate. Applying a textile consumes it and changes the selected character’s clothing colours.
-- At a bank, transfer Tk 100 or 500 between the household wallet and savings. A salon visit improves cleanliness and mood. A free housemate with at least 25 energy can earn Tk 180 for an hour of packing at a mill.
+- At a bank, transfer Tk 100 or 500 between the household wallet and savings. A salon visit improves cleanliness and mood. A free housemate with at least 25 energy can earn Tk 53 for an hour of packing at a mill.
 - Introduce yourself to a scheduled walker, view their day or ask for the bearing and straight-line distance to a landmark. Each resident remembers the last day they spoke to each housemate. Background walkers can give directions.
 - Parked rickshaws and travel agencies offer up to four nearby destinations. Choosing a fare advances time and moves the player to the destination. Tap E beside a household bus while it boards to ride to the next stop. Escape or walking gets you off early.
 
@@ -61,7 +85,9 @@ For a repeatable CPU comparison, run `./test-native.sh --benchmark` with the sam
 
 The second command stages offline data and builds the Mac editor module. [Materials.py](Materials.py) authors the environment and character materials. [RoadMaterial.py](RoadMaterial.py) builds the street material from [Road.ush](Road.ush) and generates the tileable noise lookup if missing. The last command also builds, cooks and stages the Mac Development game under `Saved/StagedBuilds`. It is a local development build without distribution signing or notarization.
 
-Run `./Play.command -DhakaSmoke -RenderOffscreen -unattended -nosound` for a rendering check. This mode uses a separate `DhakaSmoke.sav` for a save and reload check and exits after 1325 frames. The screenshots in Saved include Sadarghat in daylight and at night (120 and 420), a divided avenue in Banani (480), a local overhead view of Ramna (540), the apartment, the city map and an indoor resident. Compare the two lake views (600 and 660) to check ripple motion and shoreline reflections. Frames 720 and 780 show the same busy junction 15 simulated seconds apart. Frames 840 through 1140 cover entering a tea house, walking to the counter, buying tea, checking the bag and leaving. Frames 1200 through 1320 show a market, a textile shop and a bank. Smoke tests use Full effects by default. Add `-DhakaPerformance` to test Performance without changing the saved preference. Compare the same viewport and resolution settings after shader warmup.
+Run `./Play.command -DhakaPhoneSmoke -RenderOffscreen -unattended -nosound` to capture the street HUD, launcher and nine app screens in `Saved/Phone-00.png` through `Saved/Phone-10.png`. The test also takes a HUD-free photo through Camera.
+
+Run `./Play.command -DhakaSmoke -RenderOffscreen -unattended -nosound` for a rendering check. This mode uses a separate `DhakaSmoke.sav` for a save and reload check and exits after 1385 frames. The screenshots in Saved include Sadarghat in daylight and at night (120 and 420), a divided avenue in Banani (480), a local overhead view of Ramna (540), the apartment, the city map and an indoor resident. Compare the two lake views (600 and 660) to check ripple motion and shoreline reflections. Frames 720 and 780 show the same busy junction 15 simulated seconds apart. Frames 840 through 1140 cover entering a tea house, walking to the counter, buying tea, checking the bag and leaving. Frames 1200 through 1320 show a market, a textile shop and a bank. Frame 1380 shows the household budget after buying tea. Smoke tests use Full effects by default. Add `-DhakaPerformance` to test Performance without changing the saved preference. Compare the same viewport and resolution settings after shader warmup.
 
 ## Editing the city
 
@@ -140,6 +166,16 @@ In perspective views with Full effects, [Stage.cpp](Source/DhakaLife/Stage.cpp) 
 [models.py](models.py) creates up to two smaller meshes for each street model. It removes small disconnected parts as units, preserves the original vertex attributes and skips levels that save less than 5% of triangles. The extra IDs are 701–720 and 801–820. [World.cpp](Source/DhakaLife/World.cpp) selects a level by the projected footprint, with separate thresholds for approaching and receding. All levels use the full model's atlas, pivot and transform.
 
 `./test-native.sh` compares the submitted street scenery triangle count with full detail across all 201 spawns at 1280 × 720. The smoke test logs mean elapsed time over the 30 frames before each screenshot. This includes engine and presentation overhead and can vary with shader compilation and frame caps.
+
+## Weather and seasons
+
+New games begin on May 1. The game clock drives the pre-monsoon, monsoon, post-monsoon and winter seasons. Sunrise and sunset shift through the year. The phone shows the season, current conditions and relative humidity. The street HUD flags rain and fog. Cloud cover and wind change as rain fronts move through. Humid air softens distant views, while low winter fog is thickest around dawn and clears through the morning. [Bangladesh Meteorological Department climate normals](https://bmd.gov.bd/file/2016/08/17/pdf/21827.pdf#page=6)
+
+During rain, streets darken, puddles spread from low spots and drops splash onto exposed surfaces. Wet roads dry gradually after a shower. Wind moves tree crowns, market awnings and loose fabric. Thunder follows lightning during storms. Pause to hold the weather at the current game time.
+
+Residents with umbrellas open them on wet streets. In heavier rain, nearby walkers may step under shop cover before continuing. Residents can move or cancel shopping and visits when a downpour affects their departure or return. Essential commutes allow more travel time. Cars, rickshaws and buses slow in low visibility or on wet roads, with **Weather delay** shown in the bus status. The Resident and Day panels show shelter, umbrella use and changes to plans.
+
+Run `./Play.command -DhakaWeatherSmoke -RenderOffscreen -unattended -nosound` to capture fair weather, monsoon rain, lightning and winter fog in `Saved/Weather-*.png`. Weather and road wetness are reconstructed from the household clock when a save loads.
 
 ## Citywide traffic
 
