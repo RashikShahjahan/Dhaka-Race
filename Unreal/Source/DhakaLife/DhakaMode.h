@@ -7,6 +7,10 @@
 #include "DhakaMode.generated.h"
 
 class FDhakaStage;
+namespace Dhaka
+{
+struct Overlay;
+}
 
 UCLASS()
 class ADhakaMode : public AGameModeBase
@@ -34,4 +38,5 @@ class ADhakaHud : public AHUD
     GENERATED_BODY()
   public:
     virtual void DrawHUD() override;
+    void DrawLabel(const FString& Text, const FLinearColor& Tint, const Dhaka::Overlay& Label);
 };

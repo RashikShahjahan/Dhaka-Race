@@ -150,6 +150,24 @@ int main(int argc, char** argv)
         std::abort();
     };
     validate();
+    assert(renderPercent(0, 1280, 720) == 100 && renderPercent(0, 2880, 1800) == 80);
+    assert(renderPercent(0, 7680, 4320) == 50);
+    input.Width = 2880;
+    input.Height = 1800;
+    key(7);
+    assert(g.panel == Panel::Settings);
+    for (int choice : RenderScales)
+    {
+        click(choice ? to_string(choice) + "%" : "Auto");
+        assert(g.renderScale == choice && g.screen.X == 2880 && g.screen.Y == 1800);
+        assert(renderPercent(g.renderScale, g.screen.X, g.screen.Y) == (choice ? choice : 80));
+    }
+    click("Auto");
+    click("Resume");
+    assert(!g.renderScale && g.panel == Panel::None);
+    input.Width = 1280;
+    input.Height = 720;
+    validate();
     auto t = std::chrono::steady_clock::now();
     size_t actors = 0;
     for (int i = 0; i < 600; ++i)

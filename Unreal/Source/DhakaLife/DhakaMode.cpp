@@ -18,11 +18,13 @@
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
 #include "HAL/PlatformFileManager.h"
 #include "HAL/PlatformProcess.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Misc/Paths.h"
 #include "Sound/SoundWaveProcedural.h"
 
@@ -129,6 +131,11 @@ bool FDhakaStage::Start()
         return false;
     }
     SetBones();
+    GConfig->GetInt(TEXT("Dhaka.Display"), TEXT("RenderScale"), SavedScale, GGameUserSettingsIni);
+    const auto& Presets = Dhaka::RenderScales;
+    if (std::find(Presets.begin(), Presets.end(), SavedScale) == Presets.end())
+        SavedScale = 0;
+    Game.renderScale = SavedScale;
     SetupWorld();
     return true;
 }
@@ -280,6 +287,24 @@ void FDhakaStage::Play(const Dhaka::Audio& Cue)
     Sound.Component->SetVolumeMultiplier(Cue.Volume);
     Sound.Component->Play();
 }
+void FDhakaStage::ApplyRenderScale()
+{
+    if (Game.renderScale != SavedScale)
+    {
+        SavedScale = Game.renderScale;
+        GConfig->SetInt(TEXT("Dhaka.Display"), TEXT("RenderScale"), SavedScale, GGameUserSettingsIni);
+        GConfig->Flush(false, GGameUserSettingsIni);
+    }
+    const int32 Percent = Dhaka::renderPercent(SavedScale, Input.Width, Input.Height);
+    if (AppliedPercent == Percent)
+        return;
+    static auto* Scale = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"));
+    Scale->Set(float(Percent), ECVF_SetByGameSetting, TEXT("DhakaDisplay"));
+    AppliedPercent = Percent;
+    UE_LOG(LogTemp, Display, TEXT("Dhaka display %dx%d, 3D scale %g%% (setting %d)"),
+           Input.Width, Input.Height, Scale->GetFloat(), SavedScale);
+}
+
 void FDhakaStage::Tick(float Dt)
 {
     if (Failed)
@@ -366,6 +391,7 @@ void FDhakaStage::Tick(float Dt)
                 Game.quit = true;
         }
         Game.tick(Input);
+        ApplyRenderScale();
         Consume();
     }
     catch (const std::exception& Error)
@@ -376,6 +402,9 @@ void FDhakaStage::Tick(float Dt)
 }
 void FDhakaStage::Stop()
 {
+    if (AppliedPercent)
+        IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"))->Unset(
+            ECVF_SetByGameSetting, TEXT("DhakaDisplay"));
     if (SmokeFrame < 0 && !Game.save())
         UE_LOG(LogTemp, Warning, TEXT("Could not write household save"));
     if (IsValid(WorldRoot))

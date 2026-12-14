@@ -1,7 +1,12 @@
 #include "Stage.h"
 #include "DhakaMode.h"
+#include "CanvasItem.h"
+#include "Engine/Canvas.h"
 #include "Engine/Engine.h"
+#include "Engine/Font.h"
 #include "Engine/Texture2D.h"
+#include "Fonts/FontMeasure.h"
+#include "Framework/Application/SlateApplication.h"
 #include "InputCoreTypes.h"
 
 void FDhakaStage::Poll()
@@ -69,6 +74,26 @@ void FDhakaStage::Poll()
     Input.Dx = Input.Dy = 0;
 }
 
+void ADhakaHud::DrawLabel(const FString& Text, const FLinearColor& Tint, const Dhaka::Overlay& Label)
+{
+    if (Text.IsEmpty())
+        return;
+    const auto& R = Label.Area;
+    // Rasterize at the requested pixel size instead of magnifying a small glyph atlas.
+    auto Font = GEngine->GetMediumFont()->GetLegacySlateFontInfo();
+    Font.Size = FMath::Max(1.f, FMath::RoundToFloat(Label.Size * 72.f / 96.f));
+    const auto Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+    const FVector2D Size = Measure->Measure(Text, Font);
+    if (Size.X <= 0 || Size.Y <= 0)
+        return;
+    const double Fit = FMath::Min(1.0, FMath::Min(R.W / Size.X, R.H / Size.Y));
+    const FVector2D Position(FMath::RoundToDouble(R.X + (Label.Centered ? (R.W - Size.X * Fit) * .5 : 0)),
+                             FMath::RoundToDouble(R.Y + (R.H - Size.Y * Fit) * .5));
+    FCanvasTextStringViewItem Item(Position, Text, Font, Tint);
+    Item.Scale = FVector2D(Fit, Fit);
+    Canvas->DrawItem(Item);
+}
+
 void FDhakaStage::Paint(ADhakaHud& Hud)
 {
     for (const auto& Label : Labels)
@@ -83,18 +108,7 @@ void FDhakaStage::Paint(ADhakaHud& Hud)
                                 Tint);
         }
         else if (D.Size > 0)
-        {
-            if (Label.Text.IsEmpty())
-                continue;
-            UFont* Font = GEngine->GetMediumFont();
-            float W = 0, H = 0;
-            Hud.GetTextSize(Label.Text, W, H, Font, 1);
-            if (W <= 0 || H <= 0)
-                continue;
-            const float Scale = FMath::Min(R.W / W, 1.18f * D.Size / H);
-            Hud.DrawText(Label.Text, Tint, R.X + (D.Centered ? (R.W - W * Scale) * .5f : 0),
-                         R.Y + (R.H - H * Scale) * .5f, Font, Scale);
-        }
+            Hud.DrawLabel(Label.Text, Tint, D);
         else if (FMath::Abs(D.Angle) > .001f)
         {
             FVector2D Center(R.X + R.W * .5f, R.Y + R.H * .5f);

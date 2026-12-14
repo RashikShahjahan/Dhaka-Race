@@ -51,6 +51,8 @@ class FDhakaStage
     TStrongObjectPtr<UMaterialInterface> Skin;
     TStrongObjectPtr<UTexture2D> Bones;
     Dhaka::Request Input;
+    int32 SavedScale = 0, AppliedPercent = 0;
+    void ApplyRenderScale();
     FString Runtime;
     ACameraActor* Camera = nullptr;
     USceneCaptureComponent2D* Reflection = nullptr;

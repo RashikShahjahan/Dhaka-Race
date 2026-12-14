@@ -14,6 +14,12 @@ After packaging, open `Saved/StagedBuilds/Mac/DhakaLife.app` to run the standalo
 - Space pauses. Keys 1, 2 and 3 select speed. Escape closes panels, clears tracking or opens settings.
 - Start with `./Play.command -home` to go directly to the apartment.
 
+### Retina and 3D resolution
+
+Press Escape to open Settings and choose a **3D resolution**. The game uses Retina pixels for the HUD and menus at every scale. **Auto** adjusts to window size, aiming for about 3.3 million scene pixels between 50% and 100%. For example, a 2880 × 1800 window renders the city at 2304 × 1440 with Auto. Choose **100%** for full detail or a lower percentage for a higher frame rate. The setting takes effect immediately and is saved locally in `GameUserSettings.ini`, independently of the household.
+
+`Play.command` requests a 2880 × 1800 window, equivalent to 1440 × 900 points at 2×. Unreal picks a smaller size when needed. To choose an output size in pixels, use `./Play.command -ResX=2560 -ResY=1600`. Offscreen tests default to 1440 × 900 unless you specify a size.
+
 The native save is `SaveGames/Native.sav` under Unreal's project Saved directory. The game saves every 30 seconds and at normal exit. For editor game mode this is usually `Unreal/Saved/SaveGames/Native.sav`. Packaged games use the platform-specific Saved directory. Saves from earlier versions are not imported.
 
 ## Build and test

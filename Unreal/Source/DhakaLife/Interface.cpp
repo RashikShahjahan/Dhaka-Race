@@ -563,22 +563,35 @@ void Game::hud()
         break;
     }
     case Panel::Settings:
-        title("Dhaka Life");
-        button({x, y + 84, 568, 55}, autonomy ? "Autonomy on" : "Autonomy off",
+    {
+        title("Settings");
+        button({x, y + 64, 276, 52}, autonomy ? "Autonomy on" : "Autonomy off",
                [this]() { autonomy = !autonomy; });
-        button({x, y + 157, 568, 55}, music ? "Music on" : "Music off",
+        button({x + 292, y + 64, 276, 52}, music ? "Music on" : "Music off",
                [this]()
                {
                    music = !music;
                    sound(music ? "music" : "", 1, music);
                });
-        button({x, y + 230, 568, 55}, "Save household",
+        const int percent = renderPercent(renderScale, screen.X, screen.Y);
+        auto pixels = [percent](float n) { return to_string(int(std::round(n * percent / 100))); };
+        label({x, y + 138, 568, 36}, "3D resolution    " + pixels(screen.X) + " x " + pixels(screen.Y) +
+                                         "   (" + to_string(percent) + "%)", 20);
+        float left = x;
+        for (int choice : RenderScales)
+        {
+            button({left, y + 184, 88, 48}, choice ? to_string(choice) + "%" : "Auto",
+                   [this, choice]() { renderScale = choice; }, choice == renderScale);
+            left += 96;
+        }
+        label({x, y + 238, 568, 34}, "Lower scales improve frame rate. Menus stay at full resolution.", 16);
+        button({x, y + 300, 568, 55}, "Save household",
                [this]()
                {
                    news = save() ? "Household saved" : "Save failed";
                    open(Panel::None);
                });
-        button({x, y + 303, 568, 55}, "Save and quit",
+        button({x, y + 371, 568, 55}, "Save and quit",
                [this]()
                {
                    quit = save();
@@ -587,6 +600,7 @@ void Game::hud()
                });
         button({x, y + 454, 568, 55}, "Resume", [this]() { open(Panel::None); }, true);
         break;
+    }
     default:
         break;
     }

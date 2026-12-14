@@ -13,5 +13,16 @@ if [[ ! -f Binaries/Mac/libUnrealEditor-DhakaLife.dylib ]]; then
 else
     python3 prepare.py
 fi
-exec "$editor" "$PWD/DhakaLife.uproject" -game -windowed -ResX=1440 -ResY=900 -NoSplash "$@"
+# Keep the original 1440 x 900 point window at 2x. Unreal fits smaller displays.
+size="2880x1800"
+for arg in "$@"; do
+    case "$arg" in
+        -[Rr]es[XxYy]=*) size=""; break ;;
+        -[Rr]ender[Oo]ff[Ss]creen) size="1440x900" ;;
+    esac
+done
+if [[ -n "$size" ]]; then
+    set -- "$@" "-ResX=${size%x*}" "-ResY=${size#*x}"
+fi
+exec "$editor" "$PWD/DhakaLife.uproject" -game -windowed -NoSplash "$@"
 

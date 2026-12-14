@@ -16,6 +16,15 @@ using std::to_string;
 using std::vector;
 constexpr float Units = .08f, Rad = .01745329252f;
 constexpr float TerrainHeight = -.006f;
+inline constexpr std::array<int, 6> RenderScales{0, 50, 60, 75, 85, 100};
+inline int renderPercent(int choice, float width, float height)
+{
+    if (choice)
+        return choice;
+    // Auto targets about 3.3 million scene pixels. The HUD always uses the full viewport.
+    const float ratio = (2304.f * 1440.f) / std::max(1.f, width * height);
+    return std::clamp(int(std::round(100.f * std::sqrt(ratio))), 50, 100);
+}
 struct Request
 {
     int Width = 0, Height = 0, Kind = 0, Key = 0, Button = 0, Clicks = 0;
@@ -309,6 +318,7 @@ struct Game
     int clock = 480, funds = 2500, bond = 32, selected = 0, palette = 0, upgrades = 0, visits = 0;
     int home = 0, dest = 0, tracked = -1, bus = -1, focus = 0, line = 0, firstStop = -1, page = 0, speed = 1;
     int totals[8]{}, nextRoad = 1000;
+    int renderScale = 0;
     bool autonomy = true, inside = false, planning = false, quit = false, drag = false, music = true,
          walking = false;
     Panel panel = Panel::None;
