@@ -1,0 +1,33 @@
+# Dhaka Life model credits
+
+The additional models packed into `Assets/StreamingAssets/Dhaka/art.bin` are from the following [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) collections. The app includes the credits in `Dhaka/ATTRIBUTION.txt` and loads everything locally.
+
+* **Quaternius** contributed the source designs for the modular clothing, hair and backpack. See [Ultimate Modular Characters](https://quaternius.com/packs/ultimatemodularcharacters.html), [Ultimate Modular Women](https://quaternius.com/packs/ultimatemodularwomen.html), [Universal Base Characters](https://quaternius.com/packs/universalbasecharacters.html) and [Survival Pack](https://quaternius.com/packs/survival.html).
+* **Kenney** created the [Car Kit](https://kenney.nl/assets/car-kit), [Food Kit](https://kenney.nl/assets/food-kit), [Furniture Kit](https://kenney.nl/assets/furniture-kit) and [Nature Kit](https://kenney.nl/assets/nature-kit). The packer flattens node transforms, normalizes dimensions, converts winding and bakes material colours into the vertices.
+
+The game fits the modular clothing to its own skeleton and pairs it with locally modelled faces, saris, lungis, panjabis, salwar kameez and scarves. The cycle rickshaw, CNG and bus use custom geometry in `VehicleModels.cs`. The 32 GLBs under `Dhaka/Models` come from the supplied game. See [the original credits](ATTRIBUTION.txt) for those sources and the other bundled content.
+
+## Rebuilding the optional model pack
+
+The checked-in pack is ready to use. To reproduce it, place the following GLBs under `build/kits`. The links pin the distribution revisions. Each filename in the table has a `.glb` suffix.
+
+| Distribution and folder | File stems | Local names |
+| --- | --- | --- |
+| [Quaternius showcase](https://github.com/trebeljahr/quaternius-showcase/tree/e47a86cdc6a7c57ea8c8e515602953da2e24c50e/public/glb) `modular_men` | Casual, Casual2, Suit, Worker | Prefix with `modular_men` |
+| Same distribution, `modular_women` | Casual, Suit, Worker | Prefix with `modular_women` |
+| Same distribution, `survival_pack` | Backpack | survival_pack |
+| [The Lost Storm](https://github.com/marginsystems/the-lost-storm/tree/0c05e8f05e033952a71254062aea55d0898d60ee/public/models/wear) | man/hair, woman/hair | man, woman |
+| [TGE assets](https://github.com/Hidencod/tge-assets/tree/910146fb1a9e598f9eafd3bf0fa6ef8294d5f693/packs) `car-kit` | taxi, sedan, van, suv, hatchback-sports, delivery | Unchanged |
+| Same distribution, `food-kit` | apple, banana, grapes, pineapple, pear, bowl, plate, cup-tea, pot-stew, bread, egg-cooked, watermelon, pumpkin, cabbage, eggplant, tomato | Unchanged |
+| Same distribution, `furniture-kit` | pottedplant, plantsmall2, plantsmall3, chaircushion, chairdesk, laptop, books, kitchenblender, kitchencoffeemachine, bench | Unchanged |
+| Same distribution, `nature-kit` | plant-bushdetailed, flower-redb, flower-yellowa | Unchanged |
+
+With Python 3, NumPy, ImageMagick 7 and Node.js installed, run the following from the project root. Meshoptimizer decodes the compressed hairstyles during conversion.
+
+```sh
+npm install --prefix build/kits --ignore-scripts --no-audit --no-fund meshoptimizer@0.24.0
+python3 Tools/pack_models.py build/kits
+python3 Tools/check_data.py
+```
+
+The separate Bangla lettering atlas is rendered text. To regenerate it on macOS with Kohinoor Bangla, run `swift Tools/lettering.swift`.

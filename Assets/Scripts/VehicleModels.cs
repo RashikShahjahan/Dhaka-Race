@@ -104,9 +104,9 @@ public static class VehicleModels
         }
         m.Box(0,.409f,.809f,.016f,.173f,.018f,rubber);
         m.Box(0,.49f,.798f,.283f,.058f,.024f,tyre);
-        m.Box(0,.49f,.812f,.181f,.018f,.01f,amber);
+        m.Sign(0,.49f,.813f,.229f,.064f,6,amber,true);
         m.Box(0,.489f,-.82f,.215f,.047f,.022f,tyre);
-        m.Box(0,.49f,-.834f,.14f,.015f,.01f,amber);
+        m.Sign(0,.489f,-.834f,.21f,.06f,7,amber);
         // Window seal, painted chevrons and a floral medallion above
         // the rear engine vents are visible from the chase camera.
         m.Box(0,.342f,-.821f,.406f,.014f,.018f,rubber);
@@ -142,40 +142,6 @@ public static class VehicleModels
         return m.BuildMesh("City bus");
     }
 
-    public static Mesh Car(int paint,bool taxi,bool van)
-    {
-        var m=new Pottery();
-        float rear=van?-.46f:-.41f,roof=van?.366f:.307f;
-        Panel(m,new(.059f,.173f,rear+.015f,.381f),new(.097f,.193f,rear,.416f),rubber);
-        Panel(m,new(.097f,.193f,rear,.416f),new(.162f,.191f,rear,.402f),paint);
-        Panel(m,new(.162f,.191f,rear,.402f),new(.192f,.183f,rear+.015f,.264f),paint,paint);
-        Panel(m,new(.19f,.18f,van?-.437f:-.315f,.251f),new(roof,.149f,van?-.41f:-.18f,.105f),glass);
-        Panel(m,new(roof,.149f,van?-.41f:-.18f,.105f),new(roof+.015f,.133f,van?-.393f:-.155f,.09f),paint,paint);
-        for(int s=-1;s<=1;s+=2)
-        {
-            Wheel(m,s*.177f,-.265f,.079f);
-            Wheel(m,s*.177f,.256f,.079f);
-            m.Box(.186f*s,.18f,-.045f,.011f,.012f,.59f,chrome);
-            m.Box(.139f*s,.136f,.404f,.083f,.042f,.022f,lamp);
-            m.Box(.13f*s,.143f,rear,.092f,.04f,.022f,red);
-            m.Box(.196f*s,.205f,.171f,.05f,.029f,.044f,paint);
-            for(int j=0;j<(van?2:1);j++)
-            {
-                float z=-.027f-j*.222f;
-                Vector3 lo=new(.182f*s,.19f,z),hi=new(.152f*s,roof,z),gap=Vector3.forward*.024f*s;
-                m.Face(lo,hi,hi+gap,lo+gap,rubber);
-            }
-        }
-        m.Box(0,.114f,.413f,.18f,.048f,.014f,tyre);
-        m.Box(0,.124f,rear-.006f,.083f,.033f,.01f,ivory);
-        if(taxi)
-        {
-            m.Box(0,.339f,-.038f,.132f,.042f,.052f,amber);
-            m.Box(0,.337f,-.038f,.111f,.016f,.055f,tyre);
-        }
-        return m.BuildMesh(van?"Microbus":taxi?"Taxi":"Saloon");
-    }
-
     public static Mesh Cng()
     {
         const int green=0x128257;
@@ -198,5 +164,114 @@ public static class VehicleModels
             m.Box(s*.172f,.318f,.156f,.038f,.056f,.034f,rubber);
         }
         return m.BuildMesh("CNG");
+    }
+
+    // A cycle rickshaw faces +Z. The hood ribs fan out from the seat hinge.
+    public static Mesh Rickshaw(int paint,int lining)
+    {
+        var m=new Pottery();
+        const int blue=0x156467, rose=0xf12e57, gold=0xffbd32;
+        void Tube(Vector3 a,Vector3 b,float r,int c)
+        {
+            var axis=(b-a).normalized;
+            var x=Vector3.Cross(axis,Abs(axis.x)>.9f?Vector3.up:Vector3.right).normalized*r;
+            var y=Vector3.Cross(axis,x);
+            Vector3 p=x;
+            for(int i=1;i<=6;i++)
+            {
+                var q=x*Cos(i*PI/3)+y*Sin(i*PI/3);
+                m.Face(a+p,a+q,b+q,b+p,c);
+                p=q;
+            }
+        }
+        void Spokes(float x,float z)
+        {
+            var hub=new Vector3(x,.103f,z);
+            Vector3 Ring(int i,float r) => hub+new Vector3(0,Cos(i*PI/14),Sin(i*PI/14))*r;
+            for(int i=0;i<28;i++)
+            {
+                var a=Ring(i,.096f);
+                var b=Ring(i+1,.096f);
+                Tube(a,b,.009f,tyre);
+                Tube(Ring(i,.087f),Ring(i+1,.087f),.003f,chrome);
+                if(i%2==0) Tube(hub,a,.00125f,chrome);
+            }
+            Tube(hub-Vector3.right*.019f,hub+Vector3.right*.019f,.011f,blue);
+        }
+        Spokes(0,.322f);
+        var saddle=new Vector3(0,.278f,.042f);
+        var crank=new Vector3(0,.116f,.102f);
+        var stem=new Vector3(0,.308f,.251f);
+        Tube(crank,saddle,.01f,paint);
+        Tube(saddle-Vector3.up*.027f,new Vector3(0,.248f,.27f),.008f,paint);
+        Tube(crank,new Vector3(0,.198f,.286f),.01f,paint);
+        Tube(crank,new Vector3(0,.103f,-.201f),.01f,blue);
+        Tube(stem,new Vector3(0,.163f,.298f),.007f,chrome);
+        m.Box(0,.277f,.042f,.078f,.019f,.081f,tyre);
+        m.Box(0,.15f,-.074f,.288f,.029f,.128f,blue);
+        m.Box(0,.205f,-.214f,.302f,.137f,.174f,paint);
+        m.Box(0,.277f,-.212f,.313f,.036f,.185f,rose);
+        m.Box(0,.339f,-.289f,.299f,.118f,.041f,lining);
+        Tube(new(-.17f,.103f,-.201f),new(.17f,.103f,-.201f),.012f,tyre);
+        for(int s=-1;s<=1;s+=2)
+        {
+            Spokes(.178f*s,-.201f);
+            Tube(new(.017f*s,.103f,.322f),new(0,.185f,.285f),.005f,chrome);
+            Tube(stem,new(.062f*s,.316f,.247f),.006f,chrome);
+            Tube(new(.062f*s,.316f,.247f),new(.05f*s,.316f,.19f),.008f,tyre);
+            Tube(new(.14f*s,.271f,-.14f),new(.14f*s,.349f,-.152f),.007f,gold);
+            Tube(new(.14f*s,.349f,-.152f),new(.14f*s,.36f,-.291f),.01f,blue);
+            for(int j=0;j<14;j++)
+            {
+                Vector3 Arch(int t) => new(.178f*s,.103f+.115f*Sin(t*PI/14),-.201f+.115f*Cos(t*PI/14));
+                Tube(Arch(j),Arch(j+1),.017f,j%4==0?gold:paint);
+            }
+        }
+
+        Vector3 Hood(int i,int j)
+        {
+            float a=(i-8)*PI/16, b=(j-7)*.217f;
+            return new(.183f*Sin(a),.344f+(.12f+.123f*Cos(a))*Cos(b),-.198f+.156f*Sin(b));
+        }
+        for(int j=0;j<11;j++)
+        for(int i=0;i<16;i++)
+        {
+            var a=Hood(i,j); var b=Hood(i+1,j); var c=Hood(i+1,j+1); var d=Hood(i,j+1);
+            m.Face(a,d,c,b,j%3==0?lining:paint);
+            m.Face(a,b,c,d,0x9c363e);
+            if(j%3==0 || j==10) Tube(a,b,.004f,gold);
+            if(j==10)
+            {
+                Tube(d,c,.008f,gold);
+                var p=(d+c)*.5f;
+                Tube(p,p-Vector3.up*(i%2==0?.027f:.018f),.006f,i%2==0?rose:lining);
+            }
+            if(i==0 || i==15)
+            {
+                var hinge=new Vector3(i==0?-.167f:.167f,.335f,-.193f);
+                var start=i==0?a:b; var end=i==0?d:c;
+                m.Face(start,hinge,end,end,paint);
+                m.Face(end,hinge,start,start,paint);
+                if(j%2==0) Tube(start,hinge,.004f,gold);
+            }
+        }
+        // Enamel backboard with a painted lotus, leaf sprays and tassels.
+        m.Box(0,.277f,-.328f,.319f,.182f,.057f,blue);
+        for(int s=-1;s<=1;s+=2)
+        {
+            m.Box(0,.277f+.076f*s,-.36f,.304f,.012f,.008f,gold);
+            m.Box(.148f*s,.277f,-.36f,.009f,.149f,.008f,ivory);
+            for(int i=0;i<4;i++)
+            {
+                float x=(.054f+i*.022f)*s;
+                m.Oval(x,.243f+i*.016f,-.364f,.019f,.05f,.008f,0x7fde73,s*32,0,8);
+                m.Oval(x,.317f-i*.005f,-.364f,.017f,.017f,.008f,ivory,0,0,8);
+                Tube(new(x,.19f,-.33f),new(x,.158f,-.33f),.006f,i%2==0?rose:gold);
+            }
+        }
+        for(int i=-2;i<=2;i++)
+            m.Oval(i*.016f,.278f-Abs(i)*.009f,-.367f,.029f,.078f,.009f,rose,-i*28,0,10);
+        m.Oval(0,.242f,-.37f,.073f,.019f,.01f,gold);
+        return m.BuildMesh("Dhaka cycle rickshaw");
     }
 }

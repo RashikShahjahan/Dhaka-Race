@@ -35,8 +35,11 @@ public static class StreetArt
                 {
                     bool window=act!=Activity.School;
                     m.Box(j*1.33f,1.47f,2.34f,1.36f,1.34f,.11f,window?0x598a93:0x256257);
-                    for(int i=-1;i<=1;i++) m.Box(j*1.33f+(window?i*.32f:0),1.47f+(window?0:i*.29f),
-                        2.27f,window?.054f:1-.17f*i,window?1.35f:.056f,.05f,ivory);
+                    for(int i=-1;i<=1;i++)
+                    {
+                        if(window) m.Box(j*1.33f+i*.32f,1.47f,2.27f,.054f,1.35f,.05f,ivory);
+                        else m.Sign(j*1.33f,1.47f-i*.37f,2.28f,1.26f,.36f,(j<0?1:4)+i,i<0?0xffdc73:ivory);
+                    }
                 }
             }
             m.Box(0,1.95f,2.35f,.68f,.11f,.27f,wood);
@@ -95,10 +98,7 @@ public static class StreetArt
             m.Box(0,.741f,-.623f,1.045f,.061f,.602f,0x2c58855);
             if(act==Activity.Work)
             {
-                m.Box(0,.787f,-.628f,.52f,.031f,.312f,dark);
-                m.Box(0,.952f,-.783f,.52f,.342f,.026f,0x294458);
-                m.Box(0,.953f,-.765f,.495f,.299f,.011f,0x18cd5df);
-                m.Oval(0,.95f,-.799f,.058f,.058f,.01f,ivory);
+                m.Model("laptop",0,.772f,-.673f,.521f,.365f,.38f,180);
             }
             if(act==Activity.School)
             {
@@ -111,15 +111,17 @@ public static class StreetArt
             }
             if(act==Activity.Eating)
             {
-                m.Pot(0,.79f,-.56f,.132f,.169f,.047f,ivory);
-                m.Soft(0,.825f,-.56f,.199f,.078f,.212f,0xffba37,.9f);
-                m.Pot(.29f,.861f,-.65f,.061f,.066f,.18f,0x338d9a);
+                m.Model("plate",0,.772f,-.56f,.342f,.041f,.342f);
+                m.Model("bread",0,.804f,-.56f,.205f,.043f,.213f,12);
+                m.Model("egg-cooked",0,.846f,-.56f,.157f,.045f,.144f);
+                m.Model("cup-tea",.311f,.772f,-.65f,.19f,.134f,.185f);
             }
             if(act==Activity.Shopping)
             {
                 m.Box(0,.831f,-.74f,1.3f,.13f,.64f,0xc8653a);
-                for(int k=-2;k<=2;k++) for(int j=-1;j<=1;j+=2)
-                    m.Oval(k*.243f,1,-.74f+j*.14f,.21f,.213f,.21f,k<0?0xf14231:k==0?leaf:0xffb127,0,0,8);
+                string[] fruit={"pineapple","apple","cabbage","pumpkin","eggplant"};
+                for(int k=0;k<5;k++) for(int j=-1;j<=1;j+=2)
+                    m.Model(fruit[k],(k-2)*.243f,.896f,-.74f+j*.14f,.209f,k==0?.361f:.209f,.214f,k*33);
             }
         }
         return m.BuildMesh(act.ToString());

@@ -23,8 +23,20 @@ public static class LifeBuild
         UnityEngine.Object.DestroyImmediate(map);
         foreach(string file in Directory.GetFiles(Path.Combine(Application.streamingAssetsPath,"Dhaka/Models"),"*.glb"))
         {
-            var mesh=DhakaModel.Load(Path.GetFileNameWithoutExtension(file));
-            Expect(mesh.vertexCount>0 && mesh.bounds.size.sqrMagnitude>0,"Scenery import");
+            string name=Path.GetFileNameWithoutExtension(file);
+            bool street=Array.IndexOf(CityScenery.designs,name)>=0;
+            var paint=street?new Material(Resources.Load<Shader>("Terracotta")):null;
+            var mesh=DhakaModel.Load(name,paint);
+            Expect(mesh.vertexCount>0 && mesh.bounds.size.sqrMagnitude>0,"Scenery import "+name);
+            if(street)
+            {
+                if(paint.IsKeywordEnabled("PAINTED"))
+                {
+                    Expect(mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord0),"Missing UVs "+name);
+                    UnityEngine.Object.DestroyImmediate(paint.mainTexture);
+                }
+                UnityEngine.Object.DestroyImmediate(paint);
+            }
             UnityEngine.Object.DestroyImmediate(mesh);
         }
         foreach(var person in Neighbour.All)

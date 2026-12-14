@@ -24,18 +24,22 @@ Shader "Dhaka/Terracotta"
                 float3 world : TEXCOORD2;
                 float3 rest : TEXCOORD3;
             };
+            float4 _ClothColor, _TrimColor;
             varying vert(appdata_full v) {
                 varying o;
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.normal = UnityObjectToWorldNormal(v.normal);
                 o.color = v.color;
+                // UV1 marks dyeable fabric on shared resident meshes.
+                o.color.rgb=lerp(o.color.rgb,_ClothColor.rgb,v.texcoord1.x*_ClothColor.a);
+                o.color.rgb=lerp(o.color.rgb,_TrimColor.rgb,v.texcoord1.y*_TrimColor.a);
                 o.world=mul(unity_ObjectToWorld,v.vertex).xyz;
                 o.rest=v.texcoord.xyz;
                 TRANSFER_SHADOW(o)
                 return o;
             }
             float4 _SkyTint;
-            sampler2D _MainTex;
+            sampler2D _MainTex, _Lettering;
             float _Apartment;
             float4 _Soles[4];
             float grain(float2 p) {
@@ -60,6 +64,11 @@ Shader "Dhaka/Terracotta"
                 albedo*=paint.rgb*lerp(float3(.78,.88,.94),float3(1.06,.95,.81),tint);
                 #endif
                 float type=round(i.color.a*255);
+                if(type>=10 && type<18) {
+                    float2 uv=float2(i.rest.x,(type-10+i.rest.y)*.125);
+                    clip(tex2D(_Lettering,uv).a-.38);
+                    return float4(albedo,1);
+                }
                 if(type<1) return float4(albedo,1);
                 float spec=.025,shine=24,rim=.055;
                 if(type==245) {
@@ -83,6 +92,16 @@ Shader "Dhaka/Terracotta"
                 if(type==236) {
                     albedo*=.95+.07*grain(i.world.xy*235+i.world.z*113);
                     rim=.13;
+                }
+                if(type==99) {
+                    // Checked lungi, woven in the garment's rest coordinates.
+                    float2 p=float2(i.rest.x+.47*i.rest.z,i.rest.y)*11;
+                    float2 grid=abs(frac(p)-.5);
+                    float2 aa=max(fwidth(p),.015);
+                    float2 stripe=1-smoothstep(.09-aa,.09+aa,grid);
+                    float2 thread=1-smoothstep(.02,.02+aa,abs(grid-.23));
+                    albedo=lerp(albedo,_TrimColor.rgb,.56*max(stripe.x,stripe.y));
+                    albedo=lerp(albedo,float3(.92,.91,.78),.64*max(thread.x,thread.y));
                 }
                 if(type==120 || type==30) {
                     // Woven, staggered lozenges in rest space follow the cloth.
@@ -153,10 +172,12 @@ Shader "Dhaka/Terracotta"
             struct varying {
                 V2F_SHADOW_CASTER;
                 float2 uv : TEXCOORD1;
+                float finish : TEXCOORD2;
             };
             varying vert(appdata_full v) {
                 varying o;
                 o.uv=v.texcoord.xy;
+                o.finish=v.color.a*255;
                 TRANSFER_SHADOW_CASTER_NORMALOFFSET(o)
                 return o;
             }
@@ -164,6 +185,8 @@ Shader "Dhaka/Terracotta"
                 #if PAINTED
                 clip(i.uv.x < -1 ? 1 : tex2D(_MainTex,i.uv).a-.36);
                 #endif
+                // Flat painted lettering casts no shadow.
+                if(i.finish>9.5 && i.finish<17.5) discard;
                 SHADOW_CASTER_FRAGMENT(i)
             }
             ENDCG

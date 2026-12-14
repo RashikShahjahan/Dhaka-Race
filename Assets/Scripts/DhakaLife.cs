@@ -53,7 +53,7 @@ public partial class DhakaLife : MonoBehaviour
         population=new CityPopulation(city);
         transit=new Transit(city,home,population);
         Application.targetFrameRate=60;
-        QualitySettings.vSyncCount=1;
+        QualitySettings.vSyncCount=preview?0:1;
         QualitySettings.antiAliasing=4;
         QualitySettings.shadows=ShadowQuality.All;
         QualitySettings.shadowResolution=ShadowResolution.VeryHigh;
@@ -79,6 +79,7 @@ public partial class DhakaLife : MonoBehaviour
         sun.shadowStrength=.92f;
         sun.shadowBias=.04f;
         sun.shadowNormalBias=.19f;
+        Shader.SetGlobalTexture("_Lettering",Resources.Load<Texture2D>("Lettering"));
         clay=new Material(Resources.Load<Shader>("Terracotta"));
         new Waterfront().Bake("Buriganga",transform,clay);
         Furnish();
@@ -192,7 +193,7 @@ public partial class DhakaLife : MonoBehaviour
         float track=Mathf.Max(close,Mathf.InverseLerp(1.4f,2.6f,(target-middle).magnitude));
         var aim=Vector3.Lerp(new Vector3(0,.83f,0),Vector3.Lerp(middle,target,track),detail);
         float portrait=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.115f,.23f,zoom));
-        aim=Vector3.Lerp(aim,away==null?actors[home.selected].FaceCentre-Vector3.up*.26f:target+Vector3.up*.36f,portrait);
+        aim=Vector3.Lerp(aim,away==null?actors[home.selected].FaceCentre-Vector3.up*.159f:target+Vector3.up*.36f,portrait);
         if(away==null && (home.Joining(home.Active) || home.Active.Current?.Together==true))
             aim=Vector3.Lerp(aim,new Vector3(-.56f,.8f,.42f),detail*(1-close));
         if(!cameraReady || zoom==1) cameraAim=aim;
@@ -207,10 +208,99 @@ public partial class DhakaLife : MonoBehaviour
     Vector3 cameraAim;
     bool cameraReady;
 
+    // Contact sheets make it possible to inspect every outfit after retargeting.
+    void PreviewWardrobe()
+    {
+        var studio=new GameObject("Wardrobe preview").AddComponent<Camera>();
+        studio.enabled=false;
+        studio.orthographic=true;
+        studio.orthographicSize=2.2f;
+        studio.clearFlags=CameraClearFlags.SolidColor;
+        studio.backgroundColor=Pottery.C(0xebe1cb);
+        studio.cullingMask=1<<9;
+        studio.transform.position=new Vector3(0,2.06f,-6);
+        var old=RenderTexture.active;
+        var frame=RenderTexture.GetTemporary(2048,1024,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Default,4);
+        studio.targetTexture=frame;
+        var photo=new Texture2D(frame.width,frame.height,TextureFormat.RGB24,false);
+        const int columns=9, count=columns*2;
+        for(int page=0;page*count<Figure.ResidentLooks;page++)
+        {
+            var cast=new GameObject("Cast");
+            for(int j=0;j<count && page*count+j<Figure.ResidentLooks;j++)
+            {
+                int style=4+page*count+j;
+                var actor=new Housemate(style,clay);
+                actor.root.SetParent(cast.transform);
+                foreach(var child in actor.root.GetComponentsInChildren<Transform>(true)) child.gameObject.layer=9;
+                actor.SizeFor(style*19,style>=46?70:style>=36?12:30);
+                actor.Explore(new Vector3((j%columns-4)*.923f,2.1f-2.02f*(j/columns),0),
+                    180+17*(j%3-1),style*.29f,false);
+            }
+            studio.Render();
+            RenderTexture.active=frame;
+            photo.ReadPixels(new Rect(0,0,frame.width,frame.height),0,0);
+            File.WriteAllBytes(Path.Combine(Application.temporaryCachePath,$"life-Cast{page}.png"),photo.EncodeToPNG());
+            cast.SetActive(false);
+            Destroy(cast);
+        }
+        var cycle=VehicleModels.Rickshaw(0xc52241,0x009b91);
+        var rider=Figure.StreetCycle(21,true);
+        studio.orthographicSize=.43f;
+        studio.transform.position=new Vector3(0,.315f,-3);
+        var display=new GameObject("Rickshaws");
+        for(int i=0;i<2;i++)
+        {
+            void Place(Mesh mesh,Vector3 offset,float yaw,float size)
+            {
+                var part=new GameObject(mesh.name);
+                part.layer=9;
+                part.transform.SetParent(display.transform);
+                var rotation=Quaternion.Euler(0,i==0?33:-102,0);
+                part.transform.position=new Vector3(i==0?-.45f:.364f,0,0)+rotation*offset;
+                part.transform.rotation=rotation*Quaternion.Euler(0,yaw,0);
+                part.transform.localScale=Vector3.one*size;
+                part.AddComponent<MeshFilter>().sharedMesh=mesh;
+                part.AddComponent<MeshRenderer>().sharedMaterial=clay;
+            }
+            Place(cycle,Vector3.zero,0,1);
+            Place(rider[i*2],new Vector3(0,.048f,.042f),180,.27f);
+        }
+        studio.Render();
+        RenderTexture.active=frame;
+        photo.ReadPixels(new Rect(0,0,frame.width,frame.height),0,0);
+        File.WriteAllBytes(Path.Combine(Application.temporaryCachePath,"life-Rickshaw.png"),photo.EncodeToPNG());
+        Destroy(display);
+        Destroy(cycle);
+        foreach(var mesh in rider) Destroy(mesh);
+        studio.targetTexture=null;
+        RenderTexture.active=old;
+        RenderTexture.ReleaseTemporary(frame);
+        Destroy(photo);
+        Destroy(studio.gameObject);
+    }
+
+    Texture2D PreviewFrame()
+    {
+        if(!Application.isBatchMode) return ScreenCapture.CaptureScreenshotAsTexture();
+        // Batch players have no presentation surface or IMGUI overlay.
+        var frame=view.targetTexture;
+        view.Render();
+        var old=RenderTexture.active;
+        RenderTexture.active=frame;
+        var texture=new Texture2D(frame.width,frame.height,TextureFormat.RGB24,false);
+        texture.ReadPixels(new Rect(0,0,frame.width,frame.height),0,0);
+        RenderTexture.active=old;
+        return texture;
+    }
+
     // Take deterministic standalone screenshots without reading or altering a household save.
     IEnumerator Preview()
     {
+        if(Application.isBatchMode)
+            view.targetTexture=RenderTexture.GetTemporary(1440,900,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Default,4);
         yield return new WaitForSecondsRealtime(1.4f);
+        PreviewWardrobe();
         foreach(var screen in new[]{Panel.None,Panel.Life,Panel.City,Panel.Activities,Panel.Decor,Panel.Pantry,Panel.People,Panel.Encounter})
         {
             if(screen==Panel.Encounter)
@@ -224,7 +314,7 @@ public partial class DhakaLife : MonoBehaviour
             if(screen==Panel.Life) WatchNearby(city.home);
             yield return null;
             yield return new WaitForEndOfFrame();
-            var texture=ScreenCapture.CaptureScreenshotAsTexture();
+            var texture=PreviewFrame();
             File.WriteAllBytes(Path.Combine(Application.temporaryCachePath,"life-"+screen+".png"),texture.EncodeToPNG());
             Destroy(texture);
             if(screen==Panel.None)
@@ -235,7 +325,7 @@ public partial class DhakaLife : MonoBehaviour
                     cameraReady=false;
                     yield return null;
                     yield return new WaitForEndOfFrame();
-                    var detail=ScreenCapture.CaptureScreenshotAsTexture();
+                    var detail=PreviewFrame();
                     File.WriteAllBytes(Path.Combine(Application.temporaryCachePath,level==1?"life-Flat.png":level<.2f?"life-Portrait.png":"life-Detail.png"),detail.EncodeToPNG());
                     Destroy(detail);
                 }
@@ -246,7 +336,7 @@ public partial class DhakaLife : MonoBehaviour
                 heat=true;
                 yield return null;
                 yield return new WaitForEndOfFrame();
-                var densityImage=ScreenCapture.CaptureScreenshotAsTexture();
+                var densityImage=PreviewFrame();
                 File.WriteAllBytes(Path.Combine(Application.temporaryCachePath,"life-Density.png"),densityImage.EncodeToPNG());
                 Destroy(densityImage);
                 heat=false;
@@ -254,7 +344,7 @@ public partial class DhakaLife : MonoBehaviour
                 magnification=7;
                 yield return null;
                 yield return new WaitForEndOfFrame();
-                var routeImage=ScreenCapture.CaptureScreenshotAsTexture();
+                var routeImage=PreviewFrame();
                 File.WriteAllBytes(Path.Combine(Application.temporaryCachePath,"life-Follow.png"),routeImage.EncodeToPNG());
                 Destroy(routeImage);
             }
@@ -262,7 +352,7 @@ public partial class DhakaLife : MonoBehaviour
         Connect(25);
         yield return null;
         yield return new WaitForEndOfFrame();
-        var photo=ScreenCapture.CaptureScreenshotAsTexture();
+        var photo=PreviewFrame();
         File.WriteAllBytes(Path.Combine(Application.temporaryCachePath,"life-Outing.png"),photo.EncodeToPNG());
         Destroy(photo);
         foreach(string name in new[]{"Street","Walker","School","Gulshan","Night"})
@@ -284,7 +374,7 @@ public partial class DhakaLife : MonoBehaviour
             }
             yield return null;
             yield return new WaitForEndOfFrame();
-            var snap=ScreenCapture.CaptureScreenshotAsTexture();
+            var snap=PreviewFrame();
             File.WriteAllBytes(Path.Combine(Application.temporaryCachePath,"life-"+name+".png"),snap.EncodeToPNG());
             Destroy(snap);
         }
@@ -356,7 +446,7 @@ public partial class DhakaLife : MonoBehaviour
             }
             yield return null;
             yield return new WaitForEndOfFrame();
-            var capture=ScreenCapture.CaptureScreenshotAsTexture();
+            var capture=PreviewFrame();
             File.WriteAllBytes(Path.Combine(Application.temporaryCachePath,"life-"+name+".png"),capture.EncodeToPNG());
             Destroy(capture);
             if(name=="Bus")
@@ -419,12 +509,18 @@ public partial class DhakaLife : MonoBehaviour
             zoom=.27f;
             yield return null;
             yield return new WaitForEndOfFrame();
-            var pose=ScreenCapture.CaptureScreenshotAsTexture();
+            var pose=PreviewFrame();
             File.WriteAllBytes(Path.Combine(Application.temporaryCachePath,"life-"+kind+".png"),pose.EncodeToPNG());
             Destroy(pose);
         }
         Debug.Log($"Street preview visited {districts} districts, {inhabited} with visible scheduled walkers. Follow and map return passed.");
         Debug.Log("Life preview complete in " + Application.temporaryCachePath);
+        if(Application.isBatchMode)
+        {
+            var frame=view.targetTexture;
+            view.targetTexture=null;
+            RenderTexture.ReleaseTemporary(frame);
+        }
         Application.Quit();
     }
 }

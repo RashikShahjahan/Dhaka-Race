@@ -18,7 +18,7 @@ public sealed partial class Figure
 
     public static void CheckMeshes()
     {
-        for(int i=0;i<16;i++)
+        for(int i=0;i<4+ResidentLooks;i++)
         {
             var design=new Figure(i);
             foreach(var p in design.v)
@@ -51,10 +51,11 @@ public sealed partial class Figure
 
     readonly List<Vector3> v=new();
     readonly List<Color32> colors=new();
+    readonly List<Vector2> dyeSlots=new();
     readonly List<int> triangles=new();
     readonly List<BoneWeight> weights=new();
     readonly bool woman;
-    bool casual => style==6 || style==7 || style==10 || style==11;
+    bool casual => style>=4 && (child || outfit!=null || lungi || look==8 || look==14 || look==11 && woman);
     readonly int cloth,skin,hair,trim,pants,style;
     const int gold=0xffc368,cream=0xffe4bc,ink=0x24141e;
     // Vertex alpha selects the finish in the lighting pass.
@@ -78,11 +79,17 @@ public sealed partial class Figure
         c*=shade;
         c.a=finish/255f;
         colors.Add(c);
+        dyeSlots.Add(style<4?Vector2.zero:color==cloth?Vector2.right:color==trim?Vector2.up:Vector2.zero);
         weights.Add(bend==null?Blend(joint,0,0):bend(p));
     }
     // Parametric patches share vertices across the seam for continuous normals.
     void Patch(int cols,int rows,System.Action<float,float> vertex,bool wrap=true,bool flip=false)
     {
+        if(style>=4 && (joint==Head || joint==Eyes))
+        {
+            if(cols>8) cols=cols*2/3;
+            if(rows>6) rows=rows*2/3;
+        }
         int start=v.Count, stride=wrap?cols:cols+1;
         for(int j=0;j<=rows;j++)
             for(int i=0;i<stride;i++) vertex((float)i/cols,(float)j/rows);
@@ -136,9 +143,8 @@ public sealed partial class Figure
             Point(center+r*(across*Cos(u*2*PI)+up*Sin(u*2*PI)),color);
         });
     }
-    Mesh Build()
+    void Shape()
     {
-        var mesh=new Mesh { name="Resident "+style };
         // Slope the shoulders and leave space between the jaw and collar.
         for(int i=0;i<v.Count;i++)
         {
@@ -147,16 +153,28 @@ public sealed partial class Figure
             if(weights[i].boneIndex0==Head || weights[i].boneIndex0==Eyes)
             {
                 var pivot=joints[Head]*.001f;
-                v[i]=pivot+(p-pivot)*1.19f;
+                var delta=(p-pivot)*1.19f;
+                if(style>=4)
+                {
+                    delta.x*=.92f+.045f*((style*3)%5);
+                    delta.y*=.95f+.026f*((style*5)%4);
+                }
+                v[i]=pivot+delta;
                 continue;
             }
+            if(outfit!=null) continue;
             p.y-=shoulders*(.036f+.018f*InverseLerp(.08f,.23f,Abs(p.x)));
             p.x*=1-shoulders*(woman?.075f:.025f);
             v[i]=p;
         }
+    }
+    Mesh Build()
+    {
+        var mesh=new Mesh { name="Resident "+style };
         mesh.SetVertices(v);
         mesh.SetColors(colors);
         mesh.SetUVs(0,v);
+        mesh.SetUVs(1,dyeSlots);
         mesh.SetTriangles(triangles,0);
         mesh.RecalculateNormals();
         mesh.boneWeights=weights.ToArray();
@@ -172,22 +190,30 @@ public sealed partial class Figure
         this.style=style;
         woman=style%2==0;
         cloth=new[]{0xb41643,0x185585,0x116966,0xad462c,0x60376e,0x19716e,0x285298,0x932940,
-            0xc15121,0x39466c,0x1b7563,0x926431,0x982b64,0x316048,0x653d93,0x424854}[style];
+            0xc15121,0x39466c,0x1b7563,0x926431,0x982b64,0x316048,0x653d93,0x424854}[style%16];
         trim=new[]{0xf4a020,0x84c4ca,0xd84e48,0xffbe57,0x28aaa0,0xe49324,0xe05438,0x70ccd5}[style%8];
-        skin=new[]{0xce8159,0xb86c48,0x995438,0xda9266,0xb56648,0x98533c,0xd68c62,0xb37552}[style%8];
-        hair=style>=14?0x655854:style%3==2?0x392028:0x241921;
+        skin=new[]{0xce8159,0xb86c48,0x995438,0xda9266,0xb56648,0x98533c,0xd68c62,0xb37552}[style<4?style:(style*5+look/2)%8];
+        hair=elder?(look%2==0?0x8d7e6a:0x514749):style%3==2?0x392028:0x241921;
         pants=woman?0x29213e:style%4==1?0x30344a:0x493635;
-        for(int i=0;i<2;i++) { Leg(i); Sleeve(i); }
-        Tunic();
+        if(outfit!=null) Outfit();
+        else
+        {
+            for(int i=0;i<2;i++) { Leg(i); Sleeve(i); }
+            Tunic();
+            if(lungi || sari) WrapSkirt();
+        }
         Face();
-        Hairdo();
+        if(style<4) Hairdo(); else HairPiece();
+        Shape();
     }
     void Leg(int i)
     {
         float x=i==0?-93:93;
         Part(Thigh+i,255,p=>p.y<200?Blend(Foot+i,Knee+i,InverseLerp(82,156,p.y)):
             Blend(Knee+i,Thigh+i,InverseLerp(436,592,p.y)));
-        Loft(pants,x,2,new(90,49,55),new(106,59,63),new(125,54,57,4),new(148,57,60,-3),
+        if(lungi)
+            Loft(skin,x,0,new(69,41,44),new(171,39,48),new(324,59,62,9),new(413,54,57));
+        else if(!sari) Loft(pants,x,2,new(90,49,55),new(106,59,63),new(125,54,57,4),new(148,57,60,-3),
             new(179,51,56),new(309,63,74,14),new(376,65,76,12),new(456,59,67,-4),
             new(501,63,72,-11),new(528,66,76,-11),new(574,66,81,-3),new(695,76,87),
             new(805,81,97,5),new(862,74,90,3),new(896,73,86),new(916,1,1));
@@ -250,8 +276,8 @@ public sealed partial class Figure
     {
         Part(Spine,Skin);
         Loft(skin,0,0,new(1350,81,73),new(1420,56,53),new(1480,46,47),new(1540,56,54));
-        float hem=woman?casual?720:625:casual?845:774;
-        float width=woman?235:211;
+        float hem=sari?832:woman?casual?720:look==7?513:625:casual?845:look==5?635:774;
+        float width=sari?207:woman?235:211;
         Part(Hips,casual?(byte)255:Cotton,Torso);
         Ring[] profile={new(hem, width,154),new(hem+60,width-6,147),new(915,202,144,6),new(938,199,142,5),
             new(969,196,135,4),new(1040,woman?163:182,115),new(1100,woman?145:175,107,-3),
@@ -261,8 +287,8 @@ public sealed partial class Figure
             new(1447,136,75),new(1456,74,64),new(1456,47,46)};
         Loft(cloth,0,3,profile);
         Part(Hips,Silk,Torso);
-        Loft(woman?trim:0x233851,0,3,new(hem-3,width+2,156),new(hem+22,width,154));
-        if(woman)
+        if(!sari) Loft(woman?trim:0x233851,0,3,new(hem-3,width+2,156),new(hem+22,width,154));
+        if(woman && !sari)
         {
             Part(Hips,Metal,Torso);
             Loft(gold,0,3,new(hem+30,width,153),new(hem+37,width,153));
@@ -290,7 +316,7 @@ public sealed partial class Figure
         {
             Vector3 Drape(float u,float t)
             {
-                float x=Lerp(58+u*111,-181+u*101,t)+26*Sin(PI*t);
+                float x=Lerp(58+u*111,-181+u*101,t)+26*Sin(PI*t)+(sari?105*u*Sin(PI*t):0);
                 float y=1448-473*t-72*Sin(PI*t)+12*Sin(PI*u)-t*t*u*26;
                 int k=1;
                 while(k<profile.Length-1 && profile[k].y<y) k++;

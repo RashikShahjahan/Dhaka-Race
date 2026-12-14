@@ -778,3 +778,18 @@ Godot Engine
 https://godotengine.org/license/
 Godot third-party notices
 https://github.com/godotengine/godot/blob/4.7.2-stable/COPYRIGHT.txt
+
+Additional 3D models adapted for Dhaka Life
+CC0 1.0 Universal — https://creativecommons.org/publicdomain/zero/1.0/
+
+Quaternius
+https://quaternius.com/packs/ultimatemodularcharacters.html
+https://quaternius.com/packs/ultimatemodularwomen.html
+https://quaternius.com/packs/universalbasecharacters.html
+https://quaternius.com/packs/survival.html
+
+Kenney
+https://kenney.nl/assets/car-kit
+https://kenney.nl/assets/food-kit
+https://kenney.nl/assets/furniture-kit
+https://kenney.nl/assets/nature-kit

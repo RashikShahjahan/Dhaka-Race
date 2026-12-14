@@ -36,6 +36,52 @@ public static class StreetFront
         m.AppendTo(mesh);
     }
 
+    public static Mesh Wires()
+    {
+        var m=new Pottery();
+        var a=Vector3.back*3;
+        var b=Vector3.forward*3;
+        var across=Vector3.right;
+        const int cable=0x332d39;
+        var up=Vector3.up;
+        foreach(var p in new[]{a,b})
+        {
+            m.Pot(p.x,.837f,p.z,.033f,.024f,1.674f,0x887468,6);
+            m.Box(p.x,1.556f,p.z,.342f,.026f,.023f,frame);
+            for(int s=-1;s<=1;s++)
+            {
+                var cap=p+across*(.137f*s);
+                m.Pot(cap.x,1.593f,cap.z,.017f,.014f,.067f,0x53484a,6);
+            }
+        }
+        for(int j=-1;j<=2;j++)
+        {
+            Vector3 Span(float t) => Vector3.Lerp(a,b,t)+across*(j==2?0:.137f*j)
+                +up*((j==2?1.428f:1.619f)-(.122f+.041f*j)*4*t*(1-t));
+            var edge=up*(j==2?.006f:.0032f);
+            for(int k=0;k<10;k++)
+            {
+                var l=Span(k*.1f); var r=Span((k+1)*.1f);
+                m.Face(l-edge,l+edge,r+edge,r-edge,cable);
+                m.Face(r-edge,r+edge,l+edge,l-edge,cable);
+            }
+        }
+        return m.BuildMesh("Kerbside wires");
+    }
+
+    public static void Produce(Mesh mesh)
+    {
+        var m=new Pottery();
+        m.Box(0,1.116f,0,2.19f,.127f,.985f,timber);
+        for(int i=-2;i<=2;i++)
+            m.Box(.52f*i,1.211f,0,.037f,.124f,.971f,sandstone);
+        string[] produce={"pineapple","watermelon","cabbage","tomato"};
+        for(int j=0;j<4;j++)
+        for(int k=-1;k<=1;k++)
+            m.Model(produce[j],(j-1.5f)*.52f,1.178f,k*.313f,.35f,j==0?.538f:.28f,.3f,12*k);
+        m.AppendTo(mesh);
+    }
+
     static void Parapet(Pottery m,float y,int color)
     {
         for(int s=-1;s<=1;s+=2)
@@ -54,7 +100,7 @@ public static class StreetFront
         for(int j=-1;j<=1;j++)
         {
             float height=.99f+(variant+j+3)%3*.28f;
-            m.Oval(x+j*.99f,y+.73f,z,1.43f,height,1.21f,j==0?0x387754:0x639546,0,0,6);
+            m.Model("plant-bushdetailed",x+j*.99f,y+.64f,z,1.41f,height*.7f,1.2f,j*100);
         }
     }
 
@@ -134,6 +180,16 @@ public static class StreetFront
             }
             m.Box(x,.59f,z-.35f,4.14f,.72f,.64f,wood);
             m.Box(x,.947f,z-.39f,4.28f,.107f,.79f,sandstone);
+            if(side>0 && (variant==0 || variant==4))
+            {
+                m.Model("kitchencoffeemachine",x-.89f,1.002f,z-.48f,.685f,.9f,.6f);
+                m.Model("cup-tea",x+.34f,1.002f,z-.49f,.42f,.292f,.352f);
+            }
+            if(variant==6)
+            {
+                for(int i=-2;i<=2;i++)
+                    m.Model(i%2==0?"pumpkin":"cabbage",x+i*.722f,1.002f,z-.51f,.581f,.527f,.524f,i*37);
+            }
             if(!old)
             {
                 int tint=variant==4?0x308c88:variant==5?0xd34c3c:0x395584;
@@ -145,12 +201,11 @@ public static class StreetFront
                 }
             }
         }
-        // A pair of potted shrubs by the door.
-        for(int i=0;i<2;i++)
-        {
-            float x=i==0?-2.596f:.54f;
-            m.Pot(x,.49f,z-.52f,.21f,.297f,.52f,terracotta,8);
-            m.Oval(x,.92f,z-.52f,.68f,.69f,.64f,0x64963f,0,0,8);
-        }
+        if(variant==1 || variant==3)
+            m.Model("bench",7.69f,0,.74f,4.9f,1.56f,1.23f,-90);
+        if(variant==5)
+            m.Model("pottedplant",1.35f,.24f,z-.38f,1.06f,1.94f,.93f);
+        m.Model("plantsmall2",-2.596f,.24f,z-.52f,.72f,1.24f,.72f);
+        m.Model("plantsmall3",.54f,.24f,z-.52f,.82f,1.04f,.82f);
     }
 }

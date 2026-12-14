@@ -9,6 +9,17 @@ public class Pottery
     readonly List<Color32> colors = new List<Color32>();
     readonly List<int> indices = new List<int>();
     public static Color32 C(int rgb, byte a = 255) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, a);
+    // Anchor at the centre of the footprint and batch with the surrounding set.
+    public void Model(string name,float x,float y,float z,float w,float h,float depth,float yaw=0)
+    {
+        var model=ModelKit.Get(name);
+        var matrix=Matrix4x4.TRS(new Vector3(x,y,z),Quaternion.Euler(0,yaw,0),new Vector3(w,h,depth));
+        int first=vertices.Count;
+        foreach(var p in model.points) vertices.Add(matrix.MultiplyPoint3x4(p));
+        colors.AddRange(model.paint);
+        foreach(int i in model.indices) indices.Add(first+i);
+    }
+
     public void Face(Vector3 a, Vector3 b, Vector3 c, Vector3 d, int color)
     {
         int i = vertices.Count;
@@ -17,6 +28,17 @@ public class Pottery
         for (int j = 0; j < 4; j++) colors.Add(tint);
         indices.Add(i); indices.Add(i+1); indices.Add(i+2);
         indices.Add(i); indices.Add(i+2); indices.Add(i+3);
+    }
+
+    // A line from the pre-shaped Bangla lettering atlas. Its row is
+    // encoded in the finish byte and each corner gets local UVs below.
+    readonly List<int> labels=new();
+    public void Sign(float x,float y,float z,float w,float h,int line,int color,bool reverse=false)
+    {
+        labels.Add(vertices.Count);
+        Vector3 center=new(x,y,z), right=Vector3.right*(reverse?-w:w)*.5f, up=Vector3.up*h*.5f;
+        Face(center-right-up,center-right+up,center+right+up,center+right-up,color);
+        for(int i=vertices.Count-4;i<vertices.Count;i++) colors[i]=C(color,(byte)(10+line));
     }
 
     public void Box(float x,float y,float z,float w,float h,float depth,int color,float yaw = 0,float radius = .025f)
@@ -131,6 +153,17 @@ public class Pottery
         var mesh = new Mesh { name = name, indexFormat = IndexFormat.UInt32 };
         mesh.SetVertices(vertices);
         mesh.SetColors(colors);
+        if(labels.Count>0)
+        {
+            var uv=new Vector2[vertices.Count];
+            foreach(int i in labels)
+            {
+                uv[i+1]=Vector2.up;
+                uv[i+2]=Vector2.one;
+                uv[i+3]=Vector2.right;
+            }
+            mesh.uv=uv;
+        }
         mesh.SetTriangles(indices,0);
         mesh.RecalculateNormals();
         mesh.UploadMeshData(true);

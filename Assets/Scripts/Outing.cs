@@ -72,12 +72,21 @@ public static class DhakaModel
             // The little leaves on balcony plants are double sided.
             if(layer==2) triangles.AddRange(triangles.GetRange(startIndex,count));
             triangles.Reverse(startIndex,count);
+            if(name=="stall")
+            {
+                for(int i=triangles.Count-3;i>=startIndex;i-=3)
+                {
+                    bool Fruit(int j) => vertices[triangles[j]].y is >1.08f and <1.46f;
+                    if(Fruit(i) && Fruit(i+1) && Fruit(i+2)) triangles.RemoveRange(i,3);
+                }
+            }
         }
         var mesh=new Mesh {name=name};
         mesh.SetVertices(vertices);
         mesh.SetNormals(normals);
         mesh.SetColors(colors);
         mesh.SetTriangles(triangles,0);
+        if(name=="stall") StreetFront.Produce(mesh);
         if(textured)
         {
             mesh.SetUVs(0,uv);
@@ -118,12 +127,19 @@ public class Outing
         {
             if (i>6 && i<12) continue;
             float x=-5.9f+i*.655f;
-            park.Oval(x,.26f,-3.99f,.94f,.72f,.87f,i%2==0?0x2f8957:0x63a54a,0,0,8);
-            park.Oval(x,.58f,-4.12f,.24f,.24f,.21f,i%2==0?0xffcd3c:0xf26558,0,0,8);
+            park.Model("plant-bushdetailed",x,.015f,-3.99f,1,.535f,.89f,i*59);
+            park.Model(i%2==0?"flower-redb":"flower-yellowa",x,.365f,-4.15f,.365f,.433f,.356f,i*33);
         }
         grounds=park.Bake("Outing",null,material);
         guests=new[]{new Housemate(0,material),new Housemate(1,material)};
-        locals=new[]{new Housemate(2,material),new Housemate(3,material)};
+        // Each named contact keeps the same appearance on return visits.
+        int[] styles={2,3,4,21,10,11,26,5,18,27};
+        locals=new Housemate[Neighbour.All.Length];
+        for(int i=0;i<locals.Length;i++)
+        {
+            locals[i]=new Housemate(styles[i],material);
+            if(i>=2) locals[i].SizeFor(20000+i,30);
+        }
         foreach(var actor in guests) actor.root.SetParent(grounds.transform);
         foreach(var actor in locals) actor.root.SetParent(grounds.transform);
         grounds.SetActive(false);
@@ -171,12 +187,9 @@ public class Outing
             Model("palm",5.49f,.88f,.4f,36);
         }
         time+=dt;
-        for(int i=0;i<2;i++)
-        {
-            guests[i].root.gameObject.SetActive(i==who);
-            locals[i].root.gameObject.SetActive(i==contact%2);
-        }
+        for(int i=0;i<guests.Length;i++) guests[i].root.gameObject.SetActive(i==who);
+        for(int i=0;i<locals.Length;i++) locals[i].root.gameObject.SetActive(i==contact);
         guests[who].Converse(-.91f,-1.78f,-59,time);
-        locals[contact%2].Converse(.94f,-1.86f,54,time+2.1f);
+        locals[contact].Converse(.94f,-1.86f,54,time+2.1f);
     }
 }

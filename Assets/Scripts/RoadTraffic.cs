@@ -5,11 +5,13 @@ using static StreetPlan;
 public sealed class RoadTraffic
 {
     readonly Dhaka city;
-    readonly Mesh[] vehicles=new Mesh[10];
+    readonly Mesh[] vehicles=new Mesh[13];
     readonly Mesh ferry;
     readonly StreetPlan plan;
-    static readonly int[] styles={10,3,8,1,5};
-    readonly Mesh[,] footTraffic=new Mesh[styles.Length,8];
+    static readonly int[] styles={4,5,8,9,10,11,12,15,18,21,24,25,32,29,46,49};
+    readonly Mesh[][] footTraffic=new Mesh[styles.Length][];
+    readonly Mesh[] cycles={VehicleModels.Rickshaw(0xc52241,0x009b91),VehicleModels.Rickshaw(0x126dac,0xefa527)};
+    readonly Mesh[] rider=Figure.StreetCycle(21,true);
     readonly List<Housemate>[] nearby=new List<Housemate>[styles.Length];
     readonly int[] used=new int[styles.Length];
     readonly System.Func<int,Housemate> createActor;
@@ -27,16 +29,18 @@ public sealed class RoadTraffic
         this.createActor=createActor;
         for(int i=0;i<nearby.Length;i++) nearby[i]=new List<Housemate>();
         for(int outfit=0;outfit<styles.Length;outfit++)
-        for(int frame=0;frame<8;frame++)
-            footTraffic[outfit,frame]=Crowd(outfit,frame);
+            footTraffic[outfit]=Figure.StreetCycle(styles[outfit]);
         this.clay=clay;
         this.camera=camera;
         ferry=DhakaModel.Load("ferry");
         for(int i=0;i<6;i++) vehicles[i]=VehicleModels.Bus(Transit.Colors[i]);
         vehicles[6]=VehicleModels.Cng();
-        vehicles[7]=VehicleModels.Car(0xf9b733,true,false);
-        vehicles[8]=VehicleModels.Car(0xf7ebd5,false,false);
-        vehicles[9]=VehicleModels.Car(0x28738b,false,true);
+        vehicles[7]=ModelKit.Standalone("taxi",.39f,.365f,.85f,180);
+        vehicles[8]=ModelKit.Standalone("sedan",.393f,.33f,.88f,180);
+        vehicles[9]=ModelKit.Standalone("van",.407f,.436f,.94f,180);
+        vehicles[10]=ModelKit.Standalone("suv",.41f,.391f,.893f,180);
+        vehicles[11]=ModelKit.Standalone("delivery",.43f,.496f,1.02f,180);
+        vehicles[12]=ModelKit.Standalone("hatchback-sports",.384f,.323f,.797f,180);
         foreach(var person in sim.people)
         foreach(var route in new[]{person.primary,person.local})
         {
@@ -53,48 +57,67 @@ public sealed class RoadTraffic
         }
     }
 
-    static Mesh Crowd(int outfit,int frame)
+    public void Rickshaw(Vector3 at,Quaternion rotation,int seed,float minute,bool parked)
     {
-        var m=new Pottery();
-        int coat=new[]{0x1b7563,0xad462c,0xc15121,0x185585,0x19716e}[outfit];
-        float stride=Mathf.Sin(frame*Mathf.PI*.25f)*.056f;
-        const int skin=0xaf6641,hair=0x281b26;
-        m.Oval(0,.454f,0,.077f,.093f,.08f,skin,0,0,8);
-        m.Oval(0,.48f,-.007f,.082f,.059f,.089f,hair,0,0,8);
-        if(styles[outfit]%2==0) m.Oval(0,.483f,-.042f,.06f,.057f,.056f,hair,0,0,8);
-        m.Pot(0,.33f,0,.067f,.055f,.18f,coat,8);
-        for(int i=-1;i<=1;i+=2)
-        {
-            m.Oval(.031f*i,.149f,i*stride*.5f,.055f,.256f,.066f,0x26304b,0,0,8);
-            m.Oval(.031f*i,.024f,i*stride+.011f,.046f,.043f,.083f,0x39272a,0,0,8);
-            m.Oval(.06f*i,.355f,-i*stride*.35f,.046f,.139f,.053f,coat,0,0,8);
-            m.Oval(.066f*i,.273f,-i*stride,.031f,.117f,.035f,skin,0,0,8);
-        }
-        return m.BuildMesh("Pavement crowd");
+        Graphics.DrawMesh(cycles[seed%2],at,rotation,clay,Neighbourhood.Layer,camera);
+        if(parked) return;
+        int frame=((int)(minute*53)+seed)%8;
+        var seat=at+rotation*new Vector3(0,.048f,.042f);
+        var transform=Matrix4x4.TRS(seat,rotation*Quaternion.Euler(0,180,0),Vector3.one*.27f);
+        Graphics.DrawMesh(rider[frame],transform,clay,Neighbourhood.Layer,camera,0,Figure.Fabric(seed));
     }
 
     // Only nearby extras need a full articulated rig. Reuse it across
     // frames and routes, independently of the selectable population.
+    public void BeginFrame() => System.Array.Clear(used,0,used.Length);
+
+    Housemate Extra(int seed)
+    {
+        int outfit=seed%styles.Length;
+        var group=nearby[outfit];
+        int index=used[outfit]++;
+        if(index==group.Count) group.Add(createActor(styles[outfit]));
+        var actor=group[index];
+        actor.root.gameObject.SetActive(true);
+        actor.root.localScale=Vector3.one*(.286f*(.92f+.016f*(seed%8)));
+        actor.Fit(seed);
+        return actor;
+    }
+
+    public void Shopfront(Vector3 center,float yaw,float width,float depth,float minute)
+    {
+        if(minute<375 || minute>1310 || camera.orthographicSize>3 ||
+            (camera.transform.position-center).sqrMagnitude>84) return;
+        int seed=Mathf.Abs(Mathf.RoundToInt(center.x*113+center.z*153));
+        if(seed%4==0) return;
+        var rot=Quaternion.Euler(0,yaw,0);
+        var at=center+rot*new Vector3(width*(seed%2==0?.25f:-.28f),.016f,-depth*.5f-.327f);
+        if((camera.transform.position-at).sqrMagnitude<.65f) return;
+        if(seed%3==1)
+        {
+            var next=at+rot*new Vector3(.273f,0,-.065f);
+            Extra(seed).Converse(at.x,at.z,yaw-81,minute*8+seed%43,at.y);
+            Extra(seed+7).Converse(next.x,next.z,yaw+84,minute*8+seed%31,next.y);
+        }
+        else Extra(seed).Explore(at,yaw+(seed%5-2)*19,minute*8+seed%41,false);
+    }
+
     void Pedestrian(int seed,Vector2 feet,Vector3 heading,float minutes)
     {
         int outfit=seed%styles.Length;
         var at=At(feet,.031f);
         float scale=.92f+.016f*(seed%8);
         var rot=Quaternion.LookRotation(heading);
-        if(camera.orthographicSize<5 && (camera.transform.position-at).sqrMagnitude<49)
+        if(camera.orthographicSize<5 && (camera.transform.position-at).sqrMagnitude<144)
         {
-            var group=nearby[outfit];
-            int index=used[outfit]++;
-            if(index==group.Count) group.Add(createActor(styles[outfit]));
-            var actor=group[index];
-            actor.root.gameObject.SetActive(true);
-            actor.root.localScale=Vector3.one*(scale*.286f);
+            var actor=Extra(seed);
             actor.Walk(at,rot.eulerAngles.y+180,minutes*8+seed%41);
         }
         else
         {
             int frame=((int)(minutes*69)+seed)%8;
-            Graphics.DrawMesh(footTraffic[outfit,frame],Matrix4x4.TRS(at,rot,Vector3.one*scale),clay,Neighbourhood.Layer,camera);
+            Graphics.DrawMesh(footTraffic[outfit][frame],Matrix4x4.TRS(at,Quaternion.LookRotation(-heading),
+                Vector3.one*(scale*.286f)),clay,Neighbourhood.Layer,camera,0,Figure.Fabric(seed));
         }
     }
 
@@ -119,7 +142,7 @@ public sealed class RoadTraffic
     {
         int n=Mathf.CeilToInt(radius/Block);
         drawn.Clear();
-        System.Array.Clear(used,0,used.Length);
+
         for(int x=-n;x<=n;x++) for(int y=-n;y<=n;y++)
         {
             if(!corridors.TryGetValue(Chunk(focus)+new Vector2Int(x,y),out var list)) continue;
@@ -127,7 +150,8 @@ public sealed class RoadTraffic
             {
                 if(!drawn.Add(route)) continue;
                 int seed=(route.nodes[0]*53+route.nodes[route.nodes.Length-1]*17)%100003;
-                float phase=(minutes*(180+seed%95)+seed%712)/route.Length;
+                bool cycle=seed%5==1 || seed%5==2;
+                float phase=(minutes*(cycle?93+seed%32:180+seed%95)+seed%712)/route.Length;
                 float t=Mathf.PingPong(phase,1);
                 var pos=route.Position(city.Nodes,t);
                 float distance=(pos*Units-focus).sqrMagnitude;
@@ -135,7 +159,9 @@ public sealed class RoadTraffic
                 {
                     float sign=Mathf.Repeat(phase,2)>1?-1:1;
                     var v=route.Position(city.Nodes,t+.002f)-route.Position(city.Nodes,t-.002f);
-                    Draw(6+seed%4,pos,v*sign,.87f);
+                    if(cycle && v.sqrMagnitude>.0001f)
+                        Rickshaw(At(Lane(pos,v*sign),.04f),Quaternion.LookRotation(At(v*sign)),seed,minutes,false);
+                    else Draw(seed%4==0?6:7+(seed/4)%6,pos,v*sign,.87f);
                 }
                 // Background pedestrians provide street scale between sampled
                 // residents. Only scheduled residents are selectable.

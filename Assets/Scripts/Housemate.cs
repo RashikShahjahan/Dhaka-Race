@@ -9,7 +9,12 @@ public class Housemate
     readonly Transform body;
     readonly Transform[] bones;
     readonly int id;
+    readonly SkinnedMeshRenderer skin;
+    int fitted=-1;
+    Vector3 proportions=Vector3.one;
     readonly Transform book, phone;
+    readonly GameObject backpack;
+    static Mesh dayPack;
     readonly Queue<Vector3> path = new Queue<Vector3>();
     Vector3 goal;
     float phase;
@@ -24,6 +29,17 @@ public class Housemate
         body=new GameObject("Pose").transform;
         body.SetParent(root,false);
         bones=Figure.Dress(body,material,id);
+        skin=body.GetComponent<SkinnedMeshRenderer>();
+        if(id>=4 && (id==8 || id==12 || id==21 || id==31 || id==25 || id>=36 && id<=43))
+        {
+            if(!dayPack) dayPack=ModelKit.Standalone("survival_pack",.343f,.379f,.195f,180);
+            backpack=new GameObject("Day pack");
+            backpack.transform.SetParent(bones[Spine],false);
+            backpack.transform.localPosition=new Vector3(0,.002f,.169f);
+            backpack.AddComponent<MeshFilter>().sharedMesh=dayPack;
+            backpack.AddComponent<MeshRenderer>().sharedMaterial=material;
+            backpack.SetActive(false);
+        }
         if(id<2)
         {
             var pages=new Pottery();
@@ -158,6 +174,7 @@ public class Housemate
     void Pose(float t,bool walk=false,bool sleep=false,bool seat=false,bool talk=false,bool reach=false,bool hold=false)
     {
         float stride=t*6.8f,wave=Mathf.Sin(stride),breath=Mathf.Sin(t*2),gesture=Mathf.Sin(t*3);
+        if(backpack && backpack.activeSelf!=walk) backpack.SetActive(walk);
         bool relaxed=!(seat || walk || sleep || talk || reach || hold);
         float drop=seat?-.337f:walk?-.004f-.065f*wave*wave:0;
         bones[Hips].localPosition=new Vector3(walk?.027f*Mathf.Cos(stride):relaxed?.021f*Mathf.Sin(t):0,.925f+drop,0);
@@ -186,17 +203,20 @@ public class Housemate
         }
     }
 
-    public static int Design(int id,int age)
+    public static int Design(int id,int age) => Figure.Design(id,age);
+
+    public void Fit(int resident)
     {
-        // Reserve silver hair for older adults and clean-shaven faces for children.
-        if(age>=65) return 14+id%2;
-        if(age<16) return id%2==0?6+4*(id/2%2):7+4*(id/2%2);
-        return 4+id%10;
+        if(fitted==resident) return;
+        fitted=resident;
+        proportions=Figure.Fit(skin,resident);
+        body.localScale=new Vector3(proportions.x,1,proportions.z);
     }
 
     public float SizeFor(int id,int age)
     {
-        float adult=(id%2==0?.955f:1.012f)+.013f*(id%7-3);
+        Fit(id);
+        float adult=(id%2==0?.955f:1.012f)*proportions.y;
         float size=adult*(age<16?Mathf.Lerp(.56f,1,age/16f):age>=65?.96f:1);
         root.localScale=Vector3.one*size;
         bones[Figure.Head].localScale=Vector3.one*(1+.22f*Mathf.Clamp01(1-age/16f));
@@ -211,9 +231,9 @@ public class Housemate
         Pose(t,walking);
     }
 
-    public void Converse(float x,float z,float yaw,float t)
+    public void Converse(float x,float z,float yaw,float t,float floor=.06f)
     {
-        root.SetPositionAndRotation(new Vector3(x,.06f,z),Quaternion.Euler(0,yaw,0));
+        root.SetPositionAndRotation(new Vector3(x,floor,z),Quaternion.Euler(0,yaw,0));
         Pose(t,talk:true);
     }
 
@@ -228,7 +248,8 @@ public class Housemate
     }
 
     public Vector3 Sole(int side) => bones[Foot+side].TransformPoint(0,-.087f,-.047f);
-    public Vector3 Head => FaceCentre+Vector3.up*.237f*root.localScale.y;
+    // Leave room for the crown and bun when looking down at a seated actor.
+    public Vector3 Head => bones[Figure.Head].TransformPoint(0,.24f,.083f)+Vector3.up*.137f*root.localScale.y;
     public Vector3 FaceCentre => bones[Figure.Head].TransformPoint(0,.105f,-.025f);
     public Vector3 Focus => bones[Hips].position;
 }

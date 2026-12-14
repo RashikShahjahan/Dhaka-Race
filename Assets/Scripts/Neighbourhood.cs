@@ -25,6 +25,7 @@ public sealed class Neighbourhood
     readonly Material[] paints=new Material[CityScenery.designs.Length];
     readonly CityScenery scenery;
     readonly Mesh longRoads;
+    readonly Mesh wires=StreetFront.Wires();
     public readonly RoadTraffic traffic;
 
     readonly Mesh[,] rooms=new Mesh[8,2];
@@ -32,7 +33,7 @@ public sealed class Neighbourhood
     readonly Dictionary<Vector2,Mesh> landmarks=new Dictionary<Vector2,Mesh>();
     readonly List<Vector2Int> expired=new List<Vector2Int>();
     readonly List<int> retired=new List<int>();
-    readonly Stack<Housemate>[] pools=new Stack<Housemate>[12];
+    readonly Stack<Housemate>[] pools=new Stack<Housemate>[Figure.ResidentLooks];
 
     readonly List<Vector3> sightlines=new List<Vector3>();
     public string street;
@@ -200,7 +201,7 @@ public sealed class Neighbourhood
             if(!scenery.sites.TryGetValue(centre+new Vector2Int(i,j),out var sites)) continue;
             foreach(var site in sites)
             {
-                if(site.model>=CityScenery.Tree && site.model!=CityScenery.Shop) continue;
+                if(site.model>=CityScenery.Tree && site.model!=CityScenery.Shop && site.model!=CityScenery.Rickshaw) continue;
                 var delta=point-site.point;
                 if(delta.sqrMagnitude>6) continue;
                 var local=Quaternion.Euler(0,-site.yaw,0)*At(delta);
@@ -278,6 +279,22 @@ public sealed class Neighbourhood
                 if(interior.HasValue && (site.point-(Vector2)interior.Value*Lot).sqrMagnitude<17) continue;
                 int id=site.model;
                 if(Blocks(at,site.width*.64f,site.height)) continue;
+                if(id==CityScenery.Wires)
+                {
+                    if(!interior.HasValue && view.orthographicSize<8)
+                        Graphics.DrawMesh(wires,Matrix4x4.TRS(at,Quaternion.Euler(0,site.yaw,0),
+                            new Vector3(1,1,site.depth/6)),clay,Layer,view);
+                    continue;
+                }
+                if(id==CityScenery.Rickshaw)
+                {
+                    if(view.orthographicSize<12)
+                        traffic.Rickshaw(at+Vector3.up*.018f,Quaternion.Euler(0,site.yaw,0),
+                            Mathf.Abs(Mathf.RoundToInt(at.x*10)),0,true);
+                    continue;
+                }
+                if(!interior.HasValue && (id<7 || id==CityScenery.Shop))
+                    traffic.Shopfront(at,site.yaw,site.width,site.depth,minute);
                 var b=models[id].bounds;
                 var scale=new Vector3(site.width/b.size.x,site.height*flatten/b.size.y,site.depth/b.size.z);
                 var rotation=Quaternion.Euler(0,site.yaw,0);
@@ -417,6 +434,7 @@ public sealed class Neighbourhood
         if(size>=52) { street=""; return; }
         Roads(radius);
         if(bus) sightlines.Add(view.transform.InverseTransformPoint(At(point,.33f)));
+        traffic.BeginFrame();
         Buildings(radius,size);
         if(size<32) traffic.Render(focus,radius,minute,tracking>=0 || bus || !view.orthographic);
 

@@ -107,10 +107,8 @@ public class Flat : Pottery
         Box(-5.44f,1.86f,2.71f,.3f,.39f,.06f,porcelain,-2);
         Oval(-5.4f,2.03f,2.67f,.1f,.1f,.1f,rose);
         Box(-3.32f,.99f,3.35f,1,.04f,.66f,black);
-        Pot(-3.4f,1.141f,3.25f,.205f,.222f,.278f,0xaa3630,40);
-        for(int j=-1;j<=1;j+=2) Box(-3.4f+j*.26f,1.227f,3.25f,.13f,.038f,.084f,black);
-        Pot(-3.4f,1.302f,3.25f,.234f,.147f,.05f,porcelain,40);
-        Pot(-3.4f,1.36f,3.25f,.035f,.048f,.062f,black);
+        Model("pot-stew",-3.4f,1.011f,3.25f,.62f,.311f,.468f);
+        Model("kitchenblender",-2.47f,.969f,3.47f,.344f,.529f,.346f,180);
         Plant(-4.45f,.97f,3.4f,.61f,brass);
         Box(-1.79f,2.14f,3.58f,1,.85f,.53f,oak);
         Box(-1.79f,2.14f,3.3f,.91f,.77f,.08f,porcelain);
@@ -191,29 +189,14 @@ public class Flat : Pottery
         Pot(-.56f,.68f,.42f,.10f,.34f,.13f,walnut,40);
         Pot(-.56f,.754f,.42f,.759f,.76f,.075f,0x2a46842,64);
         Pot(-.56f,.78f,.42f,.764f,.764f,.009f,brass,64);
-        Pot(-.56f,.811f,.42f,.128f,.14f,.034f,0x126864,32);
-        Pot(-.56f,.866f,.42f,.14f,.282f,.081f,0x21928d,40);
-        Pot(-.56f,.911f,.42f,.282f,.284f,.012f,brass,40);
-        for(int j=0;j<6;j++)
-        {
-            float x=-.56f+Mathf.Cos(j*1.27f)*(j==5?0:.148f),z=.42f+Mathf.Sin(j*1.27f)*(j==5?0:.148f);
-            float y=j==5?1.06f:.963f;
-            Soft(x,y,z,.172f,.159f,.164f,j%2==0?0xebac30:0xc53537,.92f);
-            Pot(x,y+.081f,z,.008f,.006f,.038f,walnut);
-            Oval(x+.029f,y+.09f,z,.064f,.023f,.04f,leaf,19);
-        }
+        Model("bowl",-.56f,.792f,.42f,.535f,.157f,.535f);
+        Model("grapes",-.551f,.905f,.33f,.215f,.174f,.21f,35);
+        Model("apple",-.442f,.908f,.451f,.17f,.171f,.17f);
+        Model("pear",-.653f,.915f,.493f,.16f,.229f,.16f);
+        Model("banana",-.594f,1.024f,.351f,.302f,.127f,.111f,22);
+        Model("cup-tea",-.976f,.793f,.31f,.209f,.123f,.191f,-55);
         for(int j=-1;j<=1;j+=2)
-        {
-            float x=-.56f+j*1.05f;
-            for(int a=-1;a<=1;a+=2) for(int k=-1;k<=1;k+=2)
-            {
-                Pot(x+a*.205f,.225f,.42f+k*.196f,.024f,.034f,.45f,teak);
-                Pot(x+a*.205f,.03f,.42f+k*.196f,.026f,.027f,.06f,brass);
-            }
-            Soft(x,.455f,.42f,.53f,.116f,.548f,fabric,.38f);
-            for(int k=-1;k<=1;k+=2) Pot(x+.251f*j,.728f,.42f+k*.201f,.023f,.022f,.573f,teak);
-            Soft(x+.25f*j,.944f,.42f,.082f,.19f,.506f,teak,.3f);
-        }
+            Model("chaircushion",-.56f+j*1.05f,0,.42f,.55f,1.03f,.58f,90*j);
     }
     void Studio()
     {
@@ -234,9 +217,8 @@ public class Flat : Pottery
         for(int i=0;i<12;i++) for(int j=0;j<5;j++)
             Box(4.968f+.038f*j,.817f,-1.08f+i*.038f,.034f,.016f,.034f,porcelain);
         Lamp(5.48f,.776f,.025f);
-        for(int i=0;i<3;i++) Box(5.23f,.813f+.065f*i,-1.73f,.37f,.064f,.279f,i==0?rose:i==1?brass:sea,i*5);
-        Box(4.49f,.24f,-.85f,.45f,.43f,.48f,walnut);
-        Soft(4.49f,.463f,-.85f,.59f,.11f,.66f,accent,.35f);
+        Model("books",5.23f,.774f,-1.73f,.36f,.292f,.252f,90);
+        Model("chairdesk",4.49f,0,-.85f,.604f,1.02f,.635f,-90);
     }
     void Lamp(float x,float y,float z)
     {

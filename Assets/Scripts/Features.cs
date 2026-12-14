@@ -17,8 +17,9 @@ public sealed partial class Figure
     void Face()
     {
         Part(Head,Skin);
+        float jaw=style<4?1:.81f+.1f*(style%5);
         Ring[] shape={new(1476,2,3,-60),new(1480,23,24,-51),new(1491,43,47,-36),
-            new(1509,woman?62:70,69,-18),new(1533,woman?78:83,86,-4),new(1556,90,99,6),
+            new(1509,(woman?62:70)*jaw,69,-18),new(1533,(woman?78:83)*Lerp(1,jaw,.55f),86,-4),new(1556,90,99,6),
             new(1583,95,106,12),new(1612,96,108,14),new(1636,94,105,15),
             new(1666,86,98,18),new(1696,62,74,22),new(1714,31,37,23),new(1719,1,1,23)};
         Ring Section(float y)
@@ -42,12 +43,12 @@ public sealed partial class Figure
             float z=Cos(a)<0?Front(x,y):r.z+r.d*Cos(a);
             float blush=Bell((Abs(x)-52)/27,(y-1564)/20);
             Color c=Color.Lerp(Pottery.C(skin),Pottery.C(0xde5347),blush*(woman?.32f:.17f));
-            if(!woman && style%4==1)
+            if(beard)
             {
                 float line=1505+.78f*Abs(x)+28*Pow(Abs(x)/95,6);
-                float beard=InverseLerp(line+6,line-3,y)*InverseLerp(12,21,Abs(y-1530)+Abs(x)*.38f);
+                float stubble=InverseLerp(line+6,line-3,y)*InverseLerp(12,21,Abs(y-1530)+Abs(x)*.38f);
                 float moustache=Bell(x/27,(y-1541+Abs(x)*.13f)/5);
-                c=Color.Lerp(c,Pottery.C(hair),.85f*Max(beard,moustache));
+                c=Color.Lerp(c,Pottery.C(hair),.85f*Max(stubble,moustache));
             }
             Color32 b=c;
             Point(new(x,y,z),(b.r<<16)|(b.g<<8)|b.b,1-.12f*Bell((Abs(x)-38)/29,(y-1601)/13));
@@ -56,10 +57,10 @@ public sealed partial class Figure
         {
             int s=side;
             Part(Head,Skin);
-            Egg(skin,92*s,1571,3,14,26,14,-s*12);
-            Egg(0x9b4c3c,98*s,1573,-5,6,14,6,-s*12);
+            if(!scarf) Egg(skin,92*s,1571,3,14,26,14,-s*12);
+            if(!scarf) Egg(0x9b4c3c,98*s,1573,-5,6,14,6,-s*12);
             Egg(0x763730,9*s,1553,Front(9,1553),3,1.3f,2);
-            if(woman && !casual)
+            if(woman && !casual && !scarf)
             {
                 Part(Head,Metal);
                 Egg(gold,96*s,1552,-10,6,6,5);
@@ -69,7 +70,7 @@ public sealed partial class Figure
             }
             Part(Head,255);
             Patch(20,3,(u,t)=>{
-                float x=15+55*u,y=1616+6*Sin(u*PI)-3*u+(t-.5f)*(woman?6:9)*(1-u*u);
+                float x=15+55*u,y=1616+(style<4?6:3+style%7)*Sin(u*PI)-3*u+(t-.5f)*(woman?6:9)*(1-u*u);
                 Point(new(s*x,y,Front(x,y)-2),hair);
             },false,s>0);
             Part(Eyes,255);
@@ -107,14 +108,14 @@ public sealed partial class Figure
         for(int j=0;j<3;j++)
             Patch(32,5,(u,t)=>{
                 float f=2*u-1,x=f*29,arc=1-f*f;
-                float y=1529+6*f*f+f;
+                float y=1529+(style<4?6:2+style%6)*f*f+f;
                 if(j==0) y+=t*arc*(4+1.5f*Sin(Abs(f)*8));
                 if(j==1) y-=t*arc*6;
                 if(j==2) y+=arc*(2.6f*t-1.3f);
                 Point(new(x,y,Front(x,y)-1-(j==2?5:3+1.6f*Sin(PI*t))*arc),
                     j==2?0x571e26:woman?j==0?0x992f40:0xe46060:j==0?0x903c32:0xbe6150);
             },false,j!=1);
-        if(woman && !casual) Egg(0xb20d35,0,1626,Front(0,1626)-1,4.4f,5,3);
+        if(woman && !casual && !scarf) Egg(0xb20d35,0,1626,Front(0,1626)-1,4.4f,5,3);
     }
 
     void Hairdo()

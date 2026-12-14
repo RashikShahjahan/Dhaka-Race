@@ -74,6 +74,8 @@ Both housemates use the same wallet. Plans reserve their costs. Cancelling an ou
 
 ## City model
 
+Residents draw from 52 base designs across three age groups. Browse the cast in [part one](docs/residents.png), [part two](docs/residents-2.png) and [part three](docs/residents-3.png). A stable ID determines clothing colours and proportions. The [painted cycle rickshaws](docs/rickshaw.png) share the roads with green CNGs, buses and cars. See [model credits and conversion instructions](MODEL_CREDITS.md) for the free asset packs.
+
 The same 12,614 fictional residents appear on the map and in the street simulation. The world uses the mapped roads, parks and waterways at a compressed scale. Buildings are procedurally aligned with street frontages using neighbourhood styles and population density. They are representative scenery. Vehicle sizes, waterfront launches, decorative pavement crowds and traffic are stylized. Only scheduled residents have individual profiles. Traffic does not simulate collisions.
 
 ![Gulshan at dusk](docs/dusk.png)
@@ -139,7 +141,8 @@ The player bundles the contents of [Assets/StreamingAssets/Dhaka](Assets/Streami
 | density.json | All 3,657 WorldPop cells in map coordinates, with density in residents per square kilometre |
 | venues.json | 10,553 business records followed by 5,287 public venues, with coordinates, categories and original name fields |
 | routines.bin | Household and resident IDs by record order, sampled ages and roles, venue references and A* paths through the original graph |
-| Models | 32 original GLBs. The city uses embedded façade textures and the main painted meshes. |
+| art.bin | Offline wardrobe, hair, vehicles, furniture, plants and food from Quaternius and Kenney |
+| Models | 32 original GLBs. Street buildings use embedded façade textures, signs and balcony details. Unity adds shop displays and rooftop gardens at load time. |
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Congestion profiles adapt Sadia Tabassum's [Dhaka Traffic Data](https://doi.org/10.17632/phkvy2xwrt.1). See [attribution and licences](ATTRIBUTION.txt) for the original source notes, price references, voice credits and font licences.
 

@@ -17,7 +17,7 @@ public sealed class CityScenery
     readonly Dhaka city;
     readonly CityPopulation.Grid density;
     readonly System.Random rng=new System.Random(1712);
-    public const int Tree=16,Palm=17,Shop=18,Lamp=19;
+    public const int Tree=16,Palm=17,Shop=18,Lamp=19,Rickshaw=20,Wires=21;
     public static readonly string[] designs={
         "old_0","old_1","old_2","old_3","suburb_0","suburb_1","suburb_2",
         "office_0","office_1","office_2","luxury_0","luxury_1","luxury_2",
@@ -79,10 +79,34 @@ public sealed class CityScenery
             var along=(b-a)/length;
             float angle=Mathf.Atan2(along.y,along.x)*Mathf.Rad2Deg;
             float radius=Width(flags);
+            // Park along the kerb, clear of junctions. Keep the original
+            // seeded parcel and building sequence independent of street props.
+            if(row==0 && length>2.35f && length<12 && e%5<2)
+            {
+                var sideward=new Vector2(-along.y,along.x)*(e%2==0?1:-1);
+                var stop=a+along*(.89f+.08f*(e%7))+sideward*(radius+.2f);
+                var ground=city.Land(city.Index(stop/Units));
+                if(ground.r==0 && ground.g==0)
+                    Add(stop,angle+(e%2==0?86:-87),.41f,.606f,.85f,Rickshaw);
+            }
             for(int side=-1;side<=1;side+=2)
             {
                 var normal=new Vector2(-along.y,along.x)*side;
                 float yaw=angle+(side>0?180:0);
+                if(row==0 && length>4 && length<17)
+                {
+                    // Check both poles and the middle of the span. On divided
+                    // roads the inside kerb may be another traffic lane.
+                    var mid=(a+b)*.5f+normal*(radius+.19f);
+                    var span=along*(length*.5f-1.1f);
+                    bool Verge(Vector2 p)
+                    {
+                        var land=city.Land(city.Index(p/Units));
+                        return land.r==0 && land.g==0 && land.b==0;
+                    }
+                    if(Verge(mid-span) && Verge(mid) && Verge(mid+span))
+                        Add(mid,angle+90,.34f,1.67f,length-2.2f,Wires);
+                }
                 for(float d=Rand(.12f,2.23f);d<length;d+=Rand(1.96f,3.13f))
                 {
                     var curb=a+along*d+normal*radius;
