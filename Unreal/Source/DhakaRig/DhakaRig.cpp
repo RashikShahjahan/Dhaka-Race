@@ -29,7 +29,8 @@ const TCHAR* Joints[] = {TEXT("pelvis"), TEXT("spine"), TEXT("head"), TEXT("eyes
     TEXT("hand_l"), TEXT("hand_r"), TEXT("thigh_l"), TEXT("thigh_r"),
     TEXT("calf_l"), TEXT("calf_r"), TEXT("foot_l"), TEXT("foot_r")};
 const TCHAR* Actions[] = {TEXT("Idle"), TEXT("Walk"), TEXT("Sleep"), TEXT("Sit"), TEXT("Desk"),
-    TEXT("Reach"), TEXT("Read"), TEXT("Talk"), TEXT("StandTalk"), TEXT("Pedal")};
+    TEXT("Reach"), TEXT("Read"), TEXT("Talk"), TEXT("StandTalk"), TEXT("Pedal"),
+    TEXT("Wave"), TEXT("CheckRoad"), TEXT("Browse"), TEXT("Order")};
 static_assert(UE_ARRAY_COUNT(Actions) == int(Dhaka::Clip::Count));
 
 FVector Axis(Dhaka::V3 V) { return {V.Z, V.X, V.Y}; }
@@ -228,7 +229,7 @@ void Blueprint(USkeleton* Rig, USkeletalMesh* Preview, TArray<UAnimSequence*>& C
         Link(Node<UK2Node_VariableGet>(Graph, -1480, Y+42, Input), Input, Eval, TEXT("ExplicitTime"));
         Link(Eval, TEXT("Pose"), Blend, FName(*FString::Printf(TEXT("BlendPose_%d"), I)));
         auto* Duration = Blend->FindPinChecked(FName(*FString::Printf(TEXT("BlendTime_%d"), I)));
-        float Seconds = I == int(Dhaka::Clip::Sleep) ? .65f : I < 2 ? .16f : .38f;
+        float Seconds = I == int(Dhaka::Clip::Sleep) ? .65f : I < 2 || I >= int(Dhaka::Clip::Wave) ? .16f : .38f;
         Blend->GetSchema()->TrySetDefaultValue(*Duration, FString::SanitizeFloat(Seconds));
     }
     auto* Feet = Node<UAnimGraphNode_DhakaFeet>(Graph, -340, 0);
@@ -251,6 +252,25 @@ int32 UDhakaRigCommandlet::Main(const FString& Params)
         auto* Skin = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Person.M_Person"));
         if (!Skin)
             throw std::runtime_error("Missing M_Person");
+        // Rebuild the graph and add missing actions without rewriting the wardrobe.
+        if (FParse::Param(*Params, TEXT("UpdateActions")))
+        {
+            auto* First = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Dhaka/People/SK_Person_00.SK_Person_00"));
+            if (!First || !First->GetSkeleton())
+                throw std::runtime_error("Missing character rig");
+            auto* Skeleton = First->GetSkeleton();
+            TArray<UAnimSequence*> Clips;
+            for (int I = 0; I < int(Dhaka::Clip::Count); ++I)
+            {
+                FString Name = FString(TEXT("A_")) + Actions[I];
+                FString Path = TEXT("/Game/Dhaka/People/") + Name;
+                auto* Existing = FPackageName::DoesPackageExist(Path)
+                    ? LoadObject<UAnimSequence>(nullptr, *(Path + TEXT(".") + Name)) : nullptr;
+                Clips.Add(Existing ? Existing : Sequence(Game, Skeleton, I));
+            }
+            Blueprint(Skeleton, First, Clips);
+            return 0;
+        }
         auto* Rig = Asset<USkeleton>(TEXT("SKEL_Person"));
         {
             FReferenceSkeletonModifier Edit(Rig);
@@ -273,7 +293,7 @@ int32 UDhakaRigCommandlet::Main(const FString& Params)
         Blueprint(Rig, First, Clips);
         for (int I = 1; I < 56; ++I)
             Outfit(Game.meshes.at(50 + I), I, Rig, Skin);
-        UE_LOG(LogTemp, Display, TEXT("Saved 56 skeletal meshes, 10 sequences and ABP_Person"));
+        UE_LOG(LogTemp, Display, TEXT("Saved 56 skeletal meshes, 14 sequences and ABP_Person"));
         return 0;
     }
     catch (const std::exception& E)

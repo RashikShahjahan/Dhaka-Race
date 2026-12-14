@@ -261,13 +261,13 @@ ResidentAction Game::residentAction(int id) const
                                            : ResidentAction{Clip::Idle, "Waiting with family"};
         switch (task)
         {
-        case Behaviour::Check: return {Clip::Idle, "Checking the road"};
-        case Behaviour::Yield: return {Clip::Idle, "Waiting for traffic"};
+        case Behaviour::Check: return {Clip::CheckRoad, "Checking the road"};
+        case Behaviour::Yield: return {Clip::CheckRoad, "Waiting for traffic"};
         case Behaviour::Cross: return {Clip::Walk, "Crossing the road"};
-        case Behaviour::Greet: return {Clip::StandTalk, "Saying hello"};
+        case Behaviour::Greet: return {Clip::Wave, "Saying hello"};
         case Behaviour::Converse: return {Clip::StandTalk, "Chatting with a neighbour"};
-        case Behaviour::Order: return {Clip::StandTalk, "Talking to a shopkeeper"};
-        case Behaviour::Browse: return {Clip::Idle, "Looking at a shop"};
+        case Behaviour::Order: return {Clip::Order, "Talking to a shopkeeper"};
+        case Behaviour::Browse: return {Clip::Browse, "Looking at a shop"};
         default: return {Clip::Walk, clock % 1440 >= p.current.end() - p.current.travel ? "Walking home" : "Walking"};
         }
     }
@@ -278,7 +278,7 @@ ResidentAction Game::residentAction(int id) const
     case Eating: return {Clip::Talk, "Eating"};
     case School: return phase ? ResidentAction{Clip::Read, "Reading in class"} : ResidentAction{Clip::Desk, "Schoolwork"};
     case Working: return phase ? ResidentAction{Clip::Desk, "Working"} : ResidentAction{Clip::Sit, "Taking a break"};
-    case Shopping: return phase ? ResidentAction{Clip::Idle, "Shopping"} : ResidentAction{Clip::StandTalk, "Ordering"};
+    case Shopping: return phase ? ResidentAction{Clip::Browse, "Shopping"} : ResidentAction{Clip::Order, "Ordering"};
     case Visiting: return {Clip::Talk, "Visiting"};
     default:
         if (p.age >= 5 && phase == 0)

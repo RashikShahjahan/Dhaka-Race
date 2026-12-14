@@ -93,7 +93,7 @@ void gait(Pose& pose, V3& hips, float phase)
 
 Pose sample(const Game& game, Clip clip, float phase, float time)
 {
-    Clip base = clip == Clip::StandTalk ? Clip::Idle : clip == Clip::Pedal ? Clip::Reach : clip;
+    Clip base = clip == Clip::Pedal ? Clip::Reach : clip >= Clip::StandTalk ? Clip::Idle : clip;
     float frame = 32 * (clip == Clip::Walk ? phase : wrap(time / tau));
     const V3* a = game.bones.data() + int(base) * 32 * 64;
     const V3* b = a + ((int(frame) + 1) % 32) * 64;
@@ -117,7 +117,7 @@ Pose sample(const Game& game, Clip clip, float phase, float time)
             leg(out, i, .19f + .142f * std::sin(crank), .54f + .142f * std::cos(crank), -.12f * std::sin(crank));
         }
     }
-    else if (clip == Clip::StandTalk || clip == Clip::Idle)
+    else if (base == Clip::Idle)
     {
         hips.Y -= .008f;
         for (int i = 0; i < 2; ++i)
@@ -151,6 +151,55 @@ Pose sample(const Game& game, Clip clip, float phase, float time)
         pitch(out[2], -.19f + .035f * std::sin(2.4f * time));
         for (int i : {6, 7, 8, 9})
             pitch(out[i], .095f * breath);
+    }
+
+    // Component-space rotations, in seconds of the six-second activity loop.
+    // Keep the feet planted and let the head lead the shoulders.
+    const float t = phase * 6;
+    auto pulse = [&](float start, float peak, float release, float end)
+    {
+        return ease((t - start) / (peak - start)) * (1 - ease((t - release) / (end - release)));
+    };
+    if (clip == Clip::Wave)
+    {
+        float lift = pulse(0, .39f, 1.1f, 1.58f);
+        float sweep = std::sin((t - .39f) * 15) * pulse(.29f, .47f, 1.04f, 1.24f);
+        pitch(out[5], .99f * lift);
+        turn(out[5], -.58f * lift);
+        pitch(out[7], 2.71f * lift);
+        pitch(out[9], 2.95f * lift);
+        for (int i : {7, 9})
+        {
+            float angle = (.13f + (i == 7 ? .23f : .41f) * sweep) * lift;
+            auto& arm = out[i];
+            V3 x = arm.x * std::cos(angle) + arm.y * std::sin(angle);
+            arm.y = arm.y * std::cos(angle) - arm.x * std::sin(angle);
+            arm.x = x;
+        }
+        pitch(out[2], -.13f * pulse(.12f, .31f, .34f, .57f));
+    }
+    else if (clip == Clip::CheckRoad)
+    {
+        float scan = pulse(0, .17f, .24f, .45f) - pulse(.25f, .49f, .64f, .91f)
+                   + .76f * (pulse(1.5f, 1.85f, 2.2f, 2.6f) - pulse(3, 3.4f, 3.85f, 4.3f));
+        turn(out[2], .94f * scan);
+        turn(out[1], .21f * scan);
+    }
+    else if (clip == Clip::Browse)
+    {
+        float lean = pulse(0, .64f, 1.78f, 2.42f) + .7f * pulse(3, 3.8f, 4.7f, 5.6f);
+        pitch(out[1], -.12f * lean);
+        pitch(out[2], -.35f * lean);
+        turn(out[2], .36f * lean * std::sin(3.35f * t));
+    }
+    else if (clip == Clip::Order)
+    {
+        float reach = pulse(.06f, .56f, 1.26f, 1.96f) + .84f * pulse(3, 3.46f, 4, 4.65f);
+        pitch(out[5], .69f * reach);
+        pitch(out[7], (1.6f + .16f * std::sin(8 * t)) * reach);
+        pitch(out[9], 1.79f * reach);
+        turn(out[7], .18f * reach);
+        pitch(out[2], -.19f * pulse(.54f, .79f, .86f, 1.12f));
     }
 
     // Restore joint hierarchy after interpolating Studio samples.

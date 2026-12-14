@@ -150,6 +150,25 @@ void FDhakaStage::CheckAnimation()
            Left, Right, Alignment, Drift, Swing);
     if (FMath::Abs(Left - 8.9) > 1 || Right - Left < 9 || Alignment < .996 || Drift > .5 || Swing < 20)
         UE_LOG(LogTemp, Error, TEXT("Dhaka Animation Blueprint or terrain IK check failed"));
+    // Sample the actual graph after the transition, including the cooked clips.
+    auto Gesture = [&](Dhaka::Clip Clip, float Time, FName Bone)
+    {
+        State.clip = Clip;
+        State.activityTime = Time;
+        for (int I = 0; I < 8; ++I)
+            DrawPerson(Probe, FTransform(Base));
+        return Socket(Bone);
+    };
+    using Dhaka::Clip;
+    const auto Hand = Gesture(Clip::Wave, .62f, TEXT("hand_r")).GetLocation();
+    const auto Look = Gesture(Clip::CheckRoad, .2f, TEXT("head")).GetUnitAxis(EAxis::X);
+    const auto Other = Gesture(Clip::CheckRoad, .55f, TEXT("head")).GetUnitAxis(EAxis::X);
+    const auto Lean = Gesture(Clip::Browse, 1.f, TEXT("head")).GetUnitAxis(EAxis::X);
+    const auto Reach = Gesture(Clip::Order, .8f, TEXT("hand_r")).GetLocation();
+    UE_LOG(LogTemp, Display, TEXT("Dhaka gestures: wave %.1f cm, scan %.2f, lean %.2f, reach %.1f cm"),
+           Hand.Z, Look.Dot(Other), Lean.Z, -Reach.X);
+    if (Hand.Z < 145 || Look.Dot(Other) > .6 || FMath::Abs(Lean.Z) < .12 || Reach.X > -32)
+        UE_LOG(LogTemp, Error, TEXT("Dhaka gesture playback check failed"));
     Mesh->DestroyComponent();
     People.erase(Probe.actorKey);
     Game.animations.erase(Probe.actorKey);

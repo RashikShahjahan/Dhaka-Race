@@ -81,6 +81,9 @@ Open `Content/Dhaka/People/ABP_Person` in the Animation Blueprint editor. The pl
 | 1 | Walk | StrideTime |
 | 2–8 | Sleep, Sit, Desk, Reach, Read, Talk, StandTalk | ActivityTime |
 | 9 | Pedal | StrideTime |
+| 10–13 | Wave, CheckRoad, Browse, Order | ActivityTime from the start of the interaction |
+
+Residents wave when greeted, scan both directions at a crossing, lean towards shop displays and reach towards shopkeepers. The smoke test samples the four clips through the Blueprint and logs hand positions and head movement under `Dhaka gestures`.
 
 [Animation.cpp](Source/DhakaLife/Animation.cpp) tracks phase, facing and position per character. ActivityTime runs over a six-second loop. StrideTime runs over a one-second loop driven by distance travelled, capped at 2.4 cycles per second during fast travel. [People.cpp](Source/DhakaLife/People.cpp) supplies these inputs to each visible character’s Blueprint and reuses skeletal mesh components as people leave view. The book follows the evaluated hand bones.
 

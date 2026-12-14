@@ -80,7 +80,7 @@ struct Camera
     float Minute;
 };
 // The first eight clips correspond to the rows in Studio.gz.
-enum class Clip { Idle, Walk, Sleep, Sit, Desk, Reach, Read, Talk, StandTalk, Pedal, Count };
+enum class Clip { Idle, Walk, Sleep, Sit, Desk, Reach, Read, Talk, StandTalk, Pedal, Wave, CheckRoad, Browse, Order, Count };
 enum class Role { Player, Family, Outing, Resident, Shop, Walker, Rider };
 using ActorKey = std::pair<Role, int>;
 struct Draw

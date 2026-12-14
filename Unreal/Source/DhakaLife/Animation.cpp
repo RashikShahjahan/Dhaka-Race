@@ -103,7 +103,12 @@ Draw& Game::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip 
         state.phase = wrap(state.phase + std::min(distance / travel, 2.4f * dt));
     }
     float time = seconds * (.94f + .12f * float(seed & 255) / 255) + tau * offset;
-    state.activityTime = wrap(time / tau) * 6.f;
+    // Short interactions start at the beginning of the gesture, even when
+    // a resident enters view mid-trip. Longer shop visits repeat naturally.
+    if (clip == Clip::Wave || clip == Clip::CheckRoad || clip == Clip::Browse || clip == Clip::Order)
+        state.activityTime = std::fmod(state.elapsed, 6.f);
+    else
+        state.activityTime = wrap(time / tau) * 6.f;
     state.visible = true;
 
     const size_t index = draws.size();

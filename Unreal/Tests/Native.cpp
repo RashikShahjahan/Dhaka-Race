@@ -310,6 +310,7 @@ static void validateResidents()
     g.center = adult.pos + adult.dir * .5f;
     step(1.01f);
     assert(g.nearby.at(0).task == Behaviour::Greet);
+    assert(g.residentAction(0).clip == Clip::Wave);
     V2 hello = adult.pos;
     step(1.08f);
     assert((adult.pos - hello).length() < .001f && g.residentAction(1).clip == Clip::Idle);
@@ -341,7 +342,7 @@ static void validateResidents()
         step(t += .01f);
     assert(g.nearby.at(0).task == Behaviour::Check);
     V2 kerb = adult.pos;
-    assert(kerb.X < -roadWidth(3) && g.residentAction(0).clip == Clip::Idle);
+    assert(kerb.X < -roadWidth(3) && g.residentAction(0).clip == Clip::CheckRoad);
     g.buses.push_back({g.path(3, 4)});
     g.buses[0].distance = 73;
     g.buses[0].driver.velocity = 3;
@@ -369,11 +370,12 @@ static void validateResidents()
     g.blocks[{0, 0}].sites.push_back(0);
     step(7.05f);
     assert(g.nearby.at(0).shop == 0 && g.nearby.at(0).task == Behaviour::Order);
-    assert(g.residentAction(0).clip == Clip::StandTalk);
+    assert(g.residentAction(0).clip == Clip::Order);
     g.nearby.clear();
     g.sites[0].point.X -= 2.f / 113;
     step(7.05f);
     assert(g.nearby.at(0).task == Behaviour::Browse && g.nearby.at(0).facing.Y > .95f);
+    assert(g.residentAction(0).clip == Clip::Browse);
     step(10);
     assert(adult.activity == Shopping && g.nearby.empty());
     step(34);
