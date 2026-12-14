@@ -107,8 +107,9 @@ void FDhakaStage::ReadGeometry(int32 Id)
         for (auto V : M.Points)
             M.UV.Emplace(.5 + V.Y / 200, .5 + V.X / 200);
     }
-    // Batch the three signal states like other repeated street furniture.
-    if (Dhaka::streetModel(Id) > 22 && (Id < 37 || Id > 42) && (Id < 900 || Id > 906))
+    // Batch traffic bodies, rolling axles, occupants and lamps as well as street furniture.
+    if (!Dhaka::streetAddition(Id) && Dhaka::streetModel(Id) > 22 && (Id < 37 || Id > 48) &&
+        (Id < 621 || Id > 695) && (Id < 900 || Id > 906))
         return;
     FMeshDescription Description;
     FStaticMeshAttributes Attributes(Description);
@@ -170,7 +171,7 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
         auto Hands = (Reader->GetSocketLocation(TEXT("hand_l")) + Reader->GetSocketLocation(TEXT("hand_r"))) * .5;
         Transform.SetTranslation(Hands + Reader->GetComponentTransform().TransformVector(FVector(-9, 0, 9.5)));
     }
-    if (D.Id == 28 || D.Id == 29)
+    if (D.Id == 28 || D.Id == 29 || D.Id == Dhaka::GroceryBag)
     {
         auto* Carrier = People.at(D.actorKey).Mesh;
         const bool Phone = D.Id == 29;
@@ -194,8 +195,8 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
     if (!Meshes.Contains(D.Id))
         ReadGeometry(D.Id);
     auto& M = Meshes.FindChecked(D.Id);
-    const int32 Model = Dhaka::streetModel(D.Id);
-    const bool Outdoor = (Model >= 1 && Model <= 20) || (D.Ground && D.Texture == -2);
+    const int32 Model = Dhaka::streetAddition(D.Id) ? Dhaka::Frontage : Dhaka::streetModel(D.Id);
+    const bool Outdoor = Model == Dhaka::Frontage || (Model >= 1 && Model <= 20) || (D.Ground && D.Texture == -2);
     // Exterior variants share a model-specific finish even without an atlas.
     const int32 Key = Outdoor ? 1000 + Model : D.Texture;
     const bool IsRoad = D.Id >= 1000;

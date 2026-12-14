@@ -73,6 +73,11 @@ if (Model == 17 || Model == 18) {
 
 // Finish codes on the added fittings are shared with facades.py.
 float tag = round(Finish*255);
+if (tag == 77) {
+    // Faded ink and rubbed-through paper on the street lettering atlas.
+    float fade = saturate(.11+.61*stain+.17*grain+.53*smoothstep(.5,.88,fine.b)*detail);
+    return lerp(base,float3(.53,.399,.25),fade)*(.93+.26*grain-.17*Weather.g);
+}
 if (tag == 73) {
     float2 st = float2(Coords.x+3,Coords.y);
     float radius = length((st-float2(.33,.5))*float2(1.73,1));
@@ -110,6 +115,10 @@ float mortar = smoothstep(.411,.493,max(edge.x,edge.y));
 float bond = wallMask*detail*(Model>=14 && Model<=16 ? .62 :
              (Model<=7 ? smoothstep(.64,.93,weather+fine.b*.44)*.88 : 0));
 float3 brick = lerp(float3(.35,.105,.052)*(1+.49*stain+.31*grain),float3(.37,.29,.20),mortar);
+if (tag == 76) {
+    wall = base*(1+.54*stain+.29*grain);
+    wall = lerp(wall,float3(.42,.31,.22),mortar*detail);
+}
 wall = lerp(wall,brick,bond);
 float2 tile = abs(frac(uv*float2(4,9))-.5);
 float joint = smoothstep(.469,.5,max(tile.x,tile.y))*detail;

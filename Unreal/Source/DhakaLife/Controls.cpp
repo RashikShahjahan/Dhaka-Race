@@ -359,7 +359,21 @@ void Game::navigate(const Request& input)
                 avatar.tracked = avatar.bus = -1;
                 avatar.gestureUntil = 0;
                 V2 before = avatar.center;
-                avatar.center = avatar.zoom < 2 ? transport.walk(avatar.center, delta) : avatar.center + delta;
+                if (avatar.zoom < 2)
+                {
+                    float depth = city.waterDepth(before, sim.weather);
+                    delta = delta * (1 - std::min(.62f, depth * .032f));
+                    avatar.center = transport.walk(before, delta);
+                    if (depth > 0)
+                    {
+                        auto& member = household.family[household.selected];
+                        float mud = member.clothes.mud;
+                        member.clothes.advance(0, 0, depth, (avatar.center - before).length() / .195f, false);
+                        member.clean = std::max(0.f, member.clean - 12 * (member.clothes.mud - mud));
+                    }
+                }
+                else
+                    avatar.center = avatar.center + delta;
                 avatar.walking = (before - avatar.center).length() > .00001f;
                 if (avatar.walking)
                     avatar.heading = (avatar.center - before).yaw();

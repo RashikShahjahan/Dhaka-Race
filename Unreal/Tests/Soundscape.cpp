@@ -38,13 +38,20 @@ static void verify()
     g.scene.right = {-1, 0};
     mix.update(g, .05f);
     assert(find(mix, "motor")->pan < -.9f && find(mix, "motor")->cutoff > 5000);
+    for (int i = 0; i < 200; ++i)
+    {
+        mix.update(g, .05f);
+        assert(!find(mix, "horn") && !find(mix, "toot"));
+    }
     car.driver.velocity = 0;
+    car.driver.patience = 4;
+    car.driver.conflict = 4;
     car.driver.brake = Brake::Queue;
     g.transport.traffic.push_back({8, 21, 1, 0, {1, 0}, {1, 0}});
     g.transport.traffic.back().driver.velocity = 2;
     mix.update(g, .05f);
     assert(find(mix, "brake"));
-    bool bell = false, horn = false;
+    bool bell = false, horn = find(mix, "horn") || find(mix, "toot");
     for (int i = 0; i < 80; ++i)
     {
         mix.update(g, .05f);
@@ -112,6 +119,8 @@ int main(int argc, char** argv)
                 auto& driver = g.transport.traffic[1].driver;
                 driver.velocity = std::clamp(std::min(t, 3.5f-t)*5, 0.f, 6.f);
                 driver.brake = t >= 2.3f ? Brake::Queue : Brake::None;
+                driver.patience = 2;
+                driver.conflict = t >= 3.5f ? 2 : 0;
             }
             else
                 g.tick(input);

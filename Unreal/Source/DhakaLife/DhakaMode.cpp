@@ -118,13 +118,15 @@ bool FDhakaStage::Start()
     std::filesystem::create_directories(TCHAR_TO_UTF8(*Saves), DirectoryError);
     if (DirectoryError)
         UE_LOG(LogTemp, Warning, TEXT("Could not create save folder %s"), *Saves);
-    CharacterPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaCharacterSmoke"));
+    TrafficPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaTrafficSmoke"));
+    CharacterPreview = TrafficPreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaCharacterSmoke"));
     MotionPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaMotion"));
     WeatherPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaWeatherSmoke"));
     PhonePreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaPhoneSmoke"));
-    if (CharacterPreview || PhonePreview || WeatherPreview || MotionPreview ||
+    DistrictPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
+    if (DistrictPreview || CharacterPreview || PhonePreview || WeatherPreview || MotionPreview ||
         FParse::Param(FCommandLine::Get(), TEXT("DhakaSmoke")))
-        SmokeFrame = 0;
+        SmokeFrame = TrafficPreview ? 99 : 0;
     try
     {
         Game.start(TCHAR_TO_UTF8(*(Runtime / TEXT("Dhaka.dhk"))),
@@ -403,6 +405,29 @@ void FDhakaStage::Tick(float Dt)
     {
         if (SmokeFrame < 0)
             Poll();
+        else if (DistrictPreview)
+        {
+            constexpr const char* Stops[] = {"Old Dhaka", "Gulshan", "Mirpur", "Dhanmondi", "Sadarghat"};
+            const int32 Frame = SmokeFrame++;
+            const int32 Stop = Frame / 80;
+            if (Stop >= UE_ARRAY_COUNT(Stops))
+                Game.quit = true;
+            else if (Frame % 80 == 0)
+            {
+                for (int I = 0; I < int(Game.city.places.size()); ++I)
+                    if (Game.city.places[I].name == Stops[Stop])
+                        Game.explore(I);
+                Game.sim.speed = 0;
+            }
+            else if (Frame % 80 == 50)
+            {
+                Game.avatar.zoom = 1.12f;
+                Game.avatar.yaw += 32;
+            }
+            else if (Frame % 80 == 46 || Frame % 80 == 76)
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
+                    FString::Printf(TEXT("District-%d-%d.png"), Stop, Frame % 80), false, false);
+        }
         else if (PhonePreview)
         {
             using Dhaka::Panel;
@@ -500,7 +525,11 @@ void FDhakaStage::Tick(float Dt)
                     }
                 }
             }
-            if (SmokeFrame == 240)
+            if (TrafficPreview && SmokeFrame == 160)
+                Game.avatar.yaw -= 95; // cull the street from the rear camera too
+            if (TrafficPreview && SmokeFrame == 240)
+                Game.quit = true;
+            else if (SmokeFrame == 240)
             {
                 V2 Direction = forward(Game.avatar.yaw - 135);
                 Game.avatar.startTransfer(Transfer::ExitRickshaw,
@@ -521,10 +550,33 @@ void FDhakaStage::Tick(float Dt)
                 Game.menus.open(Panel::Encounter);
             }
             if (SmokeFrame == 362)
+            {
+                Game.household.family[0].queue.clear();
+                Game.menus.open(Panel::None);
+                Game.avatar.inside = false;
+                Game.avatar.bus = -1;
+                Game.sim.speed = 1;
+                auto Shop = std::find_if(Game.city.sites.begin(), Game.city.sites.end(),
+                                         [](const Site& S) { return S.model == 1; });
+                Game.avatar.room = {int(Shop - Game.city.sites.begin()), 0};
+                Game.avatar.room.pos = {-2.f, 2.35f};
+            }
+            if (SmokeFrame == 405)
+                Game.scene.animations[{Role::Clerk, 0}].sortingTime = 0;
+            if (SmokeFrame == 445)
+            {
+                Game.avatar.room.pos = {-.25f, -.84f};
+                Game.avatar.counterReach = true;
+                Game.avatar.gesture = Clip::Order;
+                Game.avatar.gestureYaw = 0;
+                Game.avatar.interactionPoint = {-.25f, -1.35f};
+                Game.avatar.gestureUntil = Game.scene.seconds + 1.45f;
+            }
+            if (SmokeFrame == 482)
                 Game.quit = true;
-            if (SmokeFrame >= 59 && SmokeFrame % 20 == 19)
+            if (SmokeFrame >= (TrafficPreview ? 139 : 59) && SmokeFrame % 20 == 19)
                 FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
-                    FString::Printf(TEXT("Character-%03d.png"), SmokeFrame), false, false);
+                    FString::Printf(TEXT("%s-%03d.png"), TrafficPreview ? TEXT("Traffic") : TEXT("Character"), SmokeFrame), false, false);
         }
         else if (MotionPreview)
         {
@@ -706,11 +758,45 @@ void FDhakaStage::Tick(float Dt)
             Game.menus.labels.clear();
             std::erase_if(Game.scene.draws, [](const Draw& D)
             {
-                return D.character || D.Id == 21 || (D.Id >= 27 && D.Id <= 42) || (D.Id >= 903 && D.Id <= 906);
+                return D.character || D.Id == GroceryBag || D.Id == 21 || (D.Id >= 27 && D.Id <= 48) ||
+                       (D.Id >= 621 && D.Id <= 695) || (D.Id >= 903 && D.Id <= 906);
             });
-            Game.scene.draw(37 + (SmokeFrame - 120) / 20, at(Game.avatar.center, Game.city.streetHeight(Game.avatar.center)),
-                      Game.avatar.yaw - 135, {.87f, .87f, .87f});
-            Game.scene.view(at(Game.avatar.center, .20f), Game.avatar.yaw, 14, .446f, false);
+            constexpr int Fleet[] = {TrafficMotorcycle, 30, 37, 36, TrafficMotorcycle, 30};
+            int Index = (SmokeFrame - 120) / 20;
+            Vehicle Car;
+            Car.model = TrafficPreview ? Fleet[Index] : 37 + Index;
+            Car.driver.rolling = SmokeFrame * .008f;
+            Car.driver.braking = TrafficPreview && Index >= 2;
+            Car.driver.indicator = TrafficPreview ? -1 : 0;
+            bool Rear = TrafficPreview && Index >= 2;
+            Game.scene.drawVehicle(Car.model, Game.avatar.center, forward(Game.avatar.yaw - (Rear ? 40 : 135)),
+                                   Car.scale(), Car.driver, 9);
+            float Size = Car.bus() ? .68f : Car.model == TrafficMotorcycle ? .29f : .446f;
+            Game.scene.view(at(Game.avatar.center, Car.bus() ? .33f : .20f),
+                            Game.avatar.yaw, 14, Size, false);
+        }
+        if (CharacterPreview && SmokeFrame >= 362)
+        {
+            using namespace Dhaka;
+            Game.menus.labels.clear();
+            auto& Scene = Game.scene;
+            if (SmokeFrame < 420)
+            {
+                // Inspect the same pair in front of the counter, then follow
+                // the clerk as the customers leave the frame.
+                float Z = .65f - (SmokeFrame - 362) * .035f;
+                bool Chat = SmokeFrame >= 390;
+                Performance A{{1, 0}, Chat ? 0 : -1, false, true, Chat ? Gesture::None : Gesture::Phone};
+                Performance B{{-1, 0}, Chat ? 0 : -1, true, false, Chat ? Gesture::None : Gesture::Wipe,
+                              std::clamp((SmokeFrame - 368) / 22.f, 0.f, 1.f)};
+                Scene.actor({Role::Walker, -1}, 9, {-.54f, 0, Z}, 0, 1, Clip::Walk, 0, A);
+                Scene.actor({Role::Walker, -2}, 12, {.54f, 0, Z}, 0, 1, Clip::Walk, 1, B);
+                Scene.view({0, 1.15f, Z}, 0, 6, .96f, false);
+            }
+            else if (SmokeFrame < 445)
+                Scene.view({.1f, 1.24f, 2.1f}, -19, 9, .74f, false);
+            else
+                Scene.view({0, 1.24f, 1.65f}, -61, 12, .94f, false);
         }
         if (Game.ambience != SavedAmbience)
         {

@@ -424,6 +424,22 @@ void GameUI::exploration()
         c.rect({16, 71, 172, 26}, ink, 222);
         c.label({20, 71, 164, 26}, pace + (pace.empty() || alert.empty() ? "" : "   /   ") + alert, 14, gold, true);
     }
+    if (game.avatar.onFoot() || game.avatar.inside || game.avatar.room)
+    {
+        string condition;
+        if (game.avatar.onFoot() && game.city.waterDepth(game.avatar.center, game.sim.weather) >= 5)
+            condition = "Wading";
+        if (r.clothes.wet > .2f)
+            condition += r.clothes.wet > .65f ? "   Soaked" : "   Damp";
+        if (r.clothes.mud > .12f)
+            condition += "   Muddy shoes";
+        if (!condition.empty())
+        {
+            float y = game.sim.speed != 1 || !alert.empty() ? 102.f : 71.f;
+            c.rect({16, y, 220, 26}, ink, 222);
+            c.label({20, y, 212, 26}, condition, 14, mint, true);
+        }
+    }
     // The one permanent launcher doubles as the keyboard hint.
     c.rect({w - 143, h - 63, 125, 45}, ink, 238, 16);
     c.rect({w - 127, h - 53, 16, 25}, mint, 255, 4);

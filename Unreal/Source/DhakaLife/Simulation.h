@@ -83,6 +83,8 @@ struct City
     vector<int> density{};
     vector<Site> sites{};
     vector<uint8_t> siteDetail{};
+    vector<Streetscape> facades{};
+    void dressStreets();
     vector<uint8_t> water{};
     std::map<std::pair<int, int>, Block> blocks{};
     std::map<int, Mesh> meshes{};
@@ -105,7 +107,9 @@ struct City
     Route path(int start, int goal) const;
     void buildStreets();
     void roadMesh(Block& b);
-    float streetHeight(V2 p) const;
+    float streetHeight(V2 p, const Street** surface = nullptr) const;
+    float waterDepth(V2 p, const Weather& weather) const;
+    bool underAwning(V2 p) const;
     V2 followStreet(const Route& route, float distance, int sign, TravelWay way, V2& dir,
                     Crossing* crossing = nullptr) const;
     V2 busPosition(const Bus& service, V2& dir) const;
@@ -203,6 +207,7 @@ struct Population
     Activity localActivity(int district, int localId) const;
     void updateResidents(const Transport& transport);
     ResidentAction residentAction(int id) const;
+    ResidentAction walkingAction(int profile, int seed) const;
     bool residentUmbrella(int id) const;
     const Route& corridorRoute(int index) const;
     void travelPosition(Citizen& person, float elapsed, bool returning, Crossing* crossing = nullptr) const;
@@ -215,6 +220,13 @@ struct CorridorCache
 {
     int x = 0, y = 0, span = -1;
     vector<int> routes{};
+};
+
+struct TyreSpray
+{
+    V2 wheel, outward, backward;
+    float floor, strength, reach;
+    int seed;
 };
 
 struct Transport
@@ -231,6 +243,8 @@ struct Transport
     vector<uint8_t> activeDrivers{};
     vector<Bus> buses{};
     vector<Vehicle> traffic{};
+    vector<TyreSpray> spray{};
+    float updateSpray();
     V2 trafficOrigin{};
     float refreshIn = 0;
     Route preview{};
@@ -249,6 +263,8 @@ struct Transport
     bool launch();
     void retire();
     V2 walk(V2 start, V2 delta) const;
+    V2 avoidPuddle(V2 feet, V2 dir) const;
+    bool findShelter(V2 feet, V2& shelter, const vector<V2>& reserved = {}) const;
     V2 nearestSidewalk(V2 p) const;
 };
 

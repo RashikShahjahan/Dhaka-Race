@@ -159,6 +159,7 @@ void Household::finish(int i, Plan p)
         r.energy += 33;
         break;
     case Shower:
+        r.clothes = {};
         r.clean = 100;
         r.joy += 5;
         break;

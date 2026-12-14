@@ -25,10 +25,21 @@ struct Agent
     Vehicle* car;
     Journey* hire = nullptr;
     int street = -1, next = -1;
-    float stop = 0, limit = 1e6f, lateral = 0;
+    float stop = 0, limit = 1e6f, lateral = 0, depth = 0;
     Brake reason = Brake::None;
     std::pair<int, int> movement{};
     bool admitted = false;
+    int turn = 0;
+    float laneRoom = 0;
+    bool bus() const { return service || car->bus(); }
+    bool motorcycle() const { return car && car->model == TrafficMotorcycle; }
+    bool cycle() const { return car && car->model == 21; }
+    int identity() const { return service ? 100000 + route.nodes.front() : car->route; }
+    bool waitingOutside() const
+    {
+        return next >= 0 && driver.junction != next && stop <= 1.3f && reason != Brake::Signal &&
+               reason != Brake::BlockedExit;
+    }
 
     void restrictTo(float gap, Brake cause)
     {
@@ -42,6 +53,10 @@ struct Agent
 
 float freeSpeed(int model, int id)
 {
+    if (model == TrafficMotorcycle)
+        return 6.5f + .2f * (id % 8);
+    if (model >= 30 && model <= 35)
+        return 5.2f;
     if (model == 21)
         return 1.8f + .1f * (id % 6);
     if (model == 36)
@@ -49,6 +64,45 @@ float freeSpeed(int model, int id)
     return 5.5f + .2f * (id % 11);
 }
 
+float congestion(const City& city, int id, int clock)
+{
+    if (city.districtByStreet.empty() || city.districtByStreet[id] < 0)
+        return 1;
+    return std::clamp(city.places[city.districtByStreet[id]].congestion(clock), 1.f, 4.f);
+}
+// Pick a reproducible request point, skipping junction aprons, crossings
+// and the approach to the terminus. A terminal target means no more requests.
+float roadsidePickup(const City& city, const Agent& a, unsigned seed)
+{
+    const auto& arc = a.route.cumulative;
+    float target = a.distance + a.sign * (95 + int(seed % 151));
+    while (target > 70 && target < a.route.length() - 70)
+    {
+        bool clear = true;
+        for (auto it = std::lower_bound(arc.begin(), arc.end(), target - 36);
+             it != arc.end() && *it <= target + 36; ++it)
+        {
+            int node = a.route.nodes[it - arc.begin()];
+            if (city.arms[node].size() >= 3 && std::abs(target - *it) * Units < city.junctionWidth[node] + 1.7f)
+            {
+                clear = false;
+                break;
+            }
+        }
+        if (clear)
+            return target;
+        target += a.sign * 12;
+    }
+    return a.sign > 0 ? a.route.length() : 0;
+}
+
+unsigned stopSeed(const Agent& a)
+{
+    return weatherSeed(a.identity() ^ int(a.distance * 4) ^ (a.sign * 7919));
+}
+
+// Intermediate household stops are by request. Pick the nearest exit or
+// matching queue in the direction of travel. The terminal is mandatory.
 float requestedStop(const Bus& bus, const Population& population)
 {
     float target = bus.sign > 0 ? bus.route.length() : 0;
@@ -70,12 +124,72 @@ float requestedStop(const Bus& bus, const Population& population)
     return target;
 }
 
-float congestion(const City& city, int id, int clock)
+// Ambient bus loads are anonymous. Household buses use the actual waiting
+// list at stopAt(), so these exchanges never change the player's accounts.
+void roadsidePause(Agent& a)
 {
-    if (city.districtByStreet.empty() || city.districtByStreet[id] < 0)
-        return 1;
-    return std::clamp(city.places[city.districtByStreet[id]].congestion(clock), 1.f, 4.f);
+    auto& driver = a.driver;
+    unsigned seed = stopSeed(a);
+    int& load = a.car->riders;
+    int off = std::min(load, int(seed % 5) + (load == Bus::Capacity));
+    int on = std::min(Bus::Capacity - load + off, 1 + int((seed >> 8) % 6));
+    load += on - off;
+    driver.dwell = 3 + .85f * (on + off) + .5f * ((seed >> 16) % 7);
+    driver.pickup = -1;
+    driver.indicator = -1;
+    driver.velocity = driver.waiting = driver.conflict = 0;
+    driver.brake = Brake::Stop;
+    driver.braking = true;
 }
+
+// An exit has to fit the whole vehicle beyond the box, even on a turn.
+// A queue held here in turn blocks the previous intersection's exit.
+bool exitBlocked(const City& city, const Agent& a, float nodeDistance, const vector<Agent*>& ordered)
+{
+    float beyond = city.junctionWidth[a.next] + .2f + a.halfLength;
+    V2 dir;
+    V2 point = city.followStreet(a.route, nodeDistance + a.sign * beyond / Units, a.sign, TravelWay::Lane, dir);
+    auto start = std::lower_bound(ordered.begin(), ordered.end(), point.X - 2,
+                                  [](const Agent* b, float x) { return b->pos.X < x; });
+    for (auto it = start; it != ordered.end() && (*it)->pos.X < point.X + 2; ++it)
+    {
+        const auto& b = **it;
+        if (&a == &b || b.driver.velocity > 1.5f || b.dir.dot(dir) < .65f)
+            continue;
+        V2 delta = b.pos - point;
+        if (std::abs(delta.dot(dir.side())) < a.halfWidth + b.halfWidth + .025f &&
+            std::abs(delta.dot(dir)) < a.halfLength + b.halfLength + .09f)
+            return true;
+    }
+    return false;
+}
+
+struct Gap
+{
+    float lo, hi;
+};
+
+// Free lateral intervals are measured from the nominal lane centre. Subtract
+// the space each neighbour needs, including our own width and a safety margin.
+void exclude(vector<Gap>& gaps, float lo, float hi)
+{
+    for (size_t i = gaps.size(); i-- > 0;)
+    {
+        auto& g = gaps[i];
+        if (lo >= g.hi || hi <= g.lo)
+            continue;
+        if (lo <= g.lo)
+            g.lo = hi;
+        else
+        {
+            float end = g.hi;
+            g.hi = lo;
+            if (hi < end)
+                gaps.push_back({hi, end});
+        }
+    }
+}
+
 } // namespace
 
 void City::prepareTraffic()
@@ -244,12 +358,16 @@ void Transport::syncTraffic()
             continue;
         const Route& route = population.corridorRoute(id);
         unsigned seed = (id + 1u) * 2654435761u;
-        int model = seed % 5 < 2 ? 21 : seed % 4 == 0 ? 36 : 37 + (seed / 4) % 6;
+        unsigned kind = weatherSeed(id) % 100;
+        int model = kind < 31 ? 21 : kind < 50 ? TrafficMotorcycle : kind < 63 ? 36 :
+                    kind < 68 && route.length() >= 400 ? 30 + id % 6 : 37 + (seed / 4) % 6;
         float cruise = freeSpeed(model, id);
         float phase = std::fmod((sim.clock % 1440 + sim.fraction) * cruise * 60 + seed % 4096, 2 * route.length());
         int sign = phase < route.length() ? 1 : -1;
         Vehicle v{id, model, sign, sign > 0 ? phase : 2 * route.length() - phase};
         v.pos = city.followStreet(route, v.distance, sign, TravelWay::Lane, v.dir);
+        if (v.bus())
+            v.riders = 6 + seed % 30;
         float range = (v.pos - avatar.center).length();
         if (range > 48 || (!entering && range < 32) || range < 1.15f)
             continue;
@@ -264,7 +382,7 @@ void Transport::syncTraffic()
             break;
         bool blocked = false;
         for (const auto& other : traffic)
-            if ((other.pos - v.pos).length() < 1.15f)
+            if ((other.pos - v.pos).length() < (v.bus() || other.bus() ? 1.8f : 1.15f))
             {
                 blocked = true;
                 break;
@@ -272,7 +390,7 @@ void Transport::syncTraffic()
         for (const auto& service : buses)
         {
             V2 dir;
-            if ((city.busPosition(service, dir) - v.pos).length() < 1.6f)
+            if ((city.busPosition(service, dir) - v.pos).length() < 1.8f)
                 blocked = true;
         }
         if (!blocked)
@@ -394,19 +512,29 @@ void Transport::trafficStep(float dt, float time, bool local)
     for (auto& a : vehicles)
     {
         auto& driver = a.driver;
+        if (driver.aggression < 0)
+        {
+            unsigned seed = weatherSeed(a.identity() + 131);
+            driver.aggression = (seed & 255) / 255.f;
+            driver.patience = 2.f + ((seed >> 8) & 255) * .04f;
+        }
         const auto& route = a.route;
         const auto& arc = route.cumulative;
         int k = int(std::lower_bound(arc.begin() + 1, arc.end() - 1, a.distance) - arc.begin());
         a.street = streetId(city, route.nodes[k - 1], route.nodes[k]);
         const auto& s = city.streets[a.street];
+        // Left-hand lanes occupy one half of the actual kerb-to-kerb width.
+        a.laneRoom = std::max(0.f, .25f * std::min(s.widths[0].X + s.widths[0].Y,
+                                                   s.widths[1].X + s.widths[1].Y) - a.halfWidth - .015f);
+        a.cruise *= .92f + .16f * driver.aggression;
         a.cruise = std::min(a.cruise, s.width < .45f ? 3.5f : s.width < .7f ? 5.f : 8.f);
         a.cruise /= congestion(city, a.street, sim.clock);
         float end = a.sign > 0 ? route.length() - a.distance : a.distance;
         a.restrictTo(end * Units, Brake::Stop);
-        if (a.service)
+        if (a.bus())
         {
             if (driver.pickup < 0)
-                driver.pickup = requestedStop(*a.service, population);
+                driver.pickup = a.service ? requestedStop(*a.service, population) : roadsidePickup(city, a, stopSeed(a));
             a.restrictTo((driver.pickup - a.distance) * a.sign * Units, Brake::Stop);
         }
         if (driver.junction >= 0)
@@ -432,38 +560,45 @@ void Transport::trafficStep(float dt, float time, bool local)
             V2 approach = (city.nodes[node] - city.nodes[route.nodes[j - a.sign]]).unit();
             V2 departure = (city.nodes[route.nodes[j + a.sign]] - city.nodes[node]).unit();
             if (approach.dot(departure) < .8f)
+            {
                 a.cruise = std::min(a.cruise, 3.f);
+                a.turn = approach.side().dot(departure) < 0 ? -1 : 1;
+            }
             if (driver.junction == node)
                 break;
             Signal phase = city.signalAt(node, approach, time);
             float braking = driver.velocity * driver.velocity * Units / (6 * grip);
             if (a.stop >= -.01f && (phase == Signal::Red || (phase == Signal::Amber && a.stop > braking)))
                 a.restrictTo(a.stop, Brake::Signal);
+            else if (a.stop >= -.01f && a.stop <= 1.3f && exitBlocked(city, a, arc[j], ordered))
+                a.restrictTo(a.stop, Brake::BlockedExit);
             break;
         }
-        a.cruise *= pace;
+        a.depth = s.waterDepth(a.pos, sim.weather);
+        a.cruise *= pace * (1 - std::min(.65f, .035f * a.depth));
     }
     for (const auto& a : vehicles)
         if (a.driver.junction >= 0)
             junctionOwner[a.driver.junction] = int(&a - vehicles.data());
     for (auto& a : vehicles)
     {
-        if (a.next < 0 || a.driver.junction == a.next || a.reason == Brake::Signal || a.stop > 1.3f)
+        if (!a.waitingOutside())
             continue;
         int& owner = junctionOwner[a.next];
         auto priority = [&](const Agent& v)
         {
-            return v.driver.waiting + city.streets[v.street].width * 2 - v.stop * 3;
+            return v.driver.waiting + city.streets[v.street].width * 2 - v.stop * 3 + v.driver.aggression * .35f;
         };
         if (owner < 0 || (vehicles[owner].driver.junction != a.next && priority(a) > priority(vehicles[owner])))
             owner = int(&a - vehicles.data());
     }
 
+    vector<Gap> gaps;
     size_t first = 0;
     for (auto* agent : ordered)
     {
         auto& a = *agent;
-        if (a.next >= 0 && a.driver.junction != a.next && a.stop <= 1.3f && a.reason != Brake::Signal)
+        if (a.waitingOutside())
         {
             const Agent& owner = vehicles[junctionOwner[a.next]];
             // Cars in the same stream may follow at normal headway. A
@@ -472,11 +607,32 @@ void Transport::trafficStep(float dt, float time, bool local)
             if (!a.admitted)
                 a.restrictTo(a.stop, Brake::Junction);
         }
+        const auto& s = city.streets[a.street];
+        bool open = a.driver.junction < 0 && (a.next < 0 || a.stop > .45f);
+        bool wide = !s.divided && s.width >= .94f && a.next < 0 && open;
+        bool filter = open && (a.motorcycle() || a.cycle()) && pace > .77f && a.laneRoom > .1f;
+        float shift = a.driver.shift;
+        float low = -a.laneRoom, high = a.laneRoom;
+        bool pass = false, slow = false;
+        gaps.clear();
+        if (filter)
+            gaps.push_back({low, high});
+        // Limit lateral *travel* as well as the destination. Never cut
+        // through a vehicle or pedestrian already beside us.
+        auto beside = [&](float lateral, float clearance)
+        {
+            if (lateral > 0)
+                high = std::min(high, shift + std::max(0.f, lateral - clearance));
+            else
+                low = std::max(low, shift + std::min(0.f, lateral + clearance));
+        };
         auto avoid = [&](V2 p, float radius)
         {
             V2 delta = p - a.pos;
-            float along = delta.dot(a.dir);
-            if (along >= 0 && std::abs(delta.dot(a.dir.side())) < a.halfWidth + radius)
+            float along = delta.dot(a.dir), lateral = delta.dot(a.dir.side());
+            if (std::abs(along) < a.halfLength + radius + .4f)
+                beside(lateral, a.halfWidth + radius + .03f);
+            if (along >= 0 && std::abs(lateral) < a.halfWidth + radius + .03f)
                 a.restrictTo(along - a.halfLength - radius - .12f, Brake::Pedestrian);
         };
         if (local)
@@ -488,12 +644,6 @@ void Transport::trafficStep(float dt, float time, bool local)
                     mind.task == Behaviour::SeekShelter || mind.task == Behaviour::LeaveShelter)
                     avoid(population.people[id].pos, .09f);
         }
-        bool cycle = a.car && a.car->model == 21;
-        const auto& s = city.streets[a.street];
-        bool wide = !s.divided && s.width >= .94f && a.next < 0 && a.driver.junction < 0;
-        // Rickshaws keep to the kerb. Cars can pass within their half
-        // of a broad avenue, only with lateral and rear clearance.
-        bool pass = false, occupied = false, alongside = false;
         while (first < vehicles.size() && ordered[first]->pos.X < a.pos.X - 4)
             ++first;
         for (size_t j = first; j < vehicles.size() && ordered[j]->pos.X <= a.pos.X + 4; ++j)
@@ -506,16 +656,18 @@ void Transport::trafficStep(float dt, float time, bool local)
             float span = a.halfLength + b.halfLength;
             float clearance = a.halfWidth + b.halfWidth + .025f;
             float alignment = a.dir.dot(b.dir);
+            if (std::abs(ahead) < span + .36f && std::abs(lateral) > .001f)
+                beside(lateral, clearance + .005f);
             if (alignment > .8f && a.street == b.street)
             {
-                if (b.car && b.car->model == 21 && ahead >= 0 && ahead < 3)
+                if (b.cycle() && ahead >= 0 && ahead < 3)
                     pass = true;
-                if (std::abs(ahead) < span + .45f)
+                if (filter && ahead >= -span - .25f && ahead < span + 1.25f)
                 {
-                    if (lateral > .05f)
-                        occupied = true;
-                    if (lateral < -.05f)
-                        alongside = true;
+                    float margin = clearance + .005f + .025f * (1 - a.driver.aggression);
+                    exclude(gaps, shift + lateral - margin, shift + lateral + margin);
+                    if (ahead > 0 && b.driver.velocity < (a.motorcycle() ? 2.8f : 1.f))
+                        slow = true;
                 }
             }
             if (std::abs(lateral) >= clearance || ahead < 0)
@@ -534,15 +686,37 @@ void Transport::trafficStep(float dt, float time, bool local)
                 continue;
             float gap = ahead - span - .075f;
             a.restrictTo(gap, Brake::Queue);
-            float following = b.driver.velocity + (gap / Units - a.driver.velocity * headway) * .65f;
+            float interval = headway * (1.3f - .6f * a.driver.aggression);
+            float following = b.driver.velocity + (gap / Units - a.driver.velocity * interval) * .65f;
             a.cruise = std::min(a.cruise, std::max(0.f, following));
         }
-        if (cycle && (wide || (occupied && a.driver.shift < 0)))
+        if (a.cycle() && wide)
             a.lateral = -.21f;
-        else if (wide && pace > .77f && !a.service && pass && !occupied)
+        else if (wide && pace > .77f && !a.bus() && !a.motorcycle() && pass)
             a.lateral = .22f;
-        else if (alongside && a.driver.shift > 0)
-            a.lateral = a.driver.shift;
+        if (filter && slow)
+        {
+            float best = 1e6f;
+            for (auto g : gaps)
+            {
+                g.lo = std::max(g.lo, low);
+                g.hi = std::min(g.hi, high);
+                if (g.lo > g.hi)
+                    continue;
+                float centre = (g.lo + g.hi) * .5f;
+                float cost = std::abs(centre - shift) + (a.cycle() ? .55f * centre : 0);
+                if (cost < best)
+                {
+                    best = cost;
+                    a.lateral = centre;
+                }
+            }
+            if (best < 1e6f)
+                a.cruise = std::min(a.cruise, a.motorcycle() ? 2.7f + a.driver.aggression : 1.65f);
+            else
+                a.lateral = shift;
+        }
+        a.lateral = low <= high ? std::clamp(a.lateral, low, high) : shift;
     }
 
     for (auto& a : vehicles)
@@ -552,31 +726,54 @@ void Transport::trafficStep(float dt, float time, bool local)
         {
             driver.dwell = std::max(0.f, driver.dwell - dt);
             driver.brake = Brake::Stop;
+            driver.braking = true;
+            driver.indicator = a.bus() ? (driver.dwell < 1.5f ? 1 : -1) : 0;
             continue;
         }
-        float acceleration = (a.service ? 1.1f : 1.8f) * grip;
-        float braking = (a.service ? 2.4f : 3.2f) * grip;
+        float acceleration = (a.bus() ? 1.1f : a.motorcycle() ? 2.5f : 1.8f) * grip *
+                             (.8f + .4f * driver.aggression);
+        float braking = (a.bus() ? 2.4f : 3.2f) * grip;
         float clearance = a.limit / Units;
         float safe = std::sqrt(2 * braking * clearance);
         float target = std::min(safe, a.cruise);
         float nextVelocity = std::clamp(target, driver.velocity - braking * dt, driver.velocity + acceleration * dt);
         float travel = std::min(clearance, (driver.velocity + nextVelocity) * .5f * dt);
+        float before = driver.velocity;
         driver.velocity = travel >= clearance ? 0 : nextVelocity;
+        driver.rolling = std::fmod(driver.rolling + travel * Units, 10000.f);
+        driver.braking = driver.velocity < before - .001f || driver.velocity < .1f;
+        if (a.turn || driver.junction < 0)
+            driver.indicator = a.turn;
+        if (!a.turn && std::abs(a.lateral - driver.shift) > .035f)
+            driver.indicator = a.lateral > driver.shift ? 1 : -1;
+        if (a.bus() && a.reason == Brake::Stop && clearance < 26)
+            driver.indicator = -1;
         driver.brake = safe <= a.cruise || driver.velocity < .1f ? a.reason
-                       : pace < .88f ? Brake::Weather : Brake::None;
+                       : pace < .88f || a.depth > 3 ? Brake::Weather : Brake::None;
         driver.waiting = driver.velocity < .1f ? driver.waiting + dt : 0;
+        // Only a close obstruction counts. A normal red light, boarding or
+        // yielding to another approach never requests a horn.
+        bool blocked = a.reason == Brake::Queue || a.reason == Brake::BlockedExit || a.reason == Brake::Pedestrian;
+        bool urgent = before > 2 && clearance < before * .6f && driver.braking;
+        driver.conflict = !blocked || clearance > 6 || (!urgent && driver.velocity > .6f) ? 0 :
+                          urgent ? driver.patience : driver.conflict + dt;
         if (a.admitted && a.stop <= travel * Units + .01f && travel > 0)
         {
             driver.junction = a.next;
             driver.movement = a.movement;
         }
         a.distance = std::clamp(a.distance + a.sign * travel, 0.f, a.route.length());
-        if (a.service && driver.pickup > 0 && driver.pickup < a.route.length() &&
+        if (a.bus() && driver.pickup > 0 && driver.pickup < a.route.length() &&
             std::abs(a.distance - driver.pickup) < .001f)
         {
-            a.distance = driver.pickup;
-            const auto& arc = a.route.cumulative;
-            stopAt(*a.service, int(std::lower_bound(arc.begin(), arc.end(), a.distance) - arc.begin()));
+            if (a.service)
+            {
+                a.distance = driver.pickup;
+                const auto& arc = a.route.cumulative;
+                stopAt(*a.service, int(std::lower_bound(arc.begin(), arc.end(), a.distance) - arc.begin()));
+            }
+            else
+                roadsidePause(a);
         }
         if ((a.sign > 0 ? a.route.length() - a.distance : a.distance) < .0001f)
         {
@@ -596,7 +793,8 @@ void Transport::trafficStep(float dt, float time, bool local)
         }
         if (a.car)
         {
-            driver.shift += std::clamp(a.lateral - driver.shift, -.11f * dt, .11f * dt);
+            float step = dt * (a.motorcycle() ? .18f : .11f);
+            driver.shift += std::clamp(a.lateral - driver.shift, -step, step);
             auto& v = *a.car;
             v.pos = city.followStreet(a.route, a.distance, a.sign, TravelWay::Lane, v.dir);
             v.pos = v.pos + v.dir.side() * driver.shift;

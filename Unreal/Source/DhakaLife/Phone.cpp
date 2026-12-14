@@ -478,7 +478,9 @@ void GameUI::drawPhone()
     case Panel::Lines:
     {
         title("Transport");
-        info(89, "Book a ride   /   Tk " + to_string(game.household.budget.available()) + " available", ink, 18);
+        string heading = game.actions.menu.actions.empty() || game.actions.menu.detail.empty()
+                             ? "Book a ride" : game.actions.menu.detail;
+        info(89, heading + "   /   Tk " + to_string(game.household.budget.available()), ink, 16);
         if (!game.avatar.onFoot())
             info(129, "Return to street level on foot to book a ride.");
         else if (game.actions.menu.actions.empty())

@@ -215,6 +215,15 @@ void Interactions::listBanking()
 void Interactions::listFares()
 {
     auto& actions = menu.actions;
+    const auto& weather = game.sim.weather;
+    if (game.city.waterDepth(game.avatar.center, weather) >= 12)
+    {
+        menu.detail = "Pickup flooded. Try higher ground.";
+        return;
+    }
+    if (weather.rainPremium())
+        menu.detail = "Rain +" + to_string(weather.rainPremium()) + "%" +
+                      (weather.rideOptions() < 4 ? "   /   Fewer rides" : "");
     // Route only when opening the fare list, never in the per-frame scan.
     vector<std::pair<float, int>> destinations;
     for (int i = 0; i < int(game.city.places.size()); ++i)
@@ -225,13 +234,17 @@ void Interactions::listFares()
     {
         if (distance < 150 * Units)
             continue;
-        if (distance > 6000 * Units || actions.size() == 4)
+        if (distance > 6000 * Units || int(actions.size()) >= weather.rideOptions())
             break;
         auto route = game.city.path(start, game.city.closest(game.city.places[i].spawn * (1 / Units)));
         if (route.nodes.empty() || route.length() > 8000)
             continue;
-        actions.push_back({Verb::Ride, game.city.places[i].name, i, 20 + 5 * int(std::ceil(route.length() / 150)),
-                           2 + int(std::ceil(route.length() * game.city.places[i].congestion(game.sim.clock) / 180))});
+        if (game.city.waterDepth(game.city.places[i].spawn, weather) >= 12)
+            continue;
+        int pickup = 2 + (4 - weather.rideOptions());
+        float minutes = route.length() * game.city.places[i].congestion(game.sim.clock) / 180;
+        actions.push_back({Verb::Ride, game.city.places[i].name, i, weather.rickshawFare(route.length()),
+                           pickup + int(std::ceil(minutes / weather.trafficFactor()))});
     }
     if (actions.empty())
         menu.detail = "No nearby destinations connected by road";
@@ -372,7 +385,7 @@ void Interactions::choose(int action)
         // Respond without jumping a minute down the walker's route. Never
         // interrupt a crossing or an existing conversation.
         if (auto it = game.population.nearby.find(t.id);
-            it != game.population.nearby.end() && it->second.task == Behaviour::Walk)
+            it != game.population.nearby.end() && it->second.task == Behaviour::Walk && it->second.walkingWith < 0)
         {
             auto& mind = it->second;
             mind.task = Behaviour::Greet;
@@ -476,6 +489,7 @@ void Interactions::choose(int action)
     game.menus.open(Panel::None);
     for (int i = 0; i < c.minutes; ++i)
     {
+        game.updateExposure(1, c.verb == Verb::Ride);
         game.minute(true, c.verb == Verb::Shift ? game.household.selected : -1);
         game.population.updatePeople();
     }

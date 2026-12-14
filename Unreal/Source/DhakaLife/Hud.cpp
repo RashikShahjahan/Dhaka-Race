@@ -110,6 +110,8 @@ void ADhakaHud::DrawLabel(const FString& Text, const FLinearColor& Tint, const D
 
 void FDhakaStage::Paint(ADhakaHud& Hud)
 {
+    if (DistrictPreview)
+        return;
     for (const auto& Label : Labels)
     {
         const auto& D = Label.Item;

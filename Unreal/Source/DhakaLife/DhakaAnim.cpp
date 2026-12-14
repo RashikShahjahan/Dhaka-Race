@@ -62,6 +62,12 @@ void FAnimNode_DhakaFeet::Evaluate_AnyThread(FPoseContext& Output)
     Rotate(2, FVector::RightVector, .07 * Run + .09 * Fast - .23 * Body.Phone);
     Rotate(1, FVector::UpVector, .12 * Body.Pivot);
     Rotate(2, FVector::UpVector, .23 * Body.Pivot);
+    Rotate(1, FVector::RightVector, -Body.Lean);
+    Rotate(2, FVector::RightVector, Body.HeadPitch + .66 * Body.Lean);
+    Rotate(2, FVector::UpVector, Body.HeadYaw);
+    Output.Pose[Index(3)].AddToTranslation(FVector(0, Body.EyeSide, Body.EyeUp));
+    Rotate(4, FVector::RightVector, -Wave * Body.Swing);
+    Rotate(5, FVector::RightVector, Wave * Body.Swing);
     const double Lower = FMath::Clamp(FMath::Min(Contacts[0].Height, Contacts[1].Height), -24., 18.) * Strength;
     Hips.AddToTranslation(FVector(0, 0, Lower));
     FCSPose<FCompactPose> Pose;
@@ -78,7 +84,10 @@ void FAnimNode_DhakaFeet::Evaluate_AnyThread(FPoseContext& Output)
         FVector Pump(-20 + Sign * Wave * (24 + 8 * Fast), Sign * 23, 111 - 13 * Sign * Wave + 9 * Fast + Lower);
         Goal = FMath::Lerp(Goal, Pump, Run);
         const double Grip = Body.Grip[Side];
-        Goal = FMath::Lerp(Goal, Body.Target[Side], Grip);
+        FVector Target = Body.Target[Side];
+        if (Side == 1 && Body.Wiping)
+            Target = Pose.GetComponentSpaceTransform(Index(2)).TransformPosition(Target);
+        Goal = FMath::Lerp(Goal, Target, Grip);
         if (Grip > .001 || Run > .001)
         {
             auto Wrist = C.GetRotation();

@@ -124,6 +124,7 @@ trim = node(u.MaterialExpressionVectorParameter, -1100, 350, parameter_name='Tri
             default_value=u.LinearColor(0,0,0,0))
 wind = node(u.MaterialExpressionVectorParameter, -1100, 520, parameter_name='Wind')
 wet = node(u.MaterialExpressionScalarParameter, -1100, 660, parameter_name='Wetness')
+mud = node(u.MaterialExpressionScalarParameter, -1340, 745, parameter_name='Mud')
 time = node(u.MaterialExpressionScalarParameter, -1100, 800, parameter_name='FlowTime')
 local = node(u.MaterialExpressionPreSkinnedPosition, -1100, 970)
 world = node(u.MaterialExpressionWorldPosition, -1100, 1150)
@@ -143,9 +144,13 @@ custom(-300,'BASE_COLOR',"""
     if (Recolour>.5 && Local.z>146 && (Local.x>-6 || Local.z>166.5) &&
         Base.r<.41 && Base.g<.36 && Base.b<.39 && max(Dye.x,Dye.y)<.5)
         c=Hair.rgb*(.75+Base.r);
-    return c*(1-.20*Wetness*max(Dye.x,Dye.y));
+    c *= 1-.35*Wetness*max(Dye.x,Dye.y);
+    // Bind-pose coordinates keep the mud line attached through each stride.
+    float fleck=.5+.25*sin(Local.x*2.1+Local.y)+.25*cos(Local.y*3.7+Local.z);
+    float shoe=1-smoothstep(4,11,Local.z-5*fleck*Mud);
+    return lerp(c,float3(.116,.056,.021)*(.6+.7*fleck),Mud*shoe);
 """,dict(Base=(vertex,''),Dye=(dye,''),Cloth=(cloth,''),Enabled=(cloth,'A'),Trim=(trim,''),Wetness=(wet,''),
-         Local=(position,''),Hair=(hair,''),Recolour=(hair,'A')),True)
+         Mud=(mud,''),Local=(position,''),Hair=(hair,''),Recolour=(hair,'A')),True)
 custom(80,'ROUGHNESS','return lerp(.79,.44,Wetness*max(Dye.x,Dye.y));',
        dict(Wetness=(wet,''),Dye=(dye,'')))
 custom(350,'WORLD_POSITION_OFFSET',"""

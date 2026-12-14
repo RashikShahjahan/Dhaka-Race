@@ -81,6 +81,12 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     Body.Pivot = Motion.pivot;
     Body.TurnPhase = Motion.turnPhase;
     Body.Blink = Motion.blink;
+    Body.Lean = Motion.lean;
+    Body.Swing = Motion.swing;
+    Body.HeadYaw = Motion.headYaw;
+    Body.HeadPitch = Motion.headPitch;
+    Body.EyeSide = Motion.eyeSide;
+    Body.EyeUp = Motion.eyeUp;
     Body.Step = Motion.step;
     if (Motion.bag)
     {
@@ -97,6 +103,7 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     else if (Motion.reach > 0)
     {
         Body.Grip[1] = Motion.reach;
+        Body.Wiping = Motion.wiping;
         Body.Wrist[1] = 1.45;
         Body.Target[1] = FVector(Motion.hand.Z, Motion.hand.X, Motion.hand.Y) * 100;
     }
@@ -110,6 +117,8 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
             if (!Body.Grip[Side])
             {
                 Body.Target[Side] = PreviousBody.Target[Side];
+                if (Side == 1)
+                    Body.Wiping = PreviousBody.Wiping;
                 Body.Wrist[Side] = PreviousBody.Wrist[Side];
             }
             Body.Grip[Side] = FMath::Lerp(PreviousBody.Grip[Side], Body.Grip[Side], Weight);
@@ -121,7 +130,8 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
                         (D.actorKey.first != Role::Resident || Game.population.people[D.actorKey.second].activity == Travel);
     Person.Material->SetVectorParameterValue(TEXT("Wind"), Street ? WindParameters() : FLinearColor::Transparent);
     Person.Material->SetScalarParameterValue(TEXT("FlowTime"), Game.scene.seconds);
-    Person.Material->SetScalarParameterValue(TEXT("Wetness"), Street ? Game.sim.weather.rain : 0);
+    Person.Material->SetScalarParameterValue(TEXT("Wetness"), Motion.clothes.wet);
+    Person.Material->SetScalarParameterValue(TEXT("Mud"), Motion.clothes.mud);
     const bool WasGrounded = Anim->Grounded;
     Anim->Grounded = Motion.clip != Clip::Pedal && Motion.clip != Clip::Sleep && Motion.recline < .01f;
     if (Anim->Grounded)
@@ -274,6 +284,19 @@ void FDhakaStage::CheckAnimation()
            *Phone.ToString(), Bag, Eyes, Lift);
     if (FVector::Dist(Phone, FVector(-35, 12, 129)) > 2 || Bag > -32 || Eyes > .1 || Lift < 27)
         UE_LOG(LogTemp, Error, TEXT("Dhaka hand IK, blink or sprint check failed"));
+    State.jog = State.sprint = State.blink = 0;
+    State.headYaw = .55f;
+    State.eyeSide = -.23f;
+    State.reach = 1;
+    State.wiping = true;
+    State.hand = {.04f, .19f, -.155f};
+    const auto Head = Gesture(Clip::Idle, 0, TEXT("head"));
+    const FVector Gaze = Head.InverseTransformPosition(Socket(TEXT("eyes")).GetLocation());
+    const FVector Brow = Head.InverseTransformPosition(Socket(TEXT("hand_r")).GetLocation());
+    UE_LOG(LogTemp, Display, TEXT("Dhaka expression: head %.2f, eye offset %.2f cm, wipe %s"),
+           Head.GetUnitAxis(EAxis::X).Y, Gaze.Y, *Brow.ToString());
+    if (Head.GetUnitAxis(EAxis::X).Y < .25 || Gaze.Y > -.15 || FVector::Dist(Brow, FVector(-15.5, 4, 19)) > 2)
+        UE_LOG(LogTemp, Error, TEXT("Dhaka gaze or forehead reach check failed"));
     Mesh->DestroyComponent();
     People.erase(Probe.actorKey);
     Game.scene.animations.erase(Probe.actorKey);

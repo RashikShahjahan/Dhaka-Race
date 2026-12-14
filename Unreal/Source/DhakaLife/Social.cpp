@@ -184,6 +184,7 @@ string Population::greetResident(int id, bool message)
     auto& life = p.life;
     auto& memory = met[{household.selected, id}];
     int day = sim.clock / 1440;
+    int daysApart = day - memory.last;
     if (memory.last == day)
         return "Already caught up today";
     int referral = -1;
@@ -233,7 +234,13 @@ string Population::greetResident(int id, bool message)
                          : p.activity == Shopping ? "   “Just picking up a few things!”"
                          : "   “Glad you wrote. How’s your day?”");
     if (memory.days == 1 && life.favourite >= 0)
+    {
+        if (memory.wave >= 0 && memory.wave < day)
+            return p.name + "   “I remember you waving! Nice to meet you properly.”";
         return p.name + "   “Nice to meet you! I love " + city.catalog[life.favourite].name + ".”";
+    }
+    if (memory.days > 1 && daysApart >= 7)
+        return p.name + "   “It’s been a while! How have you been?”";
     return p.name + (memory.affinity >= 35 ? "   “There’s my friend!”" : "   “Good to see you again!”");
 }
 

@@ -15,7 +15,7 @@ GROUP = ['buildings'] * 16 + ['trees', 'trees', 'stalls', 'lamps', 'rickshaws', 
 UNITS = .08
 LIMITS = {'x': [-14720, 17279.99], 'z': [-13920, 18079.99], 'yaw': [-360, 360],
           'width': [.1, 100], 'depth': [.1, 100], 'height': [.1, 250]}
-RULES = {'buildings', 'height', 'palms', 'keep'}
+RULES = {'buildings', 'height', 'palms', 'keep', 'footprint'}
 DEFAULTS = {'height': [1, 1], 'palms': 1/6, 'keep': {}}
 
 
@@ -49,6 +49,12 @@ def validate(rule, label):
             raise ValueError(f'{label}: height requires two multipliers')
         bounded(limits[0], .5, 2, label + ' minimum height')
         bounded(limits[1], limits[0], 2, label + ' maximum height')
+    if 'footprint' in rule:
+        limits = rule['footprint']
+        if not isinstance(limits, list) or len(limits) != 2:
+            raise ValueError(f'{label}: footprint requires minimum width and depth factors')
+        for value in limits:
+            bounded(value, .6, 1, label + ' footprint')
     if 'palms' in rule:
         bounded(rule['palms'], 0, 1, label + ' palms')
     fields(rule.get('keep', {}), set(GROUP), label + ' keep')
@@ -163,6 +169,12 @@ def generate(name, rule, parcels, sizes, rows=None):
         choice, scale, inclusion = struct.unpack('<3I', random)
         enabled = inclusion < keep.get(group, 1) * 2**32
         if model <= 16:
+            # Shrink inside the reserved parcel, preserving the shop address,
+            # lot hash, spawn clearance and the original model/height draws.
+            if 'footprint' in rule:
+                a, b = rule['footprint']
+                w *= 1 - (1-a) * (inclusion & 65535) / 65535
+                d *= 1 - (1-b) * (inclusion >> 16) / 65535
             model = palette[choice % len(palette)]
             h = sizes[model][1] * (lo + (hi - lo) * scale / 2**32)
         elif model in (17, 18):

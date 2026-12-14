@@ -54,7 +54,7 @@ class Soundscape
     std::map<int, float> speeds;
     int roomId = -1, serial = 0, seed = 951;
     V2 previous{};
-    float horn = 1.7f, bell = .65f, brakes = 0, boat = 3.4f, call = 2.5f, chat = 4.5f, bird = 1, dishes = 2;
+    float horn = 0, bell = .65f, brakes = 0, boat = 3.4f, call = 2.5f, chat = 4.5f, bird = 1, dishes = 2;
     float random();
     static constexpr int Limit = 32;
     struct Mix

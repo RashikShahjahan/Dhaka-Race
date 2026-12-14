@@ -91,6 +91,7 @@ sources = dict(
     Eye=node(u.MaterialExpressionCameraVectorWS, -1100, 810),
     Night=node(u.MaterialExpressionScalarParameter, -1100, 990, parameter_name='Night'),
     FlowTime=node(u.MaterialExpressionScalarParameter, -1100, 1150, parameter_name='FlowTime'))
+sources['District'] = sources['Info']
 inputs = []
 for name in sources:
     pin = u.CustomInput()
@@ -108,7 +109,7 @@ expr = node(u.MaterialExpressionCustom, -495, -150, code=(root/'Road.ush').read_
             description='Street finish', output_type=types.CMOT_FLOAT3, inputs=inputs,
             additional_outputs=outputs)
 for name, src in sources.items():
-    if not edit.connect_material_expressions(src, '', expr, name):
+    if not edit.connect_material_expressions(src, 'A' if name == 'District' else '', expr, name):
         raise RuntimeError('Cannot connect '+name)
 for name, prop in [('', 'BASE_COLOR'), ('RoadRoughness', 'ROUGHNESS'), ('RoadNormal', 'NORMAL'),
                    ('Reflection', 'EMISSIVE_COLOR')]:

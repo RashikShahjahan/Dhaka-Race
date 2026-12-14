@@ -219,12 +219,25 @@ struct Friend
     string name, line, activity;
     int voice;
 };
+// IDs and theme order shared with streetscape.py and Road.ush.
+enum class Streetscape : uint8_t { Mixed, Old, Gulshan, Mirpur, Dhanmondi };
+constexpr int Frontage = 960, TeaCart = 980, ParkedBike = 981, Bricks = 982, Tank = 983, Extension = 984;
+inline bool streetAddition(int id) { return id >= Frontage && id <= Extension; }
+
 struct Site
 {
+    bool solid() const { return model <= 16 || model == 19 || model == 21 || streetAddition(model); }
     V2 point;
     float yaw, w, h, d;
     int model;
     int shopSeed() const { return std::abs(int(std::round(point.X * 113 - point.Y * 153))); }
+    bool awning() const { return model <= 7 || model == 19; }
+    bool shelters(V2 p, V2 f) const
+    {
+        V2 delta = point - p;
+        float out = delta.dot(f) - d * .5f;
+        return awning() && out >= 0 && out <= .23f && std::abs(delta.dot(f.side())) <= .42f * w;
+    }
     V2 shopSpot() const
     {
         V2 f = forward(yaw);
@@ -251,9 +264,12 @@ inline float roadWidth(int flags)
 // End widths are left/right in stored edge order, in world units.
 struct Street
 {
+    Streetscape style = Streetscape::Mixed;
     V2 start, end, along, widths[2];
     float length, width, slope[2], setback[2];
     bool divided;
+    uint8_t basinSeed = 0;
+    float waterDepth(V2 point, const Weather& weather) const; // centimetres
     V2 corner(int endIndex, int side, bool paving) const;
 };
 enum class TravelWay { Lane, Sidewalk };
@@ -378,6 +394,12 @@ struct Citizen
         return ageFactor * (life.personality == Temperament::Outgoing ? 1.1f :
                             life.personality == Temperament::Reserved ? .93f : 1.f);
     }
+    float expressiveness() const
+    {
+        float energy = age < 18 ? 1.15f : age >= 65 ? .78f : 1.f;
+        return energy * (life.personality == Temperament::Reserved ? .55f :
+                         life.personality == Temperament::Outgoing ? 1.1f : .9f);
+    }
 };
 struct Crossing
 {
@@ -386,7 +408,8 @@ struct Crossing
     float fromKerb = 0; // distance along the route in map metres
 };
 enum class Signal { Uncontrolled, Red, Amber, Green };
-enum class Brake { None, Queue, Junction, Signal, Pedestrian, Stop, Weather };
+enum class Brake { None, Queue, Junction, Signal, Pedestrian, Stop, Weather, BlockedExit };
+constexpr int TrafficMotorcycle = 43;
 struct Driver
 {
     float velocity = 0, waiting = 0, dwell = 0, shift = 0;
@@ -405,12 +428,16 @@ struct Vehicle
     float distance = 0;
     V2 pos{}, dir{};
     Driver driver{};
-    float scale() const { return model == 21 ? .722f : .87f; }
+    int riders = 0;
+    bool bus() const { return model >= 30 && model <= 35; }
+    float scale() const { return model == 21 ? .722f : bus() ? 1.f : .87f; }
 };
 enum class Behaviour { Walk, Check, Yield, Cross, Greet, Converse, Browse, Order, SeekShelter, Shelter, LeaveShelter };
 struct ResidentState
 {
     int departure = -1, partner = -1, shop = -1;
+    int walkingWith = -1;
+    float pace = 1.5f, separation = 0;
     Behaviour task = Behaviour::Walk;
     float elapsed = 0, progress = 0, until = 0, cooldown = 0, nextShopCheck = 0;
     V2 facing{};
@@ -418,10 +445,13 @@ struct ResidentState
     float shelterStart = 0, shelterTravel = 0;
     Crossing crossing{};
 };
+enum class Gesture { None, Phone, Wipe, Nod };
 struct ResidentAction
 {
     Clip clip;
     const char* label;
+    Gesture gesture = Gesture::None;
+    float progress = 0;
 };
 struct City;
 struct StopLink
@@ -542,6 +572,7 @@ struct Motion
     vector<V3> path{};
 };
 enum class Carry { None, Phone, Umbrella };
+constexpr int GroceryBag = 909;
 struct Look
 {
     int design = 0, dye = 0, hair = 0;
@@ -556,14 +587,19 @@ struct Transfer
 };
 struct Animation
 {
+    Exposure clothes{};
     float activityTime = 0;
     Clip clip = Clip::Count;
     V3 target{}, origin{}, start{};
     float yaw = 0, phase = 0, elapsed = 0, duration = 0, recline = 0, startRecline = 0;
     float jog = 0, sprint = 0, pivot = 0, turnPhase = 0, step = 0, reach = 0;
     float blink = 0, smile = 0, speech = 0;
+    float lean = 0, swing = 0, headYaw = 0, headPitch = 0, eyeSide = 0, eyeUp = 0;
+    float sortingTime = 0;
+    V2 counterOffset{};
     V3 hand{};
     Carry carry = Carry::None;
+    bool wiping = false;
     bool bag = false;
     int hair = 0;
     bool visible = false;

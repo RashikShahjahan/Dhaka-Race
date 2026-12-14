@@ -88,7 +88,7 @@ struct Surroundings
             if (d > 7)
                 continue;
             crowd += 1 / (1 + d);
-            if (mind.task == Behaviour::Converse || mind.task == Behaviour::Order ||
+            if (mind.walkingWith >= 0 || mind.task == Behaviour::Converse || mind.task == Behaviour::Order ||
                 mind.task == Behaviour::Greet)
                 voices.consider(ear, p, id);
         }
@@ -144,7 +144,7 @@ void Soundscape::update(const Game& g, float dt)
         feet.clear();
         speeds.clear();
         bell = .6f + random();
-        horn = 1.3f + random();
+        horn = 0;
         call = 1.8f + 2*random();
         boat = 2.7f + 2*random();
         chat = 4 + random();
@@ -224,11 +224,6 @@ void Soundscape::update(const Game& g, float dt)
         loop("rain", 0, opening, rain*(.15f+.23f*door), 12, 1, 1200+door*6000);
         loop("tin", 0, ear, rain*.145f, 0, .89f, 3900);
         loop("fan", 0, following ? ear : V2{.35f, -.45f}, .145f, 12, cafe ? 1.14f : .94f);
-        if (horn <= 0 && day)
-        {
-            play(random() < .5f ? "toot" : "horn", opening, .085f + .09f*door, 11, .9f + .22f*random());
-            horn = 11 + 15*random();
-        }
         if (tv)
             loop("tv", 0, home ? V2{-4, 2.8f} : V2{3.4f, -3}, .29f, 14);
         if (cooking || (open && cafe) || (following && g.population.people[g.avatar.tracked].activity == Eating))
@@ -307,7 +302,8 @@ void Soundscape::update(const Game& g, float dt)
                     cycle.consider(ear, p, id);
                 return;
             }
-            driver.consider(ear, p, id);
+            if (state.wantsHorn())
+                driver.consider(ear, p, id);
             auto last = speeds.find(id);
             currentSpeeds[id] = state.velocity;
             float change = last == speeds.end() ? 0 : state.velocity - last->second;
@@ -325,7 +321,7 @@ void Soundscape::update(const Game& g, float dt)
                 motors.emplace_back(scene.back().gain, int(index));
         };
         for (const auto& car : g.transport.traffic)
-            vehicle(car.route, car.pos, car.model == 21, car.model == 36, car.driver);
+            vehicle(car.route, car.pos, car.model == 21, car.bus() || car.model == 36, car.driver);
         for (int i = 0; i < int(g.transport.buses.size()); ++i)
         {
             V2 dir;
@@ -406,15 +402,18 @@ void Soundscape::update(const Game& g, float dt)
         p = p + forward(motion.yaw).side() * (side * (inside ? .1f : .023f));
         float gain = primary ? .46f : .12f;
         play(groundSound(g, p, inside) + to_string(int(random()*3)), p, gain, inside ? 8 : 2, pitch);
-        if (!inside && g.sim.weather.wetness > .2f)
-            play("splash" + to_string(int(random() * 3)), p,
-                 gain * (.5f * g.sim.weather.wetness + .5f * g.sim.weather.puddles), 2, pitch);
+        if (!inside)
+        {
+            float depth = g.city.waterDepth(p, g.sim.weather);
+            float splashGain = .35f * g.sim.weather.wetness + std::min(1.f, depth / 9);
+            if (splashGain > .07f)
+                play("splash" + to_string(int(random() * 3)), p, gain * splashGain, 2, pitch);
+        }
     }
     feet.swap(next);
     for (const auto& a : accents)
     {
-        bool streetHorn = inside && (a.sample->name == "horn" || a.sample->name == "toot");
-        place(*a.sample, a.id, a.point, a.gain, a.reach, a.pitch, false, streetHorn ? 900 : 10000);
+        place(*a.sample, a.id, a.point, a.gain, a.reach, a.pitch, false, 10000);
     }
 
     Mix frame;

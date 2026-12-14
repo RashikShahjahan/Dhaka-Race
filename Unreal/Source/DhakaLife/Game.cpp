@@ -59,6 +59,25 @@ void Game::answer(bool chat)
     menus.open(household.pending() < 0 ? Panel::None : Panel::Encounter);
 }
 
+void Game::updateExposure(float minutes, bool riding)
+{
+    for (int i : {0, 1})
+    {
+        auto& member = household.family[i];
+        bool outside = i == household.selected && avatar.onFoot() && !riding;
+        float rain = 0;
+        if (outside && sim.weather.rain > 0 && !city.underAwning(avatar.center))
+        {
+            // Umbrellas deflect most vertical rain but not wind-driven rain.
+            bool umbrella = sim.weather.rain >= .17f && (avatar.walking || scene.seconds >= avatar.gestureUntil);
+            rain = sim.weather.rain * (umbrella ? .18f + .25f * sim.weather.wind.length() : 1);
+        }
+        member.clothes.advance(minutes, rain, 0, 0, !outside);
+        if (outside && member.clothes.wet > .6f)
+            member.joy = std::max(0.f, member.joy - minutes * .25f);
+    }
+}
+
 void Game::minute(bool moveBuses, int onShift)
 {
     if (household.pending() >= 0)
@@ -108,6 +127,7 @@ void Game::tick(const Request& input)
         while (remaining > 0 && household.pending() < 0)
         {
             float part = std::min(remaining, 1 - sim.fraction);
+            updateExposure(part);
             transport.advanceTraffic(part * 60, !avatar.inside && !avatar.room && avatar.zoom < 10);
             remaining -= part;
             sim.fraction += part;
@@ -125,6 +145,12 @@ void Game::tick(const Request& input)
         population.updateResidents(transport);
     }
     navigate(input);
+    float splash = transport.updateSpray();
+    if (splash > 0 && avatar.onFoot() && sim.speed && active)
+    {
+        auto& clothes = household.family[household.selected].clothes;
+        clothes.wet = std::min(1.f, clothes.wet + splash * dt * 1.6f);
+    }
     scene.drawWorld();
     if (notices.news != menus.lastNotice)
     {

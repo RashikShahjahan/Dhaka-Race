@@ -415,7 +415,69 @@ void Scene::drawRoom()
     if (sim.openNow())
     {
         int seed = city.sites[avatar.room.site].shopSeed();
-        actor({Role::Clerk, 0}, 4 + seed % 12, {0, 0, 2.64f}, 0, 1, serving ? Clip::StandTalk : Clip::Idle);
+        const ActorKey clerk{Role::Clerk, 0};
+        V2 customer = pos - V2{0, -2.33f};
+        bool handingOver = serving && acting && avatar.counterReach;
+        float angle = serving ? std::clamp(std::remainder(customer.yaw() - 180, 360.f), -48.f, 48.f) : 0;
+        actor(clerk, 4 + seed % 12, {0, 0, 2.33f}, angle, 1,
+              handingOver ? Clip::Order : serving ? Clip::StandTalk : Clip::Idle, -1,
+              {serving ? customer : V2{}});
+        auto& staff = animations.at(clerk);
+        if (handingOver)
+        {
+            staff.reach = std::clamp(staff.elapsed * 2.6f, 0.f, 1.f) *
+                          std::clamp((avatar.gestureUntil - seconds) * 3, 0.f, 1.f);
+            staff.hand = {.13f, 1.14f, -.55f};
+            staff.smile = .82f;
+        }
+        if (!shop.stock.empty())
+        {
+            // Keep the display where it was when a customer interrupted.
+            bool cafe = layout == Layout::Tea || layout == Layout::Restaurant;
+            int item = cafe ? 921 : 922;
+            if (!city.meshes.count(item))
+            {
+                Fittings goods{city.meshes[item]};
+                if (cafe)
+                    goods.cup(0, 0, 0);
+                else
+                {
+                    goods.box(0, .085f, 0, .18f, .17f, .14f, 0xb74927);
+                    goods.box(0, .09f, 0, .182f, .07f, .142f, 0xffd980);
+                    goods.box(0, .18f, 0, .19f, .02f, .15f, 0x31796b);
+                }
+            }
+            if (!serving)
+                staff.sortingTime += animationDt;
+            float t = std::fmod(staff.sortingTime, 8.f);
+            auto smooth = [](float u)
+            {
+                u = std::clamp(u, 0.f, 1.f);
+                return u * u * (3 - 2 * u);
+            };
+            float x = .08f + .31f * (smooth((t - .6f) / 1.1f) - smooth((t - 4.6f) / 1.1f));
+            // Slide the item under the outstretched hand. Leave it on the
+            // customer's side until the clerk resumes tidying the counter.
+            V2 display{x, -1.9f};
+            if (handingOver)
+            {
+                V2 f = forward(staff.yaw);
+                V2 offer = V2{0, -2.33f} + f.side() * (staff.hand.X - .045f) + f * (staff.hand.Z - .12f);
+                staff.counterOffset = staff.counterOffset + (offer - display - staff.counterOffset) *
+                                      (1 - std::exp(-18 * animationDt * staff.reach));
+            }
+            if (!serving)
+            {
+                float beat = std::fmod(t, 4.f);
+                staff.reach = smooth(beat / .55f) * smooth((2.35f - beat) / .6f);
+                staff.counterOffset = staff.counterOffset * std::exp(-7 * animationDt * staff.reach);
+                staff.hand = {x + staff.counterOffset.X + .045f, 1.14f, -.33f - staff.counterOffset.Y};
+                staff.lean = .18f * staff.reach;
+                staff.headPitch = -.39f * staff.reach;
+                staff.headYaw = -std::atan2(x + staff.counterOffset.X, .48f) * staff.reach;
+            }
+            draw(item, at(display + staff.counterOffset, 1.02f));
+        }
         if (layout == Layout::Tea || layout == Layout::Restaurant)
             actor({Role::Customer, 0}, 17 + seed % 8, {-islandX, 0, islandZ + 1.01f}, 0, 1, Clip::Sit);
         else if (layout == Layout::Market || layout == Layout::Fabric || layout == Layout::Flowers)

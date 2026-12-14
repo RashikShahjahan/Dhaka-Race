@@ -36,6 +36,42 @@ class BakeTest(unittest.TestCase):
                     self.assertAlmostEqual(max(axis) - min(axis), size)
                 self.assertEqual(min(y for _, y, _ in struct.iter_unpack('<3f', xyz)), 0)
 
+    def test_streetscape(self):
+        from streetscape import additions
+        assets = list(additions(b'paint'))
+        self.assertEqual([m for m, _, _ in assets], list(range(960, 985)))
+        self.assertEqual([a[6] for _, _, a in assets if a[6]], [b'paint'])
+        for model, name, arrays in assets:
+            with self.subTest(name=name):
+                xyz, normals, tint, uv, _, faces, _, _ = arrays
+                count = len(xyz) // 12
+                self.assertEqual([len(normals), len(tint), len(uv)], [count*12, count*4, count*8])
+                self.assertTrue(all(i < count for i, in struct.iter_unpack('<I', faces)))
+                self.assertTrue(all(abs(sum(v*v for v in n)-1) < .001
+                                    for n in struct.iter_unpack('<3f', normals)))
+                if model < 980:
+                    limit = 7.61 if 972 <= model <= 975 else 7.51
+                    self.assertTrue(all(abs(x) <= limit for x, y, z in struct.iter_unpack('<3f', xyz)))
+        places = json.loads((ROOT / 'Data/City/places.json').read_text())['places']
+        config = json.loads((ROOT / 'Data/City/world.json').read_text())
+        rules = world.settings(config, places)
+        names = ['Old Dhaka', 'Gulshan', 'Mirpur', 'Dhanmondi']
+        self.assertEqual([rules[k]['profile'] for k in names], ['old', 'gulshan', 'mirpur', 'dhanmondi'])
+        parcel = world.SITE.pack(11, 14, 32, 2, 4, 2, 3)
+        for name in names:
+            rule = rules[name]
+            sizes = [(1, 2, 1)] * 21
+            base = world.generate(name, dict(rule, footprint=[1, 1]), parcel, sizes)
+            actual = world.generate(name, rule, parcel, sizes)
+            for i, (before, after) in enumerate(zip(world.SITE.unpack(base), world.SITE.unpack(actual))):
+                if i in (3, 5):
+                    self.assertTrue(1.2 <= after < before)
+                else:
+                    self.assertEqual(before, after)
+        for invalid in ([], [0, 1], [1, 1.01], [True, 1]):
+            with self.assertRaises(ValueError):
+                world.validate(dict(footprint=invalid), 'invalid')
+
     def test_facade_bounds(self):
         extras = dict(details(ROOT / 'Data/Art/Details.gz'))
         for name in STREET[:16]:
@@ -231,7 +267,8 @@ class BakeTest(unittest.TestCase):
             # Verify the game sees the changed fields, not merely different compressed bytes.
             src = ROOT / 'Source/DhakaLife'
             probe = project / 'probe'
-            modules = ('City', 'Navigation', 'Traffic', 'Population', 'Commerce', 'Household', 'Weather')
+            modules = ('City', 'Streetscape', 'Navigation', 'Traffic', 'Commutes',
+                       'Population', 'Commerce', 'Household', 'Social', 'Weather')
             sources = [src / (name + '.cpp') for name in modules]
             subprocess.run(['clang++', '-std=c++20', '-I', src, *sources, '-x', 'c++', '-', '-lz',
                             '-o', probe], check=True, input=b"""

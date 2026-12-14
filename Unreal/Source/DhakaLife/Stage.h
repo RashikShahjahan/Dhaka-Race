@@ -120,8 +120,9 @@ class FDhakaStage
     bool Failed = false;
     bool MapOnly = false;
     int32 SmokeFrame = -1;
-    bool CharacterPreview = false;
+    bool CharacterPreview = false, TrafficPreview = false;
     bool MotionPreview = false;
+    bool DistrictPreview = false;
     bool PhonePreview = false;
     bool WeatherPreview = false;
     double SampleStart = 0;

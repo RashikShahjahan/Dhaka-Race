@@ -14,9 +14,11 @@ struct FDhakaContact
 // Copied in PreUpdate. Worker threads never read live gameplay state.
 struct FDhakaBody
 {
+    float Lean = 0, Swing = 0, HeadYaw = 0, HeadPitch = 0, EyeSide = 0, EyeUp = 0;
     float Jog = 0, Sprint = 0, Phase = 0, Pivot = 0, TurnPhase = 0, Step = 0, Blink = 0, Phone = 0;
     double Grip[2]{}, Wrist[2]{};
     FVector Target[2]{};
+    bool Wiping = false;
 };
 
 UCLASS(Transient, Blueprintable)

@@ -119,6 +119,19 @@ Mesh accessory(int id)
         box({0, -.296f, 0}, {.164f, .322f, .373f}, rgb(0xcc874b));
         box({0, -.406f, 0}, {.169f, .103f, .38f}, rgb(0x175657));
         box({0, -.145f, 0}, {.168f, .025f, .378f}, rgb(0x723f32));
+        if (id == GroceryBag)
+        {
+            // A carton, two mangoes and leafy greens above the rim.
+            box({0, -.098f, -.112f}, {.104f, .144f, .094f}, rgb(0xf6e8c8));
+            box({0, -.045f, -.112f}, {.107f, .034f, .097f}, rgb(0x298592));
+            for (float s : {-1.f, 1.f})
+            {
+                box({s * .034f, -.131f, -.016f}, {.063f, .069f, .079f}, rgb(s > 0 ? 0xffb429 : 0xf58029));
+                for (int i = 0; i < 3; ++i)
+                    panel({s * .01f, -.15f, .053f + i * .036f}, {s * .07f, .12f + i * .024f, .016f},
+                          {0, .012f, .052f}, rgb(i % 2 ? 0x51913e : 0x87bb42));
+            }
+        }
         for (float s : {-1.f, 1.f})
         {
             box({s * .037f, 0, 0}, {.019f, .02f, .158f}, rgb(0x653725));
@@ -191,7 +204,68 @@ bool GameUI::phoneVisible() const
            panel != Panel::Bag && panel != Panel::Interact && panel != Panel::Encounter;
 }
 
-Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip clip, int who)
+void Scene::expression(Animation& state, const Performance& act, float energy, float time, float dt)
+{
+    float yaw = 0, pitch = 0;
+    float look = 1;
+    if (act.conversation >= 0)
+    {
+        // Both speakers use one clock, independent of their stride and of
+        // when they entered view. Leave a little silence between turns.
+        float turn = std::fmod(seconds + (act.conversation % 79) * .1f, 4.8f);
+        bool speaking = (turn >= 2.4f) == act.replies;
+        float beat = std::fmod(turn, 2.4f);
+        float emphasis = ease(beat / .32f) * ease((2.2f - beat) / .46f);
+        state.speech = speaking ? emphasis * ease(.45f + .53f * std::sin(23 * time) + .28f * std::sin(37 * time)) : 0;
+        state.smile = std::clamp(state.smile + (speaking ? .14f : .33f) * emphasis, -.7f, 1.f);
+        if (!speaking)
+            pitch -= .13f * energy * ease(1 - std::abs(beat - 1.57f) / .31f);
+        if (state.clip == Clip::Walk)
+        {
+            look = emphasis * (speaking ? .7f : 1.f);
+            if (speaking)
+            {
+                state.reach = emphasis * std::min(1.f, energy);
+                state.hand = {.26f, 1.14f + .074f * std::sin(beat * 7), -.37f};
+            }
+        }
+    }
+    if (act.lookAt.dot(act.lookAt) > .0001f)
+    {
+        float delta = std::remainder(act.lookAt.yaw() - state.yaw - 180, 360.f) * Rad;
+        yaw = std::clamp(delta, -.84f, .84f) * look;
+        // Brief breaks in eye contact and a soft return to the listener.
+        yaw += .12f * std::sin(1.9f * time) * ease((std::sin(2.3f * time) - .56f) * 2.3f);
+    }
+    state.wiping = act.gesture == Gesture::Wipe;
+    if (act.gesture == Gesture::Phone)
+    {
+        state.carry = Carry::Phone;
+        yaw = -.19f;
+        pitch = -.18f + .026f * std::sin(5 * time);
+    }
+    else if (act.gesture == Gesture::Wipe)
+    {
+        float t = act.progress;
+        state.reach = ease(t / .28f) * ease((1 - t) / .28f);
+        // Forehead target in head space, so the hand follows each step.
+        state.hand = {std::lerp(-.075f, .075f, ease((t - .27f) / .46f)), .19f, -.155f};
+        yaw = 0;
+        pitch = -.095f * state.reach;
+        state.smile = -.45f * state.reach;
+        state.blink = std::max(state.blink, .72f * ease(1 - std::abs(t - .45f) * 6));
+    }
+    else if (act.gesture == Gesture::Nod)
+        pitch -= .24f * ease(1 - std::abs(state.elapsed - .42f) / .37f);
+    // The eye bone carries both pupils. Lead the head by a few millimetres.
+    float eyes = 1 - std::exp(-28 * dt), head = 1 - std::exp(-8 * dt);
+    state.eyeSide += (std::clamp((state.headYaw * .75f - yaw) * .6f, -.28f, .28f) - state.eyeSide) * eyes;
+    state.eyeUp += (std::clamp(pitch * .7f, -.16f, .16f) - state.eyeUp) * eyes;
+    state.headYaw += (yaw - state.headYaw) * head;
+    state.headPitch += (pitch - state.headPitch) * head;
+}
+
+Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip clip, int who, Performance act)
 {
     auto& state = animations[key];
     float distance = (p - state.target).flat().length() / scale;
@@ -242,7 +316,8 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
     {
         // Bound playback at accelerated clock speeds and across route jumps.
         float travel = clip == Clip::Walk ? stride + .65f * state.jog + .85f * state.sprint : 4.1f;
-        state.phase = wrap(state.phase + std::min(distance / travel, 2.4f * dt));
+        float limit = who >= 0 && clip == Clip::Walk ? 2.1f * population.people[who].walkingPace() : 2.4f;
+        state.phase = wrap(state.phase + std::min(distance / travel, limit * dt));
     }
     float time = (key.first == Role::Outing || key.first == Role::Preview ? faceTime : seconds) *
                      (.94f + .12f * float(seed & 255) / 255) +
@@ -263,6 +338,17 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
     {
         model = member + 2 * household.looks[member].design;
         state.hair = household.looks[member].hair;
+        state.clothes = household.family[member].clothes;
+    }
+    else
+    {
+        bool outdoors = !avatar.inside && !avatar.room &&
+                        (key.first != Role::Resident || population.people[key.second].activity == Travel);
+        float rain = outdoors && sim.weather.rain > 0 && !city.underAwning(p.flat()) ? sim.weather.rain : 0;
+        if (key.first == Role::Resident && population.residentUmbrella(key.second))
+            rain *= .35f;
+        float depth = outdoors && clip == Clip::Walk ? city.waterDepth(p.flat(), sim.weather) : 0;
+        state.clothes.advance(dt * .125f, rain, depth, std::min(distance, .5f), !outdoors);
     }
     // Drive the eyelid bone independently of the looping stride evaluator.
     float t = faceTime + 7 * offset;
@@ -289,14 +375,73 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
     const bool free = (clip == Clip::Idle || clip == Clip::Walk) && !avatar.transfer && menus.panel != Panel::Wardrobe;
     state.carry = Carry::None;
     state.bag = player && !avatar.transfer && !household.bag.empty() && (free || clip == Clip::Order || clip == Clip::Wave);
-    if (who >= 0 && free && population.people[who].life.inventory.size() > 1)
-        state.bag = true;
+    float energy = 1;
+    state.lean = state.swing = 0;
+    if (who >= 0 && (key.first == Role::Resident || key.first == Role::Walker))
+    {
+        const auto& person = population.people[who];
+        energy = person.expressiveness();
+        if (clip == Clip::Walk || clip == Clip::Idle || clip == Clip::StandTalk || clip == Clip::Wave)
+        {
+            state.lean = (person.age >= 65 ? .125f : person.age < 18 ? .045f : .012f)
+                         + (person.life.personality == Temperament::Reserved ? .055f : 0);
+            if (clip == Clip::Walk)
+                state.swing = (energy - .85f) * .38f;
+        }
+        if (key.first == Role::Resident && person.activity == Travel)
+        {
+            const auto& v = person.current;
+            bool returning = person.journey.leg == JourneyStage::None ? sim.clock % 1440 >= v.end() - v.travel
+                                                                      : person.journey.returning;
+            act.groceries = !person.journey.riding() && person.companion < 0 &&
+                            ((v.purpose == Shopping && returning) || person.life.inventory.size() > 1);
+            if (auto it = population.nearby.find(who); it != population.nearby.end())
+            {
+                const auto& mind = it->second;
+                int other = mind.task == Behaviour::Converse ? mind.partner : mind.walkingWith;
+                if (other >= 0)
+                {
+                    act.lookAt = population.people[other].pos - person.pos;
+                    act.conversation = std::min(who, other);
+                    act.replies = who > other;
+                }
+                else if (mind.task == Behaviour::Greet)
+                {
+                    act.lookAt = avatar.center - person.pos;
+                    auto memory = population.met.find({household.selected, who});
+                    float warmth = memory == population.met.end() ? 0 : memory->second.affinity * .01f;
+                    state.smile = std::min(1.f, .34f * energy + warmth + (clip == Clip::Wave ? .22f : 0));
+                    state.activityTime = std::fmod(state.elapsed * (.71f + .32f * energy), 6.f);
+                }
+                else if (mind.task == Behaviour::Order)
+                {
+                    act.lookAt = mind.facing;
+                    act.conversation = mind.shop;
+                }
+            }
+        }
+        if (act.conversation < 0 && clip == Clip::Walk && act.gesture == Gesture::None &&
+            key.first == Role::Walker)
+        {
+            auto action = population.walkingAction(who, key.second);
+            act.gesture = action.gesture;
+            act.progress = action.progress;
+        }
+        if (clip == Clip::Walk && act.conversation < 0 && act.gesture == Gesture::None &&
+            (key.first == Role::Walker || (population.nearby.count(who) &&
+                                          population.nearby.at(who).task == Behaviour::Walk)) &&
+            avatar.onFoot() && (avatar.center - p.flat()).length() < .88f &&
+            (avatar.center - p.flat()).dot(forward(angle)) < -.1f && person.life.personality != Temperament::Reserved)
+            act.lookAt = avatar.center - p.flat();
+    }
+    state.bag |= act.groceries;
     if (free && (player || (familyActor && member == household.selected)) && menus.phoneVisible())
         state.carry = Carry::Phone;
     else if (familyActor && free && household.family[member].current() && household.family[member].current()->kind == Call)
         state.carry = Carry::Phone;
-    else if (free && player && !avatar.room && sim.weather.rain >= .17f)
+    else if (free && player && !avatar.room && sim.weather.rain >= .17f && !city.underAwning(p.flat()))
         state.carry = Carry::Umbrella;
+    expression(state, act, energy, t, dt);
     const size_t index = draws.size();
     auto& d = draw(50 + model, state.origin, state.yaw, {scale, scale, scale});
     if (who >= 0)
@@ -327,8 +472,8 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
     d.character = true;
     d.actorKey = key;
 
-    for (int id : {28, 29})
-        if (id == 28 ? state.bag : state.carry == Carry::Phone)
+    for (int id : {act.groceries ? GroceryBag : 28, 29})
+        if (id == 29 ? state.carry == Carry::Phone : state.bag)
         {
             if (!city.meshes.count(id))
                 city.meshes.emplace(id, accessory(id));

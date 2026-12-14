@@ -305,6 +305,12 @@ void Transport::moveRickshaws(float seconds, bool local)
         int district = city.districtByStreet.empty() ? -1 : city.districtByStreet[street];
         float delay = district < 0 ? 1 : std::clamp(city.places[district].congestion(sim.clock), 1.f, 4.f);
         float speed = (1.8f + .1f * (id % 6)) * sim.weather.trafficFactor() / delay;
+        if (sim.weather.puddles > 0)
+        {
+            V2 dir;
+            V2 pos = city.followStreet(road, along, j.direction(), TravelWay::Lane, dir);
+            speed *= 1 - std::min(.65f, .035f * city.streets[street].waterDepth(pos, sim.weather));
+        }
         j.distance = std::min(road.length(), j.distance + seconds * speed);
     }
 }

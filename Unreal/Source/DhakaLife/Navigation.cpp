@@ -55,6 +55,7 @@ void City::buildStreets()
             throw std::runtime_error("Degenerate street");
         s.along = (s.end - s.start).unit();
         s.width = roadWidth(edges[i + 2]);
+        s.basinSeed = uint8_t(uint32_t(i) * 2654435761u >> 24);
         for (int node : {a, b})
         {
             int other = node == a ? b : a;
@@ -142,7 +143,7 @@ void City::roadMesh(Block& b)
     {
         const Street& s = streets[i / 3];
         Tint info{uint8_t(std::round(s.setback[0] * 100)), uint8_t(std::round(s.setback[1] * 100)),
-                  uint8_t(uint32_t(i) * 2654435761u >> 24), 255};
+                  s.basinSeed, uint8_t(s.style)};
         for (bool paving : {true, false})
         {
             int first = int(mesh.verts.size());
@@ -166,8 +167,10 @@ void City::roadMesh(Block& b)
 
 // Test the same two triangles as the renderer, including clipped medians and
 // mitred corners. The topmost surface wins at overlapping junctions.
-float City::streetHeight(V2 p) const
+float City::streetHeight(V2 p, const Street** surface) const
 {
+    if (surface)
+        *surface = nullptr;
     auto it = blocks.find({int(std::floor(p.X / 16)), int(std::floor(p.Y / 16))});
     float height = TerrainHeight;
     if (it == blocks.end())
@@ -190,6 +193,10 @@ float City::streetHeight(V2 p) const
             height = asphaltHeight(s.width);
         else if (height < PavingHeight && contains(true))
             height = PavingHeight;
+        else
+            continue;
+        if (surface)
+            *surface = &s;
     }
     return height;
 }
@@ -236,7 +243,7 @@ V2 Transport::walk(V2 start, V2 delta) const
                     for (int j : it->second.sites)
                     {
                         auto& s = city.sites[j];
-                        if (s.model <= 16 || s.model == 19 || s.model == 21)
+                        if (s.solid())
                             resolve(s.point, forward(s.yaw), s.w * .5f, s.d * .5f);
                     }
                 }
@@ -261,6 +268,30 @@ V2 Transport::walk(V2 start, V2 delta) const
         p = trial;
     }
     return p;
+}
+
+// Keep the detour relative to the scheduled path so it naturally rejoins
+// after the pool. Never step out into traffic or through a shop to stay dry.
+V2 Transport::avoidPuddle(V2 feet, V2 dir) const
+{
+    if (sim.weather.puddles <= 0)
+        return feet;
+    const Street* surface;
+    if (city.streetHeight(feet, &surface) != PavingHeight)
+        return feet;
+    V2 side = surface->along.side();
+    if ((feet - surface->start).dot(side) < 0)
+        side = side * -1;
+    float depth = surface->waterDepth(feet, sim.weather);
+    float ahead = surface->waterDepth(feet + dir * .22f, sim.weather);
+    float offset = std::min(.28f, std::max(depth, ahead * .65f) / 30);
+    if (offset < .005f)
+        return feet;
+    V2 target = feet + side * offset;
+    if (city.streetHeight(target) != PavingHeight || city.waterDepth(target, sim.weather) > depth ||
+        (walk(feet, side * offset) - target).length() > .01f)
+        return feet;
+    return target;
 }
 
 // A map click can be midway along a long link. Project onto both sidewalks

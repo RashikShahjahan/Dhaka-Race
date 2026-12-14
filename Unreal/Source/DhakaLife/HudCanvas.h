@@ -19,6 +19,7 @@ inline string busStatus(const Bus& service)
     string rate = to_string(int(std::round(driver.velocity * 3.6f))) + " km/h";
     switch (driver.brake)
     {
+    case Brake::BlockedExit: return rate + "   /   Exit blocked";
     case Brake::Queue: return rate + "   /   In traffic";
     case Brake::Signal: return rate + "   /   Traffic light";
     case Brake::Junction: return rate + "   /   Giving way";

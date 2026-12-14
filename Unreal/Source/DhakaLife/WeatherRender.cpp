@@ -37,8 +37,9 @@ bool Covered(const Dhaka::Game& Game, Dhaka::V2 Point)
                 if (FMath::Abs(Delta.X) > Site.w + Site.d || FMath::Abs(Delta.Y) > Site.w + Site.d)
                     continue;
                 const auto Facing = Dhaka::forward(Site.yaw);
-                if (FMath::Abs(Delta.dot(Facing)) < .5f * Site.d &&
-                    FMath::Abs(Delta.dot(Facing.side())) < .5f * Site.w)
+                if (Site.shelters(Point, Facing) ||
+                    (FMath::Abs(Delta.dot(Facing)) < .5f * Site.d &&
+                     FMath::Abs(Delta.dot(Facing.side())) < .5f * Site.w))
                     return true;
             }
         }
@@ -158,7 +159,7 @@ void FDhakaStage::DrawWeather()
         Play({3, Outdoors ? .62f : .27f, false, "thunder"});
     }
     LastWeatherSample = Now;
-    if (!Outdoors || (W.rain < .045f && W.flash < .005f))
+    if (!Outdoors || (W.rain < .045f && W.flash < .005f && Game.transport.spray.empty()))
     {
         Precipitation->SetVisibility(false);
         BoltStrike = -1;
@@ -208,6 +209,33 @@ void FDhakaStage::DrawWeather()
                 Line(C, D, 1.2f, Glow, FLinearColor::Transparent);
             }
             A = B;
+        }
+    }
+
+    // Thin trails behind wet tyres broaden into fans of ballistic droplets
+    // in standing water. Reserve most of the shared quad budget for rain.
+    const int32 SprayLimit = Num + (Game.performanceMode ? 96 : 288) * 4;
+    for (const auto& Jet : Game.transport.spray)
+    {
+        if (Num >= SprayLimit)
+            break;
+        if ((Jet.wheel - Game.scene.camera.Position.flat()).dot(Game.scene.camera.Forward.flat()) < .1f)
+            continue;
+        const int32 Count = 2 + int32(Jet.strength * (Game.performanceMode ? 4 : 10));
+        for (int32 I = 0; I < Count; ++I)
+        {
+            int32 Seed = Jet.seed * 31 + I * 109;
+            float Age = FMath::Frac(Game.scene.seconds * (3 + WeatherRandom(Seed)) + WeatherRandom(Seed + 1));
+            float Spread = Jet.reach * (.42f + .58f * WeatherRandom(Seed + 2));
+            auto Drift = Jet.outward * Spread + Jet.backward * (.12f + .62f * Spread * WeatherRandom(Seed + 3));
+            float Rise = (.023f + .19f * Jet.strength) * (.35f + .65f * WeatherRandom(Seed + 4));
+            auto Point = [&](float T)
+            {
+                return Axis(Dhaka::at(Jet.wheel + Drift * T, Jet.floor + .009f + 4 * Rise * T * (1 - T)));
+            };
+            FLinearColor Foam(.63f, .73f, .79f, (.23f + .54f * Jet.strength) * (1 - Age));
+            Line(Point(Age), Point(FMath::Max(0.f, Age - .22f)), .35f + .62f * Jet.strength,
+                 Foam, FLinearColor::Transparent);
         }
     }
 

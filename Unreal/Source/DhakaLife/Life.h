@@ -58,6 +58,15 @@ struct GameUI
     void listAcquaintances();
 };
 
+struct Performance
+{
+    V2 lookAt{}; // relative to the actor
+    int conversation = -1;
+    bool replies = false, groceries = false;
+    Gesture gesture = Gesture::None;
+    float progress = 0;
+};
+
 struct Scene
 {
     City& city;
@@ -75,7 +84,7 @@ struct Scene
         int street, id;
         uint32_t seed;
         Activity activity;
-        int profile;
+        int profile, friendIndex = -1;
     };
     vector<Walker> walkers{};
     int crowdMinute = -1, crowdX = 0, crowdY = 0;
@@ -93,6 +102,7 @@ struct Scene
     void drawTransfer();
     void followCamera();
     void drawSignals();
+    void drawVehicle(int model, V2 point, V2 dir, float scale, const Driver& driver, int riders);
     void drawWorld();
     void street();
     void apartment();
@@ -102,7 +112,9 @@ struct Scene
     V2 ground(V2 p) const;
     bool waterInView() const;
     Draw& draw(int id, V3 p, float angle = 0, V3 scale = {1, 1, 1});
-    Draw& actor(ActorKey key, int model, V3 p, float angle, float scale, Clip clip, int who = -1);
+    Draw& actor(ActorKey key, int model, V3 p, float angle, float scale, Clip clip, int who = -1,
+                Performance performance = {});
+    void expression(Animation& state, const Performance& performance, float energy, float time, float dt);
 };
 
 // The session owns its systems in dependency order. References and UI callbacks
@@ -135,6 +147,7 @@ struct Game
     DHAKALIFE_API
 #endif
     void loadData(const string& data);
+    void updateExposure(float minutes, bool riding = false);
     void minute(bool moveBuses = true, int onShift = -1);
     void event(const Request& input);
     void tick(const Request& input);

@@ -55,6 +55,7 @@ static void validateRoads(Game& g)
             assert(forwardDir.dot(returnDir) < -.999f);
             assert((inbound - outbound).dot(forwardDir.side()) > .17f);
             assert(g.city.streetHeight(outbound) > .02f && g.city.streetHeight(inbound) > .02f);
+            assert(m.colors[k].A == uint8_t(g.city.streets[edge / 3].style));
             assert(m.roadSize[k].X == -w && m.roadSize[k + 4].X == w);
             assert(m.verts[k].Y < m.verts[k + 4].Y);
             assert((m.colors[k].R > 0) == (g.city.graph[g.city.edges[edge]].size() > 2));
@@ -461,6 +462,13 @@ static void validateResidents()
     assert((neighbour.pos - chat).length() < .001f);
     step(3.4f);
     assert(g.population.nearby.at(0).partner == -1 && g.population.nearby.at(2).partner == -1);
+    assert(g.population.nearby.at(0).walkingWith == 2 && g.population.nearby.at(2).walkingWith == 0);
+    V2 start = adult.pos;
+    for (int k = 1; k <= 10; ++k)
+        step(3.4f + k * .01f);
+    assert(adult.pos.X > start.X && neighbour.pos.X > chat.X && std::abs(adult.pos.Y - neighbour.pos.Y) > .2f);
+    assert(g.population.residentAction(0).clip == Clip::Walk && adult.life.happiness == joy);
+    assert((child.pos - neighbour.pos).length() > .2f);
     neighbour.first = {};
 
     // Approach the marked crossing, hold at the kerb for a bus, then clear it.
@@ -469,6 +477,7 @@ static void validateResidents()
     while (t < 5 && g.population.nearby.at(0).task != Behaviour::Check)
         step(t += .01f);
     assert(g.population.nearby.at(0).task == Behaviour::Check);
+    assert(g.population.nearby.at(0).walkingWith == -1 && g.population.residentAction(0).gesture == Gesture::None);
     V2 kerb = adult.pos;
     assert(kerb.X < -roadWidth(3) && g.population.residentAction(0).clip == Clip::CheckRoad);
     g.transport.buses.push_back({g.city.path(3, 4)});
@@ -527,6 +536,7 @@ static void validateResidents()
     g.avatar.zoom = .56f;
     g.sim.weather.rain = 1;
     g.city.water.assign(4096 * 4096, 0);
+    neighbour.first = {&neighbour.primary, Working, 480, 10, 20};
     step(7);
     assert(!g.population.residentUmbrella(1));
     assert(g.population.residentUmbrella(0) == (weatherSeed(0) % 10 < 7));
@@ -535,12 +545,107 @@ static void validateResidents()
     assert(g.population.nearby.at(0).task == Behaviour::SeekShelter);
     step(7.10f);
     assert(g.population.nearby.at(0).task == Behaviour::Shelter && !g.population.residentUmbrella(0));
+    assert(g.population.nearby.at(2).task == Behaviour::Shelter && (adult.pos - neighbour.pos).length() > .3f);
+    assert(g.city.underAwning(adult.pos) && g.city.underAwning(neighbour.pos));
     assert(std::abs((child.pos - adult.pos).length() - .19f) < .001f);
     g.sim.weather.rain = 0;
     step(7.12f);
     assert(g.population.nearby.at(0).task == Behaviour::LeaveShelter);
     step(7.22f);
     assert(g.population.nearby.at(0).task == Behaviour::Walk);
+}
+
+static void validateStreetWeather()
+{
+    Game g;
+    g.city.nodes = {{0, 0}, {100, 0}, {200, 0}, {300, 0}, {400, 0}, {500, 0}};
+    g.city.edges = {0, 1, 1, 1, 2, 1, 2, 3, 1, 3, 4, 1, 4, 5, 1};
+    g.city.buildStreets();
+    g.city.water.assign(4096 * 4096, 0);
+    auto& weather = g.sim.weather;
+    V2 lane{1, .18f}, feet{1, .68f}, dir{1, 0};
+    auto depth = [&]() { return g.city.waterDepth(lane, weather); };
+    assert(depth() == 0 && (g.transport.avoidPuddle(feet, dir) - feet).length() == 0);
+    weather.wetness = weather.puddles = weather.rain = 1;
+    float full = depth();
+    assert(full > 12 && g.city.waterDepth({9, .18f}, weather) < full);
+    auto detour = g.transport.avoidPuddle(feet, dir);
+    assert(g.city.streetHeight(detour) == PavingHeight);
+    assert(g.city.waterDepth(detour, weather) < g.city.waterDepth(feet, weather));
+    weather.rain = weather.wetness = 0;
+    weather.puddles = .6f;
+    assert(depth() > 0 && depth() < full);
+    weather.puddles = 0;
+    assert(depth() == 0);
+    // Runoff remains after the storm, then falls over successive game minutes.
+    int draining = 0;
+    for (int t = 35 * 1440; t < 44 * 1440 && draining < 10; ++t)
+    {
+        weather = weatherAt(t);
+        float before = depth();
+        weather = weatherAt(t + 1);
+        draining = weather.rain == 0 && depth() < before && depth() > 0 ? draining + 1 : 0;
+    }
+    assert(draining == 10);
+
+    weather = {};
+    g.avatar.center = lane;
+    for (int i = 2; i <= 5; ++i)
+    {
+        Place place{};
+        place.spawn = g.city.nodes[i] * Units;
+        std::fill_n(place.traffic, 96, 1.f);
+        g.city.places.push_back(place);
+    }
+    g.menus.open(Panel::Lines);
+    auto fair = g.actions.menu.actions;
+    assert(fair.size() == 4 && fair.front().price == 30);
+    weather.rain = 1;
+    g.menus.open(Panel::Lines);
+    auto wet = g.actions.menu.actions;
+    assert(wet.size() == 2 && wet.front().price > fair.front().price && wet.front().minutes > fair.front().minutes);
+    weather.wetness = weather.puddles = 1;
+    g.menus.open(Panel::Lines);
+    assert(g.actions.menu.actions.empty() && g.actions.menu.detail.find("flooded") != string::npos);
+    g.menus.open(Panel::None);
+
+    auto& member = g.household.family[0];
+    Request input{1280, 720};
+    input.Dt = .1f;
+    input.Horizontal = 1;
+    g.avatar.velocity = {1.65f, 0};
+    g.navigate(input);
+    assert(g.avatar.walking && (g.avatar.center - lane).length() < .025f);
+    assert(member.clean < 68 && member.clothes.mud > 0);
+    g.updateExposure(2);
+    float soaked = member.clothes.wet;
+    assert(soaked > 0 && g.household.family[1].clothes.wet == 0);
+    g.city.sites.push_back({g.avatar.center + V2{0, .37f}, 180, 1, 1, .5f, 19});
+    g.city.blocks[{0, 0}].sites.push_back(0);
+    g.updateExposure(1);
+    assert(member.clothes.wet < soaked && member.clothes.wet > 0);
+    g.household.finish(0, g.household.make(Shower));
+    assert(member.clothes.wet == 0 && member.clothes.mud == 0 && member.clean == 100);
+
+    Vehicle v;
+    v.pos = lane;
+    v.dir = dir;
+    v.model = 36;
+    for (int axle : {0, 1})
+    {
+        auto& wheels = g.city.meshes[680 + axle];
+        wheels.size.X = .34f;
+        wheels.pivot.Z = axle ? .25f : -.25f;
+    }
+    g.transport.traffic.push_back(v);
+    g.transport.updateSpray();
+    assert(g.transport.spray.empty());
+    g.transport.traffic.front().driver.velocity = 4;
+    weather.rain = 0;
+    g.avatar.center = {1.15f, .5f};
+    assert(g.transport.updateSpray() > 0 && g.transport.spray.size() == 4);
+    weather = {};
+    assert(g.transport.updateSpray() == 0 && g.transport.spray.empty());
 }
 
 static void validateClimate(Game& g)
@@ -695,7 +800,11 @@ static void validateContinuity(Game& g)
     int before = g.sim.clock;
     g.actions.choose(action(Verb::AcceptTea));
     assert(g.sim.clock == before + 15 && g.household.budget.funds == cash - 18);
-    assert(g.save() && g.restore());
+    g.household.family[1].clothes = {.75f, .5f};
+    assert(g.save());
+    g.household.family[1].clothes = {};
+    assert(g.restore());
+    assert(g.household.family[1].clothes.wet == .75f && g.household.family[1].clothes.mud == .5f);
     shop();
     assert(action(Verb::AcceptTea) < 0 && g.shops.customers.at(key).teaDay == 5);
     g.menus.open(Panel::Acquaintances);
@@ -771,6 +880,118 @@ static void validatePopulation(Game& g)
         seen[w.id] = false;
         assert(w.activity == Travel || w.activity == Shopping || w.activity == Visiting);
     }
+}
+
+static void validateMannerisms()
+{
+    Game g;
+    g.population.people.resize(2);
+    auto& young = g.population.people[0];
+    auto& older = g.population.people[1];
+    young.age = 19;
+    older.age = 74;
+    young.companion = older.companion = -1;
+    assert(young.walkingPace() > older.walkingPace());
+    float brisk = older.walkingPace();
+    older.life.personality = Temperament::Reserved;
+    assert(older.walkingPace() < brisk && older.expressiveness() < young.expressiveness());
+    g.sim.clock = 720;
+    g.sim.weather.humidity = .8f;
+    g.scene.animationDt = .1f;
+    auto walk = [&](int id, Performance act)
+    {
+        ActorKey key{Role::Resident, id};
+        g.scene.actor(key, 0, at(g.population.people[id].pos), 180, .195f, Clip::Walk, id, act);
+        return g.scene.animations.at(key);
+    };
+    bool phone = false, wipe = false;
+    for (int i = 0; i < 510; ++i)
+    {
+        g.sim.clock = 720 + i / 100;
+        g.sim.fraction = (i % 100) * .01f;
+        auto action = g.population.walkingAction(0, 0);
+        Performance act;
+        act.gesture = action.gesture;
+        act.progress = action.progress;
+        auto motion = walk(0, act);
+        if (act.gesture == Gesture::Phone)
+        {
+            assert(motion.carry == Carry::Phone && g.scene.draws.back().Id == 29);
+            phone = true;
+        }
+        if (act.gesture == Gesture::Wipe && act.progress > .4f && act.progress < .6f)
+        {
+            assert(motion.wiping && motion.reach > .95f && motion.hand.Y > .16f && motion.carry == Carry::None);
+            g.sim.weather.season = Season::Winter;
+            assert(g.population.walkingAction(0, 0).gesture == Gesture::None);
+            g.sim.weather.season = Season::PreMonsoon;
+            wipe = true;
+        }
+        g.sim.weather.rain = .6f;
+        assert(g.population.walkingAction(0, 0).gesture == Gesture::None);
+        g.sim.weather.rain = 0;
+    }
+    assert(phone && wipe);
+    young.activity = older.activity = Travel;
+    young.current = {&young.primary, Shopping, 680, 10, 20};
+    auto bag = walk(0, {});
+    assert(bag.bag && g.scene.draws.back().Id == GroceryBag);
+    assert(walk(1, {}).lean > bag.lean);
+    young.pos = {0, 0};
+    older.pos = {.23f, 0};
+    g.population.nearby[0].walkingWith = 1;
+    g.population.nearby[1].walkingWith = 0;
+    for (float t : {1.f, 3.4f})
+    {
+        g.scene.seconds = g.scene.faceTime = t;
+        auto a = walk(0, {}), b = walk(1, {});
+        assert(a.headYaw > 0 && b.headYaw < 0 && a.eyeSide < 0 && b.eyeSide > 0);
+        assert((a.reach > 0) == (t < 2) && (b.reach > 0) == (t > 2));
+        assert(a.speech * b.speech == 0);
+    }
+    auto& mind = g.population.nearby[0];
+    mind.walkingWith = -1;
+    mind.task = Behaviour::Greet;
+    auto& memory = g.population.met[{0, 0}];
+    memory.days = 1;
+    memory.last = 0;
+    assert(g.population.residentAction(0).gesture == Gesture::Nod);
+    memory.giftDay = 0;
+    memory.gift = 0;
+    assert(string(g.population.residentAction(0).label) == "Remembered your gift");
+    g.household.selected = 1;
+    assert(string(g.population.residentAction(0).label) == "Saying hello");
+    young.life.favourite = 0;
+    g.city.catalog.resize(1);
+    g.population.met[{1, 0}].wave = 0;
+    g.sim.clock += 1440;
+    assert(g.population.greetResident(0).find("remember you waving") != string::npos);
+    g.sim.clock += 7 * 1440;
+    assert(g.population.greetResident(0).find("been a while") != string::npos);
+
+    g.city.stores[1].push_back({"Shop", "market", 0, {0}});
+    g.city.sites.push_back({{}, 0, 1, 1, 1, 1});
+    g.avatar.room = {0, 0};
+    g.scene.screen = {1280, 720};
+    for (int i = 0; i < 10; ++i)
+        g.scene.drawRoom();
+    auto& clerk = g.scene.animations.at({Role::Clerk, 0});
+    assert(clerk.reach > .9f && clerk.headPitch < 0);
+    float paused = clerk.sortingTime;
+    g.avatar.room.pos = {.6f, -.8f};
+    g.scene.drawRoom();
+    assert(clerk.clip == Clip::StandTalk && clerk.sortingTime == paused);
+    g.avatar.counterReach = true;
+    g.avatar.gestureUntil = g.scene.seconds + 1.45f;
+    g.scene.drawRoom();
+    assert(clerk.clip == Clip::Order && clerk.reach > 0 && clerk.counterOffset.Y > 0);
+    V2 served = clerk.counterOffset;
+    g.avatar.gestureUntil = 0;
+    g.scene.drawRoom();
+    assert(clerk.counterOffset.Y == served.Y && clerk.sortingTime == paused);
+    g.avatar.room.pos = {0, 2.35f};
+    g.scene.drawRoom();
+    assert(clerk.counterOffset.Y < served.Y && clerk.sortingTime > paused);
 }
 
 static void validateJourneySave(const string& save)
@@ -855,7 +1076,9 @@ int main(int argc, char** argv)
                   << ", median across " << counts.size() << " spawns " << counts[counts.size()/2] << "\n";
         return 0;
     }
+    validateStreetWeather();
     validateResidents();
+    validateMannerisms();
     validateDividedRoad();
     validateJunction();
     validateTraffic();
@@ -869,11 +1092,23 @@ int main(int argc, char** argv)
     assert(g.city.places.size() == 201 && !g.city.sites.empty() && g.city.nodes.size() == 121923);
     for (const auto& site : g.city.sites)
     {
-        assert(site.model >= 1 && site.model <= 22 && site.w > 0 && site.h > 0 && site.d > 0);
+        assert(((site.model >= 1 && site.model <= 22) || streetAddition(site.model)) &&
+               site.w > 0 && site.h > 0 && site.d > 0);
         assert(std::isfinite(site.point.dot(site.point)) && std::isfinite(site.yaw));
         assert(std::isfinite(site.w + site.h + site.d));
     }
     validateRoads(g);
+    assert(g.city.siteDetail.size() == g.city.sites.size());
+    assert(g.city.images.count(Frontage));
+    int propCounts[3]{};
+    for (const auto& s : g.city.sites)
+        if (streetAddition(s.model))
+        {
+            assert(s.solid() && s.model >= TeaCart && s.model <= Bricks);
+            assert(g.city.streetHeight(s.point) == PavingHeight);
+            ++propCounts[s.model - TeaCart];
+        }
+    assert(propCounts[0] && propCounts[1] && propCounts[2]);
     validateCharacterControls();
     validateAnimation(g);
     validateWaterView(g);
@@ -1186,6 +1421,21 @@ int main(int argc, char** argv)
     {
         g.explore(i);
         validate();
+        const auto& area = g.city.places[i].name;
+        int expected = area == "Old Dhaka" ? 1 : area == "Gulshan" ? 2 :
+                       area == "Mirpur" ? 3 : area == "Dhanmondi" ? 4 : 0;
+        if (expected)
+        {
+            int fronts = 0;
+            for (const auto& d : g.scene.draws)
+                if (d.Id >= Frontage && d.Id < TeaCart && (d.Id - Frontage) / 4 == expected)
+                {
+                    assert(d.Texture == Frontage);
+                    ++fronts;
+                }
+            std::cout << area << " visible local frontages: " << fronts << std::endl;
+            assert(fronts > 0);
+        }
         evicted |= !g.scene.release.empty();
         for (int id : g.scene.release)
             assert(!g.city.meshes.count(id));

@@ -27,6 +27,10 @@ class Body:
         self.xyz, self.normals, self.colours, self.faces = (bytearray() for _ in range(4))
 
     def panel(self, points, finish):
+        if finish == GLASS:
+            # Leave the window open below a narrow band of tinted glass.
+            a, b, c, d = points
+            points = [tuple(.12*x+.88*y for x, y in zip(p, q)) for p, q in ((a, d), (b, c))] + [c, d]
         first = len(self.xyz) // 12
         rgb, tag = finish if isinstance(finish, tuple) else (finish, 255)
         a, b, c = points[:3]
@@ -77,11 +81,11 @@ class Body:
         return self.xyz, self.normals, self.colours, b'', b'', self.faces, b'', b''
 
 
-def wheel(body, x, z, r, side):
+def wheel(body, x, z, r, side, thickness=1):
     # Revolve a rounded tyre section around the axle, with recessed rim and
     # brake disc behind five machined spokes.
     def point(angle, radius, offset):
-        return (side*(x+offset*r), r*(1+radius*cos(angle)), z+r*radius*sin(angle))
+        return (side*(x+offset*r*thickness), r*(1+radius*cos(angle)), z+r*radius*sin(angle))
 
     profile = [(.01, -.65), (.85, -.65), (.97, -.57), (1, -.47), (1, -.13),
                (.97, -.04), (.89, 0), (.67, 0), (.63, -.04), (.55, -.04),
@@ -98,7 +102,7 @@ def wheel(body, x, z, r, side):
                     ((-.32, .16), (-.05, .58), (.17, .58), (.32, .16))], METAL)
 
 
-def vehicle(name):
+def vehicle(name, axles=None):
     width, height, length, paint, rear, back, front, hood = FLEET[name]
     van = name in ('van', 'delivery')
     wagon = name in ('suv', 'hatchback-sports')
@@ -143,7 +147,7 @@ def vehicle(name):
                 body.strip(last, row, [INSET, BLACK if wagon else dark, colour, colour, colour, colour, colour, colour])
             last = row
         for end in (-1, 1):
-            wheel(body, w*.94, axle*l*end, r, side)
+            wheel(body if axles is None else axles[end], w*.94, axle*l*end, r, side)
     box(0, .092, 0, 1.29*w, .11, 1.93*l, INSET)
 
     # The cabin cross-section rolls inward over the gutters. Pillars, rubber
@@ -240,9 +244,127 @@ def vehicle(name):
             for u, v in ((.54, .71), (.74, .88), (.90, .975)):
                 panel([light(u, -.065+.023*u), light(v, -.065+.023*v),
                        light(v, -.035+.02*v), light(u, -.035+.02*u)],
-                      (0xef8527, 0) if u == .90 else LAMP if end == 1 else (0xc01c17, 0))
+                      0x9c5018 if u == .90 else LAMP if end == 1 else 0x8b191b)
             box(side*x*.72, base+.017, z-end*.001, .036, .009, .002, METAL if end == 1 else 0x9a1921)
+    # Right-hand drive, with a low dash and a passenger behind the driver.
+    box(0, belt-.016, (hood-.1)*l, w*1.45, .026, .062, BLACK)
+    seat(body, .48*w, roof-.069, (front-.095)*l, 0, driver=True)
+    if name != 'delivery':
+        seat(body, -.48*w, roof-.065, (back+.22)*l, 1)
     if cab:
         box(0, roof+.014, -.047, .129, .038, .052, BLACK)
         box(0, roof+.018, -.047, .118, .025, .055, (0xffcc55, 0))
     return body.arrays()
+
+
+def oval(body, x, y, z, rx, ry, rz, tint):
+    # Faceted elliptical sections, tapered at the chin and crown.
+    last = None
+    for height, radius in ((-1, .42), (-.56, .86), (.18, 1), (.78, .8), (1, .32)):
+        row = [(x+rx*radius*cos(a*pi/4), y+height*ry, z+rz*radius*sin(a*pi/4)) for a in range(8)]
+        if last:
+            body.strip(last+last[:1], row+row[:1], [tint]*8)
+        else:
+            body.panel(row, tint)
+        last = row
+    body.panel(last[::-1], tint)
+
+
+def seat(body, x, y, z, style, driver=False):
+    # The origin is at eye level. Seat backs, collars and forearms remain
+    # visible through the open windows at street zoom.
+    skin = (0xbc7650, 0xdb996d, 0x99512e)[style]
+    shirt = (0x49a6af, 0xe25244, 0xe8ae3a)[style]
+    body.box(x, y-.09, z-.042, .092, .128, .022, 0x374150)
+    oval(body, x, y-.084, z, .049, .064, .033, shirt)
+    body.box(x, y-.03, z, .026, .033, .025, skin)
+    oval(body, x, y, z, .024, .031, .026, skin)
+    oval(body, x, y+.018, z-.005, .026, .018, .028, 0x241b21)
+    if style == 2:
+        oval(body, x, y-.001, z-.026, .027, .038, .018, 0x291e23)
+        oval(body, x, y-.038, z, .033, .014, .031, 0x165c59)
+    body.box(x, y-.006, z+.025, .008, .011, .008, skin)
+    for side in (-1, 1):
+        body.box(x+side*.01, y, z+.024, .006, .004, .004, BLACK)
+        body.box(x+side*.044, y-.073, z+.009, .02, .053, .03, shirt)
+        body.box(x+side*.044, y-.093, z+.043, .016, .016, .068 if driver else .043, skin)
+    if driver:
+        body.box(x, y-.087, z+.078, .095, .012, .012, BLACK)
+
+
+def motorcycle(axles=None):
+    body = Body()
+    box = body.box
+    paint = (0xbc3027, 245)
+    for end in (-1, 1):
+        z = .157*end
+        for side in (-1, 1):
+            wheel(body if axles is None else axles[end], .020, z, .069, side, .45)
+            box(.027*side, .111, z, .009, .1, .012, METAL)
+        box(0, .147, z, .066, .014, .093, paint)
+    box(0, .118, 0, .084, .084, .143, BLACK)
+    for j in range(4):
+        box(0, .105+.012*j, .008, .092, .006, .1, METAL)
+    box(.055, .09, -.109, .021, .027, .195, METAL)
+    box(0, .172, -.081, .085, .024, .21, BLACK)
+    oval(body, 0, .174, .071, .052, .038, .072, paint)
+    box(0, .203, .158, .065, .059, .047, BLACK)
+    box(0, .203, .184, .055, .04, .009, LAMP)
+    box(0, .163, -.198, .133, .024, .012, BLACK)
+    box(0, .16, -.201, .055, .018, .008, 0x901016)
+    box(0, .202, .178, .133, .024, .015, BLACK)
+    box(0, .131, -.202, .054, .03, .006, 0xe3ebd2)
+    for side in (-1, 1):
+        box(side*.057, .169, -.205, .021, .02, .008, 0xad541b)
+        box(side*.057, .203, .187, .021, .02, .008, 0xad541b)
+    box(0, .221, .125, .174, .012, .013, BLACK)
+    # Riding posture, boots on pegs, gloved hands on the bars.
+    oval(body, 0, .25, -.016, .057, .083, .052, 0x18767c)
+    oval(body, 0, .351, .018, .046, .051, .052, (0xe8ebe4, 245))
+    oval(body, 0, .35, .047, .044, .03, .033, (0x283747, 201))
+    for side in (-1, 1):
+        box(side*.049, .18, .005, .031, .035, .119, 0x283445)
+        box(side*.054, .134, .041, .029, .085, .03, 0x283445)
+        box(side*.056, .091, .055, .031, .022, .057, BLACK)
+        oval(body, side*.052, .259, .021, .018, .039, .047, 0x18767c)
+        box(side*.06, .233, .084, .022, .025, .085, 0x18767c)
+        box(side*.063, .224, .122, .026, .024, .03, BLACK)
+        box(side*.067, .251, .141, .005, .055, .006, METAL)
+        box(side*.075, .28, .142, .031, .023, .011, BLACK)
+    return body.arrays()
+
+
+def accessories():
+    for style in range(3):
+        body = Body()
+        seat(body, 0, 0, 0, style, driver=style == 0)
+        yield 44+style, 'seated', body.arrays()
+    for model, tint in ((47, 0xff2312), (48, 0xff980c)):
+        body = Body()
+        body.box(0, 0, 0, 1, 1, 1, (tint, 0))
+        yield model, 'lamp', body.arrays()
+
+
+
+def cabin(model):
+    """Frames and instrument panels exposed by opening the Studio windows."""
+    body = Body()
+    box = body.box
+    if model == 36:
+        for side in (-1, 1):
+            box(side*.141, .305, .167, .014, .17, .018, BLACK)
+            box(side*.141, .305, -.216, .014, .17, .018, BLACK)
+            box(side*.157, .318, .158, .04, .009, .01, METAL)
+        box(0, .226, .173, .282, .024, .051, BLACK)
+        box(0, .225, -.089, .274, .008, .269, 0x30423a)
+    else:
+        for side in (-1, 1):
+            box(side*.19, .423, .76, .024, .19, .032, BLACK)
+            box(side*.179, .446, .759, .208, .012, .015, BLACK)
+        box(0, .35, .754, .404, .03, .094, BLACK)
+        box(0, .255, -.018, .455, .018, 1.416, 0x3b4045)
+        for row in range(6):
+            for side in (-1, 1):
+                box(side*.15, .266, .42-.214*row, .119, .026, .107, 0x303644)
+                box(side*.15, .317, .375-.214*row, .117, .101, .026, 0x303644)
+    return body

@@ -105,6 +105,129 @@ Weather weatherAt(double minutes)
     return result;
 }
 
+// Match Road.ush. In the absence of surveyed drains, narrow links and a
+// stable subset of low spots hold more water. The crown and raised sidewalk
+// emerge first. Recent rain drains quickly, older runoff lingers in hollows.
+float Street::waterDepth(V2 point, const Weather& weather) const
+{
+    if (weather.puddles <= 0)
+        return 0;
+    V2 delta = point - start;
+    float y = delta.dot(along);
+    float x = delta.dot(along.side());
+    if (divided)
+    {
+        V2 spans = widths[0] + (widths[1] - widths[0]) * std::clamp(y / length, 0.f, 1.f);
+        x = width * (2 * x + spans.X - spans.Y) / (spans.X + spans.Y);
+    }
+    float seed = basinSeed / 255.f;
+    float retention = std::clamp(1.18f - .94f * seed - .78f * width, 0.f, 1.f);
+    float fill = weather.puddles * (retention + (1 - retention) * weather.wetness);
+    float level = fill * (4 + 23 * retention);
+    float hollow = 4 + 4 * std::cos(2.4f * y + 17 * seed + (x < 0 ? 0 : .7f));
+    float edge = width - std::abs(x);
+    float rise = edge >= 0 ? 7 * edge / width : 4 - 34 * edge;
+    return std::max(0.f, level - hollow - rise);
+}
+
+float City::waterDepth(V2 p, const Weather& weather) const
+{
+    if (weather.puddles <= 0)
+        return 0;
+    const Street* surface;
+    streetHeight(p, &surface);
+    return surface ? surface->waterDepth(p, weather) : 0;
+}
+
+bool City::underAwning(V2 p) const
+{
+    int x = int(std::floor(p.X / 16)), y = int(std::floor(p.Y / 16));
+    for (int i = x - 1; i <= x + 1; ++i)
+        for (int j = y - 1; j <= y + 1; ++j)
+        {
+            auto block = blocks.find({i, j});
+            if (block == blocks.end())
+                continue;
+            for (int id : block->second.sites)
+            {
+                const auto& site = sites[id];
+                if (site.awning() && site.shelters(p, forward(site.yaw)))
+                    return true;
+            }
+        }
+    return false;
+}
+
+void Exposure::advance(float minutes, float rain, float depth, float walked, bool indoors)
+{
+    // Distance drives contact even when walking with the clock paused.
+    float splash = walked * std::min(1.f, depth / 16);
+    mud = std::min(1.f, mud + .17f * splash);
+    float drying = indoors ? .055f : .026f;
+    wet = std::clamp(wet + minutes * (rain > 0 ? .65f * rain : -drying) + .055f * splash, 0.f, 1.f);
+}
+
+int Weather::rickshawFare(float metres) const
+{
+    int base = 20 + 5 * int(std::ceil(metres / 150));
+    return base + (base * rainPremium() + 50) / 100;
+}
+
+// Sample the contact patches of moving vehicles near the viewer. Return
+// the strongest plume reaching the player, independent of camera direction.
+float Transport::updateSpray()
+{
+    spray.clear();
+    const Weather& w = sim.weather;
+    if (avatar.inside || avatar.room || avatar.zoom >= 10 || (w.wetness < .03f && w.puddles <= 0))
+        return 0;
+    float hit = 0;
+    auto vehicle = [&](V2 centre, V2 dir, float speed, int model, float scale, int id)
+    {
+        if (speed <= .25f || (centre - avatar.center).length() > 10)
+            return;
+        // The split axle meshes retain their original local coordinates.
+        // A single central wheel pushes a small fan to either side.
+        int chassis = model >= 30 && model <= 35 ? 30 : model;
+        for (int axle : {0, 1})
+        {
+            const auto& wheels = city.meshes.at(650 + 2 * (chassis - 21) + axle);
+            float track = std::max(0.f, wheels.size.X * .5f - .022f);
+            for (int side : {-1, 1})
+            {
+                V2 outward = dir.side() * side;
+                V2 point = centre + (dir * wheels.pivot.Z + outward * track) * scale;
+                const Street* surface;
+                float floor = city.streetHeight(point, &surface);
+                if (!surface)
+                    continue;
+                float depth = surface->waterDepth(point, w);
+                float motion = std::min(1.f, speed / 3.5f);
+                float strength = motion * std::min(1.f, .22f * w.wetness + depth / 9);
+                if (strength < .025f)
+                    continue;
+                float reach = .075f + .57f * strength;
+                spray.push_back({point, outward, dir * -1, floor, strength, reach, id * 4 + 2 * axle + (side + 1) / 2});
+                V2 gap = avatar.center - point;
+                float lateral = gap.dot(outward);
+                if (lateral > 0 && lateral < reach && std::abs(gap.dot(dir) + lateral * .6f) < .18f)
+                    hit = std::max(hit, strength * (1 - lateral / reach));
+            }
+        }
+    };
+    for (const auto& v : traffic)
+        vehicle(v.pos, v.dir, v.driver.velocity, v.model, v.scale(), v.route);
+    for (const auto& [id, v] : hired)
+        vehicle(v.pos, v.dir, v.driver.velocity, v.model, v.scale(), 200000 + id);
+    for (int i = 0; i < int(buses.size()); ++i)
+    {
+        V2 dir;
+        V2 pos = city.busPosition(buses[i], dir);
+        vehicle(pos, dir, buses[i].driver.velocity, 30, 1, 100000 + i);
+    }
+    return hit;
+}
+
 float Weather::trafficFactor() const
 {
     return std::clamp(1 - .30f * rain - .12f * puddles - .36f * fog, .46f, 1.f);
@@ -165,10 +288,5 @@ void City::buildUmbrellas()
             triangle(shaftA, shaftB + pole, shaftA + pole, rgb(0x6f7476));
         }
     }
-}
-int Weather::rickshawFare(float metres) const
-{
-    int base = 20 + 5 * int(std::ceil(metres / 150));
-    return base + (base * rainPremium() + 50) / 100;
 }
 } // namespace Dhaka
