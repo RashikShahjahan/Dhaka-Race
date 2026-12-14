@@ -12,16 +12,18 @@ case "${1:-}" in
         "${compiler[@]}" "${simulation[@]}" Tests/Systems.cpp -lz -o "$work/test"
         "$work/test"
         exit 0 ;;
-    "") test_source=Tests/Native.cpp ;;
+    ""|--population) test_source=Tests/Native.cpp ;;
     --benchmark) test_source=Tests/Benchmark.cpp ;;
     --audio) test_source=Tests/Soundscape.cpp; python3 soundscape.py ;;
-    *) echo "Usage: $0 [--systems|--benchmark|--audio]" >&2; exit 2 ;;
+    *) echo "Usage: $0 [--systems|--benchmark|--audio|--population]" >&2; exit 2 ;;
 esac
 python3 bake.py
 "${compiler[@]}" "${simulation[@]}" \
     "$src"/{Game,Persistence,Animation,World,Controls,Interactions,Interiors,Interface,Phone,Soundscape,SoundMix}.cpp \
     "$test_source" -lz -o "$work/test"
-if [[ "$test_source" == Tests/Native.cpp ]]; then
+if [[ "${1:-}" == "--population" ]]; then
+    "$work/test" Content/Runtime/Dhaka.dhk --population
+elif [[ "$test_source" == Tests/Native.cpp ]]; then
     "$work/test" Content/Runtime/Dhaka.dhk "$work/test.sav"
 elif [[ "$test_source" == Tests/Soundscape.cpp ]]; then
     mkdir -p Saved

@@ -121,6 +121,51 @@ void Population::travelPosition(Citizen& p, float elapsed, bool returning, Cross
     else if (minutes > v.travel - door)
         p.pos = walk + (p.seat[p.station()] - walk) * ((minutes - v.travel + door) / door);
 }
+namespace
+{
+constexpr int phases = 61;
+// Keep family members on the same shifted timetable, including overnight work.
+// Minute zero is safe to sample on either side because previous holds the night shift.
+int shiftedMinute(int t, int family, int row)
+{
+    return row ? t + (family + row - 1) % phases - phases / 2 : t;
+}
+
+Visit visitAt(const Citizen& p, int t)
+{
+    return p.previous.contains(t) ? p.previous
+        : p.first.contains(t)     ? p.first
+        : p.second.contains(t)    ? p.second
+                                  : Visit{};
+}
+
+Activity activityAt(const Citizen& p, const Visit& v, int t)
+{
+    if (!v.route)
+    {
+        bool rest = p.nights ? t >= p.bed && t < p.wake : t < p.wake || t >= p.bed;
+        bool meal = (t >= p.dinner && t < p.dinner + 30) || (t >= p.wake + 10 && t < p.wake + 30);
+        return rest ? Sleeping : meal ? Eating : Home;
+    }
+    if (t < v.start + v.travel || t >= v.end() - v.travel)
+        return Travel;
+    int lunch = v.start + v.travel + v.stay / 2;
+    if ((v.purpose == School || v.purpose == Working) && t >= lunch && t < lunch + 25)
+        return Eating;
+    return v.purpose;
+}
+} // namespace
+
+Activity Population::localActivity(int district, int localId) const
+{
+    const auto& profiles = city.districts[district].profiles;
+    const auto& p = people[profiles[localId % profiles.size()]];
+    if (localId < int(profiles.size()))
+        return p.activity;
+    int t = shiftedMinute(sim.clock % 1440, p.family, localId / int(profiles.size()));
+    return activityAt(p, visitAt(p, t), t);
+}
+
 void Population::updatePeople()
 {
     int t = sim.clock % 1440;
@@ -133,28 +178,29 @@ void Population::updatePeople()
         std::fill_n(totals, 8, 0);
         for (auto& p : people)
         {
-            auto& v = p.current;
-            v = p.previous.contains(t) ? p.previous
-                : p.first.contains(t)  ? p.first
-                : p.second.contains(t) ? p.second
-                                       : Visit{};
-            if (!v.route)
-            {
-                bool rest = p.nights ? t >= p.bed && t < p.wake : t < p.wake || t >= p.bed;
-                bool meal = (t >= p.dinner && t < p.dinner + 30) || (t >= p.wake + 10 && t < p.wake + 30);
-                p.activity = rest ? Sleeping : meal ? Eating : Home;
-            }
-            else
-            {
-                int lunch = v.start + v.travel + v.stay / 2;
-                p.activity = t < v.start + v.travel || t >= v.end() - v.travel ? Travel : v.purpose;
-                if ((p.activity == School || p.activity == Working) && t >= lunch && t < lunch + 25)
-                    p.activity = Eating;
-            }
+            p.current = visitAt(p, t);
+            p.activity = activityAt(p, p.current, t);
             p.pos = p.seat[p.station()];
             if (p.activity == Travel)
                 travellers.push_back(int(&p - people.data()));
             ++totals[p.activity];
+        }
+        // Count each ID exactly once. Rows separated by 61 have the same
+        // timetable, so even large districts cost at most 61 checks per profile.
+        std::copy_n(totals, 8, fullTotals.begin());
+        for (const auto& d : city.districts)
+        {
+            int n = int(d.profiles.size());
+            for (int j = 0; j < n; ++j)
+            {
+                const auto& p = people[d.profiles[j]];
+                int rows = (d.count - 1 - j) / n;
+                for (int row = 1; row <= std::min(rows, phases); ++row)
+                {
+                    int minute = shiftedMinute(t, p.family, row);
+                    fullTotals[activityAt(p, visitAt(p, minute), minute)] += 1 + (rows - row) / phases;
+                }
+            }
         }
     }
     // Always restore the scheduled position before applying local waits.

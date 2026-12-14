@@ -1,4 +1,5 @@
 #include "Simulation.h"
+#include <numeric>
 #include <queue>
 #include <stdexcept>
 #include <zlib.h>
@@ -72,7 +73,7 @@ void Route::measure(const vector<V2>& graph)
 void City::loadData(const string& data, vector<Citizen>& people)
 {
     Archive r(data);
-    require(r.num() == 0x334b4844);
+    require(r.num() == 0x344b4844);
     r.list(nodes);
     r.list(edges);
     require(!nodes.empty() && edges.size() % 3 == 0);
@@ -80,6 +81,7 @@ void City::loadData(const string& data, vector<Citizen>& people)
     for (int n = r.count(); n--;)
         roads.push_back(r.text());
     places.resize(r.count(300));
+    districts.resize(places.size());
     for (auto& p : places)
     {
         p.name = r.text();
@@ -90,6 +92,11 @@ void City::loadData(const string& data, vector<Citizen>& people)
         p.contact = r.count(9);
         p.spawn = r.get<V2>();
         p.yaw = r.get<float>();
+        auto& district = districts[&p - places.data()];
+        district.first = censusPopulation + fringePopulation;
+        district.count = r.count(100000000 - district.first);
+        require((district.count > 0) == (p.kind == "district"));
+        (r.count(1) ? censusPopulation : fringePopulation) += district.count;
         r.bytes(p.traffic, sizeof(p.traffic));
         if (p.name == "Sadarghat")
             home = int(&p - places.data());
@@ -124,6 +131,7 @@ void City::loadData(const string& data, vector<Citizen>& people)
         p.role = r.num();
         p.leisure = r.num();
         p.district = r.count(int(places.size()) - 1);
+        districts[p.district].profiles.push_back(int(&p - people.data()));
         p.companion = r.num();
         p.design = r.num();
         require(p.companion < int(people.size()));
@@ -144,6 +152,7 @@ void City::loadData(const string& data, vector<Citizen>& people)
         }
     }
     prepareTraffic();
+    distributePopulation(people);
     // Index traffic routes once. A camera only visits corridors in its local blocks.
     for (int i = 0; i < int(people.size()) * 2; ++i)
     {
@@ -247,6 +256,96 @@ void City::loadData(const string& data, vector<Citizen>& people)
     for (auto& p : people)
         require(meshes.count(50 + p.design));
 }
+std::pair<int, int> DistrictPopulation::personAt(int slot) const
+{
+    int k = int(int64_t(slot) * stride % slots);
+    const auto& group = *std::prev(std::upper_bound(groups.begin(), groups.end(), k,
+                                                    [](int id, const Group& g) { return id < g.start; }));
+    return {group.home, group.local + (k - group.start) * group.step};
+}
+
+void City::distributePopulation(const vector<Citizen>& people)
+{
+    vector<int> visits(nodes.size());
+    for (size_t homeId = 0; homeId < districts.size(); ++homeId)
+    {
+        const auto& homeDistrict = districts[homeId];
+        int n = int(homeDistrict.profiles.size());
+        require(n <= homeDistrict.count && (n > 0) == (homeDistrict.count > 0));
+        // Sample both ends of local trips. Half the visual population
+        // stays near home, the rest contributes to destination footfall.
+        for (int j = 0; j < n; ++j)
+        {
+            const auto& p = people[homeDistrict.profiles[j]];
+            int copies = (homeDistrict.count - 1 - j) / n;
+            int row = 1;
+            auto assign = [&](int dest, int count)
+            {
+                if (!count)
+                    return;
+                auto& d = districts[dest];
+                d.groups.push_back({int(homeId), j + row * n, d.slots, n});
+                d.slots += count;
+                row += count;
+            };
+            for (const auto* route : {&p.primary, &p.local})
+            {
+                int node = route->nodes.back();
+                ++visits[node];
+                int dest = districtByStreet[arms[node].front()];
+                assign(dest, copies / 4);
+            }
+            assign(int(homeId), copies - row + 1);
+        }
+    }
+    for (auto& d : districts)
+    {
+        // A coprime stride mixes the groups without duplicating any IDs.
+        d.stride = std::max(1, int(d.slots * .618033989));
+        while (std::gcd(d.stride, d.slots) != 1)
+            ++d.stride;
+    }
+    vector<V2> hubs;
+    for (const auto& place : places)
+        if (place.kind != "district")
+            hubs.push_back(place.spawn);
+    vector<double> sum(places.size()), progress(places.size()), weight(streets.size());
+    for (size_t i = 0; i < streets.size(); ++i)
+    {
+        const auto& s = streets[i];
+        int d = districtByStreet[i];
+        if (d < 0 || s.length < 1.4f)
+            continue;
+        // These are local pavement activity estimates, not surveyed counts.
+        V2 mid = (s.start + s.end) * (.5f / Units);
+        int x = std::clamp(int(std::round((mid.X - dx) / sx)), 0, cols - 1);
+        int y = std::clamp(int(std::round((mid.Y - dy) / sy)), 0, rows - 1);
+        int stops = visits[edges[3 * i]] + visits[edges[3 * i + 1]];
+        float attraction = 1;
+        for (V2 hub : hubs)
+        {
+            V2 delta = hub - s.start;
+            delta = delta - s.along * std::clamp(delta.dot(s.along), 0.f, s.length);
+            attraction = std::max(attraction, 1 + 6 * std::max(0.f, 1 - delta.length() / 12));
+        }
+        weight[i] = s.length * (.35 + density[y * cols + x] / 20000.) *
+                    (1 + std::min(5, stops) * .5) * attraction;
+        sum[d] += weight[i];
+    }
+    footfall.resize(streets.size());
+    for (size_t i = 0; i < streets.size(); ++i)
+    {
+        if (!weight[i])
+            continue;
+        int d = districtByStreet[i];
+        int extra = districts[d].slots;
+        auto allocated = [&]() { return int(std::round(extra * progress[d] / sum[d])); };
+        int start = allocated();
+        progress[d] += weight[i];
+        footfall[i] = {start, allocated() - start};
+    }
+}
+
 int City::closest(V2 metres) const
 {
     int result = -1;

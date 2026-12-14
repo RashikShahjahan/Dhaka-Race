@@ -130,7 +130,8 @@ bool FDhakaStage::Start()
         Game.start(TCHAR_TO_UTF8(*(Runtime / TEXT("Dhaka.dhk"))),
                    SmokeFrame >= 0 ? "" : TCHAR_TO_UTF8(*(Saves / TEXT("Native.sav"))),
                    FParse::Param(FCommandLine::Get(), TEXT("home")));
-        UE_LOG(LogTemp, Display, TEXT("Dhaka native simulation loaded %d residents"), int32(Game.population.people.size()));
+        UE_LOG(LogTemp, Display, TEXT("Dhaka native simulation loaded %d residents including %d named profiles"),
+               Game.city.censusPopulation + Game.city.fringePopulation, int32(Game.population.people.size()));
         if (SmokeFrame >= 0)
         {
             UE_LOG(LogTemp, Display, TEXT("Dhaka smoke save folder %s"), *Saves);
@@ -406,7 +407,8 @@ void FDhakaStage::Tick(float Dt)
         {
             using Dhaka::Panel;
             constexpr Panel Screens[] = {Panel::None, Panel::Phone, Panel::Search, Panel::Messages, Panel::Budget,
-                Panel::Lines, Panel::Careers, Panel::Marketplace, Panel::Plans, Panel::Contacts, Panel::Photo};
+                Panel::Lines, Panel::Careers, Panel::Marketplace, Panel::Plans, Panel::Contacts, Panel::Photo,
+                Panel::Residents};
             const int32 Frame = ++SmokeFrame - 60;
             if (Frame == 0)
                 Game.menus.noticeTime = 0;
@@ -418,7 +420,7 @@ void FDhakaStage::Tick(float Dt)
             }
             if (Frame == 64)
                 Game.menus.photoRequested = true;
-            if (Frame == 72)
+            if (Frame == 78)
                 Game.quit = true;
         }
         else if (WeatherPreview)

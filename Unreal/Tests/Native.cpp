@@ -734,15 +734,85 @@ static void validateContinuity(Game& g)
     }
 }
 
+static void validatePopulation(Game& g)
+{
+    const auto& city = g.city;
+    assert(city.censusPopulation == 10295786 && city.fringePopulation == 2318377);
+    const int total = city.censusPopulation + city.fringePopulation;
+    vector<bool> seen(total);
+    std::array<int, 8> counts{};
+    // Check the compact timetable against a full enumeration. Every resident
+    // must have a unique ID and exactly one activity, including the named row.
+    for (const auto& d : city.districts)
+        for (int i = 0; i < int(d.profiles.size()); ++i)
+        {
+            seen[d.first + i] = true;
+            ++counts[g.population.people[d.profiles[i]].activity];
+        }
+    for (size_t street = 0; street < city.footfall.size(); ++street)
+    {
+        auto range = city.footfall[street];
+        for (int i = 0; i < range.count; ++i)
+        {
+            auto [home, local] = city.districts[city.districtByStreet[street]].personAt(range.start + i);
+            const auto& d = city.districts[home];
+            assert(local >= int(d.profiles.size()) && local < d.count && !seen[d.first + local]);
+            seen[d.first + local] = true;
+            ++counts[g.population.localActivity(home, local)];
+        }
+    }
+    assert(std::count(seen.begin(), seen.end(), true) == total);
+    assert(counts == g.population.fullTotals);
+    g.scene.refreshWalkers();
+    assert(!g.scene.walkers.empty());
+    for (const auto& w : g.scene.walkers)
+    {
+        assert(seen.at(w.id));
+        seen[w.id] = false;
+        assert(w.activity == Travel || w.activity == Shopping || w.activity == Visiting);
+    }
+}
+
 int main(int argc, char** argv)
 {
     assert(argc == 3);
+    if (string(argv[2]) == "--population")
+    {
+        Game city;
+        city.start(argv[1]);
+        validatePopulation(city);
+        Request input{1440, 900};
+        auto walkers = [&]()
+        {
+            city.tick(input);
+            return std::count_if(city.scene.draws.begin(), city.scene.draws.end(), [](const Draw& d)
+                                 { return d.character && d.actorKey.first == Role::Walker; });
+        };
+        int morning = int(walkers());
+        assert(morning > 4);
+        vector<int> counts;
+        for (int i = 0; i < int(city.city.places.size()); ++i)
+        {
+            city.explore(i);
+            counts.push_back(int(walkers()));
+        }
+        std::sort(counts.begin(), counts.end());
+        city.explore(city.city.home);
+        assert(walkers() == morning);
+        city.sim.clock = 120;
+        assert(walkers() < morning);
+        std::cout << "Verified all " << city.city.censusPopulation + city.city.fringePopulation
+                  << " IDs and activity counts. Morning walkers at Sadarghat " << morning
+                  << ", median across " << counts.size() << " spawns " << counts[counts.size()/2] << "\n";
+        return 0;
+    }
     validateResidents();
     validateDividedRoad();
     validateJunction();
     validateTraffic();
     Game g;
     g.start(argv[1], argv[2]);
+    validatePopulation(g);
     validateClimate(g);
     assert(g.sim.clock == 480 && g.population.people.size() == 12614 && g.population.totals[Travel] == 1281);
     // The baker checks the base lot count. Retention rules can remove individual sites.
@@ -1171,6 +1241,8 @@ int main(int argc, char** argv)
             for (int id : g.population.travellers)
                 assert(g.population.people[id].activity == Travel);
             assert(std::accumulate(g.population.totals, g.population.totals + 8, 0) == int(g.population.people.size()));
+            const auto& all = g.population.fullTotals;
+            assert(std::accumulate(all.begin(), all.end(), 0) == g.city.censusPopulation + g.city.fringePopulation);
         }
     }
     for (int i = 0; i < int(g.population.people.size()); i += 127)

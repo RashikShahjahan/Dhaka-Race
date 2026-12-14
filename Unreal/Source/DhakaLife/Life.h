@@ -70,7 +70,16 @@ struct Scene
     Interactions& actions;
     float frameDt = 0, faceTime = 0, seconds = 0;
     V2 screen{}, right{};
-    CorridorCache walkerRoutes{};
+    struct Walker
+    {
+        int street, id;
+        uint32_t seed;
+        Activity activity;
+        int profile;
+    };
+    vector<Walker> walkers{};
+    int crowdMinute = -1, crowdX = 0, crowdY = 0;
+    void refreshWalkers();
     std::map<ActorKey, Animation> animations{};
     float animationDt = 0;
     vector<Draw> draws{};

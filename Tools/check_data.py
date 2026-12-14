@@ -3,6 +3,7 @@ import hashlib
 import json
 from pathlib import Path
 import struct
+import seed_city
 
 root = Path(__file__).resolve().parents[1]
 data = root / "Unreal" / "Data" / "City"
@@ -49,6 +50,12 @@ assert census["year"] == 2022 and set(districts) == set(areas)
 assert len(thanas) == 50 and len(regions) == 9 and len(areas) == 150
 assert {d["thana"] for d in areas.values()} == set(thanas) | {""}
 assert sum(bool(d["thana"]) for d in areas.values()) == 135
+full = seed_city.full_population(data)
+assert set(full) == set(areas)
+for name, row in thanas.items():
+    assert sum(n for district, (n, _) in full.items() if areas[district]["thana"] == name) == row["population"]
+assert all(n > 0 and surveyed == bool(areas[d]["thana"]) for d, (n, surveyed) in full.items())
+assert sum(n for n, surveyed in full.values() if not surveyed) == 2318377
 for name, expected in (("population", 10295786), ("male", 5609569), ("female", 4685838),
                        ("hijra", 379), ("under10", 1523954)):
     assert sum(t[name] for t in thanas.values()) == expected
@@ -103,4 +110,5 @@ with (data/"routines.bin").open("rb") as f:
     assert not f.read()
 assert len(homes)==3637 and size-sample[""]==10296
 assert all(abs(sample[k]-v["population"]/1000)<2 for k,v in thanas.items())
-print(f"Verified 50 thanas, 3,657 density cells, {size:,} residents and {2*size:,} street routes.")
+print(f"Verified 50 thanas, 3,657 density cells, {sum(n for n, _ in full.values()):,} residents, "
+      f"{size:,} named profiles and {2*size:,} street routes.")

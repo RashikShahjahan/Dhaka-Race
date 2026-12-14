@@ -39,6 +39,27 @@ struct Player
     void walkRoom(const Request& input);
 };
 
+// The first row of IDs in each district holds the named residents. Later
+// rows reuse their routines with staggered clocks, without copying paths.
+struct DistrictPopulation
+{
+    int first = 0, count = 0;
+    vector<int> profiles{};
+    // Consecutive timetable rows from a home district, sampled locally
+    // near home or one of the two trip destinations.
+    struct Group
+    {
+        int home, local, start, step;
+    };
+    vector<Group> groups{};
+    int slots = 0, stride = 1;
+    std::pair<int, int> personAt(int slot) const;
+};
+struct Footfall
+{
+    int start = 0, count = 0;
+};
+
 // Shared geography, route queries and assets. Block pointers refer to nodes in this city.
 struct City
 {
@@ -69,8 +90,12 @@ struct City
     std::array<V3, 256 * 16 * 4> bones{};
     vector<V2> signalAxis{};
     vector<int> districtByStreet{};
+    int censusPopulation = 0, fringePopulation = 0;
+    vector<DistrictPopulation> districts{};
+    vector<Footfall> footfall{};
 
     void loadData(const string& path, vector<Citizen>& people);
+    void distributePopulation(const vector<Citizen>& people);
     const Store& shopAt(int site, int sign) const { return stores[sites[site].model][sign]; }
     string keeper(int site, int sign) const;
     void buildUmbrellas();
@@ -160,6 +185,7 @@ struct Population
     const Player& avatar;
     Household& household;
     int totals[8]{};
+    std::array<int, 8> fullTotals{};
     vector<Citizen> people{};
     int scheduleMinute = -1;
     vector<int> travellers{};
@@ -174,6 +200,7 @@ struct Population
     string shareFood(int id, int slot);
     void planDay();
     void updatePeople();
+    Activity localActivity(int district, int localId) const;
     void updateResidents(const Transport& transport);
     ResidentAction residentAction(int id) const;
     bool residentUmbrella(int id) const;

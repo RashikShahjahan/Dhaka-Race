@@ -24,7 +24,8 @@ void Interactions::offer(Target kind, int id, V2 point, int sign)
     float ahead = d.dot(forward(game.avatar.yaw));
     if (distance > .65f || ahead < -.12f)
         return;
-    float score = distance - .42f * ahead;
+    // A passerby should never hide a nearby shop, vehicle or named resident.
+    float score = distance - .42f * ahead + (kind == Target::Walker ? 1.f : 0.f);
     if (score >= prompt.score)
         return;
     string title;

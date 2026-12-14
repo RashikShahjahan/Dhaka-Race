@@ -359,6 +359,52 @@ void Scene::drawSignals()
         }
 }
 
+// Unnamed residents use a local pavement for their visible trip. Cache only
+// active IDs in the nine surrounding tiles, independent of camera direction.
+void Scene::refreshWalkers()
+{
+    int x = int(std::floor(avatar.center.X / 16)), y = int(std::floor(avatar.center.Y / 16));
+    if (crowdMinute == sim.clock && crowdX == x && crowdY == y)
+        return;
+    crowdMinute = sim.clock;
+    crowdX = x;
+    crowdY = y;
+    walkers.clear();
+    vector<int> edges;
+    for (int i = x - 1; i <= x + 1; ++i)
+        for (int j = y - 1; j <= y + 1; ++j)
+        {
+            auto it = city.blocks.find({i, j});
+            if (it != city.blocks.end())
+                edges.insert(edges.end(), it->second.edges.begin(), it->second.edges.end());
+        }
+    std::sort(edges.begin(), edges.end());
+    edges.erase(std::unique(edges.begin(), edges.end()), edges.end());
+    for (int edge : edges)
+    {
+        int street = edge / 3;
+        auto slots = city.footfall[street];
+        if (!slots.count)
+            continue;
+        int district = city.districtByStreet[street];
+        const auto& d = city.districts[district];
+        for (int i = 0; i < slots.count; ++i)
+        {
+            auto [home, local] = d.personAt(slots.start + i);
+            const auto& origin = city.districts[home];
+            int id = origin.first + local;
+            auto seed = weatherSeed(id);
+            Activity a = population.localActivity(home, local);
+            // Some longer journeys are in vehicles. Shopping and visiting
+            // include indoor time, so only a fraction are out on the street.
+            int chance = a == Travel ? 78 : a == Shopping ? 45 : a == Visiting ? 16 : 0;
+            if (int(seed % 100) >= chance)
+                continue;
+            walkers.push_back({street, id, seed, a, origin.profiles[local % origin.profiles.size()]});
+        }
+    }
+}
+
 void Scene::street()
 {
     bool wide = avatar.zoom >= 10;
@@ -455,21 +501,29 @@ void Scene::street()
     float time = minute + sim.fraction;
     constexpr int outfits[] = {4, 5, 8, 9, 10, 11, 12, 15, 18, 21, 24, 25, 32, 29, 46, 49};
     vector<V2> occupied;
-    auto extra = [&](ActorKey key, int seed, V2 pos, float angle, Clip clip, float height)
+    constexpr size_t crowdLimit = 112;
+    auto roomFor = [&](Role role, V2 pos)
     {
-        if (!visible(pos, 1) || (pos - avatar.center).length() > 12 || occupied.size() >= 48 ||
+        if (!visible(pos, 1) || (pos - avatar.center).length() > 12 || occupied.size() >= crowdLimit ||
             (pos - avatar.center).length() < .28f)
-            return;
+            return false;
         for (auto other : occupied)
-            if ((other - pos).length() < .21f)
-                return;
-        occupied.push_back(pos);
+            if ((other - pos).length() < (role == Role::Walker ? .145f : .21f))
+                return false;
+        return role != Role::Walker || city.streetHeight(pos) == PavingHeight;
+    };
+    auto extra = [&](ActorKey key, int seed, V2 pos, float angle, Clip clip, float height,
+                     int profile = -1)
+    {
+        if (!roomFor(key.first, pos))
+            return;
         if (key.first == Role::Walker)
-            height = city.streetHeight(pos) + .004f;
+            height = PavingHeight + .004f;
+        occupied.push_back(pos);
         if (key.first == Role::Walker)
             actions.offer(Target::Walker, key.second, pos);
         actor(key, outfits[seed % 16], at(pos, height), angle, .195f * (.944f + .016f * (seed % 8)), clip,
-              seed % int(population.people.size()));
+              profile < 0 ? seed % int(population.people.size()) : profile);
         if (key.first == Role::Walker && sim.weather.rain >= .17f && weatherSeed(seed) % 10 < 6)
         {
             animations.at(key).carry = Carry::Umbrella;
@@ -576,18 +630,57 @@ void Scene::street()
                       Clip::Pedal, .082f);
         }
     }
-    if (!wide && minute >= 330 && minute <= 1350 && occupied.size() < 48)
+    if (!wide && !followingIndoors && occupied.size() < crowdLimit)
     {
-        for (int i : transport.localRoutes(walkerRoutes, span))
+        refreshWalkers();
+        struct Candidate
         {
-            const auto& route = population.corridorRoute(i);
-            int seed = (route.nodes.front() * 53 + route.nodes.back() * 17) % 100003;
-            V2 dir{};
-            float t = std::fmod(time * 59 + seed % 941, route.length() * 2);
-            bool back = t > route.length();
-            auto feet = city.followStreet(route, back ? 2 * route.length() - t : t, back ? -1 : 1, TravelWay::Sidewalk, dir);
-            extra({Role::Walker, i}, seed, feet, dir.yaw() + 180, Clip::Walk, 0);
-            if (occupied.size() == 48)
+            float distance;
+            const Walker* walker;
+            V2 point, facing;
+            Clip clip;
+        };
+        vector<Candidate> candidates;
+        for (const auto& w : walkers)
+        {
+            const auto& s = city.streets[w.street];
+            if ((avatar.center - s.start).length() > 14 + s.length)
+                continue;
+            float begin = std::min(s.length * .35f, s.setback[0] + .22f);
+            float end = s.length - std::min(s.length * .35f, s.setback[1] + .22f);
+            float length = end - begin;
+            float speed = 1.81f + .81f * float((w.seed >> 8) % 101) / 100;
+            float pause = w.activity == Travel ? .32f : 1.3f;
+            float half = length + pause;
+            float phase = std::fmod(time * speed + half * (w.seed >> 16) / 32768.f, 2 * half);
+            bool back = phase >= half;
+            float along = back ? phase - half : phase;
+            float t = back ? end - std::min(along, length) : begin + std::min(along, length);
+            V2 widths = s.widths[0] + (s.widths[1] - s.widths[0]) * (t / s.length);
+            bool rightSide = s.divided ? widths.Y >= widths.X : (w.seed & 256) != 0;
+            float lane = (back == rightSide ? .21f : .47f) + .012f * ((w.seed >> 10) % 6);
+            float offset = rightSide ? widths.Y + lane : -widths.X - lane;
+            V2 point = s.start + s.along * t + s.along.side() * offset;
+            float dist = (point - avatar.center).length();
+            if (dist > 12 || !visible(point, .35f))
+                continue;
+            V2 facing = s.along * (back ? -1 : 1);
+            Clip clip = Clip::Walk;
+            if (along >= length)
+            {
+                facing = s.along.side() * (rightSide ? 1 : -1);
+                clip = w.activity == Shopping ? Clip::Browse : Clip::Idle;
+            }
+            candidates.push_back({dist, &w, point, facing, clip});
+        }
+        std::sort(candidates.begin(), candidates.end(),
+                  [](const auto& a, const auto& b) { return a.distance < b.distance; });
+        for (const auto& c : candidates)
+        {
+            const Walker& w = *c.walker;
+            extra({Role::Walker, w.id}, int(w.seed % 100003), c.point,
+                  c.facing.yaw() + 180, c.clip, 0, w.profile);
+            if (occupied.size() == crowdLimit)
                 break;
         }
     }

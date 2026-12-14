@@ -114,33 +114,11 @@ def allocate(total, weights):
     return parts
 
 
-def generate(data=DATA, output=DATA):
-    rng = Random(202212)
-    census, grid, venues = read(data, "census"), read(data, "density"), read(data, "venues")["venues"]
-    regions = {r["id"]: r for r in census["regions"]}
-    thanas = {r["name"]: r for r in census["thanas"]}
-    districts = {d["name"]: d for d in census["districts"]}
-    anchors = [p for p in read(data, "places")["places"] if p["kind"]=="district"]
-    nodes, adj, housing = graph(data)
-    roads = Index()
-    for i, pt in enumerate(nodes):
-        roads.add(pt, i)
-    def distance(p, q):
-        return (p[0]-q[0])**2+(p[1]-q[1])**2
-    destinations = {k: Index() for k in ("work", "school", "college", "errand", "leisure")}
-    for i, v in enumerate(venues):
-        pt = (v["x"], v["z"])
-        if v["category"] == "School":
-            destinations["school"].add(pt, i)
-        if v["category"] in ("College","University"):
-            destinations["college"].add(pt, i)
-        if v["type"] in ("store","tea","bank","market","books","hotel","gallery","salon") or v["category"] in ("Hospital","Civic office","School","Pharmacy"):
-            destinations["work"].add(pt,i)
-        if v["type"]=="market" or v["category"] in ("Groceries","Supermarket","Pharmacy","General store","Bakery"):
-            destinations["errand"].add(pt,i)
-        if v["type"] in ("tea","cinema","museum") or v["category"] in ("Library","Sports centre","Community hall"):
-            destinations["leisure"].add(pt,i)
+def distance(p, q):
+    return (p[0]-q[0])**2+(p[1]-q[1])**2
 
+
+def housing_pools(nodes, housing, grid, anchors, districts):
     # Distribute a grid cell's mass among its residential road nodes. This
     # prevents road subdivision from multiplying the estimated population.
     def cell(pt):
@@ -163,6 +141,56 @@ def generate(data=DATA, output=DATA):
     for i, place in enumerate(anchors):
         assert pools[i][0], place
         groups[districts[place["name"]]["thana"]].append(i)
+    return pools, groups
+
+
+def full_population(data=DATA):
+    """Apportion each thana exactly once. The unmapped fringe uses grid area in km²."""
+    census, grid = read(data, "census"), read(data, "density")
+    anchors = [p for p in read(data, "places")["places"] if p["kind"] == "district"]
+    districts = {d["name"]: d for d in census["districts"]}
+    totals = {t["name"]: t["population"] for t in census["thanas"]}
+    nodes, _, housing = graph(data)
+    pools, groups = housing_pools(nodes, housing, grid, anchors, districts)
+    if set(groups) - {""} != set(totals):
+        raise ValueError("Each census thana needs a district")
+    result = {}
+    for thana, ids in groups.items():
+        weights = [sum(pools[i][1]) for i in ids]
+        count = totals[thana] if thana else round(sum(weights)*grid["dx"]*grid["dz"]/1e6)
+        if count < len(ids):
+            raise ValueError("Population smaller than district count")
+        for i, size in zip(ids, allocate(count, weights)):
+            result[anchors[i]["name"]] = (size, bool(thana))
+    return result
+
+
+def generate(data=DATA, output=DATA):
+    rng = Random(202212)
+    census, grid, venues = read(data, "census"), read(data, "density"), read(data, "venues")["venues"]
+    regions = {r["id"]: r for r in census["regions"]}
+    thanas = {r["name"]: r for r in census["thanas"]}
+    districts = {d["name"]: d for d in census["districts"]}
+    anchors = [p for p in read(data, "places")["places"] if p["kind"]=="district"]
+    nodes, adj, housing = graph(data)
+    roads = Index()
+    for i, pt in enumerate(nodes):
+        roads.add(pt, i)
+    destinations = {k: Index() for k in ("work", "school", "college", "errand", "leisure")}
+    for i, v in enumerate(venues):
+        pt = (v["x"], v["z"])
+        if v["category"] == "School":
+            destinations["school"].add(pt, i)
+        if v["category"] in ("College","University"):
+            destinations["college"].add(pt, i)
+        if v["type"] in ("store","tea","bank","market","books","hotel","gallery","salon") or v["category"] in ("Hospital","Civic office","School","Pharmacy"):
+            destinations["work"].add(pt,i)
+        if v["type"]=="market" or v["category"] in ("Groceries","Supermarket","Pharmacy","General store","Bakery"):
+            destinations["errand"].add(pt,i)
+        if v["type"] in ("tea","cinema","museum") or v["category"] in ("Library","Sports centre","Community hall"):
+            destinations["leisure"].add(pt,i)
+
+    pools, groups = housing_pools(nodes, housing, grid, anchors, districts)
     population = {}
     quotas = allocate(round(sum(t["population"] for t in thanas.values())/1000),
                       [t["population"] for t in thanas.values()])

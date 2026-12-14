@@ -795,12 +795,22 @@ void GameUI::drawPhone()
         }
         else
         {
+            auto count = [](int value)
+            {
+                string s = to_string(value);
+                for (int j = int(s.size()) - 3; j > 0; j -= 3)
+                    s.insert(j, ",");
+                return s;
+            };
+            info(190, "Across the map    " + count(game.city.censusPopulation + game.city.fringePopulation), ink, 18);
+            info(216, "City " + count(game.city.censusPopulation) + "   /   Outskirts est. " +
+                          count(game.city.fringePopulation), teal, 14);
             for (int i = 0; i < 8; ++i)
-                c.label({3 + 170.f * (i % 2), 211 + 36.f * (i / 2), 162, 31},
-                        string(activities[i]) + "    " + to_string(game.population.totals[i]), 16);
+                c.label({3 + 170.f * (i % 2), 245 + 27.f * (i / 2), 165, 26},
+                        string(activities[i]) + "   " + count(game.population.fullTotals[i]), 15);
             int col = std::clamp(int((person.seat[0].X / Units - game.city.dx) / game.city.sx), 0, game.city.cols - 1);
             int index = std::clamp(int((person.seat[0].Y / Units - game.city.dy) / game.city.sy), 0, game.city.rows - 1);
-            info(353, "Home density   " + to_string(game.city.density[index * game.city.cols + col]) + " people / km²");
+            info(353, "Home density   " + count(game.city.density[index * game.city.cols + col]) + " people / km²");
         }
         half(0, 395, "View profile", go(Panel::Profile));
         half(1, 395, "People & shops", go(Panel::Acquaintances));

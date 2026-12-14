@@ -139,15 +139,15 @@ void City::prepareTraffic()
                 blocks.at({int(std::floor(post.point.X / 16)), int(std::floor(post.point.Y / 16))}).signals.push_back(post);
     }
     districtByStreet.assign(streets.size(), -1);
-    vector<int> districts;
+    vector<int> districtIds;
     for (int i = 0; i < int(places.size()); ++i)
         if (places[i].kind == "district")
-            districts.push_back(i);
+            districtIds.push_back(i);
     for (size_t i = 0; i < streets.size(); ++i)
     {
         V2 mid = (streets[i].start + streets[i].end) * (.5f / Units);
         float best = 1e30f;
-        for (int j : districts)
+        for (int j : districtIds)
         {
             V2 d = places[j].point - mid;
             if (d.dot(d) < best)

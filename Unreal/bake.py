@@ -118,6 +118,7 @@ def destinations(city, places, spawns):
     anchors = {p['name']: (p['x'], p['z']) for p in places}
     if len(contacts) != 10 or 'Sadarghat' not in anchors:
         raise ValueError('The game requires ten contacts and the Sadarghat home anchor')
+    population = seed_city.full_population(city)
     traffic = table(city, 'congestion')
     samples = [(x, z, area['mci']) for area in traffic['areas']
                for x, z in zip(area['xy'][::2], area['xy'][1::2])]
@@ -135,6 +136,8 @@ def destinations(city, places, spawns):
             raise ValueError('Expected 96 congestion samples per profile')
         result.extend(text(p['name']) + text(p['kind']) + text(p['style']) + text(pastime(p)))
         result.extend(struct.pack('<ffi', x, z, friend) + spawns[i*12:i*12+12])
+        count, surveyed = population[p['name']] if p['kind'] == 'district' else (0, False)
+        result.extend(struct.pack('<ii', count, surveyed))
         result.extend(struct.pack('<96f', *((a + b) / 2000 for a, b in zip(local, traffic['city']))))
     items = table(city, 'catalog')['items']
     if not 0 < len(items) <= 1000:
@@ -282,7 +285,7 @@ def build(data, work, output, inspect=None):
     # the original custom meshes, sampled bones and END1, with no city tables.
     with output.open('wb') as raw:
         with gzip.GzipFile(filename='', fileobj=raw, mode='wb', compresslevel=3, mtime=0) as archive:
-            archive.write(b'DHK3' + block(nodes, 8) + block(edges, 4))
+            archive.write(b'DHK4' + block(nodes, 8) + block(edges, 4))
             archive.write(struct.pack('<I', len(names)) + b''.join(map(text, names)))
             archive.write(destinations(city, places, spawns))
             archive.write(density + struct.pack('<I', len(people)))
@@ -300,7 +303,7 @@ def build(data, work, output, inspect=None):
         while chunk := check.read(1024 * 1024):
             tail = (tail + chunk)[-4:]
         if tail != b'END1':
-            raise ValueError('Missing DHK3 end marker')
+            raise ValueError('Missing DHK4 end marker')
 
 
 def digest(path):
