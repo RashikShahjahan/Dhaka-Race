@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 import zipfile
 
-DATA = Path(__file__).resolve().parents[1] / "Assets/StreamingAssets/Dhaka"
+DATA = Path(__file__).resolve().parents[1] / "Unreal/Data/City"
 
 
 def recover(archive):

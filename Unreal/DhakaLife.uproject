@@ -1,0 +1,14 @@
+{
+    "FileVersion": 3,
+    "EngineAssociation": "5.9",
+    "Category": "Games",
+    "Description": "Dhaka Life",
+    "Modules": [
+        { "Name": "DhakaLife", "Type": "Runtime", "LoadingPhase": "Default" }
+    ],
+    "Plugins": [
+        { "Name": "ProceduralMeshComponent", "Enabled": true },
+        { "Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": ["Editor"] },
+        { "Name": "EditorScriptingUtilities", "Enabled": true, "TargetAllowList": ["Editor"] }
+    ]
+}

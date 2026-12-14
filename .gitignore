@@ -3,15 +3,7 @@
 build/
 *.app/
 *.zip
-/Library/
-/Temp/
-/Logs/
-/Obj/
-/UserSettings/
-/MemoryCaptures/
-*.csproj
 *.sln
-*.slnx
 *.user
 /.vs/
 /.idea/

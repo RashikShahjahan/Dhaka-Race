@@ -1,0 +1,426 @@
+#include "Life.h"
+#include <queue>
+#include <stdexcept>
+#include <zlib.h>
+
+namespace Dhaka
+{
+namespace
+{
+void require(bool ok)
+{
+    if (!ok)
+        throw std::runtime_error("Invalid Dhaka asset archive");
+}
+struct Archive
+{
+    gzFile file;
+    explicit Archive(const string& path) : file(gzopen(path.c_str(), "rb"))
+    {
+        if (!file)
+            throw std::runtime_error("Missing Dhaka.dhk");
+        gzbuffer(file, 262144);
+    }
+    ~Archive() { gzclose(file); }
+    void bytes(void* dst, int n)
+    {
+        if (n)
+            require(gzread(file, dst, n) == n);
+    }
+    template <class T> T get()
+    {
+        T result;
+        bytes(&result, sizeof(T));
+        return result;
+    }
+    int num() { return get<int>(); }
+    int count(int max = 2000000)
+    {
+        int n = num();
+        require(n >= 0 && n <= max);
+        return n;
+    }
+    template <class T> void list(vector<T>& values)
+    {
+        auto n = count(100000000 / sizeof(T));
+        values.resize(n);
+        bytes(values.data(), n * sizeof(T));
+    }
+    string text()
+    {
+        string s(count(4096), '\0');
+        bytes(s.data(), int(s.size()));
+        return s;
+    }
+};
+} // namespace
+void Route::measure(const vector<V2>& graph)
+{
+    require(!nodes.empty());
+    cumulative.resize(nodes.size());
+    int prev = nodes.front();
+    float dist = 0;
+    for (size_t i = 0; i < nodes.size(); ++i)
+    {
+        int j = nodes[i];
+        require(j >= 0 && size_t(j) < graph.size());
+        dist += (graph[j] - graph[prev]).length();
+        cumulative[i] = dist;
+        prev = j;
+    }
+}
+V2 Route::point(const vector<V2>& graph, float distance, V2* dir) const
+{
+    if (nodes.size() == 1)
+        return graph[nodes.front()];
+    auto k = std::lower_bound(cumulative.begin() + 1, cumulative.end() - 1, distance) - cumulative.begin();
+    V2 a = graph[nodes[k - 1]], d = (graph[nodes[k]] - a).unit();
+    if (dir)
+        *dir = d;
+    return a + d * (std::clamp(distance, 0.f, length()) - cumulative[k - 1]);
+}
+void Game::loadData(const string& data)
+{
+    Archive r(data);
+    require(r.num() == 0x324b4844);
+    r.list(nodes);
+    r.list(edges);
+    require(!nodes.empty() && edges.size() % 3 == 0);
+    graph.resize(nodes.size());
+    for (int i = 0; i < int(edges.size()); i += 3)
+    {
+        int a = edges[i], b = edges[i + 1];
+        require(size_t(a) < nodes.size() && size_t(b) < nodes.size());
+        graph[a].push_back(b);
+        graph[b].push_back(a);
+        V2 start = nodes[a] * Units, end = nodes[b] * Units;
+        int steps = std::max(1, int((end - start).length() / 4));
+        for (int j = 0; j <= steps; ++j)
+        {
+            V2 p = start + (end - start) * (float(j) / steps);
+            auto& ids = blocks[{int(std::floor(p.X / 16)), int(std::floor(p.Y / 16))}].edges;
+            if (ids.empty() || ids.back() != i)
+                ids.push_back(i);
+        }
+    }
+    for (int n = r.count(); n--;)
+        roads.push_back(r.text());
+    places.resize(r.count(300));
+    for (auto& p : places)
+    {
+        p.name = r.text();
+        p.kind = r.text();
+        p.style = r.text();
+        p.pastime = r.text();
+        p.point = r.get<V2>();
+        p.contact = r.count(9);
+        p.spawn = r.get<V2>();
+        p.yaw = r.get<float>();
+        r.bytes(p.traffic, sizeof(p.traffic));
+        if (p.name == "Sadarghat")
+            home = int(&p - places.data());
+    }
+    require(!places.empty());
+    for (int n = r.count(1000); n--;)
+        catalog.push_back({r.text(), r.text(), r.text(), r.num()});
+    for (auto& c : contacts)
+        c = {r.text(), r.text(), r.text(), r.num()};
+    dx = r.get<float>();
+    dy = r.get<float>();
+    sx = r.get<float>();
+    sy = r.get<float>();
+    cols = r.count(10000);
+    rows = r.count(10000);
+    r.list(density);
+    require(cols > 1 && rows > 1 && density.size() == size_t(cols * rows));
+    people.resize(r.count(200000));
+    for (auto& p : people)
+    {
+        p.name = r.text();
+        p.family = r.num();
+        p.age = r.num();
+        p.role = r.num();
+        p.leisure = r.num();
+        p.district = r.count(int(places.size()) - 1);
+        p.companion = r.num();
+        p.design = r.num();
+        require(p.companion < int(people.size()));
+        p.cloth = r.get<Tint>();
+        p.trim = r.get<Tint>();
+        r.bytes(p.seat, sizeof(p.seat));
+        for (auto* route : {&p.primary, &p.local})
+        {
+            route->name = r.text();
+            route->category = r.text();
+            r.list(route->nodes);
+            route->measure(nodes);
+        }
+    }
+    // Index traffic routes once. A camera only visits corridors in its local blocks.
+    for (int i = 0; i < int(people.size()) * 2; ++i)
+    {
+        auto& route = i % 2 ? people[i / 2].local : people[i / 2].primary;
+        if (route.length() < 80)
+            continue;
+        for (int node : route.nodes)
+        {
+            auto p = nodes[node] * Units;
+            auto& ids = blocks[{int(std::floor(p.X / 16)), int(std::floor(p.Y / 16))}].corridors;
+            if (ids.empty() || ids.back() != i)
+                ids.push_back(i);
+        }
+    }
+    sites.resize(r.count());
+    for (auto& s : sites)
+    {
+        s = r.get<Site>();
+        blocks[{int(std::floor(s.point.X / 16)), int(std::floor(s.point.Y / 16))}].sites.push_back(
+            int(&s - sites.data()));
+    }
+    for (int id : {-1, -2, -3, -4})
+    {
+        auto& img = images[id];
+        img.side = id == -1 ? 1024 : id == -2 ? 4096 : 256;
+        const int count = r.num();
+        if (id <= -3)
+        {
+            img.side = int(std::sqrt(count));
+        }
+        require(count == img.side * img.side);
+        if (id == -2)
+        {
+            water.resize(count);
+            r.bytes(water.data(), count);
+            img.bytes.resize(count * 4);
+            for (int i = 0; i < count; ++i)
+            {
+                Tint c = rgb(water[i] > 148 ? 0x389996 : water[i] > 65 ? 0x699d63 : 0xd7c7af);
+                int noise = ((uint32_t(i) * 2654435761u) >> 28) - 8;
+                img.bytes[i * 4] = c.R + noise;
+                img.bytes[i * 4 + 1] = c.G + noise;
+                img.bytes[i * 4 + 2] = c.B + noise;
+                img.bytes[i * 4 + 3] = 255;
+            }
+        }
+        else
+        {
+            img.bytes.resize(count * 4);
+            r.bytes(img.bytes.data(), count * 4);
+        }
+    }
+    while (int id = r.count(999))
+    {
+        auto& m = meshes[id];
+        r.text();
+        r.list(m.verts);
+        r.list(m.normals);
+        r.list(m.colors);
+        r.list(m.uv);
+        r.list(m.dye);
+        r.list(m.tris);
+        if (auto n = r.count(50000000))
+        {
+            auto& img = images[id];
+            img.bytes.resize(n);
+            r.bytes(img.bytes.data(), n);
+        }
+        r.list(m.weights);
+        auto n = m.verts.size();
+        require(n > 0 && m.normals.size() == n && m.colors.size() == n && m.tris.size() % 3 == 0);
+        for (auto k : {m.weights.size(), m.uv.size(), m.dye.size()})
+            require(k == 0 || k == n);
+        for (int index : m.tris)
+            require(size_t(index) < n);
+        V3 lo = m.verts[0], hi = lo;
+        for (V3 p : m.verts)
+        {
+            lo = {std::min(lo.X, p.X), std::min(lo.Y, p.Y), std::min(lo.Z, p.Z)};
+            hi = {std::max(hi.X, p.X), std::max(hi.Y, p.Y), std::max(hi.Z, p.Z)};
+        }
+        m.size = hi - lo;
+        m.pivot = {(lo.X + hi.X) / 2, lo.Y, (lo.Z + hi.Z) / 2};
+    }
+    r.bytes(bones.data(), sizeof(bones));
+    require(r.num() == 0x31444e45);
+    for (auto& s : sites)
+        require(meshes.count(s.model));
+    for (auto& p : people)
+        require(meshes.count(50 + p.design));
+}
+void Game::planDay()
+{
+    int day = clock / 1440;
+    for (int pass = 0; pass < 2; ++pass)
+        for (auto& p : people)
+        {
+            if ((p.companion >= 0) != bool(pass))
+                continue;
+            int id = int(&p - people.data()), phase = int((id * 7919LL + day * 1723LL + p.family * 241LL) % 10007);
+            int shift = (id * 47 + p.family * 11) % 105 + phase % 29;
+            bool weekend = day % 7 >= 5;
+            auto stop = [&](const Route& route, Activity purpose, int start, int stay, int d)
+            {
+                float pace = route.length() < 1000 ? 75 : 310 / places[p.district].congestion(d * 1440 + start);
+                return Visit{&route, purpose, start, std::clamp(int(std::ceil(route.length() / pace)) + 3, 5, 80),
+                             stay};
+            };
+            auto overnight = [&](int d)
+            { return (d + id) % 7 == 0 ? Visit{} : stop(p.primary, Working, 1240 + id % 87, 465 + id % 36, d); };
+            const auto& cat = p.primary.category;
+            p.first = p.second = p.previous = {};
+            p.dinner = 1140 + (p.family * 13 + day * 7) % 91;
+            p.nights = p.role == 2 && (((cat == "Hospital" || cat == "Hotel") && id % 3 == 0) ||
+                                       (cat == "Pharmacy" && id % 9 == 0));
+            if (p.nights)
+            {
+                p.previous = overnight((day + 6) % 7);
+                p.previous.start -= 1440;
+                p.first = overnight(day);
+                p.bed = std::max(405, p.previous.end() + 25);
+                p.wake = p.bed + 440;
+                p.dinner = 1130 + phase % 70;
+                continue;
+            }
+            if (pass)
+            {
+                p.wake = 405 + phase % 60;
+                p.bed = std::max(p.dinner + 32, 1230);
+                auto extra = people[p.companion].second;
+                if (extra.end() < p.bed)
+                    p.second = extra;
+                continue;
+            }
+            if (p.role == 1 && !weekend)
+                p.first = stop(p.primary, School, 390 + shift * 2 / 3, 295 + id % 75, day);
+            else if (p.role == 2 && (!weekend || (id + day) % 5 == 0))
+            {
+                int start = cat == "Market" || cat == "Bakery" || cat == "Groceries"     ? 280
+                            : (cat == "Restaurant" || cat == "Fast food") && id % 2 == 0 ? 700
+                                                                                         : 410;
+                p.first = stop(p.primary, Working, start + shift, 390 + id % 95, day);
+                p.first.stay -= std::max(0, p.first.end() - 1380);
+            }
+            else if (p.role == 0 && phase % 4)
+                p.first = stop(p.primary, Shopping, 405 + phase % 285, 27 + id % 55, day);
+            if (!p.first.route || phase % 5 < 3)
+            {
+                int start = !p.first.route ? 540 + phase % 550 : std::max(p.first.end() + 36, 975 + phase % 175);
+                auto extra = stop(p.local, p.leisure ? Visiting : Shopping, start, 30 + phase % 68, day);
+                if (extra.end() < (p.age < 16 ? 1230 : 1340))
+                    p.second = extra;
+            }
+            p.wake = p.first.route ? std::min(455, p.first.start - 32 - phase % 30) : 415 + phase % 110;
+            p.dinner = std::max(p.dinner, std::max(p.first.end(), p.second.end()) + 5);
+            p.bed = std::max(p.dinner + 32, (p.age < 16 ? 1230 : 1305) + phase % 93);
+        }
+}
+void Game::updatePeople()
+{
+    int t = clock % 1440;
+    std::fill_n(totals, 8, 0);
+    for (auto& p : people)
+    {
+        auto& v = p.current;
+        v = p.previous.contains(t) ? p.previous
+            : p.first.contains(t)  ? p.first
+            : p.second.contains(t) ? p.second
+                                   : Visit{};
+        if (!v.route)
+        {
+            bool rest = p.nights ? t >= p.bed && t < p.wake : t < p.wake || t >= p.bed;
+            bool meal = (t >= p.dinner && t < p.dinner + 30) || (t >= p.wake + 10 && t < p.wake + 30);
+            p.activity = rest ? Sleeping : meal ? Eating : Home;
+        }
+        else
+        {
+            int lunch = v.start + v.travel + v.stay / 2;
+            p.activity = t < v.start + v.travel || t >= v.end() - v.travel ? Travel : v.purpose;
+            if ((p.activity == School || p.activity == Working) && t >= lunch && t < lunch + 25)
+                p.activity = Eating;
+        }
+        p.pos = p.seat[p.station()];
+        if (p.activity == Travel)
+        {
+            float elapsed = t + fraction - v.start, remain = v.end() - t - fraction;
+            float progress = std::min(elapsed, remain) / v.travel, leg = .42f / v.travel;
+            V2 walk =
+                v.route->point(nodes, std::clamp(progress, leg, 1 - leg) * v.route->length(), &p.dir) * Units;
+            walk = walk + p.dir.side() * .37f;
+            if (elapsed > remain)
+                p.dir = p.dir * (-1);
+            if (progress < leg)
+                p.pos = p.seat[0] + (walk - p.seat[0]) * (progress / leg);
+            else if (progress > 1 - leg)
+                p.pos = walk + (p.pos - walk) * ((progress - 1 + leg) / leg);
+            else
+                p.pos = walk;
+        }
+        ++totals[p.activity];
+    }
+}
+int Game::closest(V2 metres) const
+{
+    int result = -1;
+    float best = 1e30f;
+    for (int i = 0; i < int(nodes.size()); ++i)
+    {
+        V2 d = nodes[i] - metres;
+        if (!graph[i].empty() && d.dot(d) < best)
+        {
+            best = d.dot(d);
+            result = i;
+        }
+    }
+    return result;
+}
+Route Game::path(int start, int goal) const
+{
+    Route route;
+    if (size_t(start) >= nodes.size() || size_t(goal) >= nodes.size() || start == goal)
+        return route;
+    using Entry = std::pair<float, int>;
+    std::priority_queue<Entry, vector<Entry>, std::greater<Entry>> q;
+    vector<float> costs(nodes.size(), 1e30f);
+    vector<int> prev(nodes.size(), -1);
+    costs[start] = 0;
+    q.push({0, start});
+    while (!q.empty())
+    {
+        auto [score, a] = q.top();
+        q.pop();
+        if (a == goal)
+            break;
+        if (score > costs[a] + (nodes[a] - nodes[goal]).length())
+            continue;
+        for (int b : graph[a])
+        {
+            float cost = costs[a] + (nodes[a] - nodes[b]).length();
+            if (cost >= costs[b])
+                continue;
+            prev[b] = a;
+            costs[b] = cost;
+            q.push({cost + (nodes[b] - nodes[goal]).length(), b});
+        }
+    }
+    if (prev[goal] < 0)
+        return route;
+    for (int i = goal; i >= 0; i = prev[i])
+        route.nodes.push_back(i);
+    std::reverse(route.nodes.begin(), route.nodes.end());
+    route.measure(nodes);
+    return route;
+}
+int Game::demand(int node) const
+{
+    V2 p = nodes[node];
+    float u = std::clamp((p.X - dx) / sx, 0.f, float(cols - 1)),
+          v = std::clamp((p.Y - dy) / sy, 0.f, float(rows - 1));
+    int x = std::min(int(u), cols - 2), y = std::min(int(v), rows - 2), k = y * cols + x;
+    auto row = [&](int j) { return std::lerp(float(density[j]), float(density[j + 1]), u - x); };
+    int count = 0;
+    for (auto& person : people)
+        if (person.activity != Sleeping && (person.pos - p * Units).length() < 500 * Units)
+            count += person.activity == Travel ? 3 : 1;
+    return std::min(36, 1 + count / 2 + int(std::round(std::lerp(row(k), row(k + cols), v - y))) / 3500);
+}
+} // namespace Dhaka

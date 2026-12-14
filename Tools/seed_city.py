@@ -1,4 +1,4 @@
-"""Bake stable household locations, age samples and street paths for Unity. Python 3.11+."""
+"""Bake stable household locations, age samples and street paths for Dhaka Life. Python 3.11+."""
 from array import array
 from collections import Counter, defaultdict
 from heapq import heappush, heappop
@@ -10,7 +10,7 @@ import json
 import struct
 import sys
 
-DATA = Path(__file__).resolve().parents[1] / "Assets/StreamingAssets/Dhaka"
+DATA = Path(__file__).resolve().parents[1] / "Unreal/Data/City"
 
 
 def read(name):

@@ -1,0 +1,123 @@
+#include "Stage.h"
+#include "DhakaMode.h"
+#include "Engine/Engine.h"
+#include "Engine/Texture2D.h"
+#include "InputCoreTypes.h"
+
+void FDhakaStage::Poll()
+{
+    auto Held = [&](FKey Key) { return Owner.IsInputKeyDown(Key); };
+    auto Press = [&](FKey Key) { return Owner.WasInputKeyJustPressed(Key); };
+    Input.Horizontal = float(Held(EKeys::D) || Held(EKeys::Right)) - float(Held(EKeys::A) || Held(EKeys::Left));
+    Input.Vertical = float(Held(EKeys::W) || Held(EKeys::Up)) - float(Held(EKeys::S) || Held(EKeys::Down));
+    Input.Turn = float(Held(EKeys::E)) - float(Held(EKeys::Q));
+    auto Send = [&](int32 Kind, int32 Key = 0)
+    {
+        Input.Kind = Kind;
+        Input.Key = Key;
+        Game.event(Input);
+    };
+    if (Owner.GetMousePosition(Input.X, Input.Y))
+    {
+        const FVector2D Now(Input.X, Input.Y);
+        Input.Dx = Now.X - LastMouse.X;
+        Input.Dy = Now.Y - LastMouse.Y;
+        for (int32 Button = 0; Button < 2; ++Button)
+        {
+            const auto Key = Button ? EKeys::RightMouseButton : EKeys::LeftMouseButton;
+            Input.Button = Button;
+            if (Press(Key))
+            {
+                const double Seconds = FPlatformTime::Seconds();
+                Input.Clicks = Seconds - LastClick < .32 ? 2 : 1;
+                LastClick = Seconds;
+                Send(2);
+            }
+            else if (Held(Key) && !Now.Equals(LastMouse))
+                Send(3);
+            if (Owner.WasInputKeyJustReleased(Key))
+                Send(4);
+        }
+        LastMouse = Now;
+    }
+    if (Press(EKeys::MouseScrollUp) || Press(EKeys::MouseScrollDown))
+    {
+        Input.Dy = Press(EKeys::MouseScrollUp) ? -3 : 3;
+        Send(5);
+    }
+    const bool Typing = Game.panel == Dhaka::Panel::Search;
+    const FKey Keys[] = {EKeys::A, EKeys::One, EKeys::Two, EKeys::Three, EKeys::B, EKeys::E,        EKeys::Escape,
+                         EKeys::F, EKeys::L,   EKeys::M,   EKeys::N,     EKeys::Q, EKeys::SpaceBar, EKeys::Tab};
+    for (int32 I = 0; I < UE_ARRAY_COUNT(Keys); I++)
+        if (Press(Keys[I]))
+            Send(1, I + 1);
+    static const FKey Letters[] = {EKeys::A, EKeys::B, EKeys::C, EKeys::D, EKeys::E, EKeys::F, EKeys::G,
+                                   EKeys::H, EKeys::I, EKeys::J, EKeys::K, EKeys::L, EKeys::M, EKeys::N,
+                                   EKeys::O, EKeys::P, EKeys::Q, EKeys::R, EKeys::S, EKeys::T, EKeys::U,
+                                   EKeys::V, EKeys::W, EKeys::X, EKeys::Y, EKeys::Z};
+    if (Typing)
+        for (int32 I = 0; I < UE_ARRAY_COUNT(Letters); I++)
+            if (Press(Letters[I]))
+                Send(6, 'a' + I);
+    if (Press(EKeys::SpaceBar))
+        Send(6, ' ');
+    if (Press(EKeys::BackSpace))
+        Send(6, 8);
+    if (Press(EKeys::Hyphen))
+        Send(6, '-');
+    Input.Kind = Input.Key = Input.Button = Input.Clicks = 0;
+    Input.Dx = Input.Dy = 0;
+}
+
+void FDhakaStage::Paint(ADhakaHud& Hud)
+{
+    for (const auto& Label : Labels)
+    {
+        auto D = Label.Item;
+        auto R = D.Area;
+        const FLinearColor Tint = FLinearColor::FromSRGBColor(FColor(D.Color.R, D.Color.G, D.Color.B, D.Color.A));
+        if (D.Texture)
+        {
+            if (auto* Image = Images.Find(D.Texture))
+                Hud.DrawTexture(Image->Get(), R.X, R.Y, R.W, R.H, D.UV.X, 1 - D.UV.Y - D.UV.H, D.UV.W, D.UV.H,
+                                Tint);
+        }
+        else if (D.Size > 0)
+        {
+            if (Label.Text.IsEmpty())
+                continue;
+            UFont* Font = GEngine->GetMediumFont();
+            float W = 0, H = 0;
+            Hud.GetTextSize(Label.Text, W, H, Font, 1);
+            if (W <= 0 || H <= 0)
+                continue;
+            const float Scale = FMath::Min(R.W / W, 1.18f * D.Size / H);
+            Hud.DrawText(Label.Text, Tint, R.X + (D.Centered ? (R.W - W * Scale) * .5f : 0),
+                         R.Y + (R.H - H * Scale) * .5f, Font, Scale);
+        }
+        else if (FMath::Abs(D.Angle) > .001f)
+        {
+            FVector2D Center(R.X + R.W * .5f, R.Y + R.H * .5f);
+            FVector2D Half = FVector2D(R.W * .5f, 0).GetRotated(D.Angle);
+            auto A = Center - Half, B = Center + Half;
+            Hud.DrawLine(A.X, A.Y, B.X, B.Y, Tint, R.H);
+        }
+        else if (D.Radius > 1)
+        {
+            const float Radius = FMath::Min(D.Radius, FMath::Min(R.W, R.H) * .5f);
+            const int32 Steps = FMath::Clamp(FMath::CeilToInt(Radius), 2, 8);
+            const float Step = Radius / Steps;
+            if (R.H > Radius * 2)
+                Hud.DrawRect(Tint, R.X, R.Y + Radius, R.W, R.H - Radius * 2);
+            for (int32 I = 0; I < Steps; I++)
+            {
+                const float Y = Radius - Step * (I + .5f);
+                float Inset = Radius - FMath::Sqrt(Radius * Radius - Y * Y);
+                Hud.DrawRect(Tint, R.X + Inset, R.Y + I * Step, R.W - 2 * Inset, Step);
+                Hud.DrawRect(Tint, R.X + Inset, R.Y + R.H - (I + 1) * Step, R.W - 2 * Inset, Step);
+            }
+        }
+        else
+            Hud.DrawRect(Tint, R.X, R.Y, R.W, R.H);
+    }
+}

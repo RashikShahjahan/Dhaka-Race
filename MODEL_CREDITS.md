@@ -1,6 +1,6 @@
 # Dhaka Life model credits
 
-The additional models packed into `Assets/StreamingAssets/Dhaka/art.bin` are from the following [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) collections. The app includes the credits in `Dhaka/ATTRIBUTION.txt` and loads everything locally.
+The additional models packed into `Unreal/Data/City/art.bin` are from the following [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) collections. The app includes the credits in `Dhaka/ATTRIBUTION.txt` and loads everything locally.
 
 * **Quaternius** contributed the source designs for the modular clothing, hair and backpack. See [Ultimate Modular Characters](https://quaternius.com/packs/ultimatemodularcharacters.html), [Ultimate Modular Women](https://quaternius.com/packs/ultimatemodularwomen.html), [Universal Base Characters](https://quaternius.com/packs/universalbasecharacters.html) and [Survival Pack](https://quaternius.com/packs/survival.html).
 * **Kenney** created the [Car Kit](https://kenney.nl/assets/car-kit), [Food Kit](https://kenney.nl/assets/food-kit), [Furniture Kit](https://kenney.nl/assets/furniture-kit) and [Nature Kit](https://kenney.nl/assets/nature-kit). The packer flattens node transforms, normalizes dimensions, converts winding and bakes material colours into the vertices.

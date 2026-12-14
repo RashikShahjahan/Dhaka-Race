@@ -5,7 +5,7 @@ from pathlib import Path
 import struct
 
 root = Path(__file__).resolve().parents[1]
-data = root / "Assets" / "StreamingAssets" / "Dhaka"
+data = root / "Unreal" / "Data" / "City"
 
 def read(name):
     return json.loads((data / name).read_text(encoding="utf-8"))
@@ -35,7 +35,7 @@ dialogue = read("dialogue.json")
 assert len(dialogue["voices"]) == 285
 for i, story in enumerate((44, 45, 46, 47, 48, 49, 50, 51, 52, 20)):
     offset, size = dialogue["voices"][dialogue["stories"][story][0]][i % 2]
-    clip = root / "Assets" / "Resources" / "Voices" / f"story{story}.mp3"
+    clip = root / "Unreal" / "Data" / "Media" / "Voices" / f"story{story}.mp3"
     assert clip.read_bytes() == speech[offset:offset+size]
 assert (root / "ATTRIBUTION.txt").read_bytes() == (data / "ATTRIBUTION.txt").read_bytes()
 print("Verified the Dhaka databases, place index, 81 profiles, shops, voices and credits.")
@@ -68,7 +68,7 @@ assert all(0 <= value <= 33200 and value % 100 == 0 for value in grid["peoplePer
 venues = read("venues.json")["venues"]
 assert len(venues) == 10553+5287
 
-# Check every baked leg against the original graph, independent of Unity.
+# Check every baked leg against the original graph.
 with (data/"dhaka.bin").open("rb") as f:
     def block():
         return f.read(struct.unpack("<I",f.read(4))[0])

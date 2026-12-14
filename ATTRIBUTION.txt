@@ -1,15 +1,15 @@
-# Dhaka Life • Unity edition
+# Dhaka Life • Unreal Engine edition
 
 The following source notes preserve attribution, licences and historical
 methods from the supplied offline game. Game mechanics, source paths,
 rebuild commands and counts in the historical notes refer to that upstream
 project. They do not describe the contents of this checkout.
 
-In this edition, Assets/StreamingAssets/Dhaka contains the original DHK1
+In this edition, Unreal/Data/City contains the original DHK1
 street, park and water database (dhaka.bin), a 201-place index, 64 shop
 sign assignments (shops.json), the price catalogue, historical half-hour
 congestion profiles and the original Bangla dialogue and speech archive.
-The Unity version uses excerpts of that archive for voiced encounters.
+The game uses excerpts of that archive for voiced encounters.
 The census, density and venue tables were recovered from the supplied
 offline archive using Tools/recover_population.py. Census dictionaries
 are arrays with explicit keys. Density values are expanded to residents

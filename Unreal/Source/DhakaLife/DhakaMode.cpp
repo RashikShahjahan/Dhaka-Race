@@ -1,0 +1,317 @@
+#include "DhakaMode.h"
+#include "Stage.h"
+#include "UnrealClient.h"
+#include <filesystem>
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Components/AudioComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Engine/Texture2D.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/PlatformFileManager.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Materials/MaterialInterface.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Sound/SoundWaveProcedural.h"
+
+ADhakaMode::ADhakaMode()
+{
+    DefaultPawnClass = nullptr;
+    PlayerControllerClass = ADhakaController::StaticClass();
+    HUDClass = ADhakaHud::StaticClass();
+}
+ADhakaController::ADhakaController()
+{
+    bAutoManageActiveCameraTarget = false;
+    bShowMouseCursor = true;
+}
+void ADhakaController::BeginPlay()
+{
+    Super::BeginPlay();
+    if (!IsLocalController())
+        return;
+    SetInputMode(FInputModeGameAndUI()
+                     .SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock)
+                     .SetHideCursorDuringCapture(false));
+    Stage = MakeShared<FDhakaStage>(*this);
+    if (!Stage->Start())
+    {
+        UE_LOG(LogTemp, Error,
+               TEXT("Dhaka startup failed. Run prepare.py and generate the Dhaka materials first."));
+        Stage.Reset();
+    }
+}
+void ADhakaController::PlayerTick(float Dt)
+{
+    Super::PlayerTick(Dt);
+    if (Stage)
+        Stage->Tick(Dt);
+}
+void ADhakaController::EndPlay(const EEndPlayReason::Type Reason)
+{
+    if (Stage)
+        Stage->Stop();
+    Stage.Reset();
+    Super::EndPlay(Reason);
+}
+void ADhakaHud::DrawHUD()
+{
+    Super::DrawHUD();
+    const auto* PC = Cast<ADhakaController>(GetOwningPlayerController());
+    if (PC && PC->Stage)
+        PC->Stage->Paint(*this);
+    else
+        DrawText(TEXT("Dhaka runtime unavailable. See Output Log."), FLinearColor::White, 40, 40);
+}
+
+bool FDhakaStage::Start()
+{
+    Runtime = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Runtime"));
+    Surface.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Dhaka.M_Dhaka")));
+    Skin.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Person.M_Person")));
+    if (!Surface.IsValid() || !Skin.IsValid())
+        return false;
+    const FString Saves = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("SaveGames"));
+    // Native saves use the OS filesystem, including in a cooked Mac bundle.
+    std::error_code DirectoryError;
+    std::filesystem::create_directories(TCHAR_TO_UTF8(*Saves), DirectoryError);
+    if (DirectoryError)
+        UE_LOG(LogTemp, Warning, TEXT("Could not create save folder %s"), *Saves);
+    if (FParse::Param(FCommandLine::Get(), TEXT("DhakaSmoke")))
+        SmokeFrame = 0;
+    try
+    {
+        Game.start(TCHAR_TO_UTF8(*(Runtime / TEXT("Dhaka.dhk"))),
+                   SmokeFrame >= 0 ? "" : TCHAR_TO_UTF8(*(Saves / TEXT("Native.sav"))),
+                   FParse::Param(FCommandLine::Get(), TEXT("home")));
+        UE_LOG(LogTemp, Display, TEXT("Dhaka native simulation loaded %d residents"), int32(Game.people.size()));
+        if (SmokeFrame >= 0)
+        {
+            UE_LOG(LogTemp, Display, TEXT("Dhaka smoke save folder %s"), *Saves);
+            Game.saveFile = TCHAR_TO_UTF8(*(Saves / TEXT("DhakaSmoke.sav")));
+            if (!Game.save() || !Game.restore())
+                UE_LOG(LogTemp, Error, TEXT("Dhaka smoke save round trip failed"));
+            Game.saveFile.clear();
+        }
+    }
+    catch (const std::exception& Error)
+    {
+        UE_LOG(LogTemp, Error, TEXT("Dhaka startup error %s"), UTF8_TO_TCHAR(Error.what()));
+        return false;
+    }
+    SetBones();
+    SetupWorld();
+    return true;
+}
+
+void FDhakaStage::SetupWorld()
+{
+    UWorld* World = Owner.GetWorld();
+    Camera = World->SpawnActor<ACameraActor>();
+    Camera->GetCameraComponent()->bConstrainAspectRatio = false;
+    Owner.SetViewTarget(Camera);
+    WorldRoot = World->SpawnActor<AActor>();
+    auto* Root = NewObject<USceneComponent>(WorldRoot);
+    WorldRoot->SetRootComponent(Root);
+    Root->RegisterComponent();
+    Sun = NewObject<UDirectionalLightComponent>(WorldRoot);
+    Sun->SetMobility(EComponentMobility::Movable);
+    Sun->SetAtmosphereSunLight(true);
+    Sun->SetDynamicShadowDistanceMovableLight(9500);
+    Sun->SetDynamicShadowCascades(3);
+    Sun->RegisterComponent();
+    auto* Atmosphere = NewObject<USkyAtmosphereComponent>(WorldRoot);
+    Atmosphere->RegisterComponent();
+    Sky = NewObject<USkyLightComponent>(WorldRoot);
+    Sky->SetMobility(EComponentMobility::Movable);
+    Sky->RegisterComponent();
+    Fog = NewObject<UExponentialHeightFogComponent>(WorldRoot);
+    Fog->SetFogDensity(.035f);
+    Fog->SetStartDistance(650);
+    Fog->RegisterComponent();
+    for (auto& Sound : Sounds)
+    {
+        Sound.Component = NewObject<UAudioComponent>(WorldRoot);
+        Sound.Component->bAutoActivate = false;
+        Sound.Component->RegisterComponent();
+    }
+}
+
+void FDhakaStage::SetCamera(const Dhaka::Camera& V)
+{
+    auto Axis = [](Dhaka::V3 P) { return FVector(P.Z, P.X, P.Y); };
+    Camera->SetActorLocationAndRotation(Axis(V.Position) * 100,
+                                        FRotationMatrix::MakeFromXZ(Axis(V.Forward), Axis(V.Up)).Rotator());
+    auto* Lens = Camera->GetCameraComponent();
+    Lens->bOverrideAspectRatioAxisConstraint = true;
+    Lens->AspectRatioAxisConstraint = AspectRatio_MaintainXFOV;
+    Lens->SetProjectionMode(V.Ortho ? ECameraProjectionMode::Orthographic : ECameraProjectionMode::Perspective);
+    Lens->SetOrthoWidth(V.Width * 100.f);
+    const float Aspect = float(Input.Width) / Input.Height;
+    Lens->SetFieldOfView(
+        2 * FMath::RadiansToDegrees(FMath::Atan(Aspect * FMath::Tan(FMath::DegreesToRadians(V.Fov * .5f)))));
+    const float Hour = V.Minute / 60;
+    const float Elevation = FMath::Sin((Hour - 6) * PI / 12);
+    const float Day = FMath::SmoothStep(-.2f, .22f, Elevation);
+    const float High = FMath::SmoothStep(.04f, .74f, Elevation);
+    const float Azimuth = 70 * FMath::Sin((Hour - 12) * PI / 12);
+    Night = 1 - FMath::SmoothStep(-.14f, .11f, Elevation);
+    for (auto& Pair : Materials)
+        CastChecked<UMaterialInstanceDynamic>(Pair.Value.Get())->SetScalarParameterValue(TEXT("Night"), Night);
+    Sun->SetWorldRotation(FRotator(-10 - 55 * FMath::Abs(Elevation), Azimuth, 0));
+    Sun->SetIntensity(FMath::Lerp(.36f, 4.8f + High * 3, Day));
+    const auto Warm = FMath::Lerp(FLinearColor(1, .44f, .19f), FLinearColor(1, .93f, .81f), High);
+    Sun->SetLightColor(FMath::Lerp(FLinearColor(.35f, .54f, 1), Warm, Day));
+    Sky->SetIntensity(1.06f + (1 - Day) * .48f);
+    Sky->SetLightColor(FMath::Lerp(FLinearColor(.46f, .61f, 1), FLinearColor::White, Day));
+    Fog->SetFogInscatteringColor(
+        FMath::Lerp(FLinearColor(.012f, .025f, .067f), FLinearColor(.65f, .74f, .82f), Day));
+    Fog->SetVisibility(!V.Ortho);
+    if (FMath::Abs(Hour - LastSkyHour) > .5f)
+    {
+        Sky->RecaptureSky();
+        LastSkyHour = Hour;
+    }
+}
+
+void FDhakaStage::ReadLights()
+{
+    const int32 Count = int32(Game.lights.size());
+    while (Fixtures.Num() < Count)
+    {
+        auto* Light = NewObject<UPointLightComponent>(WorldRoot);
+        Light->SetMobility(EComponentMobility::Movable);
+        Light->SetCastShadows(false);
+        Light->SetLightColor(FLinearColor(1, .51f, .21f));
+        Light->RegisterComponent();
+        Fixtures.Add(Light);
+    }
+    for (int32 I = 0; I < Fixtures.Num(); ++I)
+    {
+        auto* Light = Fixtures[I];
+        Light->SetVisibility(I < Count);
+        if (I >= Count)
+            continue;
+        const auto& [P, Range] = Game.lights[I];
+        Light->SetWorldLocation(FVector(P.Z, P.X, P.Y) * 100);
+        Light->SetAttenuationRadius(Range * 100);
+        Light->SetIntensity(Night * 36 * Range * Range);
+    }
+}
+
+void FDhakaStage::Play(const Dhaka::Audio& Cue)
+{
+    const auto& Name = Cue.name;
+    if (Cue.Channel < 0 || Cue.Channel >= 3)
+        return;
+    auto& Sound = Sounds[Cue.Channel];
+    Sound.Component->Stop();
+    Sound.PCM.Reset();
+    Sound.Loop = false;
+    Sound.Seconds = 0;
+    if (Name.empty())
+        return;
+    const FString File = Runtime / (FString(UTF8_TO_TCHAR(Name.c_str())) + TEXT(".pcm"));
+    if (!FFileHelper::LoadFileToArray(Sound.PCM, *File))
+        return;
+    auto* Wave = NewObject<USoundWaveProcedural>(Sound.Component);
+    Wave->NumChannels = 1;
+    Wave->SetSampleRate(44100);
+    Wave->Duration = INDEFINITELY_LOOPING_DURATION;
+    Wave->QueueAudio(Sound.PCM.GetData(), Sound.PCM.Num());
+    Sound.Seconds = Sound.PCM.Num() / 88200.f;
+    Sound.Loop = Cue.Loop != 0;
+    Sound.Component->SetSound(Wave);
+    Sound.Component->SetVolumeMultiplier(Cue.Volume);
+    Sound.Component->Play();
+}
+void FDhakaStage::Tick(float Dt)
+{
+    if (Failed)
+        return;
+    Owner.GetViewportSize(Input.Width, Input.Height);
+    if (Input.Width <= 0 || Input.Height <= 0)
+        return;
+    Input.Dt = Dt;
+    for (auto& S : Sounds)
+    {
+        if (S.Seconds <= 0)
+            continue;
+        S.Seconds -= Dt;
+        if (S.Loop && S.Seconds < .5f)
+        {
+            auto* Wave = CastChecked<USoundWaveProcedural>(S.Component->GetSound());
+            Wave->QueueAudio(S.PCM.GetData(), S.PCM.Num());
+            S.Seconds += S.PCM.Num() / 88200.f;
+        }
+        else if (S.Seconds <= 0)
+            S.Component->Stop();
+    }
+    try
+    {
+        if (SmokeFrame < 0)
+            Poll();
+        else
+        {
+            ++SmokeFrame;
+            if (SmokeFrame == 121)
+                Game.toggleHome();
+            if (SmokeFrame == 181)
+                Game.homeZoom = 5.8f;
+            if (SmokeFrame == 241)
+            {
+                Game.toggleHome();
+                Game.zoom = 1480;
+                Game.center = {102.4f, 166.4f};
+            }
+            if (SmokeFrame == 301)
+            {
+                Game.tracked = 0;
+                Game.zoom = .7f;
+                Game.yaw = 0;
+            }
+            if (SmokeFrame == 361)
+            {
+                Game.explore(Game.home);
+                Game.clock = 1260;
+                Game.updatePeople();
+            }
+            if (SmokeFrame >= 120 && SmokeFrame % 60 == 0)
+            {
+                FString Path = FPaths::ConvertRelativePathToFull(
+                    FPaths::ProjectSavedDir() / FString::Printf(TEXT("Dhaka-%d.png"), SmokeFrame));
+                FScreenshotRequest::RequestScreenshot(Path, false, false);
+                UE_LOG(LogTemp, Display, TEXT("Dhaka smoke frame %d"), SmokeFrame);
+            }
+            if (SmokeFrame == 425)
+                Game.quit = true;
+        }
+        Game.tick(Input);
+        Consume();
+    }
+    catch (const std::exception& Error)
+    {
+        UE_LOG(LogTemp, Error, TEXT("Dhaka frame failed %s"), UTF8_TO_TCHAR(Error.what()));
+        Failed = true;
+    }
+}
+void FDhakaStage::Stop()
+{
+    if (SmokeFrame < 0 && !Game.save())
+        UE_LOG(LogTemp, Warning, TEXT("Could not write household save"));
+    if (IsValid(WorldRoot))
+        WorldRoot->Destroy();
+    if (IsValid(Camera))
+        Camera->Destroy();
+}

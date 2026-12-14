@@ -25,4 +25,4 @@ for (i, line) in lines.enumerated() {
     text.draw(at: .zero, withAttributes: style)
     NSGraphicsContext.restoreGraphicsState()
 }
-try atlas.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "Assets/Resources/Lettering.png"))
+try atlas.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "Unreal/Data/Media/Lettering.png"))

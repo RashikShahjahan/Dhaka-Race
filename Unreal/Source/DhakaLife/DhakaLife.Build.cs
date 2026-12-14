@@ -1,0 +1,16 @@
+using UnrealBuildTool;
+
+public class DhakaLife : ModuleRules
+{
+    public DhakaLife(ReadOnlyTargetRules target) : base(target)
+    {
+        bEnableExceptions = true;
+        bUseUnity = false;
+        PublicSystemLibraries.Add("z");
+        PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+        PublicDependencyModuleNames.AddRange(new string[] {
+            "Core", "CoreUObject", "Engine", "InputCore", "ProceduralMeshComponent"
+        });
+        PrivateDependencyModuleNames.AddRange(new string[] { "MeshDescription", "MeshConversion", "StaticMeshDescription", "ImageWrapper", "Slate", "SlateCore" });
+    }
+}

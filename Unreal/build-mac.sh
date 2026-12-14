@@ -1,0 +1,23 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+ue="${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}"
+project="$PWD/DhakaLife.uproject"
+build="$ue/Engine/Build/BatchFiles/Mac/Build.sh"
+editor="$ue/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+if [[ ! -x "$editor" || ! -x "$build" ]]; then
+    echo "Set UE_ROOT to the installed Unreal 5.9 directory." >&2
+    exit 1
+fi
+export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
+xcodebuild -version
+python3 prepare.py
+"$build" DhakaLifeEditor Mac Development "$project" -WaitMutex -MaxParallelActions=3
+if [[ ! -f Content/Dhaka/M_Person.uasset || ! -f Content/Dhaka/M_Dhaka.uasset || Materials.py -nt Content/Dhaka/M_Person.uasset ]]; then
+    "$editor" "$project" -run=pythonscript -AllowCommandletRendering -script="$PWD/Materials.py" -unattended -nop4 -stdout
+    test -f Content/Dhaka/M_Person.uasset && test -f Content/Dhaka/M_Dhaka.uasset
+fi
+if [[ "${1:-}" == "--package" ]]; then
+    "$ue/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun -project="$project" -platform=Mac -clientconfig=Development \
+        -build -cook -stage -pak -package -NoDebugInfo -nocompileeditor -nop4 -unattended
+fi

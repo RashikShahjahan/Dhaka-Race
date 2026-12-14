@@ -160,7 +160,7 @@ def clothes(name):
             part = 1 if body else 2 if feet else 0
             dye = np.column_stack((np.full(len(x),slot), np.rint(255*blend), np.full(len(x),part)))
             # Collapse duplicate vertices at the FBX's hard edges, preserving
-            # material seams. This lets Unity smooth the elbows and hands.
+            # material seams. This keeps the elbows and hands smooth.
             _, keep, remap = np.unique(pos.round(2),axis=0,return_index=True,return_inverse=True)
             parts.append((pos[keep], dye[keep], remap.ravel()[a(p['indices'])]))
     save(name, parts)
@@ -181,7 +181,7 @@ def hairstyles():
 
 
 source = Path(sys.argv[1])
-with open('Assets/StreamingAssets/Dhaka/art.bin','wb') as output:
+with open('Unreal/Data/City/art.bin','wb') as output:
     output.write(b'ART1')
     for name in ('taxi sedan van suv hatchback-sports delivery apple banana grapes pineapple pear bowl plate '
                  'cup-tea pot-stew bread egg-cooked watermelon pumpkin cabbage eggplant tomato '

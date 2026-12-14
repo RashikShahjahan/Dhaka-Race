@@ -1,0 +1,336 @@
+#pragma once
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace Dhaka
+{
+using std::string;
+using std::to_string;
+using std::vector;
+constexpr float Units = .08f, Rad = .01745329252f;
+struct Request
+{
+    int Width = 0, Height = 0, Kind = 0, Key = 0, Button = 0, Clicks = 0;
+    float Dt = 0, X = 0, Y = 0, Dx = 0, Dy = 0, Horizontal = 0, Vertical = 0, Turn = 0;
+};
+struct V2
+{
+    float X, Y;
+    V2 operator+(V2 b) const { return {X + b.X, Y + b.Y}; }
+    V2 operator-(V2 b) const { return {X - b.X, Y - b.Y}; }
+    V2 operator*(float k) const { return {X * k, Y * k}; }
+    float dot(V2 p) const { return X * p.X + Y * p.Y; }
+    float length() const { return std::sqrt(dot(*this)); }
+    V2 unit() const { return *this * (1 / std::max(.000001f, length())); }
+    V2 side() const { return {-Y, X}; }
+    float yaw() const { return std::atan2(X, -Y) / Rad; }
+};
+struct V3
+{
+    float X, Y, Z;
+    V3 operator+(V3 b) const { return {X + b.X, Y + b.Y, Z + b.Z}; }
+    V3 operator-(V3 b) const { return {X - b.X, Y - b.Y, Z - b.Z}; }
+    V3 operator*(float k) const { return {X * k, Y * k, Z * k}; }
+    float dot(V3 b) const { return X * b.X + Y * b.Y + Z * b.Z; }
+    V2 flat() const { return {X, -Z}; }
+};
+inline V3 at(V2 p, float h = 0)
+{
+    return {p.X, h, -p.Y};
+}
+inline V2 forward(float a)
+{
+    return {std::sin(a * Rad), -std::cos(a * Rad)};
+}
+struct Tint
+{
+    uint8_t R, G, B, A;
+};
+inline Tint rgb(int c, int a = 255)
+{
+    return {uint8_t(c >> 16), uint8_t(c >> 8), uint8_t(c), uint8_t(a)};
+}
+struct Box
+{
+    float X, Y, W, H;
+    bool contains(V2 p) const { return p.X >= X && p.X <= X + W && p.Y >= Y && p.Y <= Y + H; }
+};
+struct Camera
+{
+    V3 Position, Forward, Up;
+    float Fov, Width;
+    int Ortho;
+    float Minute;
+};
+struct Draw
+{
+    int Id, Texture, Ground;
+    V3 Origin, X, Y, Z;
+    Tint Cloth{}, Trim{};
+    float pose = -1;
+};
+struct Overlay
+{
+    Box Area;
+    Tint Color;
+    float Angle = 0, Radius = 0, Size = 0;
+    int Centered = 0, Texture = 0;
+    Box UV{0, 0, 1, 1};
+    string caption{};
+};
+struct Audio
+{
+    int Channel;
+    float Volume;
+    bool Loop;
+    string name;
+};
+struct Mesh
+{
+    vector<V3> verts, normals;
+    vector<Tint> colors;
+    vector<V2> uv, dye;
+    vector<int> tris;
+    vector<std::array<uint16_t, 4>> weights;
+    V3 size{}, pivot{};
+};
+struct Image
+{
+    int side = 0;
+    vector<uint8_t> bytes;
+};
+struct Route
+{
+    string name, category;
+    vector<int> nodes;
+    vector<float> cumulative;
+    float length() const { return cumulative.back(); }
+    void measure(const vector<V2>& graph);
+    V2 point(const vector<V2>& graph, float distance, V2* dir = nullptr) const;
+};
+struct Place
+{
+    string name, kind, style, pastime;
+    V2 point, spawn;
+    int contact;
+    float yaw, traffic[96];
+    float congestion(int clock) const { return traffic[(clock / 1440 % 7 >= 5 ? 48 : 0) + clock % 1440 / 30]; }
+};
+struct Item
+{
+    string name, category, id;
+    int price;
+};
+struct Friend
+{
+    string name, line, activity;
+    int voice;
+};
+struct Site
+{
+    V2 point;
+    float yaw, w, h, d;
+    int model;
+};
+struct Block
+{
+    vector<int> sites, edges, corridors;
+    int road = 0;
+};
+enum Activity
+{
+    Home,
+    Sleeping,
+    School,
+    Working,
+    Shopping,
+    Visiting,
+    Travel,
+    Eating
+};
+struct Visit
+{
+    const Route* route = nullptr;
+    Activity purpose = Home;
+    int start = 0, travel = 0, stay = 0;
+    int end() const { return start + 2 * travel + stay; }
+    bool contains(int t) const { return route && t >= start && t < end(); }
+};
+struct Citizen
+{
+    string name;
+    int family, age, role, leisure, district, companion, design;
+    Tint cloth, trim;
+    V2 seat[3];
+    Route primary, local;
+    Visit first, second, previous, current;
+    int bed = 0, wake = 0, dinner = 0;
+    bool nights = false;
+    Activity activity = Home;
+    V2 pos{}, dir{};
+    int station() const { return !current.route ? 0 : current.route == &primary ? 1 : 2; }
+};
+struct Bus
+{
+    Route route;
+    float distance = 0;
+    int sign = 1, riders = 0, earnings = 0, trips = 0;
+};
+enum Task
+{
+    Cook,
+    Nap,
+    Sleep,
+    Shower,
+    Read,
+    Music,
+    Work,
+    Learn,
+    Chat,
+    Meal,
+    Call,
+    Trip,
+    Garden,
+    Tea
+};
+struct Plan
+{
+    Task kind;
+    int duration, cost = 0, target = -1, elapsed = 0;
+    bool automatic = false, met = false, pending = false;
+    bool shared() const { return kind == Chat || kind == Meal; }
+    int station() const
+    {
+        constexpr int s[] = {0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 8, 6, 7, 0};
+        return s[kind];
+    }
+};
+struct Member
+{
+    float food = 62, energy = 81, clean = 68, social = 53, joy = 74;
+    int craft = 0, cooking = 0, friends[10]{};
+    vector<Plan> queue;
+    Plan* current() { return queue.empty() ? nullptr : &queue.front(); }
+    int pay() const { return 450 + 90 * (craft / 3); }
+    void clamp();
+};
+enum class Panel
+{
+    None,
+    Search,
+    Residents,
+    Day,
+    Lines,
+    Activities,
+    Plans,
+    Delivery,
+    Decor,
+    Contacts,
+    Settings,
+    Encounter
+};
+struct Hit
+{
+    Box box;
+    std::function<void()> click;
+};
+struct Motion
+{
+    V3 pos;
+    int goal = -1;
+    float angle = 0;
+    vector<V3> path{};
+};
+struct Game
+{
+    vector<V2> nodes;
+    vector<int> edges;
+    vector<string> roads;
+    vector<vector<int>> graph;
+    vector<Place> places;
+    vector<Item> catalog;
+    Friend contacts[10];
+    float dx, dy, sx, sy;
+    int cols, rows;
+    vector<int> density;
+    vector<Citizen> people;
+    vector<Site> sites;
+    vector<uint8_t> water;
+    std::map<std::pair<int, int>, Block> blocks;
+    std::map<int, Mesh> meshes;
+    std::map<int, Image> images;
+    std::array<V3, 256 * 16 * 4> bones{};
+    vector<Draw> draws;
+    vector<Overlay> labels;
+    vector<Audio> cues;
+    vector<std::pair<V3, float>> lights;
+    vector<int> release;
+    vector<Hit> hits;
+    Camera camera{};
+    Member family[2];
+    Motion movement[2] = {{{-.78f, 0, -1.79f}}, {{1.01f, 0, -1.34f}}};
+    vector<Bus> buses;
+    Route preview;
+    string saveFile, news = "A new morning by the Buriganga", query;
+    int clock = 480, funds = 2500, bond = 32, selected = 0, palette = 0, upgrades = 0, visits = 0;
+    int home = 0, dest = 0, tracked = -1, bus = -1, focus = 0, line = 0, firstStop = -1, page = 0, speed = 1;
+    int totals[8]{}, nextRoad = 1000;
+    bool autonomy = true, inside = false, planning = false, quit = false, drag = false, music = true,
+         walking = false;
+    Panel panel = Panel::None;
+    V2 center{}, press{}, screen{}, right{};
+    float heading = 0, yaw = 0, zoom = .56f, homeZoom = 2.65f, homeYaw = -12, seconds = 0, fraction = 0,
+          autosave = 0, ui = 1;
+    void start(const string& data, const string& save = "", bool apartment = false);
+    void loadData(const string& data);
+    void planDay();
+    void updatePeople();
+    int closest(V2 metres) const;
+    Route path(int start, int goal) const;
+    int demand(int node) const;
+    int available() const;
+    int pending();
+    bool waiting(int i);
+    Plan make(Task kind, int target = -1) const;
+    bool add(int i, Plan p);
+    void cancel(int i, int j);
+    void answer(bool chat);
+    void finish(int i, Plan p);
+    void minute();
+    float distanceAt(const Bus& b, int time, float dt) const;
+    void drive();
+    bool launch();
+    bool save() const;
+    bool restore();
+    void event(const Request& input);
+    void tick(const Request& input);
+    V2 walk(V2 start, V2 delta) const;
+    void navigate(const Request& input);
+    void drawWorld();
+    void street();
+    void apartment();
+    void moveFamily(float dt);
+    void roadMesh(Block& b);
+    void view(V3 target, float angle, float pitch, float size, bool ortho);
+    V2 project(V3 p) const;
+    V2 ground(V2 p) const;
+    Draw& draw(int id, V3 p, float angle = 0, V3 scale = {1, 1, 1});
+    void actor(int model, V3 p, float angle, float scale, int clip, int who = -1);
+    void hud();
+    void open(Panel next);
+    void explore(int place);
+    void mapClick(V2 p, bool twice);
+    void sound(string name, int channel = 0, bool loop = false);
+    void toggleHome();
+    Game() = default;
+    Game(const Game&) = delete;
+    Game& operator=(const Game&) = delete;
+};
+} // namespace Dhaka
