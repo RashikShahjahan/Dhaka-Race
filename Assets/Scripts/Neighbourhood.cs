@@ -23,7 +23,7 @@ public sealed class Neighbourhood
     readonly Dictionary<Vector2Int,Mesh> landmarks=new Dictionary<Vector2Int,Mesh>();
     readonly List<Vector2Int> expired=new List<Vector2Int>();
     readonly List<int> retired=new List<int>();
-    readonly Stack<Housemate>[] pools=new Stack<Housemate>[8];
+    readonly Stack<Housemate>[] pools=new Stack<Housemate>[12];
     readonly List<Vector3> pedestrians=new List<Vector3>();
     readonly List<Vector3> sightlines=new List<Vector3>();
     public string street;
@@ -41,9 +41,9 @@ public sealed class Neighbourhood
         var groundMesh=new Pottery();
         groundMesh.Face(new Vector3(-1,0,-1),new Vector3(-1,0,1),new Vector3(1,0,1),new Vector3(1,0,-1),0xffffff);
         plane=groundMesh.BuildMesh("Land and water");
+        for(int i=0;i<pools.Length;i++) pools[i]=new Stack<Housemate>();
         for(int i=0;i<8;i++)
         {
-            pools[i]=new Stack<Housemate>();
             if(i!=(int)Activity.Travel) furniture[i]=StreetArt.Furniture((Activity)i);
         }
         for(int i=0;i<houses.Length;i++) houses[i]=StreetArt.Block(i);
@@ -83,7 +83,7 @@ public sealed class Neighbourhood
             }
             bool major=(flags&7)>=3;
             Strip(w+.24f,.012f,0xffe4b9,true);
-            Strip(w,major?.038f:.026f,major?0x787d82:0xb49880,true);
+            Strip(w,major?.038f:.026f,major?0x36a7077:0x3aa9180,true);
             if(major)
             {
                 float length=(a-b).magnitude;
@@ -217,10 +217,11 @@ public sealed class Neighbourhood
     Housemate Actor(int id)
     {
         if(visible.TryGetValue(id,out var actor)) return actor;
-        var pool=pools[id%8];
+        int style=Housemate.Design(id,sim.people[id].age);
+        var pool=pools[style-4];
         if(pool.Count==0)
         {
-            actor=new Housemate(id%8+4,clay);
+            actor=new Housemate(style,clay);
             actor.root.SetParent(root.transform,false);
             foreach(var child in actor.root.GetComponentsInChildren<Transform>(true)) child.gameObject.layer=Layer;
         }
@@ -243,7 +244,7 @@ public sealed class Neighbourhood
         {
             var actor=visible[id];
             actor.root.gameObject.SetActive(false);
-            pools[id%8].Push(actor);
+            pools[Housemate.Design(id,sim.people[id].age)-4].Push(actor);
             visible.Remove(id);
         }
         foreach(var p in sim.people)
@@ -255,8 +256,7 @@ public sealed class Neighbourhood
             if(!OnScreen(at,4)) continue;
             var actor=Actor(p.id);
             float yaw=0;
-            float size=p.age<10?.72f:p.age<16?.84f:p.age>=65?.91f:1;
-            actor.root.localScale=Vector3.one*size;
+            float size=actor.SizeFor(p.id,p.age);
             if(walking)
             {
                 pedestrians.Add(view.transform.InverseTransformPoint(at+Vector3.up*size));
@@ -274,15 +274,23 @@ public sealed class Neighbourhood
         }
     }
 
-    public void Render(Vector2 point,float angle,float size,float dt)
+    public void Render(Vector2 point,float angle,float size,float dt,int tracking)
     {
         root.SetActive(true);
         focus=point;
         time+=dt;
         view.orthographicSize=size;
-        view.transform.rotation=Quaternion.Euler(Mathf.Lerp(28,52,Mathf.InverseLerp(3,24,size)),angle,0);
+        view.transform.rotation=Quaternion.Euler(Mathf.Lerp(17,52,Mathf.InverseLerp(1.5f,19,size)),angle,0);
         float radius=size*(view.aspect+1.6f)+10;
-        view.transform.position=At(point,.86f)-view.transform.forward*(radius+16);
+        float height=.86f;
+        if(tracking>=0)
+        {
+            var person=sim.people[tracking];
+            if(person.activity==Activity.Sleeping) height=.92f;
+            else if(person.activity!=Activity.Travel) height=1.04f;
+            if(person.age<16) height-=.33f*(1-person.age/16f);
+        }
+        view.transform.position=At(point,height)-view.transform.forward*(radius+16);
         QualitySettings.shadowDistance=radius*2+34;
         ground.SetVector("_Map",new Vector4(.46f,.565f,1/(32000*Units),time));
         Graphics.DrawMesh(plane,Matrix4x4.TRS(At(point),Quaternion.identity,Vector3.one*radius),ground,Layer,view);

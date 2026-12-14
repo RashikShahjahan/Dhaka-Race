@@ -10,7 +10,7 @@ public partial class DhakaLife
     int streetSpeed=1, tracking=-1;
     bool streetDrag;
     Vector2 press;
-    const float Wide=25,Close=3.35f;
+    const float Wide=25,Close=1.37f;
     float Minute => home.clock%1440+fraction;
 
     int Nearest(Vector2 point,bool walkersOnly=false,int skip=-1,Dhaka.Place area=null)
@@ -32,7 +32,7 @@ public partial class DhakaLife
         if(streets==null) streets=new Neighbourhood(city,population,clay,view);
         streetCentre=metres*Units;
         streetYaw=-27;
-        streetSize=resident>=0?5.1f:frameLocal?13:Wide;
+        streetSize=resident>=0?2.45f:frameLocal?13:Wide;
         tracking=resident;
         if(frameLocal)
         {
@@ -73,7 +73,7 @@ public partial class DhakaLife
     {
         streets.minute=Minute;
         if(tracking>=0) streetCentre=streets.plan.Position(population.people[tracking],Minute);
-        streets.Render(streetCentre,streetYaw,streetSize,Mathf.Min(streetSpeed,2)*dt);
+        streets.Render(streetCentre,streetYaw,streetSize,Mathf.Min(streetSpeed,2)*dt,tracking);
     }
 
     Vector2 GroundDelta(Vector2 delta) => Flat(Quaternion.Euler(0,streetYaw,0)*
@@ -96,7 +96,7 @@ public partial class DhakaLife
     void Track(int id)
     {
         tracking=watched=id;
-        streetSize=Mathf.Min(streetSize,5.5f);
+        streetSize=Mathf.Min(streetSize,2.45f);
     }
 
     void StreetPanel()

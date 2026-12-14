@@ -32,6 +32,7 @@ public static class LifeBuild
             Expect(Resources.Load<AudioClip>("Voices/story"+person.voice)!=null,"Bangla speech");
             Expect(Neighbour.All[city.Contact(Array.Find(city.places,p=>p.name==person.area))]==person,"Neighbour location");
         }
+        Figure.CheckMeshes();
         PopulationChecks.Run(city);
         var h = new Household { autonomy = false };
         void Run(int n) { for(int i=0;i<n;i++) h.Tick(city); }

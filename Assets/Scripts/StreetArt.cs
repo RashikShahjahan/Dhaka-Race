@@ -130,50 +130,58 @@ public static class StreetArt
             m.Box(0,.14f,0,1.3f,.28f,2.18f,wood);
             m.Box(0,.37f,0,1.28f,.23f,2.16f,0x6ab6ae);
             m.Oval(0,.53f,.67f,1,.22f,.69f,ivory);
-            m.Box(0,.83f,-.59f,1.21f,.59f,1.03f,0x439395);
-            m.Box(0,1.12f,-.3f,1.22f,.05f,.11f,ivory);
+            m.Soft(0,.684f,-.59f,1.26f,.426f,1.03f,0x439395,.35f);
+            m.Box(0,.901f,-.3f,1.22f,.03f,.11f,ivory);
         }
         else if(act==Activity.Home || act==Activity.Visiting)
         {
             m.Box(0,.22f,.03f,1.19f,.44f,.87f,0x236964);
-            m.Box(0,.45f,0,1.14f,.15f,.79f,0x65b9a5);
-            m.Box(0,.78f,.4f,1.18f,.73f,.17f,0x308d82);
+            m.Soft(0,.45f,0,1.14f,.15f,.79f,0x65b9a5,.32f);
+            m.Soft(0,.78f,.4f,1.18f,.73f,.17f,0x308d82,.32f);
             for(int j=-1;j<=1;j+=2) m.Box(j*.54f,.62f,0,.15f,.39f,.89f,0x37938b);
         }
         else
         {
             if(act!=Activity.Shopping)
             {
-                m.Box(0,.25f,0,.67f,.48f,.51f,wood);
-                m.Box(0,.78f,.27f,.67f,.73f,.1f,wood);
+                for(int j=-1;j<=1;j+=2) for(int k=-1;k<=1;k+=2)
+                {
+                    m.Pot(j*.211f,.21f,k*.198f,.021f,.027f,.42f,dark,8);
+                    m.Pot(j*.435f,.36f,-.619f+k*.217f,.026f,.03f,.72f,dark,8);
+                    if(k>0) m.Pot(j*.211f,.685f,.21f,.019f,.021f,.545f,dark,8);
+                }
+                m.Box(0,.448f,0,.52f,.079f,.49f,wood);
+                m.Box(0,.883f,.22f,.51f,.203f,.058f,wood);
             }
-            m.Box(0,.38f,-.73f,1.14f,.72f,.41f,wood);
-            m.Box(0,.8f,-.73f,1.33f,.13f,.72f,0xd49350);
+            else m.Box(0,.38f,-.73f,1.14f,.72f,.41f,wood);
+            m.Box(0,.741f,-.623f,1.045f,.061f,.602f,0x2c58855);
             if(act==Activity.Work)
             {
-                m.Box(0,.89f,-.72f,.84f,.04f,.41f,dark);
-                m.Box(0,1.17f,-.95f,.84f,.62f,.07f,0x294458);
-                m.Box(0,1.2f,-.9f,.74f,.45f,.04f,0x18cd5df);
+                m.Box(0,.787f,-.628f,.52f,.031f,.312f,dark);
+                m.Box(0,.952f,-.783f,.52f,.342f,.026f,0x294458);
+                m.Box(0,.953f,-.765f,.495f,.299f,.011f,0x18cd5df);
+                m.Oval(0,.95f,-.799f,.058f,.058f,.01f,ivory);
             }
             if(act==Activity.School)
             {
                 for(int j=-1;j<=1;j+=2)
                 {
-                    m.Box(j*.23f,.91f,-.7f,.45f,.09f,.61f,ivory);
-                    for(int k=-1;k<=1;k++) m.Box(j*.23f,.96f,-.7f+k*.12f,.29f,.014f,.021f,0x447387);
+                    m.Box(j*.124f,.796f,-.593f,.237f,.042f,.35f,ivory);
+                    for(int k=-3;k<=3;k++) m.Box(j*.124f,.82f,-.593f+k*.038f,.154f,.003f,.006f,0x447387);
                 }
+                m.Box(.321f,.782f,-.596f,.015f,.015f,.196f,0xe3482e,-10);
             }
             if(act==Activity.Eating)
             {
-                m.Pot(0,.9f,-.76f,.24f,.31f,.09f,ivory);
-                m.Oval(0,.98f,-.76f,.42f,.13f,.4f,0xffba37);
-                m.Pot(.44f,1,-.86f,.092f,.113f,.29f,0x338d9a);
+                m.Pot(0,.79f,-.56f,.132f,.169f,.047f,ivory);
+                m.Soft(0,.825f,-.56f,.199f,.078f,.212f,0xffba37,.9f);
+                m.Pot(.29f,.861f,-.65f,.061f,.066f,.18f,0x338d9a);
             }
             if(act==Activity.Shopping)
             {
-                m.Box(0,.92f,-.74f,1.3f,.18f,.64f,0xc8653a);
+                m.Box(0,.831f,-.74f,1.3f,.13f,.64f,0xc8653a);
                 for(int k=-2;k<=2;k++) for(int j=-1;j<=1;j+=2)
-                    m.Oval(k*.243f,1.07f,-.74f+j*.14f,.235f,.25f,.25f,k<0?0xf14231:k==0?leaf:0xffb127,0,0,8);
+                    m.Oval(k*.243f,1,-.74f+j*.14f,.21f,.213f,.21f,k<0?0xf14231:k==0?leaf:0xffb127,0,0,8);
             }
         }
         return m.BuildMesh(act.ToString());

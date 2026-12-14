@@ -8,6 +8,10 @@ Share a flat by the Buriganga with Maya and Rafi. Plan their days, balance a hou
 
 Open the project root in Unity **6000.7.0f1**, open **Assets/Scenes/Sadarghat.unity** and press Play. The scene builds its geometry at runtime. The locally built Mac player is **build/Dhaka Life.app**.
 
+The camera opens close to the housemates. Scroll in to follow the selected person or click their active portrait for a full-body view. **Fit** shows [the whole apartment](docs/flat.png). Press **F** to return to the opening camera distance.
+
+[Character close-up](docs/portrait.png) · [Reading on the sofa](docs/reading.png)
+
 Click the kitchen to cook, the desk to work, or the dining table to share a meal. Click a portrait to switch housemates. Each has a separate queue of four plans. If they want the same furniture, one waits. Shared plans require both people to be free. A new manual plan replaces the current autonomous activity.
 
 | Control | Action |
@@ -20,7 +24,7 @@ Click the kitchen to cook, the desk to work, or the dining table to share a meal
 | Space | Pause or resume |
 | 1, 2, 3 | Normal, 3× or 8× speed |
 | Scroll / right-drag | Zoom / turn the view |
-| Fit | Reset the view |
+| Fit / F | Show the whole flat / return to character view |
 | Esc | Close a panel or open settings |
 
 Four game minutes pass per second at normal speed. Menus pause the clock, except for **City life** and **Explore 3D**. **Plans** shows remaining time and reservations. **Decor** changes textiles and offers permanent upgrades. Each upgrade adds 12 Fun when using that part of the home.
@@ -75,7 +79,7 @@ Tools/build-mac.sh
 
 The Python check uses the standard library. It reconciles census totals, checks the grid and verifies each of the 25,228 baked paths against the street graph. It also validates database hashes, place names and coordinates, congestion profiles, shop assignments, Bangla clips and credits. The build runs **Dhaka → Run simulation checks**, builds the player and verifies an ad hoc signature. The local build is for Apple silicon and has no Apple notarization.
 
-To generate preview images without touching the household save, run the following command. The player logs the capture directory, checks the 3D camera in all 150 neighbourhoods, verifies a moving resident and returns to the live map before exiting.
+To generate preview images without touching the household save, run the following command. The player captures full-body and close-up views, the apartment and six household activities. It logs the capture directory, checks the 3D camera in all 150 neighbourhoods, verifies a moving resident and returns to the live map before exiting.
 
 ```sh
 "build/Dhaka Life.app/Contents/MacOS/Dhaka Life" -lifePreview -screen-fullscreen 0 -logFile "$PWD/build/player.log"

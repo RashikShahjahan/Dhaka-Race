@@ -7,6 +7,7 @@ Shader "Dhaka/Terracotta"
         {
             Tags { "LightMode"="ForwardBase" }
             CGPROGRAM
+            #pragma target 3.0
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_fwdbase nolightmap nodirlightmap nodynlightmap novertexlight
@@ -18,22 +19,98 @@ Shader "Dhaka/Terracotta"
                 float3 normal : TEXCOORD0;
                 float4 color : COLOR;
                 SHADOW_COORDS(1)
+                float3 world : TEXCOORD2;
+                float3 rest : TEXCOORD3;
             };
             varying vert(appdata_full v) {
                 varying o;
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.normal = UnityObjectToWorldNormal(v.normal);
                 o.color = v.color;
+                o.world=mul(unity_ObjectToWorld,v.vertex).xyz;
+                o.rest=v.texcoord.xyz;
                 TRANSFER_SHADOW(o)
                 return o;
             }
             float4 _SkyTint;
+            float _Apartment;
+            float4 _Soles[4];
+            float grain(float2 p) {
+                float2 i=floor(p), f=frac(p);
+                f=f*f*(3-2*f);
+                float4 h=frac(sin(dot(i,float2(19.7,81.3))+float4(0,19.7,81.3,101))*437.2);
+                return lerp(lerp(h.x,h.y,f.x),lerp(h.z,h.w,f.x),f.y);
+            }
+            float lamp(float3 p,float3 n) {
+                return (.55+.45*dot(normalize(p),n))/(1+2.7*dot(p,p));
+            }
             fixed4 frag(varying i) : SV_Target {
-                float3 n = normalize(i.normal);
-                float sun = saturate(dot(n, _WorldSpaceLightPos0.xyz));
-                float3 ambient = _SkyTint.rgb * (0.77 + .13*n.y + .055*n.x);
-                float3 lit = i.color.rgb * (ambient + sun * _LightColor0.rgb * SHADOW_ATTENUATION(i));
-                return float4(lerp(lit,i.color.rgb,1-i.color.a),1);
+                float3 n=normalize(i.normal);
+                float3 v=normalize(UNITY_MATRIX_V[2].xyz);
+                float3 l=_WorldSpaceLightPos0.xyz;
+                float3 albedo=i.color.rgb;
+                float type=round(i.color.a*255);
+                if(type<1) return float4(albedo,1);
+                float spec=.025,shine=24,rim=.055;
+                if(type==245) {
+                    float2 uv=i.world.xz;
+                    uv.y+=.012*sin(6*uv.x+15*uv.y)+.025*grain(uv*3);
+                    float g=.5*grain(uv*float2(2,95))+.5*grain(uv*float2(5,260));
+                    albedo*=.86+.18*g;
+                    spec=.11;
+                }
+                if(type==226) {
+                    float2 p=i.world.xz;
+                    float road=.55*grain(p*95)+.3*grain(p*14)+.15*grain(p*2);
+                    albedo*=lerp(1,.87+.23*road,saturate(6-unity_OrthoParams.y*.4));
+                }
+                if(type==216) {
+                    float2 p=abs(frac(i.world.xz*4)-.5);
+                    float d=p.x+p.y;
+                    float stripe=1-smoothstep(.02,.06+fwidth(d),abs(d-.38));
+                    albedo=lerp(albedo,float3(.96,.76,.41),.66*stripe);
+                }
+                if(type==236) {
+                    albedo*=.95+.07*grain(i.world.xy*235+i.world.z*113);
+                    rim=.13;
+                }
+                if(type==120 || type==30) {
+                    // Woven, staggered lozenges in rest space follow the cloth.
+                    float2 p=float2(i.rest.x+.25*i.rest.z,i.rest.y)*float2(12,10);
+                    p.x+=floor(p.y)*.5;
+                    float2 q=abs(frac(p)-.5);
+                    float d=q.x+q.y*.83;
+                    float aa=max(fwidth(d),.015);
+                    float motif=1-smoothstep(.025,.025+aa,abs(d-.13));
+                    motif*=saturate(1-3*aa);
+                    albedo=lerp(albedo,float3(1,.73,.39),motif*(type==30?.63:.34));
+                    rim=.135;
+                    spec=type==30?.15:.048;
+                }
+                if(type==75) {spec=.8;shine=48;}
+                if(type==165) {spec=.094;shine=17;rim=.12;}
+                if(type==210) {spec=.062;shine=13;rim=.13;}
+                float shadow=SHADOW_ATTENUATION(i);
+                float sun=saturate(.12+.88*dot(n,l));
+                float key=saturate(dot(n,normalize(v+float3(-.45,.45,0))));
+                float3 ambient=lerp(float3(.54,.40,.38),float3(.77,.83,.93),n.y*.5+.5);
+                float3 lighting=(ambient+.175*key)*_SkyTint.rgb+sun*_LightColor0.rgb*shadow;
+                float3 lit=albedo*lighting*(type==255 || type==245?.84:1);
+                float edge=pow(1-saturate(dot(n,v)),3);
+                lit+=edge*rim*(.4+.6*saturate(n.y)) * float3(1,.82,.64);
+                lit+=spec*pow(saturate(dot(n,normalize(l+v))),shine)*shadow*_LightColor0.rgb;
+                if(_Apartment>.5) {
+                    if(i.world.y<.2 && n.y>.95) {
+                        [unroll] for(int j=0;j<4;j++) {
+                            float3 diff=_Soles[j].xyz-i.world;
+                            diff.y*=2;
+                            lit*=1-.49*exp2(-dot(diff,diff)*64);
+                        }
+                    }
+                    float glow=lamp(float3(5.46,1.46,3.12)-i.world,n)+lamp(float3(5.48,1.426,.025)-i.world,n);
+                    lit+=albedo*float3(1,.6,.24)*glow*(1.3-_SkyTint.r);
+                }
+                return float4(lit,1);
             }
             ENDCG
         }

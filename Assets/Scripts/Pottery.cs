@@ -13,7 +13,7 @@ public class Pottery
     {
         int i = vertices.Count;
         vertices.Add(a); vertices.Add(b); vertices.Add(c); vertices.Add(d);
-        Color32 tint = C(color, (byte)((color >> 24) == 1 ? 0 : 255));
+        Color32 tint = C(color, (byte)((color >> 24) switch { 1=>0, 2=>245, 3=>226, 4=>216, _=>255 }));
         for (int j = 0; j < 4; j++) colors.Add(tint);
         indices.Add(i); indices.Add(i+1); indices.Add(i+2);
         indices.Add(i); indices.Add(i+2); indices.Add(i+3);
@@ -75,6 +75,32 @@ public class Pottery
         for (int i = 0; i < n; i++)
             for (int j = 0; j < n/2; j++)
                 Face(Point(i,j),Point(i+1,j),Point(i+1,j+1),Point(i,j+1),color);
+    }
+
+    // Superellipsoids with smooth shared edges for upholstered furniture,
+    // cushions and fruit. Exponent 1 gives a sphere, smaller values flatten it.
+    public void Soft(float x,float y,float z,float w,float h,float d,int color,float exponent=.45f,float yaw=0,float roll=0)
+    {
+        const int n=32;
+        int start=vertices.Count;
+        var rotation=Quaternion.Euler(0,yaw,roll);
+        float Curve(float a)=>Mathf.Sign(a)*Mathf.Pow(Mathf.Abs(a),exponent);
+        for(int j=0;j<=n/2;j++)
+        {
+            float b=j*2*Mathf.PI/n-Mathf.PI/2;
+            for(int i=0;i<n;i++)
+            {
+                float a=i*2*Mathf.PI/n;
+                var local=new Vector3(w*Curve(Mathf.Sin(a))*Curve(Mathf.Cos(b)),h*Curve(Mathf.Sin(b)),
+                    d*Curve(Mathf.Cos(a))*Curve(Mathf.Cos(b)));
+                vertices.Add(new Vector3(x,y,z)+rotation*local*.5f);
+                colors.Add(C(color,exponent<.8f?(byte)236:(byte)255));
+                if(j==0) continue;
+                int left=start+(j-1)*n+i,right=start+(j-1)*n+(i+1)%n;
+                indices.Add(left); indices.Add(right); indices.Add(left+n);
+                indices.Add(right); indices.Add(right+n); indices.Add(left+n);
+            }
+        }
     }
 
     public Mesh BuildMesh(string name)

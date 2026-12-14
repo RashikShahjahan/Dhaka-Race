@@ -51,19 +51,48 @@ public partial class DhakaLife
         Fill(R(x-w/2,y-h/2,w,h),color,h/2);
         GUI.matrix=old;
     }
+    readonly Texture2D[] portraits=new Texture2D[2];
+
+    void Photograph()
+    {
+        // Render each housemate once, isolated from the apartment.
+        var camera=new GameObject("Portrait studio").AddComponent<Camera>();
+        camera.enabled=false;
+        camera.clearFlags=CameraClearFlags.SolidColor;
+        camera.backgroundColor=Color.clear;
+        camera.orthographic=true;
+        camera.orthographicSize=.222f;
+        camera.cullingMask=1<<9;
+        var old=RenderTexture.active;
+        var frame=RenderTexture.GetTemporary(256,256,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Default,4);
+        camera.targetTexture=frame;
+        Shader.SetGlobalColor("_SkyTint",Color.white);
+        sun.transform.rotation=Quaternion.Euler(36,-31,0);
+        sun.intensity=.49f;
+        for(int i=0;i<2;i++)
+        {
+            var actor=actors[i];
+            var model=actor.root.GetComponentInChildren<SkinnedMeshRenderer>().gameObject;
+            model.layer=9;
+            camera.transform.rotation=actor.root.rotation*Quaternion.Euler(4,i==0?16:-18,0);
+            camera.transform.position=actor.FaceCentre-Vector3.up*.045f-camera.transform.forward*2;
+            camera.Render();
+            RenderTexture.active=frame;
+            var portrait=portraits[i]=new Texture2D(256,256,TextureFormat.RGBA32,true);
+            portrait.ReadPixels(new Rect(0,0,256,256),0,0);
+            portrait.Apply(true,true);
+            model.layer=0;
+        }
+        camera.targetTexture=null;
+        RenderTexture.active=old;
+        RenderTexture.ReleaseTemporary(frame);
+        Destroy(camera.gameObject);
+    }
     void Portrait(float x,float y,int who,bool active)
     {
-        int hair=0x392637, skin=who==0?0xc87853:0xac6140;
         Dot(x,y,75,active?teal:sand);
         Dot(x,y,68,active?gold:0xc4ddd2);
-        if(who==0) Dot(x+7,y-23,23,hair);
-        Dot(x,y-4,47,hair);
-        Fill(R(x-19,y+12,38,16),who==0?0xd82756:0x1871b2,8);
-        Dot(x,y,40,skin);
-        Stroke(x-8,y-14,32,14,-19,hair);
-        Stroke(x+11,y-14,22,13,19,hair);
-        for(int j=-1;j<=1;j+=2) Dot(x+j*8,y+2,5,hair);
-        Stroke(x,y+10,7,3,0,hair);
+        GUI.DrawTexture(R(x-34,y-34,68,68),portraits[who],ScaleMode.StretchToFill,true,0,Color.white,0,34);
     }
     void Open(Panel target,int spot=-1)
     {
@@ -103,6 +132,7 @@ public partial class DhakaLife
             {
                 if(key==KeyCode.Space) speed=speed==0?1:0;
                 if(key==KeyCode.Tab) home.selected=1-home.selected;
+                if(key==KeyCode.F && panel==Panel.None) { angle=-17; zoom=.32f; }
                 if(key==KeyCode.N)
                 {
                     if(panel==Panel.Life) EnterStreet(population.people[watched].position,watched);
@@ -189,7 +219,11 @@ public partial class DhakaLife
             float u=x+55+83*i;
             Portrait(u,y+54,i,i==home.selected);
             Label(R(u-39,y+91,78,23),home.people[i].name,16,i==home.selected?teal:mutedInk,true);
-            if(Click(R(u-39,y+12,78,102))) home.selected=i;
+            if(Click(R(u-39,y+12,78,102)))
+            {
+                if(home.selected==i) zoom=.235f;
+                home.selected=i;
+            }
         }
         Label(R(x+201,y+16,125,31),r.Mood,23,teal);
         Label(R(x+201,y+53,134,22),"Design   Lv "+r.Level,16,ink);
@@ -230,9 +264,9 @@ public partial class DhakaLife
             Open(Panel.Life);
         }
         if(Button(R(x+570,y-46,148,36),"Explore 3D   ·   N",true,16)) EnterStreet((away??city.home).Point,-1,true);
-        if(Button(R(x+1110,y-46,45,36),"-")) zoom=Mathf.Min(1.36f,zoom+.1f);
+        if(Button(R(x+1110,y-46,45,36),"-")) zoom=Mathf.Min(1.36f,zoom*1.22f);
         if(Button(R(x+1161,y-46,47,36),"Fit",false,15)) { angle=-28; zoom=1; }
-        if(Button(R(x+1214,y-46,44,36),"+")) zoom=Mathf.Max(.56f,zoom-.1f);
+        if(Button(R(x+1214,y-46,44,36),"+")) zoom=Mathf.Max(.115f,zoom/1.22f);
     }
 
     Vector2 Project(Vector3 point)
@@ -244,21 +278,22 @@ public partial class DhakaLife
     {
         if(panel!=Panel.None) return;
         bool hud=pointer.y>H-151 || pointer.y<88;
-        if(input.type==EventType.ScrollWheel) zoom=Mathf.Clamp(zoom+.023f*input.delta.y,.56f,1.36f);
-        if(input.type==EventType.MouseDrag && input.button==1) angle=Mathf.Clamp(angle+input.delta.x*.4f,-79,-7);
+        if(input.type==EventType.ScrollWheel) zoom=Mathf.Clamp(zoom*Mathf.Exp(.075f*input.delta.y),.115f,1.36f);
+        if(input.type==EventType.MouseDrag && input.button==1) angle=Mathf.Clamp(angle+input.delta.x*.4f,-79,29);
         for(int i=0;i<2;i++)
         {
             if(!actors[i].root.gameObject.activeSelf) continue;
             Vector2 p=Project(actors[i].Head);
             if(i==home.selected)
             {
-                float y=p.y-8+Mathf.Sin(Time.time*3)*3;
+                float y=Mathf.Max(103,p.y-8+Mathf.Sin(Time.time*3)*3);
                 Stroke(p.x-5,y,17,7,38,cream);
                 Stroke(p.x+5,y,17,7,-38,cream);
                 Stroke(p.x-5,y-3,16,6,38,teal);
                 Stroke(p.x+5,y-3,16,6,-38,teal);
             }
-            var actorRect=R(p.x-28,p.y,56,127/zoom);
+            float radius=13/zoom+10;
+            var actorRect=R(p.x-radius,p.y,2*radius,123/zoom);
             if(!hud && actorRect.Contains(pointer))
             {
                 var person=home.people[i];
@@ -269,7 +304,7 @@ public partial class DhakaLife
         }
         if(hud || InspectWalker() || away!=null) return;
         int near=-1;
-        float best=85/zoom;
+        float best=60/zoom;
         for(int i=0;i<8;i++)
         {
             float d=Vector2.Distance(pointer,Project(Flat.Objects[i]));

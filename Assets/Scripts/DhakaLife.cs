@@ -10,6 +10,8 @@ public partial class DhakaLife : MonoBehaviour
     Dhaka city;
     Camera view;
     Light sun;
+    Lens lens;
+    readonly Vector4[] soles=new Vector4[4];
     Material clay;
     GameObject flat;
     Housemate[] actors;
@@ -18,7 +20,7 @@ public partial class DhakaLife : MonoBehaviour
     Texture2D map;
     AudioSource speaker;
     int speed=1;
-    float fraction, zoom=1, angle=-28, toastTime, nextSave;
+    float fraction, zoom=.32f, angle=-17, toastTime, nextSave;
     bool preview, muted;
     string toast;
     string SaveFile => Path.Combine(Application.persistentDataPath,"household.json");
@@ -56,8 +58,10 @@ public partial class DhakaLife : MonoBehaviour
         QualitySettings.shadowResolution=ShadowResolution.VeryHigh;
         QualitySettings.shadowCascades=2;
         QualitySettings.shadowDistance=46;
-        view = new GameObject("Dollhouse camera").AddComponent<Camera>();
+        view = new GameObject("Life camera").AddComponent<Camera>();
         view.orthographic=true;
+        view.farClipPlane=320;
+        lens=view.gameObject.AddComponent<Lens>();
         view.clearFlags=CameraClearFlags.SolidColor;
         view.backgroundColor=Pottery.C(0x8bc7ca);
         view.gameObject.AddComponent<AudioListener>();
@@ -71,13 +75,14 @@ public partial class DhakaLife : MonoBehaviour
         sun.type=LightType.Directional;
         sun.color=new Color(1,.9f,.74f);
         sun.shadows=LightShadows.Soft;
-        sun.shadowStrength=.8f;
-        sun.shadowBias=.025f;
-        sun.shadowNormalBias=.16f;
+        sun.shadowStrength=.92f;
+        sun.shadowBias=.04f;
+        sun.shadowNormalBias=.19f;
         clay=new Material(Resources.Load<Shader>("Terracotta"));
         new Waterfront().Bake("Buriganga",transform,clay);
         Furnish();
         actors = new[]{new Housemate(0,clay),new Housemate(1,clay)};
+        Photograph();
         outing=new Outing(clay);
         nextSave=Time.unscaledTime+45;
         if (preview) { Application.runInBackground=true; StartCoroutine(Preview()); }
@@ -148,18 +153,50 @@ public partial class DhakaLife : MonoBehaviour
         float hour=home.clock%1440/60f;
         float daylight=Mathf.SmoothStep(0,1,Mathf.Clamp01(Mathf.Min(hour-5,19-hour)*.63f));
         sun.transform.rotation=Quaternion.Euler(48+daylight*7,-36+Mathf.Sin(hour*.26f)*16,0);
-        sun.intensity=.28f+daylight*.16f;
+        sun.intensity=.17f+daylight*.42f;
         Shader.SetGlobalColor("_SkyTint",Color.Lerp(new Color(.53f,.59f,.81f),new Color(.96f,.96f,1),daylight));
         bool street=panel==Panel.Street;
+        Shader.SetGlobalFloat("_Apartment",!street && away==null?1:0);
         view.cullingMask=street?1<<Neighbourhood.Layer:~(1<<Neighbourhood.Layer);
         sun.cullingMask=view.cullingMask;
-        if(street) { StreetFrame(Time.deltaTime); return; }
+        if(street)
+        {
+            StreetFrame(Time.deltaTime);
+            lens.focus=view.WorldToViewportPoint(StreetPlan.At(streetCentre,.86f)).z;
+            return;
+        }
+        lens.focus=19;
+        if(away==null)
+        {
+            for(int i=0;i<4;i++) soles[i]=actors[i/2].root.gameObject.activeSelf?actors[i/2].Sole(i%2):Vector3.down*5;
+            Shader.SetGlobalVectorArray("_Soles",soles);
+        }
         if(streets!=null) streets.root.SetActive(false);
-        QualitySettings.shadowDistance=46;
+        QualitySettings.shadowDistance=36;
         view.orthographicSize=Mathf.Max(6.46f,10.1f/view.aspect)*zoom;
-        view.transform.rotation=Quaternion.Euler(away==null?34:27,away==null?angle:angle+11,0);
-        view.transform.position = new Vector3(0,.83f,0) - view.transform.forward*29 - view.transform.up*view.orthographicSize*47/H;
+        float detail=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.28f,.95f,zoom));
+        float close=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.22f,.32f,zoom));
+        var target=away==null?actors[home.selected].Focus:new Vector3(-.7f,.97f,-1.76f);
+        var middle=away==null?new Vector3(.15f,.90f,-1.6f):new Vector3(0,1,-1.76f);
+        // Keep both housemates framed at the opening distance. Follow the
+        // selected person out of the lounge or when zooming closer.
+        float track=Mathf.Max(close,Mathf.InverseLerp(1.4f,2.6f,(target-middle).magnitude));
+        var aim=Vector3.Lerp(new Vector3(0,.83f,0),Vector3.Lerp(middle,target,track),detail);
+        float portrait=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.115f,.23f,zoom));
+        aim=Vector3.Lerp(aim,away==null?actors[home.selected].FaceCentre-Vector3.up*.26f:target+Vector3.up*.36f,portrait);
+        if(away==null && (home.Joining(home.Active) || home.Active.Current?.Together==true))
+            aim=Vector3.Lerp(aim,new Vector3(-.56f,.8f,.42f),detail*(1-close));
+        if(!cameraReady || zoom==1) cameraAim=aim;
+        else cameraAim=Vector3.Lerp(cameraAim,aim,1-Mathf.Exp(-Time.unscaledDeltaTime*12));
+        cameraReady=true;
+        float pitch=Mathf.Lerp(away==null?34:27,15,detail);
+        if(away==null && target.z>1) pitch+=detail*Mathf.InverseLerp(1,2,target.z)*18;
+        pitch=Mathf.Lerp(pitch,7,portrait);
+        view.transform.rotation=Quaternion.Euler(pitch,away==null?angle:angle+11,0);
+        view.transform.position=cameraAim-view.transform.forward*19-view.transform.up*view.orthographicSize*102/H;
     }
+    Vector3 cameraAim;
+    bool cameraReady;
 
     // Take deterministic standalone screenshots without reading or altering a household save.
     IEnumerator Preview()
@@ -169,6 +206,7 @@ public partial class DhakaLife : MonoBehaviour
         {
             if(screen==Panel.Encounter)
             {
+                cameraReady=false;
                 home.Add(home.Active,new Plan(TaskKind.Trip,"Ahsan Manzil",66,20){place=159});
                 for(int i=0;i<8;i++) home.Tick(city);
                 CheckEncounters();
@@ -180,6 +218,20 @@ public partial class DhakaLife : MonoBehaviour
             var texture=ScreenCapture.CaptureScreenshotAsTexture();
             File.WriteAllBytes(Path.Combine(Application.temporaryCachePath,"life-"+screen+".png"),texture.EncodeToPNG());
             Destroy(texture);
+            if(screen==Panel.None)
+            {
+                foreach(var level in new[]{.23f,.115f,1f})
+                {
+                    zoom=level;
+                    cameraReady=false;
+                    yield return null;
+                    yield return new WaitForEndOfFrame();
+                    var detail=ScreenCapture.CaptureScreenshotAsTexture();
+                    File.WriteAllBytes(Path.Combine(Application.temporaryCachePath,level==1?"life-Flat.png":level<.2f?"life-Portrait.png":"life-Detail.png"),detail.EncodeToPNG());
+                    Destroy(detail);
+                }
+                zoom=.32f;
+            }
             if(screen==Panel.Life)
             {
                 heat=true;
@@ -259,6 +311,20 @@ public partial class DhakaLife : MonoBehaviour
         yield return null;
         Open(Panel.None);
         yield return null;
+        // Exercise seated, inclined and standing poses in the furnished flat.
+        foreach(var kind in new[]{TaskKind.Chat,TaskKind.Cook,TaskKind.Work,TaskKind.Read,TaskKind.Sleep,TaskKind.Shower})
+        {
+            home=new Household { autonomy=false };
+            home.Add(home.Active,new Plan(kind,kind.ToString(),60));
+            foreach(var actor in actors) actor.Update(home,10);
+            cameraReady=false;
+            zoom=.27f;
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            var pose=ScreenCapture.CaptureScreenshotAsTexture();
+            File.WriteAllBytes(Path.Combine(Application.temporaryCachePath,"life-"+kind+".png"),pose.EncodeToPNG());
+            Destroy(pose);
+        }
         Debug.Log($"Street preview visited {districts} districts, {inhabited} with nearby models. Follow and map return passed.");
         Debug.Log("Life preview complete in " + Application.temporaryCachePath);
         Application.Quit();
