@@ -136,10 +136,15 @@ class BakeTest(unittest.TestCase):
                     return [(min(axis), max(axis)) for axis in axes]
                 before = bounds()
                 start = len(arrays[0]) // 12
+                shell_faces = len(arrays[5]) // 12
                 dress(name, arrays)
                 self.assertEqual(bounds(), before)
                 n = len(arrays[0]) // 12
                 self.assertGreater(n, start)
+                far = dict(street_lods(arrays, shell_faces))[2]
+                self.assertLessEqual(len(far[5]) // 12, shell_faces)
+                self.assertTrue(all(abs(sum(v*v for v in normal)-1) < .001
+                                    for normal in struct.iter_unpack('<3f', arrays[1][start*12:])))
                 self.assertEqual([len(a) for a in arrays[1:4]], [12*n, 4*n, 8*n])
                 self.assertTrue(all(u < -1 for u, v in struct.iter_unpack('<2f', arrays[3][start*8:])))
                 self.assertTrue(all(i < n for i, in struct.iter_unpack('<I', arrays[5])))

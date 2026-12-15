@@ -161,7 +161,7 @@ def glb(path, extra=None, *, prop=None):
     return positions, normals, colors, uv, b'', triangles, image, b''
 
 
-def street_lods(arrays):
+def street_lods(arrays, shell_faces=None):
     """Drop whole small parts, never individual faces or UV seams of a retained part."""
     xyz, normals, colors, uv, _, indices, _, _ = arrays
     points = list(struct.iter_unpack('<3f', xyz))
@@ -189,7 +189,10 @@ def street_lods(arrays):
     footprint = max(max(axis) - min(axis) for axis in list(zip(*points))[::2])
     previous = len(faces)
     for level, fraction in enumerate((.065, .15), 1):
-        keep = [face for face in faces if spans[root(face[0])] >= fraction * footprint]
+        # A run of adjoining scallops or tall sun fins counts as one large
+        # connected part. Drop all baked fittings at the farthest level.
+        candidates = faces[:shell_faces] if level == 2 and shell_faces is not None else faces
+        keep = [face for face in candidates if spans[root(face[0])] >= fraction * footprint]
         if not keep or len(keep) >= .95 * previous:
             continue
         previous = len(keep)
@@ -338,12 +341,13 @@ def models(data, places):
             arrays = glb(path, extras.get(name))
         except Exception as error:
             raise ValueError(f'Cannot bake {path}: {error}') from error
+        shell_faces = len(arrays[5]) // 12
         dress(name, arrays)
         append(model, name, arrays)
         if model <= len(STREET):
             axes = zip(*struct.iter_unpack('<3f', arrays[0]))
             sizes.append(struct.pack('<3f', *((max(axis) - min(axis)) * .195 for axis in axes)))
-            for level, lod in street_lods(arrays):
+            for level, lod in street_lods(arrays, shell_faces):
                 append(600 + level * 100 + model, f'{name}_lod{level}', lod)
     for part in traffic_parts(data):
         append(*part)

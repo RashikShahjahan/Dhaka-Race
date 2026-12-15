@@ -1,4 +1,5 @@
 #include "Life.h"
+#include "RoomLayout.h"
 
 namespace Dhaka
 {
@@ -986,6 +987,40 @@ void Scene::drawWallFittings(const Site& site, Draw shell, Streetscape style, un
         float lintel = old ? 3.6f : mill ? 4.2f : 3.65f;
         float x = (model - (old ? 1 : mill ? 14 : 5)) % 2 ? 5.82f : -5.82f;
         draw(unit, position(x, lintel + .76f, face - .29f), site.yaw, {1.45f * sx, 1.32f * std::min(sy, sx), 1.4f * sz});
+    }
+
+    // The tea shops and florist have counters at the same height, but
+    // different setbacks. Keep the ceramic pieces round on stretched lots.
+    if (model == 1 || model == 5 || model == 6)
+    {
+        using namespace RoomLayout;
+        float z = old ? -8.24f : -7.48f;
+        V2 delta = (camera.Position - position(0, 1, z)).flat();
+        if (delta.dot(shell.Z.flat()) < 0 && delta.length() < 5)
+        {
+            float propScale = std::min({sx, sy, sz});
+            auto display = [&](int id, float x, float turn, float scale)
+            {
+                float k = propScale * scale;
+                auto& part = draw(id, position(x, 1.001f, z), site.yaw + turn, {k, k, k});
+                if (id == Teapot)
+                    part.Texture = Cup;
+            };
+            if (model == 6)
+            {
+                display(Succulent, -5.3f, 25, 2.4f);
+                display(CeramicVase, -4.65f, 0, 1.3f);
+                display(Succulent, 3.22f, 160, 1.9f);
+            }
+            else
+            {
+                float x = old ? 4.6f : -4.5f;
+                display(Teapot, x, 90, 2.25f);
+                display(Cup, x - .57f, 15, 2.2f);
+                display(Cup, x + .56f, 90, 2.2f);
+                display(Jug, x + 1.12f, 0, 1.85f);
+            }
+        }
     }
 
     // The roller shutter sits behind the painted jambs in facades.py.

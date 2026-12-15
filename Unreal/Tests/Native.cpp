@@ -33,6 +33,15 @@ static void validateWallFittings()
     assert(scene.draws.front().Origin.Z < -7.5f);
     assert(scene.draws[1].Id == ServiceDoor && scene.draws[1].Z.X > 0);
 
+    scene.camera.Position = {0, 1, -10};
+    scene.draws.clear();
+    scene.drawWallFittings(lot, shell, Streetscape::Mixed, 0);
+    assert(scene.draws.size() == 5);
+    const auto& pot = scene.draws[1];
+    assert(pot.Id == RoomLayout::Teapot && pot.Texture == RoomLayout::Cup);
+    assert(std::abs(pot.Origin.Y - 2.002f) < .001f && pot.Origin.Z < -8);
+    assert(pot.Y.Y == 2.25f); // height limited by counter depth
+
     // Check the loading bay in a stretched lot, viewed from both directions.
     lot.model = 14;
     scene.camera.Position.X = 0;

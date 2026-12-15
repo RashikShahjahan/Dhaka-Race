@@ -87,6 +87,104 @@ def loading_bay(kit, variant, front):
 
 
 
+def valance(kit, left, right, z, count, trim):
+    # Scalloped cloth with a stitched hem, below the stock striped awning.
+    for i in range(count):
+        top, seam, hem = [], [], []
+        for k in range(7):
+            x = left+(right-left)*(i+k/6)/count
+            y = 2.04-.113*math.sin(math.pi*k/6)
+            top.append((x, 2.09, z))
+            seam.append((x, y, z-.014))
+            hem.append((x, y-.022, z-.018))
+        kit.strip(top, seam, [(trim, 255)]*6)
+        kit.strip(seam, hem, [(0xF5D89E, 255)]*6)
+
+
+def display_stand(kit, x, z, height, jewellery):
+    # Turned necklace stands and lidded sweet jars share an elliptical profile.
+    if jewellery:
+        rows = [(0, .21), (.1, .21), (.52, .31), (.75, .26), (.85, .135), (1, .135)]
+        finishes = [0xA27142, 0x27212F, 0x332537, 0x38283A, 0x241E27]
+    else:
+        rows = [(0, .14), (.08, .182), (.73, .182), (.83, .145), (.93, .165), (1, .05)]
+        finishes = [0x673931, 0xB9682F, 0xE9BC6F, 0x89352A, 0xD19649]
+    last = None
+    for i, (h, r) in enumerate(rows):
+        ring = [(x+r*math.cos(k*math.pi/6), 1.001+h*height,
+                 z+r*(.55 if jewellery else 1)*math.sin(k*math.pi/6)) for k in range(12)]
+        if last:
+            kit.strip(last+last[:1], ring+ring[:1], [finishes[i-1]]*12)
+        last = ring
+    kit.panel(last[::-1], finishes[-1])
+    if jewellery:
+        for side in (-1, 1):
+            chain = [(x+side*dx, 1+h*height, z+dz) for dx, h, dz in
+                     ((.146, .88, 0), (.173, .70, -.139), (.10, .44, -.175), (0, .35, -.175))]
+            for a, b in zip(chain, chain[1:]):
+                kit.tube(a, b, .017, (0xFFCE54, 74))
+        kit.box(x, 1+.31*height, z-.174, .085, .105, .032, 0xFFBF42, 74)
+    else:
+        kit.box(x, 1+.42*height, z-.176, .17, .115, .018, 0xFFE8BA, 255)
+
+
+def retail(kit, old, variant):
+    # Match each counter to the trade painted on its original sign atlas.
+    z = -8.24 if old else -7.48
+    trim = ((0x94262A, 0x163C70, 0x72302D, 0x16513B) if old else
+            (0x127458, 0xA72D58, 0x2A4482))[variant]
+    if old:
+        if variant == 2:  # goldsmith's straight sun hood
+            kit.box(-2.82, 2.46, -8.31, 9.02, .13, 1.3, trim)
+            kit.box(-2.82, 2.42, -8.97, 9.08, .08, .04, 0xE7B451, 74)
+        else:
+            end, depth = {0: (2.43, -8.95), 1: (2.05, -8.70), 3: (2.49, -8.83)}[variant]
+            valance(kit, -7.39, end, depth-.01, 18, trim)
+            if variant == 1:
+                valance(kit, 2.15, 7.39, -8.62, 10, trim)
+    else:
+        valance(kit, -7.43, 7.43, -7.51, 28, trim)
+        # Projecting shades and ceramic sills give the barred windows depth.
+        for floor in range(2 if variant == 1 else 1):
+            for i in range(-2, 3):
+                x, y = i*2.976, 3.65+floor*3.04
+                kit.box(x, y+.57, -6.88, 2.06, .096, .4, 0xD9BD93, 72)
+                kit.box(x, y+2.58, -6.98, 2.28, .105, .64, trim)
+                kit.box(x, y+2.56, -7.313, 2.32, .058, .045, 0xEBC992, 74)
+
+    for x in (-4.74, 4.46):
+        # Fielded panels under the stone counters and concealed task lights.
+        for j in (-1, 0, 1):
+            kit.box(x+j*1.32, .56, z-.167, 1.22, .535, .043, trim)
+            kit.box(x+j*1.32, .56, z-.195, 1.11, .42, .024, 0x693E2D, 255)
+        kit.box(x, .84, z-.205, 4.08, .036, .032, 0xDCAC61, 74)
+        kit.box(x, 2.19, z-.03, 3.88, .085, .19, 0x363535)
+        kit.box(x, 2.14, z+.025, 3.52, .028, .066, 0xFFE6AD, 0)
+        for dx in (-1.92, 1.92):
+            kit.tube((x+dx, .99, z-.088), (x+dx, 2.69 if old else 2.44, z-.088), .038, (0xA98558, 74))
+    if old and variant == 2:
+        for j, h in enumerate((.55, .77, .63)):
+            display_stand(kit, -5.62+.86*j, z, h, True)
+    if (old and variant in (0, 2)) or (not old and variant == 0):
+        for j, h in enumerate((.43, .51, .39)):
+            display_stand(kit, (-5.43 if old and variant == 0 else 3.74)+.45*j, z, h, False)
+    if old and variant == 3:
+        # Printed cloth bolts, the fabric wrapped around an exposed paper core.
+        for j, tint in enumerate((0xAD2647, 0x178875, 0xE89E25, 0x404680, 0xBD3625, 0xD07795)):
+            x = -5.93+.43*j
+            top = 1.51+.11*(j%3)
+            kit.tube((x, 1, z), (x, top, z), .192, tint, 10)
+            kit.tube((x, top-.105, z), (x, top-.062, z), .195, (0xF6CE74, 74), 10)
+            kit.tube((x, top, z), (x, top+.047, z), .069, 0xBE9166, 8)
+    if old and variant == 1:
+        for j, tint in enumerate((0xAB5226, 0x28615F, 0x82422B)):
+            x = -5.73+j*.98
+            kit.box(x, 1.28, z, .87, .56, .35, tint, 255)
+            kit.box(x, 1.58, z, .28, .088, .06, 0x3E2D25)
+            for dx in (-.265, .265):
+                kit.box(x+dx, 1.28, z, .072, .57, .36, 0xDEAC69, 74)
+
+
 def dress(name, arrays):
     """Keep the kit's footprint and let the normal LOD pass discard small fittings."""
     xyz, normals, colors, uv, _, indices, _, _ = arrays
@@ -141,6 +239,8 @@ def dress(name, arrays):
         box(x+side*.19, lintel+1.5, front-.055, .45, .1, .1, 0xD3C8B2)
     if style == 'mill':
         loading_bay(kit, int(variant), front)
+    elif style in ('old', 'suburb'):
+        retail(kit, style == 'old', int(variant))
 
     start = len(xyz) // 12
     xyz.extend(kit.xyz)
