@@ -76,8 +76,11 @@ def fruit_cart():
     b.box(0, .74, 0, 1.94, .15, .92, JADE)
     b.box(0, .94, .455, 1.96, .26, .04, TEAL)
     b.box(0, .865, -.47, 1.96, .13, .04, RED)
+    # Raked display tray. Each row climbs 52 mm over a 178 mm run.
+    b.panel([(-.94,.816,-.405), (-.94,1.063,.44),
+             (.94,1.063,.44), (.94,.816,-.405)], WOOD)
     for x in (-.96, -.32, .32, .96):
-        b.box(x, .91, 0, .038, .23, .93, WOOD)
+        b.box(x, .935, 0, .038, .28, .93, WOOD)
     for x in (-.77, .77):
         flower(b, x, .78, -.50, .094, 8, CREAM, .013)
     b.print_board(1, 0, .79, -.505, 1.11, .39)
@@ -87,13 +90,14 @@ def fruit_cart():
             for col in range(3):
                 x = (j-1)*.64+(col-1)*.183+rng.uniform(-.014,.014)
                 z = -.295+.178*row
-                y = .934+.052*row+rng.uniform(0,.04)
+                y = .954+.052*row+rng.uniform(-.005,.005)
                 lathe(b, x, z, [(y-.1,.043,color), (y-.035,.099,color),
                                  (y+.035,.09,color), (y+.076,.037,color)], 7)
                 if not col:
                     b.panel([(x,y+.072,z), (x+.105,y+.107,z), (x+.06,y+.105,z-.071)], JADE)
     # Twelve stitched canvas panels with a hanging scalloped skirt.
     b.tube((0,.76,.13), (0,2.48,.13), .034, STEEL, 8)
+    b.tube((0,2.454,.13), (0,2.48,.13), .061, GOLD, 12)
     def rib(a):
         return [(r*1.16*cos(a), y, .13+r*.64*sin(a))
                 for r, y in ((.035,2.47),(.58,2.31),(1,2.015))]
@@ -169,10 +173,17 @@ def builders():
         b.tube((-1.2,y,z),(1.18-.043*i,y,z),.052,0x89745D,7)
     for x in (-.72,.64):
         b.box(x,.163,.29,.042,.32,.324,STEEL)
+    # Compressed cement sacks with a crimped seam around each belly.
+    outline = [(1,0),(.97,.78),(.83,.96),(0,1),(-.83,.96),(-.97,.78),
+               (-1,0),(-.97,-.78),(-.83,-.96),(0,-1),(.83,-.96),(.97,-.78)]
     for i in range(3):
         x = .72+.02*(-1)**i
-        b.box(x,.083+i*.168,-.18,.656,.162,.399,0xC6AB83)
-        b.tube((x-.32,.083+i*.168,-.38),(x+.32,.083+i*.168,-.38),.061,0xE6C69A,8)
+        rings = [[(x+.35*u*r, i*.168+y, -.18+.264*v*r) for u,v in outline]
+                 for y,r in ((0,.78),(.034,.94),(.077,1),(.09,1),(.136,.94),(.168,.78))]
+        b.panel(rings[0],0xAB926D)
+        b.panel(rings[-1][::-1],0xE6C69A)
+        for lo,hi,c in zip(rings,rings[1:],(0xB49670,0xC6AB83,0xA87D56,0xD8BA8F,0xE6C69A)):
+            b.strip(lo+lo[:1],hi+hi[:1],[c]*len(outline))
     b.print_board(5,.72,.249,-.447,.53,.21)
     return b
 

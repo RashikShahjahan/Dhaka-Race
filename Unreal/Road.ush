@@ -133,15 +133,29 @@ if (Dimensions.x < 0) {
     float2 acrossDir = sign(x)*float2(-along.y,along.x);
     RoadNormal.xy += detail*(.105*(lipSlope.y*along + lipSlope.x*acrossDir)
                              + .055*scar*sign(split)*acrossDir);
-    // Recessed storm channels with occasional uncovered sections and cross bars.
+    // The channel sits behind the kerb. Alongside the open drain in older
+    // lanes, newer pavements carry fitted cast-iron inspection grilles.
     float segment = frac(y/3.37+seed);
-    float trench = (1-smoothstep(.037-ax,.041+ax,abs(across-.099))) *
-                   (1-smoothstep(.05,.07,abs(segment-.5)))*smoothstep(.36,.68,decay)*detail;
-    float bars = smoothstep(.22,.42,abs(frac(y/.044)-.5))*step(.485,segment);
-    float lip = smoothstep(.025,.036,abs(across-.099));
-    paving = lerp(paving,float3(.017,.016,.013)+float3(.13,.11,.08)*(bars+lip+.11*grit),trench);
+    float2 inset = abs(float2(across-.113, (segment-.5)*3.37));
+    float2 extents = float2(.048,.176);
+    float2 outside = smoothstep(extents-footprint,extents+footprint,inset);
+    float trench = (1-outside.x)*(1-outside.y)*detail;
+    float2 frame = smoothstep(extents-.011-footprint,extents-.011+footprint,inset);
+    float rimMask = max(frame.x,frame.y);
+    float opening = decay > .68 ? smoothstep(.477,.485,segment) : 1;
+    float rib = abs(frac((segment-.5)*3.37/.032)-.5)*.032;
+    float bars = opening*smoothstep(.010-ay,.012+ay,rib);
+    float brace = opening*(1-smoothstep(.002-ax,.004+ax,inset.x));
+    float metal = max(rimMask,max(bars,brace));
+    float bolt = 1-smoothstep(.002-ax,.004+ax,length(inset-float2(.042,.17)));
+    float rust = smoothstep(.36,.78,mid.g+.24*grit)*decay;
+    float3 casting = lerp(float3(.105,.124,.13),float3(.25,.111,.05),rust);
+    float3 grille = lerp(float3(.009,.011,.012),casting*(.84+.46*grit+.31*rimMask),metal);
+    paving = lerp(paving,grille+.25*bolt,trench);
+    RoadNormal.xy += .18*trench*rimMask*(1-rimMask)*sign(across-.113)*acrossDir;
     RoadRoughness = lerp(lerp(clamp(.81+porous+.08*joint*detail,.62,.97),.36+.08*grit,film),.12,flooded);
     RoadRoughness = lerp(RoadRoughness,.26,.55*Night*sheen*(1-flooded));
+    RoadRoughness = lerp(RoadRoughness,.47-.19*film,trench*metal*(1-flooded));
     RoadNormal = normalize(float3(RoadNormal.xy*(1-flooded),1));
     Reflection *= 1-.66*joint*detail;
     Reflection += flooded*(1-.85*Night)*float3(.019,.029,.041);
