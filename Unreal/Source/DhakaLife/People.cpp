@@ -41,6 +41,7 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
         Person.Mesh->SetCanEverAffectNavigation(false);
         Person.Mesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
         Person.Mesh->SetBoundsScale(1.6f);
+        Person.Mesh->SetLightingChannels(true, true, false);
         Person.Mesh->RegisterComponent();
         Person.Material = UMaterialInstanceDynamic::Create(Skin.Get(), Person.Mesh);
     }

@@ -48,7 +48,7 @@ The street minimap faces north. The chevron points in the direction of the camer
 
 ### Rendering performance and 3D resolution
 
-Press Escape to open Settings. **Full effects** is the default. **Performance** shortens the shadow distance, uses two shadow cascades, and skips ambient occlusion, bloom, screen-space reflections and the mirrored river capture. Water still moves. The population, traffic, models, animation and resolution stay the same. The game remembers this choice separately from the household.
+Press Escape to open Settings. **Full effects** is the default. **Performance** shortens the shadow distance, uses two shadow cascades, and skips ambient occlusion, bloom, screen-space reflections and the mirrored view of the river and wet roads. Water still moves. The population, traffic, models, animation and resolution stay the same. The game remembers this choice separately from the household.
 
 Choose a **3D resolution** to adjust the pixel count independently. The game uses Retina pixels for the HUD and menus at every scale. **Auto** adjusts to window size, aiming for about 3.3 million scene pixels between 50% and 100%. For example, a 2880 × 1800 window renders the city at 2304 × 1440 with Auto. Choose **100%** for full detail or a lower percentage for a higher frame rate. The setting takes effect immediately and is saved locally in `GameUserSettings.ini`, independently of the household.
 
@@ -182,9 +182,17 @@ Run `./build-mac.sh` after editing a shader. [Exterior.py](Exterior.py) builds `
 
 [facades.py](facades.py) adds fittings to matching stock storefronts before detail reduction. Its vertex alpha codes 71–74 select steel, cement, ventilation grilles and brass. The exterior shader adds rain streaks, plaster wear, brickwork and glass highlights. Custom shells without the expected storefront corners skip the fittings.
 
+The stock window grids in [Exterior.ush](Exterior.ush) follow the painted atlases. When changing an atlas, update its bay spacing and sign bounds too. The building position and window row and column determine which rooms light up at dusk. The same noise texture supplies surface detail on masonry, roads, vehicles and clothing. Clothing uses the character's unanimated coordinates so the weave moves with each limb.
+
+At night, nearby motor vehicles project a low beam from the centre of their headlamps. Full effects allows six beams and Performance allows two. Vehicles beyond that limit retain their illuminated lenses. [Stage.cpp](Source/DhakaLife/Stage.cpp) assigns finish 1 to the white forward lamps on both detail levels, leaving brake lights, indicators and indoor lights on finish 0.
+
+Run `./Play.command -DhakaLightingSmoke -RenderOffscreen -unattended -nosound` to compare the same street in daylight and at night. In `Saved`, frames `Lighting-059.png` and `Lighting-089.png` face an oncoming taxi. Frames 119 and 149 show the storefronts from above at night and in daylight. Compare frame 89 with 179 for dry and wet asphalt. In 209 the taxi moves closer, and 239 looks towards the shops. The last three frames set wetness and puddle depth for rendering only.
+
 At city map scale (zoom above 28), the HUD covers the entire viewport, so the game skips Unreal's 3D view while keeping the simulation and controls active. Street views keep up to 150 recent road tiles, plus any extra tiles visible in the current frame. Only inactive tiles can be evicted.
 
-In perspective views with Full effects, [Stage.cpp](Source/DhakaLife/Stage.cpp) captures a mirrored view when the projected terrain samples contain enough nearby water. The capture is 512 pixels wide, omits the terrain itself and disables secondary reflections and dynamic shadows. Animated wave slopes distort that view and change the surface normal. Pausing the simulation stops the waves. Overhead views skip the capture.
+In perspective views with Full effects, [Stage.cpp](Source/DhakaLife/Stage.cpp) uses one mirrored view for nearby water and wet streets at night. The capture is 512 pixels wide and excludes the terrain, road tiles and precipitation to avoid reflecting the surfaces back into themselves. It skips secondary reflections and dynamic shadows. Waves distort the river image. [Road.ush](Road.ush) varies reflection strength and blur with viewing angle, roughness, wetness and puddle depth. Overhead views skip the capture.
+
+Shop lights pick up colour from the illuminated band of each facade texture when it loads. A soft fill on lighting channel 1 helps outdoor pedestrians stand out between pools of light. Both effects work in Performance mode.
 
 [models.py](models.py) creates up to two smaller meshes for each street model. It removes small disconnected parts as units, preserves the original vertex attributes and skips levels that save less than 5% of triangles. The extra IDs are 701–720 and 801–820. [World.cpp](Source/DhakaLife/World.cpp) selects a level by the projected footprint, with separate thresholds for approaching and receding. All levels use the full model's atlas, pivot and transform.
 

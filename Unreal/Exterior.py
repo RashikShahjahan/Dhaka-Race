@@ -77,6 +77,17 @@ def shader(y, name, code, pins, kind, extra):
     return expr
 
 
+# Read the instance centre in the vertex stage. Instance order can change
+# when the player turns, so a random number based on the draw index flickers.
+sources['Centre'] = node(u.MaterialExpressionObjectPositionWS, 1930)
+seed = shader(1110, 'Building seed', '''
+    return frac(dot(round(Centre.xy*.01), float2(.7548777,.5698403)));
+''', ['Centre'], types.CMOT_FLOAT1, [])
+del sources['Centre']
+sources['BuildingSeed'] = node(u.MaterialExpressionVertexInterpolator, 2090)
+if not edit.connect_material_expressions(seed, '', sources['BuildingSeed'], ''):
+    raise RuntimeError('Cannot interpolate building seed')
+
 surface = shader(-300, 'Exterior finishes', (root / 'Exterior.ush').read_text(), sources,
                  types.CMOT_FLOAT3, outputs)
 connect(surface, 'BASE_COLOR')

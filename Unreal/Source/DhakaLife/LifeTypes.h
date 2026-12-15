@@ -137,6 +137,7 @@ struct Fixture
     V3 position;
     float range;
     Kind kind = Interior;
+    int signAtlas = 0;
 };
 struct Mesh
 {

@@ -1414,13 +1414,25 @@ int main(int argc, char** argv)
     assert(g.menus.panel == Panel::Search);
     key(7);
     size_t fullTriangles = 0, drawnTriangles = 0;
-    int populated = 0, vehicles = 0;
+    int populated = 0, vehicles = 0, shopLights = 0;
     bool evicted = false;
     int levels[3]{};
     for (int i = 0; i < int(g.city.places.size()); ++i)
     {
         g.explore(i);
         validate();
+        // Every lit shop must keep the same sign atlas as its visible
+        // building, including when the draw list switches detail levels.
+        assert(g.scene.lights.size() <= 12);
+        for (const auto& light : g.scene.lights)
+        {
+            if (light.kind != Fixture::Shop || light.signAtlas == 19)
+                continue; // fruit stalls use a plain lamp
+            assert(light.signAtlas >= 1 && light.signAtlas <= 16 && g.city.images.count(light.signAtlas));
+            assert(std::any_of(g.scene.draws.begin(), g.scene.draws.end(), [&](const Draw& d)
+                               { return d.Texture == light.signAtlas; }));
+            ++shopLights;
+        }
         const auto& area = g.city.places[i].name;
         int expected = area == "Old Dhaka" ? 1 : area == "Gulshan" ? 2 :
                        area == "Mirpur" ? 3 : area == "Dhanmondi" ? 4 : 0;
@@ -1477,7 +1489,7 @@ int main(int argc, char** argv)
             ++levels[d.Id == base ? 0 : d.Id / 100 - 6];
         }
     }
-    assert(evicted && populated == int(g.city.places.size()));
+    assert(evicted && populated == int(g.city.places.size()) && shopLights > 0);
     std::cout << "Traffic at " << populated << " spawns, " << vehicles << " drivers, "
               << std::count_if(g.city.signalAxis.begin(), g.city.signalAxis.end(), [](V2 d) { return d.dot(d) > 0; })
               << " signalized junctions\n";

@@ -15,6 +15,7 @@ class UDirectionalLightComponent;
 class UExponentialHeightFogComponent;
 class USkyLightComponent;
 class UPointLightComponent;
+class USpotLightComponent;
 class USceneCaptureComponent2D;
 class UAudioComponent;
 class UProceduralMeshComponent;
@@ -31,6 +32,7 @@ class FDhakaStage
         TArray<FVector2D> UV, AB;
         UInstancedStaticMeshComponent* Instances = nullptr;
         TArray<FTransform> Transforms, Previous;
+        FVector Headlamp = FVector::ZeroVector;
         TArray<int32> Triangles;
         TArray<UProceduralMeshComponent*> Pool;
         int32 Drawn = 0;
@@ -83,9 +85,10 @@ class FDhakaStage
     ACameraActor* Camera = nullptr;
     USceneCaptureComponent2D* Reflection = nullptr;
     float LastReflectionTime = -1;
-    void ReflectWater();
+    void UpdateReflections();
     AActor* WorldRoot = nullptr;
     UDirectionalLightComponent* Sun = nullptr;
+    UDirectionalLightComponent* PedestrianFill = nullptr;
     USkyLightComponent* Sky = nullptr;
     UExponentialHeightFogComponent* Fog = nullptr;
     UProceduralMeshComponent* Clouds = nullptr;
@@ -113,8 +116,11 @@ class FDhakaStage
     FSound Sounds[4];
     TSharedPtr<Dhaka::Soundscape, ESPMode::ThreadSafe> Ambience;
     float Night = 0;
+    TMap<int32, FLinearColor> SignColours;
     TArray<UPointLightComponent*> Fixtures;
     void ReadLights();
+    TArray<USpotLightComponent*> Headlights;
+    void UpdateHeadlights();
     double LastClick = -1, InteractPressed = -1;
     FVector2D LastMouse = FVector2D::ZeroVector;
     bool Failed = false;
@@ -124,7 +130,7 @@ class FDhakaStage
     bool MotionPreview = false;
     bool DistrictPreview = false;
     bool PhonePreview = false;
-    bool WeatherPreview = false;
+    bool WeatherPreview = false, LightingPreview = false;
     double SampleStart = 0;
     float LastSkyHour = -100;
     void SetupWorld();

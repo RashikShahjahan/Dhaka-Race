@@ -90,7 +90,11 @@ sources = dict(
     Weather=node(u.MaterialExpressionVectorParameter, -1100, 650, parameter_name='Weather'),
     Eye=node(u.MaterialExpressionCameraVectorWS, -1100, 810),
     Night=node(u.MaterialExpressionScalarParameter, -1100, 990, parameter_name='Night'),
-    FlowTime=node(u.MaterialExpressionScalarParameter, -1100, 1150, parameter_name='FlowTime'))
+    FlowTime=node(u.MaterialExpressionScalarParameter, -1100, 1150, parameter_name='FlowTime'),
+    MirrorEnabled=node(u.MaterialExpressionScalarParameter, -1100, 1320, parameter_name='MirrorEnabled'),
+    MirrorMap=node(u.MaterialExpressionTextureObjectParameter, -1100, 1500, parameter_name='MirrorMap',
+                   texture=u.load_asset('/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture')),
+    ScreenUV=node(u.MaterialExpressionScreenPosition, -1100, 1690))
 sources['District'] = sources['Info']
 inputs = []
 for name in sources:
@@ -109,7 +113,8 @@ expr = node(u.MaterialExpressionCustom, -495, -150, code=(root/'Road.ush').read_
             description='Street finish', output_type=types.CMOT_FLOAT3, inputs=inputs,
             additional_outputs=outputs)
 for name, src in sources.items():
-    if not edit.connect_material_expressions(src, 'A' if name == 'District' else '', expr, name):
+    output = {'District': 'A', 'ScreenUV': 'ViewportUV'}.get(name, '')
+    if not edit.connect_material_expressions(src, output, expr, name):
         raise RuntimeError('Cannot connect '+name)
 for name, prop in [('', 'BASE_COLOR'), ('RoadRoughness', 'ROUGHNESS'), ('RoadNormal', 'NORMAL'),
                    ('Reflection', 'EMISSIVE_COLOR')]:

@@ -739,11 +739,11 @@ void Scene::street()
                     }
                 }
                 if (!wide && s.model == 20 && (s.point - avatar.center).length() < 12)
-                    lights.push_back({at(s.point, s.h * .89f), 3.1f, Fixture::Street});
-                if (!wide && (s.model == 19 || s.model <= 7) && (s.point - avatar.center).length() < 9)
+                    lights.push_back({at(s.point, s.h * .89f), 3.85f, Fixture::Street});
+                if (!wide && (s.model == 19 || s.model <= 16) && (s.point - avatar.center).length() < 9)
                 {
                     V2 door = s.point - forward(s.yaw) * (.5f * s.d + .22f);
-                    lights.push_back({at(door, .59f), 2.25f, Fixture::Shop});
+                    lights.push_back({at(door, s.model >= 8 && s.model <= 16 ? .75f : .59f), 2.85f, Fixture::Shop, s.model});
                 }
             }
         }

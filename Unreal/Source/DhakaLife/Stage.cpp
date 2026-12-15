@@ -3,12 +3,14 @@
 #include "DhakaMode.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
+#include "Components/SpotLightComponent.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "ImageUtils.h"
+#include "ImageCore.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "MeshDescriptionBuilder.h"
@@ -41,9 +43,25 @@ void FDhakaStage::ReadTexture(int32 Id)
     UTexture2D* Texture = nullptr;
     if (!N)
     {
-        TArray<uint8> Encoded;
-        Encoded.Append(Source.bytes.data(), int32(Source.bytes.size()));
-        Texture = FImageUtils::ImportBufferAsTexture2D(Encoded);
+        FImage Image;
+        if (!FImageUtils::DecompressImage(Source.bytes.data(), Source.bytes.size(), Image))
+            throw std::runtime_error("Cannot decode texture");
+        Texture = FImageUtils::CreateTexture2DFromImage(Image);
+        if (Id >= 1 && Id <= 16)
+        {
+            // Sample the illuminated fascia once at import, in linear light.
+            // Old Dhaka packs two signs into a narrower band (Exterior.ush).
+            FLinearColor Sum = FLinearColor::Black;
+            const float Top = Id <= 4 ? .068f : .097f;
+            const float Height = Id <= 4 ? .067f : .15f;
+            for (int32 Y = 0; Y < 8; ++Y)
+                for (int32 X = 0; X < 32; ++X)
+                    Sum += Image.GetOnePixelLinear(int32(Image.SizeX * ((X + .5f) / 32)),
+                                                  int32(Image.SizeY * (Top + (Y + .5f) * Height / 8)));
+            const float Peak = FMath::Max3(Sum.R, Sum.G, Sum.B);
+            if (Peak > 0)
+                SignColours.Add(Id, FLinearColor(Sum.R / Peak, Sum.G / Peak, Sum.B / Peak));
+        }
     }
     else
     {
@@ -106,6 +124,24 @@ void FDhakaStage::ReadGeometry(int32 Id)
         M.UV.Reset();
         for (auto V : M.Points)
             M.UV.Emplace(.5 + V.Y / 200, .5 + V.X / 200);
+    }
+    // Tag only motor vehicle lenses for M_Dhaka, including distant bodies.
+    // Other white lights (e.g. apartment lamps) also use alpha zero.
+    const int32 Vehicle = Id >= 600 ? Id - 600 : Id;
+    if (Vehicle >= 30 && Vehicle <= Dhaka::TrafficMotorcycle)
+    {
+        FBox Lenses(ForceInit);
+        for (int32 I = 0; I < M.Colors.Num(); ++I)
+        {
+            auto& Tint = M.Colors[I];
+            if (Tint.A == 0 && Tint.B > 160 && M.Points[I].X > 0)
+            {
+                Tint.A = 1;
+                Lenses += M.Points[I];
+            }
+        }
+        if (Lenses.IsValid)
+            M.Headlamp = FVector(Lenses.Max.X + 1, 0, Lenses.GetCenter().Z);
     }
     // Batch traffic bodies, rolling axles, occupants and lamps as well as street furniture.
     if (!Dhaka::streetAddition(Id) && Dhaka::streetModel(Id) > 22 && (Id < 37 || Id > 48) &&
@@ -230,6 +266,9 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
         Part->SetCollisionEnabled(IsRoad ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
         if (IsRoad)
         {
+            // Both road and river sample the planar capture. Omit road tiles
+            // even when streamed in after the first wet frame.
+            Part->SetHiddenInSceneCapture(true);
             Part->SetGenerateOverlapEvents(false);
             Part->SetCollisionResponseToAllChannels(ECR_Ignore);
             Part->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
@@ -258,14 +297,80 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
     }
 }
 
-void FDhakaStage::ReflectWater()
+void FDhakaStage::UpdateHeadlights()
 {
-    if (Game.avatar.inside || Game.avatar.room || Game.avatar.zoom > 28)
+    // One overlapping low beam per vehicle. Reuse lights across body types
+    // and retire them when the vehicle leaves the draw list or dawn arrives.
+    struct FBeam
+    {
+        FVector Origin;
+        FRotator Rotation;
+        float Distance;
+    };
+    TArray<FBeam, TInlineAllocator<32>> Beams;
+    if (Night > 0 && !Game.scene.camera.Ortho)
+    {
+        const FVector Eye = Camera->GetActorLocation();
+        for (int32 Id = 630; Id <= 600 + Dhaka::TrafficMotorcycle; ++Id)
+        {
+            const auto* Body = Meshes.Find(Id);
+            if (!Body || Body->Headlamp.IsZero())
+                continue;
+            for (const auto& Transform : Body->Transforms)
+            {
+                const FVector Origin = Transform.TransformPosition(Body->Headlamp);
+                const float Distance = FVector::Distance(Origin, Eye);
+                if (Distance < 1100)
+                    Beams.Add({Origin, FRotator(-9, Transform.Rotator().Yaw, 0), Distance});
+            }
+        }
+        Beams.Sort([](const FBeam& A, const FBeam& B) { return A.Distance < B.Distance; });
+    }
+    const int32 Count = FMath::Min(Beams.Num(), Game.performanceMode ? 2 : 6);
+    while (Headlights.Num() < Count)
+    {
+        auto* Light = NewObject<USpotLightComponent>(WorldRoot);
+        Light->SetMobility(EComponentMobility::Movable);
+        Light->SetCastShadows(false);
+        Light->SetIntensityUnits(ELightUnits::Candelas);
+        Light->SetLightColor(FLinearColor(1, .86f, .63f));
+        Light->SetSourceRadius(8);
+        // The mirror already reflects the two emissive lenses. Suppress
+        // the extra specular disc from the single pooled spotlight.
+        Light->SetSpecularScale(.035f);
+        Light->SetSoftSourceRadius(7);
+        Light->SetInnerConeAngle(4);
+        Light->SetOuterConeAngle(33);
+        Light->SetAttenuationRadius(285);
+        Light->RegisterComponent();
+        Headlights.Add(Light);
+    }
+    for (int32 I = 0; I < Headlights.Num(); ++I)
+    {
+        auto* Light = Headlights[I];
+        Light->SetVisibility(I < Count);
+        if (I < Count)
+        {
+            const auto& Beam = Beams[I];
+            Light->SetWorldLocationAndRotation(Beam.Origin, Beam.Rotation);
+            Light->SetIntensity(1.22f * Night * (1 - FMath::SmoothStep(750.f, 1100.f, Beam.Distance)));
+        }
+    }
+}
+
+void FDhakaStage::UpdateReflections()
+{
+    if (Game.avatar.inside || Game.avatar.room || Game.menus.panel == Dhaka::Panel::Wardrobe || Game.avatar.zoom > 28)
         return;
     auto* Terrain = CastChecked<UMaterialInstanceDynamic>(Materials.FindChecked(1026).Get());
-    const bool Visible = !Game.performanceMode && Game.scene.waterInView();
-    Terrain->SetScalarParameterValue(TEXT("MirrorEnabled"), Visible ? 1.f : 0.f);
-    if (!Visible)
+    auto* Street = CastChecked<UMaterialInstanceDynamic>(Road.Get());
+    const bool Enabled = !Game.performanceMode && !Game.scene.camera.Ortho;
+    const bool River = Enabled && Game.scene.waterInView();
+    const auto& Weather = Game.sim.weather;
+    const bool WetStreet = Enabled && Night > 0 && FMath::Max(Weather.wetness, Weather.puddles) > .01f;
+    Terrain->SetScalarParameterValue(TEXT("MirrorEnabled"), River ? 1.f : 0.f);
+    Street->SetScalarParameterValue(TEXT("MirrorEnabled"), WetStreet ? 1.f : 0.f);
+    if (!River && !WetStreet)
         return;
     if (!Reflection)
     {
@@ -287,25 +392,30 @@ void FDhakaStage::ReflectWater()
         Reflection->HideComponent(Precipitation);
         Reflection->RegisterComponent();
         Terrain->SetTextureParameterValue(TEXT("MirrorMap"), Target);
+        Street->SetTextureParameterValue(TEXT("MirrorMap"), Target);
     }
-    // Match the main projection, reflecting the eye and pitch across the
-    // horizontal water plane. The shader reverses the viewport's vertical UV.
+    // Match the main projection. The shader reverses the viewport's vertical UV.
     auto* Target = Reflection->TextureTarget.Get();
     int32 Height = FMath::Clamp(FMath::RoundToInt(512.f * Input.Height / Input.Width), 1, 1024);
     auto Eye = Camera->GetActorLocation();
     auto Angle = Camera->GetActorRotation();
-    Eye.Z = 200 * Dhaka::TerrainHeight - Eye.Z;
+    // Keep the river plane exact on the waterfront. Elsewhere use a
+    // plane between the sidewalk and the road crown.
+    const double Plane = River ? Dhaka::TerrainHeight : .022;
+    Eye.Z = 200 * Plane - Eye.Z;
     Angle.Pitch *= -1;
     const float Fov = Camera->GetCameraComponent()->FieldOfView;
     // Ripples still move every frame. Only reuse an image if the projection
     // is unchanged, so the opposite bank stays registered while walking.
-    if (Game.scene.seconds - LastReflectionTime < 1.f / 24 && Target->SizeY == Height &&
+    // The test taxi moves while the simulation clock is paused.
+    const float Now = LightingPreview ? SmokeFrame / 30.f : Game.scene.seconds;
+    if (Now >= LastReflectionTime && Now - LastReflectionTime < 1.f / 24 && Target->SizeY == Height &&
         Reflection->GetComponentLocation().Equals(Eye, .001) &&
         Reflection->GetComponentRotation().Equals(Angle, .001) && Fov == Reflection->FOVAngle)
         return;
     if (Target->SizeY != Height)
         Target->ResizeTarget(512, Height);
-    LastReflectionTime = Game.scene.seconds;
+    LastReflectionTime = Now;
     Reflection->SetWorldLocationAndRotation(Eye, Angle);
     Reflection->FOVAngle = Fov;
     Reflection->CaptureScene();
@@ -325,7 +435,6 @@ void FDhakaStage::Consume()
         It = People.erase(It);
     }
     SetCamera(Game.scene.camera);
-    ReadLights();
     for (int32 Id : Game.scene.release)
     {
         if (auto* M = Meshes.Find(Id))
@@ -340,6 +449,8 @@ void FDhakaStage::Consume()
     }
     for (const auto& D : Game.scene.draws)
         DrawInstance(D);
+    ReadLights();
+    UpdateHeadlights();
     for (auto& Pair : Meshes)
     {
         auto& M = Pair.Value;
@@ -373,7 +484,7 @@ void FDhakaStage::Consume()
         Swap(M.Previous, M.Transforms);
     }
     DrawWeather();
-    ReflectWater();
+    UpdateReflections();
     Labels.Reset(int32(Game.menus.labels.size()));
     for (auto& D : Game.menus.labels)
     {

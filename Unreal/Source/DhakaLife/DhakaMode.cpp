@@ -2,6 +2,7 @@
 #include "Stage.h"
 #include "Soundscape.h"
 #include "UnrealClient.h"
+#include "AssetCompilingManager.h"
 #include <filesystem>
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -121,10 +122,11 @@ bool FDhakaStage::Start()
     TrafficPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaTrafficSmoke"));
     CharacterPreview = TrafficPreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaCharacterSmoke"));
     MotionPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaMotion"));
+    LightingPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaLightingSmoke"));
     WeatherPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaWeatherSmoke"));
     PhonePreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaPhoneSmoke"));
     DistrictPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
-    if (DistrictPreview || CharacterPreview || PhonePreview || WeatherPreview || MotionPreview ||
+    if (LightingPreview || DistrictPreview || CharacterPreview || PhonePreview || WeatherPreview || MotionPreview ||
         FParse::Param(FCommandLine::Get(), TEXT("DhakaSmoke")))
         SmokeFrame = TrafficPreview ? 99 : 0;
     try
@@ -176,7 +178,15 @@ void FDhakaStage::SetupWorld()
     Post.bOverride_AmbientOcclusionIntensity = true;
     Post.bOverride_ScreenSpaceReflectionIntensity = true;
     Post.bOverride_AmbientOcclusionRadius = true;
-    Post.AmbientOcclusionRadius = 42.f;
+    // Street characters stand about 34 Unreal units tall. Keep the occlusion
+    // close to the feet and wheels even when the camera pulls back.
+    Post.bOverride_AmbientOcclusionRadiusInWS = true;
+    Post.AmbientOcclusionRadiusInWS = true;
+    Post.AmbientOcclusionRadius = 14.f;
+    Post.bOverride_AmbientOcclusionBias = true;
+    Post.AmbientOcclusionBias = .85f;
+    Post.bOverride_AmbientOcclusionPower = true;
+    Post.AmbientOcclusionPower = 2.35f;
     Post.bOverride_ScreenSpaceReflectionMaxRoughness = true;
     Post.ScreenSpaceReflectionMaxRoughness = .48f;
     Post.bOverride_ScreenSpaceReflectionQuality = true;
@@ -195,10 +205,22 @@ void FDhakaStage::SetupWorld()
     Sun->SetMobility(EComponentMobility::Movable);
     Sun->SetAtmosphereSunLight(true);
     Sun->SetLightSourceAngle(1.15f);
-    Sun->SetShadowBias(.34f);
-    Sun->ContactShadowLength = .025f;
-    Sun->ContactShadowCastingIntensity = .62f;
+    Sun->SetShadowBias(.26f);
+    Sun->ContactShadowLength = .045f;
+    Sun->ContactShadowCastingIntensity = .92f;
     Sun->RegisterComponent();
+    // A broad, diffuse sky fill keeps faces and dark outfits readable in
+    // the gaps between streetlights. Channel 1 is reserved for people.
+    PedestrianFill = NewObject<UDirectionalLightComponent>(WorldRoot);
+    PedestrianFill->SetMobility(EComponentMobility::Movable);
+    PedestrianFill->SetCastShadows(false);
+    PedestrianFill->SetAtmosphereSunLight(false);
+    PedestrianFill->SetVolumetricScatteringIntensity(0);
+    PedestrianFill->SetLightingChannels(false, true, false);
+    PedestrianFill->SetLightColor(FLinearColor(.69f, .81f, 1));
+    PedestrianFill->SetSpecularScale(0);
+    PedestrianFill->SetVisibility(false);
+    PedestrianFill->RegisterComponent();
     auto* Atmosphere = NewObject<USkyAtmosphereComponent>(WorldRoot);
     Atmosphere->RegisterComponent();
     Sky = NewObject<USkyLightComponent>(WorldRoot);
@@ -273,6 +295,13 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
     const bool Outdoors =
         Game.menus.panel != Dhaka::Panel::Wardrobe && !Game.avatar.inside && !Game.avatar.room &&
         (Game.avatar.tracked < 0 || Game.population.people[Game.avatar.tracked].activity == Dhaka::Travel || V.Ortho);
+    const bool Fill = Outdoors && !V.Ortho && Night > 0;
+    PedestrianFill->SetVisibility(Fill);
+    if (Fill)
+    {
+        PedestrianFill->SetWorldRotation(FRotator(-29, Camera->GetActorRotation().Yaw + 24, 0));
+        PedestrianFill->SetIntensity(Night * (.72f + .26f * Weather.cloud));
+    }
     const float Cloud = Outdoors ? Weather.cloud : .32f;
     Sun->SetWorldRotation(FRotator(-10 - 60 * FMath::Abs(Elevation), Azimuth, 0));
     Sun->SetIntensity(FMath::Lerp(.52f, 4.1f + High * 2.1f, Day) * (1 - .75f * Cloud) +
@@ -312,13 +341,27 @@ void FDhakaStage::ReadLights()
         Light->SetVisibility(I < Count);
         if (I >= Count)
             continue;
-        const auto& [P, Range, Kind] = Game.scene.lights[I];
+        const auto& [P, Range, Kind, Atlas] = Game.scene.lights[I];
         const bool Street = Kind == Dhaka::Fixture::Street;
-        Light->SetLightColor(Street ? FLinearColor(.7f, .84f, 1) : FLinearColor(1, .56f, .29f));
-        Light->SetSourceRadius(Street ? 7.f : 4.f);
+        const bool Shop = Kind == Dhaka::Fixture::Shop;
+        // Soft falloff approximates a broad shop fascia or diffused lantern
+        // without a hot spot on the wall or a sharp circle at the kerb.
+        Light->SetUseInverseSquaredFalloff(!Shop && !Street);
+        Light->SetLightFalloffExponent(Shop ? 5.f : 4.f);
+        FLinearColor Colour = Street ? FLinearColor(.69f, .83f, 1) : FLinearColor(1, .56f, .29f);
+        if (Shop)
+        {
+            Colour = FLinearColor(1, .68f, .44f);
+            if (const auto* Sign = SignColours.Find(Atlas))
+                Colour = FMath::Lerp(Colour, *Sign, .46f);
+        }
+        Light->SetLightColor(Colour);
+        Light->SetSpecularScale(Shop ? .24f : Street ? .52f : 1.f);
+        Light->SetSourceRadius(Street ? 13.f : Shop ? 19.f : 4.f);
+        Light->SetSoftSourceRadius(Shop ? 24.f : Street ? 15.f : 0.f);
         Light->SetWorldLocation(FVector(P.Z, P.X, P.Y) * 100);
         Light->SetAttenuationRadius(Range * 100);
-        Light->SetIntensity(Strength * (Street ? 52 : 36) * Range * Range);
+        Light->SetIntensity(Strength * (Street ? 1.85f : Shop ? 1.55f : 36.f * Range * Range));
     }
 }
 
@@ -354,7 +397,7 @@ void FDhakaStage::ApplyDisplaySettings()
     {
         const bool Fast = Game.performanceMode;
         auto& Post = Camera->GetCameraComponent()->PostProcessSettings;
-        Post.AmbientOcclusionIntensity = Fast ? 0.f : .85f;
+        Post.AmbientOcclusionIntensity = Fast ? 0.f : 1.f;
         Post.ScreenSpaceReflectionIntensity = Fast ? 0.f : 100.f;
         Post.BloomIntensity = Fast ? 0.f : .36f;
         Sun->SetDynamicShadowDistanceMovableLight(Fast ? 3500 : 9500);
@@ -405,6 +448,41 @@ void FDhakaStage::Tick(float Dt)
     {
         if (SmokeFrame < 0)
             Poll();
+        else if (LightingPreview)
+        {
+            ++SmokeFrame;
+            Input.Dt = 1.f / 30;
+            Game.sim.speed = 0;
+            // On a cold editor cache, wait for the first street's shaders
+            // before collecting day/night references.
+            if (SmokeFrame == 10)
+                FAssetCompilingManager::Get().FinishAllCompilation();
+            if (SmokeFrame == 61 || SmokeFrame == 121 || SmokeFrame == 151)
+            {
+                if (SmokeFrame == 151)
+                {
+                    Game.avatar.zoom = .56f;
+                    Game.avatar.yaw -= 28;
+                }
+                Game.sim.clock = SmokeFrame == 121 ? 480 : 1260;
+                Game.population.updatePeople();
+            }
+            if (SmokeFrame == 91)
+            {
+                Game.avatar.zoom = 1.35f;
+                Game.avatar.yaw += 28;
+            }
+            if (SmokeFrame == 211)
+            {
+                Game.avatar.zoom = .74f;
+                Game.avatar.yaw += 36;
+            }
+            if (SmokeFrame >= 59 && SmokeFrame % 30 == 29)
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
+                    FString::Printf(TEXT("Lighting-%03d.png"), SmokeFrame), false, false);
+            if (SmokeFrame == 245)
+                Game.quit = true;
+        }
         else if (DistrictPreview)
         {
             constexpr const char* Stops[] = {"Old Dhaka", "Gulshan", "Mirpur", "Dhanmondi", "Sadarghat"};
@@ -752,6 +830,24 @@ void FDhakaStage::Tick(float Dt)
             PhotoPath.Reset();
         }
         Game.tick(Input);
+        if (LightingPreview)
+        {
+            using namespace Dhaka;
+            Game.menus.labels.clear();
+            // Compare the same shot dry and after rain, then advance the taxi.
+            if (SmokeFrame >= 151)
+            {
+                Game.sim.weather.wetness = 1;
+                Game.sim.weather.puddles = .68f;
+            }
+            if (SmokeFrame <= 90 || (SmokeFrame >= 151 && SmokeFrame <= 210))
+            {
+                const auto Facing = forward(Game.avatar.yaw);
+                const float Distance = 2.6f - .033f * FMath::Max(0, SmokeFrame - 180);
+                Game.scene.drawVehicle(37, Game.avatar.center + Facing * Distance + Facing.side() * .26f,
+                                       Facing * -1, .87f, {}, 0);
+            }
+        }
         if (CharacterPreview && SmokeFrame >= 120 && SmokeFrame < 240)
         {
             using namespace Dhaka;

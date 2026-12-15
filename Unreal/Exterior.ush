@@ -16,7 +16,7 @@ float grain = (fine.r-.52)*detail;
 float stain = .62*patch.g+.38*fine.g-.5;
 float2 bumps = float2(grain,(patch.r-.52)*detail);
 
-OutROUGHNESS = .82;
+OutROUGHNESS = .81 + .14*grain + .12*stain;
 OutNORMAL = normalize(float3(bumps*.34,1));
 OutMETALLIC = 0;
 OutEMISSIVE_COLOR = 0;
@@ -76,7 +76,12 @@ float tag = round(Finish*255);
 if (tag == 77) {
     // Faded ink and rubbed-through paper on the street lettering atlas.
     float fade = saturate(.11+.61*stain+.17*grain+.53*smoothstep(.5,.88,fine.b)*detail);
-    return lerp(base,float3(.53,.399,.25),fade)*(.93+.26*grain-.17*Weather.g);
+    float3 ink = lerp(base,float3(.53,.399,.25),fade)*(.93+.26*grain-.17*Weather.g);
+    // Only the top row contains the projecting trade boards. Paper notices
+    // share the same atlas but catch light from the shop fixtures instead.
+    if (Coords.y > .75 && pos.z > .32)
+        OutEMISSIVE_COLOR = Night*ink*(.36+.44*smoothstep(.20,.71,base.g));
+    return ink;
 }
 if (tag == 73) {
     float2 st = float2(Coords.x+3,Coords.y);
@@ -87,25 +92,66 @@ if (tag == 73) {
     float3 enamel = float3(.63,.61,.51);
     float3 panel = lerp(enamel,base,.84*fins*step(.67,st.x));
     OutMETALLIC = .42;
-    OutROUGHNESS = .48;
+    OutROUGHNESS = .46 + .19*grain + .18*stain;
     return lerp(panel,lerp(base*.36,enamel,.57*rings),fan*smoothstep(.07,.10,radius));
 }
-// Mask blue-grey glazing and amber lit panes independently. The sign bands
-// and awnings have their own painted colours in the original atlases.
-float pane = smoothstep(.024,.10,texel.b-texel.r)*(1-smoothstep(.11,.28,texel.b-texel.g));
-float amber = smoothstep(.18,.46,texel.r-texel.b)*smoothstep(.12,.34,texel.g);
-bool signBand = Model <= 4 ? Coords.y>.862 : Coords.y>.75 && Coords.y<.905;
-float glazing = painted && !signBand && Model <= 16 ? saturate(pane+amber) : 0;
+// Each wall atlas has its own number of rooms. Coordinates run from
+// the roof downwards. Restrict colour tests to the actual glazed bays so
+// warm plaster, shutters, books and striped awnings cannot become lamps.
+bool old = Model <= 4;
+bool office = Model >= 8 && Model <= 10;
+bool building = painted && Model <= 16;
+bool sideWall = old && Coords.y > .532 && Coords.y < .863 && Coords.x < .656;
+bool signBand = building && (old ? (Coords.y>.863 && Coords.y<.934) ||
+                  (Coords.y>.532 && Coords.y<.863 && Coords.x>.656)
+                : Coords.y>.75 && Coords.y<.906);
+bool upper = building && (sideWall || Coords.y < (old ? .407 : .469));
+bool lobby = building && !upper && !signBand && Model>=8 && Model<=13 &&
+             Coords.y<.75 && (office || abs(Coords.x-.5)<.163);
+float rows = old ? (Model==1 || Model==3 ? 5 : 3) :
+             Model<=7 ? (Model==6 ? 2 : 1) :
+             office ? (Model==8 ? 12 : Model==9 ? 9 : 10) :
+             Model<=13 ? (Model==11 ? 7 : Model==12 ? 5 : 6) :
+             (Model==14 ? 3 : Model==15 ? 4 : 1);
+float columns = office ? 12 : (old || (Model>=11 && Model<=13)) ? 4 : 5;
+float2 start = sideWall ? float2(.003,.528) : float2(.003,old ? .001 : .003);
+float2 span = sideWall ? float2(.65,rows==5 ? .267 : .239) : float2(.994,old ? .404 : .463);
+float2 rooms = (Coords-start)/span*float2(columns,rows);
+if (lobby) rooms = float2(Coords.x*12,(Coords.y-.472)/.275);
+float2 bay = frac(rooms);
+float centreY = sideWall ? .5 : Model==4 ? .59 : Model<=7 ? .465 : Model>=14 ? .59 : .5;
+float2 frame = abs(bay-float2(.5,centreY));
+float2 opening = sideWall ? float2(.221,.237) : Model==4 ? float2(.191,.21) :
+                 old ? float2(.282,.267) : Model<=7 ? float2(.316,.275) :
+                 office ? float2(.47,.46) : Model<=13 ? float2(.40,.42) : float2(.31,.274);
+float2 inside = 1-smoothstep(opening-.025,opening+.01,frame);
+float aperture = upper ? inside.x*inside.y : lobby ? 1 : 0;
+if (sideWall) {
+    // The side elevations omit some bays for wall adverts and blank
+    // plaster. Four bits per floor, starting at the roof, then shutters.
+    uint windows = Model==1 ? 0xcf4f4u : Model==2 ? 0x873u : Model==3 ? 0xf6ff7u : 0x4ffu;
+    uint slot = (uint)floor(rooms.y)*4u + (uint)floor(rooms.x);
+    aperture *= (windows >> min(slot,31u)) & 1u;
+}
+float cool = smoothstep(.012,.061,texel.b-texel.r);
+float amber = smoothstep(.085,.34,texel.r-texel.b)*smoothstep(.076,.29,texel.g);
+float glazing = aperture*saturate(cool+amber);
 float metal = Model == 20 || tag == 71 || tag == 74 ? 1 : 0;
 float upright = face.z < max(face.x,face.y) ? 1 : 0;
-float wallMask = (painted && !signBand && Model<=16 && Coords.y<.91 || tag==72)
+float wallMask = ((building && !signBand && Coords.y<.91) || tag==72 || tag==76)
                  ? (1-glazing)*upright : 0;
 // Rain streaks and broken plaster concentrate around the bases of walls.
 float runoff = sqrt(saturate(Texture2DSample(NoiseMap,NoiseMapSampler,uv*float2(.36,.049)).g));
-float splash = (1-smoothstep(.015,.47+.39*stain,pos.z))*saturate(.48+stain);
+// Mud wicks up the plinth, with spattered edges and deeper damp
+// pockets at the paving line. Keep horizontal treads and trim clean.
+float tide = .15+.22*patch.g+.085*runoff+.105*fine.g;
+float speckle = smoothstep(.49,.78,fine.r+.34*stain)*detail;
+float splash = wallMask*(1-smoothstep(.018,tide,pos.z))*
+               saturate(.67+.68*stain+.23*speckle+.21*Weather.g);
+float dampBase = wallMask*(1-smoothstep(.01,.083+.14*fine.g,pos.z));
 float wear = saturate(1.22*stain+.27*grain+.12);
-float weather = saturate((runoff-.48)*1.16+wear*.64+.8*splash)*wallMask;
-float3 wall = base*(.97+.16*grain-.23*wear-.30*splash);
+float weather = saturate((runoff-.48)*1.16+wear*.64+.45*splash)*wallMask;
+float3 wall = base*(.97+.16*grain-.23*wear);
 wall *= lerp(float3(1,1,1),float3(.62,.55,.41),weather);
 // Running bond brickwork below flaking plaster, tile joints on concrete.
 float2 cells = uv*float2(22,51);
@@ -123,15 +169,39 @@ wall = lerp(wall,brick,bond);
 float2 tile = abs(frac(uv*float2(4,9))-.5);
 float joint = smoothstep(.469,.5,max(tile.x,tile.y))*detail;
 if (tag == 72) wall *= 1-.34*joint;
+float3 dirt = lerp(float3(.105,.062,.033),float3(.225,.151,.084),patch.g);
+wall = lerp(wall,dirt*(.85+.4*grain),.49*splash);
+wall *= 1-.27*splash-.32*dampBase;
 float3 unitFace = face/max(length(face),1.e-12);
 float grazing = pow(1-saturate(dot(unitFace,abs(EyeDir))),3);
 float3 glass = base*float3(.74,.89,1.02)+float3(.015,.03,.049)*(1-Night);
 glass += float3(.058,.105,.16)*grazing*(1-.86*Night);
-OutROUGHNESS = lerp(lerp(.79+.09*stain,.34+.16*wear,metal),.11+.065*wear,glazing);
-OutROUGHNESS = lerp(OutROUGHNESS,.31,Weather.g*(1-glazing)*.63);
-OutMETALLIC = metal*.82;
-OutNORMAL = normalize(float3(bumps*lerp(.34+.32*bond,.018,max(glazing,metal)),1));
-float3 glow = lerp(float3(.28,.39,.54),float3(1,.5,.16),saturate(amber+.26));
-OutEMISSIVE_COLOR = Night*glazing*glow*(.26+amber*.72);
+// Tie the relief to the same seams and aggregate as the roughness map.
+float2 mortarSlope = sign(frac(cells)-.5)*smoothstep(.36,.46,edge)*(1-mortar);
+float2 tileSlope = sign(frac(uv*float2(4,9))-.5)*smoothstep(.43,.48,tile)*(1-joint);
+float2 relief = mortarSlope*(tag==76 ? detail : bond)*.21;
+if (tag==72) relief += tileSlope*detail*.16;
+float rough = clamp(.79+.13*stain+.19*grain+.09*splash+.08*mortar*bond,.55,.97);
+float brushed = .32+.19*wear+.13*grain+.10*(runoff-.5);
+OutROUGHNESS = lerp(lerp(rough,brushed,metal),.115+.085*wear+.045*grain,glazing);
+OutROUGHNESS = lerp(OutROUGHNESS,.30,Weather.g*(1-glazing)*(.58+.27*dampBase));
+OutMETALLIC = metal*(tag==71 ? .57 : .87);
+float2 surface = bumps*(.39+.24*bond+.16*splash)+relief;
+surface = lerp(surface,bumps*float2(.055,.145),metal);
+OutNORMAL = normalize(float3(lerp(surface,.019*bumps,glazing),1));
+
+// A stable room number selects an unlit room, warm bulb or cool tube.
+// Preserve painted mullions, the existing bright windows and their shading.
+float room = frac(52.982*frac(dot(floor(rooms),float2(.06711,.00584))+BuildingSeed));
+float lit = max(amber,smoothstep(office ? .83 : .68,.94,room));
+float3 bulb = lerp(float3(1,.48,.19),float3(1,.78,.45),frac(room*4.31));
+float3 glow = lerp(bulb,float3(.54,.76,1),step(.71,frac(room*7.9))*(1-.64*amber));
+float falloff = (.68+.32*(1-bay.y))*(.77+.23*smoothstep(.05,.45,texel.g+.12*texel.b));
+OutEMISSIVE_COLOR = Night*glazing*glow*lit*falloff*(.45+.75*frac(room*3.1));
+if (signBand) {
+    float letters = smoothstep(.19,.71,max(texel.g,.65*texel.r));
+    OutEMISSIVE_COLOR = Night*base*(.34+.76*letters)*(.88+.24*BuildingSeed);
+    OutROUGHNESS = .58+.13*stain+.08*grain;
+}
 if (Finish < .002) OutEMISSIVE_COLOR = base*(.8+2.5*Night);
 return lerp(wall*(1-Weather.g*(.12+.19*wallMask)),glass,glazing);
