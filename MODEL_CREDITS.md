@@ -2,6 +2,8 @@
 
 ## Blender street and café models
 
+[Streets.blend](Tools/Blender/Streets.blend) contains seven original pavement and utility meshes. Their posters and shop signs reuse the Bangla artwork from [shopfronts.swift](Tools/shopfronts.swift).
+
 [Buildings.blend](Tools/Blender/Buildings.blend) contains 40 original building modules and ten linked example assemblies. The ground floors reuse the shop artwork from the 16 street models in Data/City/Models. [The Blender guide](Tools/Blender/README.md) describes the source geometry and exports.
 
 [Dhaka.blend](Tools/Blender/Dhaka.blend) and its [21 street and café GLBs](Unreal/Data/Art/Blender) include custom vehicle, façade, tea cart, table, apron and vegetation geometry. The CNG and cycle rickshaw incorporate the project’s existing [transit parts](Tools/Blender/transit.py). The shopkeepers adapt the dressed Studio characters and their skin weights to the shared Unreal skeleton. Their aprons use the same rig. Shop signs reuse the project's Bangla lettering. The original character and prop sources are credited below.

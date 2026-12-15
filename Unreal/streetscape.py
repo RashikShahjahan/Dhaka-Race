@@ -299,19 +299,6 @@ def motorbike():
     return kit
 
 
-def materials():
-    kit = StreetKit()
-    for i in range(4):
-        for j in range(6-i):
-            kit.box(-.44+.25*j, .062+i*.127, -.16, .239,.12,.43,
-                    [0xAD5334,0xBE613F,0x993D27][(i+2*j)%3])
-    for i in range(6):
-        y = .06+.09*(i//3)
-        z = .16+.13*(i%3)
-        kit.tube((-1,y,z),(.89-.07*i,y,z),.057,0x756556)
-    return kit
-
-
 def additions(atlas, modules):
     # IDs shared with Streetscape.cpp and World.cpp. All share one texture.
     for style in range(5):
@@ -325,7 +312,9 @@ def additions(atlas, modules):
     tea.module(modules['ChaCart'])
     tea.module(modules['TradeSign'], 0, 1.965, -.55)
     yield 980, 'tea', tea.arrays()
-    for i, build in enumerate((motorbike, materials), 1):
-        yield 980+i, build.__name__, build().arrays()
+    yield 981, 'motorbike', motorbike().arrays()
+    yield 982, 'Builders', modules['Builders']
     yield 983, 'cistern', roof(False).arrays()
     yield 984, 'extension', roof(True).arrays()
+    for i, name in enumerate(('Bicycle', 'BenchPot', 'FruitCart', 'NoticeBin', 'Pole', 'Lines'), 985):
+        yield i, name, modules[name]

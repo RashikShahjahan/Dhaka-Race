@@ -38,6 +38,12 @@ build/blender/bin/python Tools/Blender/district.py Sadarghat --count 24
 
 ![Sadarghat generated from baked lots](../../docs/blender/Sadarghat.jpg)
 
+## Pavement and utility kit
+
+[Streets.blend](Streets.blend) contains seven original meshes. The bicycle, fruit cart, bench and planter, noticeboard and bin, and building supplies face Blender −Y. Keep their depths below 1.34 units to fit the pavement. The utility poles use linked copies at the endpoints of a six-unit span. Keep the cable ends at Y ±3. The game scales the span along Y to match the street. The shopfront atlas supplies the Bangla prints at runtime.
+
+Use `build/blender/bin/python Tools/Blender/streets.py --from-blend` from the repository root to export mesh edits. Running the script without that flag rebuilds the library from source and replaces its masters.
+
 ## Vehicles, street furniture and people
 
 Open [Vehicles.blend](Vehicles.blend) in Blender 4.5 to edit the six cars and vans, motorcycle, six bus liveries, occupants and signal lights. Each vehicle faces Blender +Y. Keep its origin at road level and both axles in body coordinates. The five linked copies of the first bus’s wheels are for display. The SUV’s spare wheel belongs to its body. Cars and buses share [Transit.png](../../Unreal/Data/Art/Transit.png) for printed details. The bus signs use finishes 16 and 17. After changing lamp positions, update `Scene::drawVehicle` in [World.cpp](../../Unreal/Source/DhakaLife/World.cpp).

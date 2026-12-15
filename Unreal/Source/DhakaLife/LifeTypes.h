@@ -228,7 +228,8 @@ enum class Streetscape : uint8_t { Mixed, Old, Gulshan, Mirpur, Dhanmondi };
 constexpr int Condenser = 940, RustedCondenser = 941, WideShutter = 942, NarrowShutter = 943, ServiceDoor = 944;
 constexpr int FirstVendor = 56, DesignCount = FirstVendor + 2;
 constexpr int Frontage = 960, TeaCart = 980, ParkedBike = 981, Bricks = 982, Tank = 983, Extension = 984;
-inline bool streetAddition(int id) { return id >= Frontage && id <= Extension; }
+constexpr int Bicycle = 985, BenchPot = 986, FruitCart = 987, NoticeBin = 988, UtilityPole = 989, CableSpan = 990;
+inline bool streetAddition(int id) { return id >= Frontage && id <= CableSpan; }
 
 // Shared with buildings.py. The site and save-game records stay unchanged.
 struct BuildingPlan

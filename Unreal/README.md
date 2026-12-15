@@ -105,7 +105,7 @@ Run `./Play.command -DhakaSmoke -RenderOffscreen -unattended -nosound` for a ren
 
 ## Editing the city
 
-The [Blender library](../Tools/Blender/README.md) supplies 95 GLBs for transit, architecture, retail, café furniture, vegetation and shopkeepers. Its guide covers re-exporting mesh edits, swapping Bangla signs and rebuilding the two vendor assets.
+The [Blender library](../Tools/Blender/README.md) supplies 102 GLBs for transit, architecture, retail, café furniture, vegetation and shopkeepers. Its guide covers re-exporting mesh edits, swapping Bangla signs and rebuilding the two vendor assets.
 
 Edit [Data/City](Data/City) and start a new play session. Play.command, Play In Editor, the native test and both Mac build modes check the source files before loading or staging the city. To refresh just the archive, run `python3 bake.py` here. To update a packaged app, run `./build-mac.sh --package` again.
 
@@ -156,7 +156,9 @@ The world seed, district name, lot position and orientation drive the choices in
 
 The `old`, `gulshan`, `mirpur` and `dhanmondi` profiles also select street details at load time. Old Dhaka has arcaded galleries, utility wires, hanging signs and laundry. Gulshan has taller facades with metal sun fins and broad canopies. Mirpur has exposed concrete frames, brick infill and unfinished rooftops. Dhanmondi has brick piers, planted terraces and broadleaf trees.
 
-[streetscape.py](streetscape.py) builds the meshes. Run `swift Tools/shopfronts.swift` at the repository root to regenerate the Bangla signs and posters. [Streetscape.cpp](Source/DhakaLife/Streetscape.cpp) checks the outer pavement for space for carts, parked bikes and building supplies after loading the baked lots. These additional props are outside the lot editor. Fruit stalls use the existing shop interaction. Tea carts are scenery. The chipped tiles, worn kerbs and open drains are material effects on the existing walkable surface.
+[streetscape.py](streetscape.py) builds the meshes. Run `swift Tools/shopfronts.swift` at the repository root to regenerate the Bangla signs and posters. [Streetscape.cpp](Source/DhakaLife/Streetscape.cpp) checks the outer pavement for space for carts, parked bikes and building supplies after loading the baked lots. These additional props are outside the lot editor. Fruit stalls use the existing shop interaction. Tea carts and umbrella fruit carts are scenery. The chipped tiles, worn kerbs and cast-iron drains are material effects on the existing walkable surface.
+
+[Streets.blend](../Tools/Blender/Streets.blend) adds bicycles, shaded fruit carts, benches with planters, noticeboards with bins, building supplies, utility poles and cable spans. The city chooses street furniture by district after placing the original shops. Nearby utility spans preserve the two original anchor points and stretch only the cables. Run `./Play.command -DhakaStreetSmoke -RenderOffscreen -unattended -nosound` to inspect actual placements near the starting district. The preview hides nearby pedestrians for clarity and saves six views under `Saved/Street-*.png`.
 
 Run `./Play.command -DhakaDistrictSmoke -RenderOffscreen -unattended -nosound` to capture three views without the HUD for each of Old Dhaka, Gulshan, Mirpur, Dhanmondi and Sadarghat under `Saved/District-*.png`, in that order starting at zero. Frame 36 focuses on a nearby condenser if one faces the camera. Frames 46 and 76 show the street. [World.cpp](Source/DhakaLife/World.cpp) places the [Poly Haven wall fittings](../MODEL_CREDITS.md#poly-haven-building-details) only on nearby buildings at street zoom. Side shutters and service doors are decorative. Shop entrances remain on the front.
 

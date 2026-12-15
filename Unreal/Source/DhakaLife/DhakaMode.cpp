@@ -127,7 +127,8 @@ bool FDhakaStage::Start()
     WeatherPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaWeatherSmoke"));
     PhonePreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaPhoneSmoke"));
     FacadePreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaFacadeSmoke"));
-    DistrictPreview = FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
+    StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
+    DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     if (LightingPreview || DistrictPreview || CharacterPreview || PhonePreview || WeatherPreview || MotionPreview ||
         FParse::Param(FCommandLine::Get(), TEXT("DhakaSmoke")))
         SmokeFrame = TrafficPreview ? 99 : 0;
@@ -524,6 +525,44 @@ void FDhakaStage::Tick(float Dt)
             if (SmokeFrame == 335)
                 Game.quit = true;
         }
+        else if (StreetPreview)
+        {
+            using namespace Dhaka;
+            constexpr int Models[] = {FruitCart, Bicycle, BenchPot, NoticeBin, Bricks, 22};
+            const int32 Frame = SmokeFrame++;
+            int32 Index = Frame / 40;
+            if (Frame == 10)
+                FAssetCompilingManager::Get().FinishAllCompilation();
+            if (Index >= UE_ARRAY_COUNT(Models))
+                Game.quit = true;
+            else if (Frame % 40 == 0)
+            {
+                Game.sim.speed = 0;
+                PreviewSite = -1;
+                float Best = 1.e6f;
+                for (int I = 0; I < int(Game.city.sites.size()); ++I)
+                {
+                    const auto& S = Game.city.sites[I];
+                    if (S.model != Models[Index])
+                        continue;
+                    float Distance = (S.point - Game.city.places[Game.city.home].spawn).length();
+                    if (Distance < Best)
+                    {
+                        Best = Distance;
+                        PreviewSite = I;
+                    }
+                }
+                if (PreviewSite >= 0)
+                {
+                    const auto& S = Game.city.sites[PreviewSite];
+                    Game.avatar.center = S.point - forward(S.yaw) * .28f;
+                    Game.avatar.yaw = S.yaw;
+                }
+            }
+            else if (Frame % 40 == 37 && PreviewSite >= 0)
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
+                    FString::Printf(TEXT("Street-%d.png"), Models[Index]), false, false);
+        }
         else if (FacadePreview)
         {
             Game.sim.speed = 0;
@@ -906,7 +945,25 @@ void FDhakaStage::Tick(float Dt)
             PhotoPath.Reset();
         }
         Game.tick(Input);
-        if (FacadePreview && !Game.quit)
+        if (StreetPreview && PreviewSite >= 0 && !Game.quit)
+        {
+            using namespace Dhaka;
+            const auto& S = Game.city.sites[PreviewSite];
+            Game.menus.labels.clear();
+            // Handheld accessories need their carrier's skeleton. Hide both
+            // halves of the pair while inspecting the placement.
+            std::erase_if(Game.scene.draws, [&](const Draw& D)
+            {
+                return (D.character && (D.Origin.flat() - S.point).length() < .9f) ||
+                       D.Id == GroceryBag || (D.Id >= 27 && D.Id <= 29) || (D.Id >= 903 && D.Id <= 906);
+            });
+            if (S.model == 22)
+                Game.scene.view(at(S.point - forward(S.yaw) * (.5f * S.d), .94f), S.yaw + 34, -14, .95f, false);
+            else
+                Game.scene.view(at(S.point, .46f * S.h + PavingHeight), S.yaw + 19, 14,
+                                std::max(.19f, .69f * S.h), false);
+        }
+        else if (FacadePreview && !Game.quit)
         {
             // Isolate each assembled shop from neighbouring lots.
             using namespace Dhaka;

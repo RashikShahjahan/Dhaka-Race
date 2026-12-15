@@ -104,6 +104,47 @@ void City::dressStreets()
             }
         }
     }
+    // Dress remaining pavement after the interactive lots and original carts
+    // have their indices. Walkers follow the line .32 from the kerb. These
+    // footprints begin at least .46 out, even beneath the fruit umbrellas.
+    constexpr int mix[][6] = {
+        {Bicycle, BenchPot, FruitCart, NoticeBin, Bicycle, FruitCart},
+        {FruitCart, Bicycle, FruitCart, NoticeBin, FruitCart, Bicycle},
+        {BenchPot, NoticeBin, Bicycle, BenchPot, NoticeBin, BenchPot},
+        {NoticeBin, FruitCart, Bicycle, Bicycle, Bricks, Bricks},
+        {BenchPot, Bicycle, BenchPot, NoticeBin, FruitCart, BenchPot}};
+    for (int i = 0; i < int(streets.size()); ++i)
+    {
+        const Street& s = streets[i];
+        if (districtByStreet[i] < 0 || s.length < 2.9f || s.divided || (edges[3*i+2] & 8))
+            continue;
+        for (int side : {-1, 1})
+        {
+            uint32_t seed = weatherSeed(0x7214ac13u + 2*i + (side > 0));
+            if (seed % 100 >= (s.style == Streetscape::Mixed ? 38 : 62))
+                continue;
+            int model = mix[int(s.style)][(seed >> 8) % 6];
+            V3 size = meshes.at(model).size * .18f;
+            V2 out = s.along.side() * side;
+            float margin = std::max(1.16f, s.width + .48f + size.X * .5f);
+            if (s.length <= 2 * margin)
+                continue;
+            for (int attempt = 0; attempt < 3; ++attempt)
+            {
+                float along = margin + (s.length - 2 * margin) * ((seed >> 16) / 65535.f);
+                V2 p = s.start + s.along * along + out * (s.width + .59f);
+                Site prop{p, out.yaw(), size.X, size.Y, size.Z, model};
+                int bx = int(std::floor(p.X / 16)), by = int(std::floor(p.Y / 16));
+                if (clearVerge(*this, prop, bx, by))
+                {
+                    blocks[{bx, by}].sites.push_back(int(sites.size()));
+                    sites.push_back(prop);
+                    break;
+                }
+                seed = weatherSeed(seed);
+            }
+        }
+    }
     siteDetail.resize(sites.size());
 }
 } // namespace Dhaka

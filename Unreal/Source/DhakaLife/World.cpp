@@ -719,7 +719,21 @@ void Scene::street()
                 if (streetAddition(s.model) && (s.point - avatar.center).length() > 12)
                     continue;
                 if (s.model == 22)
-                    draw(22, at(s.point), s.yaw, {1, 1, s.d / 6});
+                {
+                    // Preserve both pole positions on the original span. Stretch
+                    // the wires alone and use the old single mesh at a distance.
+                    V2 axis = forward(s.yaw);
+                    float along = std::clamp((eye - s.point).dot(axis), -.5f * s.d, .5f * s.d);
+                    if ((eye - s.point - axis * along).length() < 10)
+                    {
+                        for (float end : {-.5f, .5f})
+                            draw(UtilityPole, at(s.point + axis * (end * s.d), PavingHeight), s.yaw,
+                                 {.18f, .18f, .18f}).Texture = Frontage;
+                        draw(CableSpan, at(s.point, PavingHeight), s.yaw, {.18f, .18f, s.d / 6}).Texture = Frontage;
+                    }
+                    else
+                        draw(22, at(s.point), s.yaw, {1, 1, s.d / 6});
+                }
                 else if (s.model == 21)
                     drawVehicle(21, s.point, forward(s.yaw), .722f, {}, 0);
                 else

@@ -1200,15 +1200,29 @@ int main(int argc, char** argv)
     }
     g.scene.draws.clear();
     assert(g.city.images.count(Frontage));
-    int propCounts[3]{};
+    int propCounts[NoticeBin - TeaCart + 1]{};
     for (const auto& s : g.city.sites)
         if (streetAddition(s.model))
         {
-            assert(s.solid() && s.model >= TeaCart && s.model <= Bricks);
+            assert(s.solid() && ((s.model >= TeaCart && s.model <= Bricks) ||
+                                 (s.model >= Bicycle && s.model <= NoticeBin)));
+            if (s.model >= Bicycle)
+            {
+                assert(s.d <= .241f);
+                V2 f = forward(s.yaw);
+                for (float x : {-.5f, .5f})
+                    for (float z : {-.5f, .5f})
+                        assert(g.city.streetHeight(s.point + f.side() * (s.w * x) + f * (s.d * z)) == PavingHeight);
+            }
             assert(g.city.streetHeight(s.point) == PavingHeight);
             ++propCounts[s.model - TeaCart];
         }
     assert(propCounts[0] && propCounts[1] && propCounts[2]);
+    for (int model : {Bicycle, BenchPot, FruitCart, NoticeBin})
+    {
+        assert(propCounts[model - TeaCart] > 0);
+        std::cout << "Pavement model " << model << " placements " << propCounts[model - TeaCart] << "\n";
+    }
     validateCharacterControls();
     validateAnimation(g);
     validateWaterView(g);

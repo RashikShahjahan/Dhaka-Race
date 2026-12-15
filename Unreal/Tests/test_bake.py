@@ -147,7 +147,7 @@ class BakeTest(unittest.TestCase):
             self.assertEqual(len(print_uv), 4)
             self.assertTrue(all(.75*i < t < .75*i+.25 for pair in print_uv for t in pair))
         assets = list(additions(b'paint', modules))
-        self.assertEqual([m for m, _, _ in assets], list(range(960, 985)))
+        self.assertEqual([m for m, _, _ in assets], list(range(960, 991)))
         self.assertEqual([a[6] for _, _, a in assets if a[6]], [b'paint'])
         for model, name, arrays in assets:
             with self.subTest(name=name):
@@ -157,6 +157,16 @@ class BakeTest(unittest.TestCase):
                 self.assertTrue(all(i < count for i, in struct.iter_unpack('<I', faces)))
                 self.assertTrue(all(abs(sum(v*v for v in n)-1) < .001
                                     for n in struct.iter_unpack('<3f', normals)))
+                if model in (982, 985, 986, 987, 988):
+                    _, y, z = zip(*struct.iter_unpack('<3f', xyz))
+                    self.assertLess(abs(min(y)), .01)
+                    self.assertLess((max(z)-min(z))*.18, .241)
+                    if model in (982, 987, 988):
+                        self.assertIn(77, tint[3::4])
+                if model == 990:
+                    _, y, z = zip(*struct.iter_unpack('<3f', xyz))
+                    self.assertEqual((min(z), max(z)), (-3, 3))
+                    self.assertGreater(min(y)*.18, .8)
                 if model < 980:
                     limit = 7.61 if 972 <= model <= 975 else 7.51
                     self.assertTrue(all(abs(x) <= limit for x, y, z in struct.iter_unpack('<3f', xyz)))

@@ -335,7 +335,8 @@ def facade_props(folder):
 
 def street_modules(folder):
     return {name: glb(folder / (name + '.glb'), workshop=True)
-            for name in ('GalleryBay', 'SunScreen', 'BrickScreen', 'ShopBay', 'TradeSign', 'ChaCart')}
+            for name in ('GalleryBay', 'SunScreen', 'BrickScreen', 'ShopBay', 'TradeSign', 'ChaCart',
+                         'Builders', 'Bicycle', 'BenchPot', 'FruitCart', 'NoticeBin', 'Pole', 'Lines')}
 
 
 def models(data, places):
