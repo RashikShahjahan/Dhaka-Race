@@ -76,6 +76,9 @@ class BakeTest(unittest.TestCase):
                 self.assertEqual(len(tint), count*4)
                 self.assertIn(len(uv), (0, count*8))
                 self.assertTrue(all(i < count for i, in struct.iter_unpack('<I', indices)))
+                if slot == 621:
+                    self.assertTrue({75, 244, 245}.issubset(tint[3::4]))
+                    self.assertGreater(max(z for _, _, z in struct.iter_unpack('<3f', xyz)), .42)
                 if 630 <= slot <= 636:
                     self.assertTrue({0, 75, 201}.issubset(tint[3::4]))
                 if 630 <= slot <= 635:

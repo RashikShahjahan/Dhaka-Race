@@ -151,3 +151,51 @@ def coach():
     for y in (.184, .204, .224):
         b.box(0, y, .83, .201, .006, .008, METAL)
     return Body.arrays(b)
+
+
+def cycle():
+    b = StreetKit()
+    crimson = (0xc52241, 245)
+    # Mudguard stays, fork crown, bell and brake cables.
+    fender(b, 0, .103, .322, .111, .028, crimson)
+    oval(b, -.047, .328, .24, .014, .012, .014, GOLD)
+    for s in (-1, 1):
+        hub = (s*.014, .103, .322)
+        b.tube(hub, (s*.014, .164, .419), .002, METAL)
+        b.tube(hub, (s*.012, .166, .225), .002, METAL)
+        b.tube(hub, (s*.01, .219, .277), .005, METAL)
+        b.tube((s*.056, .317, .227), (s*.067, .303, .201), .003, METAL)
+        cable = [(s*.056, .317, .227), (s*.04, .31, .292),
+                 (s*.017, .282, .315), (s*.012, .237, .286)]
+        for a, end in zip(cable, cable[1:]):
+            b.tube(a, end, .0018, BLACK)
+        # Chainring and rear sprocket.
+        b.tube((.022, .109+s*.036, .1), (.022, .103+s*.016, -.201), .003, BLACK)
+        b.tube((s*.015, .109, .1), (s*.035, .109, .1), .01, METAL)
+        # Polished grab rails and a fluted tread at the edge of the step.
+        b.tube((s*.146, .283, -.127), (s*.146, .349, -.127), .005, GOLD)
+        b.tube((s*.146, .349, -.127), (s*.146, .349, -.26), .006, GOLD)
+        oval(b, s*.146, .348, -.127, .009, .01, .009, METAL)
+        b.tube((s*.141, .166, -.13), (s*.141, .166, -.011), .004, METAL)
+        for j in range(5):
+            b.box(s*.078, .165, -.025-j*.021, .103, .004, .006, BLACK)
+        oval(b, s*.143, .184, -.347, .011, .019, .011, crimson)
+    def rim(t):
+        return (.022, .109+.036*cos(t), .1+.036*sin(t))
+
+    for i in range(24):
+        a, end = i*pi/12, (i+1)*pi/12
+        b.tube(rim(a), rim(end), .004, METAL)
+        if i % 4 == 0:
+            b.tube((.022, .109, .1), rim(a), .003, METAL)
+    oval(b, 0, .285, .038, .042, .014, .055, (0x30262a, 244))
+    shell(b, [(.284, .157, -.305, -.114, .034), (.292, .16, -.308, -.11, .035),
+              (.296, .16, -.308, -.11, .035), (.308, .15, -.303, -.117, .036)],
+          [crimson, GOLD, (0xd32a53, 244)])
+    # Brass trim under the hand-painted lotus panel.
+    b.tube((-.16, .192, -.36), (.16, .192, -.36), .005, GOLD)
+    for i in range(-6, 7):
+        x = i*.023
+        b.tube((x, .191, -.36), (x, .175, -.36), .002, GOLD)
+        oval(b, x, .17, -.36, .007, .012, .007, (GOLD, crimson, GREEN)[i%3])
+    return Body.arrays(b)

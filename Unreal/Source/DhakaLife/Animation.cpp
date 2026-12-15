@@ -186,7 +186,7 @@ void Scene::drawTransfer()
         draw(908, at(sill - t.dir * (.224f * openDoor), .045f), out.yaw());
     }
     if (t.phase == Transfer::ExitRickshaw)
-        draw(21, at(t.vehicle, city.streetHeight(t.vehicle)), t.dir.yaw(), {.722f, .722f, .722f});
+        drawVehicle(21, t.vehicle, t.dir, .722f, {}, 0);
     actor({Role::Player, household.selected}, household.selected, at(feet, height), angle, .195f,
           cycle && u > .79f ? Clip::Sit : Clip::Walk);
     auto& motion = animations.at({Role::Player, household.selected});

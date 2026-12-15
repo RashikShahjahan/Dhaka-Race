@@ -7,7 +7,7 @@ import struct
 from facades import dress
 from streetscape import additions
 from vehicles import Body, FLEET, accessories, motorcycle, vehicle
-from transit import cng, coach, motor_axle
+from transit import cng, coach, cycle, motor_axle
 
 
 # IDs are shared with layout.cpp and World.cpp. Landmark IDs follow the place table.
@@ -218,7 +218,7 @@ def traffic_parts(data):
     for front in (False, True):
         yield 680+front, 'CNG axle', motor_axle(False, front)
         yield 668+front, 'Bus axle', motor_axle(True, front)
-    bus_frame = coach()
+    frames = {30: coach(), 21: cycle()}
 
     # The supplied Studio meshes are independent quads. Vertex spans cover
     # tyres, hubs and spokes, leaving the forks attached to the chassis.
@@ -256,8 +256,8 @@ def traffic_parts(data):
                 mesh[2] = mesh[2].replace(bytes.fromhex('ff482500'), bytes.fromhex('911912ff'))
                 mesh.extend((b''.join(struct.pack('<6I', i, i+1, i+2, i, i+2, i+3)
                                       for i in range(0, len(quads)*4, 4)), b'', b''))
-                if not index and group == 30:
-                    frame = bus_frame
+                if not index:
+                    frame = frames[group]
                     start = len(mesh[0])//12
                     mesh[0] += frame[0]
                     mesh[1] += frame[1]

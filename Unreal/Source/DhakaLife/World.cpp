@@ -694,7 +694,7 @@ void Scene::street()
                 if (s.model == 22)
                     draw(22, at(s.point), s.yaw, {1, 1, s.d / 6});
                 else if (s.model == 21)
-                    draw(21, at(s.point, .018f), s.yaw, {.722f, .722f, .722f});
+                    drawVehicle(21, s.point, forward(s.yaw), .722f, {}, 0);
                 else
                 {
                     float depth = (at(s.point, s.h * .5f) - camera.Position).dot(camera.Forward);
