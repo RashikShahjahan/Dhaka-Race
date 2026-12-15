@@ -655,17 +655,27 @@ void FDhakaStage::Tick(float Dt)
                 Game.avatar.room.table = -1;
                 Game.avatar.room.pos = {-2.f, 1.2f};
             }
-            if (SmokeFrame == 485)
+            if (SmokeFrame >= 485 && SmokeFrame <= 565 && (SmokeFrame - 485) % 20 == 0)
             {
-                auto Market = std::find_if(Game.city.sites.begin(), Game.city.sites.end(), [&](const Site& S)
+                constexpr const char* Shops[] = {"market", "home", "transit", "salon", "PHULBAGAN"};
+                const char* Kind = Shops[(SmokeFrame - 485) / 20];
+                for (int Model = 1; Model <= 16; ++Model)
                 {
-                    return S.model <= 16 && !Game.city.stores[S.model].empty() &&
-                           Game.city.stores[S.model].front().kind == "market";
-                });
-                if (Market != Game.city.sites.end())
-                    Game.avatar.room = {int(Market - Game.city.sites.begin()), 0};
+                    const auto& Signs = Game.city.stores[Model];
+                    auto Sign = std::find_if(Signs.begin(), Signs.end(), [&](const Store& Shop)
+                                             { return Shop.kind == Kind || Shop.name == Kind; });
+                    if (Sign == Signs.end())
+                        continue;
+                    auto SiteIt = std::find_if(Game.city.sites.begin(), Game.city.sites.end(),
+                                               [&](const Site& S) { return S.model == Model; });
+                    if (SiteIt != Game.city.sites.end())
+                    {
+                        Game.avatar.room = {int(SiteIt - Game.city.sites.begin()), int(Sign - Signs.begin())};
+                        break;
+                    }
+                }
             }
-            if (SmokeFrame == 502)
+            if (SmokeFrame == 582)
                 Game.quit = true;
             if (SmokeFrame >= (TrafficPreview ? 139 : 59) && SmokeFrame % 20 == 19)
                 FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
@@ -910,6 +920,8 @@ void FDhakaStage::Tick(float Dt)
                 Scene.view({0, 1.24f, 1.65f}, -61, 12, .94f, false);
             else if (SmokeFrame < 485)
                 Scene.view({-3.12f, .87f, -.95f}, -69, 17, 1.22f, false);
+            else if (SmokeFrame >= 505)
+                Scene.view({-3.12f, .88f, -.95f}, -69, 17, 1.4f, false);
             else
                 Scene.view({-3.12f, 1.08f, -.95f}, -54, 20, .93f, false);
         }

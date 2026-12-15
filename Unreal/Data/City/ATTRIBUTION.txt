@@ -781,6 +781,14 @@ https://polyhaven.com/a/plastic_crate_01
 https://polyhaven.com/a/food_apple_01
 https://polyhaven.com/a/lemon
 https://polyhaven.com/a/food_lime_01
+https://polyhaven.com/a/potted_plant_04
+https://polyhaven.com/a/potted_plant_02
+https://polyhaven.com/a/sofa_02
+https://polyhaven.com/a/sofa_03
+https://polyhaven.com/a/painted_wooden_sofa
+https://polyhaven.com/a/jug_01
+https://polyhaven.com/a/brass_vase_02
+https://polyhaven.com/a/ceramic_vase_01
 Geometry adapted for real-time rendering with 1K diffuse textures.
 
 Additional road textures by Poly Haven under CC0 1.0

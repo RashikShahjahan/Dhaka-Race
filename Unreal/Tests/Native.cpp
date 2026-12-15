@@ -1874,15 +1874,25 @@ int main(int argc, char** argv)
                 return std::count_if(g.scene.draws.begin(), g.scene.draws.end(), [&](const Draw& draw)
                                      { return draw.Id == mesh && draw.Texture == texture; });
             };
+            assert(instances(RoomLayout::Planter, RoomLayout::Planter) == 4);
+            assert(instances(RoomLayout::Foliage, RoomLayout::Foliage) == 4);
+            assert(instances(RoomLayout::Succulent, RoomLayout::Succulent) >= 1);
             auto& venue = g.actions.venue();
             if (venue.kind == "tea" || venue.kind == "hotel")
             {
+                assert(instances(RoomLayout::Jug, RoomLayout::Jug) == 1);
                 assert(instances(RoomLayout::Chair, RoomLayout::Chair) == 4);
                 assert(instances(RoomLayout::Teapot, RoomLayout::Cup) == 1);
                 assert(instances(RoomLayout::Cup, RoomLayout::Cup) == (venue.stock.empty() ? 7 : 8));
                 for (const Draw& draw : g.scene.draws)
                     if (draw.Id == RoomLayout::Chair)
                         assert((draw.Origin.Z - RoomLayout::islandZ) * draw.Z.Z > 0);
+            }
+            if (venue.kind == "home" || venue.kind == "transit" || venue.kind == "salon" || venue.kind == "bank")
+            {
+                int seat = venue.kind == "home" ? RoomLayout::Sofa
+                         : venue.kind == "transit" ? RoomLayout::Bench : RoomLayout::Settee;
+                assert(instances(seat, seat) == 2);
             }
             if (venue.kind == "market")
             {

@@ -13,8 +13,16 @@ The [CC0](https://polyhaven.com/license) models in `Unreal/Data/Art/PolyHaven` a
 | [Food Apple 01](https://polyhaven.com/a/food_apple_01) | Front tray | 408 |
 | [Lemon](https://polyhaven.com/a/lemon) | Three layers in each crate | 300 |
 | [Food Lime 01](https://polyhaven.com/a/food_lime_01) | Back tray | 401 |
+| [Potted Plant 04](https://polyhaven.com/a/potted_plant_04) | Counter and florist display | 3,484 |
+| [Potted Plant 02](https://polyhaven.com/a/potted_plant_02) | Floor pot and foliage with a shared pivot | 11,051 |
+| [Sofa 02](https://polyhaven.com/a/sofa_02) | Bank and salon seating | 2,728 |
+| [Sofa 03](https://polyhaven.com/a/sofa_03) | Lobby seating | 5,300 |
+| [Painted Wooden Sofa](https://polyhaven.com/a/painted_wooden_sofa) | Travel agency seating | 5,200 |
+| [Jug 01](https://polyhaven.com/a/jug_01) | Café counter | 1,200 |
+| [Brass Vase 02](https://polyhaven.com/a/brass_vase_02) | Jewellery and flower shops | 1,199 |
+| [Ceramic Vase 01](https://polyhaven.com/a/ceramic_vase_01) | Flower shops and waiting rooms | 1,396 |
 
-The tea set, crate and fruit were simplified with meshoptimizer 0.24.0 before export. Keep the GLB meshes named `chair`, `cup`, `teapot`, `crate`, `apple`, `lemon` and `lime` with transforms applied in metres. The baker selects each mesh by name and ignores scene transforms.
+The tea set, crate and fruit were simplified with meshoptimizer 0.24.0 before export. Keep the GLB mesh names from `shop_props` in `Unreal/models.py` with transforms applied in metres. The baker selects each mesh by name and ignores scene transforms.
 
 ## Character and prop kits
 

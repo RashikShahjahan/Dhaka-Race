@@ -109,7 +109,7 @@ def glb(path, extra=None, *, prop=None):
         if len(doc['images']) != 1:
             raise ValueError('Expected one embedded atlas per textured model')
         image = bytes(view(doc['images'][0]['bufferView']))
-    smooth = prop in ('chair', 'crate', 'cup', 'teapot')
+    finish = 75 if prop == 'brass' else 245 if prop in ('chair', 'crate', 'cup', 'teapot', 'porcelain', 'jug') else 255
     for layer, mesh in enumerate(layers):
         for part in mesh['primitives']:
             if part.get('mode', 4) != 4:
@@ -127,7 +127,7 @@ def glb(path, extra=None, *, prop=None):
                     colors.extend((*map(gamma, rgb[:3]), 255))
             else:
                 # Glazed ceramics and moulded plastic use the smooth finish in M_Dhaka.
-                colors.extend((b'\xff\xff\xff\xf5' if smooth else b'\xff' * 4) * len(points))
+                colors.extend(bytes((255, 255, 255, finish)) * len(points))
             if image:
                 for u, v in values(attributes['TEXCOORD_0'], 'VEC2'):
                     uv.extend(struct.pack('<ff', u, 1 - v))
@@ -288,6 +288,15 @@ def shop_props(folder):
     yield 927, 'apple', glb(folder / 'food_apple_01.glb', prop='apple')
     yield 928, 'lemon', glb(folder / 'lemon.glb', prop='lemon')
     yield 929, 'lime', glb(folder / 'food_lime_01.glb', prop='lime')
+    yield 930, 'succulent', glb(folder / 'potted_plant_04.glb', prop='succulent')
+    yield 931, 'planter', glb(folder / 'potted_plant_02.glb', prop='planter')
+    yield 932, 'foliage', glb(folder / 'potted_plant_02_leaves.glb', prop='foliage')
+    yield 933, 'settee', glb(folder / 'sofa_02.glb', prop='settee')
+    yield 934, 'sofa', glb(folder / 'sofa_03.glb', prop='sofa')
+    yield 935, 'bench', glb(folder / 'painted_wooden_sofa.glb', prop='bench')
+    yield 936, 'jug', glb(folder / 'jug_01.glb', prop='jug')
+    yield 937, 'brass', glb(folder / 'brass_vase_02.glb', prop='brass')
+    yield 938, 'porcelain', glb(folder / 'ceramic_vase_01.glb', prop='porcelain')
 
 
 def models(data, places):

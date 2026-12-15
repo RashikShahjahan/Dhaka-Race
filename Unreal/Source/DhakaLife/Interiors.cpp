@@ -47,6 +47,11 @@ Layout layoutOf(const Store& shop)
     return Layout::Market;
 }
 
+bool waitingRoom(Layout layout)
+{
+    return layout == Layout::Bank || layout == Layout::Travel || layout == Layout::Lobby || layout == Layout::Salon;
+}
+
 // Batch each fitted room into one immutable, vertex-painted mesh. Stage owns
 // its buffers after first use, so a city of shops only costs one mesh per layout.
 struct Fittings
@@ -95,22 +100,6 @@ struct Fittings
 
     static constexpr int wood = 0x874931, dark = 0x492f2b, honey = 0xd68f50, cream = 0xffe9be, brass = 0xf7b643;
     static constexpr int goods[] = {0xd84937, 0xf8bb41, 0x247975, 0x89af66, 0xefe1bb, 0x434979, 0xcd6a7e};
-
-    void plant(float x, float y, float z, bool flowers = false)
-    {
-        round(x, y, z, .17f, .23f, .34f, 0xba5936);
-        round(x, y + .31f, z, .25f, .25f, .07f, 0xec8651);
-        for (int i = 0; i < 9; ++i)
-        {
-            V3 r = at(forward(i * 40.f));
-            float h = .46f + .16f * (i % 3);
-            V3 base{x, y + .36f, z}, tip = base + r * .36f + V3{0, h, 0};
-            V3 mid = base + r * .28f + V3{0, h * .8f, 0}, side = at(forward(i * 40.f + 90)) * .13f;
-            quad(base, mid - side, tip, mid + side, {0, 1, 0}, i % 2 ? 0x61a55c : 0x278263);
-            if (flowers)
-                round(tip.X, tip.Y, tip.Z, .06f, .105f, .115f, goods[i % 2]);
-        }
-    }
 
     void rack(float x, Layout layout)
     {
@@ -204,29 +193,16 @@ struct Fittings
             table(x, z);
             return;
         }
-        if (layout == Layout::Bank || layout == Layout::Travel || layout == Layout::Lobby ||
-            layout == Layout::Salon)
-        {
-            float side = x < 0 ? -1 : 1;
-            box(x, .25f, z, 1.04f, .42f, 2.43f, dark);
-            box(x + side * .46f, .68f, z, .22f, .91f, 2.5f, accent);
-            for (int i = -1; i <= 1; i++)
-            {
-                box(x, .48f, z + i * .79f, .91f, .16f, .76f, accent);
-                box(x + side * .33f, .82f, z + i * .79f, .18f, .55f, .76f, accent);
-            }
-            for (float end : {-1.f, 1.f})
-                box(x, .49f, z + end * 1.24f, 1.05f, .67f, .16f, wood);
+        if (waitingRoom(layout))
             return;
-        }
         box(x, .43f, z, 1.32f, .86f, 2.62f, wood);
         box(x, .9f, z, 1.39f, .09f, 2.7f, honey);
         for (int k = -1; k <= 1; ++k)
         {
             float pos = z + k * .83f;
             if (layout == Layout::Flowers)
-                plant(x, .95f, pos, true);
-            else if (layout == Layout::Jewellery)
+                continue;
+            if (layout == Layout::Jewellery)
             {
                 box(x, .98f, pos, 1.18f, .08f, .78f, accent);
                 for (int i = -1; i <= 1; i++)
@@ -287,8 +263,6 @@ struct Fittings
             }
             box(s * 3.1f, .18f, -3.98f, 3.8f, .36f, .15f, accent);
             rack(s * 3.45f, layout);
-            plant(s * 4.27f, .01f, -3.28f);
-            plant(s * 4.21f, .01f, 1.92f, true);
             island(s * islandX, layout, accent);
             // Brass pendant shades with glowing diffusers.
             for (float z : {1.84f, -.85f})
@@ -320,7 +294,6 @@ struct Fittings
         if (!cafe)
             for (int i = 0; i < 3; i++)
                 box(-1.74f, 1.06f + .07f * i, 1.67f, .62f, .065f, .41f, goods[i]);
-        plant(2.68f, 1.02f, 1.67f, true);
     }
 };
 } // namespace
@@ -366,6 +339,38 @@ void Scene::drawRoom()
         Fittings{city.meshes[id]}.build(layout);
     draw(id, {});
     const bool cafe = layout == Layout::Tea || layout == Layout::Restaurant;
+    // The pot and leaves have distinct textures but share a floor pivot.
+    for (float side : {-1.f, 1.f})
+    {
+        for (float z : {-3.28f, 1.92f})
+        {
+            float yaw = side * (z > 0 ? 35 : 145);
+            for (int part : {Planter, Foliage})
+                draw(part, {side * 4.23f, 0, z}, yaw, {1.15f, 1.15f, 1.15f});
+        }
+        float x = side * islandX;
+        if (waitingRoom(layout))
+        {
+            // Face the central aisle within the existing collision footprint.
+            float yaw = 90 * side;
+            if (layout == Layout::Lobby)
+                draw(Sofa, {x, 0, islandZ}, yaw, {.94f, .94f, .94f});
+            else if (layout == Layout::Travel)
+                draw(Bench, {x, 0, islandZ}, yaw);
+            else
+                draw(Settee, {x, 0, islandZ}, yaw, {1.28f, 1.22f, 1.22f});
+        }
+        if (layout == Layout::Flowers)
+            for (int k = -1; k <= 1; ++k)
+            {
+                float z = islandZ + k * .83f;
+                draw(Succulent, {x - side * .26f, .945f, z}, k * 115, {2.4f, 2.4f, 2.4f});
+                draw(k == 0 ? BrassVase : CeramicVase, {x + side * .25f, .945f, z}, k * 54, {1.4f, 1.4f, 1.4f});
+            }
+    }
+    draw(Succulent, {2.68f, 1.02f, 1.67f}, 35, {1.9f, 1.9f, 1.9f});
+    if (waitingRoom(layout) || layout == Layout::Jewellery)
+        draw(layout == Layout::Jewellery ? BrassVase : CeramicVase, {-2.55f, 1.02f, 1.65f});
     // Match the clerk's hand height and the existing seated poses.
     constexpr V3 cupScale{1.75f, 1.75f, 1.75f};
     if (cafe)
@@ -378,6 +383,7 @@ void Scene::drawRoom()
             }
         for (int i = 0; i < 3; ++i)
             draw(Cup, {-1.8f + i * .38f, 1.02f, 1.52f}, 110, cupScale);
+        draw(Jug, {-2.96f, 1.02f, 1.57f}, 18, {1.25f, 1.25f, 1.25f});
         draw(Teapot, {-2.39f, 1.02f, 1.62f}, 105, {2, 2, 2}).Texture = Cup;
     }
     else if (layout == Layout::Market)
