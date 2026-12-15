@@ -16,7 +16,6 @@ import world
 from bake import bake, digest
 import buildings
 from models import STREET, glb, shop_props, street_lods, street_modules, traffic_parts
-from vehicles import FLEET, vehicle
 
 
 class BakeTest(unittest.TestCase):
@@ -67,24 +66,41 @@ class BakeTest(unittest.TestCase):
                                     for u, v in struct.iter_unpack('<2f', uv)))
 
     def test_traffic_meshes(self):
-        self.assertEqual(len(FLEET), 6)
-        for name, spec in FLEET.items():
-            with self.subTest(name=name):
-                xyz, normals, colours, _, _, indices, _, _ = vehicle(name)
+        meshes = {slot: mesh for slot, _, mesh in traffic_parts(ROOT / 'Data')}
+        sizes = {37: (.390, .365, .850), 38: (.393, .330, .880), 39: (.407, .436, .940),
+                 40: (.410, .391, .893), 41: (.430, .496, 1.02), 42: (.384, .323, .797),
+                 43: (.174, .402, .452)}
+        for model in (21, *range(30, 44)):
+            with self.subTest(model=model):
+                base = 650 + 2*((30 if 30 <= model <= 35 else model)-21)
+                parts = [meshes[i] for i in (600+model, base, base+1)]
+                # The single distant draw must contain the same imported surfaces.
+                whole = meshes[model]
+                for k in range(4):
+                    self.assertEqual(whole[k], b''.join(part[k] for part in parts))
+                self.assertEqual(len(whole[5]), sum(len(part[5]) for part in parts))
+                xyz, normals, colours, uv, _, indices, image, _ = whole
                 count = len(xyz) // 12
-                self.assertEqual(len(normals), 12 * count)
-                self.assertEqual(len(colours), 4 * count)
-                # Windscreens span the centre line and grade from dark to light.
-                glass = {tuple(colours[i*4:i*4+3]) for i, (x,y,z) in enumerate(struct.iter_unpack('<3f', xyz))
-                         if abs(x) < .001 and colours[i*4+3] == 201}
-                self.assertEqual(len(glass), 2)
-                self.assertTrue({0, 75, 201, 244, 245}.issubset(colours[3::4]))
+                self.assertEqual([len(normals), len(colours), len(uv)], [12*count, 4*count, 8*count])
                 self.assertTrue(all(i < count for i, in struct.iter_unpack('<I', indices)))
                 self.assertTrue(all(abs(sum(v*v for v in n) - 1) < .001
                                     for n in struct.iter_unpack('<3f', normals)))
-                for axis, size in zip(zip(*struct.iter_unpack('<3f', xyz)), spec[:3]):
-                    self.assertAlmostEqual(max(axis) - min(axis), size)
-                self.assertEqual(min(y for _, y, _ in struct.iter_unpack('<3f', xyz)), 0)
+                # Avoid sampling across the atlas boundary on unprinted trim.
+                printed = [u >= 0 for u, v in struct.iter_unpack('<2f', uv)]
+                self.assertTrue(all(printed[a] == printed[b] == printed[c]
+                                    for a, b, c in struct.iter_unpack('<3I', indices)))
+                self.assertEqual(bool(image), model == 30)
+                if model != 21:
+                    self.assertTrue({0, 75, 201, 244, 245}.issubset(colours[3::4]))
+                    self.assertTrue(any(t == 0 and b > 160 and z > 0 for (_, _, z), (_, _, b, t) in
+                                        zip(struct.iter_unpack('<3f', xyz), struct.iter_unpack('4B', colours))))
+                if model in sizes:
+                    for axis, size in zip(zip(*struct.iter_unpack('<3f', xyz)), sizes[model]):
+                        self.assertAlmostEqual(max(axis) - min(axis), size)
+                for axle in parts[1:]:
+                    _, y, z = zip(*struct.iter_unpack('<3f', axle[0]))
+                    self.assertAlmostEqual(min(y), 0)
+                    self.assertAlmostEqual(max(y), max(z)-min(z), delta=.0001)
 
     def test_transit_meshes(self):
         meshes = {}

@@ -1,4 +1,4 @@
-"""Import the city's coloured GLB triangle meshes and procedural vehicles into DHK3."""
+"""Import the city's coloured GLB triangle meshes into DHK5."""
 import gzip
 import json
 import math
@@ -6,8 +6,6 @@ import struct
 
 import buildings
 from streetscape import additions
-from vehicles import Body, FLEET, accessories, motorcycle, vehicle
-from transit import coach, motor_axle
 
 
 # IDs are shared with layout.cpp and World.cpp. Landmark IDs follow the place table.
@@ -249,55 +247,47 @@ def street_lods(arrays, shell_faces=None):
                        compact(uv, 8), b'', tris, b'', b'')
 
 
+# IDs match Scene::drawVehicle. Bus liveries share one pair of axles.
+TRAFFIC = {21: 'Cycle', **{30+i: f'Bus{i}' for i in range(6)}, 36: 'CNG',
+           37: 'Taxi', 38: 'Sedan', 39: 'Van', 40: 'SUV', 41: 'Delivery',
+           42: 'Hatchback', 43: 'Motorcycle'}
+
+
+def combined_vehicle(parts):
+    """Batch the same body and wheels into one draw for distance and map views."""
+    indices = bytearray()
+    offset = 0
+    for part in parts:
+        for i, in struct.iter_unpack('<I', part[5]):
+            indices.extend(struct.pack('<I', offset+i))
+        offset += len(part[0]) // 12
+    attributes = [b''.join(part[k] for part in parts) for k in range(4)]
+    return (*attributes, b'', indices, b'', b'')
+
+
 def traffic_parts(data):
-    """Keep the original models for distant views and split out each rolling axle nearby."""
-    yield from accessories()
-    for model, name in enumerate((*FLEET, 'motorcycle'), 37):
-        axles = {-1: Body(), 1: Body()}
-        yield model, name, motorcycle() if model == 43 else vehicle(name)
-        yield 600+model, name, motorcycle(axles) if model == 43 else vehicle(name, axles)
-        for i, axle in enumerate(axles.values()):
-            yield 650+2*(model-21)+i, name+'_axle', axle.arrays()
+    def load(name):
+        path = data / 'Art/Blender' / (name + '.glb')
+        return glb(path, workshop=True)
 
-    for slot, name in ((621, 'Cycle'), (650, 'RearWheels'), (651, 'FrontWheel'),
-                       (636, 'CNG'), (680, 'CNGRear'), (681, 'CNGFront')):
-        yield slot, name, glb(data/'Art/Blender'/(name+'.glb'), workshop=True)
-    for front in (False, True):
-        yield 668+front, 'Bus axle', motor_axle(True, front)
-    frame = coach()
+    for slot, name in enumerate(('Driver', 'Passenger', 'Rider', 'BrakeLight', 'Indicator'), 44):
+        yield slot, name, load(name)
 
-    # The supplied Studio meshes are independent quads. Vertex spans cover
-    # tyres, hubs and spokes, leaving the forks attached to the chassis.
-    spans = ((632, 1528), (2560, 3456))
-    with gzip.open(data / 'Art/Studio.gz') as studio:
-        def count():
-            return struct.unpack('<I', read(studio, 4))[0]
-        while model := count():
-            name = read(studio, count()).decode()
-            arrays = [read(studio, count()*stride) for stride in STRIDES]
-            if not 30 <= model <= 35:
-                continue
-            if len(arrays[0]) != 6808*12:
-                raise ValueError(f'Update axle spans for changed Studio model {model}')
-            # Omit the old windows and wheels. All six buses share axles.
-            quads = [q for q in range(0, 6808, 4) if arrays[2][4*q+3] != 201
-                     and not any(start <= q < stop for start, stop in spans)]
-            mesh = []
-            for block_data, stride in zip(arrays[:5], STRIDES):
-                mesh.append(b''.join(block_data[q*stride:(q+4)*stride] for q in quads))
-            mesh[2] = mesh[2].replace(bytes.fromhex('ff482500'), bytes.fromhex('911912ff'))
-            mesh.extend((b''.join(struct.pack('<6I', i, i+1, i+2, i, i+2, i+3)
-                                  for i in range(0, len(quads)*4, 4)), b'', b''))
-            start = len(mesh[0])//12
-            mesh[0] += frame[0]
-            mesh[1] += frame[1]
-            mesh[2] += frame[2]
-            if mesh[3]:
-                mesh[3] += struct.pack('<2f', -2, 0)*(len(frame[0])//12)
-            mesh[5] += b''.join(struct.pack('<I', start+i) for i, in struct.iter_unpack('<I', frame[5]))
-            yield 600+model, name, mesh
-            if model == 35:
-                break
+    axles = {}
+    for model, name in TRAFFIC.items():
+        chassis = 30 if 30 <= model <= 35 else model
+        if chassis not in axles:
+            prefix = 'Bus' if chassis == 30 else name
+            wheels = ('RearWheels', 'FrontWheel') if chassis == 21 else (prefix+'Rear', prefix+'Front')
+            axles[chassis] = tuple(load(wheel) for wheel in wheels)
+            for i, wheel in enumerate(wheels):
+                yield 650 + 2*(chassis-21) + i, wheel, axles[chassis][i]
+        body = load(name)
+        yield 600+model, name, body
+        whole = combined_vehicle((body, *axles[chassis]))
+        if model == 30:  # Buses and cars share one print atlas at both distances.
+            whole = (*whole[:6], (data / 'Art/Transit.png').read_bytes(), b'')
+        yield model, name, whole
 
 
 def shop_props(folder):

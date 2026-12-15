@@ -162,6 +162,9 @@ static void drawTests(const char* data)
         };
         render();
         assert(draws.size() >= 3 && !count(47) && !count(48));
+        assert(draws[0].Id == 600 + model);
+        const bool printed = (model >= 30 && model <= 35) || (model >= 37 && model <= 42);
+        assert(draws[0].Texture == (printed ? 30 : 0));
         auto original = draws[1];
         auto& axle = g.city.meshes.at(original.Id);
         auto hub = [&](const Draw& draw)
@@ -183,6 +186,16 @@ static void drawTests(const char* data)
         render();
         assert(!count(48));
         scene.seconds = 0;
+
+        // A legacy Studio record appended after the GLBs would replace the
+        // distant model without affecting any of the near draw checks.
+        size_t triangles = 0;
+        for (int i = 0; i < 3; ++i)
+            triangles += g.city.meshes.at(draws[i].Id).tris.size();
+        draws.clear();
+        scene.drawVehicle(model, g.avatar.center + V2{15, 0}, {1, 0}, 1, d, 5);
+        assert(draws.size() == 1 && draws[0].Id == model && draws[0].Texture == (printed ? 30 : 0));
+        assert(g.city.meshes.at(model).tris.size() == triangles);
     }
 }
 

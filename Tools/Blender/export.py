@@ -114,9 +114,9 @@ def write_glb(obj):
         raise RuntimeError(name)
 
 
-def from_library():
+def from_library(library):
     # Strip display transforms in memory only. Do not overwrite an edited scene.
-    bpy.ops.wm.open_mainfile(filepath=str(HERE/'Dhaka.blend'))
+    bpy.ops.wm.open_mainfile(filepath=str(HERE/library))
     for obj in list(bpy.context.scene.objects):
         if obj.type != 'MESH' or not (OUT/(obj.name+'.glb')).exists():
             continue
@@ -156,7 +156,7 @@ def main():
         export(name,part,(-3,0,0),3.6)
     export('CNG',market.auto(),(-5,0,0),4)
     for front in (False,True):
-        axle = motor_axle(False,front)
+        axle = motor_axle(front)
         export('CNGFront' if front else 'CNGRear',(axle,),(-5,0,0),4)
     export('GalleryBay',market.gallery(),(0,3,3.05))
     export('SunScreen',market.sun_screen(),(-3,3,3.05))
@@ -181,6 +181,8 @@ def main():
 
 if __name__ == '__main__':
     if "--from-blend" in sys.argv:
-        from_library()
+        from_library('Dhaka.blend')
+    elif "--vehicles" in sys.argv:
+        from_library('Vehicles.blend')
     else:
         main()

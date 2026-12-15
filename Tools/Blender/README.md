@@ -40,14 +40,19 @@ build/blender/bin/python Tools/Blender/district.py Sadarghat --count 24
 
 ## Vehicles, street furniture and people
 
-Open [Dhaka.blend](Dhaka.blend) in Blender 4.5. The scene displays the two assembled vehicles, the façade modules, tea cart, furniture, shopkeepers and three detail levels of each tree. Use the Outliner to isolate parts. Edit geometry in Edit Mode. The object positions and scales arrange the library for viewing. Exports strip these display transforms.
+Open [Vehicles.blend](Vehicles.blend) in Blender 4.5 to edit the six cars and vans, motorcycle, six bus liveries, occupants and signal lights. Each vehicle faces Blender +Y. Keep its origin at road level and both axles in body coordinates. The five linked copies of the first bus’s wheels are for display. The SUV’s spare wheel belongs to its body. Cars and buses share [Transit.png](../../Unreal/Data/Art/Transit.png) for printed details. The bus signs use finishes 16 and 17. After changing lamp positions, update `Scene::drawVehicle` in [World.cpp](../../Unreal/Source/DhakaLife/World.cpp).
+
+Open [Dhaka.blend](Dhaka.blend) for the two rickshaws, the façade modules, tea cart, furniture, shopkeepers and three detail levels of each tree. Use the Outliner to isolate parts. Edit geometry in Edit Mode. The object positions and scales arrange the library for viewing. Exports strip these display transforms.
 
 [The exported GLBs](../../Unreal/Data/Art/Blender) are runtime source files. Blender is only needed to change them. [The Unreal baker](../../Unreal/models.py) converts them to the local coordinates, material attributes and mesh IDs used in Dhaka.dhk. Unreal instances these meshes in the running city. The two vendors also have native skeletal mesh assets.
 
 | Blender meshes | Where to look in Unreal |
 | --- | --- |
-| Cycle, FrontWheel, RearWheels | Parked and moving close-up rickshaws. Each axle spins independently. |
-| CNG, CNGFront, CNGRear | Close-up motor rickshaws. Distant traffic keeps its original single meshes. |
+| Cycle, FrontWheel, RearWheels | Parked and moving cycle rickshaws. Each axle spins independently. |
+| CNG, CNGFront, CNGRear | Motor rickshaws. At a distance the baker groups each vehicle’s three meshes into one. |
+| Bus0–5, BusRear, BusFront | Household and ambient buses share the two axle meshes. |
+| Taxi, Sedan, Van, SUV, Delivery, Hatchback, Motorcycle | Each body has matching Rear and Front meshes. |
+| Driver, Passenger, Rider, BrakeLight, Indicator | Seated occupants and active lamp overlays. |
 | GalleryBay, SunScreen, BrickScreen | Old Dhaka galleries, Gulshan sun shades and Dhanmondi verandas. These dress the first storey of modular buildings. |
 | ShopBay, TradeSign, ChaCart | Mixed and Old Dhaka shops and pavement tea carts. Tea carts are decorative. |
 | TeaTable | Tea houses and restaurants, alongside Poly Haven chairs, cups and teapots. |
@@ -55,6 +60,8 @@ Open [Dhaka.blend](Dhaka.blend) in Blender 4.5. The scene displays the two assem
 | Palm0–2, RainTree0–2 | Near, medium and far views of procedural tree sites. The original tree bounds still drive layout. |
 
 ## Unreal previews
+
+[View the bus, motorcycle and six road vehicles in the packaged Mac app](../../docs/blender/Vehicles.jpg)
 
 | Old Dhaka | Sadarghat |
 | --- | --- |
@@ -69,12 +76,13 @@ Open [Dhaka.blend](Dhaka.blend) in Blender 4.5. The scene displays the two assem
 
 ## Export edits
 
-From the repository root, run the following with Blender's Python module. The first two commands set up the optional environment. The export command updates existing GLBs by object name.
+From the repository root, run the following with Blender's Python module. The first two commands set up the optional environment. Run the export command for the library you edited. Each updates existing GLBs by object name.
 
 ```sh
 uv venv --python 3.11 build/blender
 uv pip install --python build/blender/bin/python bpy==4.5.3 'numpy<2'
-build/blender/bin/python Tools/Blender/export.py --from-blend
+build/blender/bin/python Tools/Blender/export.py --vehicles     # Vehicles.blend
+build/blender/bin/python Tools/Blender/export.py --from-blend   # Dhaka.blend
 python3 Unreal/bake.py
 ```
 
@@ -88,7 +96,7 @@ ue="${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}"
     "$PWD/Unreal/DhakaLife.uproject" -run=DhakaRig -Vendors -unattended -nop4 -nosound -NullRHI
 ```
 
-To rebuild everything from the modelling scripts, run `build/blender/bin/python Tools/Blender/export.py` **without** `--from-blend`. This replaces the Blender scene and GLBs, including manual edits. The generator uses [market.py](market.py), the existing transit fittings and axles, and the first two dressed meshes in Studio.gz.
+To recreate Dhaka.blend only, run `build/blender/bin/python Tools/Blender/export.py` **without** `--from-blend`. This replaces that scene and its GLBs, including manual edits. Vehicles.blend is a separate source file. The generator uses [market.py](market.py), the existing transit fittings and axles, and the first two dressed meshes in Studio.gz.
 
 ## Check the result
 

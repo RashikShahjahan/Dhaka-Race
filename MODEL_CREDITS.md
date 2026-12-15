@@ -4,7 +4,9 @@
 
 [Buildings.blend](Tools/Blender/Buildings.blend) contains 40 original building modules and ten linked example assemblies. The ground floors reuse the shop artwork from the 16 street models in Data/City/Models. [The Blender guide](Tools/Blender/README.md) describes the source geometry and exports.
 
-[Dhaka.blend](Tools/Blender/Dhaka.blend) and its [21 street and café GLBs](Unreal/Data/Art/Blender) include custom vehicle, façade, tea cart, table, apron and vegetation geometry. The close-up CNG and cycle rickshaw incorporate the project's existing [transit parts](Unreal/transit.py). The shopkeepers adapt the dressed Studio characters and their skin weights to the shared Unreal skeleton. Their aprons use the same rig. Shop signs reuse the project's Bangla lettering. The original character and prop sources are credited below.
+[Dhaka.blend](Tools/Blender/Dhaka.blend) and its [21 street and café GLBs](Unreal/Data/Art/Blender) include custom vehicle, façade, tea cart, table, apron and vegetation geometry. The CNG and cycle rickshaw incorporate the project’s existing [transit parts](Tools/Blender/transit.py). The shopkeepers adapt the dressed Studio characters and their skin weights to the shared Unreal skeleton. Their aprons use the same rig. Shop signs reuse the project's Bangla lettering. The original character and prop sources are credited below.
+
+[Vehicles.blend](Tools/Blender/Vehicles.blend) contains 34 export meshes. The taxi, sedan, van, SUV, delivery truck and sport hatchback adapt the [Kenney Car Kit](https://kenney.nl/assets/car-kit) models listed below under CC0. The bus, motorcycle and helmeted rider adapt the supplied Dhaka vehicle files `bus.glb` and `bike.glb`. [Transit.png](Unreal/Data/Art/Transit.png) comes from the bus artwork. The adaptations include six bus liveries, open side windows, local plates, separated rolling axles and the project’s seated occupants and signal lights.
 
 ## Poly Haven building details
 
@@ -48,7 +50,7 @@ The additional models packed into `Unreal/Data/City/art.bin` are from the follow
 * **Quaternius** contributed the source designs for the modular clothing, hair and backpack. See [Ultimate Modular Characters](https://quaternius.com/packs/ultimatemodularcharacters.html), [Ultimate Modular Women](https://quaternius.com/packs/ultimatemodularwomen.html), [Universal Base Characters](https://quaternius.com/packs/universalbasecharacters.html) and [Survival Pack](https://quaternius.com/packs/survival.html).
 * **Kenney** created the [Car Kit](https://kenney.nl/assets/car-kit), [Food Kit](https://kenney.nl/assets/food-kit), [Furniture Kit](https://kenney.nl/assets/furniture-kit) and [Nature Kit](https://kenney.nl/assets/nature-kit). The packer flattens node transforms, normalizes dimensions, converts winding and bakes material colours into the vertices.
 
-The game fits the modular clothing to its own skeleton and pairs it with locally modelled faces, saris, lungis, panjabis, salwar kameez and scarves. The cycle rickshaw, CNG and bus use custom geometry in `VehicleModels.cs`. The 32 GLBs under `Dhaka/Models` come from the supplied game. See [the original credits](ATTRIBUTION.txt) for those sources and the other bundled content.
+The game fits the modular clothing to its own skeleton and pairs it with locally modelled faces, saris, lungis, panjabis, salwar kameez and scarves. The 32 GLBs under `Unreal/Data/City/Models` come from the supplied game. See [the original credits](ATTRIBUTION.txt) for those sources and the other bundled content.
 
 ## Rebuilding the optional model pack
 

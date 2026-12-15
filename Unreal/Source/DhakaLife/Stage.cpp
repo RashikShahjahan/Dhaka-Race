@@ -145,7 +145,7 @@ void FDhakaStage::ReadGeometry(int32 Id)
             M.Headlamp = FVector(Lenses.Max.X + 1, 0, Lenses.GetCenter().Z);
     }
     // Batch traffic bodies, rolling axles, occupants and lamps as well as street furniture.
-    if (!Dhaka::buildingModule(Id) && !Dhaka::streetAddition(Id) && Dhaka::streetModel(Id) > 22 && (Id < 37 || Id > 48) &&
+    if (!Dhaka::buildingModule(Id) && !Dhaka::streetAddition(Id) && Dhaka::streetModel(Id) > 22 && (Id < 30 || Id > 48) &&
         (Id < 621 || Id > 695) && (Id < 900 || Id > 906) &&
         (Id < Dhaka::RoomLayout::Chair || Id > Dhaka::RoomLayout::TeaTable) &&
         (Id < Dhaka::Condenser || Id > Dhaka::ServiceDoor))

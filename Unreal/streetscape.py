@@ -4,10 +4,43 @@ from math import cos, sin, tau, hypot
 import random
 import struct
 
-from vehicles import Body
 
 IRON, WOOD, STONE = 0x373639, 0x79422A, (0xBEAC91, 72)
 BRICK = (0xAD5439, 76)
+
+
+class Body:
+    def __init__(self):
+        self.xyz, self.normals, self.colours, self.faces = (bytearray() for _ in range(4))
+
+    def panel(self, points, finish):
+        first = len(self.xyz) // 12
+        rgb, tag = finish if isinstance(finish, tuple) else (finish, 255)
+        a, b, c = points[:3]
+        x, y, z = (v-u for u, v in zip(a, b))
+        i, j, k = (v-u for u, v in zip(a, c))
+        n = (y*k-z*j, z*i-x*k, x*j-y*i)
+        length = hypot(*n)
+        if length < 1.e-12:
+            return
+        normal = struct.pack('<3f', *(v/length for v in n))
+        for p in points:
+            self.xyz.extend(struct.pack('<3f', *p))
+            self.normals.extend(normal)
+            self.colours.extend((*rgb.to_bytes(3, 'big'), tag))
+        for v in range(1, len(points)-1):
+            self.faces.extend(struct.pack('<3I', first, first+v, first+v+1))
+
+    def strip(self, a, b, finishes):
+        for i, finish in enumerate(finishes):
+            self.panel((a[i], b[i], b[i+1], a[i+1]), finish)
+
+    def box(self, x, y, z, w, h, d, finish):
+        rows = [[(x+i*w/2, y+j*h/2, z+k*d/2) for i, j in
+                 ((-1, -1), (-1, 1), (1, 1), (1, -1))] for k in (-1, 1)]
+        self.panel(rows[0], finish)
+        self.panel(rows[1][::-1], finish)
+        self.strip(*(r+r[:1] for r in rows), [finish]*4)
 
 
 class StreetKit(Body):

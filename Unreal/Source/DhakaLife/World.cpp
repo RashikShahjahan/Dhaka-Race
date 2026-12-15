@@ -339,19 +339,17 @@ Mesh signalHead(int lit)
 void Scene::drawVehicle(int model, V2 point, V2 dir, float scale, const Driver& driver, int riders)
 {
     bool bus = model >= 30 && model <= 35;
-    bool bike = model == TrafficMotorcycle;
     V3 origin = at(point, std::max(.025f, city.streetHeight(point)));
     float yaw = dir.yaw();
     V3 size{scale, scale, scale};
-    if ((point - avatar.center).length() > 14 || avatar.zoom >= 10)
-    {
-        draw(model, origin, yaw, size);
+    bool distant = (point - avatar.center).length() > 14 || avatar.zoom >= 10;
+    auto& body = draw(distant ? model : 600 + model, origin, yaw, size);
+    if (bus || (model >= 37 && model <= 42))
+        body.Texture = 30; // shared livery and number plate atlas
+    if (distant)
         return;
-    }
 
-    // models.py preserves the original vehicle coordinates on both axles.
-    // Rotate around the centre of each tyre, with no movement while stopped.
-    draw(600 + model, origin, yaw, size);
+    // Both axle assets use the body's coordinates. Rotate about the tyre centres.
     V3 lateral = at(dir.side() * scale), ahead = at(dir * scale), up{0, scale, 0};
     auto local = [&](float x, float y, float z) { return origin + lateral * x + up * y + ahead * z; };
     for (int i = 0; i < 2; ++i)
@@ -375,8 +373,8 @@ void Scene::drawVehicle(int model, V2 point, V2 dir, float scale, const Driver& 
         for (int i = 0; i < std::min(12, riders); ++i)
         {
             unsigned seed = weatherSeed(model * 31 + i);
-            float eye = .39f + .006f * (seed % 5);
-            draw(45 + (seed >> 8) % 2, local(i % 2 ? -.15f : .15f, eye, .42f - .214f * (i / 2)),
+            float eye = .424f + .006f * (seed % 5);
+            draw(45 + (seed >> 8) % 2, local(i % 2 ? -.15f : .15f, eye, .444f - .222f * (i / 2)),
                  yaw + int((seed >> 12) % 17) - 8, size);
         }
     }
@@ -392,26 +390,37 @@ void Scene::drawVehicle(int model, V2 point, V2 dir, float scale, const Driver& 
         return; // pedal rickshaws have no electric indicators
     }
 
-    V3 bounds = city.meshes.at(model).size;
-    float x = bus ? .16f : bike ? .02f : model == 36 ? .119f : bounds.X * .25f;
-    float rear = bus ? -.84f : bike ? -.207f : model == 36 ? -.288f : -.5f * bounds.Z - .002f;
-    float front = bus ? .832f : bike ? .19f : model == 36 ? .255f : .5f * bounds.Z + .002f;
-    float y = bus ? .208f : bike ? .16f : model == 36 ? .17f : bounds.Y * .62f - .053f;
-    if (model == 37) y -= .02f;
-    if (model == 39 || model == 41) y = bounds.Y * .54f - .038f;
+    // Local lens centres on the imported bodies. Bumpers, mirrors and the
+    // SUV's spare wheel extend beyond the lights by different amounts.
+    struct Lamps
+    {
+        V3 brake, rearTurn, frontTurn;
+        float width, height;
+    };
+    static constexpr Lamps lenses[] = {
+        {{.200f,.182f,-.834f}, {.200f,.227f,-.834f}, {.181f,.158f,.833f}, .038f,.036f}, // bus
+        {{.119f,.170f,-.288f}, {.119f,.200f,-.288f}, {.119f,.200f,.255f}, .052f,.021f}, // CNG
+        {{.099f,.158f,-.411f}, {.133f,.158f,-.411f}, {.133f,.183f,.396f}, .045f,.022f}, // taxi
+        {{.100f,.165f,-.424f}, {.134f,.165f,-.424f}, {.134f,.167f,.390f}, .045f,.023f}, // sedan
+        {{.103f,.210f,-.454f}, {.139f,.210f,-.454f}, {.139f,.202f,.437f}, .047f,.029f}, // van
+        {{.137f,.173f,-.382f}, {.137f,.201f,-.382f}, {.134f,.196f,.415f}, .025f,.032f}, // SUV
+        {{.153f,.135f,-.496f}, {.178f,.135f,-.496f}, {.148f,.195f,.480f}, .033f,.027f}, // delivery
+        {{.145f,.235f,-.358f}, {.145f,.256f,-.358f}, {.152f,.162f,.358f}, .030f,.020f}, // hatch
+        {{.011f,.175f,-.212f}, {.033f,.172f,-.190f}, {.032f,.208f,.143f}, .021f,.016f}, // bike
+    };
+    static_assert(std::size(lenses) == TrafficMotorcycle - 35 + 1);
+    const Lamps& lamps = lenses[bus ? 0 : model - 35];
     bool blink = driver.indicator && std::fmod(seconds, .8f) < .4f;
     for (int side : {-1, 1})
     {
+        auto lens = [&](V3 p) { return local(side * p.X, p.Y, p.Z); };
         if (driver.braking)
-            draw(47, local(x * side, y, rear), yaw,
-                 V3{bike ? .022f : .052f, bus ? .052f : .021f, .008f} * scale);
+            draw(47, lens(lamps.brake), yaw, V3{lamps.width, lamps.height, .006f} * scale);
         if (blink && driver.indicator == side)
         {
-            float offset = (bus || model == 36 ? x : x + .037f) * side;
-            float height = bus ? .262f : model == 36 ? .2f : y + .009f;
-            V3 lamp = V3{bus ? .042f : .021f, .021f, .01f} * scale;
-            draw(48, local(offset, height, rear), yaw, lamp);
-            draw(48, local(offset, bike ? .204f : height, front), yaw, lamp);
+            V3 lamp = V3{bus ? .038f : .019f, .018f, .006f} * scale;
+            draw(48, lens(lamps.rearTurn), yaw, lamp);
+            draw(48, lens(lamps.frontTurn), yaw, lamp);
         }
     }
 }

@@ -14,7 +14,7 @@ import sys
 import tempfile
 
 import world
-from models import STREET, block, models, number, read, text
+from models import STREET, STRIDES, TRAFFIC, block, models, number, read, text
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parent / 'Tools'))
@@ -210,6 +210,24 @@ def cached_stage(work, name, inputs, generate):
     return data
 
 
+def studio_assets(path):
+    """Exclude retired vehicle records before appending Studio meshes and animation."""
+    result = io.BytesIO()
+    with gzip.open(path) as source, gzip.GzipFile(fileobj=result, mode='wb', compresslevel=3, mtime=0) as out:
+        while model := number(source):
+            name = read(source, number(source))
+            keep = model not in TRAFFIC
+            if keep:
+                out.write(struct.pack('<I', model) + block(name))
+            for stride in STRIDES:
+                array = read(source, number(source)*stride)
+                if keep:
+                    out.write(block(array, stride))
+        out.write(struct.pack('<I', 0))
+        shutil.copyfileobj(source, out)
+    return result.getvalue()
+
+
 def build(data, work, output, inspect=None):
     city = data / 'City'
     names, nodes, edges, polygons, original = graph(city)
@@ -228,7 +246,8 @@ def build(data, work, output, inspect=None):
 
     people, stops = residents(city, routines(city, work), districts, len(nodes) // 8)
     landmarks = [(i, p['style']) for i, p in enumerate(places) if p['kind'] == 'landmark']
-    sources = [data / 'Art/Details.gz', data / 'Art/Studio.gz', data / 'Art/Shopfronts.png', ROOT / 'streetscape.py', ROOT / 'vehicles.py', ROOT / 'transit.py', ROOT / 'models.py', ROOT / 'buildings.py']
+    sources = [data / 'Art/Details.gz', data / 'Art/Transit.png', data / 'Art/Shopfronts.png',
+               ROOT / 'streetscape.py', ROOT / 'buildings.py']
     sources.extend(sorted((city / 'Models').glob('*.glb')))
     sources.extend(sorted((data / 'Art/PolyHaven').glob('*.glb')))
     sources.extend(sorted((data / 'Art/Blender').glob('*.glb')))
@@ -299,8 +318,8 @@ def build(data, work, output, inspect=None):
             with gzip.open(data / 'Art/Portraits.gz') as portraits:
                 shutil.copyfileobj(portraits, archive)
             archive.write(meshes)
-        with (data / 'Art/Studio.gz').open('rb') as studio:
-            shutil.copyfileobj(studio, raw)
+        studio = data / 'Art/Studio.gz'
+        raw.write(cached('studio', [digest(studio).encode()], lambda: studio_assets(studio)))
     with gzip.open(output) as check:
         tail = b''
         while chunk := check.read(1024 * 1024):
@@ -319,7 +338,7 @@ def digest(path):
 
 def fingerprint(data):
     city = data / 'City'
-    files = [ROOT / name for name in ('bake.py', 'world.py', 'models.py', 'vehicles.py', 'transit.py', 'buildings.py', 'streetscape.py', 'layout.cpp', 'Source/DhakaLife/LifeTypes.h')]
+    files = [ROOT / name for name in ('bake.py', 'world.py', 'models.py', 'buildings.py', 'streetscape.py', 'layout.cpp', 'Source/DhakaLife/LifeTypes.h')]
     files.extend(city / name for name in ('dhaka.bin', 'routines.sha256', 'census.json',
                                           'places.json', 'world.json', 'contacts.json',
                                           'catalog.json', 'shops.json', 'stock.json', 'congestion.json', 'density.json', 'venues.json'))
@@ -329,7 +348,7 @@ def fingerprint(data):
     files.extend((data / 'Art').glob('*.gz'))
     files.extend((data / 'Art/PolyHaven').glob('*.glb'))
     files.extend((data / 'Art/Blender').glob('*.glb'))
-    files.append(data / 'Art/Shopfronts.png')
+    files.extend(data / 'Art' / name for name in ('Shopfronts.png', 'Transit.png'))
     h = hashlib.sha256(Path(seed_city.__file__).read_bytes())
     for path in sorted(files):
         h.update(path.relative_to(data if data in path.parents else ROOT).as_posix().encode() + b'\0')

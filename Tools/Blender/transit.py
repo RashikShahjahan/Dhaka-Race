@@ -1,6 +1,5 @@
 """Close-up Dhaka transit meshes, in Studio's Y-up, Z-forward coordinates."""
 from math import cos, sin, pi
-from streetscape import StreetKit
 from vehicles import Body, BLACK, INSET, METAL, LAMP, WINDSCREEN, oval, wheel
 
 GREEN = (0x078457, 245)
@@ -52,12 +51,10 @@ def fender(body, x, y, z, radius, width, tint):
         last = row
 
 
-def motor_axle(bus, front):
+def motor_axle(front):
     body = Body()
     for side in (-1, 1):
-        if bus:
-            wheel(body, .264, .506 if front else -.491, .105, side)
-        elif front:
+        if front:
             wheel(body, .028, .216, .071, side, .62)
         else:
             wheel(body, .173, -.170, .071, side)
@@ -65,7 +62,7 @@ def motor_axle(bus, front):
 
 
 def cng():
-    b = StreetKit()
+    b = Body()
     # Low step-through floor, engine cover and separate steering cowl.
     shell(b, [(.067, .135, -.267, .144, .037), (.085, .154, -.281, .152, .047),
               (.110, .158, -.282, .156, .049)], [BLACK, GREEN])
@@ -112,49 +109,11 @@ def cng():
     b.strip([screen(x, False) for x in xs], [screen(x, True) for x in xs], [WINDSCREEN]*20)
     b.tube((0, .252, .25), (-.084, .338, .221), .003, BLACK)
     b.tube((-.111, .303, .223), (-.04, .372, .216), .004, BLACK)
-    return Body.arrays(b)
-
-
-def coach():
-    b = StreetKit()
-    b.box(0, .35, .754, .404, .03, .094, BLACK)
-    b.box(0, .255, -.018, .455, .018, 1.416, 0x3b4045)
-    for s in (-1, 1):
-        for row in range(6):
-            b.box(s*.15, .266, .42-.214*row, .119, .026, .107, 0x303644)
-            b.box(s*.15, .317, .375-.214*row, .117, .101, .026, 0x303644)
-        # Two panes meet below the destination board.
-        for z, bottom in ((.803, .35), (-.806, .338)):
-            b.box(s*.204, .431, z, .014, .174, .014, BLACK)
-            b.box(s*.10, bottom, z, .205, .011, .012, BLACK)
-            if s == 1:
-                b.box(0, .43, z, .009, .164, .012, BLACK)
-            b.panel([(0, bottom, z), (s*.204, bottom, z), (s*.204, .514, z), (0, .514, z)], WINDSCREEN)
-        # Wraparound quarter lights meet the side pillars.
-        for z, edge in ((.803, .758), (-.806, -.758)):
-            b.panel([(s*.204, .35, z), (s*.233, .35, edge),
-                     (s*.233, .514, edge), (s*.204, .514, z)], WINDSCREEN)
-        b.tube((s*.055, .353, .817), (s*.129, .39, .817), .004, BLACK)
-        b.tube((s*.098, .365, .82), (s*.161, .423, .82), .005, BLACK)
-        b.box(s*.16, .205, .831, .094, .061, .005, BLACK)
-        for x in (.139, .181):
-            lens(b, s*x, .205, .834, .021)
-        b.box(s*.16, .262, .828, .046, .024, .006, 0xeb7a19)
-        for z in (.506, -.491):
-            fender(b, s*.25, .105, z, .113, .04, BLACK)
-        b.box(s*.241, .127, -.012, .007, .014, .738, METAL)
-        for z in (-.29, -.075, .14):
-            b.box(s*.242, .167, z, .004, .006, .049, METAL)
-        b.box(s*.246, .188, -.692, .008, .076, .151, BLACK)
-        for i in range(4):
-            b.box(s*.251, .158+i*.019, -.692, .005, .005, .146, METAL)
-    for y in (.184, .204, .224):
-        b.box(0, y, .83, .201, .006, .008, METAL)
-    return Body.arrays(b)
+    return b.arrays()
 
 
 def cycle():
-    b = StreetKit()
+    b = Body()
     crimson = (0xc52241, 245)
     # Mudguard stays, fork crown, bell and brake cables.
     fender(b, 0, .103, .322, .111, .028, crimson)
@@ -198,4 +157,4 @@ def cycle():
         x = i*.023
         b.tube((x, .191, -.36), (x, .175, -.36), .002, GOLD)
         oval(b, x, .17, -.36, .007, .012, .007, (GOLD, crimson, GREEN)[i%3])
-    return Body.arrays(b)
+    return b.arrays()
