@@ -125,7 +125,8 @@ bool FDhakaStage::Start()
     LightingPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaLightingSmoke"));
     WeatherPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaWeatherSmoke"));
     PhonePreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaPhoneSmoke"));
-    DistrictPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
+    FacadePreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaFacadeSmoke"));
+    DistrictPreview = FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     if (LightingPreview || DistrictPreview || CharacterPreview || PhonePreview || WeatherPreview || MotionPreview ||
         FParse::Param(FCommandLine::Get(), TEXT("DhakaSmoke")))
         SmokeFrame = TrafficPreview ? 99 : 0;
@@ -482,6 +483,16 @@ void FDhakaStage::Tick(float Dt)
                     FString::Printf(TEXT("Lighting-%03d.png"), SmokeFrame), false, false);
             if (SmokeFrame == 245)
                 Game.quit = true;
+        }
+        else if (FacadePreview)
+        {
+            Game.sim.speed = 0;
+            ++SmokeFrame;
+            if (SmokeFrame > 16 * 16)
+                Game.quit = true;
+            else if (SmokeFrame % 16 == 0)
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
+                    FString::Printf(TEXT("Facade-%02d.png"), SmokeFrame / 16), false, false);
         }
         else if (DistrictPreview)
         {
@@ -855,7 +866,22 @@ void FDhakaStage::Tick(float Dt)
             PhotoPath.Reset();
         }
         Game.tick(Input);
-        if (DistrictPreview && (SmokeFrame - 1) % 80 >= 25 && (SmokeFrame - 1) % 80 <= 36)
+        if (FacadePreview && !Game.quit)
+        {
+            // Isolate each stock shell from adjoining lots and district overlays.
+            using namespace Dhaka;
+            auto& Scene = Game.scene;
+            Game.menus.labels.clear();
+            std::erase_if(Scene.draws, [](const Draw& D) { return D.Id != 26 && D.Id < 1000; });
+            Scene.lights.clear();
+            Site Lot{};
+            Lot.model = 1 + (SmokeFrame - 1) / 16;
+            auto Center = at(Game.avatar.center);
+            Scene.view(Center + V3{0, .76f, -1.5f}, 16, -6, 1.08f, false);
+            auto Shell = Scene.draw(Lot.model, Center, 0, {.195f, .195f, .195f});
+            Scene.drawWallFittings(Lot, Shell, Streetscape::Mixed, Lot.model);
+        }
+        else if (DistrictPreview && (SmokeFrame - 1) % 80 >= 25 && (SmokeFrame - 1) % 80 <= 36)
         {
             // Inspect the closest wall fitting in the actual street draw list.
             using namespace Dhaka;

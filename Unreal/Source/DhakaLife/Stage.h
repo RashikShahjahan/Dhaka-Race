@@ -128,6 +128,7 @@ class FDhakaStage
     int32 SmokeFrame = -1;
     bool CharacterPreview = false, TrafficPreview = false;
     bool MotionPreview = false;
+    bool FacadePreview = false;
     bool DistrictPreview = false;
     bool PhonePreview = false;
     bool WeatherPreview = false, LightingPreview = false;

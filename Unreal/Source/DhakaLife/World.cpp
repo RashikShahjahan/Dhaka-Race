@@ -988,6 +988,10 @@ void Scene::drawWallFittings(const Site& site, Draw shell, Streetscape style, un
         draw(unit, position(x, lintel + .76f, face - .29f), site.yaw, {1.45f * sx, 1.32f * std::min(sy, sx), 1.4f * sz});
     }
 
+    // The roller shutter sits behind the painted jambs in facades.py.
+    if (mill && (camera.Position - shell.Origin).flat().dot(shell.Z.flat()) < -6.9f * sz * sz)
+        draw(ServiceDoor, position(0, .255f, -6.99f), site.yaw, {3.56f * sx, 1.33f * sy, sz});
+
     // Only dress the exposed side facing the viewer. Local X becomes depth
     // after a quarter turn, so swap the two horizontal scale factors.
     float side = (camera.Position - shell.Origin).flat().dot(shell.X.flat()) / (sx * sx);

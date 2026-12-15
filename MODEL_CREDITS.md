@@ -9,7 +9,7 @@ The street renderer instances these [CC0](https://polyhaven.com/license) fitting
 | [Exterior Aircon Unit](https://polyhaven.com/a/exterior_aircon_unit) | Clean and weathered condenser variants | 1,891 |
 | [Rollershutter Window 01](https://polyhaven.com/a/rollershutter_window_01) | Wide side windows | 552 |
 | [Rollershutter Window 02](https://polyhaven.com/a/rollershutter_window_02) | Narrow side windows | 560 |
-| [Rollershutter Door](https://polyhaven.com/a/rollershutter_door) | Non-interactive side doors | 552 |
+| [Rollershutter Door](https://polyhaven.com/a/rollershutter_door) | Side doors and mill loading bays | 552 |
 
 ## Poly Haven shop props
 

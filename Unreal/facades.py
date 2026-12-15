@@ -2,6 +2,90 @@
 import math
 import struct
 
+from streetscape import StreetKit
+
+
+class Facade(StreetKit):
+    def box(self, x, y, z, w, h, d, rgb, finish=71):
+        super().box(x, y, z, w, h, d, (rgb, finish))
+
+
+def lobby(kit, style, variant, front, lintel, roof):
+    # Retain the original overhang immediately beneath each bilingual nameplate.
+    # The office and apartment lintels differ by an entire metre.
+    office = style == 'office'
+    trim = (0xB6844F, 0x457677, 0x96603E)[variant]
+    alloy, light = (trim, 74), (0xFFDC9C, 0)
+    head = lintel - 1.38
+    box = kit.box
+    box(0, head-.033, front-.752, 6.28, .067, .06, trim, 74)
+    box(0, head-.024, front-.56, 5.68, .036, .065, *light)
+    # Recessed pairs of fluted posts, with uplights and raised kick plates.
+    for sign in (-1, 1):
+        x = sign*2.72
+        box(x, head/2, front-.20, .51, head, .39, 0x303638)
+        for i in range(-2, 3):
+            box(x+i*.095, head/2, front-.43, .044, head, .11, trim, 74)
+        box(x, .4, front-.27, .55, .29, .52, 0x303638)
+        box(x, 1.65, front-.50, .16, .79, .10, 0x283033)
+        box(x, 1.65, front-.56, .096, .61, .03, *light)
+        for y in (.39, head-.11):
+            box(sign*1.15, y, front-.107, 2.25, .061, .092, trim, 74)
+        for k in (1.22, 2.3):
+            box(sign*k, head/2, front-.075, .058, head, .15, 0x42535C)
+        if not office:
+            # Timber sun screens on the two solid walls beside the glass doors.
+            for k in range(10):
+                box(sign*(3.42+.35*k), 1.92, front-.108, .082, 3.18, .21, 0x844B30, 255)
+        else:
+            # Narrow louvres pick up the rhythm of the curtain wall.
+            for k in range(1+variant, 6):
+                box(sign*(3.77+.53*k), 2.18, front-.20, .085, 4.34, .39, trim, 74)
+    if office:
+        # Projecting mullions and horizontal sun shelves at the painted floor lines.
+        floors = (12, 9, 10)[variant]
+        for floor in range(1, floors):
+            y = lintel + (roof-lintel)*floor/floors
+            box(0, y, front-.26, 14.78, .085, .52, 0x394752)
+            box(0, y+.01, front-.53, 14.79, .07, .04, trim, 74)
+        for i in range(-5, 6, 2):
+            box(i*1.24, (roof+lintel)/2, front-.088, .064, roof-lintel, .17, 0x495560)
+    else:
+        # Paired handrails at the entry.
+        for sign in (-1, 1):
+            x = sign*2.23
+            kit.tube((x, .24, front-.72), (x, .94, front-.72), .032, alloy)
+            kit.tube((x, .94, front-.72), (x, .94, front-.08), .032, alloy)
+
+
+def loading_bay(kit, variant, front):
+    box = kit.box
+    trim = (0x8C3328, 0x22505E, 0x5D2731)[variant]
+    # The back plate also reads as a closed door beyond the instancing range.
+    box(0, 1.85, front-.042, 3.97, 3.22, .08, 0x526166)
+    box(0, 3.59, front-.18, 4.18, .29, .35, trim)
+    for sign in (-1, 1):
+        x = 2.02*sign
+        box(x, 1.87, front-.111, .18, 3.18, .22, trim)
+        # Rubber dock guards and diagonal safety stripes on the jambs.
+        box(x, .82, front-.19, .23, 1.15, .34, 0x252928)
+        for i in range(4):
+            y = .33+i*.256
+            kit.panel([(x+dx, y+dy, front-.365) for dx, dy in
+                       ((-.113, 0), (.113, .103), (.113, .229), (-.113, .126))], (0xEFAA33, 255))
+        # Recessed banks of tilted vent blades below the striped awnings.
+        x = sign*4.72
+        box(x, 1.95, front-.049, 2.73, 1.26, .092, 0x162227)
+        for k in range(7):
+            y = 1.4+k*.17
+            kit.panel([(x+dx, y+dy, front+dz) for dx, dy, dz in
+                       ((-1.32, 0, -.19), (1.32, 0, -.19),
+                        (1.32, .127, -.098), (-1.32, .127, -.098))], (0x516366, 71))
+        for dx in (-1.36, 0, 1.36):
+            box(x+dx, 1.95, front-.118, .068, 1.32, .19, trim)
+        box(sign*1.45, 3.60, front-.365, .59, .093, .05, 0xFFE2AB, 0)
+
+
 
 def dress(name, arrays):
     """Keep the kit's footprint and let the normal LOD pass discard small fittings."""
@@ -23,45 +107,17 @@ def dress(name, arrays):
         return
     side = -1 if int(variant) % 2 else 1
     # Finish tags distinguish painted steel, cement, vent grilles and brass.
-    steel, cement, brass = 71, 72, 74
+    cement, brass = 72, 74
 
-    def quad(vertices, normal, rgb, finish):
-        start = len(xyz) // 12
-        for p, st in zip(vertices, ((0, 0), (1, 0), (1, 1), (0, 1))):
-            xyz.extend(struct.pack('<3f', *p))
-            normals.extend(struct.pack('<3f', *normal))
-            colors.extend((*rgb.to_bytes(3, 'big'), finish))
-            # U below -1 selects vertex colour. Retain a unit square for
-            # the vent material without adding another UV stream.
-            uv.extend(struct.pack('<2f', st[0] - 3, st[1]))
-        indices.extend(struct.pack('<6I', start, start+1, start+2, start, start+2, start+3))
-
-    def box(x, y, z, w, h, d, rgb, finish=steel):
-        center = (x, y, z)
-        size = (w, h, d)
-        for axis in range(3):
-            for sign in (-1, 1):
-                n = [0, 0, 0]
-                n[axis] = sign
-                vertices = []
-                for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
-                    offset = [a, b, sign]
-                    offset = offset[2-axis:] + offset[:2-axis]
-                    vertices.append(tuple(c + s*k*.5 for c, s, k in zip(center, size, offset)))
-                quad(vertices, n, rgb, finish)
+    kit = Facade()
+    box = kit.box
 
     # Raised thresholds and tiled risers. Recess the top course under the door.
     reach = front - edge
     box(0, .085, front - .44*reach, 14.76, .17, .88*reach, 0x9C8873, cement)
     box(0, .21, front - .27*reach, 14.65, .09, .54*reach, 0xCEBBA3, cement)
     if style in ('office', 'luxury'):
-        # Slim canopy with a bronze fascia and paired aluminium entrance stiles.
-        box(0, 2.7, front - .42*reach, 6.1, .12, .84*reach, 0x293845)
-        box(0, 2.71, front - .85*reach, 6.18, .085, .05, 0xD2A569, brass)
-        for x in (-2.95, -1.48, 1.48, 2.95):
-            box(x, 1.46, front - .08, .085, 2.46, .16, 0x667477)
-        for x in (-2.6, 2.6):
-            box(x, 3.04, front - .31, .045, .68, .045, 0x39414A)
+        lobby(kit, style, int(variant), front, lintel, roof)
     else:
         # Rainwater leader, stand-off collars and a wall-mounted service meter.
         x = side * 7.16
@@ -83,3 +139,12 @@ def dress(name, arrays):
         x = -side * 6.56
         box(x, lintel+.88, front-.055, .095, 1.34, .1, 0xD3C8B2)
         box(x+side*.19, lintel+1.5, front-.055, .45, .1, .1, 0xD3C8B2)
+    if style == 'mill':
+        loading_bay(kit, int(variant), front)
+
+    start = len(xyz) // 12
+    xyz.extend(kit.xyz)
+    normals.extend(kit.normals)
+    colors.extend(kit.colours)
+    uv.extend(kit.uv)
+    indices.extend(b''.join(struct.pack('<I', start+i) for i, in struct.iter_unpack('<I', kit.faces)))

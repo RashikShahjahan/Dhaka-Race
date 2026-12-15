@@ -32,6 +32,20 @@ static void validateWallFittings()
     scene.drawWallFittings(lot, shell, Streetscape::Old, 0xffff);
     assert(scene.draws.front().Origin.Z < -7.5f);
     assert(scene.draws[1].Id == ServiceDoor && scene.draws[1].Z.X > 0);
+
+    // Check the loading bay in a stretched lot, viewed from both directions.
+    lot.model = 14;
+    scene.camera.Position.X = 0;
+    scene.draws.clear();
+    scene.drawWallFittings(lot, shell, Streetscape::Mixed, 0);
+    assert(scene.draws.size() == 2 && scene.draws.back().Id == ServiceDoor);
+    const auto& door = scene.draws.back();
+    assert(door.Origin.Z < -6.98f && door.Origin.Y > .5f);
+    assert(door.Origin.Y + door.Y.Y * 2.4f < 2 * 3.45f);
+    scene.camera.Position.Z = 10;
+    scene.draws.clear();
+    scene.drawWallFittings(lot, shell, Streetscape::Mixed, 0);
+    assert(scene.draws.size() == 1 && scene.draws.front().Id == Condenser);
 }
 
 // Check each link once, including short bends, transitions and distant districts.
