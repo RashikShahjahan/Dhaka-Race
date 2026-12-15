@@ -51,7 +51,11 @@ class BakeTest(unittest.TestCase):
                 count = len(xyz) // 12
                 self.assertEqual(len(normals), 12 * count)
                 self.assertEqual(len(colours), 4 * count)
-                self.assertTrue({0, 75, 201, 245}.issubset(colours[3::4]))
+                # Windscreens span the centre line and grade from dark to light.
+                glass = {tuple(colours[i*4:i*4+3]) for i, (x,y,z) in enumerate(struct.iter_unpack('<3f', xyz))
+                         if abs(x) < .001 and colours[i*4+3] == 201}
+                self.assertEqual(len(glass), 2)
+                self.assertTrue({0, 75, 201, 244, 245}.issubset(colours[3::4]))
                 self.assertTrue(all(i < count for i, in struct.iter_unpack('<I', indices)))
                 self.assertTrue(all(abs(sum(v*v for v in n) - 1) < .001
                                     for n in struct.iter_unpack('<3f', normals)))

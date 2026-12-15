@@ -19,7 +19,10 @@ FLEET = {
 
 # Alpha is M_Dhaka's surface finish selector.
 GLASS, METAL, LAMP = (0x253c4b, 201), (0xb5c2c8, 75), (0xffeed0, 0)
-BLACK, TYRE, INSET = 0x172027, 0x202226, 0x0e1418
+BLACK, TYRE, INSET = 0x172027, (0x22252a, 244), 0x0e1418
+
+
+WINDSCREEN = (0x355064, 201)
 
 
 class Body:
@@ -28,9 +31,9 @@ class Body:
 
     def panel(self, points, finish):
         if finish == GLASS:
-            # Leave the window open below a narrow band of tinted glass.
+            # Rolled-down side glass leaves the driver visible above the sill.
             a, b, c, d = points
-            points = [tuple(.12*x+.88*y for x, y in zip(p, q)) for p, q in ((a, d), (b, c))] + [c, d]
+            points = [a, b] + [tuple(.68*x+.32*y for x, y in zip(p, q)) for p, q in ((b, c), (a, d))]
         first = len(self.xyz) // 12
         rgb, tag = finish if isinstance(finish, tuple) else (finish, 255)
         a, b, c = points[:3]
@@ -44,7 +47,10 @@ class Body:
         for p in points:
             self.xyz.extend(struct.pack('<3f', *p))
             self.normals.extend(normal)
-            self.colours.extend((*rgb.to_bytes(3, 'big'), tag))
+            tint = rgb
+            if finish == WINDSCREEN:
+                tint = 0x58768a if p[1] > a[1]+.04 else 0x243948
+            self.colours.extend((*tint.to_bytes(3, 'big'), tag))
         for v in range(1, len(points)-1):
             self.faces.extend(struct.pack('<3I', first, first+v, first+v+1))
 
@@ -65,7 +71,7 @@ class Body:
         groups = {}
         vectors = list(struct.iter_unpack('<3f', self.normals))
         for i, point in enumerate(struct.iter_unpack('<3f', self.xyz)):
-            if self.colours[4*i+3] in (201, 245):
+            if self.colours[4*i+3] in (201, 244, 245):
                 groups.setdefault((point, bytes(self.colours[4*i:4*i+4])), []).append(i)
         for indices in groups.values():
             for i in indices:
@@ -94,10 +100,16 @@ def wheel(body, x, z, r, side, thickness=1):
                 (0x424950, 75), METAL, BLACK]
     def section(t):
         return [point(t, *p) for p in profile]
-    for i in range(24):
-        body.strip(section(i*pi/12), section((i+1)*pi/12), finishes)
+    for i in range(32):
+        body.strip(section(i*pi/16), section((i+1)*pi/16), finishes)
+    # Polished rim bead and recessed lug caps.
+    for i in range(32):
+        a, b = i*pi/16, (i+1)*pi/16
+        body.panel([point(t, v, .006) for t,v in ((a,.60),(b,.60),(b,.64),(a,.64))], METAL)
     for i in range(5):
         a = i*2*pi/5
+        body.panel([point(a+t, v, .014) for t, v in
+                    ((-.24, .07), (.24, .07), (.18, .15), (-.18, .15))], METAL)
         body.panel([point(a+t, v, -.02) for t, v in
                     ((-.32, .16), (-.05, .58), (.17, .58), (.32, .16))], METAL)
 
@@ -120,7 +132,8 @@ def vehicle(name, axles=None):
 
     def shoulder(t):
         end = max(0, (abs(t)-.8)*5)
-        return w*(.922 - .14*end**3), belt - end**2*(.009 if van else .024) - t*.006
+        slope = max(0, (t-hood)/(1-hood))
+        return w*(.922 - .14*end**3), belt - end**2*(.009 if van else .024) - t*.006 - .012*slope**2
 
     # Include exact arch samples in the loft to keep the tyre reveals clean.
     arch = 1.1*r
@@ -144,20 +157,27 @@ def vehicle(name, axles=None):
                    (edge, cut+(y-cut)*.58, z), (side*x, y-.015, z), (side*x*.985, y-.005, z),
                    (side*x*.92, y, z), (side*x*.61, y+.006, z), (0, y+.009, z)]
             if last:
-                body.strip(last, row, [INSET, BLACK if wagon else dark, colour, colour, colour, colour, colour, colour])
+                # Stop the hood and boot at the glass. The cabin needs a recessed
+                # interior instead of a body-coloured panel across the seats.
+                top = 7 if rear < t <= hood else len(row)
+                body.strip(last[:top], row[:top], [INSET, BLACK if wagon else dark] + [colour]*(top-3))
             last = row
         for end in (-1, 1):
             wheel(body if axles is None else axles[end], w*.94, axle*l*end, r, side)
     box(0, .092, 0, 1.29*w, .11, 1.93*l, INSET)
 
+    box(0, .137, (hood+rear)*l/2, 1.76*w, .012, (hood-rear)*l, INSET)
+    for side in (-1, 1):
+        box(side*w*.829, (belt+.14)/2, (hood+rear)*l/2, .016, belt-.14, (hood-rear)*l, BLACK)
+
     # The cabin cross-section rolls inward over the gutters. Pillars, rubber
     # seals and glass all share edges, including on the sloped windscreen.
-    pillars = [(rear, back, colour), (rear+.044, back+.042, GLASS)]
+    pillars = [(rear, back, colour), (rear+.076, back+.075, GLASS)]
     if van or wagon:
         pillars += [(-.50, -.50, BLACK), (-.46, -.46, GLASS)]
     split = .24 if van else -.04
     pillars += [(split-.052, split-.052, BLACK), (split, split, GLASS),
-                (hood-.05, front-.044, colour), (hood, front, colour)]
+                (hood-.074, front-.078, colour), (hood, front, colour)]
     centre = (back+front)/2
     for i, (_, top, finish) in enumerate(pillars):
         if top > centre:
@@ -182,11 +202,21 @@ def vehicle(name, axles=None):
                 # Bow the glass between the pillars, sealing its top into the roof.
                 end = 1 if t == hood else -1
                 edge = row[:4]
-                for u in (.33, .67, 1):
+                for u in (.16, .33, .5, .67, .84, 1):
                     curve = u*(2-u)
                     middle = [(a*(1-u), b+rise*curve, c+end*.012*curve)
                               for (a, b, c), rise in zip(row, (.01, .009, .013, .008))]
-                    body.strip(edge, middle, [BLACK, colour if blank else GLASS, BLACK])
+                    # Bowed, tinted windshield with a darker sun strip. Use a
+                    # separate finish from the partially open side windows.
+                    body.strip(edge, middle, [BLACK, colour if blank else WINDSCREEN, BLACK])
+
+                    if end == 1 and .16 < u < 1:
+                        # A blade follows the bowed lower edge of each glass half.
+                        def blade(line, t):
+                            return tuple((1-t)*a+t*b+offset for a,b,offset in
+                                         zip(line[1], line[2], (0, .001, .002)))
+                        panel([blade(edge, .06), blade(middle, .06),
+                               blade(middle, .091), blade(edge, .091)], BLACK)
                     edge = middle
                 panel(row[3:]+[edge[3]], colour)
         # Door cut lines, recessed handles, rocker trim and mirrors.
@@ -227,10 +257,15 @@ def vehicle(name, axles=None):
         box(0, base+.017, z-end*.007, x*1.97, .034, .014, BLACK)
         box(0, base+.039, z-end*.006, x*1.98, .009, .012, dark)
         if end == 1:
-            box(0, y-.035, z-.004, x*1.04, .058, .008, INSET)
+            # Tapered grille with a chrome perimeter and lower intake.
+            for width, depth, offset, finish in ((.555,.032,.002,METAL),(.51,.028,.001,INSET)):
+                panel([(x*width*u, y-.038+depth*v, z-offset) for u,v in
+                       ((-.78,-1),(.78,-1),(1,.66),(.9,1),(-.9,1),(-1,.66))],finish)
+            panel([(x*u,base+v,z-.0006) for u,v in
+                   ((-.52,.005),(.52,.005),(.42,.03),(-.42,.03))], INSET)
             for i in range(4):
-                box(0, y-.054+.014*i, z-.002, x*.98, .004, .004, METAL if i == 3 else 0x485056)
-            box(0, y-.032, z-.002, .025, .016, .004, METAL)
+                box(0, y-.056+.010*i, z-.0004, x*(.76+i*.04), .002, .0008, METAL if i == 3 else 0x485056)
+            box(0, y-.037, z-.0003, .025, .014, .0006, METAL)
         else:
             box(0, y-.025, z+.004, 1.48*x, .009, .008, METAL)
         box(0, base+.047, z-end*.003, .094, .027, .006, 0xe3ebd2 if not cab else 0x217b58)
@@ -254,6 +289,16 @@ def vehicle(name, axles=None):
     if cab:
         box(0, roof+.014, -.047, .129, .038, .052, BLACK)
         box(0, roof+.018, -.047, .118, .025, .055, (0xffcc55, 0))
+        # Inset lettering on both illuminated taxi faces.
+        for side in (-1, 1):
+            for j, glyph in enumerate(("111010010010010", "010101111101101", "101101010101101", "111010010010111")):
+                for i, pixel in enumerate(glyph):
+                    if pixel == '1':
+                        x = -side*((j-1.5)*.019+(i%3-1)*.004)
+                        y = roof+.018+(2-i//3)*.004
+                        z = -.047+side*.029
+                        panel([(x+dx,y+dy,z) for dx,dy in
+                               ((-.002,-.002),(.002,-.002),(.002,.002),(-.002,.002))], INSET)
     return body.arrays()
 
 
