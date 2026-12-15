@@ -103,6 +103,7 @@ struct Scene
     void followCamera();
     void drawSignals();
     void drawVehicle(int model, V2 point, V2 dir, float scale, const Driver& driver, int riders);
+    void drawWallFittings(const Site& site, Draw shell, Streetscape style, unsigned seed);
     void drawWorld();
     void street();
     void apartment();

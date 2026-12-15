@@ -9,6 +9,31 @@
 
 using namespace Dhaka;
 
+static void validateWallFittings()
+{
+    Game g;
+    auto& scene = g.scene;
+    Site lot{};
+    lot.model = 1;
+    scene.camera.Position = {10, 1, -10};
+    Draw shell{};
+    shell.X.X = shell.Z.Z = 1;
+    shell.Y.Y = 2; // A double-height lot should not stretch the condenser fan.
+    scene.drawWallFittings(lot, shell, Streetscape::Mirpur, 0xffff);
+    assert(scene.draws.size() == 5);
+    for (const auto& part : scene.draws)
+    {
+        assert(part.Origin.Y > 2 * 6.54f); // clear the concrete frame
+        assert(part.Origin.X > 7.44f && part.Z.X < 0);
+        assert(part.Y.Y < 1.3f);
+    }
+    scene.draws.clear();
+    scene.camera.Position.X = -10;
+    scene.drawWallFittings(lot, shell, Streetscape::Old, 0xffff);
+    assert(scene.draws.front().Origin.Z < -7.5f);
+    assert(scene.draws[1].Id == ServiceDoor && scene.draws[1].Z.X > 0);
+}
+
 // Check each link once, including short bends, transitions and distant districts.
 static void validateRoads(Game& g)
 {
@@ -1099,6 +1124,7 @@ int main(int argc, char** argv)
         assert(std::isfinite(site.w + site.h + site.d));
     }
     validateRoads(g);
+    validateWallFittings();
     assert(g.city.siteDetail.size() == g.city.sites.size());
     assert(g.city.images.count(Frontage));
     int propCounts[3]{};
@@ -1416,12 +1442,19 @@ int main(int argc, char** argv)
     key(7);
     size_t fullTriangles = 0, drawnTriangles = 0;
     int populated = 0, vehicles = 0, shopLights = 0;
+    std::array<int, 5> wallParts{};
     bool evicted = false;
     int levels[3]{};
     for (int i = 0; i < int(g.city.places.size()); ++i)
     {
         g.explore(i);
         validate();
+        for (const auto& d : g.scene.draws)
+            if (d.Id >= Condenser && d.Id <= ServiceDoor)
+            {
+                assert(d.Texture == d.Id && d.Y.Y > 0);
+                ++wallParts[d.Id - Condenser];
+            }
         // Every lit shop must keep the same sign atlas as its visible
         // building, including when the draw list switches detail levels.
         assert(g.scene.lights.size() <= 12);
@@ -1490,6 +1523,8 @@ int main(int argc, char** argv)
             ++levels[d.Id == base ? 0 : d.Id / 100 - 6];
         }
     }
+    for (int count : wallParts)
+        assert(count > 0);
     assert(evicted && populated == int(g.city.places.size()) && shopLights > 0);
     std::cout << "Traffic at " << populated << " spawns, " << vehicles << " drivers, "
               << std::count_if(g.city.signalAxis.begin(), g.city.signalAxis.end(), [](V2 d) { return d.dot(d) > 0; })

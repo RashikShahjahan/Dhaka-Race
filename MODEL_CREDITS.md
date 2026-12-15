@@ -1,5 +1,16 @@
 # Dhaka Life model credits
 
+## Poly Haven building details
+
+The street renderer instances these [CC0](https://polyhaven.com/license) fittings on nearby buildings. They use the same embedded diffuse texture format as the interior props. Each mesh faces local −Z.
+
+| Source | Placement | Triangles per instance |
+| --- | --- | ---: |
+| [Exterior Aircon Unit](https://polyhaven.com/a/exterior_aircon_unit) | Clean and weathered condenser variants | 1,891 |
+| [Rollershutter Window 01](https://polyhaven.com/a/rollershutter_window_01) | Wide side windows | 552 |
+| [Rollershutter Window 02](https://polyhaven.com/a/rollershutter_window_02) | Narrow side windows | 560 |
+| [Rollershutter Door](https://polyhaven.com/a/rollershutter_door) | Non-interactive side doors | 552 |
+
 ## Poly Haven shop props
 
 The [CC0](https://polyhaven.com/license) models in `Unreal/Data/Art/PolyHaven` are local GLBs with one embedded 1K diffuse JPEG each. The game uses their mesh normals and its own material finishes. No downloads are required to build or play.

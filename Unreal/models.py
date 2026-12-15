@@ -299,6 +299,15 @@ def shop_props(folder):
     yield 938, 'porcelain', glb(folder / 'ceramic_vase_01.glb', prop='porcelain')
 
 
+def facade_props(folder):
+    # Wall-mounted assets share the stock shells' local axes, with -Z facing out.
+    yield 940, 'condenser', glb(folder / 'exterior_aircon_unit.glb', prop='condenser')
+    yield 941, 'weathered', glb(folder / 'exterior_aircon_unit_rusted.glb', prop='weathered')
+    yield 942, 'shutter', glb(folder / 'rollershutter_window_01.glb', prop='shutter')
+    yield 943, 'blind', glb(folder / 'rollershutter_window_02.glb', prop='blind')
+    yield 944, 'service', glb(folder / 'rollershutter_door.glb', prop='service')
+
+
 def models(data, places):
     city = data / 'City'
     sources = {i: name for i, name in enumerate(STREET, 1)}
@@ -334,6 +343,7 @@ def models(data, places):
         append(*part)
     for model, name, arrays in additions((data / 'Art/Shopfronts.png').read_bytes()):
         append(model, name, arrays)
-    for model, name, arrays in shop_props(data / 'Art/PolyHaven'):
-        append(model, name, arrays)
+    for props in (shop_props, facade_props):
+        for part in props(data / 'Art/PolyHaven'):
+            append(*part)
     return meshes, block(b''.join(sizes), 12)

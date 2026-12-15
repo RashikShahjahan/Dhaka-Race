@@ -23,7 +23,7 @@ def dress(name, arrays):
         return
     side = -1 if int(variant) % 2 else 1
     # Finish tags distinguish painted steel, cement, vent grilles and brass.
-    steel, cement, grille, brass = 71, 72, 73, 74
+    steel, cement, brass = 71, 72, 74
 
     def quad(vertices, normal, rgb, finish):
         start = len(xyz) // 12
@@ -79,12 +79,7 @@ def dress(name, arrays):
     depth = min(.46, .7*reach)
     box(0, lintel+.13, front-depth*.5, 14.86, .14, depth, 0xD1BEA2, cement)
     if style in ('old', 'suburb', 'mill'):
-        # Compressor on brackets. The grille has its own shader for concentric
-        # rings and slats, so it costs only a single extra quad.
-        x, y = -side * 5.82, lintel + .78
-        box(x, y, front-.24, 1.24, .78, .48, 0xDCD5BC, cement)
-        for dx in (-.43, .43):
-            box(x+dx, y-.423, front-.28, .075, .08, .56, 0x594C43)
-        z = front-.49
-        quad([(x-.57,y-.33,z),(x+.57,y-.33,z),(x+.57,y+.33,z),(x-.57,y+.33,z)],
-             (0,0,-1), 0x354449, grille)
+        # Conduit behind the instanced condenser installed in World.cpp.
+        x = -side * 6.56
+        box(x, lintel+.88, front-.055, .095, 1.34, .1, 0xD3C8B2)
+        box(x+side*.19, lintel+1.5, front-.055, .45, .1, .1, 0xD3C8B2)

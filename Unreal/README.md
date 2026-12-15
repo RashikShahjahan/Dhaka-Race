@@ -148,7 +148,7 @@ The `old`, `gulshan`, `mirpur` and `dhanmondi` profiles also select street detai
 
 [streetscape.py](streetscape.py) builds the meshes. Run `swift Tools/shopfronts.swift` at the repository root to regenerate the Bangla signs and posters. [Streetscape.cpp](Source/DhakaLife/Streetscape.cpp) checks the outer pavement for space for carts, parked bikes and building supplies after loading the baked lots. These additional props are outside the lot editor. Fruit stalls use the existing shop interaction. Tea carts are scenery. The chipped tiles, worn kerbs and open drains are material effects on the existing walkable surface.
 
-Run `./Play.command -DhakaDistrictSmoke -RenderOffscreen -unattended -nosound` to capture two views without the HUD for each of Old Dhaka, Gulshan, Mirpur, Dhanmondi and Sadarghat under `Saved/District-*.png`, in that order starting at zero.
+Run `./Play.command -DhakaDistrictSmoke -RenderOffscreen -unattended -nosound` to capture three views without the HUD for each of Old Dhaka, Gulshan, Mirpur, Dhanmondi and Sadarghat under `Saved/District-*.png`, in that order starting at zero. Frame 36 focuses on a nearby condenser if one faces the camera. Frames 46 and 76 show the street. [World.cpp](Source/DhakaLife/World.cpp) places the [Poly Haven wall fittings](../MODEL_CREDITS.md#poly-haven-building-details) only on nearby buildings at street zoom. Side shutters and service doors are decorative. Shop entrances remain on the front.
 
 ### Lot editor
 

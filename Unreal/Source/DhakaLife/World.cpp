@@ -714,6 +714,8 @@ void Scene::street()
                         const auto& mesh = city.meshes.at(s.model);
                         const float unit = s.h / mesh.size.Y;
                         const V2 f = forward(s.yaw);
+                        if (!wide && pixels >= 235 && (s.point - eye).length() < 14)
+                            drawWallFittings(s, draws.back(), style, seed);
                         if (style != Streetscape::Mixed || (s.model <= 7 && seed % 3 == 0))
                         {
                             int id = Frontage + 4 * int(style) + int(seed % 4);
@@ -964,6 +966,57 @@ void Scene::street()
                              : Clip::Idle);
     }
 }
+// Copy the shell transform before drawing. Each new instance can reallocate draws.
+void Scene::drawWallFittings(const Site& site, Draw shell, Streetscape style, unsigned seed)
+{
+    int model = site.model;
+    auto position = [&](float x, float y, float z)
+    {
+        return shell.Origin + shell.X * x + shell.Y * y + shell.Z * z;
+    };
+    float sx = shell.X.flat().length(), sy = shell.Y.Y, sz = shell.Z.flat().length();
+    bool old = model <= 4, mill = model >= 14;
+    int unit = (old || mill) && seed % 3 != 0 ? RustedCondenser : Condenser;
+    // Mirpur's concrete frame and masonry panels already occupy the lower bays.
+    bool framed = style == Streetscape::Mirpur;
+    if (!framed && (model <= 7 || mill))
+    {
+        // Match the shop lintel and conduit in facades.py. Keep signs below clear.
+        float face = old ? -7.5f : mill ? -6.9f : -6.7f;
+        float lintel = old ? 3.6f : mill ? 4.2f : 3.65f;
+        float x = (model - (old ? 1 : mill ? 14 : 5)) % 2 ? 5.82f : -5.82f;
+        draw(unit, position(x, lintel + .76f, face - .29f), site.yaw, {1.45f * sx, 1.32f * std::min(sy, sx), 1.4f * sz});
+    }
+
+    // Only dress the exposed side facing the viewer. Local X becomes depth
+    // after a quarter turn, so swap the two horizontal scale factors.
+    float side = (camera.Position - shell.Origin).flat().dot(shell.X.flat()) / (sx * sx);
+    if (std::abs(side) < 7.44f)
+        return;
+    float sign = side > 0 ? 1.f : -1.f;
+    float yaw = site.yaw - sign * 90;
+    // Tall lots stretch the shell. Preserve the aspect ratio of wall hardware.
+    float height = std::min(sy, sz * 1.12f);
+    auto wall = [&](int id, float y, float z, float width)
+    {
+        draw(id, position(sign * 7.455f, y, z), yaw, {width * sz, height, sx});
+    };
+    if (!framed && (mill || model <= 7))
+        wall(ServiceDoor, .06f, 3.8f, mill ? 2.7f : 1.25f);
+    int floors = model >= 5 && model <= 7 ? 1 : 2;
+    int first = framed ? 1 : 0;
+    for (int floor = first; floor < floors; ++floor)
+    {
+        float bottom = (model >= 8 && model <= 10 ? 5.45f : 4.25f) + floor * 3.0f;
+        int shutter = (seed >> (floor + 4)) & 1 ? WideShutter : NarrowShutter;
+        for (int bay = 0; bay < 4; ++bay)
+            if ((seed >> (8 + floor * 4 + bay)) & 1)
+                wall(shutter, bottom, (bay - 1.5f) * 3.2f, 1);
+        if (floor == first)
+            draw(unit, position(sign * 7.69f, bottom + .41f, 0), yaw, {1.13f * sz, 1.13f * height, 1.2f * sx});
+    }
+}
+
 void Scene::drawWorld()
 {
     actions.prompt = {};

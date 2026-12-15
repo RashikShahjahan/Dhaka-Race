@@ -774,7 +774,7 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
-Shop models from Poly Haven under CC0 1.0
+Shop and exterior models from Poly Haven under CC0 1.0
 https://polyhaven.com/a/plastic_monobloc_chair_01
 https://polyhaven.com/a/tea_set_01
 https://polyhaven.com/a/plastic_crate_01
@@ -789,6 +789,10 @@ https://polyhaven.com/a/painted_wooden_sofa
 https://polyhaven.com/a/jug_01
 https://polyhaven.com/a/brass_vase_02
 https://polyhaven.com/a/ceramic_vase_01
+https://polyhaven.com/a/exterior_aircon_unit
+https://polyhaven.com/a/rollershutter_window_01
+https://polyhaven.com/a/rollershutter_window_02
+https://polyhaven.com/a/rollershutter_door
 Geometry adapted for real-time rendering with 1K diffuse textures.
 
 Additional road textures by Poly Haven under CC0 1.0

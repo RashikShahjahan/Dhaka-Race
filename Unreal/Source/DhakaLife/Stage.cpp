@@ -147,7 +147,8 @@ void FDhakaStage::ReadGeometry(int32 Id)
     // Batch traffic bodies, rolling axles, occupants and lamps as well as street furniture.
     if (!Dhaka::streetAddition(Id) && Dhaka::streetModel(Id) > 22 && (Id < 37 || Id > 48) &&
         (Id < 621 || Id > 695) && (Id < 900 || Id > 906) &&
-        (Id < Dhaka::RoomLayout::Chair || Id > Dhaka::RoomLayout::CeramicVase))
+        (Id < Dhaka::RoomLayout::Chair || Id > Dhaka::RoomLayout::CeramicVase) &&
+        (Id < Dhaka::Condenser || Id > Dhaka::ServiceDoor))
         return;
     FMeshDescription Description;
     FStaticMeshAttributes Attributes(Description);

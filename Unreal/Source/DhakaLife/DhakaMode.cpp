@@ -502,7 +502,7 @@ void FDhakaStage::Tick(float Dt)
                 Game.avatar.zoom = 1.12f;
                 Game.avatar.yaw += 32;
             }
-            else if (Frame % 80 == 46 || Frame % 80 == 76)
+            else if (Frame % 80 == 36 || Frame % 80 == 46 || Frame % 80 == 76)
                 FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
                     FString::Printf(TEXT("District-%d-%d.png"), Stop, Frame % 80), false, false);
         }
@@ -855,6 +855,29 @@ void FDhakaStage::Tick(float Dt)
             PhotoPath.Reset();
         }
         Game.tick(Input);
+        if (DistrictPreview && (SmokeFrame - 1) % 80 >= 25 && (SmokeFrame - 1) % 80 <= 36)
+        {
+            // Inspect the closest wall fitting in the actual street draw list.
+            using namespace Dhaka;
+            const Draw* Nearest = nullptr;
+            float Best = 15;
+            for (const auto& Part : Game.scene.draws)
+            {
+                if (Part.Id != Condenser && Part.Id != RustedCondenser)
+                    continue;
+                V2 Delta = (Part.Origin - Game.scene.camera.Position).flat();
+                if (Delta.dot(Part.Z.flat()) > 0 && Delta.length() < Best)
+                {
+                    Nearest = &Part;
+                    Best = Delta.length();
+                }
+            }
+            if (Nearest)
+            {
+                Game.menus.labels.clear();
+                Game.scene.view(Nearest->Origin, Nearest->Z.flat().yaw() + 21, -9, .56f, false);
+            }
+        }
         if (LightingPreview)
         {
             using namespace Dhaka;
