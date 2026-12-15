@@ -318,3 +318,46 @@ def additions(atlas, modules):
     yield 984, 'extension', roof(True).arrays()
     for i, name in enumerate(('Bicycle', 'BenchPot', 'FruitCart', 'NoticeBin', 'Pole', 'Lines'), 985):
         yield i, name, modules[name]
+
+
+def transit_cabin(bus):
+    """Fittings in chassis coordinates, shared across the bus liveries."""
+    b = StreetKit()
+    trim = (0xb2aaa0,75)
+    black = 0x252526
+    if bus:
+        b.box(0,.235,0,.457,.018,1.53,0x484139)
+        b.box(0,.344,.741,.436,.063,.107,(0x484641,247))
+        b.box(0,.378,.76,.43,.007,.085,black)
+        b.tube((.117,.319,.763),(.117,.367,.709),.012,black,8)
+        ring = [(.117+.049*cos(i*tau/16),.369+.029*sin(i*tau/16),.709+.039*sin(i*tau/16))
+                for i in range(16)]
+        for a,c in zip(ring,ring[1:]+ring[:1]):
+            b.tube(a,c,.004,black)
+        for i in (0,5,10):
+            b.tube((.117,.367,.709),ring[i],.006,black)
+        for s in (-1,1):
+            # Aisle rails, grab loops and seat backs aligned to passenger rows.
+            b.tube((s*.077,.523,-.751),(s*.077,.523,.621),.004,trim)
+            for row in range(6):
+                z = .444-.222*row
+                x = s*.15
+                b.box(x,.301,z,.139,.023,.119,(0x314b4a,247))
+                b.box(x,.361,z-.054,.14,.129,.023,(0x346161,247))
+                b.box(x,.399,z-.041,.132,.043,.01,(0x937b54,247))
+                b.tube((x-.055,.434,z-.054),(x+.055,.434,z-.054),.004,trim)
+                b.tube((s*.077,.522,z),(s*.077,.483,z),.003,0x47362a)
+                b.tube((s*.077,.483,z-.012),(s*.077,.483,z+.012),.004,0xe7ad37)
+                if row%2==0:
+                    b.tube((s*.077,.244,z-.057),(s*.077,.534,z-.057),.004,trim)
+    else:
+        b.box(0,.269,-.192,.275,.071,.019,(0x6b402c,247))
+        b.box(0,.243,-.131,.279,.012,.102,(0x7d482d,247))
+        b.box(0,.232,.036,.112,.073,.017,(0x4f362b,247))
+        b.tube((0,.201,.164),(0,.269,.147),.007,trim)
+        b.tube((-.071,.268,.147),(.071,.268,.147),.005,trim)
+        for s in (-1,1):
+            b.tube((s*.04,.268,.147),(s*.081,.261,.138),.007,black)
+        b.box(.091,.264,.184,.054,.035,.029,black)
+        b.box(.091,.264,.168,.042,.022,.003,0x76a699)
+    return b.arrays()

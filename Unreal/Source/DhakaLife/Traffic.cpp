@@ -719,11 +719,13 @@ void Transport::trafficStep(float dt, float time, bool local)
         a.lateral = low <= high ? std::clamp(a.lateral, low, high) : shift;
     }
 
+    const float settle = 1 - std::exp(-dt * 5.f);
     for (auto& a : vehicles)
     {
         Driver& driver = a.driver;
         if (driver.dwell > 0)
         {
+            driver.acceleration *= 1 - settle;
             driver.dwell = std::max(0.f, driver.dwell - dt);
             driver.brake = Brake::Stop;
             driver.braking = true;
@@ -740,6 +742,8 @@ void Transport::trafficStep(float dt, float time, bool local)
         float travel = std::min(clearance, (driver.velocity + nextVelocity) * .5f * dt);
         float before = driver.velocity;
         driver.velocity = travel >= clearance ? 0 : nextVelocity;
+        float load = std::clamp((driver.velocity - before) / std::max(.001f, dt), -braking, acceleration);
+        driver.acceleration += (load - driver.acceleration) * settle;
         driver.rolling = std::fmod(driver.rolling + travel * Units, 10000.f);
         driver.braking = driver.velocity < before - .001f || driver.velocity < .1f;
         if (a.turn || driver.junction < 0)

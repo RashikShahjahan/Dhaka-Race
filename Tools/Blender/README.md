@@ -46,7 +46,7 @@ Use `build/blender/bin/python Tools/Blender/streets.py --from-blend` from the re
 
 ## Vehicles, street furniture and people
 
-Open [Vehicles.blend](Vehicles.blend) in Blender 4.5 to edit the six cars and vans, motorcycle, six bus liveries, occupants and signal lights. Each vehicle faces Blender +Y. Keep its origin at road level and both axles in body coordinates. The five linked copies of the first bus’s wheels are for display. The SUV’s spare wheel belongs to its body. Cars and buses share [Transit.png](../../Unreal/Data/Art/Transit.png) for printed details. The bus signs use finishes 16 and 17. After changing lamp positions, update `Scene::drawVehicle` in [World.cpp](../../Unreal/Source/DhakaLife/World.cpp).
+Open [Vehicles.blend](Vehicles.blend) in Blender 4.5 to edit the six cars and vans, motorcycle, six bus liveries, occupants and signal lights. Each vehicle faces Blender +Y. Keep its origin at road level and both axles in body coordinates. The five linked copies of the first bus’s wheels are for display. Cars and buses share [Transit.png](../../Unreal/Data/Art/Transit.png) for printed details. The bus signs use finishes 16 and 17. After changing lamp positions, update `Scene::drawVehicle` in [World.cpp](../../Unreal/Source/DhakaLife/World.cpp).
 
 Open [Dhaka.blend](Dhaka.blend) for the two rickshaws, the façade modules, tea cart, furniture, shopkeepers and three detail levels of each tree. Use the Outliner to isolate parts. Edit geometry in Edit Mode. The object positions and scales arrange the library for viewing. Exports strip these display transforms.
 
@@ -113,3 +113,17 @@ Run `python3 Unreal/Tests/test_bake.py` and `Unreal/test-native.sh` to check the
 | `-DhakaTrafficSmoke -DhakaTransitSmoke` | Traffic-139, 179, 199 and 219 show both rickshaws |
 | `-DhakaDistrictSmoke` | District-0 through District-4 show five neighbourhoods |
 | `-DhakaCharacterSmoke` | Character-439 and 459 show café service, 479 shows the table |
+
+### Regenerating the shared trees and traffic
+
+Run these commands from the repository root to replace the named meshes in both libraries. Save manual changes first. The scripts keep linked display copies and export the replacement GLBs. To export manual edits, use the library export commands above.
+
+```sh
+python3 Tools/Blender/canopy.py
+build/blender/bin/python Tools/Blender/refine.py --trees --botany --fleet
+Unreal/build-mac.sh
+```
+
+[canopy.py](canopy.py) draws the leaf atlas and places branches and foliage at three distances. Finish 79 uses U from −4 to −3. This maps to the left half of Canopy.tga, with rain trees above and palm leaflets below. [botany.py](botany.py) also uses U from −6 to −5 for four tiles in the right half of the atlas. They hold mango and mast tree leaves, fan palm blades and flower clusters. Bark keeps U = −2.
+
+[fleet.py](fleet.py) fits the six car and van bodies to their existing dimensions. [cabin.py](cabin.py) builds seats, steering wheels, consoles, mirrors, belts and trim. [streetscape.py](../../Unreal/streetscape.py) fits out bus and CNG interiors at bake time. The fleet generator also builds the shared bus wheels and clusters two dressed Studio meshes into seated figures. The origin for these figures is at eye height. The bus bodies, motorcycle and working lamps are edited separately in Vehicles.blend.

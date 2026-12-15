@@ -188,11 +188,10 @@ float Transport::updateSpray()
             return;
         // The split axle meshes retain their original local coordinates.
         // A single central wheel pushes a small fan to either side.
-        int chassis = model >= 30 && model <= 35 ? 30 : model;
         for (int axle : {0, 1})
         {
-            const auto& wheels = city.meshes.at(650 + 2 * (chassis - 21) + axle);
-            float track = std::max(0.f, wheels.size.X * .5f - .022f);
+            const auto& wheels = city.meshes.at(axleMesh(model, axle));
+            float track = halfTrack(wheels);
             for (int side : {-1, 1})
             {
                 V2 outward = dir.side() * side;

@@ -50,6 +50,15 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     Mesh->SetWorldTransform(Transform);
     if (Fresh || Person.Design != D.Id)
     {
+        // Pool reuse must not carry over another walker's proportions or textile.
+        const auto CrowdRole = D.actorKey.first;
+        const bool Crowd = CrowdRole == Dhaka::Role::Walker || CrowdRole == Dhaka::Role::Resident ||
+                           CrowdRole == Dhaka::Role::Shop || CrowdRole == Dhaka::Role::Customer;
+        const uint32 Seed = Dhaka::weatherSeed(D.actorKey.second);
+        const auto Trait = [Seed](uint32 Shift) { return float((Seed >> Shift) & 255) / 255.f; };
+        Person.Material->SetVectorParameterValue(TEXT("Variation"), Crowd ?
+            FLinearColor(Trait(0) - .5f, Trait(8) - .5f, Trait(16) - .5f, Trait(24)) :
+            FLinearColor::Transparent);
         Person.Design = D.Id;
         Mesh->SetSkeletalMesh(Wardrobe[D.Id - 50].Get());
         Mesh->SetMaterial(0, Person.Material);

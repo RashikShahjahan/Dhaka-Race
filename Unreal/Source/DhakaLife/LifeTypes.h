@@ -269,8 +269,13 @@ struct Site
     }
 };
 // The baker reserves 701..720 and 801..820 for compact street meshes.
+// The five additional species each have consecutive near, mid and far IDs.
+constexpr int FirstTree = 882;
+inline bool treeVariant(int id) { return id >= FirstTree && id < FirstTree + 15; }
 inline int streetModel(int id)
 {
+    if (treeVariant(id))
+        return id < FirstTree + 9 ? 17 : 18;
     return (id >= 701 && id <= 720) || (id >= 801 && id <= 820) ? id % 100 : id;
 }
 inline uint8_t detailLevel(float pixels, uint8_t previous)
@@ -434,6 +439,13 @@ struct Crossing
 enum class Signal { Uncontrolled, Red, Amber, Green };
 enum class Brake { None, Queue, Junction, Signal, Pedestrian, Stop, Weather, BlockedExit };
 constexpr int TrafficMotorcycle = 43;
+// The six bus bodies share one pair of axle meshes. Track is measured to
+// the centre of the tread, including single wheels on bikes and CNGs.
+inline int axleMesh(int model, int end)
+{
+    return 650 + 2 * ((model >= 30 && model <= 35 ? 30 : model) - 21) + end;
+}
+inline float halfTrack(const Mesh& axle) { return std::max(0.f, axle.size.X * .5f - .022f); }
 struct Driver
 {
     float velocity = 0, waiting = 0, dwell = 0, shift = 0;
@@ -444,6 +456,7 @@ struct Driver
     float rolling = 0, conflict = 0, pickup = -1;
     int indicator = 0; // -1 left, +1 right
     bool braking = false;
+    float acceleration = 0; // filtered longitudinal acceleration for suspension pitch (m/s²)
     bool wantsHorn() const { return conflict > 0 && conflict >= patience; }
 };
 struct Vehicle

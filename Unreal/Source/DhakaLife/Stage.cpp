@@ -1,4 +1,6 @@
 #include "Stage.h"
+#include "StreetContact.h"
+#include "RHITypes.h"
 #include "RoomLayout.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "DhakaMode.h"
@@ -157,6 +159,11 @@ void FDhakaStage::ReadGeometry(int32 Id)
     Builder.SetMeshDescription(&Description);
     Builder.SetNumUVLayers(1);
     auto Group = Builder.AppendPolygonGroup(TEXT("Surface"));
+    // Preserve the single opaque draw for distant traffic. Nearby glass is
+    // a separate section sharing the same transform, suspension and wheels.
+    const bool Glazed = Id >= 630 && Id <= 642 &&
+        M.Colors.ContainsByPredicate([](FColor C) { return C.A == 201; });
+    auto GlassGroup = Glazed ? Builder.AppendPolygonGroup(TEXT("Glazing")) : Group;
     TArray<FVertexInstanceID> Instances;
     for (int32 I = 0; I < M.Points.Num(); ++I)
     {
@@ -173,12 +180,17 @@ void FDhakaStage::ReadGeometry(int32 Id)
     }
     for (int32 I = 0; I < M.Triangles.Num(); I += 3)
         Builder.AppendTriangle(Instances[M.Triangles[I]], Instances[M.Triangles[I + 1]],
-                               Instances[M.Triangles[I + 2]], Group);
+                               Instances[M.Triangles[I + 2]], M.Colors[M.Triangles[I]].A == 201 ? GlassGroup : Group);
     auto* Mesh = NewObject<UStaticMesh>(WorldRoot);
     // The fast runtime builder skips the editor pass that supplies UV density.
     // Use one facade atlas per mesh extent, in Unreal centimetres.
     auto& Slot = Mesh->GetStaticMaterials().Emplace_GetRef(Surface.Get(), TEXT("Surface"));
     Slot.UVChannelData = FMeshUVChannelInfo(100.f * FMath::Max3(Source.size.X, Source.size.Y, Source.size.Z));
+    if (Glazed)
+    {
+        auto& Pane = Mesh->GetStaticMaterials().Emplace_GetRef(Materials.FindChecked(-11).Get(), TEXT("Glazing"));
+        Pane.UVChannelData = FMeshUVChannelInfo(100.f);
+    }
     UStaticMesh::FBuildMeshDescriptionsParams Params;
     Params.bFastBuild = true;
     Params.bCommitMeshDescription = false;
@@ -237,13 +249,17 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
     const int32 Model = (Dhaka::streetAddition(D.Id) || Dhaka::buildingModule(D.Id)) ? Dhaka::Frontage : Dhaka::streetModel(D.Id);
     const bool Outdoor = Model == Dhaka::Frontage || (Model >= 1 && Model <= 20) || (D.Ground && D.Texture == -2);
     // Exterior variants share a model-specific finish even without an atlas.
-    const int32 Key = Outdoor ? 1000 + Model : D.Texture;
+    const bool VehicleFinish = D.Id == 21 || (D.Id >= 30 && D.Id <= 46) ||
+        D.Id == 621 || (D.Id >= 630 && D.Id <= 643) || (D.Id >= 650 && D.Id <= 695);
+    const int32 Key = Outdoor ? 1000 + Model : VehicleFinish ? 3000 + D.Texture : D.Texture;
     const bool IsRoad = D.Id >= 1000;
     if (!IsRoad && !Materials.Contains(Key))
     {
         auto* Parent = Outdoor ? Exterior.Get() : Surface.Get();
         auto* Material = UMaterialInstanceDynamic::Create(Parent, WorldRoot);
         Material->SetScalarParameterValue(TEXT("Night"), Night);
+        if (VehicleFinish)
+            Material->SetScalarParameterValue(TEXT("Vehicle"), 1.f);
         if (Outdoor)
             Material->SetScalarParameterValue(TEXT("Model"), float(Model));
         if (D.Texture)
@@ -307,6 +323,95 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
     }
 }
 
+void FDhakaStage::UpdateStreetContact()
+{
+    using namespace Dhaka;
+    auto* Material = CastChecked<UMaterialInstanceDynamic>(Road.Get());
+    if (Game.scene.camera.Ortho || Game.avatar.inside || Game.avatar.room || Game.avatar.zoom >= 10)
+    {
+        Material->SetVectorParameterValue(TEXT("ContactFrame"), FLinearColor::Transparent);
+        return;
+    }
+    constexpr int N = StreetContact::Side;
+    if (!ContactMap.IsValid())
+    {
+        ContactMap.Reset(UTexture2D::CreateTransient(N, N, PF_G8));
+        ContactMap->SRGB = false;
+        ContactMap->Filter = TF_Bilinear;
+        ContactMap->AddressX = ContactMap->AddressY = TA_Clamp;
+        ContactMap->UpdateResource();
+        Material->SetTextureParameterValue(TEXT("ContactMap"), ContactMap.Get());
+    }
+    auto Field = MakeShared<StreetContact, ESPMode::ThreadSafe>(Game.avatar.center);
+    for (const auto& D : Game.scene.draws)
+    {
+        V2 P = D.Origin.flat();
+        if ((P - Field->centre).length() > 7)
+            continue;
+        if (D.character)
+        {
+            if (D.actorKey.first == Role::Rider || D.Origin.Y > .08f)
+                continue;
+            const auto* Mesh = People.at(D.actorKey).Mesh;
+            const float Scale = D.Y.Y;
+            V2 Facing = D.Z.flat().unit() * -1;
+            Field->stamp(P, Facing, .69f * Scale, .81f * Scale, .34f);
+            // Read the final pose after IK. A lifted shoe casts a weaker,
+            // broader shadow, independent of the other foot on a kerb.
+            for (FName Bone : {FName(TEXT("foot_l")), FName(TEXT("foot_r"))})
+            {
+                const FVector Foot = Mesh->GetSocketLocation(Bone);
+                V2 Sole{float(Foot.Y * .01), float(-Foot.X * .01)};
+                float Lift = FMath::Clamp((float(Foot.Z * .01) - Game.city.streetHeight(Sole)) / Scale - .089f, 0.f, .25f);
+                Field->stamp(Sole + Facing * (.045f * Scale), Facing, (.185f + Lift) * Scale,
+                             (.29f + Lift) * Scale, .82f * (1 - 4 * Lift));
+            }
+        }
+        else if (D.Id == 621 || (D.Id >= 630 && D.Id <= 600 + TrafficMotorcycle))
+        {
+            const auto Size = Game.city.meshes.at(D.Id - 600).size;
+            const auto Facing = D.Z.flat().unit();
+            float W = Size.X * D.X.flat().length(), L = Size.Z * D.Z.flat().length();
+            Field->stamp(P, Facing, W * .81f, L * .73f, .74f);
+            // Use the same hub offsets and track as the rotating wheels.
+            for (int I : {0, 1})
+            {
+                const auto& Axle = Game.city.meshes.at(axleMesh(D.Id - 600, I));
+                float Track = halfTrack(Axle);
+                for (int Sign : {-1, 1})
+                    Field->stamp(P + D.Z.flat() * Axle.pivot.Z + D.X.flat() * (Sign * Track),
+                                 Facing, .077f, .115f, .88f);
+            }
+        }
+        else if (D.Id == UtilityPole || (D.Id >= 900 && D.Id <= 902))
+            Field->stamp(P, {1, 0}, .117f, .117f, .57f);
+        else if (streetModel(D.Id) == 17 || streetModel(D.Id) == 18 || streetModel(D.Id) == 20)
+        {
+            int Model = streetModel(D.Id);
+            const auto& Base = Game.city.streetBases[Model - 17];
+            const auto& M = Game.city.meshes.at(Model);
+            V2 Trunk = P + D.X.flat() * (M.pivot.X + Base.offset.X * M.size.X)
+                         + D.Z.flat() * (M.pivot.Z + Base.offset.Y * M.size.Z);
+            float Radius = Model == 20 ? .125f : .24f;
+            Field->stamp(Trunk, {1, 0}, Radius, Radius, .61f);
+        }
+        else if (D.Id == 19 || D.Id == ParkedBike || D.Id == Bricks || D.Id == TeaCart ||
+                 (D.Id >= Bicycle && D.Id <= NoticeBin))
+        {
+            const auto& M = Game.city.meshes.at(D.Id);
+            V2 Base = P + D.X.flat() * M.pivot.X + D.Z.flat() * M.pivot.Z;
+            Field->stamp(Base, D.Z.flat().unit(), M.size.X * D.X.flat().length() * .8f,
+                         M.size.Z * D.Z.flat().length() * .88f, .55f);
+        }
+    }
+    Material->SetVectorParameterValue(TEXT("ContactFrame"),
+        FLinearColor(Field->centre.X, Field->centre.Y, 1.f / StreetContact::Span));
+    static const FUpdateTextureRegion2D Region(0, 0, 0, 0, N, N);
+    // The render thread owns this frame until the asynchronous upload finishes.
+    ContactMap->UpdateTextureRegions(0, 1, &Region, N, 1, Field->pixels.data(),
+        [Field](uint8*, const FUpdateTextureRegion2D*) {});
+}
+
 void FDhakaStage::UpdateHeadlights()
 {
     // One overlapping low beam per vehicle. Reuse lights across body types
@@ -331,7 +436,7 @@ void FDhakaStage::UpdateHeadlights()
                 const FVector Origin = Transform.TransformPosition(Body->Headlamp);
                 const float Distance = FVector::Distance(Origin, Eye);
                 if (Distance < 1100)
-                    Beams.Add({Origin, FRotator(-9, Transform.Rotator().Yaw, 0), Distance});
+                    Beams.Add({Origin, FRotator(Transform.Rotator().Pitch - 9, Transform.Rotator().Yaw, 0), Distance});
             }
         }
         Beams.Sort([](const FBeam& A, const FBeam& B) { return A.Distance < B.Distance; });
@@ -461,6 +566,7 @@ void FDhakaStage::Consume()
     }
     for (const auto& D : Game.scene.draws)
         DrawInstance(D);
+    UpdateStreetContact();
     ReadLights();
     UpdateHeadlights();
     for (auto& Pair : Meshes)

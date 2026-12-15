@@ -1,5 +1,6 @@
 #include "Life.h"
 #include "RoomLayout.h"
+#include "Pavement.h"
 
 namespace Dhaka
 {
@@ -251,10 +252,10 @@ void Scene::followCamera()
             for (int j : it->second.sites)
             {
                 auto& s = city.sites[j];
-                if (s.solid())
-                    test(s.point, forward(s.yaw), {s.w, s.h, s.d});
-                else if (s.model <= 20)
-                    test(s.point, forward(s.yaw), {.08f, s.h, .08f});
+                streetFootprints(city, s, [&](V2 p, V2 axis, float w, float d)
+                {
+                    test(p, axis, {2 * w, s.h, 2 * d});
+                });
             }
             for (auto& post : it->second.signals)
                 test(post.point, post.approach, {.1f, .95f, .1f});
@@ -349,49 +350,89 @@ void Scene::drawVehicle(int model, V2 point, V2 dir, float scale, const Driver& 
     if (distant)
         return;
 
-    // Both axle assets use the body's coordinates. Rotate about the tyre centres.
-    V3 lateral = at(dir.side() * scale), ahead = at(dir * scale), up{0, scale, 0};
-    auto local = [&](float x, float y, float z) { return origin + lateral * x + up * y + ahead * z; };
-    for (int i = 0; i < 2; ++i)
+    // Fit each rigid axle to the ground under its tyres. Only the sprung
+    // body pitches under braking, so wheel spin never moves the contact patch.
+    struct AxlePose { float z, floor, bank; };
+    AxlePose pose[2];
+    for (int i : {0, 1})
     {
-        int id = 650 + 2 * ((bus ? 30 : model) - 21) + i;
+        const auto& wheels = city.meshes.at(axleMesh(model, i));
+        float z = wheels.pivot.Z * scale, track = halfTrack(wheels) * scale;
+        V2 hub = point + dir * z;
+        float leftHeight = city.streetHeight(hub - dir.side() * track);
+        float rightHeight = track > .01f ? city.streetHeight(hub + dir.side() * track) : leftHeight;
+        pose[i] = {z, (leftHeight + rightHeight) * .5f - wheels.pivot.Y * scale,
+                   track > .01f ? std::atan2(rightHeight - leftHeight, 2 * track) : 0.f};
+    }
+    float wheelbase = pose[1].z - pose[0].z;
+    float slope = std::abs(wheelbase) > .01f ? (pose[1].floor - pose[0].floor) / wheelbase : 0;
+    origin.Y = pose[0].floor - slope * pose[0].z;
+    float bank = (pose[0].bank + pose[1].bank) * .5f;
+    float pitch = std::atan(slope);
+    if (model != 21)
+        pitch += driver.acceleration * (bus ? .005f : .009f);
+    V3 horizontal = at(dir.side() * scale), vertical{0, scale, 0}, level = at(dir * scale);
+    V3 lateral = horizontal * std::cos(bank) + vertical * std::sin(bank);
+    V3 normal = vertical * std::cos(bank) - horizontal * std::sin(bank);
+    V3 ahead = level * std::cos(pitch) + normal * std::sin(pitch);
+    V3 up = normal * std::cos(pitch) - level * std::sin(pitch);
+    body.Origin = origin;
+    body.X = lateral;
+    body.Y = up;
+    body.Z = ahead;
+    for (int i : {0, 1})
+    {
+        int id = axleMesh(model, i);
         const auto& mesh = city.meshes.at(id);
         float radius = .5f * mesh.size.Y;
         float angle = driver.rolling / (scale * radius);
         V3 hub = mesh.pivot + V3{0, radius, 0};
+        V3 centre = at(point + dir * pose[i].z, pose[i].floor + hub.Y * scale);
+        float roll = pose[i].bank;
+        V3 upright = vertical * std::cos(roll) - horizontal * std::sin(roll);
         auto& axle = draw(id, origin, yaw, size);
-        axle.Y = up * std::cos(angle) + ahead * std::sin(angle);
-        axle.Z = ahead * std::cos(angle) - up * std::sin(angle);
-        axle.Origin = local(hub.X, hub.Y, hub.Z) - lateral * hub.X - axle.Y * hub.Y - axle.Z * hub.Z;
+        axle.X = horizontal * std::cos(roll) + vertical * std::sin(roll);
+        axle.Y = upright * std::cos(angle) + level * std::sin(angle);
+        axle.Z = level * std::cos(angle) - upright * std::sin(angle);
+        axle.Origin = centre - axle.Y * hub.Y - axle.Z * hub.Z;
     }
+    // All body-mounted parts use the same basis, including the lit lenses.
+    auto mounted = [&](int id, V3 p, V3 dimensions, float turn = 0.f)
+    {
+        auto& part = draw(id, origin + lateral * p.X + up * p.Y + ahead * p.Z);
+        float c = std::cos(turn * Rad), s = std::sin(turn * Rad);
+        part.X = (lateral * c - ahead * s) * dimensions.X;
+        part.Y = up * dimensions.Y;
+        part.Z = (ahead * c + lateral * s) * dimensions.Z;
+    };
+    constexpr V3 full{1, 1, 1};
 
     // Each bus window represents one row. Keep the seated crowd bounded
     // independently of the animated pedestrian budget.
     if (bus)
     {
-        draw(44, local(.117f, .423f, .657f), yaw, size);
+        mounted(44, {.117f, .423f, .657f}, full);
         for (int i = 0; i < std::min(12, riders); ++i)
         {
             unsigned seed = weatherSeed(model * 31 + i);
             float eye = .424f + .006f * (seed % 5);
-            draw(45 + (seed >> 8) % 2, local(i % 2 ? -.15f : .15f, eye, .444f - .222f * (i / 2)),
-                 yaw + int((seed >> 12) % 17) - 8, size);
+            mounted(45 + (seed >> 8) % 2, {i % 2 ? -.15f : .15f, eye, .444f - .222f * (i / 2)},
+                    full, int((seed >> 12) % 17) - 8);
         }
     }
     else if (model == 36)
     {
-        draw(44, local(0, .318f, .083f), yaw, size);
-        draw(45, local(-.05f, .307f, -.148f), yaw, size);
+        mounted(44, {0, .318f, .083f}, full);
+        mounted(45, {-.05f, .307f, -.148f}, full);
     }
     else if (model == 21)
     {
         if (riders > 0)
-            draw(46, local(0, .444f, -.21f), yaw, size);
+            mounted(46, {0, .444f, -.21f}, full);
         return; // pedal rickshaws have no electric indicators
     }
 
-    // Local lens centres on the imported bodies. Bumpers, mirrors and the
-    // SUV's spare wheel extend beyond the lights by different amounts.
+    // Local lens centres on the imported bodies.
     struct Lamps
     {
         V3 brake, rearTurn, frontTurn;
@@ -400,12 +441,12 @@ void Scene::drawVehicle(int model, V2 point, V2 dir, float scale, const Driver& 
     static constexpr Lamps lenses[] = {
         {{.200f,.182f,-.834f}, {.200f,.227f,-.834f}, {.181f,.158f,.833f}, .038f,.036f}, // bus
         {{.119f,.170f,-.288f}, {.119f,.200f,-.288f}, {.119f,.200f,.255f}, .052f,.021f}, // CNG
-        {{.099f,.158f,-.411f}, {.133f,.158f,-.411f}, {.133f,.183f,.396f}, .045f,.022f}, // taxi
-        {{.100f,.165f,-.424f}, {.134f,.165f,-.424f}, {.134f,.167f,.390f}, .045f,.023f}, // sedan
-        {{.103f,.210f,-.454f}, {.139f,.210f,-.454f}, {.139f,.202f,.437f}, .047f,.029f}, // van
-        {{.137f,.173f,-.382f}, {.137f,.201f,-.382f}, {.134f,.196f,.415f}, .025f,.032f}, // SUV
-        {{.153f,.135f,-.496f}, {.178f,.135f,-.496f}, {.148f,.195f,.480f}, .033f,.027f}, // delivery
-        {{.145f,.235f,-.358f}, {.145f,.256f,-.358f}, {.152f,.162f,.358f}, .030f,.020f}, // hatch
+        {{0.1083f,0.1518f,-0.4260f}, {0.1433f,0.1578f,-0.4260f}, {0.1433f,0.1338f,0.4260f}, .052f,.021f}, // taxi
+        {{0.1091f,0.1506f,-0.4410f}, {0.1444f,0.1566f,-0.4410f}, {0.1444f,0.1326f,0.4410f}, .052f,.021f}, // sedan
+        {{0.1130f,0.1964f,-0.4710f}, {0.1496f,0.2024f,-0.4710f}, {0.1496f,0.1784f,0.4710f}, .052f,.021f}, // van
+        {{0.1138f,0.1804f,-0.4475f}, {0.1507f,0.1864f,-0.4475f}, {0.1507f,0.1624f,0.4475f}, .052f,.021f}, // suv
+        {{0.1194f,0.2288f,-0.5110f}, {0.1580f,0.2348f,-0.5110f}, {0.1580f,0.2108f,0.5110f}, .052f,.021f}, // delivery
+        {{0.1066f,0.1463f,-0.3995f}, {0.1411f,0.1523f,-0.3995f}, {0.1411f,0.1283f,0.3995f}, .052f,.021f}, // hatchback-sports
         {{.011f,.175f,-.212f}, {.033f,.172f,-.190f}, {.032f,.208f,.143f}, .021f,.016f}, // bike
     };
     static_assert(std::size(lenses) == TrafficMotorcycle - 35 + 1);
@@ -413,14 +454,14 @@ void Scene::drawVehicle(int model, V2 point, V2 dir, float scale, const Driver& 
     bool blink = driver.indicator && std::fmod(seconds, .8f) < .4f;
     for (int side : {-1, 1})
     {
-        auto lens = [&](V3 p) { return local(side * p.X, p.Y, p.Z); };
+        auto lens = [&](V3 p) { return V3{side * p.X, p.Y, p.Z}; };
         if (driver.braking)
-            draw(47, lens(lamps.brake), yaw, V3{lamps.width, lamps.height, .006f} * scale);
+            mounted(47, lens(lamps.brake), {lamps.width, lamps.height, .006f});
         if (blink && driver.indicator == side)
         {
-            V3 lamp = V3{bus ? .038f : .019f, .018f, .006f} * scale;
-            draw(48, lens(lamps.rearTurn), yaw, lamp);
-            draw(48, lens(lamps.frontTurn), yaw, lamp);
+            V3 lamp{bus ? .038f : .019f, .018f, .006f};
+            mounted(48, lens(lamps.rearTurn), lamp);
+            mounted(48, lens(lamps.frontTurn), lamp);
         }
     }
 }
@@ -604,11 +645,18 @@ void Scene::street()
     float time = minute + sim.fraction;
     constexpr int outfits[] = {4, 5, 8, 9, 10, 11, 12, 15, 18, 21, 24, 25, 32, 29, 46, 49};
     vector<V2> occupied;
+    vector<PavementObstacle> obstacles;
+    auto personAt = [&](V2 p, float radius)
+    {
+        obstacles.push_back({p, {1, 0}, radius, radius});
+    };
+    if (avatar.onFoot())
+        personAt(avatar.center, .123f);
     constexpr size_t crowdLimit = 112;
     auto roomFor = [&](Role role, V2 pos)
     {
         if (!visible(pos, 1) || (pos - avatar.center).length() > 12 || occupied.size() >= crowdLimit ||
-            (pos - avatar.center).length() < .28f)
+            (pos - avatar.center).length() < (role == Role::Walker ? .14f : .28f))
             return false;
         for (auto other : occupied)
             if ((other - pos).length() < (role == Role::Walker ? .145f : .21f))
@@ -623,11 +671,22 @@ void Scene::street()
         if (key.first == Role::Walker)
             height = PavingHeight + .004f;
         occupied.push_back(pos);
+        personAt(pos, .074f);
         if (key.first == Role::Walker)
             actions.offer(Target::Walker, key.second, pos);
         const bool vendor = key.first == Role::Shop && key.second % 2 == 0;
-        actor(key, vendor ? FirstVendor + seed % 2 : outfits[seed % 16], at(pos, height), angle, .195f * (.944f + .016f * (seed % 8)), clip,
-              profile < 0 ? seed % int(population.people.size()) : profile, act);
+        // Keep a walker's build independent of their outfit and ground contact.
+        const unsigned shape = weatherSeed(seed);
+        const float scale = .195f * (.931f + .009f * (shape % 16));
+        auto& person = actor(key, vendor ? FirstVendor + seed % 2 : outfits[seed % 16],
+                             at(pos, height), angle, scale, clip,
+                             profile < 0 ? seed % int(population.people.size()) : profile, act);
+        if (key.first == Role::Walker)
+        {
+            const float build = .89f + .014f * ((shape >> 8) % 16);
+            person.X = person.X * build;
+            person.Z = person.Z * build;
+        }
         if (key.first == Role::Walker && sim.weather.rain >= .17f && weatherSeed(seed) % 10 < 6 &&
             !city.underAwning(pos))
         {
@@ -645,6 +704,9 @@ void Scene::street()
             if (it == city.blocks.end())
                 continue;
             auto& b = it->second;
+            if (!wide && !followingIndoors)
+                for (const auto& post : b.signals)
+                    obstacles.push_back({post.point, post.approach, .04f, .04f});
             for (Block* owner : b.roadOwners)
                 if (owner->lastDraw != roadFrame)
                 {
@@ -659,6 +721,11 @@ void Scene::street()
             for (int j : b.sites)
             {
                 auto& s = city.sites[j];
+                if (!wide && !followingIndoors && (s.point - avatar.center).length() < 13 + s.w + s.d)
+                    streetFootprints(city, s, [&](V2 p, V2 axis, float w, float d)
+                    {
+                        obstacles.push_back({p, axis, w, d});
+                    });
                 if (!followingIndoors && minute >= 375 && minute <= 1310 && avatar.zoom <= 3 &&
                     (s.point - avatar.center).length() < 9.2f && (s.model <= 7 || s.model == 19))
                 {
@@ -745,6 +812,27 @@ void Scene::street()
                     if (s.model <= 16)
                         drawBuilding(s, city.buildings[j], city.siteDetail[j], pixels,
                                      !wide && pixels >= 235 && (s.point - eye).length() < 14);
+                    else if (s.model == 17 || s.model == 18)
+                    {
+                        // Keep the trunk at its planted site. Use a position hash
+                        // independent of visibility, bake order and detail level.
+                        const auto seed = weatherSeed(int(std::round(32*s.point.X)) * 7919 +
+                                                      int(std::round(32*s.point.Y)));
+                        const unsigned mix = seed % 100;
+                        int kind = s.model == 17 ? (mix < 37 ? -1 : mix < 66 ? 0 : mix < 84 ? 1 : 2)
+                                                 : (mix < 35 ? -1 : mix < 68 ? 3 : 4);
+                        const float yaw = s.yaw + float((seed >> 8) % 360);
+                        const float breadth = .83f+.017f*((seed >> 17) % 11);
+                        const float stature = .92f+.015f*((seed >> 22) % 11);
+                        const auto size = city.meshes.at(s.model).size;
+                        auto& tree = draw(s.model, at(s.point), yaw,
+                                         {s.w*breadth/size.X,s.h*stature/size.Y,s.d*breadth/size.Z});
+                        const int level = city.siteDetail[j];
+                        if (kind >= 0)
+                            tree.Id = FirstTree + 3*kind + level;
+                        else if (level)
+                            tree.Id += 600 + 100*level;
+                    }
                     else
                         site(s.model, s.point, s.yaw, {s.w, s.h, s.d}, city.siteDetail[j]);
                     if (streetAddition(s.model))
@@ -785,6 +873,13 @@ void Scene::street()
     if (!wide && !followingIndoors && occupied.size() < crowdLimit)
     {
         refreshWalkers();
+        for (int i : population.travellers)
+        {
+            const auto& person = population.people[i];
+            if ((person.pos - avatar.center).length() < 13 && person.journey.leg != JourneyStage::OnBus &&
+                person.journey.leg != JourneyStage::Rickshaw)
+                personAt(person.pos, .085f);
+        }
         struct Candidate
         {
             float distance;
@@ -860,20 +955,38 @@ void Scene::street()
             const Walker& w = *c.walker;
             Performance act;
             act.groceries = w.activity == Shopping && population.people[w.profile].age >= 12;
-            if (w.friendIndex >= 0)
+            V2 outward = c.beside.unit();
+            auto place = [&](int id, V2& p)
+            {
+                auto last = animations.find({Role::Walker, id});
+                float previous = last == animations.end() ? 0 : (last->second.origin.flat() - p).dot(outward);
+                return passOnPavement(city, obstacles, p, outward, previous) && roomFor(Role::Walker, p);
+            };
+            V2 point = c.point;
+            bool placed = place(w.id, point);
+            if (w.friendIndex >= 0 && (!placed || occupied.size() + 2 <= crowdLimit))
             {
                 const Walker& companion = walkers[w.friendIndex];
-                if (sim.weather.rain < .17f && c.clip == Clip::Walk && occupied.size() + 2 <= crowdLimit &&
-                    roomFor(Role::Walker, c.point) && roomFor(Role::Walker, c.point + c.beside))
-                    act = {c.beside, w.id};
-                auto reply = act;
-                reply.lookAt = act.lookAt * -1;
-                reply.replies = true;
-                extra({Role::Walker, companion.id}, int(companion.seed % 100003), c.point + c.beside,
-                      c.facing.yaw() + 180, c.clip, 0, companion.profile, reply);
+                V2 other = c.point + c.beside;
+                if (placed)
+                    personAt(point, .074f); // reserve while the second walker finds a gap
+                bool together = place(companion.id, other);
+                if (placed)
+                    obstacles.pop_back();
+                if (together)
+                {
+                    if (placed && sim.weather.rain < .17f && c.clip == Clip::Walk && (other - point).length() < .36f)
+                        act = {other - point, w.id};
+                    auto reply = act;
+                    reply.lookAt = act.lookAt * -1;
+                    reply.replies = true;
+                    extra({Role::Walker, companion.id}, int(companion.seed % 100003), other,
+                          c.facing.yaw() + 180, c.clip, 0, companion.profile, reply);
+                }
             }
-            extra({Role::Walker, w.id}, int(w.seed % 100003), c.point,
-                  c.facing.yaw() + 180, c.clip, 0, w.profile, act);
+            if (placed)
+                extra({Role::Walker, w.id}, int(w.seed % 100003), point,
+                      c.facing.yaw() + 180, c.clip, 0, w.profile, act);
             if (occupied.size() == crowdLimit)
                 break;
         }

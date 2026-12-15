@@ -256,6 +256,21 @@ void City::loadData(const string& data, vector<Citizen>& people)
         }
         m.size = hi - lo;
         m.pivot = {(lo.X + hi.X) / 2, lo.Y, (lo.Z + hi.Z) / 2};
+        // Bound the foot of the asset before Unreal releases the vertex data.
+        // The crown and lamp arm can be far off centre from the actual post.
+        if (id == 17 || id == 18 || id == 20)
+        {
+            require(m.size.X > 0 && m.size.Z > 0);
+            V2 a{1, 1}, b{-1, -1};
+            for (V3 v : m.verts)
+                if (v.Y <= lo.Y + .08f * m.size.Y)
+                {
+                    V2 u{(v.X - m.pivot.X) / m.size.X, (v.Z - m.pivot.Z) / m.size.Z};
+                    a = {std::min(a.X, u.X), std::min(a.Y, u.Y)};
+                    b = {std::max(b.X, u.X), std::max(b.Y, u.Y)};
+                }
+            streetBases[id - 17] = {(a + b) * .5f, (b - a) * .5f};
+        }
     }
     r.bytes(bones.data(), sizeof(bones));
     require(r.num() == 0x31444e45);

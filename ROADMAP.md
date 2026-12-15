@@ -1,0 +1,138 @@
+# Dhaka Life gameplay roadmap
+
+Dhaka Life is an open-ended, offline life simulator. Create one character, choose a home in Dhaka and decide how to spend the day. The city keeps moving while you sleep, work, visit friends or spend an afternoon driving around.
+
+**First milestone — make an ordinary day in Dhaka fun to play.** Build enough of phases 1–5 to play through the day below. Expand each system once those activities work together.
+
+This document describes planned gameplay. The [project overview](README.md) and [Unreal guide](Unreal/README.md) describe the current build.
+
+## Starting a new game
+
+1. **Create a character.** Choose a name, age, gender, appearance, clothing, country of residence, occupation and starting money.
+2. **Choose a home.** Pick a neighbourhood on the city map, then an available residential building and apartment type. The goal is to support all 150 neighbourhoods.
+3. **Start playing.** Begin inside the furnished apartment with a phone, wallet, keys and everyday belongings. Walk out whenever you like.
+
+The editable default is a 30-year-old man who lives in Canada, works as a professional and is visiting Dhaka. His apartment is in Banasree. Choosing Banasree sets a starting address. It implies no childhood history, family ties or personal connection to the area.
+
+There is no storyline, mandatory mission, return deadline or prescribed ending. **World configuration and save management are deferred.** Leave the existing save behaviour alone for now.
+
+## First playable milestone
+
+Use Banasree, Hatirjheel and Rampura to test a day that crosses several systems. This is a playtest route. Players can skip, reorder or abandon any activity.
+
+| Part of the day | What the player can do | What the game must remember |
+| --- | --- | --- |
+| Morning at home | Wake up, shower, change clothes, eat breakfast and take the lift downstairs. | The chosen outfit, food consumed and the apartment's street entrance. |
+| Tea in Banasree | Walk to a tong, order tea, talk to another customer and exchange numbers. | Payment, the person you met and how the conversation went. |
+| Afternoon at Hatirjheel | Drive there, park, walk by the lake and receive a message from the acquaintance. | Where the car is parked and whether the acquaintance is free later. |
+| Dinner in Rampura | Agree on a meeting place, travel there, sit together, order and pay. | Both people's arrival times, the meal, the bill and the shared visit. |
+| Back home | Buy groceries, return to the same building, put food away and sleep. | Purchases, remaining money, pantry contents and the next morning's plans. |
+
+### How to tell if it works
+
+- Complete the day through normal movement and interactions, without teleporting or switching to a household management screen.
+- Decline dinner, stay by the lake or head home early. The acquaintance carries on with their day and the player can still contact them later.
+- Repeat the trip in heavy rain. Travel time, fares and street activity should give the player a reason to reconsider the route.
+- Start with a different character in another neighbourhood. Going home, finding a nearby shop and meeting people should work from that address.
+- Check the next morning that the groceries, contact, spending and parked vehicle still match what happened.
+
+## Development order
+
+| Phase | Focus | Playable result |
+| --- | --- | --- |
+| 1 | Player and interaction | Create one character, switch camera views, move around, handle objects and talk to people. |
+| 2 | Homes and buildings | Walk from an apartment to the street and back. Use furniture, appliances, stairs, lifts and gates. |
+| 3 | Transportation | Drive, park, hire a ride and board a public service that operates independently of the player. |
+| 4 | Food, shops and inventory | Order a meal, buy groceries, carry them home, store them and cook. |
+| 5 | Social life | Meet someone, exchange numbers, arrange an outing and spend time together in the world. |
+| 6 | Work, money and ownership | Earn money through playable work, rent a home and run a business that operates while you're away. |
+| 7 | Recreation | Join a cricket match, play carrom or badminton and invite friends to participate. |
+| 8 | Culture and neighbourhood life | See daily and seasonal events change opening hours, crowds, routes and social plans. |
+| 9 | City infrastructure | Follow the consequences of a disruption across transport, homes, businesses and residents. |
+| 10 | Citywide detail and polish | Expand neighbourhood coverage and improve character animation, vehicles, architecture, lighting and sound. |
+
+Visual and performance work continues throughout. For the first milestone, one usable car, one working tea stall and one restaurant with shared seating matter more than a large catalogue of variants.
+
+## How the game plays
+
+### Movement and interaction
+
+Use the same controls on the street, inside buildings and at home. Aim at an object or person to see the available action. Open a door, sit down, inspect a product, pick up a bag, put it on a table or hand it to someone. Support climbing and entering or leaving vehicles.
+
+| Proposed controls | Action |
+| --- | --- |
+| WASD and mouse | Move and look around |
+| Shift, Space, Ctrl | Sprint, jump, crouch |
+| E, F | Interact, enter or exit a vehicle |
+| V | Switch between first and third person |
+| I, P, M | Inventory, phone, map |
+| Tab, Esc | Quick actions, pause |
+
+These bindings would change several [current controls](Unreal/README.md#play-on-mac). Update prompts and resolve conflicts when implementing phase 1.
+
+### Home and personal needs
+
+Give apartments usable kitchens, bathrooms, bedrooms, balconies and storage. Let players operate fans, lights and appliances, furnish rooms, invite people over and reach the rooftop or parking area. Later, let them view properties, negotiate rent, relocate, buy or let out a home.
+
+Keep hunger, thirst, energy, hygiene, health, social satisfaction, comfort and stress forgiving. A long walk in the rain might make a shower and hot meal appealing. Leave room for an unplanned evening out.
+
+### Getting around
+
+Start with walking, a drivable car, negotiated rickshaw fares and public buses. Show the route, fare and likely travel time before a player commits. Add CNGs, ride sharing, motorcycles, scooters, bicycles, metro, rail and launches. Extend driving to buses, vans, trucks, rickshaws and boats.
+
+Owned vehicles need handling, parking, fuel where applicable, maintenance, customization and resale. Keep the map useful for navigation while removing instant relocation from ordinary play.
+
+### Food and shopping
+
+Give each establishment a menu or catalogue, opening hours, staff, stock and prices. A tea stall can serve someone standing at the counter. A restaurant needs seating, preparation time, table service and payment. Support takeaway, food delivery and shared meals.
+
+Build out breakfasts of paratha, dal and dim, street snacks such as fuchka and jhalmuri, and meals such as kacchi and tehari. Extend shopping from kacha bazaars and groceries to clothing, electronics, pharmacies, furniture and vehicle dealers. Purchases can be used, stored, gifted or resold.
+
+### People and the phone
+
+Residents have their own schedules, money, relationships and memories. A stranger might offer directions. After a conversation, they might exchange numbers. A friend can initiate a call, introduce someone or arrange a visit. Let relationships develop through shared experiences, disagreements and reconciliation. Later, support romance, marriage and family life.
+
+Expand the [existing phone](Unreal/README.md#phone) as each service becomes playable.
+
+| Purpose | Phone features |
+| --- | --- |
+| Keep in touch | Calls, contacts, messages, group chats, invitations and a calendar |
+| Get around | Maps, traffic, transit, weather and ride booking |
+| Manage money | Banking, mobile payments, transfers and mobile recharge |
+| Find goods and work | Food delivery, marketplace, property listings and jobs |
+| Discover the city | Local groups, events, news, camera and gallery |
+
+### Work, skills and business
+
+Give each job decisions the player makes directly. A driver chooses fares and routes. A delivery rider collects and delivers orders. A shopkeeper buys stock and serves customers. A photographer takes bookings and photographs events. Add restaurant work, office jobs, freelancing and property viewings.
+
+Let players rent premises, buy equipment, choose suppliers, set prices and hire employees. Start with a tea stall or restaurant. Extend the model to retail, transport, delivery, property and manufacturing. Employees keep working while the owner is elsewhere.
+
+Driving, cooking, fitness, communication, negotiation, photography, sports and professional skills improve through practice. Players can ignore careers and spend their time exploring.
+
+### Recreation and culture
+
+Prioritize playable cricket, carrom and badminton. Expand to football, chess, Ludo, pool, fishing, swimming, kite flying, gym visits, photography, cinema, concerts and rooftop gatherings.
+
+Build daily rhythms around school runs, markets, office travel, azaan, prayer routines, street vendors and evening adda. Let Ramadan and iftar, Eid, Durga Puja, Pohela Boishakh, the Ekushey Book Fair, national holidays and winter pitha stalls affect the streets and residents' plans. Participation stays optional.
+
+## Making the city work together
+
+Keep the street network, population, traffic, weather, spatial audio, procedural buildings and Blender assets. Use the [resident journeys](Unreal/README.md#resident-journeys) and [household economy](Unreal/Economy.md) as starting points for shared systems.
+
+| Current system | Planned change |
+| --- | --- |
+| Maya and Rafi share a fixed Sadarghat apartment | One configurable player with a chosen address. Other residents act independently. |
+| Household activity queues and a separate apartment view | Direct actions in furnished rooms connected to the street. |
+| Resident purchases and player shop stock are separate | Residents and players buy from the same stock. Deliveries replenish it. |
+| Resident wages follow scheduled shifts | Track attendance and apply the job's pay rules to actual work. |
+| Household bus management | Public services run independently. Operating a line becomes an optional business. |
+| Launches move along the river | Arrivals bring passengers to the terminal, fill nearby rides and generate foot traffic. |
+
+Use these situations to test the later phases.
+
+- **A flooded road delays a supplier.** A restaurant runs short of ingredients, changes its menu and loses some customers to a nearby stall. The player can see why an item sold out.
+- **An apartment building loses power.** Backup power determines which lifts and pumps work. Stored water lasts until residents use it up or pumping resumes.
+- **A neighbourhood hosts a cricket tournament.** Residents rearrange plans, spectators gather and vendors see more demand. The player can join, watch or walk past.
+
+Extend those connections to waste collection, construction, healthcare, education and changing rents. As coverage grows, revisit each neighbourhood at different times of day and check whether its businesses, crowds, architecture and sounds give players a reason to return.

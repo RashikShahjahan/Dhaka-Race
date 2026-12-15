@@ -1,7 +1,7 @@
 """Dhaka workshop models. Dimensions use the game's Y-up local coordinates."""
-from math import cos, sin, tau, pi, sqrt
-from random import Random
+from math import cos, sin, tau, pi
 
+import canopy
 from streetscape import StreetKit, IRON, WOOD
 from vehicles import BLACK, METAL, TYRE
 from transit import cycle, cng, fender, GOLD, GREEN
@@ -290,72 +290,15 @@ def palm(level):
             x,y,z = lean(j/n)
             r = .167+.089*(1-j/n)**3
             b.tube((x,y,z),(x,y+.046,z),r,0x996d4b,8)
-    for i in range(15):
-        a = i*2.399
-        height = .72+.19*i
-        length = 4.87-.11*i
-        def p(t,w=0,drop=0):
-            return (.62+cos(a)*length*t-sin(a)*w,
-                    9.25+height*t+1.67*sin(t*pi)-2.6*t*t-drop,
-                    sin(a)*length*t+cos(a)*w)
-        tint = (0x426325,0x577832,0x799334,0x33552b,0x86a848)[i%5]
-        steps = (13,6,3)[level]
-        for j in range(steps):
-            start, stop = j/steps,(j+1)/steps
-            for s in (-1,1):
-                def leaf(t):
-                    w = .53*sqrt(max(0,sin(pi*t)))
-                    return p(t+.06,s*w,.76*w)
-                if level == 0:
-                    b.panel([p(start),p(stop),leaf(stop-.018),leaf(start+.005)],tint)
-                else:
-                    b.panel([p(start),p(stop),leaf(stop),leaf(start)],tint)
-            if not level:
-                b.tube(p(start),p(stop),.034-.021*start,0xa2a644,3)
+    canopy.fronds(b, level)
     return b
 
 
 def rain_tree(level):
     b = StreetKit()
-    rng = Random(904)
-    trunk(b,5-level,9-level,lambda t: (.34*t,4*t,0),lambda t: .194+.17*(1-t)**5)
-    # Feathered edges break up the layered umbrella crown at close range.
-    for i in range(14):
-        if level == 2 and i in (6,8,10,12):
-            continue
-        a = i*2.399
-        r = 3.14-.19*i
-        h = 5.24+.263*i+rng.uniform(-.28,.28)
-        x,z = r*cos(a),r*sin(a)
-        center = (.28,3.33+.041*i,0)
-        fork = (x*.48,h-.96,z*.48)
-        if level == 2:
-            b.tube(center,(x,h,z),.121,0x664534,3)
-        else:
-            b.tube(center,fork,.137,0x664534,5-level)
-            b.tube(fork,(x,h,z),.091,0x815439,5-level)
-        sides = (9,7,5)[level]
-        palette = (0x274f32,0x35652e,0x537c34,0x769934,0x88a93e)
-        def p(j,d,y):
-            angle = a+tau*j/sides
-            return (x+1.94*d*cos(angle),h+y,z+1.79*d*sin(angle))
-        last = None
-        profiles = [[(-.81,.25,0),(-.22,1,0),(.5,.84,1),(1.03,.24,2)],
-                    [(-.74,.48,0),(-.08,1,0),(.92,.52,2)],
-                    [(-.67,.71,0),(.19,1,1),(.95,.45,2)]]
-        for y,d,color in profiles[level]:
-            row = [p(j,d*(1+.103*sin(j*7+i)),y+.123*sin(j*4+i)) for j in range(sides)]
-            if last:
-                b.strip(last+last[:1],row+row[:1],[palette[color+(i+j)%2+(i>9)] for j in range(sides)])
-            else:
-                b.panel(row,palette[0])
-            last = row
-        b.panel(last[::-1],palette[3])
-        if not level:
-            for j in range(24):
-                t = j*sides/24
-                y = .32*sin(j*13+i)
-                b.panel([p(t-.16,.78,y+.13),p(t+.19,.82,y+.18),p(t,1.13,y-.46)],palette[1+j%3])
+    trunk(b,8-level*2,13-level*3,lambda t: (.34*t,4*t,.095*sin(t*6)),
+          lambda t: .19+.23*(1-t)**6+.045*t*t)
+    canopy.crown(b, level)
     return b
 
 

@@ -12,6 +12,13 @@ float x = StreetUV.x, y = StreetUV.y;
 float w = abs(Dimensions.x), len = abs(Dimensions.y);
 float edge = w - abs(x);
 float2 world = PositionCM.xy * .01;
+// The stage writes a single linear coverage map in Dhaka map coordinates.
+// Fade out before the boundary so distant tiles never repeat the footprints.
+float2 relative = (float2(world.y,-world.x) - ContactFrame.xy) * ContactFrame.z;
+float coverage = 1-smoothstep(.39,.495,max(abs(relative.x),abs(relative.y)));
+float contact = 1;
+if (ContactFrame.z > 0 && coverage > 0)
+    contact -= coverage * Texture2DSampleLevel(ContactMap,ContactMapSampler,relative+.5,0).r;
 float2 footprint = max(fwidth(StreetUV), .0003);
 float ax = footprint.x, ay = footprint.y;
 float detail = 1-smoothstep(.004,.032,max(ax,ay));
@@ -160,7 +167,8 @@ if (Dimensions.x < 0) {
     Reflection *= 1-.66*joint*detail;
     Reflection += flooded*(1-.85*Night)*float3(.019,.029,.041);
     paving *= (.68+.32*smoothstep(0,.035,across)) * (1-.28*film);
-    return lerp(paving,float3(.085,.074,.057),flooded*(.48+.5*silt));
+    Reflection *= contact;
+    return contact * lerp(paving,float3(.085,.074,.057),flooded*(.48+.5*silt));
 }
 
 // Keep paint, wheel tracks and fittings out of intersections.
@@ -245,4 +253,5 @@ if (pool > .001) {
     Reflection += pool*sky*(1-.85*Night)*float3(.075,.113,.155)*(.63+.37*rain);
     Reflection += pool*wave*float3(.021,.035,.048);
 }
-return lerp(road * (1 - .26*film - .44*pool),float3(.071,.061,.045),.91*silt);
+Reflection *= contact;
+return contact * lerp(road * (1 - .26*film - .44*pool),float3(.071,.061,.045),.91*silt);

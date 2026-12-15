@@ -1,4 +1,4 @@
-#include "Simulation.h"
+#include "Pavement.h"
 #include <stdexcept>
 
 namespace Dhaka
@@ -369,11 +369,7 @@ V2 Transport::walk(V2 start, V2 delta) const
                     for (const auto& post : it->second.signals)
                         resolve(post.point, post.approach, .04f, .04f);
                     for (int j : it->second.sites)
-                    {
-                        auto& s = city.sites[j];
-                        if (s.solid())
-                            resolve(s.point, forward(s.yaw), s.w * .5f, s.d * .5f);
-                    }
+                        streetFootprints(city, city.sites[j], resolve);
                 }
             // Use live positions, including traffic outside the camera frustum.
             for (const auto& car : traffic)

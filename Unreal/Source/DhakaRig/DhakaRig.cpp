@@ -1,5 +1,6 @@
 #include "DhakaRig.h"
 #include "Studio.h"
+#include "Portrait.h"
 #include "Animation/AnimBlueprint.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimData/IAnimationDataController.h"
@@ -43,7 +44,12 @@ UPackage* Package(const FString& Name)
 template<class T>
 T* Asset(const FString& Name)
 {
-    return NewObject<T>(Package(Name), FName(Name), RF_Public | RF_Standalone);
+    UPackage* Pkg = Package(Name);
+    // An existing skeleton can already reference the preview mesh. Load its
+    // complete package before replacing this object on a wardrobe rebuild.
+    if (FPackageName::DoesPackageExist(Pkg->GetName()))
+        Pkg->FullyLoad();
+    return NewObject<T>(Pkg, FName(Name), RF_Public | RF_Standalone);
 }
 
 void Save(UObject* Object)
@@ -58,8 +64,9 @@ void Save(UObject* Object)
         throw std::runtime_error("Saving rig asset failed");
 }
 
-USkeletalMesh* Outfit(const Dhaka::Mesh& Src, int Number, USkeleton* Rig, UMaterialInterface* Skin)
+USkeletalMesh* Outfit(const Dhaka::Mesh& Source, int Number, USkeleton* Rig, UMaterialInterface* Skin)
 {
+    const auto Src = Dhaka::Portrait::sculpt(Source, Number);
     const auto& Ref = Rig->GetReferenceSkeleton();
     FMeshDescription Desc;
     FSkeletalMeshAttributes Attr(Desc);
@@ -95,7 +102,7 @@ USkeletalMesh* Outfit(const Dhaka::Mesh& Src, int Number, USkeleton* Rig, UMater
         Builder.SetInstanceTangentSpace(Corner, N, T, 1);
         auto C = Src.colors[I];
         auto Linear = FLinearColor::FromSRGBColor(FColor(C.R, C.G, C.B));
-        Builder.SetInstanceColor(Corner, FVector4f(Linear.R, Linear.G, Linear.B, 1));
+        Builder.SetInstanceColor(Corner, FVector4f(Linear.R, Linear.G, Linear.B, float(C.A)/255));
         auto Dye = Src.dye.empty() ? Dhaka::V2{} : Src.dye[I];
         Builder.SetInstanceUV(Corner, FVector2D(Dye.X, Dye.Y));
     }
@@ -252,15 +259,16 @@ int32 UDhakaRigCommandlet::Main(const FString& Params)
         auto* Skin = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Person.M_Person"));
         if (!Skin)
             throw std::runtime_error("Missing M_Person");
-        // Import just the Blender shopkeepers onto the existing rig.
-        if (FParse::Param(*Params, TEXT("Vendors")))
+        // Rebuild the wardrobe independently of actions and the shared skeleton.
+        const bool Wardrobe = FParse::Param(*Params, TEXT("Wardrobe"));
+        if (Wardrobe || FParse::Param(*Params, TEXT("Vendors")))
         {
             auto* Rig = LoadObject<USkeleton>(nullptr, TEXT("/Game/Dhaka/People/SKEL_Person.SKEL_Person"));
             if (!Rig || Rig->GetReferenceSkeleton().GetNum() != 17)
                 throw std::runtime_error("Missing or incompatible character rig");
-            for (int I = Dhaka::FirstVendor; I < Dhaka::DesignCount; ++I)
+            for (int I = Wardrobe ? 0 : Dhaka::FirstVendor; I < Dhaka::DesignCount; ++I)
                 Outfit(Game.city.meshes.at(50 + I), I, Rig, Skin);
-            UE_LOG(LogTemp, Display, TEXT("Imported Blender shopkeepers"));
+            UE_LOG(LogTemp, Display, TEXT("Imported skeletal designs"));
             return 0;
         }
         // Rebuild the graph and add missing actions without rewriting the wardrobe.

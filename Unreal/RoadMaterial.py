@@ -94,7 +94,10 @@ sources = dict(
     MirrorEnabled=node(u.MaterialExpressionScalarParameter, -1100, 1320, parameter_name='MirrorEnabled'),
     MirrorMap=node(u.MaterialExpressionTextureObjectParameter, -1100, 1500, parameter_name='MirrorMap',
                    texture=u.load_asset('/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture')),
-    ScreenUV=node(u.MaterialExpressionScreenPosition, -1100, 1690))
+    ScreenUV=node(u.MaterialExpressionScreenPosition, -1100, 1690),
+    ContactMap=node(u.MaterialExpressionTextureObjectParameter, -1100, 1880, parameter_name='ContactMap',
+                    texture=u.load_asset('/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture')),
+    ContactFrame=node(u.MaterialExpressionVectorParameter, -1100, 2070, parameter_name='ContactFrame'))
 sources['District'] = sources['Info']
 inputs = []
 for name in sources:

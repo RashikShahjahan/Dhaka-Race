@@ -65,10 +65,21 @@ if (Model == 26) {
 }
 
 if (Model == 17 || Model == 18) {
-    float leaf = smoothstep(.01,.09,base.g-base.r);
-    OutROUGHNESS = lerp(lerp(.91,.62,leaf),.31,Weather.g*.5);
-    OutEMISSIVE_COLOR = base*leaf*.065*(1-Night);
-    return base*(.92+.28*stain+.09*grain-.15*Weather.g);
+    if (Coords.x < -2.5) {
+        float3 spray = Texture2DSample(Leaves,LeavesSampler,float2(.5*(Coords.x+(Coords.x < -4.5 ? 7 : 4)),1-Coords.y)).rgb;
+        bool blossom = Coords.x < -4.5 && Tint.r > .76 && Tint.g < .31;
+        float3 green = Tint.rgb*spray*(blossom ? float3(1.37,.84,.57) : float3(.68,.65,.49));
+        green *= lerp(.68,1.2,BuildingSeed)*(.89+.34*stain-.13*Weather.g);
+        OutROUGHNESS = .68-.24*Weather.g+.10*grain;
+        OutNORMAL = normalize(float3(bumps*.26,1));
+        OutEMISSIVE_COLOR = green*(.14+.15*saturate(EyeDir.z*-1))*(1-Night);
+        return green;
+    }
+    float ridges = sqrt(Texture2DSample(NoiseMap,NoiseMapSampler,
+                          float2((pos.x+pos.y)*1.36,pos.z*.13)).g);
+    float rings = Model==18 ? sin(pos.z*83+2*stain)*detail : 0;
+    OutNORMAL = normalize(float3((ridges-.5)*.73*detail,.19*rings,1));
+    return Tint.rgb*(.61+.51*stain+.21*grain+.47*(ridges-.5)+.12*rings-.15*Weather.g);
 }
 
 // Finish codes on the added fittings are shared with facades.py.

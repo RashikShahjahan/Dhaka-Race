@@ -107,6 +107,9 @@ bool FDhakaStage::Start()
 #endif
     Runtime = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Runtime"));
     Surface.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Dhaka.M_Dhaka")));
+    auto* Glass = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Glazing.M_Glazing"));
+    if (!Glass)
+        return false;
     Exterior.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Exterior.M_Exterior")));
     Skin.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Person.M_Person")));
     Road.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Road.M_Road")));
@@ -167,6 +170,7 @@ bool FDhakaStage::Start()
     GConfig->GetBool(TEXT("Dhaka.Audio"), TEXT("Ambience"), SavedAmbience, GGameUserSettingsIni);
     Game.ambience = SavedAmbience;
     SetupWorld();
+    Materials.Add(-11, TStrongObjectPtr<UMaterialInterface>(UMaterialInstanceDynamic::Create(Glass, WorldRoot)));
     if (SmokeFrame >= 0)
         CheckAnimation();
     return true;
@@ -1054,8 +1058,12 @@ void FDhakaStage::Tick(float Dt)
             Game.scene.drawVehicle(Car.model, Game.avatar.center, forward(Game.avatar.yaw - (Rear ? 40 : 135)),
                                    Car.scale(), Car.driver, 9);
             float Size = Car.bus() ? .68f : Transit ? .32f : Car.model == TrafficMotorcycle ? .29f : .446f;
-            Game.scene.view(at(Game.avatar.center, Car.bus() ? .33f : .20f),
-                            Game.avatar.yaw, 14, Size, false);
+            if (FParse::Param(FCommandLine::Get(), TEXT("DhakaDetailSmoke")))
+                Game.scene.view(at(Game.avatar.center, Car.bus() ? .403f : .232f),
+                                Game.avatar.yaw + 22, 7, Size*.56f, false);
+            else
+                Game.scene.view(at(Game.avatar.center, Car.bus() ? .33f : .20f),
+                                Game.avatar.yaw, 14, Size, false);
         }
         if (CharacterPreview && SmokeFrame >= 362)
         {
@@ -1073,7 +1081,10 @@ void FDhakaStage::Tick(float Dt)
                               std::clamp((SmokeFrame - 368) / 22.f, 0.f, 1.f)};
                 Scene.actor({Role::Walker, -1}, 9, {-.54f, 0, Z}, 0, 1, Clip::Walk, 0, A);
                 Scene.actor({Role::Walker, -2}, 12, {.54f, 0, Z}, 0, 1, Clip::Walk, 1, B);
-                Scene.view({0, 1.15f, Z}, 0, 6, .96f, false);
+                if (FParse::Param(FCommandLine::Get(), TEXT("DhakaDetailSmoke")))
+                    Scene.view({SmokeFrame < 401 ? -.54f : .54f, 1.54f, Z}, 0, 2, .268f, false);
+                else
+                    Scene.view({0, 1.15f, Z}, 0, 6, .96f, false);
             }
             else if (SmokeFrame < 445)
                 Scene.view({.1f, 1.24f, 2.1f}, -19, 9, .74f, false);

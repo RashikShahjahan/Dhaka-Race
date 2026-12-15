@@ -18,9 +18,9 @@ if [[ ! -f "$road" || ! -f Content/Dhaka/T_RoadNoise.uasset || RoadMaterial.py -
     "$editor" "$project" -run=pythonscript -AllowCommandletRendering -script="$PWD/RoadMaterial.py" -unattended -nop4 -stdout
     test -f "$road" && test -f Content/Dhaka/T_RoadNoise.uasset
 fi
-if [[ ! -f Content/Dhaka/M_Person.uasset || ! -f Content/Dhaka/M_Dhaka.uasset || Materials.py -nt Content/Dhaka/M_Person.uasset ]]; then
+if [[ ! -f Content/Dhaka/M_Glazing.uasset || ! -f Content/Dhaka/M_Person.uasset || ! -f Content/Dhaka/M_Dhaka.uasset || Materials.py -nt Content/Dhaka/M_Person.uasset ]]; then
     "$editor" "$project" -run=pythonscript -AllowCommandletRendering -script="$PWD/Materials.py" -unattended -nop4 -stdout
-    test -f Content/Dhaka/M_Person.uasset && test -f Content/Dhaka/M_Dhaka.uasset
+    test -f Content/Dhaka/M_Glazing.uasset && test -f Content/Dhaka/M_Person.uasset && test -f Content/Dhaka/M_Dhaka.uasset
 fi
 people=Content/Dhaka/People
 # Never overwrite a partially edited rig. The commandlet creates a complete set.
@@ -37,7 +37,7 @@ for asset in SKEL_Person ABP_Person A_{Idle,Walk,Sleep,Sit,Desk,Reach,Read,Talk,
     fi
 done
 exterior=Content/Dhaka/M_Exterior.uasset
-if [[ ! -f "$exterior" || Exterior.py -nt "$exterior" || Exterior.ush -nt "$exterior" ]]; then
+if [[ ! -f "$exterior" || Exterior.py -nt "$exterior" || Exterior.ush -nt "$exterior" || Data/Art/Canopy.tga -nt "$exterior" || ! -s Content/Dhaka/Canopy.uasset ]]; then
     "$editor" "$project" -run=pythonscript -AllowCommandletRendering -script="$PWD/Exterior.py" -unattended -nop4 -stdout
     test -f "$exterior"
 fi

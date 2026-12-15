@@ -122,6 +122,8 @@ class FDhakaStage
     void ReadLights();
     TArray<USpotLightComponent*> Headlights;
     void UpdateHeadlights();
+    TStrongObjectPtr<UTexture2D> ContactMap;
+    void UpdateStreetContact();
     double LastClick = -1, InteractPressed = -1;
     FVector2D LastMouse = FVector2D::ZeroVector;
     bool Failed = false;

@@ -197,6 +197,10 @@ Only `model`, `x` and `z` are required. Coordinates and dimensions use map metre
 
 ## Citywide rendering
 
+At street zoom, [Stage.cpp](Source/DhakaLife/Stage.cpp) draws nearby foot, tyre and street furniture contact shadows into a single 512 × 512 map. The road material samples it on paving and asphalt, including reflections in puddles. The map follows the player in whole texel steps. Shoe shadows use the final animated ankle positions and soften as each foot lifts.
+
+[Pavement.h](Source/DhakaLife/Pavement.h) supplies the same obstacle footprints to the player, the shoulder camera and background walkers. Trees and lamps use the bottom of their mesh, and overhead spans block only at the two posts. Passersby look for a lateral gap around people and objects, then return to their walking line. If neither side has room, the game can still omit that background character for the frame. Run `./test-native.sh --population` to check crowd spacing and paving at all 201 spawns.
+
 Run `./build-mac.sh` after editing a shader. [Exterior.py](Exterior.py) builds `M_Exterior` from [Exterior.ush](Exterior.ush) after the road material has generated its shared noise texture. Street model IDs select building, foliage, stall and lamp finishes. The terrain uses the baked land-cover colours to distinguish soil, park and river. The city map, interiors, characters and roads keep their own shading paths.
 
 [facades.py](facades.py) supplies shop joinery to the Blender generator. Vertex alpha codes 71–74 select steel, cement, ventilation grilles and brass. Codes 76 and 78 mark brick and glazing. The exterior shader adds rain streaks, plaster wear, brickwork and glass highlights.
@@ -215,7 +219,7 @@ In perspective views with Full effects, [Stage.cpp](Source/DhakaLife/Stage.cpp) 
 
 Shop lights pick up colour from the illuminated band of each facade texture when it loads. A soft fill on lighting channel 1 helps outdoor pedestrians stand out between pools of light. Both effects work in Performance mode.
 
-[models.py](models.py) creates up to two smaller meshes for each street model. It removes small disconnected parts as units, preserves the original vertex attributes and skips levels that save less than 5% of triangles. The extra IDs are 701–720 and 801–820. The palm and rain tree use three authored meshes each, down to 236 and 392 triangles at the farthest level. [World.cpp](Source/DhakaLife/World.cpp) selects a level by the projected footprint, with separate thresholds for approaching and receding. All levels use the full model's atlas, pivot and transform.
+[models.py](models.py) creates up to two smaller meshes for each street model. It removes small disconnected parts as units, preserves the original vertex attributes and skips levels that save less than 5% of triangles. The extra IDs are 701–720 and 801–820. Rain trees, feather palms, mango, mast trees, krishnachura, fan palms and coconut palms each have three detail levels. The five additional forms occupy IDs 882–896. A stable hash of the planting position controls species, orientation, crown width and height at every detail level. [Canopy.tga](Data/Art/Canopy.tga) cuts out the leaf sprays and individual palm leaflets in the colour and shadow passes. [World.cpp](Source/DhakaLife/World.cpp) selects a level by the projected footprint, with separate thresholds for approaching and receding. All levels use the full model's atlas, pivot and transform.
 
 `./test-native.sh` compares the submitted street scenery triangle count with full detail across all 201 spawns at 1280 × 720. The smoke test logs mean elapsed time over the 30 frames before each screenshot. This includes engine and presentation overhead and can vary with shader compilation and frame caps.
 
@@ -236,6 +240,10 @@ Residents with umbrellas open them on wet streets. Walkers skirt flooded patches
 Run `./Play.command -DhakaWeatherSmoke -RenderOffscreen -unattended -nosound` to capture fair weather, monsoon rain, lightning and winter fog in `Saved/Weather-*.png`. Weather and road wetness are reconstructed from the household clock when a save loads.
 
 ## Citywide traffic
+
+Cars and vans use curved wheel arches, sloped glass, door seams and Bangla plates. Nearby vehicles render the windshield and window panes in a separate translucent section with M_Glazing. This exposes the driver, dashboard, seats and fittings inside. Distant traffic retains the opaque, single-section material. Finish 247 marks upholstery. Buses and rickshaws share seated versions of the Studio characters.
+
+At close range, each axle samples the surface under its tyres. The chassis follows the grade and sideways tilt. Motor vehicles dip when braking and lift slightly on acceleration. The wheels turn independently of this pitch, while lights and seated passengers follow the body. Distant vehicles use the combined mesh and a single height sample.
 
 Use **B → Follow bus** on an active line to see speed, waiting and boarding status. Traffic keeps left. Motorcycles filter through slow queues, and pedal rickshaws favour gaps near the kerb. Both check the available width, nearby pedestrians and room to merge. Cars can pass slower rickshaws on wide, undivided roads. Drivers vary in acceleration, following distance and patience. At unsignalled junctions, waiting time, road width, proximity and driver assertiveness decide who goes first. A queue filling the exit can hold vehicles at the previous junction even on green.
 
@@ -293,7 +301,9 @@ Movement accelerates and brakes in character metres on streets and in shops. The
 
 [DhakaAnim.cpp](Source/DhakaLife/DhakaAnim.cpp) blends a running stride, arm swing, leaning and pivot steps over the existing clips before terrain correction. Two-bone arm IK reaches for the counter and vehicle handrail and positions the wrists for props. A nonempty shared bag puts a tote in the street player's hand. Opening the phone while standing takes priority over a rain umbrella. Physical rickshaws and buses play boarding and dismount sequences. Phone bookings and travel counters still take you straight to the destination.
 
-The eye bone blinks independently of the stride. [Materials.py](Materials.py) animates brows and lips in head space and moves loose hair and clothing with wind and stride. Voiced outings use a 40 ms window of the neighbour’s recording to drive mouth opening. Unvoiced conversations use timed gestures. The wardrobe changes the 3D character. HUD portraits stay the same.
+The shared character material adjusts head and eye proportions in the animated head frame for all 58 bodies. Fabric folds, skin colour and hair highlights follow the mesh through each pose. Street crowds also vary in build, facial proportions and woven patterns. Each variation is tied to the person so it survives reuse of a skeletal mesh component. The eye bone blinks independently of the stride. [Materials.py](Materials.py) animates brows and lips in head space and moves loose hair and clothing with wind and stride. Voiced outings use a 40 ms window of the neighbour’s recording to drive mouth opening. Unvoiced conversations use timed gestures. The wardrobe changes the 3D character. HUD portraits stay the same.
+
+Add `-DhakaDetailSmoke` to a character or traffic preview to move in close to the driver, seats and faces. It uses the same screenshot filenames.
 
 Run `./Play.command -DhakaCharacterSmoke -RenderOffscreen -unattended -nosound` for stills under `Saved/Character-*.png` covering the tote, phone, wardrobe, shoulder view, six vehicles, ride transitions and an outing. Frames 379–419 show the grocery bag, phone, forehead wipe and walking conversation. Frames 439 and 459 show the clerk arranging goods and serving a customer. The log reports wrist targets, eyelid scale and sprint foot lift under `Dhaka body`, and head turn, eye offset and forehead reach under `Dhaka expression`.
 
@@ -316,6 +326,8 @@ Residents wave when greeted, scan both directions at a crossing, lean towards sh
 **Dhaka Terrain Foot IK** runs after blending. [People.cpp](Source/DhakaLife/People.cpp) traces each ankle against surfaces that block Visibility. It uses the street triangles under each foot as a fallback outdoors and the local floor for interiors. New steps and ramps need collision that blocks Visibility. Traces reach 26 cm above and below the base at full character scale. [DhakaAnim.cpp](Source/DhakaLife/DhakaAnim.cpp) adjusts the pelvis, solves both legs and tilts planted feet to the surface normals. Sleeping and pedalling bypass the solver. Select the node to tune Strength and Ankle Height. Both smoke and motion modes log `Dhaka ABP test` with the ankle heights on a tilted step, surface alignment and stride displacement.
 
 The [DhakaRig commandlet](Source/DhakaRig/DhakaRig.cpp) builds the meshes, sequences and Blueprint from the Studio and Blender data in the city archive. The two vendor meshes use designs 56 and 57 outside the household wardrobe. [Studio.h](Source/DhakaRig/Studio.h) contains the offline pose sampler. To regenerate the assets, close the editor, move the entire `Content/Dhaka/People` directory outside `Content` as a backup and run `./build-mac.sh`. A normal build preserves edited assets and reports missing files in a partial set. Regeneration creates a fresh graph, so keep any custom edits you want to reapply.
+
+[Portrait.h](Source/DhakaRig/Portrait.h) reshapes the bind pose and transports normals. It samples the scalp and beard by surface area and adds tapered locks weighted to the head. The hair shader reads the region from vertex alpha and strand coordinates from negative UVs. To replace just the 58 skeletal meshes after changing the sculpt, back up manual mesh edits, run `./build-mac.sh` and invoke the editor with `DhakaLife.uproject -run=DhakaRig -Wardrobe -unattended -NullRHI`. This preserves the skeleton, clips and Blueprint.
 
 ## Implementation
 

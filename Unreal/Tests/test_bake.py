@@ -15,19 +15,45 @@ sys.path.insert(0, str(ROOT))
 import world
 from bake import bake, digest
 import buildings
-from models import STREET, glb, shop_props, street_lods, street_modules, traffic_parts
+from models import SPECIES, STREET, glb, shop_props, street_lods, street_modules, traffic_parts
 
 
 class BakeTest(unittest.TestCase):
     def test_workshop(self):
         folder = ROOT / 'Data/Art/Blender'
-        for name in ('Palm', 'RainTree'):
+        for name in ('Palm', 'RainTree', *SPECIES):
             levels = [glb(folder / f'{name}{i}.glb', workshop=True) for i in range(3)]
             triangles = [len(a[5])//12 for a in levels]
             self.assertTrue(triangles[0] > triangles[1] > triangles[2])
             self.assertLess(triangles[2], 500)
             for mesh in levels:
                 self.assertTrue(all(u < -1 for u, v in struct.iter_unpack('<2f', mesh[3])))
+                # Every foliage triangle must stay in the correct half of
+                # the opacity atlas. Only leaves use the reserved U interval.
+                leaves = []
+                for tag,(u,v) in zip(mesh[2][3::4],struct.iter_unpack('<2f',mesh[3])):
+                    leaves.append(tag == 79)
+                    self.assertEqual(tag == 79, u < -2.5)
+                    if tag == 79:
+                        if name in ('RainTree','Palm','Coconut'):
+                            self.assertTrue(-4 <= u <= -3)
+                            self.assertTrue(.5 <= v <= 1 if name == 'RainTree' else 0 <= v <= .5)
+                        else:
+                            self.assertTrue(-6 <= u <= -5 and 0 <= v <= 1)
+                            tile = int(u >= -5.5)+2*int(v < .5)
+                            self.assertIn(tile,dict(Mango=[0],MastTree=[1],FanPalm=[2],Krishnachura=[0,3])[name])
+                self.assertTrue(any(leaves) and not all(leaves))
+                for a,b,c in struct.iter_unpack('<3I',mesh[5]):
+                    self.assertTrue(leaves[a] == leaves[b] == leaves[c])
+        atlas = (ROOT/'Data/Art/Canopy.tga').read_bytes()
+        self.assertEqual(struct.unpack_from('<HHB',atlas,12), (2048,1024,32))
+        alpha = atlas[21::4]
+        self.assertEqual(len(alpha),2048*1024)
+        for column in range(4):
+            for row in range(2):
+                start = column*512+row*512*2048
+                pixels = b''.join(alpha[i:i+512] for i in range(start,start+512*2048,2048))
+                self.assertEqual(set(pixels), {0,255})
         table = glb(folder / 'TeaTable.glb', workshop=True)
         heights = [y for x,y,z in struct.iter_unpack('<3f', table[0])]
         self.assertEqual(min(heights), 0)
@@ -94,6 +120,10 @@ class BakeTest(unittest.TestCase):
                     self.assertTrue({0, 75, 201, 244, 245}.issubset(colours[3::4]))
                     self.assertTrue(any(t == 0 and b > 160 and z > 0 for (_, _, z), (_, _, b, t) in
                                         zip(struct.iter_unpack('<3f', xyz), struct.iter_unpack('4B', colours))))
+                if 30 <= model <= 42:
+                    self.assertIn(247, colours[3::4])  # upholstery
+                    self.assertTrue(all((colours[4*a+3]==201) == (colours[4*b+3]==201) ==
+                                        (colours[4*c+3]==201) for a,b,c in struct.iter_unpack('<3I', indices)))
                 if model in sizes:
                     for axis, size in zip(zip(*struct.iter_unpack('<3f', xyz)), sizes[model]):
                         self.assertAlmostEqual(max(axis) - min(axis), size)
@@ -107,6 +137,12 @@ class BakeTest(unittest.TestCase):
         for slot, _, arrays in traffic_parts(ROOT / 'Data'):
             self.assertNotIn(slot, meshes)
             meshes[slot] = arrays
+        for slot in (44,45,46):
+            # Mounts use eye height. Bound the per-rider cost of a full bus.
+            xyz, _, _, _, _, indices, _, _ = meshes[slot]
+            _, y, _ = zip(*struct.iter_unpack('<3f',xyz))
+            self.assertTrue(-.16 < min(y) < -.10 and .02 < max(y) < .05)
+            self.assertLess(len(indices)//12, 3200)
         for slot in (621, *range(630, 637), 650, 651, 668, 669, 680, 681):
             with self.subTest(slot=slot):
                 xyz, normals, tint, uv, _, indices, _, _ = meshes[slot]

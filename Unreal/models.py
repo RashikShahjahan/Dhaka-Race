@@ -5,7 +5,7 @@ import math
 import struct
 
 import buildings
-from streetscape import additions
+from streetscape import additions, transit_cabin
 
 
 # IDs are shared with layout.cpp and World.cpp. Landmark IDs follow the place table.
@@ -283,6 +283,8 @@ def traffic_parts(data):
             for i, wheel in enumerate(wheels):
                 yield 650 + 2*(chassis-21) + i, wheel, axles[chassis][i]
         body = load(name)
+        if 30 <= model <= 36:
+            body = combined_vehicle((body,transit_cabin(model != 36)))
         yield 600+model, name, body
         whole = combined_vehicle((body, *axles[chassis]))
         if model == 30:  # Buses and cars share one print atlas at both distances.
@@ -337,6 +339,10 @@ def street_modules(folder):
     return {name: glb(folder / (name + '.glb'), workshop=True)
             for name in ('GalleryBay', 'SunScreen', 'BrickScreen', 'ShopBay', 'TradeSign', 'ChaCart',
                          'Builders', 'Bicycle', 'BenchPot', 'FruitCart', 'NoticeBin', 'Pole', 'Lines')}
+
+
+# Interleaved levels for each species. IDs 882..896 follow the building kit.
+SPECIES = ('Mango', 'MastTree', 'Krishnachura', 'FanPalm', 'Coconut')
 
 
 def models(data, places):
@@ -398,6 +404,10 @@ def models(data, places):
             for level, lod in street_lods(arrays, shell_faces):
                 append(600 + level * 100 + model, f'{name}_lod{level}', lod)
 
+    for kind, name in enumerate(SPECIES):
+        for level in range(3):
+            asset = name+str(level)
+            append(882+kind*3+level, asset, glb(folder/(asset+'.glb'), workshop=True))
     for part in buildings.modules(building_part):
         append(*part)
     for part in traffic_parts(data):

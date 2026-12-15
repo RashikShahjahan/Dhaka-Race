@@ -10,6 +10,14 @@ edit = u.MaterialEditingLibrary
 noise = assets.load_asset(folder + '/T_RoadNoise')
 if not noise:
     raise RuntimeError('Run RoadMaterial.py first')
+task = u.AssetImportTask()
+for key, value in dict(filename=str(root/'Data/Art/Canopy.tga'), destination_path=folder,
+                       automated=True, replace_existing=True, save=True).items():
+    task.set_editor_property(key, value)
+u.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+canopy = assets.load_asset(folder + '/Canopy')
+if not canopy:
+    raise RuntimeError('Cannot import foliage atlas')
 if assets.does_asset_exist(path):
     material = assets.load_asset(path)
     edit.delete_all_material_expressions(material)
@@ -39,6 +47,7 @@ sources = dict(
     PositionCM=node(u.MaterialExpressionWorldPosition, -150),
     Palette=node(u.MaterialExpressionTextureObjectParameter, 40, parameter_name='Paint',
                  texture=u.load_asset('/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture')),
+    Leaves=node(u.MaterialExpressionTextureObject, 2320, texture=canopy),
     NoiseMap=node(u.MaterialExpressionTextureObject, 250, texture=noise),
     Model=node(u.MaterialExpressionScalarParameter, 450, parameter_name='Model', default_value=1.),
     Night=node(u.MaterialExpressionScalarParameter, 630, parameter_name='Night', default_value=0.),
@@ -97,8 +106,10 @@ for pin in outputs:
 # Keep the shadow/depth pass independent of the surface noise and lighting.
 mask = shader(310, 'Atlas cutout', """
     float coverage = Texture2DSample(Palette, PaletteSampler, float2(Coords.x,1-Coords.y)).a;
+    if ((Model == 17 || Model == 18) && Coords.x < -2.5)
+        return saturate(1.42*Texture2DSample(Leaves,LeavesSampler,float2(.5*(Coords.x+(Coords.x < -4.5 ? 7 : 4)),1-Coords.y)).a);
     return Coords.x < -1 ? 1 : coverage;
-""", ['Coords', 'Palette'], types.CMOT_FLOAT1, [])
+""", ['Coords', 'Palette', 'Model', 'Leaves'], types.CMOT_FLOAT1, [])
 connect(mask, 'OPACITY_MASK')
 sources['Wind'] = node(u.MaterialExpressionVectorParameter, 1700, parameter_name='Wind')
 sources['Time'] = sources['FlowTime']

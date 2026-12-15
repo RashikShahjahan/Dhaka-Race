@@ -1,6 +1,9 @@
 #include "Life.h"
+#include "Pavement.h"
+#include "StreetContact.h"
 #include "RoomLayout.h"
 #include "../Source/DhakaRig/Studio.h"
+#include "../Source/DhakaRig/Portrait.h"
 #include <cassert>
 #include <chrono>
 #include <fstream>
@@ -146,6 +149,20 @@ static void validateWaterView(Game& g)
     g.explore(g.city.home);
 }
 
+static void validateStreetContact()
+{
+    StreetContact map({-10, 4});
+    V2 centre{-10, 4};
+    map.stamp(centre, {1, 0}, .04f, .14f, .8f);
+    auto atPixel = [&](int x, int y) { return map.pixels[(256 + y) * 512 + 256 + x]; };
+    auto peak = atPixel(0, 0);
+    assert(peak > 175 && atPixel(4, 0) > 0 && atPixel(0, 4) == 0);
+    map.stamp(centre, {0, 1}, .04f, .14f, .4f);
+    assert(atPixel(0, 0) == peak && atPixel(0, 4) > 0);
+    map.stamp({-14, 4}, {0, 1}, .11f, .19f, .7f);
+    assert(atPixel(-256, 0) && !atPixel(255, 0));
+}
+
 static void validateJunction()
 {
     Game g;
@@ -168,6 +185,20 @@ static void validateJunction()
     auto foot = sample(50, 1, TravelWay::Sidewalk);
     assert(foot.Y > roadWidth(3) && g.city.streetHeight(foot) == PavingHeight);
     assert((foot - sample(50, -1, TravelWay::Sidewalk)).length() < .001f);
+    // A walker starts moving aside before the obstruction and returns
+    // to the same line. Block one side and the other must remain usable.
+    vector<PavementObstacle> obstacles{{foot, {1, 0}, .123f, .123f}};
+    auto passing = [&](float along)
+    {
+        V2 p = foot + V2{along, 0};
+        assert(passOnPavement(g.city, obstacles, p, {0, 1}, 0));
+        assert(g.city.streetHeight(p) == PavingHeight);
+        return p.Y - foot.Y;
+    };
+    assert(passing(-.65f) == 0 && passing(-.4f) > 0 && passing(-.4f) < passing(0));
+    assert(passing(0) > .19f && passing(.65f) == 0);
+    obstacles.push_back({foot + V2{0, .25f}, {1, 0}, .08f, .12f});
+    assert(passing(0) < -.19f);
     auto stripe = sample(100, 1, TravelWay::Sidewalk);
     assert(std::abs(stripe.X) < .001f && std::abs(stripe.Y - g.city.streets[2].setback[1] - .25f) < .001f);
     assert(isAsphalt(g.city.streetHeight(stripe)));
@@ -215,6 +246,12 @@ static void validateJunction()
     assert(std::abs(end.X + 3) < .001f);
     V2 bank = g.transport.walk(end, {0, 2});
     assert(bank.Y > 1.4f && bank.Y < 1.47f);
+    // Utility spans collide only at the posts. Walking below the wire
+    // midway across the gap must be unaffected.
+    g.city.sites.push_back({{-4, 1.12f}, 90, .34f, 1.67f, 1, 22});
+    g.city.blocks[{-1, 0}].sites.push_back(0);
+    assert(g.transport.walk(start, {2, 0}).X < -4.59f);
+    assert(g.transport.walk({-4, .91f}, {0, .4f}).Y > 1.3f);
 }
 
 static void validateDividedRoad()
@@ -1133,6 +1170,17 @@ int main(int argc, char** argv)
         auto walkers = [&]()
         {
             city.tick(input);
+            vector<V2> crowd;
+            for (const auto& d : city.scene.draws)
+                if (d.character && d.actorKey.first == Role::Walker)
+                {
+                    V2 p = d.Origin.flat();
+                    assert(city.city.streetHeight(p) == PavingHeight);
+                    assert((p - city.avatar.center).length() >= .14f);
+                    for (auto q : crowd)
+                        assert((p - q).length() >= .145f);
+                    crowd.push_back(p);
+                }
             return std::count_if(city.scene.draws.begin(), city.scene.draws.end(), [](const Draw& d)
                                  { return d.character && d.actorKey.first == Role::Walker; });
         };
@@ -1158,6 +1206,7 @@ int main(int argc, char** argv)
     validateResidents();
     validateMannerisms();
     validateDividedRoad();
+    validateStreetContact();
     validateJunction();
     validateTraffic();
     Game g;
@@ -1234,7 +1283,7 @@ int main(int argc, char** argv)
     }
     for (const auto& [id, mesh] : g.city.meshes)
     {
-        int base = streetModel(id);
+        int base = treeVariant(id) ? id-(id-FirstTree)%3 : streetModel(id);
         if (base == id)
             continue;
         assert(!mesh.tris.empty() && mesh.tris.size() < g.city.meshes.at(base).tris.size());
@@ -1242,7 +1291,35 @@ int main(int argc, char** argv)
     }
     assert(g.city.images.at(-3).side == 192 && g.city.images.at(-4).side == 192);
     for (int i = 50; i < 50 + DesignCount; ++i)
-        assert(g.city.meshes.at(i).weights.size() == g.city.meshes.at(i).verts.size());
+    {
+        const auto& inputMesh = g.city.meshes.at(i);
+        assert(inputMesh.weights.size() == inputMesh.verts.size());
+        const auto model = Portrait::sculpt(inputMesh, i-50);
+        const auto count = model.verts.size();
+        assert(model.weights.size() == count && model.normals.size() == count);
+        assert(model.dye.size() == count && model.colors.size() == count);
+        int lids = 0, strands = 0;
+        for (size_t j = 0; j < count; ++j)
+        {
+            const auto n = model.normals[j];
+            assert(std::abs(n.dot(n)-1) < .002f);
+            if (j < inputMesh.verts.size())
+                continue;
+            if (model.dye[j].X < 0)
+            {
+                ++strands;
+                assert((model.weights[j][0] >> 11) == 2 && model.colors[j].A < 255);
+            }
+            else
+            {
+                ++lids;
+                assert((model.weights[j][0] >> 11) == 3);
+            }
+        }
+        assert(lids > 0 && (i > 51 || strands > 0));
+        for (auto corner : model.tris)
+            assert(size_t(corner) < count);
+    }
     for (auto v : g.city.bones)
         assert(std::isfinite(v.dot(v)));
     for (auto& [id, m] : g.city.meshes)
@@ -1555,6 +1632,7 @@ int main(int argc, char** argv)
     std::array<int, 5> wallParts{};
     bool evicted = false;
     int levels[3]{};
+    int varieties[5]{};
     for (int i = 0; i < int(g.city.places.size()); ++i)
     {
         g.explore(i);
@@ -1644,9 +1722,17 @@ int main(int argc, char** argv)
             if (base < 1 || base > 20)
                 continue;
             assert(d.Texture == (g.city.images.count(base) ? base : 0));
-            fullTriangles += g.city.meshes.at(base).tris.size() / 3;
+            int level = d.Id == base ? 0 : d.Id / 100 - 6;
+            int full = base;
+            if (treeVariant(d.Id))
+            {
+                ++varieties[(d.Id-FirstTree)/3];
+                level = (d.Id-FirstTree)%3;
+                full = d.Id-level;
+            }
+            fullTriangles += g.city.meshes.at(full).tris.size() / 3;
             drawnTriangles += g.city.meshes.at(d.Id).tris.size() / 3;
-            ++levels[d.Id == base ? 0 : d.Id / 100 - 6];
+            ++levels[level];
         }
     }
     for (int count : wallParts)
@@ -1655,6 +1741,8 @@ int main(int argc, char** argv)
     std::cout << "Traffic at " << populated << " spawns, " << vehicles << " drivers, "
               << std::count_if(g.city.signalAxis.begin(), g.city.signalAxis.end(), [](V2 d) { return d.dot(d) > 0; })
               << " signalized junctions\n";
+    for (int count : varieties)
+        assert(count > 0);
     assert(levels[0] && levels[1] && levels[2] && drawnTriangles < fullTriangles);
     std::cout << "Street scenery at 201 spawns: " << drawnTriangles << " of " << fullTriangles
               << " full-detail triangles, instances by level " << levels[0] << ", " << levels[1] << ", "

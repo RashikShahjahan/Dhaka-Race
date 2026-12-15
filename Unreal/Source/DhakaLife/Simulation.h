@@ -82,6 +82,8 @@ struct City
     int cols = 0, rows = 0;
     vector<int> density{};
     vector<Site> sites{};
+    struct StreetBase { V2 offset, half; };
+    std::array<StreetBase, 4> streetBases{}; // normalised trunk and lamp bases for models 17, 18 and 20
     vector<uint8_t> siteDetail{};
     vector<BuildingPlan> buildings{};
     void dressStreets();

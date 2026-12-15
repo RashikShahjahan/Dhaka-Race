@@ -43,6 +43,29 @@ static void streetTests()
             g.transport.trafficStep(.125f, phase, true);
     };
     auto& traffic = g.transport.traffic;
+    // Park astride a kerb with only the right tyres on the pavement.
+    // A centre-height sample alone would leave one side inside the road.
+    V2 kerb{-8, roadWidth(4)};
+    g.avatar.center = kerb;
+    for (int i : {0, 1})
+    {
+        auto& wheels = city.meshes[axleMesh(37, i)];
+        wheels.size = {.344f, .15f, .15f};
+        wheels.pivot.Z = i ? .25f : -.25f;
+    }
+    g.scene.drawVehicle(37, kerb, {1, 0}, 1, {}, 0);
+    auto& body = g.scene.draws[0];
+    assert(body.X.Y > 0 && std::abs(body.Z.Y) < .001f);
+    for (int i : {1, 2})
+    {
+        const auto& axle = g.scene.draws[i];
+        for (float side : {-.15f, .15f})
+        {
+            V3 tread = axle.Origin + axle.X * side + axle.Z * (i == 1 ? -.25f : .25f);
+            assert(std::abs(tread.Y - city.streetHeight(tread.flat())) < .0005f);
+        }
+    }
+    g.avatar.center = {30, 30};
     for (int model : {TrafficMotorcycle, 21})
     {
         // Only the motorcycle fits between these two queues.
@@ -90,14 +113,17 @@ static void streetTests()
     traffic = {vehicle(30, 5)};
     auto& bus = traffic.front();
     step(1);
+    assert(bus.driver.acceleration > 0);
     float request = bus.driver.pickup;
     assert(request >= 100 && request <= 250);
     for (int i = 0; i < 550 && !bus.driver.dwell; ++i)
         step(1);
     assert(bus.driver.dwell > 0 && bus.riders > 0 && bus.riders <= Bus::Capacity);
     assert(std::abs(bus.distance - request) < .001f && !bus.driver.wantsHorn());
+    assert(bus.driver.acceleration < 0);
     float rolling = bus.driver.rolling;
     step(12);
+    assert(std::abs(bus.driver.acceleration) < .01f);
     assert(bus.driver.rolling == rolling && bus.driver.indicator == -1);
     step(150);
     assert(bus.distance > request && bus.driver.pickup > bus.distance);
@@ -182,6 +208,15 @@ static void drawTests(const char* data)
             assert(count(47) == 2 && count(48) == 2);
         if (model >= 30 && model <= 35)
             assert(count(44) == 1 && count(45) + count(46) == 5);
+        if (model != 21)
+        {
+            auto level = draws[0];
+            d.acceleration = -2;
+            render();
+            assert(draws[0].Z.Y < level.Z.Y && std::abs(draws[0].Y.dot(draws[0].Z)) < .0001f);
+            assert((hub(draws[1]) - hub(original)).dot(hub(draws[1]) - hub(original)) < .000001f);
+            d.acceleration = 0;
+        }
         scene.seconds = .5f;
         render();
         assert(!count(48));
