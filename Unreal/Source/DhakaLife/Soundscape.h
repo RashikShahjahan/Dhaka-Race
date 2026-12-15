@@ -53,6 +53,8 @@ class Soundscape
     std::map<ActorKey, int> feet;
     std::map<int, float> speeds;
     int roomId = -1, serial = 0, seed = 951;
+    string lastChat, lastOrder;
+    bool greeted = false;
     V2 previous{};
     float horn = 0, bell = .65f, brakes = 0, boat = 3.4f, call = 2.5f, chat = 4.5f, bird = 1, dishes = 2;
     float random();

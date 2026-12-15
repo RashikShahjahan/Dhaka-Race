@@ -1,4 +1,4 @@
-"""Import the city's coloured GLB triangle meshes into DHK5."""
+"""Import the city's coloured GLB triangle meshes into DHK6."""
 import gzip
 import json
 import math

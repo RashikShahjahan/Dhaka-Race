@@ -3,70 +3,80 @@
     "name": "Rumi",
     "area": "Ahsan Manzil",
     "voice": 44,
-    "line": "I'm sketching the pink dome of Ahsan Manzil from the river.",
-    "activity": "Trade sketches"
+    "line": "I drew the picture all over again.",
+    "activity": "Trade sketches",
+    "reply": "What did you change?"
   },
   {
     "name": "Fahim",
     "area": "Mirpur",
     "voice": 45,
-    "line": "I want our local team to train like the big players in Mirpur.",
-    "activity": "Join practice"
+    "line": "I play cricket all the time.",
+    "activity": "Join practice",
+    "reply": "Do you bat or bowl?"
   },
   {
     "name": "Joya",
     "area": "Nilkhet Book Market",
     "voice": 46,
-    "line": "I went to Nilkhet for a dictionary and came back with five books.",
-    "activity": "Swap books"
+    "line": "You haven't read Shibram's stories?",
+    "activity": "Find a copy together",
+    "reply": "Which one should I start with?"
   },
   {
     "name": "Sami",
     "area": "Dhanmondi Lake",
     "voice": 47,
-    "line": "I was sketching by the water. Just as I got the light right, the wind picked up.",
-    "activity": "Help finish the drawing"
+    "line": "I've got a poem. Want to hear it?",
+    "activity": "Write a verse together",
+    "reply": "Go on, I'm listening."
   },
   {
     "name": "Mita",
     "area": "Kamalapur Railway Station",
     "voice": 48,
-    "line": "I'm making a tiny model of Kamalapur station. The roof alone took three Fridays.",
-    "activity": "Build the model"
+    "line": "Let's go wherever the wind takes us.",
+    "activity": "Trace a route on the map",
+    "reply": "Even on the next train?"
   },
   {
     "name": "Anik",
     "area": "Karwan Bazar",
     "voice": 49,
-    "line": "Visit Karwan Bazar at dawn sometime. I came back with a basket of lemons.",
-    "activity": "Make lemonade"
+    "line": "How much do you think this costs?",
+    "activity": "Compare market prices",
+    "reply": "Would a hundred taka cover it?"
   },
   {
     "name": "Tania",
     "area": "Bimanbandar",
     "voice": 50,
-    "line": "I'm keeping track of every plane that lands at the airport.",
-    "activity": "Watch the planes"
+    "line": "A plane, just like a bird in flight.",
+    "activity": "Fold paper planes",
+    "reply": "Where would you fly?"
   },
   {
     "name": "Ratul",
     "area": "Shahbagh",
     "voice": 51,
-    "line": "I'm choosing flowers in Shahbagh for my parents' anniversary.",
-    "activity": "Arrange a bouquet"
+    "line": "I can't tell flowers apart. Or leaves, for that matter.",
+    "activity": "Make a flower guide",
+    "reply": "Want to start with roses?"
   },
   {
     "name": "Shirin",
     "area": "Lalbagh Fort",
     "voice": 52,
-    "line": "I'm drawing Lalbagh Fort with just two pencils, brick red and green.",
-    "activity": "Try two colours"
+    "line": "Will you write me a ghost story?",
+    "activity": "Write a tale about the fort",
+    "reply": "How scary do you want it?"
   },
   {
     "name": "Arif",
     "area": "Uttara",
     "voice": 20,
-    "line": "My rooftop garden grew its first chilli. Everyone in the house knows about it.",
-    "activity": "Exchange seeds"
+    "line": "Does money grow on trees?",
+    "activity": "Sketch a money tree",
+    "reply": "Only in your garden!"
   }
 ]

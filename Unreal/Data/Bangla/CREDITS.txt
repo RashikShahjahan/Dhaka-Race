@@ -1,0 +1,48 @@
+Dhaka Life — recorded Bangla voices
+These are human readings recorded separately. The exchanges were assembled for Dhaka Life. No synthesized speech or voice cloning is used in this set.
+
+Google, OpenSLR SLR37, High quality TTS data for Bengali languages, bn_bd.zip.
+https://www.openslr.org/37/
+Keshan Sodimana et al., SLTU 2018, https://doi.org/10.21437/SLTU.2018-14
+
+Google, Inc. © 2016, 2017, 2018. OpenSLR SLR53, Large Bengali ASR training data set.
+https://www.openslr.org/53/
+Oddur Kjartansson et al., SLTU 2018, https://www.isca-archive.org/sltu_2018/kjartansson18_sltu.html
+
+Source recordings and these edited audio files, including the game’s speech cues, crowd and television mixes, are licensed under CC BY-SA 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/
+The sources are provided without warranty. No endorsement is implied. Retain credit, source links, license and change history when sharing. Share adaptations under the same license.
+
+Edits include trimming, filtering low rumble, gain matching, fades, resampling and joining clips with pauses. The crowd layers several voices. The television mix adds noise and musical tones. No pitch or speed changes. English captions are translations for context.
+The individual WAVs are mono 44.1 kHz 16-bit PCM. Cue boundaries are in seconds in the source files.
+
+File | Source | ID | Start | End | Transcript | English
+01-1.wav | SLR53 | 8f5367955b | 0.62 | 1.74 | কেমন আছেন | How are you?
+01-2.wav | SLR53 | a9c584cf69 | 0.68 | 1.98 | খুব ভালো | Very well.
+02-1.wav | SLR53 | f13657a824 | 0.79 | 1.75 | কি খাবেন | What would you like?
+02-2.wav | SLR53 | 18f073f95d | 0.76 | 1.58 | কফি | Coffee.
+03-1.wav | SLR53 | 21c49a4b34 | 0.87 | 2.35 | ওদের চা দাও | Give them some tea.
+03-2.wav | SLR53 | 09f41f3de6 | 1.16 | 2.17 | ঠিক আছে | Okay.
+04-1.wav | SLR37 | ban_00737_00756076161 | 0.88 | 2.12 | এই হল আপনার বিল | Here’s your bill.
+04-2.wav | SLR53 | 168aec8503 | 0.88 | 1.95 | ধন্যবাদ | Thank you.
+05-1.wav | SLR37 | ban_00737_00369550342 | 0.46 | 2.43 | ধানমন্ডি এগারোর রাস্তা খুঁজছি। | I’m looking for the way to Dhanmondi 11.
+06-1.wav | SLR37 | ban_00779_02053193180 | 1.46 | 3.75 | হ্যাঁ ঢাকায় বৃষ্টি হচ্ছে | Yes, it’s raining in Dhaka.
+07-1.wav | SLR37 | ban_03042_02110641174 | 0.41 | 3.25 | মাশরাফি পাঁচটি উইকেট পেয়েছে | Mashrafe took five wickets.
+07-2.wav | SLR37 | ban_00737_00302451093 | 0.45 | 2.14 | তারা পাঁচ উইকেটে জিতে গেছে । | They won by five wickets.
+08-1.wav | SLR53 | 224b579b5d | 0.69 | 1.8 | ঠিক আছে | Okay.
+08-2.wav | SLR53 | 16ff760f82 | 0.24 | 1.58 | দেখা হবে | See you.
+
+Neighbour encounters
+All ten are distinct speakers from Google OpenSLR SLR53, licensed under CC BY-SA 4.0 as above. The speaker IDs are anonymous corpus identifiers. The characters and player responses are fictional. Audio edits include trimming, filtering low rumble, gentle noise reduction, short fades, level matching and MP3 encoding. The game resamples to mono at 44.1 kHz. Each source time range is in seconds. Transcript text comes from utt_spk_text.tsv.
+
+File | Character | Source ID | Speaker ID | Start | End | Bangla transcript | SHA-256
+story44.mp3 | Rumi | bd6d9856bf | e2f12 | 1.37 | 3.89 | আমি নতুন করে ছবি এঁকেছি | 0510b917e0bd29d723be13ee6badcd2d4e51d71b01a6cf3f0b6698a74428688c
+story45.mp3 | Fahim | 249bd5acbf | eb179 | 1.36 | 3.16 | আমি সারাক্ষণই ক্রিকেট খেলি | e84b0dc47991a3e981ec244c9dd7202a90f5c5b14b7056e0488e249d0855337b
+story46.mp3 | Joya | 7011230d07 | 98b81 | 0.62 | 3.88 | আপনি শিব্রামের গল্প পড়েন নাই | a73addaa464b6eaec7a9345e42cfe12614032ebe13116e64deed16fb638cca82
+story47.mp3 | Sami | 17318ac3d4 | e2c11 | 0.62 | 2.45 | একটা কবিতা আছে শুনবেন | 71cb5f6a5d426c0f85b1b25336b19bfa3cb676fb6fb1b1428f3293533b6f0247
+story48.mp3 | Mita | 97a0f780bb | 4bede | 0.98 | 2.75 | চলো যেদিকে দুচোখ যায় | 38cdd3981a1b7d51fbfc50e93b94879a57dddbba27b117cf625b563ebcc6c0e5
+story49.mp3 | Anik | eb515a3d21 | 16cfb | 1.04 | 2.88 | এর দাম কত হতে পারে | 1f4aa4b2c85ebd108bceb1d45541b40e57b83257e10a862b93c54acf59bd9af3
+story50.mp3 | Tania | 043a25ab5c | bcaa8 | 0.78 | 2.85 | উড়ন্ত পাখির মতো এরোপ্লেন | 551863c2989ae911a8315aef9bb900cffdf7b222f8cf593e8753cf391516e306
+story51.mp3 | Ratul | b380dd8ebc | ac904 | 0.85 | 3.51 | আমি ফুলও চিনি না, পাতাও না | 9cbe55e36483f7d4d63588ec6cd41a6b16b5d06ca093be3713f4c246376963bc
+story52.mp3 | Shirin | 9f2619de2c | 0d4cb | 1.0 | 3.06 | একটা ভূতের গল্প লিখে দেন | 2f44cc69a879e1d0454f30af04f6ff175d8760d0651c06ca682b788cfa5701e4
+story20.mp3 | Arif | ca52e35b36 | 3bb15 | 0.8 | 2.15 | টাকা কি গাছে ধরে | 0b2f75a5377d1e1488271fccf6b221a64254af55895b48d5151e5c2a7a6937de

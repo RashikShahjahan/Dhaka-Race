@@ -34,10 +34,26 @@ assert all(item.get("vendor") in [None, *shops] for item in read("catalog.json")
 speech = (data / "speech.bin").read_bytes()
 dialogue = read("dialogue.json")
 assert len(dialogue["voices"]) == 285
-for i, story in enumerate((44, 45, 46, 47, 48, 49, 50, 51, 52, 20)):
-    offset, size = dialogue["voices"][dialogue["stories"][story][0]][i % 2]
-    clip = root / "Unreal" / "Data" / "Media" / "Voices" / f"story{story}.mp3"
-    assert clip.read_bytes() == speech[offset:offset+size]
+for readings in dialogue["voices"].values():
+    assert len(readings) == 2
+    assert all(0 <= offset < offset + size <= len(speech) for offset, size in readings)
+
+contacts = read("contacts.json")
+credits = (data.parent / "Bangla/CREDITS.txt").read_text(encoding="utf-8")
+recordings = {}
+speakers = set()
+for row in credits.splitlines():
+    if row.startswith("story") and ".mp3 | " in row:
+        filename, name, source, speaker, start, end, transcript, digest = row.split(" | ")
+        assert source and transcript and 0 <= float(start) < float(end)
+        assert speaker not in speakers and filename not in recordings
+        speakers.add(speaker)
+        recordings[filename] = (name, digest)
+assert len(contacts) == len(recordings) == 10
+for c in contacts:
+    assert c["line"] and c["reply"] and c["activity"]
+    clip = data.parent / "Media/Voices" / f"story{c['voice']}.mp3"
+    assert recordings.pop(clip.name) == (c["name"], hashlib.sha256(clip.read_bytes()).hexdigest())
 assert (root / "ATTRIBUTION.txt").read_bytes() == (data / "ATTRIBUTION.txt").read_bytes()
 print("Verified the Dhaka databases, place index, 81 profiles, shops, voices and credits.")
 

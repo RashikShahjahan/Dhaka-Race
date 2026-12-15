@@ -9,8 +9,17 @@ In this edition, Unreal/Data/City contains the original DHK1
 street, park and water database (dhaka.bin), a 201-place index, 64 shop
 sign assignments (shops.json), the price catalogue, historical half-hour
 congestion profiles and the original Bangla dialogue and speech archive.
-The game uses excerpts of that archive for voiced encounters, street
-vendors, conversations, crowds and television. The ambient mix uses
+The original synthetic speech is retained as archival data only.
+The ten named neighbours use individual recordings from OpenSLR 53.
+Street and shop dialogue, crowd and television audio use human readings
+from Google’s OpenSLR 37 (Bangladesh Bengali) and OpenSLR 53 collections.
+https://www.openslr.org/37/ and https://www.openslr.org/53/
+The edited speech cues and mixes are offered under CC BY-SA 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/
+See Bangla/CREDITS.txt and Bangla/LICENSE.txt in the runtime distribution
+or Unreal/Data/Bangla in the repository for credits and edits.
+
+The ambient mix uses
 the supplied bird and cup sounds. Unreal/soundscape.py synthesizes the
 remaining ambient effects, including traffic, rain and footsteps.
 The census, density and venue tables were recovered from the supplied

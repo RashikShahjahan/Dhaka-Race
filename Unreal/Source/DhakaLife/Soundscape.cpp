@@ -37,7 +37,7 @@ struct Surroundings
     vector<Wall> walls;
     Nearest tree, roof, water, park, vendor, voices;
     float crowd = 0;
-    string call;
+    bool teaStall = false;
     explicit Surroundings(const Game& g, V2 ear)
     {
         // Work from the same spatial index as collision, including behind the camera.
@@ -73,11 +73,10 @@ struct Surroundings
                     }
                     auto& signs = g.city.stores[s.model];
                     const auto& kind = signs[s.shopSeed() % signs.size()].kind;
-                    if (distance < vendor.distance && kind != "salon")
+                    if (distance < vendor.distance && (kind == "tea" || kind == "hotel"))
                     {
                         vendor.consider(ear, spot, j);
-                        call = kind == "tea" ? "tea" : kind == "hotel" ? "food" :
-                               kind == "transit" ? "route" : "welcome";
+                        teaStall = kind == "tea";
                     }
                 }
             }
@@ -148,6 +147,10 @@ void Soundscape::update(const Game& g, float dt)
         call = 1.8f + 2*random();
         boat = 2.7f + 2*random();
         chat = 4 + random();
+        greeted = false;
+        // A new street should start with an order even if we heard one across town.
+        if (!inside)
+            lastOrder.clear();
         roomId = space;
     }
     previous = ear;
@@ -240,10 +243,25 @@ void Soundscape::update(const Game& g, float dt)
         {
             if (cafe || g.actions.venue().kind == "market")
                 loop("crowd", 1, {-3.12f, -.06f}, .105f, 10);
-            if (call <= 0 && g.avatar.room.pos.Y < .5f)
+            if (running && call <= 0 && g.avatar.room.pos.Y < .5f && (cafe || !greeted))
             {
-                play((cafe ? "serve" : "greeting") + to_string(int(random()*2)), {0, -2.64f}, .56f, 9);
-                call = 24 + random()*15;
+                // Overhear an order at the counter, then another table settling up.
+                // A non-food shop only greets the visitor once per visit.
+                if (cafe)
+                {
+                    const bool bill = greeted && lastOrder != "bill";
+                    if (bill)
+                        lastOrder = "bill";
+                    else if (lastOrder == "tea" || lastOrder == "coffee")
+                        lastOrder = lastOrder == "tea" ? "coffee" : "tea";
+                    else
+                        lastOrder = random() < .5f ? "coffee" : "tea";
+                    play(lastOrder, bill ? V2{-2, -.5f} : V2{0, -2.64f}, .56f, 9);
+                    call = 30 + random()*18;
+                }
+                else
+                    play("hello", {0, -2.64f}, .5f, 9);
+                greeted = true;
             }
             if (g.actions.venue().kind == "work")
                 loop("mill", 1, {3, -3}, .18f, 10);
@@ -365,18 +383,26 @@ void Soundscape::update(const Game& g, float dt)
             float gain = std::min(.18f, .027f*area.crowd*bustle) * (1-.47f*rain);
             loop("crowd", 0, area.voices.id >= 0 ? area.voices.point : ear, gain, 9);
         }
-        if (call <= 0 && area.vendor.distance < 4.4f && rain < .85f)
+        if (running && call <= 0 && area.vendor.distance < 4.4f && rain < .85f)
         {
-            string phrase = area.call == "tea" && random() < .5f ? "milk" : area.call;
-            play(phrase + to_string(int(random()*2)), area.vendor.point, .59f, 6, .97f + random()*.06f);
-            call = 9 + random()*10;
-            chat = std::max(chat, 3.f);
+            const char* order = area.teaStall ? "tea" : "coffee";
+            lastOrder = lastOrder == order ? "bill" : order;
+            play(lastOrder, area.vendor.point, .55f, 6);
+            call = 24 + random()*16;
+            chat = std::max(chat, 6.f);
         }
-        if (chat <= 0 && area.voices.distance < 4)
+        if (running && chat <= 0 && area.voices.distance < 4)
         {
-            play("talk" + to_string(int(random()*8)), area.voices.point, .31f, 5);
-            chat = 7 + random()*10;
-            call = std::max(call, 5.f);
+            vector<string> lines{"hello", "goodbye", "cricket"};
+            if (rain > .12f)
+                lines.push_back("weather");
+            if (district.id >= 0 && g.city.places[district.id].name == "Dhanmondi")
+                lines.push_back("directions");
+            std::erase(lines, lastChat);
+            lastChat = lines[int(random()*lines.size())];
+            play(lastChat, area.voices.point, .34f, 5);
+            chat = 14 + random()*14;
+            call = std::max(call, 7.f);
         }
     }
 

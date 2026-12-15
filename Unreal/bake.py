@@ -165,7 +165,8 @@ def destinations(city, places, spawns):
             for key in products:
                 result.extend(struct.pack('<I', ids[key]))
     for c in contacts:
-        result.extend(text(c['name']) + text(c['line']) + text(c['activity']) + struct.pack('<i', c['voice']))
+        result.extend(text(c['name']) + text(c['line']) + text(c['reply']) + text(c['activity'])
+                      + struct.pack('<i', c['voice']))
     return result
 
 
@@ -306,7 +307,7 @@ def build(data, work, output, inspect=None):
     # the original custom meshes, sampled bones and END1, with no city tables.
     with output.open('wb') as raw:
         with gzip.GzipFile(filename='', fileobj=raw, mode='wb', compresslevel=3, mtime=0) as archive:
-            archive.write(b'DHK5' + block(nodes, 8) + block(edges, 4))
+            archive.write(b'DHK6' + block(nodes, 8) + block(edges, 4))
             archive.write(struct.pack('<I', len(names)) + b''.join(map(text, names)))
             archive.write(destinations(city, places, spawns))
             archive.write(density + struct.pack('<I', len(people)))
@@ -325,7 +326,7 @@ def build(data, work, output, inspect=None):
         while chunk := check.read(1024 * 1024):
             tail = (tail + chunk)[-4:]
         if tail != b'END1':
-            raise ValueError('Missing DHK5 end marker')
+            raise ValueError('Missing DHK6 end marker')
 
 
 def digest(path):

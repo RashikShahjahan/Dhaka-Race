@@ -891,7 +891,8 @@ void GameUI::drawPhone()
                 text += ch;
         }
         c.label({16, y, 306, 31}, text, 18);
-        row(424, "Chat with " + person.name, [this]() { game.answer(true); }, true);
+        row(359, "Listen again", [this, k = place.contact]() { game.notices.sound(game.city.contacts[k].recording(), 2); });
+        row(424, person.reply, [this]() { game.answer(true); }, true);
         row(480, person.activity, [this]() { game.answer(false); });
         break;
     }

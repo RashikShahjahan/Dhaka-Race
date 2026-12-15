@@ -49,7 +49,7 @@ void GameUI::open(Panel next)
     {
         int i = game.household.pending(), k = game.city.places[game.household.family[i].current()->target].contact;
         game.household.selected = i;
-        game.notices.sound("Voices/story" + to_string(game.city.contacts[k].voice), 2);
+        game.notices.sound(game.city.contacts[k].recording(), 2);
     }
 }
 

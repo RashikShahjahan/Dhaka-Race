@@ -73,7 +73,7 @@ void Route::measure(const vector<V2>& graph)
 void City::loadData(const string& data, vector<Citizen>& people)
 {
     Archive r(data);
-    require(r.num() == 0x354b4844);
+    require(r.num() == 0x364b4844); // DHK6
     r.list(nodes);
     r.list(edges);
     require(!nodes.empty() && edges.size() % 3 == 0);
@@ -113,7 +113,7 @@ void City::loadData(const string& data, vector<Citizen>& people)
             stores[model].push_back(std::move(shop));
         }
     for (auto& c : contacts)
-        c = {r.text(), r.text(), r.text(), r.num()};
+        c = {r.text(), r.text(), r.text(), r.text(), r.num()};
     dx = r.get<float>();
     dy = r.get<float>();
     sx = r.get<float>();

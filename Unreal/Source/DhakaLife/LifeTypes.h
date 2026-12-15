@@ -219,8 +219,9 @@ struct StreetMenu
 };
 struct Friend
 {
-    string name, line, activity;
+    string name, line, reply, activity;
     int voice;
+    string recording() const { return "Voices/story" + to_string(voice); }
 };
 // IDs and theme order shared with streetscape.py and Road.ush.
 enum class Streetscape : uint8_t { Mixed, Old, Gulshan, Mirpur, Dhanmondi };

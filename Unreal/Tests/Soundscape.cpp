@@ -14,6 +14,42 @@ static const Soundscape::Source* find(const Soundscape& mix, const string& name)
     return nullptr;
 }
 
+static void verifySpeech()
+{
+    Game g;
+    Soundscape mix("Content/Runtime/Ambience");
+    g.scene.animationDt = .05f;
+    g.city.places.emplace_back().kind = "district";
+    g.population.people.resize(1);
+    g.population.people[0].pos = {};
+    g.population.nearby[0].task = Behaviour::Converse;
+    int lastId = 0;
+    string previous;
+    for (int phase = 0; phase < 4; ++phase)
+    {
+        const bool inDhanmondi = phase >= 2, raining = phase % 2;
+        g.city.places[0].name = inDhanmondi ? "Dhanmondi" : "Mirpur";
+        g.sim.weather.rain = raining ? .5f : 0;
+        std::set<string> heard;
+        for (int step = 0; step < 2400; ++step)
+        {
+            mix.update(g, .25f);
+            for (const auto& s : mix.sources())
+            {
+                if (s.loop || s.id == lastId)
+                    continue;
+                assert(s.pitch == 1 && s.sample->name != previous);
+                previous = s.sample->name;
+                lastId = s.id;
+                heard.insert(previous);
+            }
+        }
+        assert(heard.count("hello") && heard.count("cricket") && heard.count("goodbye"));
+        assert(heard.contains("weather") == raining);
+        assert(heard.contains("directions") == inDhanmondi);
+    }
+}
+
 static void verify()
 {
     Game g;
@@ -78,6 +114,18 @@ static void verify()
     mix.update(g, .05f);
     assert(find(mix, "tile") && !find(mix, "splash"));
     assert(find(mix, "street")->cutoff < openDoor.cutoff && find(mix, "street")->gain < openDoor.gain);
+    bool order = false, settled = false;
+    for (int i = 0; i < 220; ++i)
+    {
+        mix.update(g, .25f);
+        order |= find(mix, "tea") || find(mix, "coffee");
+        if (find(mix, "bill"))
+        {
+            assert(order);
+            settled = true;
+        }
+    }
+    assert(order && settled);
     int16_t buffer[1024];
     mix.render(buffer, 512);
     assert(mix.framesRendered() == 512);
@@ -96,6 +144,7 @@ static void verify()
 int main(int argc, char** argv)
 {
     assert(argc == 3);
+    verifySpeech();
     verify();
     Game g;
     g.start(argv[1]);
@@ -179,7 +228,7 @@ int main(int argc, char** argv)
     g.avatar.center = g.city.sites[shop].shopSpot() - forward(g.city.sites[shop].yaw)*.5f;
     g.avatar.yaw = g.city.sites[shop].yaw + 35;
     auto stalls = record("Tea stall", 8);
-    assert(stalls.count("milk0") || stalls.count("milk1") || stalls.count("tea0") || stalls.count("tea1"));
+    assert(stalls.count("tea"));
     g.sim.clock = 56654;
     g.population.planDay();
     auto storm = record("Monsoon", 5);

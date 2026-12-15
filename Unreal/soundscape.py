@@ -1,18 +1,26 @@
 """Bake mono source material. Spatialisation, timing and mixing happen in the game."""
 import array
-import json
 import math
 from pathlib import Path
 import random
+import shutil
 import subprocess
 import sys
 from math import sin, exp, tau
 
 RATE = 24000
 ROOT = Path(__file__).resolve().parent
-CITY = ROOT / 'Data/City'
+BANGLA = ROOT / 'Data/Bangla'
+# Each numbered take keeps its natural pauses and pitch.
+EXCHANGES = {
+    'hello': ('01-1', '01-2'), 'coffee': ('02-1', '02-2'),
+    'tea': ('03-1', '03-2'), 'bill': ('04-1', '04-2'),
+    'directions': ('05-1',), 'weather': ('06-1',),
+    'cricket': ('07-1', '07-2'), 'goodbye': ('08-1', '08-2'),
+}
 OUT = ROOT / 'Content/Runtime/Ambience'
 rng = random.Random(1971)
+generated = set()
 
 
 def samples(seconds):
@@ -47,6 +55,7 @@ def save(name, sound, loop=False):
     if sys.byteorder != 'little':
         pcm.byteswap()
     (OUT / (name + '.pcm')).write_bytes(pcm.tobytes())
+    generated.add(name + '.pcm')
 
 
 def lowpass(track, hz):
@@ -163,52 +172,38 @@ def surfaces():
 
 
 def speech():
-    data = (CITY / 'speech.bin').read_bytes()
-    lines = list(json.loads((CITY / 'dialogue.json').read_text())['voices'].items())
+    clips = {}
+    for name, parts in EXCHANGES.items():
+        clip = []
+        for part in parts:
+            raw = subprocess.check_output(['ffmpeg', '-loglevel', 'error', '-i', BANGLA / (part + '.wav'),
+                                           '-ac', '1', '-ar', str(RATE), '-f', 's16le', 'pipe:1'])
+            pcm = array.array('h', raw)
+            if sys.byteorder != 'little':
+                pcm.byteswap()
+            if clip:
+                clip.extend(silence(.04))
+            clip.extend(x / 32768 for x in pcm)
+        save(name, clip)
+        clips[name] = clip
 
-    def read(line, voice, start=0., stop=None, prefix=''):
-        text, offsets = lines[line]
-        assert text.startswith(prefix), text
-        offset, size = offsets[voice]
-        raw = subprocess.check_output(['ffmpeg', '-loglevel', 'error', '-i', 'pipe:0', '-ac', '1',
-                                       '-ar', str(RATE), '-f', 's16le', 'pipe:1'], input=data[offset:offset+size])
-        pcm = array.array('h', raw)
-        if sys.byteorder != 'little':
-            pcm.byteswap()
-        return [x/32768 for x in pcm[int(start*RATE):int(stop*RATE) if stop else None]]
-
-    # Cut on pauses between sentences in the two readings.
-    for v in range(2):
-        save('tea'+str(v), read(225, v, .29, 1.15, 'চা খাবেন?'))
-        save('milk'+str(v), read(89, v, .26, 2.68, 'গরম গরম'))
-        save('welcome'+str(v), read(231, v, .22, 1.31, 'আসুন!'))
-        save('food'+str(v), read(91, v, .42, 2.33, 'খিচুড়ি'))
-        save('greeting'+str(v), read(180, v, .28, (1.27, 1.72)[v], 'ভালো আছেন?'))
-        save('serve'+str(v), read(279, v, prefix='এই নিন'))
-        save('route'+str(v), read(197, v, .17, 2.9, 'ফার্মগেট'))
-    lineset = [read(n, i % 2) for i, n in enumerate(
-        (40, 68, 73, 90, 96, 97, 108, 113, 126, 140, 171, 198, 215, 223, 227, 237, 256, 260, 271, 278))]
-    for i, clip in enumerate(lineset[:8]):
-        save('talk'+str(i), clip)
+    # Keep location and weather remarks out of the general crowd loop.
+    chatter = [clips[k] for k in ('hello', 'coffee', 'tea', 'bill', 'cricket', 'goodbye')]
     crowd = silence(23)
-    for _ in range(10):
-        start = rng.uniform(-4, 0)
+    for _ in range(9):
+        start = rng.uniform(-3, 0)
         while start < 23:
-            clip = rng.choice(lineset)
-            speed = rng.uniform(.89, 1.11)
-            size = int(len(clip)/speed)
-            add(crowd, start, (clip[int(i*speed)] for i in range(size)), rng.uniform(.36, 1.))
-            start += size/RATE + rng.uniform(.1, .85)
-    save('crowd', list(lowpass(crowd, 1700)), True)
+            clip = rng.choice(chatter)
+            add(crowd, start, clip, rng.uniform(.36, 1.))
+            start += len(clip)/RATE + rng.uniform(.2, 1.1)
+    save('crowd', list(lowpass(crowd, 1500)), True)
+
+    # Sports coverage over a distant crowd, with a short station jingle.
     tv = noise(32, 6000)
+    peak = max(map(abs, crowd))
     for i in range(len(tv)):
-        tv[i] *= .002
-    start = .2
-    for clip in lineset[10:]:
-        if start + len(clip)/RATE > 32:
-            break
-        add(tv, start, clip)
-        start += len(clip)/RATE
+        tv[i] = .002*tv[i] + .06*crowd[i % len(crowd)]/peak
+    add(tv, 3.5, clips['cricket'])
     for i, hz in enumerate([523, 659, 784, 1046]):
         ring(tv, 29.8+i*.16, hz, .19, .07)
     save('tv', [a-b for a, b in zip(lowpass(tv, 3150), lowpass(tv, 430))], True)
@@ -216,14 +211,21 @@ def speech():
 
 def bake_soundscape():
     stamp = OUT / 'bank.txt'
-    sources = [Path(__file__), CITY/'dialogue.json', CITY/'speech.bin', ROOT/'Data/Media/bird.wav',
-               ROOT/'Data/Media/cup.wav']
+    credits = OUT.parent / 'Bangla'
+    credits.mkdir(parents=True, exist_ok=True)
+    for name in ('CREDITS.txt', 'LICENSE.txt'):
+        if not (credits / name).exists() or (BANGLA / name).read_bytes() != (credits / name).read_bytes():
+            shutil.copy2(BANGLA / name, credits / name)
+    sources = [Path(__file__), ROOT/'Data/Media/bird.wav', ROOT/'Data/Media/cup.wav']
+    sources.extend(BANGLA / (part + '.wav') for parts in EXCHANGES.values() for part in parts)
     if stamp.exists() and all(p.stat().st_mtime_ns <= stamp.stat().st_mtime_ns for p in sources):
         files = stamp.read_text().splitlines()
-        if files and all((OUT / name).is_file() and (OUT / name).stat().st_size for name in files):
+        if ({name + '.pcm' for name in EXCHANGES}.issubset(files)
+                and all((OUT / name).is_file() and (OUT / name).stat().st_size for name in files)):
             return
     print('Preparing ambient sounds and Bangla voices…', flush=True)
     OUT.mkdir(parents=True, exist_ok=True)
+    generated.clear()
     rng.seed(1971)
     traffic()
     surfaces()
@@ -231,7 +233,8 @@ def bake_soundscape():
     for name in ('cup', 'bird'):
         subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', ROOT/f'Data/Media/{name}.wav',
                         '-ac', '1', '-ar', str(RATE), '-f', 's16le', OUT/f'{name}.pcm'], check=True)
-    stamp.write_text('\n'.join(sorted(p.name for p in OUT.glob('*.pcm'))))
+        generated.add(name + '.pcm')
+    stamp.write_text('\n'.join(sorted(generated)))
 
 
 if __name__ == '__main__':

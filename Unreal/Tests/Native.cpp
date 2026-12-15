@@ -1496,12 +1496,35 @@ int main(int argc, char** argv)
     for (int i = 0; i < 6; ++i)
         g.minute();
     assert(g.household.pending() == 0);
+    // Visit each neighbour without spending the pending outing or advancing the clock.
+    auto& destination = g.household.family[0].current()->target;
+    const int original = destination;
+    for (int k = 0; k < 10; ++k)
+    {
+        const auto& contact = g.city.contacts[k];
+        auto it = std::find_if(g.city.places.begin(), g.city.places.end(), [k](const Place& p) { return p.contact == k; });
+        assert(it != g.city.places.end());
+        destination = int(it - g.city.places.begin());
+        g.notices.cues.clear();
+        g.menus.open(Panel::Encounter);
+        assert(!g.notices.cues.empty() && g.notices.cues.back().name == contact.recording());
+        validate();
+        assert(std::any_of(g.menus.labels.begin(), g.menus.labels.end(),
+                           [&](const Overlay& l) { return l.caption == contact.reply; }));
+        g.notices.cues.clear();
+        click("Listen again");
+        assert(g.household.pending() == 0);
+        assert(std::any_of(g.notices.cues.begin(), g.notices.cues.end(),
+                           [&](const Audio& a) { return a.Channel == 2 && a.name == contact.recording(); }));
+    }
+    destination = original;
+    g.menus.open(Panel::Encounter);
     validate();
     auto paused = g.sim.clock;
     g.minute();
     assert(g.sim.clock == paused);
     assert(g.save());
-    g.answer(true);
+    click(g.city.contacts[g.city.places[original].contact].reply);
     assert(g.household.pending() < 0);
     assert(g.restore() && g.household.pending() == 0);
     int funds = g.household.budget.funds;
