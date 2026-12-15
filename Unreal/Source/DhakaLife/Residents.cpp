@@ -226,8 +226,8 @@ void walkTogether(Population& group)
             auto& q = group.people[other];
             V2 gap = q.pos - p.pos;
             if (!available(q, b) || p.dir.dot(q.dir) < .94f || gap.length() > .68f ||
-                std::abs(gap.dot(p.dir.side())) > .16f || group.city.streetHeight(p.pos) > .02f ||
-                group.city.streetHeight(q.pos) > .02f)
+                std::abs(gap.dot(p.dir.side())) > .16f || isAsphalt(group.city.streetHeight(p.pos)) ||
+                isAsphalt(group.city.streetHeight(q.pos)))
                 continue;
             float u = p.current.route->length() * Units / p.current.travel;
             float v = q.current.route->length() * Units / q.current.travel;
@@ -286,7 +286,7 @@ bool Transport::findShelter(V2 feet, V2& shelter, const vector<V2>& reserved) co
                     V2 delta = covered - feet;
                     float distance = delta.length();
                     if (distance >= best || delta.dot(front) < -.05f ||
-                        city.streetHeight(covered) > PavingHeight ||
+                        isAsphalt(city.streetHeight(covered)) ||
                         city.waterDepth(covered, sim.weather) > 2)
                         continue;
                     const auto& nearby = population.nearby;
@@ -302,7 +302,7 @@ bool Transport::findShelter(V2 feet, V2& shelter, const vector<V2>& reserved) co
                         continue;
                     bool throughRoad = false;
                     for (float t : {.25f, .5f, .75f})
-                        throughRoad |= city.streetHeight(feet + delta * t) > PavingHeight;
+                        throughRoad |= isAsphalt(city.streetHeight(feet + delta * t));
                     if (!throughRoad)
                     {
                         best = distance;
@@ -368,7 +368,7 @@ void Population::updateResidents(const Transport& transport)
         if (sim.weather.rain >= .56f)
             break;
         auto& p = people[id];
-        if (mind.walkingWith >= 0 || !optionalStop(p, mind) || city.streetHeight(p.pos) > .02f)
+        if (mind.walkingWith >= 0 || !optionalStop(p, mind) || isAsphalt(city.streetHeight(p.pos)))
             continue;
         for (auto it = nearby.upper_bound(id); it != nearby.end(); ++it)
         {
@@ -376,7 +376,7 @@ void Population::updateResidents(const Transport& transport)
             V2 gap = other.pos - p.pos;
             if (it->second.walkingWith >= 0 || !optionalStop(other, it->second) ||
                 gap.length() < .24f || gap.length() > .65f ||
-                (p.family != other.family && p.district != other.district) || city.streetHeight(other.pos) > .02f)
+                (p.family != other.family && p.district != other.district) || isAsphalt(city.streetHeight(other.pos)))
                 continue;
             bool close = p.family == other.family || p.life.friendId == it->first ||
                          p.life.chatPartner == it->first || other.life.chatPartner == id;

@@ -238,7 +238,7 @@ void City::prepareTraffic()
                     for (float y : {-.065f, .065f})
                     {
                         float h = streetHeight(p + towards * x + towards.side() * y);
-                        if (h <= 0 || h >= .02f)
+                        if (h != PavingHeight)
                             return false;
                     }
                 for (const auto& other : proposed)

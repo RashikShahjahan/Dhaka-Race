@@ -118,6 +118,7 @@ class FDhakaStage
     float Night = 0;
     TMap<int32, FLinearColor> SignColours;
     TArray<UPointLightComponent*> Fixtures;
+    TArray<USpotLightComponent*> StreetFixtures;
     void ReadLights();
     TArray<USpotLightComponent*> Headlights;
     void UpdateHeadlights();

@@ -293,8 +293,15 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
     Part->SetMaterial(0, Material);
     if (Fresh)
     {
+        TArray<FProcMeshTangent> Tangents;
+        if (IsRoad)
+        {
+            Tangents.Reserve(M.Normals.Num());
+            for (const FVector& N : M.Normals)
+                Tangents.Emplace(N.Z > .5 ? FVector::ForwardVector : FVector::UpVector, false);
+        }
         Part->CreateMeshSection(0, M.Points, M.Triangles, M.Normals, M.UV, M.AB, TArray<FVector2D>(),
-                                TArray<FVector2D>(), M.Colors, TArray<FProcMeshTangent>(), IsRoad);
+                                TArray<FVector2D>(), M.Colors, Tangents, IsRoad);
         if (IsRoad)
             M.DiscardBuffers();
     }
@@ -404,7 +411,7 @@ void FDhakaStage::UpdateReflections()
     auto Angle = Camera->GetActorRotation();
     // Keep the river plane exact on the waterfront. Elsewhere use a
     // plane between the sidewalk and the road crown.
-    const double Plane = River ? Dhaka::TerrainHeight : .022;
+    const double Plane = River ? Dhaka::TerrainHeight : .5 * (Dhaka::PavingHeight + .033);
     Eye.Z = 200 * Plane - Eye.Z;
     Angle.Pitch *= -1;
     const float Fov = Camera->GetCameraComponent()->FieldOfView;

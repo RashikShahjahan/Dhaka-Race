@@ -444,7 +444,7 @@ void Scene::drawSignals()
                 int model = 900 + int(phase) - 1;
                 if (!city.meshes.count(model))
                     city.meshes.emplace(model, signalHead(model - 900));
-                draw(model, at(post.point, .012f), post.approach.yaw() + 180);
+                draw(model, at(post.point, PavingHeight), post.approach.yaw() + 180);
             }
         }
 }
@@ -667,13 +667,16 @@ void Scene::street()
                     {
                         auto f = forward(s.yaw);
                         V2 spot = s.shopSpot();
+                        float floor = city.streetHeight(spot) + .004f;
                         if (seed % 3 == 1)
                         {
                             bool serve = std::fmod(seconds + seed % 11, 7.f) < 2.4f;
                             extra({Role::Shop, 2 * j}, seed, spot, s.yaw - 81,
-                                  serve ? Clip::Order : Clip::StandTalk, .014f, -1, {f.side(), j, true});
-                            extra({Role::Shop, 2 * j + 1}, seed + 7, spot + f.side() * .26f,
-                                  s.yaw + 84, serve ? Clip::Idle : Clip::StandTalk, .014f, -1, {f.side() * -1, j});
+                                  serve ? Clip::Order : Clip::StandTalk, floor, -1, {f.side(), j, true});
+                            V2 customerSpot = spot + f.side() * .26f;
+                            extra({Role::Shop, 2 * j + 1}, seed + 7, customerSpot, s.yaw + 84,
+                                  serve ? Clip::Idle : Clip::StandTalk, city.streetHeight(customerSpot) + .004f,
+                                  -1, {f.side() * -1, j});
                         }
                         else
                         {
@@ -681,16 +684,29 @@ void Scene::street()
                                                          [j](auto& entry) { return entry.second.shop == j; });
                             if (customer != population.nearby.end())
                                 extra({Role::Shop, 2 * j}, seed, spot, customer->second.facing.yaw(),
-                                      Clip::Order, city.streetHeight(spot) + .004f, -1, {customer->second.facing * -1, j, true});
+                                      Clip::Order, floor, -1, {customer->second.facing * -1, j, true});
                             else
                             {
                                 bool arranging = std::fmod(seconds + seed % 13, 9.f) < 2.6f;
                                 extra({Role::Shop, 2 * j}, seed, spot,
                                       s.yaw + (arranging ? 8 : 180 + (seed % 5 - 2) * 19),
-                                      arranging ? Clip::Order : Clip::Idle, .014f);
+                                      arranging ? Clip::Order : Clip::Idle, floor);
                             }
                         }
                     }
+                }
+                if (!wide && s.model == 20)
+                {
+                    // The lamp head hangs toward local +X, away from the pole.
+                    V2 head = s.point + forward(s.yaw).side() * (.32f * s.w);
+                    if ((head - avatar.center).length() < 12)
+                        lights.push_back({at(head, s.h * .96f), 3.85f, Fixture::Street});
+                }
+                if (!wide && (s.model == 19 || s.model <= 16))
+                {
+                    V2 door = s.point - forward(s.yaw) * (.5f * s.d + .22f);
+                    if ((door - avatar.center).length() < 12)
+                        lights.push_back({at(door, s.model >= 8 && s.model <= 16 ? .75f : .59f), 2.85f, Fixture::Shop, s.model});
                 }
                 if (!visible(s.point, std::max(s.w, s.d)) || (followingIndoors && (s.point - lot).length() < 4.2f))
                     continue;
@@ -723,19 +739,20 @@ void Scene::street()
                         draws.back().Origin.Y += PavingHeight;
                     }
                 }
-                if (!wide && s.model == 20 && (s.point - avatar.center).length() < 12)
-                    lights.push_back({at(s.point, s.h * .89f), 3.85f, Fixture::Street});
-                if (!wide && (s.model == 19 || s.model <= 16) && (s.point - avatar.center).length() < 9)
-                {
-                    V2 door = s.point - forward(s.yaw) * (.5f * s.d + .22f);
-                    lights.push_back({at(door, s.model >= 8 && s.model <= 16 ? .75f : .59f), 2.85f, Fixture::Shop, s.model});
-                }
             }
         }
-    std::sort(lights.begin(), lights.end(), [&](auto& a, auto& b)
-              { return (a.position.flat() - avatar.center).length() < (b.position.flat() - avatar.center).length(); });
+    // Fade to zero before the thirteenth fixture replaces the last slot.
+    // Include lamps behind the camera so turning cannot switch them off.
+    auto distance = [&](const Fixture& light) { return (light.position.flat() - avatar.center).length(); };
+    std::sort(lights.begin(), lights.end(), [&](const auto& a, const auto& b) { return distance(a) < distance(b); });
+    const float cutoff = lights.size() > 12 ? distance(lights[12]) : 12.f;
     if (lights.size() > 12)
         lights.resize(12);
+    for (auto& light : lights)
+    {
+        float t = std::clamp((cutoff - distance(light)) / 1.6f, 0.f, 1.f);
+        light.fade = t * t * (3 - 2 * t);
+    }
     if (followingIndoors)
         lights.push_back({at(lot, 1.64f), 4});
     if (!wide)

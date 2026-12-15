@@ -16,7 +16,8 @@ using std::string;
 using std::to_string;
 using std::vector;
 constexpr float Units = .08f, Rad = .01745329252f;
-constexpr float TerrainHeight = -.006f, PavingHeight = .012f;
+constexpr float TerrainHeight = -.006f, PavingHeight = .052f;
+inline bool isAsphalt(float height) { return height > TerrainHeight && height < PavingHeight; }
 inline constexpr std::array<int, 6> RenderScales{0, 50, 60, 75, 85, 100};
 inline int renderPercent(int choice, float width, float height)
 {
@@ -138,6 +139,7 @@ struct Fixture
     float range;
     Kind kind = Interior;
     int signAtlas = 0;
+    float fade = 1;
 };
 struct Mesh
 {

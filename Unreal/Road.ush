@@ -1,5 +1,12 @@
 // StreetUV is signed cross-street distance and distance along the link.
-// Negative half-width selects the paved verge below the carriageway.
+// Negative width is raised paving. Zero marks a vertical kerb face.
+if (Dimensions.x == 0) {
+    RoadNormal = float3(0,0,1);
+    RoadRoughness = lerp(.85,.46,Weather.g);
+    Reflection = 0;
+    float lip = smoothstep(.024,.052,StreetUV.x);
+    return lerp(float3(.107,.098,.086),float3(.245,.213,.174),lip)*(1-.28*Weather.g);
+}
 float x = StreetUV.x, y = StreetUV.y;
 // A negative length denotes a divided road with an independently mapped far side.
 float w = abs(Dimensions.x), len = abs(Dimensions.y);
@@ -95,30 +102,31 @@ if (Dimensions.x < 0) {
     tile = lerp(tile,float2(across/kerbWidth,y/.265+seed),curb);
     float2 cell = floor(tile);
     float variation = frac(52.982*frac(dot(cell,float2(.06711,.00584))+seed));
-    float broken = saturate(7*(variation+.25*(dust-.5)-1+.235*decay));
+    float broken = saturate(10*(variation+.12*(dust-.5)-1+.105*decay));
     float2 local = frac(tile);
     float2 seam = min(local,1-local)*lerp(size,float2(kerbWidth,.265),curb);
     float joint = 1-min(smoothstep(.001-ax,.003+ax,seam.x),smoothstep(.001-ay,.003+ay,seam.y));
     float split = local.x+.61*local.y-.76+.23*(mid.g-.5)+.12*grit;
     float scar = (1-smoothstep(.009,.03+ax*4,abs(split)))*broken;
     float missing = smoothstep(.67,.93,broken+.2*grit)*smoothstep(-.05,.04,split);
-    float3 stone = lerp(float3(.29,.223,.17),float3(.48,.38,.29),variation);
+    float3 stone = lerp(float3(.333,.258,.197),float3(.412,.327,.25),variation);
     if (area == 1) stone *= float3(1,.77,.64);
-    if (area == 2) stone = lerp(float3(.28,.3,.31),float3(.43,.44,.43),variation);
+    if (area == 2) stone = lerp(float3(.32,.34,.35),float3(.39,.4,.4),variation);
     if (area == 3) stone *= float3(.74,.81,.9);
     if (area == 4) stone *= float3(1.06,.73,.57);
     float3 rim = lerp(float3(.37,.33,.26),float3(.64,.56,.43),chip);
     if (w>.6) rim = frac((kerbIndex+.5)/2)<.5 ? float3(.105,.109,.11) : float3(.72,.51,.19);
-    float3 paving = lerp(stone,rim,curb)*(.72+.52*dust+.33*grit);
-    paving *= 1-detail*saturate(.48*joint+.35*cracks*decay+.66*scar+.25*broken);
-    paving = lerp(paving,float3(.134,.089,.053)*(.76+dust+.6*grit),missing*detail);
+    float3 paving = lerp(stone,rim,curb)*(.84+.30*dust+.21*grit);
+    paving *= 1-detail*saturate(.33*joint+.19*cracks*decay+.27*scar+.08*broken);
+    paving = lerp(paving,float3(.19,.14,.102)*(.85+.4*dust+.2*grit),.48*missing*detail);
     // Bevel both lips of each paving joint in the orientation of the link.
     float2 lipSlope = sign(local-.5)*(1-smoothstep(.001,.006+footprint,seam));
     float2 along = float2(ddy(world.y)*ddx(y)-ddx(world.y)*ddy(y),
                           ddx(world.x)*ddy(y)-ddy(world.x)*ddx(y));
     along *= sign(det)/max(length(along),1.e-8);
-    RoadNormal.xy += detail*(.18*(lipSlope.y*along + lipSlope.x*sign(x)*float2(along.y,-along.x))
-                             + float2(.21*broken,.31*scar));
+    float2 acrossDir = sign(x)*float2(-along.y,along.x);
+    RoadNormal.xy += detail*(.105*(lipSlope.y*along + lipSlope.x*acrossDir)
+                             + .055*scar*sign(split)*acrossDir);
     // Recessed storm channels with occasional uncovered sections and cross bars.
     float segment = frac(y/3.37+seed);
     float trench = (1-smoothstep(.037-ax,.041+ax,abs(across-.099))) *

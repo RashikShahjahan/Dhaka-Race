@@ -128,45 +128,173 @@ V2 Street::corner(int k, int side, bool paving) const
     return (k ? end : start) + along * extension + along.side() * lateral;
 }
 
+// Subtract a convex street footprint, keeping the outside pieces convex so
+// they can be triangulated as fans. The edge order is counterclockwise.
+using Footprint = std::array<V2, 4>;
+using Polygon = vector<V2>;
+static Footprint footprint(const Street& s, bool paving)
+{
+    return {s.corner(0, -1, paving), s.corner(1, -1, paving),
+            s.corner(1, 1, paving), s.corner(0, 1, paving)};
+}
+
+static void subtractFootprint(vector<Polygon>& pieces, const Footprint& cut)
+{
+    for (int j = int(pieces.size()) - 1; j >= 0; --j)
+    {
+        auto& piece = pieces[j];
+        auto separated = [&](V2 a, V2 b)
+        {
+            V2 inward = (b - a).side();
+            return std::none_of(piece.begin(), piece.end(), [&](V2 p) { return inward.dot(p - a) > 0; });
+        };
+        if (separated(cut[0], cut[1]) || separated(cut[1], cut[2]) ||
+            separated(cut[2], cut[3]) || separated(cut[3], cut[0]))
+            continue;
+        Polygon inside = std::move(piece);
+        if (j != int(pieces.size()) - 1)
+            piece = std::move(pieces.back());
+        pieces.pop_back();
+        for (int k = 0; k < 4 && inside.size() >= 3; ++k)
+        {
+            V2 origin = cut[k], inward = (cut[(k + 1) % 4] - origin).side();
+            Polygon next, outside;
+            V2 prev = inside.back();
+            float d = inward.dot(prev - origin);
+            for (V2 p : inside)
+            {
+                float e = inward.dot(p - origin);
+                if ((d < 0 && e > 0) || (d > 0 && e < 0))
+                {
+                    V2 hit = prev + (p - prev) * (d / (d - e));
+                    outside.push_back(hit);
+                    next.push_back(hit);
+                }
+                if (e <= 0)
+                    outside.push_back(p);
+                if (e >= 0)
+                    next.push_back(p);
+                prev = p;
+                d = e;
+            }
+            if (outside.size() >= 3)
+                pieces.push_back(std::move(outside));
+            inside = std::move(next);
+        }
+    }
+}
+
 void City::roadMesh(Block& b)
 {
     b.road = nextRoad++;
     auto& mesh = meshes[b.road];
-    const auto vertices = b.ownedEdges.size() * 8;
+    const auto vertices = b.ownedEdges.size() * 32;
     mesh.verts.reserve(vertices);
     mesh.normals.reserve(vertices);
     mesh.colors.reserve(vertices);
     mesh.uv.reserve(vertices);
     mesh.roadSize.reserve(vertices);
-    mesh.tris.reserve(b.ownedEdges.size() * 12);
+    mesh.tris.reserve(vertices * 2);
+    vector<int> nearby;
     for (int i : b.ownedEdges)
     {
         const Street& s = streets[i / 3];
         Tint info{uint8_t(std::round(s.setback[0] * 100)), uint8_t(std::round(s.setback[1] * 100)),
                   s.basinSeed, uint8_t(s.style)};
-        for (bool paving : {true, false})
+        auto vertex = [&](V2 p, float h, V3 normal, float width, float u)
+        {
+            mesh.verts.push_back(at(p, h));
+            mesh.normals.push_back(normal);
+            mesh.colors.push_back(info);
+            mesh.uv.push_back({u, (p - s.start).dot(s.along)});
+            mesh.roadSize.push_back({width, s.divided ? -s.length : s.length});
+        };
+        auto fan = [&](int first)
+        {
+            // A cut through a shared corner can round two vertices to the
+            // same point. Check the area at Chaos collision precision (cm).
+            V3 a = mesh.verts[first] * 100;
+            for (int end = first + 2; end < int(mesh.verts.size()); ++end)
+            {
+                V3 bPoint = mesh.verts[end - 1] * 100, c = mesh.verts[end] * 100;
+                auto same = [](V3 p, V3 q) { return p.X == q.X && p.Y == q.Y && p.Z == q.Z; };
+                if (same(a, bPoint) || same(a, c) || same(bPoint, c))
+                    continue;
+                V3 u = bPoint - a, v = c - a;
+                V3 cross{u.Y * v.Z - u.Z * v.Y, u.Z * v.X - u.X * v.Z, u.X * v.Y - u.Y * v.X};
+                if (cross.dot(cross) > 1.e-8f)
+                    mesh.tris.insert(mesh.tris.end(), {first, end - 1, end});
+            }
+        };
+        auto road = footprint(s, false), apron = footprint(s, true);
+        int base = int(mesh.verts.size());
+        for (int j = 0; j < 4; ++j)
+            vertex(road[j], asphaltHeight(s.width), {0, 1, 0}, s.width, j < 2 ? -s.width : s.width);
+        fan(base);
+
+        // The carriageway always wins, even over a neighbouring link's verge.
+        // Give overlapping pavements to the earlier link to avoid coplanar tiles.
+        vector<Polygon> pieces{Polygon(apron.begin(), apron.end())};
+        subtractFootprint(pieces, road);
+        nearby.clear();
+        const Block* previous = nullptr;
+        int steps = int(std::ceil(s.length / 4));
+        for (int k = 0; k <= steps; ++k)
+        {
+            V2 p = s.start + (s.end - s.start) * (float(k) / steps);
+            const auto& block = blocks.at({int(std::floor(p.X / 16)), int(std::floor(p.Y / 16))});
+            if (&block != previous)
+                nearby.insert(nearby.end(), block.edges.begin(), block.edges.end());
+            previous = &block;
+        }
+        std::sort(nearby.begin(), nearby.end());
+        nearby.erase(std::unique(nearby.begin(), nearby.end()), nearby.end());
+        for (int other : nearby)
+        {
+            if (other == i)
+                continue;
+            const auto& t = streets[other / 3];
+            V2 delta = (t.start + t.end - s.start - s.end) * .5f;
+            float reach = (s.length + t.length) * .5f + 5;
+            if (delta.dot(delta) <= reach * reach)
+                subtractFootprint(pieces, footprint(t, other < i));
+        }
+
+        for (const auto& piece : pieces)
         {
             int first = int(mesh.verts.size());
-            for (int j : {0, 1, 2, 3})
+            for (V2 p : piece)
             {
-                int k = j == 1 || j == 2, side = j < 2 ? -1 : 1;
-                V2 p = s.corner(k, side, paving);
-                float span = s.widths[k].X + s.widths[k].Y;
-                float u = s.width + (paving ? Pavement * 2 * s.width / span : 0);
-                mesh.verts.push_back(at(p, paving ? PavingHeight : asphaltHeight(s.width)));
-                mesh.normals.push_back({0, 1, 0});
-                mesh.colors.push_back(info);
-                mesh.uv.push_back({side * u, (p - s.start).dot(s.along)});
-                mesh.roadSize.push_back({paving ? -s.width : s.width, s.divided ? -s.length : s.length});
+                V2 d = p - s.start;
+                float t = std::clamp(d.dot(s.along) / s.length, 0.f, 1.f);
+                V2 spans = s.widths[0] + (s.widths[1] - s.widths[0]) * t;
+                float x = d.dot(s.along.side());
+                float u = x < 0 ? x + spans.X - s.width : x - spans.Y + s.width;
+                vertex(p, PavingHeight, {0, 1, 0}, -s.width, u);
             }
-            for (int index : {0, 1, 2, 0, 2, 3})
-                mesh.tris.push_back(first + index);
+            fan(first);
+            // Close the exposed kerb and outer edge down to ground level.
+            V2 a = piece.back();
+            for (V2 p : piece)
+            {
+                V2 outward = (a - p).side().unit();
+                if ((p - a).length() > .0001f && streetHeight((a + p) * .5f + outward * .001f) != PavingHeight)
+                {
+                    int side = int(mesh.verts.size());
+                    vertex(a, PavingHeight, at(outward), 0, PavingHeight);
+                    vertex(p, PavingHeight, at(outward), 0, PavingHeight);
+                    vertex(p, TerrainHeight, at(outward), 0, TerrainHeight);
+                    vertex(a, TerrainHeight, at(outward), 0, TerrainHeight);
+                    fan(side);
+                }
+                a = p;
+            }
         }
     }
 }
 
 // Test the same two triangles as the renderer, including clipped medians and
-// mitred corners. The topmost surface wins at overlapping junctions.
+// mitred corners. Road footprints cut through all raised paving at junctions.
 float City::streetHeight(V2 p, const Street** surface) const
 {
     if (surface)
@@ -189,9 +317,9 @@ float City::streetHeight(V2 p, const Street** surface) const
             auto left = [&](V2 u, V2 v) { return (v - u).side().dot(p - u) >= 0; };
             return left(a, c) ? left(c, d) && left(d, a) : left(a, b) && left(b, c);
         };
-        if (height < asphaltHeight(s.width) && contains(false))
+        if ((height == PavingHeight || height < asphaltHeight(s.width)) && contains(false))
             height = asphaltHeight(s.width);
-        else if (height < PavingHeight && contains(true))
+        else if (height == TerrainHeight && contains(true))
             height = PavingHeight;
         else
             continue;

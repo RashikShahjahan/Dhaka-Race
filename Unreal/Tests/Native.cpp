@@ -70,7 +70,7 @@ static void validateRoads(Game& g)
     for (const auto& [cell, block] : g.city.blocks)
         for (const auto& post : block.signals)
         {
-            assert(g.city.streetHeight(post.point) > 0 && g.city.streetHeight(post.point) < .02f);
+            assert(g.city.streetHeight(post.point) == PavingHeight);
             ++posts;
         }
     assert(posts > 0);
@@ -88,12 +88,20 @@ static void validateRoads(Game& g)
             batch.ownedEdges.push_back(i);
         g.city.roadMesh(batch);
         const auto& m = g.city.meshes.at(batch.road);
-        size_t n = batch.ownedEdges.size() * 8;
-        assert(m.verts.size() == n && m.uv.size() == n && m.roadSize.size() == n);
-        assert(m.colors.size() == n && m.normals.size() == n && m.tris.size() == n * 3 / 2);
-        for (size_t k = 0; k < n; k += 8)
+        size_t n = m.verts.size();
+        assert(m.uv.size() == n && m.roadSize.size() == n);
+        assert(m.colors.size() == n && m.normals.size() == n && m.tris.size() % 3 == 0);
+        for (size_t j = 0; j < m.tris.size(); ++j)
         {
-            int edge = batch.ownedEdges[k / 8];
+            int index = m.tris[j], nextIndex = m.tris[j % 3 == 2 ? j - 2 : j + 1];
+            assert(size_t(index) < n && size_t(nextIndex) < n);
+            V3 a = m.verts[index] * 100, b = m.verts[nextIndex] * 100;
+            assert(a.X != b.X || a.Y != b.Y || a.Z != b.Z);
+        }
+        size_t k = 0;
+        for (int edge : batch.ownedEdges)
+        {
+            assert(k + 4 <= n);
             float w = roadWidth(g.city.edges[edge + 2]);
             Route route;
             route.nodes = {g.city.edges[edge], g.city.edges[edge + 1]};
@@ -103,18 +111,22 @@ static void validateRoads(Game& g)
             auto inbound = g.city.followStreet(route, route.length() * .5f, -1, TravelWay::Lane, returnDir);
             assert(forwardDir.dot(returnDir) < -.999f);
             assert((inbound - outbound).dot(forwardDir.side()) > .17f);
-            assert(g.city.streetHeight(outbound) > .02f && g.city.streetHeight(inbound) > .02f);
+            assert(isAsphalt(g.city.streetHeight(outbound)) && isAsphalt(g.city.streetHeight(inbound)));
             assert(m.colors[k].A == uint8_t(g.city.streets[edge / 3].style));
-            assert(m.roadSize[k].X == -w && m.roadSize[k + 4].X == w);
-            assert(m.verts[k].Y < m.verts[k + 4].Y);
+            assert(m.roadSize[k].X == w && isAsphalt(m.verts[k].Y));
             assert((m.colors[k].R > 0) == (g.city.graph[g.city.edges[edge]].size() > 2));
             assert((m.colors[k].G > 0) == (g.city.graph[g.city.edges[edge + 1]].size() > 2));
-            for (size_t j : {k, k + 4})
+            assert(m.uv[k].Y < m.uv[k + 1].Y && m.uv[k + 3].Y < m.uv[k + 2].Y);
+            assert(m.uv[k].X < 0 && m.uv[k + 2].X > 0);
+            for (k += 4; k < n && m.roadSize[k].X <= 0; ++k)
             {
-                assert(m.uv[j].Y < m.uv[j + 1].Y && m.uv[j + 3].Y < m.uv[j + 2].Y);
-                assert(m.uv[j].X < 0 && m.uv[j + 2].X > 0);
+                if (m.roadSize[k].X < 0)
+                    assert(m.roadSize[k].X == -w && m.verts[k].Y == PavingHeight && m.normals[k].Y == 1);
+                else
+                    assert(m.normals[k].Y == 0 && (m.verts[k].Y == PavingHeight || m.verts[k].Y == TerrainHeight));
             }
         }
+        assert(k == n);
         g.city.meshes.erase(batch.road);
     }
     g.city.nextRoad = first;
@@ -154,11 +166,28 @@ static void validateJunction()
     assert(sample(50, 1, TravelWay::Lane).Y < 0 && dir.X > .99f);
     assert(sample(150, -1, TravelWay::Lane).Y > 0 && dir.X < -.99f);
     auto foot = sample(50, 1, TravelWay::Sidewalk);
-    assert(foot.Y > roadWidth(3) && g.city.streetHeight(foot) > 0 && g.city.streetHeight(foot) < .02f);
+    assert(foot.Y > roadWidth(3) && g.city.streetHeight(foot) == PavingHeight);
     assert((foot - sample(50, -1, TravelWay::Sidewalk)).length() < .001f);
     auto stripe = sample(100, 1, TravelWay::Sidewalk);
     assert(std::abs(stripe.X) < .001f && std::abs(stripe.Y - g.city.streets[2].setback[1] - .25f) < .001f);
-    assert(g.city.streetHeight(stripe) > .02f);
+    assert(isAsphalt(g.city.streetHeight(stripe)));
+    Block junction;
+    junction.ownedEdges = {0, 3, 6, 9, 12};
+    g.city.roadMesh(junction);
+    const auto& mesh = g.city.meshes.at(junction.road);
+    bool raised = false, kerbFace = false;
+    for (size_t i = 0; i < mesh.tris.size(); i += 3)
+    {
+        int a = mesh.tris[i], b = mesh.tris[i + 1], c = mesh.tris[i + 2];
+        kerbFace |= mesh.roadSize[a].X == 0 && mesh.verts[a].Y > mesh.verts[c].Y;
+        if (mesh.roadSize[a].X >= 0)
+            continue;
+        raised = true;
+        V2 centre = (mesh.verts[a] + mesh.verts[b] + mesh.verts[c]).flat() * (1.f / 3);
+        assert(g.city.streetHeight(centre) == PavingHeight);
+        assert(mesh.verts[a].Y > g.city.streetHeight(stripe));
+    }
+    assert(raised && kerbFace);
     Crossing crossing;
     g.city.followStreet(straight, 100, -1, TravelWay::Sidewalk, dir, &crossing);
     assert(crossing.street == 2 && (stripe - crossing.centre).length() < .001f);
@@ -174,7 +203,7 @@ static void validateJunction()
             {
                 V2 next = g.city.followStreet(turn, .1f * i, sign, TravelWay::Lane, dir);
                 assert((next - prev).length() < .025f && std::abs(dir.length() - 1) < .001f);
-                assert(g.city.streetHeight(next) > .02f);
+                assert(isAsphalt(g.city.streetHeight(next)));
                 prev = next;
             }
         }
@@ -201,9 +230,9 @@ static void validateDividedRoad()
     g.city.roadMesh(east);
     const auto& a = g.city.meshes.at(west.road);
     const auto& b = g.city.meshes.at(east.road);
-    assert(a.roadSize[4].Y < 0 && b.roadSize[4].Y < 0);
-    assert(a.verts[4].X < 16 && b.verts[4].X > 16);
-    assert(std::abs(a.verts[7].X - (196 * Units - roadWidth(3))) < .001f);
+    assert(a.roadSize[0].Y < 0 && b.roadSize[0].Y < 0);
+    assert(a.verts[0].X < 16 && b.verts[0].X > 16);
+    assert(std::abs(a.verts[3].X - (196 * Units - roadWidth(3))) < .001f);
 }
 
 static void validateCharacterControls()
@@ -1416,7 +1445,7 @@ int main(int argc, char** argv)
     assert((g.scene.ground(uv) - place).length() < .001f);
     g.mapClick(uv, true);
     validate();
-    assert(g.avatar.zoom < 1 && g.city.streetHeight(g.avatar.center) > 0 && g.city.streetHeight(g.avatar.center) < .02f);
+    assert(g.avatar.zoom < 1 && g.city.streetHeight(g.avatar.center) == PavingHeight);
     click("Phone");
     click("Home");
     assert(g.avatar.inside);
@@ -1499,16 +1528,32 @@ int main(int argc, char** argv)
                 assert(d.Texture == d.Id && d.Y.Y > 0);
                 ++wallParts[d.Id - Condenser];
             }
-        // Every lit shop must keep the same sign atlas as its visible
-        // building, including when the draw list switches detail levels.
+        // Check each fixture against its source shop, including lights whose
+        // buildings are behind the camera and absent from the draw list.
         assert(g.scene.lights.size() <= 12);
         for (const auto& light : g.scene.lights)
         {
+            assert(light.fade >= 0 && light.fade <= 1);
+            assert((light.position.flat() - g.avatar.center).length() < 12);
             if (light.kind != Fixture::Shop || light.signAtlas == 19)
                 continue; // fruit stalls use a plain lamp
             assert(light.signAtlas >= 1 && light.signAtlas <= 16 && g.city.images.count(light.signAtlas));
-            assert(std::any_of(g.scene.draws.begin(), g.scene.draws.end(), [&](const Draw& d)
-                               { return d.Texture == light.signAtlas; }));
+            V2 door = light.position.flat();
+            bool matched = false;
+            for (int x = -1; x <= 1; ++x)
+                for (int y = -1; y <= 1; ++y)
+                {
+                    auto block = g.city.blocks.find({int(std::floor(door.X / 16)) + x, int(std::floor(door.Y / 16)) + y});
+                    if (block == g.city.blocks.end())
+                        continue;
+                    for (int id : block->second.sites)
+                    {
+                        const auto& shop = g.city.sites[id];
+                        if (shop.model == light.signAtlas)
+                            matched |= (shop.point - forward(shop.yaw) * (.5f * shop.d + .22f) - door).length() < .001f;
+                    }
+                }
+            assert(matched);
             ++shopLights;
         }
         const auto& area = g.city.places[i].name;
@@ -1554,7 +1599,7 @@ int main(int argc, char** argv)
         for (auto& v : g.transport.traffic)
             assert(v.distance >= 0 && v.distance <= g.population.corridorRoute(v.route).length() && std::isfinite(v.pos.X));
         V2 sidewalk = g.transport.nearestSidewalk(g.avatar.center);
-        assert(g.city.streetHeight(sidewalk) > 0 && g.city.streetHeight(sidewalk) < .02f);
+        assert(g.city.streetHeight(sidewalk) == PavingHeight);
         assert((g.transport.walk(sidewalk, {}) - sidewalk).length() < .001f);
         for (const auto& d : g.scene.draws)
         {

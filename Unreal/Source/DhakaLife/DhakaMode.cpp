@@ -12,6 +12,7 @@
 #include "Components/SkyLightComponent.h"
 #include "Components/AudioComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -327,24 +328,46 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
 void FDhakaStage::ReadLights()
 {
     const float Strength = Game.avatar.room ? .4f + .6f * Night : Night;
-    const int32 Count = Strength > 0 ? int32(Game.scene.lights.size()) : 0;
-    while (Fixtures.Num() < Count)
+    int32 IndoorCount = 0, OutdoorCount = 0;
+    for (const auto& [P, Range, Kind, Atlas, Fade] : Game.scene.lights)
     {
-        auto* Light = NewObject<UPointLightComponent>(WorldRoot);
-        Light->SetMobility(EComponentMobility::Movable);
-        Light->SetCastShadows(false);
-        Light->RegisterComponent();
-        Fixtures.Add(Light);
-    }
-    for (int32 I = 0; I < Fixtures.Num(); ++I)
-    {
-        auto* Light = Fixtures[I];
-        Light->SetVisibility(I < Count);
-        if (I >= Count)
+        if (Strength * Fade <= 0)
             continue;
-        const auto& [P, Range, Kind, Atlas] = Game.scene.lights[I];
         const bool Street = Kind == Dhaka::Fixture::Street;
         const bool Shop = Kind == Dhaka::Fixture::Shop;
+        UPointLightComponent* Light;
+        if (Street || Shop)
+        {
+            // A broad downward cone covers the pavement with one shadow map
+            // per fixture instead of the six faces of a point light.
+            if (OutdoorCount == StreetFixtures.Num())
+            {
+                auto* Spot = NewObject<USpotLightComponent>(WorldRoot);
+                Spot->SetMobility(EComponentMobility::Movable);
+                Spot->SetWorldRotation(FRotator(-90, 0, 0));
+                Spot->SetInnerConeAngle(52);
+                Spot->SetOuterConeAngle(79);
+                Spot->SetCastShadows(true);
+                Spot->SetShadowBias(.32f);
+                Spot->ShadowResolutionScale = .5f;
+                Spot->RegisterComponent();
+                StreetFixtures.Add(Spot);
+            }
+            Light = StreetFixtures[OutdoorCount++];
+        }
+        else
+        {
+            if (IndoorCount == Fixtures.Num())
+            {
+                auto* Point = NewObject<UPointLightComponent>(WorldRoot);
+                Point->SetMobility(EComponentMobility::Movable);
+                Point->SetCastShadows(false);
+                Point->RegisterComponent();
+                Fixtures.Add(Point);
+            }
+            Light = Fixtures[IndoorCount++];
+        }
+        Light->SetVisibility(true);
         // Soft falloff approximates a broad shop fascia or diffused lantern
         // without a hot spot on the wall or a sharp circle at the kerb.
         Light->SetUseInverseSquaredFalloff(!Shop && !Street);
@@ -353,6 +376,8 @@ void FDhakaStage::ReadLights()
         if (Shop)
         {
             Colour = FLinearColor(1, .68f, .44f);
+            if (Atlas >= 1 && Atlas <= 16)
+                ReadTexture(Atlas); // An off-camera shop may still light the pavement.
             if (const auto* Sign = SignColours.Find(Atlas))
                 Colour = FMath::Lerp(Colour, *Sign, .46f);
         }
@@ -362,8 +387,12 @@ void FDhakaStage::ReadLights()
         Light->SetSoftSourceRadius(Shop ? 24.f : Street ? 15.f : 0.f);
         Light->SetWorldLocation(FVector(P.Z, P.X, P.Y) * 100);
         Light->SetAttenuationRadius(Range * 100);
-        Light->SetIntensity(Strength * (Street ? 1.85f : Shop ? 1.55f : 36.f * Range * Range));
+        Light->SetIntensity(Strength * Fade * (Street ? 1.85f : Shop ? 1.55f : 36.f * Range * Range));
     }
+    for (int32 I = IndoorCount; I < Fixtures.Num(); ++I)
+        Fixtures[I]->SetVisibility(false);
+    for (int32 I = OutdoorCount; I < StreetFixtures.Num(); ++I)
+        StreetFixtures[I]->SetVisibility(false);
 }
 
 void FDhakaStage::Play(const Dhaka::Audio& Cue)
