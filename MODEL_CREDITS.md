@@ -2,7 +2,9 @@
 
 ## Blender street and café models
 
-[Dhaka.blend](Tools/Blender/Dhaka.blend) and the [21 GLBs](Unreal/Data/Art/Blender) include custom vehicle, façade, tea cart, table, apron and vegetation geometry. The close-up CNG and cycle rickshaw incorporate the project's existing [transit parts](Unreal/transit.py). The shopkeepers adapt the dressed Studio characters and their skin weights to the shared Unreal skeleton. Their aprons use the same rig. Shop signs reuse the project's Bangla lettering. The original character and prop sources are credited below.
+[Buildings.blend](Tools/Blender/Buildings.blend) contains 40 original building modules and ten linked example assemblies. The ground floors reuse the shop artwork from the 16 street models in Data/City/Models. [The Blender guide](Tools/Blender/README.md) describes the source geometry and exports.
+
+[Dhaka.blend](Tools/Blender/Dhaka.blend) and its [21 street and café GLBs](Unreal/Data/Art/Blender) include custom vehicle, façade, tea cart, table, apron and vegetation geometry. The close-up CNG and cycle rickshaw incorporate the project's existing [transit parts](Unreal/transit.py). The shopkeepers adapt the dressed Studio characters and their skin weights to the shared Unreal skeleton. Their aprons use the same rig. Shop signs reuse the project's Bangla lettering. The original character and prop sources are credited below.
 
 ## Poly Haven building details
 

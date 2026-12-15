@@ -81,7 +81,7 @@ def shader(y, name, code, pins, kind, extra):
 # when the player turns, so a random number based on the draw index flickers.
 sources['Centre'] = node(u.MaterialExpressionObjectPositionWS, 1930)
 seed = shader(1110, 'Building seed', '''
-    return frac(dot(round(Centre.xy*.01), float2(.7548777,.5698403)));
+    return frac(dot(round(Centre.xyz*.01), float3(.7548777,.5698403,.43891)));
 ''', ['Centre'], types.CMOT_FLOAT1, [])
 del sources['Centre']
 sources['BuildingSeed'] = node(u.MaterialExpressionVertexInterpolator, 2090)

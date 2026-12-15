@@ -228,6 +228,22 @@ constexpr int FirstVendor = 56, DesignCount = FirstVendor + 2;
 constexpr int Frontage = 960, TeaCart = 980, ParkedBike = 981, Bricks = 982, Tank = 983, Extension = 984;
 inline bool streetAddition(int id) { return id >= Frontage && id <= Extension; }
 
+// Shared with buildings.py. The site and save-game records stay unchanged.
+struct BuildingPlan
+{
+    Streetscape frontage;
+    uint8_t course, crown, floors;
+    int roof() const { return 861 + (crown & 15); }
+    int row(int level) const
+    {
+        constexpr int first[] = {721, 761, 821};
+        return first[level] + course;
+    }
+};
+static_assert(sizeof(BuildingPlan) == 4);
+constexpr int SetbackSlab = 881;
+inline bool buildingModule(int id) { return (id >= 721 && id <= 800) || (id >= 821 && id <= SetbackSlab); }
+
 struct Site
 {
     bool solid() const { return model <= 16 || model == 19 || model == 21 || streetAddition(model); }

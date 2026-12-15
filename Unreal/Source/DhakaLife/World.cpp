@@ -703,43 +703,15 @@ void Scene::street()
                     float spanY = wide ? 2 * avatar.zoom : .82842712f * std::max(.01f, depth);
                     float pixels = screen.Y * std::max(s.w, s.d) / spanY;
                     city.siteDetail[j] = detailLevel(pixels, city.siteDetail[j]);
-                    site(s.model, s.point, s.yaw, {s.w, s.h, s.d}, city.siteDetail[j]);
+                    if (s.model <= 16)
+                        drawBuilding(s, city.buildings[j], city.siteDetail[j], pixels,
+                                     !wide && pixels >= 235 && (s.point - eye).length() < 14);
+                    else
+                        site(s.model, s.point, s.yaw, {s.w, s.h, s.d}, city.siteDetail[j]);
                     if (streetAddition(s.model))
                     {
                         draws.back().Texture = Frontage;
                         draws.back().Origin.Y += PavingHeight;
-                    }
-                    if (s.model <= 16 && pixels >= 95 && s.w > 1 && s.d > 1 && j < int(city.facades.size()))
-                    {
-                        const auto style = city.facades[j];
-                        const auto seed = weatherSeed(s.shopSeed());
-                        const auto& mesh = city.meshes.at(s.model);
-                        const float unit = s.h / mesh.size.Y;
-                        const V2 f = forward(s.yaw);
-                        if (!wide && pixels >= 235 && (s.point - eye).length() < 14)
-                            drawWallFittings(s, draws.back(), style, seed);
-                        if (style != Streetscape::Mixed || (s.model <= 7 && seed % 3 == 0))
-                        {
-                            int id = Frontage + 4 * int(style) + int(seed % 4);
-                            float lintel = s.model >= 8 && s.model <= 10 ? 4.75f : 3.65f;
-                            draw(id, at(s.point - f * (.5f * s.d)), s.yaw,
-                                 {s.w / 15, unit * lintel / 3.65f, s.d / 16}).Texture = Frontage;
-                        }
-                        // Roof slab heights in the stock GLBs exclude lift cores and aerials.
-                        constexpr float roof[] = {0,18.6f,12.6f,18.6f,12.6f,6.65f,9.73f,6.65f,
-                                                  44.1f,34.27f,37.55f,24.93f,18.85f,21.89f};
-                        if (s.model <= 13 && style != Streetscape::Gulshan)
-                        {
-                            bool frame = style == Streetscape::Mirpur && (seed >> 3) % 3 != 0;
-                            if (frame || (seed >> 6) % 3 == 0)
-                            {
-                                V2 center = s.point;
-                                if (!frame)
-                                    center = center + f.side() * (s.w * (seed % 2 ? .29f : -.29f)) - f * (s.d * .24f);
-                                draw(frame ? Extension : Tank, at(center, unit * roof[s.model]), s.yaw,
-                                     {s.w / 15, .17f, s.d / 15}).Texture = Frontage;
-                            }
-                        }
                     }
                 }
                 if (!wide && s.model == 20 && (s.point - avatar.center).length() < 12)
@@ -969,7 +941,59 @@ void Scene::street()
     }
 }
 // Copy the shell transform before drawing. Each new instance can reallocate draws.
-void Scene::drawWallFittings(const Site& site, Draw shell, Streetscape style, unsigned seed)
+void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixels, bool fittings)
+{
+    // Use the same sockets at all distances. A deeper canopy must never
+    // displace a door, or change the spacing between a floor and its roof.
+    float base = city.meshes.at(s.model).size.Y;
+    float deck = base + 3.2f * plan.floors;
+    float unit = s.h / (deck + city.meshes.at(plan.roof()).size.Y);
+    V3 scale{s.w / 15, unit, s.d / 15};
+    auto groundFloor = draw(s.model + (level ? 600 + level * 100 : 0), at(s.point), s.yaw, scale);
+    draws.back().Texture = s.model;
+    auto part = [&](int id, float y, float width)
+    {
+        draw(id, at(s.point, y * unit), s.yaw, {scale.X * width, unit, scale.Z * width}).Texture = Frontage;
+    };
+    float width = 1;
+    for (int i = 0; i < plan.floors; ++i)
+    {
+        float y = base + 3.2f * i;
+        if (plan.floors >= 4 && i == plan.floors * 3 / 4 && plan.crown >= 16)
+        {
+            part(SetbackSlab, y - .01f, 1);
+            width -= .10f * (plan.crown >> 4);
+        }
+        part(plan.row(level), y, width);
+    }
+    part(plan.roof() + (level == 2 ? 10 : 0), deck, width);
+    if (pixels < 95 || s.w <= 1 || s.d <= 1)
+        return;
+    unsigned seed = weatherSeed(s.shopSeed());
+    auto style = plan.frontage;
+    if (fittings)
+        drawWallFittings(s, groundFloor, style, seed, plan.floors);
+    V2 f = forward(s.yaw);
+    if (style != Streetscape::Mixed || (s.model <= 7 && seed % 3 == 0))
+    {
+        int id = Frontage + 4 * int(style) + int(seed % 4);
+        draw(id, at(s.point - f * (.5f * s.d)), s.yaw, {scale.X, unit * base / 3.65f, scale.Z}).Texture = Frontage;
+    }
+    // Frame roofs have a clear deck for the unfinished storey. Keep tanks
+    // on the front half, clear of the rear stair head and sawtooth monitors.
+    int roof = plan.crown & 15;
+    bool frame = roof == 6 && (seed >> 3) % 3 != 0;
+    if (frame || ((roof == 0 || roof == 1 || roof == 8 || roof == 9) && (seed >> 6) % 3 == 0))
+    {
+        V2 center = s.point;
+        if (!frame)
+            center = center + f.side() * (s.w * width * (seed % 2 ? .26f : -.26f)) - f * (s.d * width * .21f);
+        draw(frame ? Extension : Tank, at(center, (deck + .22f) * unit), s.yaw,
+             {scale.X * width, unit, scale.Z * width}).Texture = Frontage;
+    }
+}
+
+void Scene::drawWallFittings(const Site& site, Draw shell, Streetscape style, unsigned seed, int stories)
 {
     int model = site.model;
     auto position = [&](float x, float y, float z)
@@ -984,7 +1008,7 @@ void Scene::drawWallFittings(const Site& site, Draw shell, Streetscape style, un
     if (!framed && (model <= 7 || mill))
     {
         // Match the shop lintel and conduit in facades.py. Keep signs below clear.
-        float face = old ? -7.5f : mill ? -6.9f : -6.7f;
+        float face = -7.5f;
         float lintel = old ? 3.6f : mill ? 4.2f : 3.65f;
         float x = (model - (old ? 1 : mill ? 14 : 5)) % 2 ? 5.82f : -5.82f;
         draw(unit, position(x, lintel + .76f, face - .29f), site.yaw, {1.45f * sx, 1.32f * std::min(sy, sx), 1.4f * sz});
@@ -1039,19 +1063,19 @@ void Scene::drawWallFittings(const Site& site, Draw shell, Streetscape style, un
     float height = std::min(sy, sz * 1.12f);
     auto wall = [&](int id, float y, float z, float width)
     {
-        draw(id, position(sign * 7.455f, y, z), yaw, {width * sz, height, sx});
+        draw(id, position(sign * (id == ServiceDoor ? 7.32f : 7.535f), y, z), yaw, {width * sz, height, sx});
     };
     if (!framed && (mill || model <= 7))
         wall(ServiceDoor, .06f, 3.8f, mill ? 2.7f : 1.25f);
-    int floors = model >= 5 && model <= 7 ? 1 : 2;
+    int floors = std::min(stories, 2);
     int first = framed ? 1 : 0;
     for (int floor = first; floor < floors; ++floor)
     {
-        float bottom = (model >= 8 && model <= 10 ? 5.45f : 4.25f) + floor * 3.0f;
+        float bottom = (mill ? 5.45f : model >= 8 && model <= 10 ? 4.75f : 3.65f) + .76f + floor * 3.2f;
         int shutter = (seed >> (floor + 4)) & 1 ? WideShutter : NarrowShutter;
         for (int bay = 0; bay < 4; ++bay)
             if ((seed >> (8 + floor * 4 + bay)) & 1)
-                wall(shutter, bottom, (bay - 1.5f) * 3.2f, 1);
+                wall(shutter, bottom, (bay - 1.5f) * 3.75f, 1);
         if (floor == first)
             draw(unit, position(sign * 7.69f, bottom + .41f, 0), yaw, {1.13f * sz, 1.13f * height, 1.2f * sx});
     }

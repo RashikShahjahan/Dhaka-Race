@@ -868,7 +868,7 @@ void FDhakaStage::Tick(float Dt)
         Game.tick(Input);
         if (FacadePreview && !Game.quit)
         {
-            // Isolate each stock shell from adjoining lots and district overlays.
+            // Isolate each assembled shop from neighbouring lots.
             using namespace Dhaka;
             auto& Scene = Game.scene;
             Game.menus.labels.clear();
@@ -878,8 +878,16 @@ void FDhakaStage::Tick(float Dt)
             Lot.model = 1 + (SmokeFrame - 1) / 16;
             auto Center = at(Game.avatar.center);
             Scene.view(Center + V3{0, .76f, -1.5f}, 16, -6, 1.08f, false);
-            auto Shell = Scene.draw(Lot.model, Center, 0, {.195f, .195f, .195f});
-            Scene.drawWallFittings(Lot, Shell, Streetscape::Mixed, Lot.model);
+            auto Index = std::find_if(Game.city.sites.begin(), Game.city.sites.end(),
+                                     [&](const Site& S) { return S.model == Lot.model; });
+            if (Index != Game.city.sites.end())
+            {
+                Lot = *Index;
+                Lot.point = Game.avatar.center;
+                Lot.yaw = 0;
+                Lot.w = Lot.d = 15 * .195f;
+                Scene.drawBuilding(Lot, Game.city.buildings[Index - Game.city.sites.begin()], 0, 500, true);
+            }
         }
         else if (DistrictPreview && (SmokeFrame - 1) % 80 >= 25 && (SmokeFrame - 1) % 80 <= 36)
         {

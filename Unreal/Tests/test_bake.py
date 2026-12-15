@@ -14,8 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import world
 from bake import bake, digest
-from facades import dress
-from models import STREET, details, glb, shop_props, street_lods, street_modules, traffic_parts
+import buildings
+from models import STREET, glb, shop_props, street_lods, street_modules, traffic_parts
 from vehicles import FLEET, vehicle
 
 
@@ -164,28 +164,61 @@ class BakeTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 world.validate(dict(footprint=invalid), 'invalid')
 
-    def test_facade_bounds(self):
-        extras = dict(details(ROOT / 'Data/Art/Details.gz'))
+    def test_building_kit(self):
+        def load(name):
+            return glb(ROOT/'Data/Art/Blender'/(name+'.glb'), workshop=True)
+
+        def bounds(mesh):
+            xyz, normals, colors, uv, _, indices, _, _ = mesh
+            n = len(xyz)//12
+            self.assertEqual([len(normals), len(colors), len(uv)], [12*n, 4*n, 8*n])
+            self.assertTrue(all(abs(sum(v*v for v in normal)-1) < .001
+                                for normal in struct.iter_unpack('<3f', normals)))
+            self.assertTrue(indices and all(i < n for i, in struct.iter_unpack('<I', indices)))
+            return [(min(axis), max(axis)) for axis in zip(*struct.iter_unpack('<3f', xyz))]
+
         for name in STREET[:16]:
-            with self.subTest(name=name):
-                arrays = glb(ROOT / 'Data/City/Models' / (name + '.glb'), extras.get(name))
-                def bounds():
-                    axes = zip(*struct.iter_unpack('<3f', arrays[0]))
-                    return [(min(axis), max(axis)) for axis in axes]
-                before = bounds()
-                start = len(arrays[0]) // 12
-                shell_faces = len(arrays[5]) // 12
-                dress(name, arrays)
-                self.assertEqual(bounds(), before)
-                n = len(arrays[0]) // 12
-                self.assertGreater(n, start)
-                far = dict(street_lods(arrays, shell_faces))[2]
-                self.assertLessEqual(len(far[5]) // 12, shell_faces)
-                self.assertTrue(all(abs(sum(v*v for v in normal)-1) < .001
-                                    for normal in struct.iter_unpack('<3f', arrays[1][start*12:])))
-                self.assertEqual([len(a) for a in arrays[1:4]], [12*n, 4*n, 8*n])
-                self.assertTrue(all(u < -1 for u, v in struct.iter_unpack('<2f', arrays[3][start*8:])))
-                self.assertTrue(all(i < n for i, in struct.iter_unpack('<I', arrays[5])))
+            base = load('Base_'+name)
+            x, y, z = bounds(base)
+            self.assertEqual(x, (-7.5,7.5))
+            self.assertEqual(y[0], 0)
+            self.assertLess(y[1], 5.5)
+            self.assertEqual(z[1], 7.5)
+            self.assertTrue(any(0 < u < 1 and .75 < v < .94 for u,v in struct.iter_unpack('<2f',base[3])))
+        meshes = {i: mesh for i,_,mesh in buildings.modules(load)}
+        self.assertEqual(len(meshes), 141)
+        for variant in range(40):
+            rows = [meshes[start+variant] for start in buildings.ROWS]
+            self.assertGreater(len(rows[0][5]), len(rows[1][5]))
+            self.assertGreater(len(rows[1][5]), len(rows[2][5]))
+            for mesh in rows:
+                x, y, z = bounds(mesh)
+                self.assertAlmostEqual(y[0], 0)
+                self.assertAlmostEqual(y[1], 3.2, places=5)
+                self.assertIn(78, mesh[2][3::4])
+                self.assertTrue(x[0] <= -7.5 and x[1] >= 7.5 and z[0] <= -7.5 and z[1] >= 7.5)
+            if variant%2:
+                self.assertNotEqual(rows[0][2], meshes[720+variant][2])
+        for i in range(10):
+            for start in buildings.ROOFS:
+                self.assertEqual(bounds(meshes[start+i])[1][0], 0)
+
+    def test_building_plans(self):
+        city = ROOT/'Data/City'
+        rules = world.settings(json.loads((city/'world.json').read_text()),
+                               json.loads((city/'places.json').read_text())['places'])
+        self.assertEqual(len({tuple(buildings.district(k,v).values()) for k,v in rules.items()}), 150)
+        sites = [(i,2,3,1.8,5,1.7,1) for i in range(50)]
+        for name,rule in rules.items():
+            recipes = buildings.plans(name, rule, sites)
+            self.assertEqual(len(recipes), 4*len(sites))
+            self.assertEqual(buildings.plans(name,rule,sites[1:]), recipes[4:])
+            self.assertNotEqual(buildings.plans(name,dict(rule,seed=42),sites), recipes)
+            self.assertGreater(len(set(recipes[1::4])), 1)
+            self.assertTrue(all(0 < n <= 32 for n in recipes[3::4]))
+        for bad in (['Works'], ['Garden',42], 'Fin', ['Arcade','Anything']):
+            with self.assertRaises(ValueError):
+                world.validate({'architecture':bad}, 'example')
 
     def test_street_lods(self):
         # Small trim at a UV seam belongs to the main wall. Two isolated
@@ -348,7 +381,7 @@ class BakeTest(unittest.TestCase):
             self.assertTrue(bake(project))
             self.assertNotEqual(changed, digest(archive))
 
-            model = city / 'Models/old_1.glb'
+            model = project / 'Data/Art/Blender/Base_old_1.glb'
             glb = bytearray(model.read_bytes())
             size, = struct.unpack_from('<I', glb, 12)
             doc = json.loads(glb[20:20+size])

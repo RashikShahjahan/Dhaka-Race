@@ -1,6 +1,5 @@
-"""Add close-range fittings to the stock building shells in DHK2 local axes."""
+"""Ground floor joinery for the Blender building library."""
 import math
-import struct
 
 from streetscape import StreetKit
 
@@ -10,7 +9,7 @@ class Facade(StreetKit):
         super().box(x, y, z, w, h, d, (rgb, finish))
 
 
-def lobby(kit, style, variant, front, lintel, roof):
+def lobby(kit, style, variant, front, lintel):
     # Retain the original overhang immediately beneath each bilingual nameplate.
     # The office and apartment lintels differ by an entire metre.
     office = style == 'office'
@@ -41,16 +40,7 @@ def lobby(kit, style, variant, front, lintel, roof):
             # Narrow louvres pick up the rhythm of the curtain wall.
             for k in range(1+variant, 6):
                 box(sign*(3.77+.53*k), 2.18, front-.20, .085, 4.34, .39, trim, 74)
-    if office:
-        # Projecting mullions and horizontal sun shelves at the painted floor lines.
-        floors = (12, 9, 10)[variant]
-        for floor in range(1, floors):
-            y = lintel + (roof-lintel)*floor/floors
-            box(0, y, front-.26, 14.78, .085, .52, 0x394752)
-            box(0, y+.01, front-.53, 14.79, .07, .04, trim, 74)
-        for i in range(-5, 6, 2):
-            box(i*1.24, (roof+lintel)/2, front-.088, .064, roof-lintel, .17, 0x495560)
-    else:
+    if not office:
         # Paired handrails at the entry.
         for sign in (-1, 1):
             x = sign*2.23
@@ -144,14 +134,6 @@ def retail(kit, old, variant):
                 valance(kit, 2.15, 7.39, -8.62, 10, trim)
     else:
         valance(kit, -7.43, 7.43, -7.51, 28, trim)
-        # Projecting shades and ceramic sills give the barred windows depth.
-        for floor in range(2 if variant == 1 else 1):
-            for i in range(-2, 3):
-                x, y = i*2.976, 3.65+floor*3.04
-                kit.box(x, y+.57, -6.88, 2.06, .096, .4, 0xD9BD93, 72)
-                kit.box(x, y+2.58, -6.98, 2.28, .105, .64, trim)
-                kit.box(x, y+2.56, -7.313, 2.32, .058, .045, 0xEBC992, 74)
-
     for x in (-4.74, 4.46):
         # Fielded panels under the stone counters and concealed task lights.
         for j in (-1, 0, 1):
@@ -183,68 +165,3 @@ def retail(kit, old, variant):
             kit.box(x, 1.58, z, .28, .088, .06, 0x3E2D25)
             for dx in (-.265, .265):
                 kit.box(x+dx, 1.28, z, .072, .57, .36, 0xDEAC69, 74)
-
-
-def dress(name, arrays):
-    """Keep the kit's footprint and let the normal LOD pass discard small fittings."""
-    xyz, normals, colors, uv, _, indices, _, _ = arrays
-    style, _, variant = name.partition('_')
-    if style not in ('old', 'suburb', 'luxury', 'office', 'mill') or not uv:
-        return
-    front, lintel = {'old': (-7.5, 3.6), 'suburb': (-6.7, 3.65), 'luxury': (-6.45, 3.65),
-                     'office': (-6.7, 4.75), 'mill': (-6.9, 4.2)}[style]
-    # Replacement GLBs can have a different layout. Require the stock shop
-    # opening, including its full-width corners, before attaching anything.
-    points = list(struct.iter_unpack('<3f', xyz))
-    corners = {(round(x, 2), round(y, 2), round(z, 2)) for x, y, z in points}
-    if not all((x, y, front) in corners for x in (-7.44, 7.44) for y in (0, lintel)):
-        return
-    edge = min(p[2] for p in points)
-    roof = max(y for x, y, z in points if abs(x) > 7.4 and abs(z - front) < .01)
-    if roof < lintel + 2 or edge > front - .48:
-        return
-    side = -1 if int(variant) % 2 else 1
-    # Finish tags distinguish painted steel, cement, vent grilles and brass.
-    cement, brass = 72, 74
-
-    kit = Facade()
-    box = kit.box
-
-    # Raised thresholds and tiled risers. Recess the top course under the door.
-    reach = front - edge
-    box(0, .085, front - .44*reach, 14.76, .17, .88*reach, 0x9C8873, cement)
-    box(0, .21, front - .27*reach, 14.65, .09, .54*reach, 0xCEBBA3, cement)
-    if style in ('office', 'luxury'):
-        lobby(kit, style, int(variant), front, lintel, roof)
-    else:
-        # Rainwater leader, stand-off collars and a wall-mounted service meter.
-        x = side * 7.16
-        top = min(roof, lintel + 6.1)
-        box(x, top*.5, front - .16, .115, top-.1, .13, 0x526063)
-        for i in range(1, math.ceil(top/1.55)):
-            box(x, i*1.55, front - .13, .19, .065, .26, 0xB9A58A)
-        box(x - side*.35, 1.56, front - .14, .47, .64, .24, 0x748379)
-        box(x - side*.35, 1.66, front - .27, .32, .19, .04, 0x253337)
-        box(x - side*.35, 1.33, front - .268, .34, .04, .03, 0xECAA52, brass)
-
-    # Reveals cast real shadows along the shop corners and below upper floors.
-    for x in (-7.33, 7.33):
-        box(x, lintel*.5, front - .055, .19, lintel, .115, 0xBAA48D, cement)
-    depth = min(.46, .7*reach)
-    box(0, lintel+.13, front-depth*.5, 14.86, .14, depth, 0xD1BEA2, cement)
-    if style in ('old', 'suburb', 'mill'):
-        # Conduit behind the instanced condenser installed in World.cpp.
-        x = -side * 6.56
-        box(x, lintel+.88, front-.055, .095, 1.34, .1, 0xD3C8B2)
-        box(x+side*.19, lintel+1.5, front-.055, .45, .1, .1, 0xD3C8B2)
-    if style == 'mill':
-        loading_bay(kit, int(variant), front)
-    elif style in ('old', 'suburb'):
-        retail(kit, style == 'old', int(variant))
-
-    start = len(xyz) // 12
-    xyz.extend(kit.xyz)
-    normals.extend(kit.normals)
-    colors.extend(kit.colours)
-    uv.extend(kit.uv)
-    indices.extend(b''.join(struct.pack('<I', start+i) for i, in struct.iter_unpack('<I', kit.faces)))

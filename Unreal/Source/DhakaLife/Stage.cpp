@@ -145,7 +145,7 @@ void FDhakaStage::ReadGeometry(int32 Id)
             M.Headlamp = FVector(Lenses.Max.X + 1, 0, Lenses.GetCenter().Z);
     }
     // Batch traffic bodies, rolling axles, occupants and lamps as well as street furniture.
-    if (!Dhaka::streetAddition(Id) && Dhaka::streetModel(Id) > 22 && (Id < 37 || Id > 48) &&
+    if (!Dhaka::buildingModule(Id) && !Dhaka::streetAddition(Id) && Dhaka::streetModel(Id) > 22 && (Id < 37 || Id > 48) &&
         (Id < 621 || Id > 695) && (Id < 900 || Id > 906) &&
         (Id < Dhaka::RoomLayout::Chair || Id > Dhaka::RoomLayout::TeaTable) &&
         (Id < Dhaka::Condenser || Id > Dhaka::ServiceDoor))
@@ -234,7 +234,7 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
     if (!Meshes.Contains(D.Id))
         ReadGeometry(D.Id);
     auto& M = Meshes.FindChecked(D.Id);
-    const int32 Model = Dhaka::streetAddition(D.Id) ? Dhaka::Frontage : Dhaka::streetModel(D.Id);
+    const int32 Model = (Dhaka::streetAddition(D.Id) || Dhaka::buildingModule(D.Id)) ? Dhaka::Frontage : Dhaka::streetModel(D.Id);
     const bool Outdoor = Model == Dhaka::Frontage || (Model >= 1 && Model <= 20) || (D.Ground && D.Texture == -2);
     // Exterior variants share a model-specific finish even without an atlas.
     const int32 Key = Outdoor ? 1000 + Model : D.Texture;

@@ -228,7 +228,7 @@ def build(data, work, output, inspect=None):
 
     people, stops = residents(city, routines(city, work), districts, len(nodes) // 8)
     landmarks = [(i, p['style']) for i, p in enumerate(places) if p['kind'] == 'landmark']
-    sources = [data / 'Art/Details.gz', data / 'Art/Studio.gz', data / 'Art/Shopfronts.png', ROOT / 'streetscape.py', ROOT / 'vehicles.py', ROOT / 'transit.py', ROOT / 'models.py', ROOT / 'facades.py']
+    sources = [data / 'Art/Details.gz', data / 'Art/Studio.gz', data / 'Art/Shopfronts.png', ROOT / 'streetscape.py', ROOT / 'vehicles.py', ROOT / 'transit.py', ROOT / 'models.py', ROOT / 'buildings.py']
     sources.extend(sorted((city / 'Models').glob('*.glb')))
     sources.extend(sorted((data / 'Art/PolyHaven').glob('*.glb')))
     sources.extend(sorted((data / 'Art/Blender').glob('*.glb')))
@@ -280,20 +280,21 @@ def build(data, work, output, inspect=None):
         return
 
     code.append((ROOT / 'world.py').read_bytes())
-    sites, summary = world.scenery(layout, rules, sizes, cached, spawn_points)
+    sites, summary, architecture = world.scenery(layout, rules, sizes, cached, spawn_points)
     (work / 'districts.json').write_text(json.dumps(summary, indent=2, ensure_ascii=False) + '\n')
 
     # gzread transparently continues into the second gzip member. Studio.gz holds
     # the original custom meshes, sampled bones and END1, with no city tables.
     with output.open('wb') as raw:
         with gzip.GzipFile(filename='', fileobj=raw, mode='wb', compresslevel=3, mtime=0) as archive:
-            archive.write(b'DHK4' + block(nodes, 8) + block(edges, 4))
+            archive.write(b'DHK5' + block(nodes, 8) + block(edges, 4))
             archive.write(struct.pack('<I', len(names)) + b''.join(map(text, names)))
             archive.write(destinations(city, places, spawns))
             archive.write(density + struct.pack('<I', len(people)))
             for i, (person, routes) in enumerate(people):
                 archive.write(person + seats[24*i:24*i+24] + routes)
             archive.write(block(sites, world.SITE.size))
+            archive.write(architecture)
             shutil.copyfileobj(layout, archive)  # city map and ground mask
             with gzip.open(data / 'Art/Portraits.gz') as portraits:
                 shutil.copyfileobj(portraits, archive)
@@ -305,7 +306,7 @@ def build(data, work, output, inspect=None):
         while chunk := check.read(1024 * 1024):
             tail = (tail + chunk)[-4:]
         if tail != b'END1':
-            raise ValueError('Missing DHK4 end marker')
+            raise ValueError('Missing DHK5 end marker')
 
 
 def digest(path):
@@ -318,7 +319,7 @@ def digest(path):
 
 def fingerprint(data):
     city = data / 'City'
-    files = [ROOT / name for name in ('bake.py', 'world.py', 'models.py', 'vehicles.py', 'transit.py', 'facades.py', 'streetscape.py', 'layout.cpp', 'Source/DhakaLife/LifeTypes.h')]
+    files = [ROOT / name for name in ('bake.py', 'world.py', 'models.py', 'vehicles.py', 'transit.py', 'buildings.py', 'streetscape.py', 'layout.cpp', 'Source/DhakaLife/LifeTypes.h')]
     files.extend(city / name for name in ('dhaka.bin', 'routines.sha256', 'census.json',
                                           'places.json', 'world.json', 'contacts.json',
                                           'catalog.json', 'shops.json', 'stock.json', 'congestion.json', 'density.json', 'venues.json'))

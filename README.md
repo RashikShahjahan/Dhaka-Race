@@ -53,7 +53,8 @@ Edit the tables and models in [Unreal/Data/City](Unreal/Data/City). The next lau
 | venues.json | 10,553 business records followed by 5,287 public venues, with coordinates, categories and original name fields |
 | routines.bin | Household and resident IDs by record order, sampled ages and roles, venue references and A* paths through the original graph |
 | art.bin | Offline wardrobe, hair, vehicles, furniture, plants and food from Quaternius and Kenney |
-| Models | 32 original GLBs. Street buildings use embedded façade textures, signs and balcony details. |
+| Models | 32 original GLBs. The 16 street buildings supply reference dimensions and shop artwork. |
+| [Blender modules](Tools/Blender/README.md) | [Buildings.blend](Tools/Blender/Buildings.blend) supplies the ground floors, bays, slabs and roofs for [procedural neighbourhood architecture](Unreal/README.md#modular-buildings). |
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Congestion profiles adapt Sadia Tabassum's [Dhaka Traffic Data](https://doi.org/10.17632/phkvy2xwrt.1). See [attribution and licences](ATTRIBUTION.txt) for the original source notes, price references, voice credits and font licences.
 

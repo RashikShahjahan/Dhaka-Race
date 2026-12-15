@@ -68,31 +68,6 @@ bool clearVerge(const City& city, const Site& prop, int bx, int by)
 
 void City::dressStreets()
 {
-    // Building parcels use the nearest district anchor, just like layout.cpp.
-    vector<int> anchors;
-    for (int i = 0; i < int(places.size()); ++i)
-        if (places[i].kind == "district")
-            anchors.push_back(i);
-    facades.resize(sites.size());
-    for (size_t i = 0; i < sites.size(); ++i)
-    {
-        auto& s = sites[i];
-        if (s.model > 16)
-            continue;
-        float best = INFINITY;
-        int nearest = -1;
-        for (int j : anchors)
-        {
-            V2 delta = s.point - places[j].point * Units;
-            if (delta.dot(delta) < best)
-            {
-                nearest = j;
-                best = delta.dot(delta);
-            }
-        }
-        if (nearest >= 0)
-            facades[i] = character(places[nearest].style);
-    }
     // Append after all addressable lots. Keep the original indexes intact.
     for (int i = 0; i < int(streets.size()); ++i)
     {

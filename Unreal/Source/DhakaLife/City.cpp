@@ -73,7 +73,7 @@ void Route::measure(const vector<V2>& graph)
 void City::loadData(const string& data, vector<Citizen>& people)
 {
     Archive r(data);
-    require(r.num() == 0x344b4844);
+    require(r.num() == 0x354b4844);
     r.list(nodes);
     r.list(edges);
     require(!nodes.empty() && edges.size() % 3 == 0);
@@ -185,6 +185,15 @@ void City::loadData(const string& data, vector<Citizen>& people)
         blocks[{int(std::floor(s.point.X / 16)), int(std::floor(s.point.Y / 16))}].sites.push_back(
             int(&s - sites.data()));
     }
+    buildings.resize(sites.size());
+    for (size_t i = 0; i < sites.size(); ++i)
+        if (sites[i].model <= 16)
+        {
+            auto& b = buildings[i];
+            b = r.get<BuildingPlan>();
+            require(b.frontage <= Streetscape::Dhanmondi && b.course < 40 && (b.crown & 15) < 10 &&
+                    b.crown < 64 && b.floors >= 1 && b.floors <= 32);
+        }
     for (int id : {-1, -2, -3, -4})
     {
         auto& img = images[id];

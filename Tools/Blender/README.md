@@ -1,5 +1,45 @@
 # Dhaka Blender library
 
+## Modular buildings
+
+Open [Buildings.blend](Buildings.blend) in Blender 4.5. The ten collections are example assemblies. Press **F12** to render the overview with the packed shop artwork. In the Outliner, enable the monitor icon for **Modules** to see the 40 source meshes. Each is also marked as a Blender asset. Editing a linked bay in Edit Mode updates all its copies.
+
+![Ten modular buildings rendered in Blender](../../docs/blender/Buildings.jpg)
+
+From left to right, the front row shows Wharf, Gallery, Courtyard, Arcade and Works. The back row shows Frame, Garden, Fin, Commercial and Terrace. The scene illustrates the parts. [Unreal’s building rules](../../Unreal/buildings.py) select and combine them on actual lots.
+
+| Module | Socket and use |
+| --- | --- |
+| 16 `Base_*` meshes | Centre of the lot at ground level, facing Blender −Y. Each has its original shop ID and atlas coordinates for signs and displays. |
+| 10 `*FloorBay` meshes | A 3.75-wide street bay centred on the outer wall. The baker fits three to six across a 15-unit floor. |
+| Return, Curtain, Clerestory | Four bays per side or rear elevation. The baker rotates these around the building and adjusts the trim colours. |
+| Slab | A floor starts at Z = 0 and the next floor starts at 3.2. The slab covers the exposed terrace when the next storey steps back. |
+| 10 `*Roof` meshes | The roof deck sits on the top storey. Allow space for the water tank or exposed columns on compatible roofs. |
+
+Keep the local origins and names. The first UV layer uses U = −2 for geometry visible at all distances, −3 for medium and close views, and −4 for close views. Keep a single code across each untextured triangle. Positive U samples the shop atlas. The point attribute `_finish` selects the surface, including 76 for brick and 78 for glass. Preserve the `Paint` swatches in [FAMILIES](../../Unreal/buildings.py) on faces that should take the alternate palette.
+
+To export edits, use the Blender environment described below and run these commands from the repository root.
+
+```sh
+build/blender/bin/python Tools/Blender/buildings_export.py --from-blend
+python3 Unreal/bake.py
+```
+
+Display transforms and changes to the example layout stay in Blender. Change `course()` in [buildings.py](../../Unreal/buildings.py) to change the repeated bay layout. Run `buildings_export.py` **without** `--from-blend` only to regenerate the scene and overwrite its masters from [architecture.py](architecture.py) and [facades.py](../../Unreal/facades.py). The other library has its own exporter.
+
+### Preview a district in Blender
+
+After baking, run the command below with a name from [places.json](../../Unreal/Data/City/places.json). It reads the nearest 24 enabled buildings to that district’s anchor and writes a separate scene to `build/Buildings-Sadarghat.blend`. Use `--count` to adjust the sample size. Each parent stores the map coordinates. The preview uses the exported floor rows, orientation, width, depth, height, setback and roof choices. Pavements, traffic, street overlays and rooftop props are added in Unreal.
+
+```sh
+python3 Unreal/bake.py
+build/blender/bin/python Tools/Blender/district.py Sadarghat --count 24
+```
+
+![Sadarghat generated from baked lots](../../docs/blender/Sadarghat.jpg)
+
+## Vehicles, street furniture and people
+
 Open [Dhaka.blend](Dhaka.blend) in Blender 4.5. The scene displays the two assembled vehicles, the façade modules, tea cart, furniture, shopkeepers and three detail levels of each tree. Use the Outliner to isolate parts. Edit geometry in Edit Mode. The object positions and scales arrange the library for viewing. Exports strip these display transforms.
 
 [The exported GLBs](../../Unreal/Data/Art/Blender) are runtime source files. Blender is only needed to change them. [The Unreal baker](../../Unreal/models.py) converts them to the local coordinates, material attributes and mesh IDs used in Dhaka.dhk. Unreal instances these meshes in the running city. The two vendors also have native skeletal mesh assets.
@@ -8,7 +48,7 @@ Open [Dhaka.blend](Dhaka.blend) in Blender 4.5. The scene displays the two assem
 | --- | --- |
 | Cycle, FrontWheel, RearWheels | Parked and moving close-up rickshaws. Each axle spins independently. |
 | CNG, CNGFront, CNGRear | Close-up motor rickshaws. Distant traffic keeps its original single meshes. |
-| GalleryBay, SunScreen, BrickScreen | Old Dhaka galleries, Gulshan sun shades and Dhanmondi verandas. These fit onto the existing buildings. |
+| GalleryBay, SunScreen, BrickScreen | Old Dhaka galleries, Gulshan sun shades and Dhanmondi verandas. These dress the first storey of modular buildings. |
 | ShopBay, TradeSign, ChaCart | Mixed and Old Dhaka shops and pavement tea carts. Tea carts are decorative. |
 | TeaTable | Tea houses and restaurants, alongside Poly Haven chairs, cups and teapots. |
 | Vendor0, Vendor1 | Shop staff on the pavement and behind café counters, using ABP_Person. |
@@ -16,7 +56,11 @@ Open [Dhaka.blend](Dhaka.blend) in Blender 4.5. The scene displays the two assem
 
 ## Unreal previews
 
-![Old Dhaka gallery bays and shopfronts](../../docs/blender/District-0-76.jpg)
+| Old Dhaka | Sadarghat |
+| --- | --- |
+| ![Gallery bays and shopfronts](../../docs/blender/District-0-76.jpg) | ![Wharf verandas](../../docs/blender/District-4-76.jpg) |
+| **Gulshan** | **Dhanmondi** |
+| ![Glazed offices](../../docs/blender/District-1-76.jpg) | ![Garden balconies](../../docs/blender/District-3-76.jpg) |
 
 | Cycle rickshaw | CNG |
 | --- | --- |

@@ -95,47 +95,20 @@ if (tag == 73) {
     OutROUGHNESS = .46 + .19*grain + .18*stain;
     return lerp(panel,lerp(base*.36,enamel,.57*rings),fan*smoothstep(.07,.10,radius));
 }
-// Each wall atlas has its own number of rooms. Coordinates run from
-// the roof downwards. Restrict colour tests to the actual glazed bays so
-// warm plaster, shutters, books and striped awnings cannot become lamps.
+// Only ground floors use the shop atlases. Each modular glazed bay
+// carries a constant room number in V, stable across all detail levels.
 bool old = Model <= 4;
 bool office = Model >= 8 && Model <= 10;
 bool building = painted && Model <= 16;
-bool sideWall = old && Coords.y > .532 && Coords.y < .863 && Coords.x < .656;
-bool signBand = building && (old ? (Coords.y>.863 && Coords.y<.934) ||
-                  (Coords.y>.532 && Coords.y<.863 && Coords.x>.656)
-                : Coords.y>.75 && Coords.y<.906);
-bool upper = building && (sideWall || Coords.y < (old ? .407 : .469));
-bool lobby = building && !upper && !signBand && Model>=8 && Model<=13 &&
+bool signBand = building && (old ? Coords.y>.863 && Coords.y<.934
+                                 : Coords.y>.75 && Coords.y<.906);
+bool lobby = building && !signBand && Model>=8 && Model<=13 &&
              Coords.y<.75 && (office || abs(Coords.x-.5)<.163);
-float rows = old ? (Model==1 || Model==3 ? 5 : 3) :
-             Model<=7 ? (Model==6 ? 2 : 1) :
-             office ? (Model==8 ? 12 : Model==9 ? 9 : 10) :
-             Model<=13 ? (Model==11 ? 7 : Model==12 ? 5 : 6) :
-             (Model==14 ? 3 : Model==15 ? 4 : 1);
-float columns = office ? 12 : (old || (Model>=11 && Model<=13)) ? 4 : 5;
-float2 start = sideWall ? float2(.003,.528) : float2(.003,old ? .001 : .003);
-float2 span = sideWall ? float2(.65,rows==5 ? .267 : .239) : float2(.994,old ? .404 : .463);
-float2 rooms = (Coords-start)/span*float2(columns,rows);
-if (lobby) rooms = float2(Coords.x*12,(Coords.y-.472)/.275);
+float2 rooms = tag == 78 ? float2(Coords.y,0) : float2(Coords.x*12,(Coords.y-.472)/.275);
 float2 bay = frac(rooms);
-float centreY = sideWall ? .5 : Model==4 ? .59 : Model<=7 ? .465 : Model>=14 ? .59 : .5;
-float2 frame = abs(bay-float2(.5,centreY));
-float2 opening = sideWall ? float2(.221,.237) : Model==4 ? float2(.191,.21) :
-                 old ? float2(.282,.267) : Model<=7 ? float2(.316,.275) :
-                 office ? float2(.47,.46) : Model<=13 ? float2(.40,.42) : float2(.31,.274);
-float2 inside = 1-smoothstep(opening-.025,opening+.01,frame);
-float aperture = upper ? inside.x*inside.y : lobby ? 1 : 0;
-if (sideWall) {
-    // The side elevations omit some bays for wall adverts and blank
-    // plaster. Four bits per floor, starting at the roof, then shutters.
-    uint windows = Model==1 ? 0xcf4f4u : Model==2 ? 0x873u : Model==3 ? 0xf6ff7u : 0x4ffu;
-    uint slot = (uint)floor(rooms.y)*4u + (uint)floor(rooms.x);
-    aperture *= (windows >> min(slot,31u)) & 1u;
-}
 float cool = smoothstep(.012,.061,texel.b-texel.r);
 float amber = smoothstep(.085,.34,texel.r-texel.b)*smoothstep(.076,.29,texel.g);
-float glazing = aperture*saturate(cool+amber);
+float glazing = tag == 78 ? 1 : lobby ? saturate(cool+amber) : 0;
 float metal = Model == 20 || tag == 71 || tag == 74 ? 1 : 0;
 float upright = face.z < max(face.x,face.y) ? 1 : 0;
 float wallMask = ((building && !signBand && Coords.y<.91) || tag==72 || tag==76)
@@ -193,7 +166,7 @@ OutNORMAL = normalize(float3(lerp(surface,.019*bumps,glazing),1));
 // A stable room number selects an unlit room, warm bulb or cool tube.
 // Preserve painted mullions, the existing bright windows and their shading.
 float room = frac(52.982*frac(dot(floor(rooms),float2(.06711,.00584))+BuildingSeed));
-float lit = max(amber,smoothstep(office ? .83 : .68,.94,room));
+float lit = max(tag == 78 ? 0 : amber,smoothstep(office ? .83 : .68,.94,room));
 float3 bulb = lerp(float3(1,.48,.19),float3(1,.78,.45),frac(room*4.31));
 float3 glow = lerp(bulb,float3(.54,.76,1),step(.71,frac(room*7.9))*(1-.64*amber));
 float falloff = (.68+.32*(1-bay.y))*(.77+.23*smoothstep(.05,.45,texel.g+.12*texel.b));

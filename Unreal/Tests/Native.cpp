@@ -1149,6 +1149,27 @@ int main(int argc, char** argv)
     validateRoads(g);
     validateWallFittings();
     assert(g.city.siteDetail.size() == g.city.sites.size());
+    // All elevations share the same storey sockets and roof height at
+    // every detail level. Use a rotated lot with an upper setback.
+    Site testLot{{1, 3}, 37, 1.7f, 6.2f, 1.5f, 2};
+    BuildingPlan plan{Streetscape::Old, 3, 32, 6};
+    for (int level = 0; level < 3; ++level)
+    {
+        g.scene.draws.clear();
+        g.scene.drawBuilding(testLot, plan, level, 80, false);
+        const auto& parts = g.scene.draws;
+        assert(parts.size() == 9 && parts.front().Texture == testLot.model);
+        assert(parts[5].Id == SetbackSlab && parts[6].X.flat().length() < parts[4].X.flat().length());
+        float y = 0;
+        for (const auto& part : parts)
+        {
+            assert(std::abs(part.Origin.Y - y) < (part.Id == SetbackSlab ? .01f : .0001f));
+            if (part.Id != SetbackSlab)
+                y += g.city.meshes.at(part.Id).size.Y * part.Y.Y;
+        }
+        assert(std::abs(y - testLot.h) < .001f);
+    }
+    g.scene.draws.clear();
     assert(g.city.images.count(Frontage));
     int propCounts[3]{};
     for (const auto& s : g.city.sites)

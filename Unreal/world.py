@@ -1,4 +1,5 @@
 """District rules for the offline baker. Geometry and gameplay IDs stay in the base layout."""
+import buildings
 import csv
 import hashlib
 import json
@@ -15,7 +16,7 @@ GROUP = ['buildings'] * 16 + ['trees', 'trees', 'stalls', 'lamps', 'rickshaws', 
 UNITS = .08
 LIMITS = {'x': [-14720, 17279.99], 'z': [-13920, 18079.99], 'yaw': [-360, 360],
           'width': [.1, 100], 'depth': [.1, 100], 'height': [.1, 250]}
-RULES = {'buildings', 'height', 'palms', 'keep', 'footprint'}
+RULES = {'architecture', 'buildings', 'height', 'palms', 'keep', 'footprint'}
 DEFAULTS = {'height': [1, 1], 'palms': 1/6, 'keep': {}}
 
 
@@ -39,6 +40,11 @@ def bounded(value, low, high, label):
 
 
 def validate(rule, label):
+    if 'architecture' in rule:
+        pair = rule['architecture']
+        if (not isinstance(pair, list) or len(pair) != 2 or
+                any(not isinstance(k, str) or k not in buildings.FAMILIES for k in pair)):
+            raise ValueError(f'{label}: architecture needs two building families')
     palette = rule.get('buildings')
     if 'buildings' in rule:
         if not isinstance(palette, list) or not palette or any(m not in STREET[:16] for m in palette):
@@ -228,6 +234,7 @@ def scenery(layout, rules, sizes, cached, spawns):
     sites = bytearray()
     rebuilt = []
     summary = {}
+    architecture = bytearray()
     for i, (name, rule, parcels) in enumerate(groups(layout, rules)):
         # Check spawn clearance even on cache hits after a shared layout change.
         manual = placed_sites(name, rule, defaults, spawns)
@@ -237,14 +244,18 @@ def scenery(layout, rules, sizes, cached, spawns):
             rebuilt.append(name)
             return generate(name, rule, parcels, dimensions) + manual
         data = cached(f'district-{i}', [key, sizes, parcels], make)
-        summary[name] = dict(profile=rule['profile'], lots=len(parcels) // SITE.size, sites=len(data) // SITE.size,
+        plans = buildings.plans(name, rule, SITE.iter_unpack(data))
+        architecture.extend(plans)
+        summary[name] = dict(architecture=buildings.district(name, rule),
+                             buildings_sha256=hashlib.sha256(plans).hexdigest(), profile=rule['profile'],
+                             lots=len(parcels) // SITE.size, sites=len(data) // SITE.size,
                              placements=len(manual) // SITE.size, sha256=hashlib.sha256(data).hexdigest())
         sites.extend(data)
     if not 0 < len(sites) // SITE.size <= 2000000:
         raise ValueError('Invalid site count')
     print(f'Generated {len(rebuilt)}/{len(rules)} districts, {len(sites) // SITE.size} sites' +
           (' (' + ', '.join(rebuilt) + ')' if 0 < len(rebuilt) < 10 else ''), flush=True)
-    return sites, summary
+    return sites, summary, architecture
 
 
 def export(work, district, config, rules, layout, sizes, nodes, edges, spawns, places):

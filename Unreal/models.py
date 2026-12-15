@@ -4,7 +4,7 @@ import json
 import math
 import struct
 
-from facades import dress
+import buildings
 from streetscape import additions
 from vehicles import Body, FLEET, accessories, motorcycle, vehicle
 from transit import coach, motor_axle
@@ -335,7 +335,7 @@ def shop_props(folder):
 
 
 def facade_props(folder):
-    # Wall-mounted assets share the stock shells' local axes, with -Z facing out.
+    # Wall-mounted assets share the ground floors' local axes, with -Z facing out.
     yield 940, 'condenser', glb(folder / 'exterior_aircon_unit.glb', prop='condenser')
     yield 941, 'weathered', glb(folder / 'exterior_aircon_unit_rusted.glb', prop='weathered')
     yield 942, 'shutter', glb(folder / 'rollershutter_window_01.glb', prop='shutter')
@@ -365,6 +365,13 @@ def models(data, places):
         for array, stride in zip(arrays, STRIDES):
             meshes.extend(block(array, stride))
 
+    def building_part(name):
+        path = folder / (name + '.glb')
+        try:
+            return glb(path, workshop=True)
+        except Exception as error:
+            raise ValueError(f'Cannot bake {path}: {error}') from error
+
     for model, name in sources.items():
         path = city / 'Models' / (name + '.glb')
         if path.parent != city / 'Models':
@@ -374,11 +381,21 @@ def models(data, places):
         except Exception as error:
             raise ValueError(f'Cannot bake {path}: {error}') from error
         shell_faces = len(arrays[5]) // 12
-        dress(name, arrays)
         if model <= len(STREET):
             # Keep the layout's reference dimensions independent of canopy detail.
             axes = zip(*struct.iter_unpack('<3f', arrays[0]))
             sizes.append(struct.pack('<3f', *((max(axis) - min(axis)) * .195 for axis in axes)))
+        if model <= 16:
+            # Preserve the original address heights and shop artwork only.
+            # No triangle from the old building is written to the city archive.
+            base = 'Base_'+name
+            parts = {base: building_part(base)}
+            plate = list(parts[base])
+            plate[6] = arrays[6]
+            append(model, base, plate)
+            for level, offset in enumerate((700, 800), 1):
+                append(model+offset, base, buildings.assemble(parts, [(base, 0, 0, 0, 1)], level))
+            continue
         if name in ('tree', 'palm'):
             tree = 'RainTree' if name == 'tree' else 'Palm'
             for level, offset in enumerate((0, 700, 800)):
@@ -389,6 +406,9 @@ def models(data, places):
         if model <= len(STREET):
             for level, lod in street_lods(arrays, shell_faces):
                 append(600 + level * 100 + model, f'{name}_lod{level}', lod)
+
+    for part in buildings.modules(building_part):
+        append(*part)
     for part in traffic_parts(data):
         append(*part)
     for slot, name in ((939, 'TeaTable'), (106, 'Vendor0'), (107, 'Vendor1')):

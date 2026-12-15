@@ -83,7 +83,7 @@ struct City
     vector<int> density{};
     vector<Site> sites{};
     vector<uint8_t> siteDetail{};
-    vector<Streetscape> facades{};
+    vector<BuildingPlan> buildings{};
     void dressStreets();
     vector<uint8_t> water{};
     std::map<std::pair<int, int>, Block> blocks{};
