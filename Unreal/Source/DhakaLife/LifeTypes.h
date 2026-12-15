@@ -224,6 +224,7 @@ struct Friend
 enum class Streetscape : uint8_t { Mixed, Old, Gulshan, Mirpur, Dhanmondi };
 // Poly Haven wall fittings. IDs match facade_props in models.py.
 constexpr int Condenser = 940, RustedCondenser = 941, WideShutter = 942, NarrowShutter = 943, ServiceDoor = 944;
+constexpr int FirstVendor = 56, DesignCount = FirstVendor + 2;
 constexpr int Frontage = 960, TeaCart = 980, ParkedBike = 981, Bricks = 982, Tank = 983, Extension = 984;
 inline bool streetAddition(int id) { return id >= Frontage && id <= Extension; }
 

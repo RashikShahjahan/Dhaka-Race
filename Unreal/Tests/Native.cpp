@@ -1177,7 +1177,7 @@ int main(int argc, char** argv)
         assert(mesh.uv.empty() == g.city.meshes.at(base).uv.empty() && !g.city.images.count(id));
     }
     assert(g.city.images.at(-3).side == 192 && g.city.images.at(-4).side == 192);
-    for (int i = 50; i < 106; ++i)
+    for (int i = 50; i < 50 + DesignCount; ++i)
         assert(g.city.meshes.at(i).weights.size() == g.city.meshes.at(i).verts.size());
     for (auto v : g.city.bones)
         assert(std::isfinite(v.dot(v)));

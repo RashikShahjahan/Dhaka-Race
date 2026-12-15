@@ -27,7 +27,10 @@ people=Content/Dhaka/People
 if ! compgen -G "$people/*.uasset" >/dev/null; then
     "$editor" "$project" -run=DhakaRig -unattended -nop4 -nosound -stdout -NullRHI
 fi
-for asset in SKEL_Person ABP_Person A_{Idle,Walk,Sleep,Sit,Desk,Reach,Read,Talk,StandTalk,Pedal,Wave,CheckRoad,Browse,Order} SK_Person_0{0..9} SK_Person_{10..55}; do
+if [[ -s "$people/SKEL_Person.uasset" && ! -e "$people/SK_Person_56.uasset" && ! -e "$people/SK_Person_57.uasset" ]]; then
+    "$editor" "$project" -run=DhakaRig -Vendors -unattended -nop4 -nosound -stdout -NullRHI
+fi
+for asset in SKEL_Person ABP_Person A_{Idle,Walk,Sleep,Sit,Desk,Reach,Read,Talk,StandTalk,Pedal,Wave,CheckRoad,Browse,Order} SK_Person_0{0..9} SK_Person_{10..57}; do
     if [[ ! -s "$people/$asset.uasset" ]]; then
         echo "Missing $asset. Restore it or move $people outside Content and rebuild the entire rig." >&2
         exit 1

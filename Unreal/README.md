@@ -105,6 +105,8 @@ Run `./Play.command -DhakaSmoke -RenderOffscreen -unattended -nosound` for a ren
 
 ## Editing the city
 
+The [Blender library](../Tools/Blender/README.md) supplies 21 GLBs for transit, architecture, retail, café furniture, vegetation and shopkeepers. Its guide covers re-exporting mesh edits, swapping Bangla signs and rebuilding the two vendor assets.
+
 Edit [Data/City](Data/City) and start a new play session. Play.command, Play In Editor, the native test and both Mac build modes check the source files before loading or staging the city. To refresh just the archive, run `python3 bake.py` here. To update a packaged app, run `./build-mac.sh --package` again.
 
 [bake.py](bake.py) writes the little-endian, gzip-compressed DHK4 archive to `Content/Runtime/Dhaka.dhk`. The archive and its cache under `Intermediate/Dhaka` are generated locally. SHA-256 checks cover the inputs, baker code and output. Unchanged builds skip conversion. A failed bake stops launch or packaging and preserves the last complete archive.
@@ -196,7 +198,7 @@ In perspective views with Full effects, [Stage.cpp](Source/DhakaLife/Stage.cpp) 
 
 Shop lights pick up colour from the illuminated band of each facade texture when it loads. A soft fill on lighting channel 1 helps outdoor pedestrians stand out between pools of light. Both effects work in Performance mode.
 
-[models.py](models.py) creates up to two smaller meshes for each street model. It removes small disconnected parts as units, preserves the original vertex attributes and skips levels that save less than 5% of triangles. The extra IDs are 701–720 and 801–820. [World.cpp](Source/DhakaLife/World.cpp) selects a level by the projected footprint, with separate thresholds for approaching and receding. All levels use the full model's atlas, pivot and transform.
+[models.py](models.py) creates up to two smaller meshes for each street model. It removes small disconnected parts as units, preserves the original vertex attributes and skips levels that save less than 5% of triangles. The extra IDs are 701–720 and 801–820. The palm and rain tree use three authored meshes each, down to 236 and 392 triangles at the farthest level. [World.cpp](Source/DhakaLife/World.cpp) selects a level by the projected footprint, with separate thresholds for approaching and receding. All levels use the full model's atlas, pivot and transform.
 
 `./test-native.sh` compares the submitted street scenery triangle count with full detail across all 201 spawns at 1280 × 720. The smoke test logs mean elapsed time over the 30 frames before each screenshot. This includes engine and presentation overhead and can vary with shader compilation and frame caps.
 
@@ -280,7 +282,7 @@ Run `./Play.command -DhakaCharacterSmoke -RenderOffscreen -unattended -nosound` 
 
 Run `./Play.command -DhakaMotion -RenderOffscreen -unattended -nosound` to capture 240 frames in `Saved/Motion` at a fixed simulation step of 1/30 second. The player walks, jogs, sprints, turns and stops, then a housemate walks to the sofa, sits and reads. This uses the smoke-test save. To view the sequence, run `ffmpeg -framerate 30 -i Saved/Motion/Frame-%03d.png -pix_fmt yuv420p Saved/Motion.mp4`.
 
-Open `Content/Dhaka/People/ABP_Person` in the Animation Blueprint editor. The player, household, pedestrians, residents and riders use the same 17-bone `SKEL_Person` skeleton across 56 skeletal meshes. Edit the sequence evaluators and the blend times in the AnimGraph. The input order matches `Dhaka::Clip` in [LifeTypes.h](Source/DhakaLife/LifeTypes.h).
+Open `Content/Dhaka/People/ABP_Person` in the Animation Blueprint editor. The player, household, pedestrians, residents and riders use the same 17-bone `SKEL_Person` skeleton across 58 skeletal meshes. Edit the sequence evaluators and the blend times in the AnimGraph. The input order matches `Dhaka::Clip` in [LifeTypes.h](Source/DhakaLife/LifeTypes.h).
 
 | Action index | Sequence | Time input |
 | --- | --- | --- |
@@ -296,7 +298,7 @@ Residents wave when greeted, scan both directions at a crossing, lean towards sh
 
 **Dhaka Terrain Foot IK** runs after blending. [People.cpp](Source/DhakaLife/People.cpp) traces each ankle against surfaces that block Visibility. It uses the street triangles under each foot as a fallback outdoors and the local floor for interiors. New steps and ramps need collision that blocks Visibility. Traces reach 26 cm above and below the base at full character scale. [DhakaAnim.cpp](Source/DhakaLife/DhakaAnim.cpp) adjusts the pelvis, solves both legs and tilts planted feet to the surface normals. Sleeping and pedalling bypass the solver. Select the node to tune Strength and Ankle Height. Both smoke and motion modes log `Dhaka ABP test` with the ankle heights on a tilted step, surface alignment and stride displacement.
 
-The [DhakaRig commandlet](Source/DhakaRig/DhakaRig.cpp) builds the meshes, sequences and Blueprint from the Studio data in the city archive. [Studio.h](Source/DhakaRig/Studio.h) contains the offline pose sampler. To regenerate the assets, close the editor, move the entire `Content/Dhaka/People` directory outside `Content` as a backup and run `./build-mac.sh`. A normal build preserves edited assets and reports missing files in a partial set. Regeneration creates a fresh graph, so keep any custom edits you want to reapply.
+The [DhakaRig commandlet](Source/DhakaRig/DhakaRig.cpp) builds the meshes, sequences and Blueprint from the Studio and Blender data in the city archive. The two vendor meshes use designs 56 and 57 outside the household wardrobe. [Studio.h](Source/DhakaRig/Studio.h) contains the offline pose sampler. To regenerate the assets, close the editor, move the entire `Content/Dhaka/People` directory outside `Content` as a backup and run `./build-mac.sh`. A normal build preserves edited assets and reports missing files in a partial set. Regeneration creates a fresh graph, so keep any custom edits you want to reapply.
 
 ## Implementation
 

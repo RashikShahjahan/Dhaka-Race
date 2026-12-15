@@ -7,7 +7,7 @@ import struct
 from facades import dress
 from streetscape import additions
 from vehicles import Body, FLEET, accessories, motorcycle, vehicle
-from transit import cng, coach, cycle, motor_axle
+from transit import coach, motor_axle
 
 
 # IDs are shared with layout.cpp and World.cpp. Landmark IDs follow the place table.
@@ -56,7 +56,11 @@ def gamma(value):
     return round(255 * (12.92 * value if value <= .0031308 else 1.055 * value ** (1 / 2.4) - .055))
 
 
-def glb(path, extra=None, *, prop=None):
+JOINTS = ('pelvis spine head eyes upperarm_l upperarm_r lowerarm_l lowerarm_r '
+          'hand_l hand_r thigh_l thigh_r calf_l calf_r foot_l foot_r').split()
+
+
+def glb(path, extra=None, *, prop=None, workshop=False, person=False):
     """Use the same local axes, mesh layers and single embedded atlas as the original street kit."""
     with path.open('rb') as f:
         magic, version, length, size, kind = struct.unpack('<4sIII4s', read(f, 20))
@@ -99,6 +103,20 @@ def glb(path, extra=None, *, prop=None):
     name = path.stem
     positions, normals, colors, uv, triangles = (bytearray() for _ in range(5))
     image = b''
+    weights, dye = bytearray(), bytearray()
+    if workshop:
+        # These exports are flattened into the project's local space. Never
+        # silently drop a second object or a transform added in the editor.
+        nodes = [node for node in doc['nodes'] if 'mesh' in node]
+        if (len(doc['meshes']) != 1 or len(nodes) != 1 or ('skin' in nodes[0]) != person
+                or {'matrix', 'scale', 'rotation', 'translation'}.intersection(nodes[0])):
+            raise ValueError(f'Expected a single baked Blender mesh in {path}')
+        if person:
+            skin = doc['skins'][nodes[0]['skin']]
+            names = [doc['nodes'][i]['name'] for i in skin['joints']]
+            if sorted(names) != sorted(['root', *JOINTS]):
+                raise ValueError(f'Expected the Dhaka skeleton in {path}')
+            joint_ids = [-1 if name == 'root' else JOINTS.index(name) for name in names]
     # Landmark signs and the ferry's decals are separate transformed meshes.
     # The studio's street facades instead share one coordinate system across layers.
     layers = doc['meshes'] if name in STREET[:16] else doc['meshes'][:1]
@@ -129,10 +147,34 @@ def glb(path, extra=None, *, prop=None):
             else:
                 # Glazed ceramics and moulded plastic use the smooth finish in M_Dhaka.
                 colors.extend(bytes((255, 255, 255, finish)) * len(points))
-            if image:
+            if workshop:
+                tags = list(values(attributes['_FINISH'], 'SCALAR'))
+                if len(tags) != len(points) or 'COLOR_0' not in attributes:
+                    raise ValueError(f'Invalid Blender finish data in {path}')
+                colors[4*first+3::4] = bytes(round(tag) for tag, in tags)
+            if person:
+                joints = values(attributes['JOINTS_0'], 'VEC4')
+                influences = values(attributes['WEIGHTS_0'], 'VEC4')
+                if any(doc['accessors'][attributes[k]]['count'] != len(points)
+                       for k in ('JOINTS_0', 'WEIGHTS_0')):
+                    raise ValueError('Mismatched skin influences')
+                for ids, factors in zip(joints, influences):
+                    if abs(sum(factors)-1) > .001 or min(factors) < 0:
+                        raise ValueError(f'Invalid skin weights in {path}')
+                    for joint, factor in zip(ids, factors):
+                        index = joint_ids[joint]
+                        if factor and index < 0:
+                            raise ValueError('Root cannot deform a Dhaka character')
+                        weights.extend(struct.pack('<H', (index << 11) | round(factor*2047) if factor else 0))
+                for u, v in values(attributes['TEXCOORD_0'], 'VEC2'):
+                    dye.extend(struct.pack('<ff', u, 1-v))
+                if len(dye) != len(weights) or len(weights) != 2*len(colors):
+                    raise ValueError('Mismatched skin attributes')
+            elif image or workshop:
                 for u, v in values(attributes['TEXCOORD_0'], 'VEC2'):
                     uv.extend(struct.pack('<ff', u, 1 - v))
-            if len(normals) != len(positions) or 3 * len(colors) != len(positions) or (image and len(uv) != 2 * len(colors)):
+            if (len(normals) != len(positions) or 3 * len(colors) != len(positions)
+                    or ((image or workshop) and not person and len(uv) != 2 * len(colors))):
                 raise ValueError('Mismatched vertex attributes')
             indices = ([i for i, in values(part['indices'], 'SCALAR')] if 'indices' in part
                        else list(range(len(points))))
@@ -158,7 +200,7 @@ def glb(path, extra=None, *, prop=None):
             target.extend(source)
         for i, in struct.iter_unpack('<I', extra[5]):
             triangles.extend(struct.pack('<I', first + i))
-    return positions, normals, colors, uv, b'', triangles, image, b''
+    return positions, normals, colors, uv, dye, triangles, image, weights
 
 
 def street_lods(arrays, shell_faces=None):
@@ -217,59 +259,43 @@ def traffic_parts(data):
         for i, axle in enumerate(axles.values()):
             yield 650+2*(model-21)+i, name+'_axle', axle.arrays()
 
-    yield 636, 'CNG', cng()
+    for slot, name in ((621, 'Cycle'), (650, 'RearWheels'), (651, 'FrontWheel'),
+                       (636, 'CNG'), (680, 'CNGRear'), (681, 'CNGFront')):
+        yield slot, name, glb(data/'Art/Blender'/(name+'.glb'), workshop=True)
     for front in (False, True):
-        yield 680+front, 'CNG axle', motor_axle(False, front)
         yield 668+front, 'Bus axle', motor_axle(True, front)
-    frames = {30: coach(), 21: cycle()}
+    frame = coach()
 
     # The supplied Studio meshes are independent quads. Vertex spans cover
     # tyres, hubs and spokes, leaving the forks attached to the chassis.
-    # Each entry is (first vertex, end vertex, axle), rear 1 and front 2.
-    spans = {21: ((2128, 3808, 1), (4288, 5968, 1), (0, 1680, 2)),
-             30: ((632, 1080, 1), (2560, 3008, 1), (1080, 1528, 2), (3008, 3456, 2))}
+    spans = ((632, 1528), (2560, 3456))
     with gzip.open(data / 'Art/Studio.gz') as studio:
         def count():
             return struct.unpack('<I', read(studio, 4))[0]
         while model := count():
             name = read(studio, count()).decode()
             arrays = [read(studio, count()*stride) for stride in STRIDES]
-            group = 30 if 30 <= model <= 35 else model
-            if group not in spans:
+            if not 30 <= model <= 35:
                 continue
-            expected = {21: 14816, 30: 6808}
-            if len(arrays[0]) != expected[group]*12:
+            if len(arrays[0]) != 6808*12:
                 raise ValueError(f'Update axle spans for changed Studio model {model}')
-            parts = [[], [], []]
-            for first in range(0, len(arrays[0])//12, 4):
-                if arrays[2][4*first+3] == 201:  # open the windows
-                    continue
-                index = 0
-                for start, stop, axle in spans[group]:
-                    if start <= first < stop:
-                        index = axle
-                        break
-                parts[index].append(first)
-            for index, quads in enumerate(parts):
-                if index and group == 30:  # all six bus liveries share axles
-                    continue
-                mesh = []
-                for block_data, stride in zip(arrays[:5], STRIDES):
-                    mesh.append(b''.join(block_data[q*stride:(q+4)*stride] for q in quads))
-                mesh[2] = mesh[2].replace(bytes.fromhex('ff482500'), bytes.fromhex('911912ff'))
-                mesh.extend((b''.join(struct.pack('<6I', i, i+1, i+2, i, i+2, i+3)
-                                      for i in range(0, len(quads)*4, 4)), b'', b''))
-                if not index:
-                    frame = frames[group]
-                    start = len(mesh[0])//12
-                    mesh[0] += frame[0]
-                    mesh[1] += frame[1]
-                    mesh[2] += frame[2]
-                    if mesh[3]:
-                        mesh[3] += struct.pack('<2f', -2, 0)*(len(frame[0])//12)
-                    mesh[5] += b''.join(struct.pack('<I', start+i) for i, in struct.iter_unpack('<I', frame[5]))
-                slot = 600+model if not index else 650+2*(model-21)+index-1
-                yield slot, name, mesh
+            # Omit the old windows and wheels. All six buses share axles.
+            quads = [q for q in range(0, 6808, 4) if arrays[2][4*q+3] != 201
+                     and not any(start <= q < stop for start, stop in spans)]
+            mesh = []
+            for block_data, stride in zip(arrays[:5], STRIDES):
+                mesh.append(b''.join(block_data[q*stride:(q+4)*stride] for q in quads))
+            mesh[2] = mesh[2].replace(bytes.fromhex('ff482500'), bytes.fromhex('911912ff'))
+            mesh.extend((b''.join(struct.pack('<6I', i, i+1, i+2, i, i+2, i+3)
+                                  for i in range(0, len(quads)*4, 4)), b'', b''))
+            start = len(mesh[0])//12
+            mesh[0] += frame[0]
+            mesh[1] += frame[1]
+            mesh[2] += frame[2]
+            if mesh[3]:
+                mesh[3] += struct.pack('<2f', -2, 0)*(len(frame[0])//12)
+            mesh[5] += b''.join(struct.pack('<I', start+i) for i, in struct.iter_unpack('<I', frame[5]))
+            yield 600+model, name, mesh
             if model == 35:
                 break
 
@@ -317,8 +343,14 @@ def facade_props(folder):
     yield 944, 'service', glb(folder / 'rollershutter_door.glb', prop='service')
 
 
+def street_modules(folder):
+    return {name: glb(folder / (name + '.glb'), workshop=True)
+            for name in ('GalleryBay', 'SunScreen', 'BrickScreen', 'ShopBay', 'TradeSign', 'ChaCart')}
+
+
 def models(data, places):
     city = data / 'City'
+    folder = data / 'Art/Blender'
     sources = {i: name for i, name in enumerate(STREET, 1)}
     sources[23] = 'ferry'
     for i, place in enumerate(places):
@@ -343,15 +375,26 @@ def models(data, places):
             raise ValueError(f'Cannot bake {path}: {error}') from error
         shell_faces = len(arrays[5]) // 12
         dress(name, arrays)
-        append(model, name, arrays)
         if model <= len(STREET):
+            # Keep the layout's reference dimensions independent of canopy detail.
             axes = zip(*struct.iter_unpack('<3f', arrays[0]))
             sizes.append(struct.pack('<3f', *((max(axis) - min(axis)) * .195 for axis in axes)))
+        if name in ('tree', 'palm'):
+            tree = 'RainTree' if name == 'tree' else 'Palm'
+            for level, offset in enumerate((0, 700, 800)):
+                asset = tree+str(level)
+                append(model+offset, asset, glb(folder/(asset+'.glb'), workshop=True))
+            continue
+        append(model, name, arrays)
+        if model <= len(STREET):
             for level, lod in street_lods(arrays, shell_faces):
                 append(600 + level * 100 + model, f'{name}_lod{level}', lod)
     for part in traffic_parts(data):
         append(*part)
-    for model, name, arrays in additions((data / 'Art/Shopfronts.png').read_bytes()):
+    for slot, name in ((939, 'TeaTable'), (106, 'Vendor0'), (107, 'Vendor1')):
+        append(slot, name, glb(folder/(name+'.glb'), workshop=True, person=slot in (106,107)))
+    modules = street_modules(folder)
+    for model, name, arrays in additions((data / 'Art/Shopfronts.png').read_bytes(), modules):
         append(model, name, arrays)
     for props in (shop_props, facade_props):
         for part in props(data / 'Art/PolyHaven'):

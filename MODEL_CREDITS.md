@@ -1,5 +1,9 @@
 # Dhaka Life model credits
 
+## Blender street and café models
+
+[Dhaka.blend](Tools/Blender/Dhaka.blend) and the [21 GLBs](Unreal/Data/Art/Blender) include custom vehicle, façade, tea cart, table, apron and vegetation geometry. The close-up CNG and cycle rickshaw incorporate the project's existing [transit parts](Unreal/transit.py). The shopkeepers adapt the dressed Studio characters and their skin weights to the shared Unreal skeleton. Their aprons use the same rig. Shop signs reuse the project's Bangla lettering. The original character and prop sources are credited below.
+
 ## Poly Haven building details
 
 The street renderer instances these [CC0](https://polyhaven.com/license) fittings on nearby buildings. They use the same embedded diffuse texture format as the interior props. Each mesh faces local −Z.

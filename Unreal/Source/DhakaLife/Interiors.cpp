@@ -176,24 +176,10 @@ struct Fittings
         }
     }
 
-    void table(float x, float z)
-    {
-        round(x, 0, z, .38f, .29f, .11f, dark, 255, 40);
-        round(x, .1f, z, .095f, .08f, .64f, dark);
-        round(x, .74f, z, .63f, .66f, .03f, wood, 255, 48);
-        round(x, .77f, z, .66f, .66f, .045f, wood, 255, 48);
-        round(x, .815f, z, .66f, .645f, .015f, honey, 255, 48);
-    }
-
     void island(float x, Layout layout, int accent)
     {
         float z = islandZ;
-        if (layout == Layout::Tea || layout == Layout::Restaurant)
-        {
-            table(x, z);
-            return;
-        }
-        if (waitingRoom(layout))
+        if (layout == Layout::Tea || layout == Layout::Restaurant || waitingRoom(layout))
             return;
         box(x, .43f, z, 1.32f, .86f, 2.62f, wood);
         box(x, .9f, z, 1.39f, .09f, 2.7f, honey);
@@ -349,6 +335,8 @@ void Scene::drawRoom()
                 draw(part, {side * 4.23f, 0, z}, yaw, {1.15f, 1.15f, 1.15f});
         }
         float x = side * islandX;
+        if (cafe)
+            draw(TeaTable, {x, 0, islandZ});
         if (waitingRoom(layout))
         {
             // Face the central aisle within the existing collision footprint.
@@ -428,7 +416,7 @@ void Scene::drawRoom()
         V2 customer = pos - V2{0, -2.33f};
         bool handingOver = serving && acting && avatar.counterReach;
         float angle = serving ? std::clamp(std::remainder(customer.yaw() - 180, 360.f), -48.f, 48.f) : 0;
-        actor(clerk, 4 + seed % 12, {0, 0, 2.33f}, angle, 1,
+        actor(clerk, cafe ? FirstVendor + seed % 2 : 4 + seed % 12, {0, 0, 2.33f}, angle, 1,
               handingOver ? Clip::Order : serving ? Clip::StandTalk : Clip::Idle, -1,
               {serving ? customer : V2{}});
         auto& staff = animations.at(clerk);

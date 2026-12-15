@@ -34,6 +34,22 @@ class StreetKit(Body):
     def arrays(self):
         return self.xyz, self.normals, self.colours, self.uv, b'', self.faces, b'', b''
 
+    def module(self, arrays, x=0, y=0, z=0, print_index=0):
+        # Batch each assembly once. Only the lettering samples the shared atlas.
+        xyz, normals, colors, uv, _, indices, _, _ = arrays
+        first = len(self.xyz)//12
+        for a, b, c in struct.iter_unpack('<3f', xyz):
+            self.xyz.extend(struct.pack('<3f', x+a, y+b, z+c))
+        self.normals.extend(normals)
+        self.colours.extend(colors)
+        for u, v in struct.iter_unpack('<2f', uv):
+            if u >= 0:
+                u += (print_index%4)/4
+                v += (print_index//4)/4
+            self.uv.extend(struct.pack('<2f', u, v))
+        for i, in struct.iter_unpack('<I', indices):
+            self.faces.extend(struct.pack('<I', first+i))
+
     def tube(self, a, b, radius, finish, sides=5):
         # Circular section in the plane perpendicular to the segment.
         u, v, w = (j-i for i, j in zip(a, b))
@@ -90,7 +106,7 @@ class StreetKit(Body):
             self.panel([(a-.15,y+.32,-.96), (a+.16,y+.33,-.96), (a+.08,end,-1.11)], tint)
 
 
-def frontage(style, variant):
+def frontage(style, variant, modules):
     kit = StreetKit()
     box = kit.box
     rng = random.Random(29*style+variant)
@@ -99,19 +115,8 @@ def frontage(style, variant):
         trim = [0x2A796C, 0x89362D, 0x315665, 0x964936][variant]
         box(0, 3.78, -.25, 14.94, .26, 2.16, trim)
         box(0, 3.92, -1.33, 15, .09, .12, 0xF1B558)
-        for x in (-7, -3.5, 0, 3.5, 7):
-            box(x, 5.17, -1.15, .16, 2.65, .16, trim)
-            for y in (4.05, 6.21):
-                box(x, y, -1.15, .32, .16, .32, 0xE9BE84)
         for x in (-5.25, -1.75, 1.75, 5.25):
-            for k in range(10):
-                def arch(i):
-                    return (x-1.75*cos(i*tau/20), 5.48+.91*sin(i*tau/20), -1.17)
-                a, b = arch(k), arch(k+1)
-                kit.panel([a, (a[0],6.55,-1.17), (b[0],6.55,-1.17), b], trim)
-        box(0, 4.79, -1.19, 14, .08, .08, trim)
-        for i in range(52):
-            box(-6.86+i*.27, 4.34, -1.18, .048, .87, .05, trim)
+            kit.module(modules['GalleryBay'], x, 3.91, -1.15)
         kit.washing(-sign*3.42, rng)
         for x in (-7.2, 7.2):
             box(x, 5.64, -.32, .12, .14, 2.31, IRON)
@@ -146,8 +151,8 @@ def frontage(style, variant):
         for x in (-7.14, 7.14):
             box(x, 1.82, -.28, .43, 3.64, 1.24, 0x393F42)
             box(x, 1.82, -.92, .12, 3.64, .06, trim)
-        for i in range(5+variant):
-            box(sign*(7.15-i*.62), 5.25, -.3, .15, 2.98, 1.42, trim)
+        for i in range(1 + variant%2):
+            kit.module(modules['SunScreen'], sign*(6.04-i*2.42), 3.84, -.51)
         box(0, 6.73, -.26, 14.9, .15, 1.52, 0xECE7D8)
     elif style == 3:  # Mirpur, raw concrete bays, partial infill and site hoardings
         for x in (-7.18, -2.4, 2.4, 7.18):
@@ -178,8 +183,8 @@ def frontage(style, variant):
         box(0, 3.8, -.51, 14.83, .34, 2.32, BRICK)
         for x in (-7.12, 7.12):
             box(x, 3.21, -.12, .61, 6.42, 1.44, BRICK)
-        for i in range(9):
-            box(sign*(6.5-.42*i), 5.18, -.92, .17, 2.64, .58, WOOD)
+        for x in (5.73, 3.76):
+            kit.module(modules['BrickScreen'], sign*x, 4.02, -.9)
         for i in range(3):
             box(0, 4.21+.29*i, -1.34, 14.14, .065, .09, 0x384944)
         for x in (-6.78, -2.22, 2.22, 6.78):
@@ -189,6 +194,11 @@ def frontage(style, variant):
         box(0, 6.48, -.51, 14.83, .21, 2.32, 0xF1DABD)
     else:
         kit.washing(sign*3.5, rng)
+    if style in (0, 1):
+        # Awning and sign have separate pivots. Vary the print independently.
+        x = -sign*4.63
+        kit.module(modules['ShopBay'], x, 0, -.11)
+        kit.module(modules['TradeSign'], x, 2.69, -.284, 12+variant)
     if style not in (2, 4):
         # Layered paper on a narrow notice board at the end of the row.
         x = sign*6.81
@@ -225,39 +235,6 @@ def roof(unfinished):
         kit.tube((0,2.87,0), (0,3.09,0), .57, 0x22282B, 12)
         box(1.27, 1.62, 0, .12, 3.48, .12, 0x879693)
         box(.94, 3.32, 0, .77, .12, .12, 0x879693)
-    return kit
-
-
-def tea():
-    kit = StreetKit()
-    box = kit.box
-    box(0,.51,0,2.38,.99,.87,WOOD)
-    box(0,1,0,2.52,.09,1.03,0xDEB66B)
-    kit.print_board(12,0,.54,-.445,2.23,.78)
-    for x in (-1.13, 1.13):
-        box(x,1.58,.36,.083,1.89,.08,WOOD)
-        kit.tube((x,1.68,.36),(x,2.36,-.68),.039,IRON)
-    for i in range(12):
-        x = (i-5.5)*.23
-        tint = 0xB83421 if i%2 else 0xEFB64B
-        kit.panel([(x-.116,2.35,-.81),(x-.116,2.58,.63),(x+.116,2.58,.63),(x+.116,2.35,-.81)],tint)
-        box(x,2.26,-.81,.23,.2,.04,tint)
-    kit.print_board(0,0,2,-.52,1.52,.52)
-    box(0,2,-.475,1.54,.54,.08,IRON)
-    for x in (-.64,.64):
-        box(x,2.26,-.49,.03,.43,.03,IRON)
-    # Kettle with raised handle, biscuit jars and clay cups.
-    kit.tube((-.69,1.05,0),(-.69,1.38,0),.211,0x949B98,10)
-    kit.tube((-.55,1.22,0),(-.34,1.43,0),.048,0x9D9F98)
-    kit.tube((-.69,1.38,0),(-.69,1.42,0),.144,IRON,10)
-    for x in (-.86,-.52):
-        box(x,1.47,0,.038,.22,.04,IRON)
-    box(-.69,1.6,0,.36,.042,.054,IRON)
-    for i in range(3):
-        x = .36+i*.31
-        kit.tube((x,1.04,.15),(x,1.46,.15),.14,0xDBA147,8)
-        kit.tube((x,1.46,.15),(x,1.51,.15),.147,0xAB3826,8)
-        kit.tube((.26*i,1.04,-.23),(.26*i,1.2,-.23),.08,0xD39B6F,8)
     return kit
 
 
@@ -302,16 +279,20 @@ def materials():
     return kit
 
 
-def additions(atlas):
+def additions(atlas, modules):
     # IDs shared with Streetscape.cpp and World.cpp. All share one texture.
     for style in range(5):
         for variant in range(4):
             model = 960+4*style+variant
-            arrays = list(frontage(style, variant).arrays())
+            arrays = list(frontage(style, variant, modules).arrays())
             if model == 960:
                 arrays[6] = atlas
             yield model, f'front_{style}_{variant}', arrays
-    for i, build in enumerate((tea, motorbike, materials)):
+    tea = StreetKit()
+    tea.module(modules['ChaCart'])
+    tea.module(modules['TradeSign'], 0, 1.965, -.55)
+    yield 980, 'tea', tea.arrays()
+    for i, build in enumerate((motorbike, materials), 1):
         yield 980+i, build.__name__, build().arrays()
     yield 983, 'cistern', roof(False).arrays()
     yield 984, 'extension', roof(True).arrays()

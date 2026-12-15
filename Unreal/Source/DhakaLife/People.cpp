@@ -10,7 +10,7 @@ bool FDhakaStage::LoadPeople()
     PersonBlueprint.Reset(LoadClass<UDhakaAnim>(nullptr, TEXT("/Game/Dhaka/People/ABP_Person.ABP_Person_C")));
     if (!PersonBlueprint.IsValid())
         return false;
-    for (int I = 0; I < 56; ++I)
+    for (int I = 0; I < Dhaka::DesignCount; ++I)
     {
         FString Path = FString::Printf(TEXT("/Game/Dhaka/People/SK_Person_%02d.SK_Person_%02d"), I, I);
         auto* Mesh = LoadObject<USkeletalMesh>(nullptr, *Path);

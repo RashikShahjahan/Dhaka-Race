@@ -616,7 +616,8 @@ void Scene::street()
         occupied.push_back(pos);
         if (key.first == Role::Walker)
             actions.offer(Target::Walker, key.second, pos);
-        actor(key, outfits[seed % 16], at(pos, height), angle, .195f * (.944f + .016f * (seed % 8)), clip,
+        const bool vendor = key.first == Role::Shop && key.second % 2 == 0;
+        actor(key, vendor ? FirstVendor + seed % 2 : outfits[seed % 16], at(pos, height), angle, .195f * (.944f + .016f * (seed % 8)), clip,
               profile < 0 ? seed % int(population.people.size()) : profile, act);
         if (key.first == Role::Walker && sim.weather.rain >= .17f && weatherSeed(seed) % 10 < 6 &&
             !city.underAwning(pos))

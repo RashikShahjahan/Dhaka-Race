@@ -15,11 +15,34 @@ sys.path.insert(0, str(ROOT))
 import world
 from bake import bake, digest
 from facades import dress
-from models import STREET, details, glb, shop_props, street_lods, traffic_parts
+from models import STREET, details, glb, shop_props, street_lods, street_modules, traffic_parts
 from vehicles import FLEET, vehicle
 
 
 class BakeTest(unittest.TestCase):
+    def test_workshop(self):
+        folder = ROOT / 'Data/Art/Blender'
+        for name in ('Palm', 'RainTree'):
+            levels = [glb(folder / f'{name}{i}.glb', workshop=True) for i in range(3)]
+            triangles = [len(a[5])//12 for a in levels]
+            self.assertTrue(triangles[0] > triangles[1] > triangles[2])
+            self.assertLess(triangles[2], 500)
+            for mesh in levels:
+                self.assertTrue(all(u < -1 for u, v in struct.iter_unpack('<2f', mesh[3])))
+        table = glb(folder / 'TeaTable.glb', workshop=True)
+        heights = [y for x,y,z in struct.iter_unpack('<3f', table[0])]
+        self.assertEqual(min(heights), 0)
+        self.assertAlmostEqual(max(heights), .83, delta=.001)
+        for i in range(2):
+            body = glb(folder / f'Vendor{i}.glb', workshop=True, person=True)
+            self.assertEqual(len(body[4]), len(body[7]))
+            self.assertEqual(len(body[7])//8, len(body[0])//12)
+            joints = set()
+            for row in struct.iter_unpack('<4H', body[7]):
+                self.assertAlmostEqual(sum(w & 2047 for w in row), 2047, delta=2)
+                joints.update(w >> 11 for w in row if w & 2047)
+            self.assertEqual(joints, set(range(16)))
+
     def test_shop_props(self):
         props = list(shop_props(ROOT / 'Data/Art/PolyHaven'))
         self.assertEqual([(model, name) for model, name, _ in props],
@@ -83,7 +106,8 @@ class BakeTest(unittest.TestCase):
                     self.assertTrue({0, 75, 201}.issubset(tint[3::4]))
                 if 630 <= slot <= 635:
                     self.assertTrue({16, 17}.issubset(tint[3::4]))  # route signs
-        for slot, radius, hub in ((668, .105, -.491), (669, .105, .506),
+        for slot, radius, hub in ((650, .103, -.201), (651, .103, .322),
+                                  (668, .105, -.491), (669, .105, .506),
                                   (680, .071, -.170), (681, .071, .216)):
             _, y, z = zip(*struct.iter_unpack('<3f', meshes[slot][0]))
             self.assertAlmostEqual(min(y), 0)
@@ -92,7 +116,21 @@ class BakeTest(unittest.TestCase):
 
     def test_streetscape(self):
         from streetscape import additions
-        assets = list(additions(b'paint'))
+        modules = street_modules(ROOT/'Data/Art/Blender')
+        # Interchanging the trade print must only change the atlas coordinates.
+        from streetscape import StreetKit
+        signs = []
+        for cell in (0, 15):
+            sign = StreetKit()
+            sign.module(modules['TradeSign'], print_index=cell)
+            signs.append(sign.arrays())
+        self.assertEqual(signs[0][:3], signs[1][:3])
+        self.assertEqual(signs[0][5], signs[1][5])
+        for i, sign in enumerate(signs):
+            print_uv = [(u, v) for u, v in struct.iter_unpack('<2f', sign[3]) if u >= 0]
+            self.assertEqual(len(print_uv), 4)
+            self.assertTrue(all(.75*i < t < .75*i+.25 for pair in print_uv for t in pair))
+        assets = list(additions(b'paint', modules))
         self.assertEqual([m for m, _, _ in assets], list(range(960, 985)))
         self.assertEqual([a[6] for _, _, a in assets if a[6]], [b'paint'])
         for model, name, arrays in assets:

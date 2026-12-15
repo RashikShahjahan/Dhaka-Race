@@ -231,6 +231,7 @@ def build(data, work, output, inspect=None):
     sources = [data / 'Art/Details.gz', data / 'Art/Studio.gz', data / 'Art/Shopfronts.png', ROOT / 'streetscape.py', ROOT / 'vehicles.py', ROOT / 'transit.py', ROOT / 'models.py', ROOT / 'facades.py']
     sources.extend(sorted((city / 'Models').glob('*.glb')))
     sources.extend(sorted((data / 'Art/PolyHaven').glob('*.glb')))
+    sources.extend(sorted((data / 'Art/Blender').glob('*.glb')))
     model_key = [(path.name, digest(path)) for path in sources]
 
     def convert():
@@ -326,6 +327,7 @@ def fingerprint(data):
     files.extend((city / 'Models').glob('*.glb'))
     files.extend((data / 'Art').glob('*.gz'))
     files.extend((data / 'Art/PolyHaven').glob('*.glb'))
+    files.extend((data / 'Art/Blender').glob('*.glb'))
     files.append(data / 'Art/Shopfronts.png')
     h = hashlib.sha256(Path(seed_city.__file__).read_bytes())
     for path in sorted(files):

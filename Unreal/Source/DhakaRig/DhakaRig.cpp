@@ -252,6 +252,17 @@ int32 UDhakaRigCommandlet::Main(const FString& Params)
         auto* Skin = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Person.M_Person"));
         if (!Skin)
             throw std::runtime_error("Missing M_Person");
+        // Import just the Blender shopkeepers onto the existing rig.
+        if (FParse::Param(*Params, TEXT("Vendors")))
+        {
+            auto* Rig = LoadObject<USkeleton>(nullptr, TEXT("/Game/Dhaka/People/SKEL_Person.SKEL_Person"));
+            if (!Rig || Rig->GetReferenceSkeleton().GetNum() != 17)
+                throw std::runtime_error("Missing or incompatible character rig");
+            for (int I = Dhaka::FirstVendor; I < Dhaka::DesignCount; ++I)
+                Outfit(Game.city.meshes.at(50 + I), I, Rig, Skin);
+            UE_LOG(LogTemp, Display, TEXT("Imported Blender shopkeepers"));
+            return 0;
+        }
         // Rebuild the graph and add missing actions without rewriting the wardrobe.
         if (FParse::Param(*Params, TEXT("UpdateActions")))
         {
@@ -291,9 +302,9 @@ int32 UDhakaRigCommandlet::Main(const FString& Params)
         for (int I = 0; I < int(Dhaka::Clip::Count); ++I)
             Clips.Add(Sequence(Game, Rig, I));
         Blueprint(Rig, First, Clips);
-        for (int I = 1; I < 56; ++I)
+        for (int I = 1; I < Dhaka::DesignCount; ++I)
             Outfit(Game.city.meshes.at(50 + I), I, Rig, Skin);
-        UE_LOG(LogTemp, Display, TEXT("Saved 56 skeletal meshes, 14 sequences and ABP_Person"));
+        UE_LOG(LogTemp, Display, TEXT("Saved 58 skeletal meshes, 14 sequences and ABP_Person"));
         return 0;
     }
     catch (const std::exception& E)
