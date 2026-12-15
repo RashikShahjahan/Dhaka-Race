@@ -377,7 +377,9 @@ void FDhakaStage::UpdateReflections()
     const bool Enabled = !Game.performanceMode && !Game.scene.camera.Ortho;
     const bool River = Enabled && Game.scene.waterInView();
     const auto& Weather = Game.sim.weather;
-    const bool WetStreet = Enabled && Night > 0 && FMath::Max(Weather.wetness, Weather.puddles) > .01f;
+    // Daylight needs a capture only when pools have formed. Thin damp
+    // asphalt uses sky lighting until shop signs come on.
+    const bool WetStreet = Enabled && (Weather.puddles > .08f || (Night > 0 && Weather.wetness > .01f));
     Terrain->SetScalarParameterValue(TEXT("MirrorEnabled"), River ? 1.f : 0.f);
     Street->SetScalarParameterValue(TEXT("MirrorEnabled"), WetStreet ? 1.f : 0.f);
     if (!River && !WetStreet)

@@ -297,25 +297,30 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
     const bool Outdoors =
         Game.menus.panel != Dhaka::Panel::Wardrobe && !Game.avatar.inside && !Game.avatar.room &&
         (Game.avatar.tracked < 0 || Game.population.people[Game.avatar.tracked].activity == Dhaka::Travel || V.Ortho);
-    const bool Fill = Outdoors && !V.Ortho && Night > 0;
+    const bool Fill = Outdoors && !V.Ortho;
     PedestrianFill->SetVisibility(Fill);
     if (Fill)
     {
         PedestrianFill->SetWorldRotation(FRotator(-29, Camera->GetActorRotation().Yaw + 24, 0));
-        PedestrianFill->SetIntensity(Night * (.72f + .26f * Weather.cloud));
+        PedestrianFill->SetLightColor(FMath::Lerp(FLinearColor(.68f, .80f, 1), FLinearColor(1, .89f, .77f), Day));
+        PedestrianFill->SetIntensity(FMath::Lerp(.85f, .29f, Day) + .23f * Weather.cloud);
     }
     const float Cloud = Outdoors ? Weather.cloud : .32f;
     Sun->SetWorldRotation(FRotator(-10 - 60 * FMath::Abs(Elevation), Azimuth, 0));
     Sun->SetIntensity(FMath::Lerp(.52f, 4.1f + High * 2.1f, Day) * (1 - .75f * Cloud) +
                       (Outdoors ? 4.8f * Weather.flash : 0));
-    Sun->SetLightSourceAngle(1.15f + 6 * Cloud);
-    const auto Warm = FMath::Lerp(FLinearColor(1, .44f, .19f), FLinearColor(1, .93f, .81f), High);
+    // Broaden shadows near the horizon and soften direct sun under cloud.
+    const float Twilight = 4 * Day * (1 - Day);
+    Sun->SetLightSourceAngle(1.45f + 2.1f * Twilight + 6 * Cloud);
+    const auto Warm = FMath::Lerp(FLinearColor(1, .39f, .14f), FLinearColor(1, .92f, .80f), High);
     Sun->SetLightColor(FMath::Lerp(FMath::Lerp(FLinearColor(.35f, .54f, 1), Warm, Day),
                                    FLinearColor(.61f, .77f, 1), Outdoors ? Weather.flash : 0));
-    Sky->SetIntensity(FMath::Lerp(1.92f, 1.02f, Day) * (1 - .24f * Cloud) +
+    // Diffuse skylight replaces part of the direct light lost on overcast days.
+    const float Ambient = Outdoors ? FMath::Lerp(2.32f, 1.18f, Day) * (1 + .16f * Cloud)
+                                   : FMath::Lerp(1.92f, 1.02f, Day) * (1 - .24f * Cloud);
+    Sky->SetIntensity(Ambient +
                       (Outdoors ? .82f * Weather.flash : 0));
     Sky->SetLightColor(FMath::Lerp(FLinearColor(.52f, .68f, 1), FLinearColor::White, Day));
-    const float Twilight = 4 * Day * (1 - Day);
     SetWeatherLighting(Day, Twilight, Outdoors && !V.Ortho);
     const float Hour = Minute / 60;
     if (FMath::Abs(Hour - LastSkyHour) > .5f)
@@ -371,15 +376,15 @@ void FDhakaStage::ReadLights()
         // Soft falloff approximates a broad shop fascia or diffused lantern
         // without a hot spot on the wall or a sharp circle at the kerb.
         Light->SetUseInverseSquaredFalloff(!Shop && !Street);
-        Light->SetLightFalloffExponent(Shop ? 5.f : 4.f);
+        Light->SetLightFalloffExponent(Shop ? 3.8f : 4.f);
         FLinearColor Colour = Street ? FLinearColor(.69f, .83f, 1) : FLinearColor(1, .56f, .29f);
         if (Shop)
         {
-            Colour = FLinearColor(1, .68f, .44f);
+            Colour = FLinearColor(1, .57f, .31f);
             if (Atlas >= 1 && Atlas <= 16)
                 ReadTexture(Atlas); // An off-camera shop may still light the pavement.
             if (const auto* Sign = SignColours.Find(Atlas))
-                Colour = FMath::Lerp(Colour, *Sign, .46f);
+                Colour = FMath::Lerp(Colour, *Sign, .36f);
         }
         Light->SetLightColor(Colour);
         Light->SetSpecularScale(Shop ? .24f : Street ? .52f : 1.f);
@@ -387,7 +392,7 @@ void FDhakaStage::ReadLights()
         Light->SetSoftSourceRadius(Shop ? 24.f : Street ? 15.f : 0.f);
         Light->SetWorldLocation(FVector(P.Z, P.X, P.Y) * 100);
         Light->SetAttenuationRadius(Range * 100);
-        Light->SetIntensity(Strength * Fade * (Street ? 1.85f : Shop ? 1.55f : 36.f * Range * Range));
+        Light->SetIntensity(Strength * Fade * (Street ? 2.05f : Shop ? 2.15f : 36.f * Range * Range));
     }
     for (int32 I = IndoorCount; I < Fixtures.Num(); ++I)
         Fixtures[I]->SetVisibility(false);
@@ -507,10 +512,16 @@ void FDhakaStage::Tick(float Dt)
                 Game.avatar.zoom = .74f;
                 Game.avatar.yaw += 36;
             }
+            // Hold the same wet intersection through daylight, sunset and rain.
+            if (SmokeFrame == 241 || SmokeFrame == 271 || SmokeFrame == 301)
+            {
+                Game.sim.clock = SmokeFrame == 241 ? 540 : SmokeFrame == 271 ? Game.sim.weather.sunset - 20 : 1260;
+                Game.population.updatePeople();
+            }
             if (SmokeFrame >= 59 && SmokeFrame % 30 == 29)
                 FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
                     FString::Printf(TEXT("Lighting-%03d.png"), SmokeFrame), false, false);
-            if (SmokeFrame == 245)
+            if (SmokeFrame == 335)
                 Game.quit = true;
         }
         else if (FacadePreview)
@@ -950,6 +961,11 @@ void FDhakaStage::Tick(float Dt)
             {
                 Game.sim.weather.wetness = 1;
                 Game.sim.weather.puddles = .68f;
+                if (SmokeFrame >= 301)
+                {
+                    Game.sim.weather.rain = .78f;
+                    Game.sim.weather.cloud = .88f;
+                }
             }
             if (SmokeFrame <= 90 || (SmokeFrame >= 151 && SmokeFrame <= 210))
             {
