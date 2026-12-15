@@ -15,11 +15,27 @@ sys.path.insert(0, str(ROOT))
 import world
 from bake import bake, digest
 from facades import dress
-from models import STREET, details, glb, street_lods
+from models import STREET, details, glb, shop_props, street_lods
 from vehicles import FLEET, vehicle
 
 
 class BakeTest(unittest.TestCase):
+    def test_shop_props(self):
+        props = list(shop_props(ROOT / 'Data/Art/PolyHaven'))
+        self.assertEqual([(model, name) for model, name, _ in props],
+                         [(923, 'chair'), (924, 'crate'), (925, 'cup'), (926, 'teapot'),
+                          (927, 'apple'), (928, 'lemon'), (929, 'lime')])
+        for model, name, arrays in props:
+            with self.subTest(name=name):
+                xyz, normals, tint, uv, _, faces, image, _ = arrays
+                count = len(xyz) // 12
+                self.assertEqual([len(normals), len(tint), len(uv)], [count*12, count*4, count*8])
+                self.assertTrue(all(i < count for i, in struct.iter_unpack('<I', faces)))
+                self.assertAlmostEqual(min(y for _, y, _ in struct.iter_unpack('<3f', xyz)), 0, delta=.001)
+                self.assertEqual(bool(image), name != 'teapot')
+                self.assertTrue(all(0 <= v <= 1 and (0 <= u <= 1 or (name == 'cup' and u == -2))
+                                    for u, v in struct.iter_unpack('<2f', uv)))
+
     def test_traffic_meshes(self):
         self.assertEqual(len(FLEET), 6)
         for name, spec in FLEET.items():

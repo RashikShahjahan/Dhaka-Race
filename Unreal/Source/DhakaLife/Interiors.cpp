@@ -75,9 +75,9 @@ struct Fittings
         }
     }
 
-    void round(float x, float y, float z, float base, float top, float height, int colour, int finish = 255)
+    void round(float x, float y, float z, float base, float top, float height, int colour, int finish = 255,
+               int n = 12)
     {
-        constexpr int n = 12;
         V3 a{x, y, z}, b{x, y + height, z};
         for (int i = 0; i < n; ++i)
         {
@@ -110,14 +110,6 @@ struct Fittings
             if (flowers)
                 round(tip.X, tip.Y, tip.Z, .06f, .105f, .115f, goods[i % 2]);
         }
-    }
-
-    void cup(float x, float y, float z)
-    {
-        round(x, y, z, .14f, .15f, .024f, cream);
-        round(x, y + .024f, z, .062f, .095f, .145f, 0xfffcdf);
-        round(x, y + .169f, z, .082f, .082f, .004f, 0x874224);
-        box(x + .095f, y + .105f, z, .08f, .068f, .031f, cream);
     }
 
     void rack(float x, Layout layout)
@@ -195,23 +187,13 @@ struct Fittings
         }
     }
 
-    void table(float x, float z, int accent)
+    void table(float x, float z)
     {
-        round(x, .02f, z, .38f, .29f, .09f, dark);
+        round(x, 0, z, .38f, .29f, .11f, dark, 255, 40);
         round(x, .1f, z, .095f, .08f, .64f, dark);
-        round(x, .74f, z, .66f, .66f, .09f, honey);
-        cup(x + .24f, .83f, z - .22f);
-        cup(x - .24f, .83f, z + .22f);
-        for (float direction : {-1.f, 1.f})
-        {
-            float seat = z + direction * 1.01f;
-            for (float dx : {-.21f, .21f})
-                for (float dz : {-.18f, .18f})
-                    box(x + dx, .22f, seat + dz, .065f, .44f, .065f, wood);
-            box(x, .46f, seat, .56f, .095f, .54f, accent);
-            box(x, .77f, seat + .25f * direction, .56f, .61f, .07f, wood);
-            box(x, .86f, seat + .25f * direction, .45f, .28f, .08f, honey);
-        }
+        round(x, .74f, z, .63f, .66f, .03f, wood, 255, 48);
+        round(x, .77f, z, .66f, .66f, .045f, wood, 255, 48);
+        round(x, .815f, z, .66f, .645f, .015f, honey, 255, 48);
     }
 
     void island(float x, Layout layout, int accent)
@@ -219,7 +201,7 @@ struct Fittings
         float z = islandZ;
         if (layout == Layout::Tea || layout == Layout::Restaurant)
         {
-            table(x, z, accent);
+            table(x, z);
             return;
         }
         if (layout == Layout::Bank || layout == Layout::Travel || layout == Layout::Lobby ||
@@ -262,17 +244,8 @@ struct Fittings
                     box(x + .24f, 1.03f + i * .17f, pos, .065f, .165f, .73f, cream);
                 }
             }
-            else
-            {
+            else if (k != 0)
                 box(x, .98f, pos, 1.16f, .11f, .78f, dark);
-                for (int i = -2; i <= 2; i++)
-                    for (int j = -1; j <= 1; j++)
-                    {
-                        float px = x + i * .21f, pz = pos + j * .23f;
-                        round(px, 1.02f, pz, .075f, .105f, .12f, goods[k + 1]);
-                        round(px, 1.14f, pz, .105f, .055f, .065f, goods[k + 1]);
-                    }
-            }
         }
     }
 
@@ -344,15 +317,7 @@ struct Fittings
         box(1.24f, 1.08f, 1.63f, .58f, .12f, .41f, dark);
         box(1.24f, 1.3f, 1.62f, .47f, .34f, .09f, 0x192c31);
         box(1.24f, 1.3f, 1.56f, .39f, .25f, .04f, 0x7ad3b5, 0);
-        if (cafe)
-        {
-            for (int i = 0; i < 3; i++)
-                cup(-1.8f + i * .38f, 1.02f, 1.52f);
-            round(-2.5f, 1.02f, 1.62f, .23f, .24f, .52f, brass, 75);
-            round(-2.5f, 1.54f, 1.62f, .24f, .08f, .1f, brass);
-            round(-2.5f, 1.64f, 1.62f, .04f, .04f, .065f, dark);
-        }
-        else
+        if (!cafe)
             for (int i = 0; i < 3; i++)
                 box(-1.74f, 1.06f + .07f * i, 1.67f, .62f, .065f, .41f, goods[i]);
         plant(2.68f, 1.02f, 1.67f, true);
@@ -393,18 +358,56 @@ void Interactions::exitBuilding()
 
 void Scene::drawRoom()
 {
+    using namespace RoomLayout;
     auto& shop = actions.venue();
     Layout layout = layoutOf(shop);
     int id = 910 + int(layout);
     if (!city.meshes.count(id))
         Fittings{city.meshes[id]}.build(layout);
     draw(id, {});
+    const bool cafe = layout == Layout::Tea || layout == Layout::Restaurant;
+    // Match the clerk's hand height and the existing seated poses.
+    constexpr V3 cupScale{1.75f, 1.75f, 1.75f};
+    if (cafe)
+    {
+        for (float x : {-islandX, islandX})
+            for (float side : {-1.f, 1.f})
+            {
+                draw(Chair, {x, 0, islandZ + side * seatOffset}, side > 0 ? 0 : 180, {1, 1.12f, 1});
+                draw(Cup, {x - side * .19f, .83f, islandZ + side * .32f}, side * 72, cupScale);
+            }
+        for (int i = 0; i < 3; ++i)
+            draw(Cup, {-1.8f + i * .38f, 1.02f, 1.52f}, 110, cupScale);
+        draw(Teapot, {-2.39f, 1.02f, 1.62f}, 105, {2, 2, 2}).Texture = Cup;
+    }
+    else if (layout == Layout::Market)
+        for (float x : {-islandX, islandX})
+        {
+            draw(Crate, {x, .945f, islandZ}, 90, {1.85f, 1.85f, 1.85f});
+            // Stack the lemons inside the lattice. Vary orientation and size across each tray.
+            auto fruit = [&](int id, float z, float y, int cols, int rows, float spacing, float size)
+            {
+                for (int i = 0; i < cols; ++i)
+                    for (int j = 0; j < rows; ++j)
+                    {
+                        float angle = 137.5f * (i * rows + j) + y * 290 + x * 17;
+                        float scale = size * (1 + .045f * std::sin(angle * Rad));
+                        float px = x + (i - (cols - 1) * .5f) * spacing;
+                        float pz = z + (j - (rows - 1) * .5f) * spacing;
+                        draw(id, {px, y, pz}, angle, {scale, scale, scale});
+                    }
+            };
+            fruit(Apple, islandZ - .83f, 1.035f, 6, 4, .18f, 1.78f);
+            fruit(Lime, islandZ + .83f, 1.035f, 7, 5, .153f, 2.4f);
+            for (int layer = 0; layer < 3; ++layer)
+                fruit(Lemon, islandZ, .965f + layer * .181f, 4, 3, .155f, 2.05f);
+        }
     lights = {{{-2.1f, 2.72f, 1.7f}, 5}, {{2.1f, 2.72f, 1.7f}, 5}, {{0, 2.8f, -1.8f}, 5}};
     V2 pos = avatar.room.pos;
     bool serving = std::abs(pos.X) < 2.7f && pos.Y < .22f;
     bool acting = !avatar.walking && seconds < avatar.gestureUntil;
     if (avatar.room.table)
-        actor({Role::Player, household.selected}, household.selected, {avatar.room.table * islandX, 0, islandZ - 1.01f},
+        actor({Role::Player, household.selected}, household.selected, {avatar.room.table * islandX, 0, islandZ - seatOffset},
               180, 1, Clip::Sit);
     else
         actor({Role::Player, household.selected}, household.selected, at(pos),
@@ -433,19 +436,13 @@ void Scene::drawRoom()
         if (!shop.stock.empty())
         {
             // Keep the display where it was when a customer interrupted.
-            bool cafe = layout == Layout::Tea || layout == Layout::Restaurant;
-            int item = cafe ? 921 : 922;
-            if (!city.meshes.count(item))
+            constexpr int package = 922;
+            if (!cafe && !city.meshes.count(package))
             {
-                Fittings goods{city.meshes[item]};
-                if (cafe)
-                    goods.cup(0, 0, 0);
-                else
-                {
-                    goods.box(0, .085f, 0, .18f, .17f, .14f, 0xb74927);
-                    goods.box(0, .09f, 0, .182f, .07f, .142f, 0xffd980);
-                    goods.box(0, .18f, 0, .19f, .02f, .15f, 0x31796b);
-                }
+                Fittings goods{city.meshes[package]};
+                goods.box(0, .085f, 0, .18f, .17f, .14f, 0xb74927);
+                goods.box(0, .09f, 0, .182f, .07f, .142f, 0xffd980);
+                goods.box(0, .18f, 0, .19f, .02f, .15f, 0x31796b);
             }
             if (!serving)
                 staff.sortingTime += animationDt;
@@ -459,10 +456,12 @@ void Scene::drawRoom()
             // Slide the item under the outstretched hand. Leave it on the
             // customer's side until the clerk resumes tidying the counter.
             V2 display{x, -1.9f};
+            // Keep the fingers alongside the handle rather than over the tea.
+            const float grip = cafe ? .135f : .045f;
             if (handingOver)
             {
                 V2 f = forward(staff.yaw);
-                V2 offer = V2{0, -2.33f} + f.side() * (staff.hand.X - .045f) + f * (staff.hand.Z - .12f);
+                V2 offer = V2{0, -2.33f} + f.side() * (staff.hand.X - grip) + f * (staff.hand.Z - .12f);
                 staff.counterOffset = staff.counterOffset + (offer - display - staff.counterOffset) *
                                       (1 - std::exp(-18 * animationDt * staff.reach));
             }
@@ -471,15 +470,19 @@ void Scene::drawRoom()
                 float beat = std::fmod(t, 4.f);
                 staff.reach = smooth(beat / .55f) * smooth((2.35f - beat) / .6f);
                 staff.counterOffset = staff.counterOffset * std::exp(-7 * animationDt * staff.reach);
-                staff.hand = {x + staff.counterOffset.X + .045f, 1.14f, -.33f - staff.counterOffset.Y};
+                staff.hand = {x + staff.counterOffset.X + grip, 1.14f, -.33f - staff.counterOffset.Y};
                 staff.lean = .18f * staff.reach;
                 staff.headPitch = -.39f * staff.reach;
                 staff.headYaw = -std::atan2(x + staff.counterOffset.X, .48f) * staff.reach;
             }
-            draw(item, at(display + staff.counterOffset, 1.02f));
+            V3 position = at(display + staff.counterOffset, 1.02f);
+            if (cafe)
+                draw(Cup, position, 90, cupScale);
+            else
+                draw(package, position);
         }
-        if (layout == Layout::Tea || layout == Layout::Restaurant)
-            actor({Role::Customer, 0}, 17 + seed % 8, {-islandX, 0, islandZ + 1.01f}, 0, 1, Clip::Sit);
+        if (cafe)
+            actor({Role::Customer, 0}, 17 + seed % 8, {-islandX, 0, islandZ + seatOffset}, 0, 1, Clip::Sit);
         else if (layout == Layout::Market || layout == Layout::Fabric || layout == Layout::Flowers)
             actor({Role::Customer, 0}, 19 + seed % 8, {islandX, 0, 2.63f}, 180, 1, Clip::Browse);
     }
@@ -491,7 +494,6 @@ void Scene::drawRoom()
             actions.prompt = {Target::Store, avatar.room.site, avatar.room.sign, {0, -2.64f}, 0, "Talk to staff"};
         else if (sim.openNow() && !shop.stock.empty() && std::abs(pos.X) > 1.35f && pos.Y > .22f && pos.Y < 2.8f)
         {
-            bool cafe = layout == Layout::Tea || layout == Layout::Restaurant;
             V2 display{pos.X < 0 ? -islandX : islandX, -islandZ};
             actions.prompt = {cafe ? Target::Table : Target::Store,    avatar.room.site, avatar.room.sign, display, 0,
                               cafe ? "Order at table" : "Browse goods"};

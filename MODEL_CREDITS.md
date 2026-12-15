@@ -1,5 +1,23 @@
 # Dhaka Life model credits
 
+## Poly Haven shop props
+
+The [CC0](https://polyhaven.com/license) models in `Unreal/Data/Art/PolyHaven` are local GLBs with one embedded 1K diffuse JPEG each. The game uses their mesh normals and its own material finishes. No downloads are required to build or play.
+
+| Source | Adaptation | Triangles per instance |
+| --- | --- | ---: |
+| [Plastic Monobloc Chair 01](https://polyhaven.com/a/plastic_monobloc_chair_01) | Floor pivot and seat height fitted to the sitting animation | 3,356 |
+| [Tea Set 01](https://polyhaven.com/a/tea_set_01) | Small cup 01 with circular saucer 03 and an added milk tea surface | 1,302 |
+| [Tea Set 01](https://polyhaven.com/a/tea_set_01) | Teapot 01 with its lid, sharing the cup texture | 2,500 |
+| [Plastic Crate 01](https://polyhaven.com/a/plastic_crate_01) | Produce display with open lattice sides | 10,272 |
+| [Food Apple 01](https://polyhaven.com/a/food_apple_01) | Front tray | 408 |
+| [Lemon](https://polyhaven.com/a/lemon) | Three layers in each crate | 300 |
+| [Food Lime 01](https://polyhaven.com/a/food_lime_01) | Back tray | 401 |
+
+The tea set, crate and fruit were simplified with meshoptimizer 0.24.0 before export. Keep the GLB meshes named `chair`, `cup`, `teapot`, `crate`, `apple`, `lemon` and `lime` with transforms applied in metres. The baker selects each mesh by name and ignores scene transforms.
+
+## Character and prop kits
+
 The additional models packed into `Unreal/Data/City/art.bin` are from the following [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) collections. The app includes the credits in `Dhaka/ATTRIBUTION.txt` and loads everything locally.
 
 * **Quaternius** contributed the source designs for the modular clothing, hair and backpack. See [Ultimate Modular Characters](https://quaternius.com/packs/ultimatemodularcharacters.html), [Ultimate Modular Women](https://quaternius.com/packs/ultimatemodularwomen.html), [Universal Base Characters](https://quaternius.com/packs/universalbasecharacters.html) and [Survival Pack](https://quaternius.com/packs/survival.html).

@@ -650,7 +650,22 @@ void FDhakaStage::Tick(float Dt)
                 Game.avatar.interactionPoint = {-.25f, -1.35f};
                 Game.avatar.gestureUntil = Game.scene.seconds + 1.45f;
             }
-            if (SmokeFrame == 482)
+            if (SmokeFrame == 465)
+            {
+                Game.avatar.room.table = -1;
+                Game.avatar.room.pos = {-2.f, 1.2f};
+            }
+            if (SmokeFrame == 485)
+            {
+                auto Market = std::find_if(Game.city.sites.begin(), Game.city.sites.end(), [&](const Site& S)
+                {
+                    return S.model <= 16 && !Game.city.stores[S.model].empty() &&
+                           Game.city.stores[S.model].front().kind == "market";
+                });
+                if (Market != Game.city.sites.end())
+                    Game.avatar.room = {int(Market - Game.city.sites.begin()), 0};
+            }
+            if (SmokeFrame == 502)
                 Game.quit = true;
             if (SmokeFrame >= (TrafficPreview ? 139 : 59) && SmokeFrame % 20 == 19)
                 FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
@@ -891,8 +906,12 @@ void FDhakaStage::Tick(float Dt)
             }
             else if (SmokeFrame < 445)
                 Scene.view({.1f, 1.24f, 2.1f}, -19, 9, .74f, false);
-            else
+            else if (SmokeFrame < 465)
                 Scene.view({0, 1.24f, 1.65f}, -61, 12, .94f, false);
+            else if (SmokeFrame < 485)
+                Scene.view({-3.12f, .87f, -.95f}, -69, 17, 1.22f, false);
+            else
+                Scene.view({-3.12f, 1.08f, -.95f}, -54, 20, .93f, false);
         }
         if (Game.ambience != SavedAmbience)
         {

@@ -1,4 +1,5 @@
 #include "Life.h"
+#include "RoomLayout.h"
 #include "../Source/DhakaRig/Studio.h"
 #include <cassert>
 #include <chrono>
@@ -1868,6 +1869,27 @@ int main(int argc, char** argv)
         {
             counter(model, sign);
             enter();
+            auto instances = [&](int mesh, int texture)
+            {
+                return std::count_if(g.scene.draws.begin(), g.scene.draws.end(), [&](const Draw& draw)
+                                     { return draw.Id == mesh && draw.Texture == texture; });
+            };
+            auto& venue = g.actions.venue();
+            if (venue.kind == "tea" || venue.kind == "hotel")
+            {
+                assert(instances(RoomLayout::Chair, RoomLayout::Chair) == 4);
+                assert(instances(RoomLayout::Teapot, RoomLayout::Cup) == 1);
+                assert(instances(RoomLayout::Cup, RoomLayout::Cup) == (venue.stock.empty() ? 7 : 8));
+                for (const Draw& draw : g.scene.draws)
+                    if (draw.Id == RoomLayout::Chair)
+                        assert((draw.Origin.Z - RoomLayout::islandZ) * draw.Z.Z > 0);
+            }
+            if (venue.kind == "market")
+            {
+                assert(instances(RoomLayout::Crate, RoomLayout::Crate) == 2);
+                for (int fruit : {RoomLayout::Apple, RoomLayout::Lemon, RoomLayout::Lime})
+                    assert(instances(fruit, fruit) > 0);
+            }
             key(6);
             assert(g.menus.panel == Panel::Interact && g.actions.menu.target.title == g.actions.venue().name);
             assert(!g.actions.menu.actions.empty() || g.actions.venue().kind == "transit");

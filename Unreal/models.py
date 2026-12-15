@@ -55,7 +55,7 @@ def gamma(value):
     return round(255 * (12.92 * value if value <= .0031308 else 1.055 * value ** (1 / 2.4) - .055))
 
 
-def glb(path, extra):
+def glb(path, extra=None, *, prop=None):
     """Use the same local axes, mesh layers and single embedded atlas as the original street kit."""
     with path.open('rb') as f:
         magic, version, length, size, kind = struct.unpack('<4sIII4s', read(f, 20))
@@ -101,10 +101,15 @@ def glb(path, extra):
     # Landmark signs and the ferry's decals are separate transformed meshes.
     # The studio's street facades instead share one coordinate system across layers.
     layers = doc['meshes'] if name in STREET[:16] else doc['meshes'][:1]
-    if name in STREET and doc.get('images'):
+    if prop:
+        layers = [mesh for mesh in doc['meshes'] if mesh.get('name') == prop]
+        if len(layers) != 1 or not doc.get('images'):
+            raise ValueError(f'Expected one textured {prop} mesh in {path}')
+    if (prop or name in STREET) and doc.get('images'):
         if len(doc['images']) != 1:
-            raise ValueError('DHK2 supports one atlas per street model')
+            raise ValueError('Expected one embedded atlas per textured model')
         image = bytes(view(doc['images'][0]['bufferView']))
+    smooth = prop in ('chair', 'crate', 'cup', 'teapot')
     for layer, mesh in enumerate(layers):
         for part in mesh['primitives']:
             if part.get('mode', 4) != 4:
@@ -121,7 +126,8 @@ def glb(path, extra):
                 for rgb in values(color, doc['accessors'][color]['type']):
                     colors.extend((*map(gamma, rgb[:3]), 255))
             else:
-                colors.extend(b'\xff' * (4 * len(points)))
+                # Glazed ceramics and moulded plastic use the smooth finish in M_Dhaka.
+                colors.extend((b'\xff\xff\xff\xf5' if smooth else b'\xff' * 4) * len(points))
             if image:
                 for u, v in values(attributes['TEXCOORD_0'], 'VEC2'):
                     uv.extend(struct.pack('<ff', u, 1 - v))
@@ -259,6 +265,31 @@ def traffic_parts(data):
                 break
 
 
+def shop_props(folder):
+    # IDs match RoomLayout.h. The two tea meshes share the cup's atlas.
+    yield 923, 'chair', glb(folder / 'plastic_monobloc_chair_01.glb', prop='chair')
+    yield 924, 'crate', glb(folder / 'plastic_crate_01.glb', prop='crate')
+    tea = folder / 'tea_set_01.glb'
+    cup = glb(tea, prop='cup')
+    # Milk tea just inside the cup rim. Negative U bypasses the porcelain atlas.
+    xyz, normals, colors, uv, _, indices, _, _ = cup
+    first = len(xyz) // 12
+    for i in range(24):
+        angle = i * math.tau / 24
+        xyz.extend(struct.pack('<3f', .0475 * math.cos(angle), .061, .0475 * math.sin(angle)))
+        normals.extend(struct.pack('<3f', 0, 1, 0))
+        colors.extend(bytes.fromhex('a35b29f5'))
+        uv.extend(struct.pack('<2f', -2, 0))
+        if i >= 2:
+            indices.extend(struct.pack('<3I', first, first + i, first + i - 1))
+    yield 925, 'cup', cup
+    pot = glb(tea, prop='teapot')
+    yield 926, 'teapot', (*pot[:6], b'', pot[7])
+    yield 927, 'apple', glb(folder / 'food_apple_01.glb', prop='apple')
+    yield 928, 'lemon', glb(folder / 'lemon.glb', prop='lemon')
+    yield 929, 'lime', glb(folder / 'food_lime_01.glb', prop='lime')
+
+
 def models(data, places):
     city = data / 'City'
     sources = {i: name for i, name in enumerate(STREET, 1)}
@@ -293,5 +324,7 @@ def models(data, places):
     for part in traffic_parts(data):
         append(*part)
     for model, name, arrays in additions((data / 'Art/Shopfronts.png').read_bytes()):
+        append(model, name, arrays)
+    for model, name, arrays in shop_props(data / 'Art/PolyHaven'):
         append(model, name, arrays)
     return meshes, block(b''.join(sizes), 12)
