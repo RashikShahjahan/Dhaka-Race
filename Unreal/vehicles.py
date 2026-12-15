@@ -388,28 +388,3 @@ def accessories():
         body = Body()
         body.box(0, 0, 0, 1, 1, 1, (tint, 0))
         yield model, 'lamp', body.arrays()
-
-
-
-def cabin(model):
-    """Frames and instrument panels exposed by opening the Studio windows."""
-    body = Body()
-    box = body.box
-    if model == 36:
-        for side in (-1, 1):
-            box(side*.141, .305, .167, .014, .17, .018, BLACK)
-            box(side*.141, .305, -.216, .014, .17, .018, BLACK)
-            box(side*.157, .318, .158, .04, .009, .01, METAL)
-        box(0, .226, .173, .282, .024, .051, BLACK)
-        box(0, .225, -.089, .274, .008, .269, 0x30423a)
-    else:
-        for side in (-1, 1):
-            box(side*.19, .423, .76, .024, .19, .032, BLACK)
-            box(side*.179, .446, .759, .208, .012, .015, BLACK)
-        box(0, .35, .754, .404, .03, .094, BLACK)
-        box(0, .255, -.018, .455, .018, 1.416, 0x3b4045)
-        for row in range(6):
-            for side in (-1, 1):
-                box(side*.15, .266, .42-.214*row, .119, .026, .107, 0x303644)
-                box(side*.15, .317, .375-.214*row, .117, .101, .026, 0x303644)
-    return body

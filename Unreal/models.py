@@ -6,7 +6,8 @@ import struct
 
 from facades import dress
 from streetscape import additions
-from vehicles import Body, FLEET, accessories, cabin, motorcycle, vehicle
+from vehicles import Body, FLEET, accessories, motorcycle, vehicle
+from transit import cng, coach, motor_axle
 
 
 # IDs are shared with layout.cpp and World.cpp. Landmark IDs follow the place table.
@@ -213,12 +214,17 @@ def traffic_parts(data):
         for i, axle in enumerate(axles.values()):
             yield 650+2*(model-21)+i, name+'_axle', axle.arrays()
 
+    yield 636, 'CNG', cng()
+    for front in (False, True):
+        yield 680+front, 'CNG axle', motor_axle(False, front)
+        yield 668+front, 'Bus axle', motor_axle(True, front)
+    bus_frame = coach()
+
     # The supplied Studio meshes are independent quads. Vertex spans cover
     # tyres, hubs and spokes, leaving the forks attached to the chassis.
     # Each entry is (first vertex, end vertex, axle), rear 1 and front 2.
     spans = {21: ((2128, 3808, 1), (4288, 5968, 1), (0, 1680, 2)),
-             30: ((632, 1080, 1), (2560, 3008, 1), (1080, 1528, 2), (3008, 3456, 2)),
-             36: ((448, 1344, 1), (0, 448, 2))}
+             30: ((632, 1080, 1), (2560, 3008, 1), (1080, 1528, 2), (3008, 3456, 2))}
     with gzip.open(data / 'Art/Studio.gz') as studio:
         def count():
             return struct.unpack('<I', read(studio, 4))[0]
@@ -228,7 +234,7 @@ def traffic_parts(data):
             group = 30 if 30 <= model <= 35 else model
             if group not in spans:
                 continue
-            expected = {21: 14816, 30: 6808, 36: 2632}
+            expected = {21: 14816, 30: 6808}
             if len(arrays[0]) != expected[group]*12:
                 raise ValueError(f'Update axle spans for changed Studio model {model}')
             parts = [[], [], []]
@@ -242,7 +248,7 @@ def traffic_parts(data):
                         break
                 parts[index].append(first)
             for index, quads in enumerate(parts):
-                if index and group != model:  # all six bus liveries share axles
+                if index and group == 30:  # all six bus liveries share axles
                     continue
                 mesh = []
                 for block_data, stride in zip(arrays[:5], STRIDES):
@@ -250,18 +256,18 @@ def traffic_parts(data):
                 mesh[2] = mesh[2].replace(bytes.fromhex('ff482500'), bytes.fromhex('911912ff'))
                 mesh.extend((b''.join(struct.pack('<6I', i, i+1, i+2, i, i+2, i+3)
                                       for i in range(0, len(quads)*4, 4)), b'', b''))
-                if not index and group in (30, 36):
-                    frame = cabin(group)
+                if not index and group == 30:
+                    frame = bus_frame
                     start = len(mesh[0])//12
-                    mesh[0] += frame.xyz
-                    mesh[1] += frame.normals
-                    mesh[2] += frame.colours
+                    mesh[0] += frame[0]
+                    mesh[1] += frame[1]
+                    mesh[2] += frame[2]
                     if mesh[3]:
-                        mesh[3] += struct.pack('<2f', -2, 0)*(len(frame.xyz)//12)
-                    mesh[5] += b''.join(struct.pack('<I', start+i) for i, in struct.iter_unpack('<I', frame.faces))
+                        mesh[3] += struct.pack('<2f', -2, 0)*(len(frame[0])//12)
+                    mesh[5] += b''.join(struct.pack('<I', start+i) for i, in struct.iter_unpack('<I', frame[5]))
                 slot = 600+model if not index else 650+2*(model-21)+index-1
                 yield slot, name, mesh
-            if model == 36:
+            if model == 35:
                 break
 
 

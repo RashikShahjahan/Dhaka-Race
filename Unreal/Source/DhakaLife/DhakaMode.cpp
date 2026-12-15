@@ -906,16 +906,18 @@ void FDhakaStage::Tick(float Dt)
                        (D.Id >= 621 && D.Id <= 695) || (D.Id >= 903 && D.Id <= 906);
             });
             constexpr int Fleet[] = {TrafficMotorcycle, 30, 37, 36, TrafficMotorcycle, 30};
+            constexpr int TransitFleet[] = {36, 30, 21, 36, 21, 30};
+            bool Transit = TrafficPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaTransitSmoke"));
             int Index = (SmokeFrame - 120) / 20;
             Vehicle Car;
-            Car.model = TrafficPreview ? Fleet[Index] : 37 + Index;
+            Car.model = TrafficPreview ? (Transit ? TransitFleet[Index] : Fleet[Index]) : 37 + Index;
             Car.driver.rolling = SmokeFrame * .008f;
             Car.driver.braking = TrafficPreview && Index >= 2;
             Car.driver.indicator = TrafficPreview ? -1 : 0;
-            bool Rear = TrafficPreview && Index >= 2;
+            bool Rear = TrafficPreview && Index >= 2 && !(Transit && Index == 4);
             Game.scene.drawVehicle(Car.model, Game.avatar.center, forward(Game.avatar.yaw - (Rear ? 40 : 135)),
                                    Car.scale(), Car.driver, 9);
-            float Size = Car.bus() ? .68f : Car.model == TrafficMotorcycle ? .29f : .446f;
+            float Size = Car.bus() ? .68f : Transit ? .32f : Car.model == TrafficMotorcycle ? .29f : .446f;
             Game.scene.view(at(Game.avatar.center, Car.bus() ? .33f : .20f),
                             Game.avatar.yaw, 14, Size, false);
         }

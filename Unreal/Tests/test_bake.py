@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT))
 import world
 from bake import bake, digest
 from facades import dress
-from models import STREET, details, glb, shop_props, street_lods
+from models import STREET, details, glb, shop_props, street_lods, traffic_parts
 from vehicles import FLEET, vehicle
 
 
@@ -62,6 +62,30 @@ class BakeTest(unittest.TestCase):
                 for axis, size in zip(zip(*struct.iter_unpack('<3f', xyz)), spec[:3]):
                     self.assertAlmostEqual(max(axis) - min(axis), size)
                 self.assertEqual(min(y for _, y, _ in struct.iter_unpack('<3f', xyz)), 0)
+
+    def test_transit_meshes(self):
+        meshes = {}
+        for slot, _, arrays in traffic_parts(ROOT / 'Data'):
+            self.assertNotIn(slot, meshes)
+            meshes[slot] = arrays
+        for slot in (621, *range(630, 637), 650, 651, 668, 669, 680, 681):
+            with self.subTest(slot=slot):
+                xyz, normals, tint, uv, _, indices, _, _ = meshes[slot]
+                count = len(xyz) // 12
+                self.assertEqual(len(normals), len(xyz))
+                self.assertEqual(len(tint), count*4)
+                self.assertIn(len(uv), (0, count*8))
+                self.assertTrue(all(i < count for i, in struct.iter_unpack('<I', indices)))
+                if 630 <= slot <= 636:
+                    self.assertTrue({0, 75, 201}.issubset(tint[3::4]))
+                if 630 <= slot <= 635:
+                    self.assertTrue({16, 17}.issubset(tint[3::4]))  # route signs
+        for slot, radius, hub in ((668, .105, -.491), (669, .105, .506),
+                                  (680, .071, -.170), (681, .071, .216)):
+            _, y, z = zip(*struct.iter_unpack('<3f', meshes[slot][0]))
+            self.assertAlmostEqual(min(y), 0)
+            self.assertAlmostEqual(max(y), 2*radius)
+            self.assertAlmostEqual((min(z)+max(z))/2, hub)
 
     def test_streetscape(self):
         from streetscape import additions

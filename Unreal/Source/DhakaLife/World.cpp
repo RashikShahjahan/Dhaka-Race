@@ -394,7 +394,7 @@ void Scene::drawVehicle(int model, V2 point, V2 dir, float scale, const Driver& 
     V3 bounds = city.meshes.at(model).size;
     float x = bus ? .16f : bike ? .02f : model == 36 ? .119f : bounds.X * .25f;
     float rear = bus ? -.84f : bike ? -.207f : model == 36 ? -.288f : -.5f * bounds.Z - .002f;
-    float front = bus ? .832f : bike ? .19f : model == 36 ? .24f : .5f * bounds.Z + .002f;
+    float front = bus ? .832f : bike ? .19f : model == 36 ? .255f : .5f * bounds.Z + .002f;
     float y = bus ? .208f : bike ? .16f : model == 36 ? .17f : bounds.Y * .62f - .053f;
     if (model == 37) y -= .02f;
     if (model == 39 || model == 41) y = bounds.Y * .54f - .038f;
