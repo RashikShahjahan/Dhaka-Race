@@ -4,6 +4,8 @@ This Mac project runs the game in the DhakaLife C++ module. UnrealBuildTool uses
 
 ## Play on Mac
 
+If the packaged app quits before the game appears, open [PlayPackaged.command](PlayPackaged.command). It launches the same build with Unreal's `-ansimalloc` option to work around an intermittent Mac startup crash in the Binned3 memory tracker. It also accepts the preview flags below.
+
 After packaging, open `Saved/StagedBuilds/Mac/DhakaLife.app` to run the standalone game. Open [Play.command](Play.command) to run the project in game mode through Unreal Editor. The script selects Xcode for this process. It builds on first use. After changing gameplay C++, run `./build-mac.sh` from this directory to rebuild. Open [DhakaLife.uproject](DhakaLife.uproject) in Unreal Editor and press Play to work in the editor. The Entry level starts empty because the game creates the city at runtime.
 
 - Walk with WASD or the arrows. Hold Control to jog or Shift to sprint. Drag or press Q and E to turn, including while standing still. Press C at street zoom to cycle between the right shoulder, left shoulder and centred views.
