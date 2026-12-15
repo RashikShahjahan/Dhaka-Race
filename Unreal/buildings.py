@@ -86,12 +86,35 @@ def rotate(x, z, side):
     return ((x, z), (-z, x), (-x, -z), (z, -x))[side]
 
 
+def pane_coordinates(xyz, paint):
+    """Map the single recessed pane in a bay before rotating the elevation.
+
+    The terrace also has a glass balustrade. Only the pane at the standard
+    reveal depth in architecture.py carries a room interior.
+    """
+    points = [(i, x, y) for i, (x, y, z) in enumerate(struct.iter_unpack('<3f', xyz))
+              if paint[4*i+3] == 78 and abs(z+.024) < .001]
+    if not points:
+        return {}
+    _, xs, ys = zip(*points)
+    left, bottom = min(xs), min(ys)
+    w, h = max(xs)-left, max(ys)-bottom
+    if min(w, h) < .001:
+        return {}
+    # Negative U bypasses the paint atlas. Leave a margin in V so even
+    # half-precision texture coordinates cannot round into the next room.
+    return {i: (-4+(x-left)/w, .0625+.875*(y-bottom)/h) for i, x, y in points}
+
+
 def assemble(parts, placements, level, palette=None):
     """Batch a row for instancing. Negative U selects the last visible LOD.
     Compact whole faces and transform normals by the inverse transpose."""
     positions, normals, colors, uv, triangles = (bytearray() for _ in range(5))
+    panes = {}
     for room, (name, x, z, side, scale) in enumerate(placements):
         xyz, n, paint, coords, _, faces, _, _ = parts[name]
+        if name not in panes:
+            panes[name] = pane_coordinates(xyz, paint)
         lookup = {}
         for tri in struct.iter_unpack('<3I', faces):
             u = struct.unpack_from('<f', coords, 8*tri[0])[0]
@@ -112,8 +135,12 @@ def assemble(parts, placements, level, palette=None):
                         rgb = palette.get(bytes(rgb), rgb)
                     colors.extend(rgb)
                     colors.append(paint[4*i+3])
-                    if paint[4*i+3] == 78:
-                        uv.extend(struct.pack('<ff', -2, room+.5))
+                    if i in panes[name]:
+                        u, v = panes[name][i]
+                        uv.extend(struct.pack('<ff', u, room+v))
+                    elif paint[4*i+3] == 78:
+                        # A glass railing is reflective but has no lit room.
+                        uv.extend(struct.pack('<ff', -1.5 if panes[name] else -2, room+.5))
                     else:
                         uv.extend(coords[8*i:8*i+8])
                 triangles.extend(struct.pack('<I', lookup[i]))

@@ -208,6 +208,15 @@ class BakeTest(unittest.TestCase):
             self.assertGreater(len(rows[0][5]), len(rows[1][5]))
             self.assertGreater(len(rows[1][5]), len(rows[2][5]))
             for mesh in rows:
+                # Every bay has a complete, stable set of window corners.
+                panes = {}
+                for tag, (u, v) in zip(mesh[2][3::4], struct.iter_unpack('<2f', mesh[3])):
+                    if tag == 78 and u <= -3:
+                        panes.setdefault(int(v), set()).add((u, v-int(v)))
+                self.assertEqual(len(panes), len(list(buildings.course(
+                    list(buildings.FAMILIES)[variant//4], variant%4)))-1)
+                for corners in panes.values():
+                    self.assertEqual(corners, {(x, y) for x in (-4, -3) for y in (.0625, .9375)})
                 x, y, z = bounds(mesh)
                 self.assertAlmostEqual(y[0], 0)
                 self.assertAlmostEqual(y[1], 3.2, places=5)

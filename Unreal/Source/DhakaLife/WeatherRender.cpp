@@ -98,13 +98,14 @@ void FDhakaStage::SetWeatherLighting(float Day, float Twilight, bool Outdoors)
                    : FVector4(.987, 1.018, 1.03, 1);
     Post.ColorGain = Outdoors ? FMath::Lerp(Gain, FVector4(.89, .991, 1.085, 1), Look) : FVector4(1, 1, 1, 1);
     Post.ColorSaturation = FVector4(1, 1, 1, Outdoors ? 1 - .23 * Look : 1);
-    Fog->SetFogDensity(.064f + .048f * Twilight + .18f * W.haze + .44f * W.fog);
+    // Keep the foreground clear, then separate distant blocks in humid air.
+    Fog->SetFogDensity(.085f + .076f * Twilight + .21f * W.haze + .16f * W.rain + .44f * W.fog);
     Fog->SetFogHeightFalloff(.22f + .65f * W.fog);
-    Fog->SetStartDistance(FMath::Lerp(480.f, 52.f, FMath::Max(W.fog, .70f * W.rain)));
+    Fog->SetStartDistance(FMath::Lerp(365.f, 52.f, FMath::Max(W.fog, .70f * W.rain)));
     Fog->SetFogMaxOpacity(.62f + .36f * FMath::Max(W.fog, W.haze));
     const auto Noon = FMath::Lerp(FLinearColor(.63f, .72f, .81f), FLinearColor(.53f, .6f, .67f), W.cloud);
     auto Haze = FMath::Lerp(Noon, FLinearColor(.77f, .82f, .84f), W.fog);
-    Haze = FMath::Lerp(FLinearColor(.02f, .042f, .099f), Haze, Day);
+    Haze = FMath::Lerp(FLinearColor(.035f, .063f, .119f), Haze, Day);
     Fog->SetFogInscatteringColor(FMath::Lerp(Haze + FLinearColor(.2f, .28f, .4f) * W.flash,
                                               FLinearColor(.76f, .39f, .21f), .45f * Twilight * (1-W.cloud)));
     Fog->SetVisibility(Outdoors);
@@ -131,7 +132,7 @@ void FDhakaStage::DrawWeather()
     RoadFinish->SetScalarParameterValue(TEXT("FlowTime"), Game.scene.seconds);
     RoadFinish->SetScalarParameterValue(TEXT("Night"), Night);
     for (auto& Pair : Materials)
-        if (Pair.Key >= 1001 && Pair.Key <= 1026)
+        if ((Pair.Key >= 1001 && Pair.Key <= 1026) || Pair.Key == 1000 + Dhaka::Frontage)
         {
             auto* Material = CastChecked<UMaterialInstanceDynamic>(Pair.Value.Get());
             Material->SetVectorParameterValue(TEXT("Weather"), Finish);
