@@ -375,7 +375,10 @@ void GameUI::drawPhone()
              ink, 18);
         info(432, place.pastime + "   /   " + to_string(trip.duration) + " min   /   Tk " + to_string(trip.cost));
         half(0, 467, "Plan outing", schedule(trip));
-        half(1, 467, "Explore 3D", [this]() { game.explore(game.avatar.dest); }, true);
+        if (game.household.solo())
+            half(1, 467, "Find my car", pin(game.transport.sedan.pos, "Parked car"));
+        else
+            half(1, 467, "Explore 3D", [this]() { game.explore(game.avatar.dest); }, true);
         if (waypointName == place.name)
             half(0, 515, "Clear pin", [this]() { waypointName.clear(); });
         else
@@ -502,13 +505,14 @@ void GameUI::drawPhone()
             row(122 + j * 46.f, a.label + "   /   " + to_string(a.minutes) + " min   /   Tk " + to_string(a.price),
                 [this, j]() { game.actions.choose(j); });
         }
-        info(311, "Bus lines   " + to_string(game.transport.buses.size()) + " / 6", ink, 19);
+        info(311, "Bus lines   " + to_string(game.transport.ownedLines()) + " / 6 owned", ink, 19);
         if (!game.transport.buses.empty())
         {
             const auto& b = game.transport.buses[game.transport.line];
-            info(340, "Line " + to_string(game.transport.line + 1) + "   /   " + to_string(int(b.route.length())) +
-                          " m   /   " + busStatus(b));
-            info(363, to_string(b.riders) + " aboard   /   " + to_string(b.waiting.size()) + " waiting   /   " +
+            bool aboard = game.avatar.riding >= 0 && game.avatar.bus == game.transport.line;
+            info(340, string(b.publicLine ? "Public " : "Line ") + to_string(game.transport.line + 1) + "   /   " + to_string(int(b.route.length())) +
+                          " m   /   " + busStatus(b, aboard));
+            info(363, to_string(b.riders + int(aboard)) + " aboard   /   " + to_string(b.waiting.size()) + " waiting   /   " +
                       to_string(b.stops.size()) + " stops", teal, 14);
             info(382, to_string(b.trips) + " arrivals   /   Tk " + to_string(b.earnings) + " after costs", ink, 14);
             half(0, 402, "Next service",
@@ -517,6 +521,8 @@ void GameUI::drawPhone()
             {
                 const auto& pathNodes = game.transport.buses[game.transport.line].route.nodes;
                 game.resetView();
+                if (game.household.solo())
+                    game.avatar.beginPreview();
                 game.avatar.center =
                     (game.city.nodes[pathNodes.front()] + game.city.nodes[pathNodes.back()]) * (Units * .5f);
                 game.avatar.zoom = 10;
@@ -524,7 +530,10 @@ void GameUI::drawPhone()
                     game.avatar.zoom =
                         std::max(game.avatar.zoom, (game.city.nodes[n] * Units - game.avatar.center).length() * 1.28f);
             });
-            half(0, 450, "Retire without refund", [this]()
+            if (b.publicLine)
+                half(0, 450, "Pin terminal", pin(game.city.nodes[b.route.nodes.front()] * Units, "Public bus"));
+            else
+                half(0, 450, "Retire without refund", [this]()
             {
                 if (game.avatar.riding >= 0)
                     game.actions.leaveBus();
@@ -534,6 +543,8 @@ void GameUI::drawPhone()
             half(1, 450, "Follow bus", [this]()
             {
                 game.resetView();
+                if (game.household.solo())
+                    game.avatar.beginPreview();
                 game.avatar.bus = game.transport.line;
                 game.avatar.zoom = 1.58f;
             });
@@ -557,10 +568,12 @@ void GameUI::drawPhone()
                 });
             }
         }
-        if (game.transport.buses.size() < 6)
+        if (game.transport.ownedLines() < 6)
             half(0, 515, "Run a bus line", [this]()
             {
                 game.resetView();
+                if (game.household.solo())
+                    game.avatar.beginPreview();
                 game.avatar.planning = true;
                 game.avatar.zoom = std::max(game.avatar.zoom, 55.f);
                 game.notices.news = "Pick the first stop";
@@ -857,6 +870,8 @@ void GameUI::drawPhone()
         auto follow = [this]()
         {
             game.resetView();
+            if (game.household.solo())
+                game.avatar.beginPreview();
             game.avatar.tracked = focus;
             game.avatar.zoom = .69f;
             game.avatar.yaw = game.population.people[focus].activity == Travel ? game.population.people[focus].dir.yaw() : 0;

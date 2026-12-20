@@ -918,6 +918,12 @@ void Scene::street()
         {
             if (!visible(car.pos, 1))
                 continue;
+            if (avatar.inVehicle())
+            {
+                V3 size = city.meshes.at(car.model).size * car.scale();
+                if (blocked(car.pos, size.X, size.Z, car.dir.yaw()))
+                    continue;
+            }
             drawVehicle(car.model, car.pos, car.dir, car.scale(), car.driver, car.model == 21 ? 1 : car.riders);
             if (car.model == 21)
                 extra({Role::Rider, car.route}, car.route, car.pos + car.dir * .03f, car.dir.yaw() + 180,
@@ -1054,14 +1060,30 @@ void Scene::street()
             draw(23, at(p, .03f), i % 2 ? 213 : 33, {k, k, k});
         }
     }
+    const auto& sedan = transport.sedan;
+    if (sedan.model && visible(sedan.pos, 1) &&
+        (avatar.hire.nodes.empty() || !blocked(sedan.pos, .32f, .78f, sedan.dir.yaw())))
+        drawVehicle(sedan.model, sedan.pos, sedan.dir, sedan.scale(), sedan.driver, 0);
+    if (!avatar.transfer && !avatar.hire.nodes.empty())
+    {
+        Driver motion;
+        motion.rolling = avatar.travelled * Units;
+        V2 dir = forward(avatar.yaw);
+        drawVehicle(21, avatar.center, dir, .722f, motion, 0);
+        actor({Role::Rider, -1}, outfits[1], at(avatar.center + dir * .03f, .082f),
+              avatar.yaw + 180, .195f, Clip::Pedal);
+        actor({Role::Player, household.selected}, household.selected, at(avatar.center - dir * .19f, .145f),
+              avatar.yaw + 180, .195f, Clip::Sit);
+    }
     for (int j = 0; j < int(transport.buses.size()); ++j)
     {
         auto& b = transport.buses[j];
         V2 f{};
         auto p = city.busPosition(b, f);
-        if (visible(p, 2))
+        if (visible(p, 2) && (!avatar.inVehicle() || !blocked(p, .606f, 1.688f, f.yaw())))
         {
-            drawVehicle(30 + j, p, f, 1, b.driver, b.riders);
+            bool aboard = avatar.bus == j && avatar.riding >= 0 && !avatar.transfer;
+            drawVehicle(30 + j % 6, p, f, 1, b.driver, b.riders + int(aboard));
             if (b.driver.dwell > 0 || (b.trips == 0 && b.distance == 0))
                 actions.offer(Target::Bus, j, p + f * std::clamp((avatar.center - p).dot(f), -.78f, .78f));
         }
@@ -1136,7 +1158,7 @@ void Scene::street()
     }
     if (avatar.transfer)
         drawTransfer();
-    else if (avatar.tracked < 0 && avatar.bus < 0 && (!avatar.onFoot() || avatar.armLength > .102f))
+    else if (!avatar.inVehicle() && avatar.tracked < 0 && avatar.bus < 0 && (!avatar.onFoot() || avatar.armLength > .102f))
     {
         bool acting = !avatar.walking && seconds < avatar.gestureUntil;
         actor({Role::Player, household.selected}, household.selected,

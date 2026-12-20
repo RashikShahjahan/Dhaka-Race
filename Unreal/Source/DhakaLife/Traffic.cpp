@@ -112,6 +112,9 @@ float requestedStop(const Bus& bus, const Population& population)
         if ((candidate - bus.distance) * bus.sign > .001f && (target - candidate) * bus.sign > 0)
             target = candidate;
     };
+    if (bus.publicLine)
+        for (int stop : bus.stops)
+            consider(stop);
     for (int id : bus.passengers)
         consider(population.people[id].journey.exit);
     if (bus.riders < Bus::Capacity)
@@ -400,7 +403,7 @@ void Transport::syncTraffic()
 
 bool Transport::launch()
 {
-    if (preview.nodes.empty() || preview.length() < 300 || buses.size() >= 6)
+    if (preview.nodes.empty() || preview.length() < 300 || ownedLines() >= 6)
         return false;
     for (const auto& service : buses)
     {
@@ -438,11 +441,12 @@ void Transport::arrive(Bus& service)
     int pay = service.milliTaka / 1000;
     service.milliTaka %= 1000;
     service.earnings += pay;
-    budget.post(Account::Bus, pay);
+    if (!service.publicLine)
+        budget.post(Account::Bus, pay);
     ++service.trips;
     service.sign = -service.sign;
     service.driver = {};
-    service.driver.dwell = 6;
+    service.driver.dwell = service.publicLine ? 60 : 6;
     service.distance = service.sign > 0 ? 0 : service.route.length();
     stopAt(service, service.sign > 0 ? 0 : int(service.route.nodes.size()) - 1);
     service.riderOffset = 0;
@@ -637,7 +641,10 @@ void Transport::trafficStep(float dt, float time, bool local)
         };
         if (local)
         {
-            if (avatar.tracked < 0 && avatar.bus < 0)
+            if (avatar.driving)
+                for (float offset : {-.23f, 0.f, .23f})
+                    avoid(sedan.pos + sedan.dir * offset, .17f);
+            else if (avatar.tracked < 0 && avatar.bus < 0)
                 avoid(avatar.center, .1f);
             for (const auto& [id, mind] : population.nearby)
                 if (mind.task == Behaviour::Cross || mind.task == Behaviour::Walk ||

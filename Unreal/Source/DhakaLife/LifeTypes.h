@@ -195,7 +195,7 @@ struct Prompt
     float score = 1e6f;
     string title;
 };
-enum class Verb { Eat, Pack, Use, Wear, Gift, Greet, Directions, Schedule, Ride, Board, Deposit, Withdraw,
+enum class Verb { Eat, Pack, Use, Wear, Gift, Greet, Directions, Schedule, Quote, Ride, Board, Deposit, Withdraw,
                   Shift, Haircut, Rest, Profile, Share, AcceptTea };
 struct Choice
 {
@@ -216,6 +216,7 @@ struct StreetMenu
     Prompt target;
     string detail, feedback;
     vector<Choice> actions;
+    Route itinerary{};
 };
 struct Friend
 {
@@ -506,6 +507,7 @@ struct Bus
     int milliTaka = 0;
     vector<int> stops{}, waiting{}, passengers{};
     std::unordered_map<int, StopLink> catchment{};
+    bool publicLine = false;
     int receipts = 0;
     void indexStops(const City& city);
     double riderOffset = 0; // passenger-metres relative to carrying today's load from the terminal

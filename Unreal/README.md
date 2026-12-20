@@ -18,15 +18,25 @@ Existing Maya and Rafi saves keep the two-person controls described below. To cr
 
 - Walk with WASD or the arrows. Hold Control to jog or Shift to sprint. Drag or press Q and E to turn, including while standing still. Press C at street zoom to cycle between the right shoulder, left shoulder and centred views.
 - Press V or choose **Wardrobe** in Settings. Browse 28 looks per player and select clothing and hair colours. The household save remembers each look. Applying a purchased textile selects its colours again.
-- Scroll to zoom, then double-click a point on the map to return to the street.
+- Scroll to zoom. Double-click the map to return to street view. Solo players pin the clicked point and return to their original position. Two-person saves move to the chosen street.
 - Walk up to a storefront, resident, parked rickshaw or boarding bus at street zoom. Tap E or click the prompt to interact. Click an action to confirm. Escape closes the menu.
 - Press I for the shared bag. In a two-person save, Tab changes who uses an item. Both controls also work at home.
-- Press M and type a place name. Select a result and choose Explore 3D or plan an outing.
+- Press M and type a place name. Select a result to pin it or plan an outing. Two-person saves also offer Explore 3D.
 - Press L to inspect residents and their schedules. Find a walker follows the nearest scheduled traveller.
 - Press B to open bus lines. Start a route, pick two street stops at least 300 route metres apart and launch the line. Up to six services can share the household wallet.
 - Press N to enter or leave the apartment. Tab switches housemates in two-person saves. Click Activities to plan activities, order food or call a neighbour. Two-person saves also support A for Activities. F restores the apartment camera. Use Fit to see all the furniture.
 - Space pauses. Keys 1, 2 and 3 select speed. Escape closes panels, clears tracking or opens settings.
 - Start with `./Play.command -home` to go directly to the apartment.
+
+### Getting around
+
+New and existing solo characters have a sedan and an independent public bus line near their chosen home. The first load of an older solo save adds both. Existing household lines keep their routes.
+
+- **Drive and park.** Press **M → Pin destination** before setting off. Walk up to the car and press **F**. Hold **W** to accelerate, **A/D** to steer and **S** to brake or reverse. Release the pedals to coast to a stop. Press **F** to park and step onto the pavement. **M → Find my car** pins its position. Rain and fog reduce the top speed.
+- **Hire a rickshaw.** Press **B** on foot or tap **E** beside a parked driver. Pick a destination to preview the route. The gold dot marks the destination. Accept the quoted price or bargain for a lower fare and two extra minutes. The discount is smaller in rain. Payment comes out of the travel budget on confirmation. Watch the journey, use **2** or **3** to speed up time, or press **Esc** to get off early without a refund.
+- **Catch the public bus.** Press **B → Pin terminal** for the home end of the route. **Fit route** shows stops and the moving bus. Return to street view and tap **E** beside the bus while it boards. Check the direction, fare and estimated time before paying. Walk or press **Esc** to get off early. The service runs both ways, stops even without a request and carries residents. It cannot be retired and pays no household income. You can still run six lines of your own.
+
+Parking survives a reload. Saving during a drive or ride returns you to a nearby pavement on load. The home shortcut **N** remains available on foot.
 
 ### Spatial sound
 
@@ -91,7 +101,7 @@ The clock pauses while the menu is open. Spending respects money reserved for ho
 - Most counters open daily from 06:15 through 21:50. The bag holds six purchases. Food and drinks restore needs. Gifts go to the other housemate. Applying a textile consumes it and changes the selected character’s clothing colours.
 - At a bank, transfer Tk 100 or 500 between the household wallet and savings. A salon visit improves cleanliness and mood. A free housemate with at least 25 energy can earn Tk 53 for an hour of packing at a mill.
 - Introduce yourself to a scheduled walker, view their day or ask for the bearing and straight-line distance to a landmark. Each resident remembers conversations and gifts separately for each housemate. Background walkers can give directions.
-- Parked rickshaws and travel agencies offer up to four nearby destinations. Choosing a fare advances time and moves the player to the destination. Tap E beside a household bus while it boards to ride to the terminal. Escape or walking gets you off early.
+- Parked rickshaws and travel agencies offer up to four nearby destinations. In two-person saves, choosing a fare advances time and moves the player to the destination. Tap E beside a household bus while it boards to ride to the terminal. Escape or walking gets you off early.
 
 [Interactions.cpp](Source/DhakaLife/Interactions.cpp) builds the actions for the current target. [shops.json](Data/City/shops.json) sets sign positions and names. [stock.json](Data/City/stock.json) maps sign names or shop types to up to five [catalog](Data/City/catalog.json) IDs. A sign name takes precedence. Keep item IDs stable across saves.
 
@@ -116,6 +126,8 @@ The second command stages offline data and builds the Mac editor module. [Materi
 Run `./Play.command -DhakaPhoneSmoke -RenderOffscreen -unattended -nosound` to capture the street HUD, launcher and nine app screens in `Saved/Phone-00.png` through `Saved/Phone-10.png`. The test also takes a HUD-free photo through Camera.
 
 Run `./Play.command -DhakaCreatorSmoke -RenderOffscreen -unattended -nosound` to capture the three setup screens, apartment and street in `Saved/Creator-*.png`.
+
+Run `./Play.command -DhakaCreatorSmoke -DhakaTransport -RenderOffscreen -unattended -nosound` to drive and park in Banasree, negotiate a rickshaw ride and get off early. The replay then places the player beside a stopped public bus to check boarding, riding and dismounting. Check `Saved/Transport-*.png` and the transport entries in the game log.
 
 Run `./Play.command -DhakaCreatorSmoke -DhakaHomeWalk -RenderOffscreen -unattended -nosound` to replay walking downstairs to the street, returning by lift, riding down and climbing back up to cook. Check `Saved/HomeWalk-*.png` for unobstructed views of the player on both routes. The game log records the prompt at each E press.
 
@@ -259,7 +271,7 @@ At close range, each axle samples the surface under its tyres. The chassis follo
 
 Use **B → Follow bus** on an active line to see speed, waiting and boarding status. Traffic keeps left. Motorcycles filter through slow queues, and pedal rickshaws favour gaps near the kerb. Both check the available width, nearby pedestrians and room to merge. Cars can pass slower rickshaws on wide, undivided roads. Drivers vary in acceleration, following distance and patience. At unsignalled junctions, waiting time, road width, proximity and driver assertiveness decide who goes first. A queue filling the exit can hold vehicles at the previous junction even on green.
 
-Ambient buses stop at irregular distances outside junctions to exchange passengers. Household buses call at intermediate stops when somebody wants to get off or a passenger is waiting in their direction. Only household lines accept the player. At street zoom, look through the windows for drivers and riders. Wheels turn with distance travelled. Brake lights respond to deceleration and stops, and amber indicators flash for turns, lateral moves and bus pickups. A sudden obstruction or a prolonged close blockage can trigger a horn from the affected vehicle. A driver waiting at a red light alone stays quiet.
+Ambient buses stop at irregular distances outside junctions to exchange passengers. Household buses call at intermediate stops when somebody wants to get off or a passenger is waiting in their direction. Players can board household lines and the solo public service. Ambient buses are scenery. At street zoom, look through the windows for drivers and riders. Wheels turn with distance travelled. Brake lights respond to deceleration and stops, and amber indicators flash for turns, lateral moves and bus pickups. A sudden obstruction or a prolonged close blockage can trigger a horn from the affected vehicle. A driver waiting at a red light alone stays quiet.
 
 Run `./test-native.sh --traffic` for controlled gap, pickup, spillback and vehicle rendering checks. Run `./test-native.sh --audio` to check the horn triggers and hear the soundscape. For close views of the motorcycle, bus, taxi and CNG, run `./Play.command -DhakaTrafficSmoke -RenderOffscreen -unattended -nosound`. Add `-DhakaTransitSmoke` for front and rear views of the CNG, bus and cycle rickshaw from the [Blender library](../Tools/Blender/README.md). The six images under `Saved/Traffic-*.png` show the same vehicle parts used on the street.
 
@@ -311,7 +323,7 @@ Tap a shop in **People & shops** to pin the exact entrance. Buy something there 
 
 Movement accelerates and brakes in character metres on streets and in shops. The street camera shortens its boom against oriented obstacles and eases back out when clear. At very short distances the player mesh hides to keep the view unobstructed.
 
-[DhakaAnim.cpp](Source/DhakaLife/DhakaAnim.cpp) blends a running stride, arm swing, leaning and pivot steps over the existing clips before terrain correction. Two-bone arm IK reaches for the counter and vehicle handrail and positions the wrists for props. A nonempty shared bag puts a tote in the street player's hand. Opening the phone while standing takes priority over a rain umbrella. Physical rickshaws and buses play boarding and dismount sequences. Phone bookings and travel counters still take you straight to the destination.
+[DhakaAnim.cpp](Source/DhakaLife/DhakaAnim.cpp) blends a running stride, arm swing, leaning and pivot steps over the existing clips before terrain correction. Two-bone arm IK reaches for the counter and vehicle handrail and positions the wrists for props. A nonempty shared bag puts a tote in the street player's hand. Opening the phone while standing takes priority over a rain umbrella. Physical rickshaws and buses play boarding and dismount sequences. Solo phone bookings and travel counters use the same street routes as parked drivers.
 
 The shared character material adjusts head and eye proportions in the animated head frame for all 58 bodies. Fabric folds, skin colour and hair highlights follow the mesh through each pose. Street crowds also vary in build, facial proportions and woven patterns. Each variation is tied to the person so it survives reuse of a skeletal mesh component. The eye bone blinks independently of the stride. [Materials.py](Materials.py) animates brows and lips in head space and moves loose hair and clothing with wind and stride. Voiced outings use a 40 ms window of the neighbour’s recording to drive mouth opening. Unvoiced conversations use timed gestures. The wardrobe changes the 3D character. HUD portraits stay the same.
 

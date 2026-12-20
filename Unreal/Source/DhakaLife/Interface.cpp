@@ -53,6 +53,35 @@ void GameUI::open(Panel next)
     }
 }
 
+// North-up preview uses the same street nodes as the trip the player is buying.
+static void drawItinerary(Canvas map, const City& city, const Route& route)
+{
+    V2 low = city.nodes[route.nodes.front()], high = low;
+    for (int id : route.nodes)
+    {
+        V2 p = city.nodes[id];
+        low = {std::min(low.X, p.X), std::min(low.Y, p.Y)};
+        high = {std::max(high.X, p.X), std::max(high.Y, p.Y)};
+    }
+    V2 mid = (low + high) * .5f;
+    float span = std::max({high.X - low.X, high.Y - low.Y, 100.f}) * 1.2f;
+    auto project = [&](int id) { return V2{160, 160} + (city.nodes[id] - mid) * (320 / span); };
+    map.rect({-10, -10, 340, 386}, paper, 255, 14);
+    map.image({0, 0, 320, 320}, -2, {.46f + (mid.X - span / 2) / 32000,
+              .565f - (mid.Y + span / 2) / 32000, span / 32000, span / 32000});
+    V2 start = project(route.nodes.front()), last = start;
+    for (int id : route.nodes)
+    {
+        V2 next = project(id);
+        map.line(last, next, 5, teal);
+        last = next;
+    }
+    map.rect({start.X - 8, start.Y - 8, 16, 16}, ink, 255, 8);
+    map.rect({last.X - 9, last.Y - 9, 18, 18}, ink, 255, 9);
+    map.rect({last.X - 6, last.Y - 6, 12, 12}, gold, 255, 6);
+    map.label({0, 327, 320, 36}, "Gold pin   /   " + to_string(int(route.length())) + " m by road", 17, ink, true);
+}
+
 void GameUI::hud()
 {
     hits.clear();
@@ -191,6 +220,8 @@ void GameUI::hud()
         exploration();
         return;
     }
+    if ((panel == Panel::Interact || panel == Panel::Lines) && game.actions.menu.itinerary.nodes.size() > 1)
+        drawItinerary({*this, w - 875, h * .5f - 182}, game.city, game.actions.menu.itinerary);
     if (panel != Panel::Interact && panel != Panel::Bag && panel != Panel::Settings)
     {
         drawPhone();
@@ -471,13 +502,15 @@ void GameUI::exploration()
             c.label({20, y, 212, 26}, condition, 14, mint, true);
         }
     }
-    // The one permanent launcher doubles as the keyboard hint.
-    c.rect({w - 143, h - 63, 125, 45}, ink, 238, 16);
-    c.rect({w - 127, h - 53, 16, 25}, mint, 255, 4);
-    c.rect({w - 125, h - 51, 12, 19}, ink, 255, 2);
-    c.label({w - 104, h - 63, 59, 45}, "Phone", 17, paper, true);
-    c.label({w - 49, h - 63, 26, 45}, "P", 17, gold, true);
-    c.hit({w - 143, h - 63, 125, 45}, [this]() { open(Panel::Phone); });
+    if (!game.avatar.inVehicle())
+    {
+        c.rect({w - 143, h - 63, 125, 45}, ink, 238, 16);
+        c.rect({w - 127, h - 53, 16, 25}, mint, 255, 4);
+        c.rect({w - 125, h - 51, 12, 19}, ink, 255, 2);
+        c.label({w - 104, h - 63, 59, 45}, "Phone", 17, paper, true);
+        c.label({w - 49, h - 63, 26, 45}, "P", 17, gold, true);
+        c.hit({w - 143, h - 63, 125, 45}, [this]() { open(Panel::Phone); });
+    }
     if (game.avatar.room)
     {
         c.button({w - 160, 18, 142, 38}, "Exit to street", [this]() { game.actions.exitBuilding(); });
@@ -508,6 +541,16 @@ void GameUI::exploration()
             minimap();
         else
             c.button({w - 139, 18, 121, 40}, game.avatar.planning ? "Citywide" : "Street", [this]() { game.cityView(); });
+        if (game.avatar.inVehicle() || game.transport.besideCar())
+        {
+            string hint = "F   /   Drive your car";
+            if (game.avatar.driving)
+                hint = to_string(int(std::abs(game.transport.sedan.driver.velocity) * 3.6f)) + " km/h    /    F to park";
+            else if (!game.avatar.hire.nodes.empty())
+                hint = to_string(int(game.avatar.hire.length() - game.avatar.travelled)) + " m    /    Esc to get off";
+            c.rect({w * .5f - 135, 18, 270, 42}, ink, 230, 10);
+            c.label({w * .5f - 135, 18, 270, 42}, hint, 17, mint, true);
+        }
         if (game.avatar.planning)
         {
             c.button({w - 265, h - 63, 112, 45}, "Cancel", [this]()
@@ -530,7 +573,7 @@ void GameUI::exploration()
                     17, paper);
             c.label({w * .5f - 158, 48, 204, 26},
                     game.avatar.tracked >= 0 ? game.population.residentAction(game.avatar.tracked).label
-                                             : busStatus(game.transport.buses[game.avatar.bus]),
+                                             : busStatus(game.transport.buses[game.avatar.bus], game.avatar.riding >= 0),
                     15, mint);
             if (game.avatar.tracked >= 0)
                 c.button({w * .5f + 52, 29, 108, 38}, "See day", [this]() {

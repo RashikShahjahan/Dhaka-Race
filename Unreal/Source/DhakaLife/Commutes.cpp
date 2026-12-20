@@ -367,7 +367,7 @@ void Transport::stopAt(Bus& b, int stop)
     d.velocity = d.waiting = d.conflict = 0;
     d.brake = Brake::Stop;
     d.braking = true;
-    d.dwell = std::max(d.dwell, 4 + changes * .85f);
+    d.dwell = std::max(d.dwell, (b.publicLine ? 32 : 4) + changes * .85f);
 }
 
 void Transport::syncRiders()
@@ -407,7 +407,7 @@ void Transport::syncRiders()
 
 void Transport::retire()
 {
-    if (size_t(line) >= buses.size())
+    if (size_t(line) >= buses.size() || buses[line].publicLine)
         return;
     const auto& bus = buses[line];
     auto it = std::lower_bound(bus.route.cumulative.begin(), bus.route.cumulative.end(), bus.distance);

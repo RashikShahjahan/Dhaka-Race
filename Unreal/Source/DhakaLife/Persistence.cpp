@@ -18,8 +18,10 @@ bool SaveStore::save(const Game& game) const
         ((out << fields << ' '), ...);
         out << '\n';
     };
-    V2 position = game.avatar.riding >= 0 ? game.transport.nearestSidewalk(game.avatar.center) : game.avatar.center;
-    if (game.avatar.transfer.phase == Transfer::EnterRickshaw)
+    V2 position = (game.avatar.riding >= 0 || game.avatar.inVehicle()) ? game.transport.nearestSidewalk(game.avatar.center) : game.avatar.center;
+    if (game.avatar.previewing)
+        position = game.avatar.streetPosition;
+    if (!game.avatar.inVehicle() && game.avatar.transfer.phase == Transfer::EnterRickshaw)
         position = game.city.places[game.avatar.transfer.destination].spawn;
     put("DhakaNative9", game.sim.clock, game.household.budget.funds, game.household.bond, game.household.selected,
         game.household.palette, game.household.upgrades, game.household.visits, game.household.autonomy, game.music,
@@ -124,6 +126,15 @@ bool SaveStore::save(const Game& game) const
         put("PLAYER1", std::quoted(profile.name), std::quoted(profile.country), std::quoted(profile.occupation),
             profile.age, profile.district, profile.building, profile.apartment, profile.entrance.X,
             profile.entrance.Y, game.avatar.inside);
+    if (profile.active() && game.transport.sedan.model)
+    {
+        const auto& car = game.transport.sedan;
+        int line = -1;
+        for (int i = 0; i < int(game.transport.buses.size()); ++i)
+            if (game.transport.buses[i].publicLine)
+                line = i;
+        put("TRANSPORT1", car.pos.X, car.pos.Y, car.dir.yaw(), line);
+    }
     put("END");
     out.close();
     return out.good() && std::rename(tmp.c_str(), saveFile.c_str()) == 0;
@@ -177,7 +188,7 @@ bool SaveStore::restore(Game& game) const
             r.queue.push_back(p);
         }
     }
-    if (!(in >> count) || count < 0 || count > 6)
+    if (!(in >> count) || count < 0 || count > 7)
         return false;
     vector<Bus> lines(count);
     for (auto& b : lines)
@@ -537,6 +548,25 @@ bool SaveStore::restore(Game& game) const
             !residents[1 - who].queue.empty())
             return false;
     }
+    Vehicle car{};
+    int publicIndex = -1;
+    if (profile.active() && version == "TRANSPORT1")
+    {
+        float yaw;
+        if (!(in >> car.pos.X >> car.pos.Y >> yaw >> publicIndex >> version) ||
+            !(car.pos.length() < 4000) || !(std::abs(yaw) <= 180.01f) ||
+            publicIndex < -1 || publicIndex >= int(lines.size()))
+            return false;
+        if (isAsphalt(game.city.streetHeight(car.pos)))
+        {
+            car.model = 38;
+            car.dir = forward(yaw);
+        }
+        if (publicIndex >= 0)
+            lines[publicIndex].publicLine = true;
+    }
+    if (lines.size() > 6 && publicIndex < 0)
+        return false;
     if (version != "END")
         return false;
     game.household.profile = profile;
@@ -584,6 +614,13 @@ bool SaveStore::restore(Game& game) const
     game.avatar.center = pos;
     game.avatar.yaw = angle;
     game.transport.buses = std::move(lines);
+    game.avatar.previewing = false;
+    game.avatar.driving = false;
+    game.avatar.hire = {};
+    game.avatar.transfer = {};
+    game.transport.sedan = car;
+    if (profile.active())
+        game.transport.initTransport(profile.entrance);
     game.household.family[0] = std::move(residents[0]);
     game.household.family[1] = std::move(residents[1]);
     game.sim.fraction = fraction;

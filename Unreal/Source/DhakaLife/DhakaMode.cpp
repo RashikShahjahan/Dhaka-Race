@@ -492,6 +492,74 @@ void FDhakaStage::Tick(float Dt)
     {
         if (SmokeFrame < 0)
             Poll();
+        else if (CreatorPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaTransport")))
+        {
+            const int Frame = ++SmokeFrame;
+            auto& Avatar = Game.avatar;
+            auto& Car = Game.transport.sedan;
+            auto Key = [&](int Code) { Game.event({Input.Width, Input.Height, 1, Code}); };
+            Input.Dt = .05f;
+            Input.Vertical = Frame >= 26 && Frame < 55 ? 1 : 0;
+            Input.Horizontal = Frame >= 35 && Frame < 39 ? 1 : 0;
+            if (Frame == 1)
+            {
+                Game.menus.setup.finish(Game);
+                Game.toggleHome();
+                Avatar.yaw = (Car.pos - Avatar.center).yaw();
+            }
+            if (Frame == 10)
+                FAssetCompilingManager::Get().FinishAllCompilation();
+            if (Frame == 25 || Frame == 105)
+                Key(8);
+            if (Frame == 120)
+                Key(5);
+            if (Frame == 130)
+                Game.actions.choose(0);
+            if (Frame == 145)
+                Game.actions.choose(1);
+            if (Frame == 180)
+                Key(7);
+            if (Frame == 195)
+            {
+                // Start the boarding scenario at the next stopped bus.
+                auto& Bus = Game.transport.buses.front();
+                // Advance the signal clock as well as the traffic simulation.
+                for (int I = 0; I < 90 && Bus.driver.dwell < 10; ++I)
+                    Game.minute();
+                if (Bus.driver.dwell < 10)
+                    UE_LOG(LogTemp, Error, TEXT("Transport replay missed the boarding window"));
+                Dhaka::V2 Dir;
+                const auto Stop = Game.city.busPosition(Bus, Dir);
+                Avatar.center = Stop + Dir.side() * .46f;
+                Avatar.yaw = (Stop - Avatar.center).yaw();
+                Game.sim.speed = 0;
+            }
+            if (Frame == 208)
+                Key(6);
+            if (Frame == 220)
+            {
+                if (Game.actions.menu.actions.empty() || Game.actions.menu.actions.front().verb != Dhaka::Verb::Board)
+                {
+                    UE_LOG(LogTemp, Error, TEXT("Transport replay did not find the public bus"));
+                }
+                else
+                    Game.actions.choose(0);
+                Game.sim.speed = 2;
+            }
+            if (Frame == 270)
+                Key(7);
+            if (Frame == 305)
+                Game.quit = true;
+            for (int Shot : {23, 53, 116, 141, 175, 206, 218, 267, 302})
+                if (Frame == Shot)
+                {
+                    UE_LOG(LogTemp, Display, TEXT("Transport %d drive=%d speed=%.2f hire=%.1f bus=%d cash=%d"),
+                           Frame, Avatar.driving, Car.driver.velocity, Avatar.travelled, Avatar.riding,
+                           Game.household.budget.funds);
+                    FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
+                        FString::Printf(TEXT("Transport-%03d.png"), Frame), false, false);
+                }
+        }
         else if (CreatorPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaHomeWalk")))
         {
             const int Frame = ++SmokeFrame;

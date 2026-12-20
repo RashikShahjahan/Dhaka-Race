@@ -377,6 +377,8 @@ V2 Transport::walk(V2 start, V2 delta) const
                 auto size = city.meshes.at(car.model).size * (.5f * car.scale());
                 resolve(car.pos, car.dir, size.X, size.Z);
             }
+            if (sedan.model && !avatar.driving)
+                resolve(sedan.pos, sedan.dir, .16f, .39f);
             for (const auto& service : buses)
             {
                 V2 dir;
@@ -617,5 +619,119 @@ V2 City::followStreet(const Route& route, float distance, int sign, TravelWay wa
 V2 City::busPosition(const Bus& service, V2& dir) const
 {
     return followStreet(service.route, service.distance, service.sign, TravelWay::Lane, dir);
+}
+} // namespace Dhaka
+
+namespace Dhaka
+{
+void Transport::initTransport(V2 entrance)
+{
+    // Park parallel to the closest kerb, facing with left-hand traffic.
+    if (!sedan.model)
+    {
+        float best = 1e30f;
+        for (const Street& s : city.streets)
+        {
+            if (s.length < 1)
+                continue;
+            float t = std::clamp((entrance - s.start).dot(s.along), .48f, s.length - .48f);
+            V2 axis = s.start + s.along * t;
+            if ((axis - entrance).length() > best + s.width)
+                continue;
+            V2 widths = s.widths[0] + (s.widths[1] - s.widths[0]) * (t / s.length);
+            for (int sign : {-1, 1})
+            {
+                float offset = sign > 0 ? .2f - widths.X : widths.Y - .2f;
+                V2 pos = axis + s.along.side() * offset;
+                float score = (pos - entrance).length();
+                if (score < best && isAsphalt(city.streetHeight(pos)))
+                {
+                    sedan.model = 38;
+                    sedan.pos = pos;
+                    sedan.dir = s.along * sign;
+                    best = score;
+                }
+            }
+        }
+    }
+    for (const auto& bus : buses)
+        if (bus.publicLine)
+            return;
+    int start = city.closest(entrance * (1 / Units));
+    vector<std::pair<float, int>> options;
+    for (int i = 0; i < int(city.places.size()); ++i)
+    {
+        float distance = (city.places[i].spawn - entrance).length() / Units;
+        options.emplace_back(std::abs(distance - 1500), i);
+    }
+    std::sort(options.begin(), options.end());
+    for (auto [score, place] : options)
+    {
+        int end = city.closest(city.places[place].spawn * (1 / Units));
+        Route route = city.path(start, end);
+        if (route.nodes.empty() || route.length() < 300)
+            continue;
+        buses.push_back({std::move(route)});
+        auto& bus = buses.back();
+        bus.publicLine = true;
+        bus.indexStops(city);
+        bus.driver.dwell = 60;
+        break;
+    }
+}
+
+void Transport::drive(const Request& input)
+{
+    auto& motor = sedan.driver;
+    float dt = std::clamp(input.Dt, 0.f, .25f);
+    float target = input.Vertical * (input.Vertical < 0 ? 4.f : 16.f) * sim.weather.trafficFactor();
+    motor.braking = motor.velocity * input.Vertical < 0;
+    float change = dt * (motor.braking ? 12 : input.Vertical ? 6 : 4);
+    motor.velocity += std::clamp(target - motor.velocity, -change, change);
+    motor.indicator = int(input.Horizontal);
+    motor.brake = motor.braking ? Brake::Queue : Brake::None;
+    float distance = motor.velocity * dt * Units;
+    int steps = std::max(1, int(std::ceil(std::abs(distance) / .04f)));
+    float step = distance / steps;
+    for (int i = 0; i < steps; ++i)
+    {
+        V2 dir = forward(sedan.dir.yaw() + input.Horizontal * step * 88);
+        V2 next = sedan.pos + dir * step;
+        V2 nose = next + dir * (step > 0 ? .32f : -.32f);
+        bool clear = isAsphalt(city.streetHeight(next)) && isAsphalt(city.streetHeight(nose));
+        auto blocked = [&](V2 pos, V2 f, float width, float length)
+        {
+            V2 delta = nose - pos;
+            return delta.dot(dir) * step > 0 && std::abs(delta.dot(f)) < length + .14f &&
+                   std::abs(delta.dot(f.side())) < width + .14f;
+        };
+        for (const auto& [id, mind] : population.nearby)
+            if (mind.task == Behaviour::Cross && blocked(population.people[id].pos, dir, .09f, .09f))
+                clear = false;
+        for (const auto& other : traffic)
+        {
+            auto size = city.meshes.at(other.model).size * (.5f * other.scale());
+            if (blocked(other.pos, other.dir, size.X, size.Z))
+                clear = false;
+        }
+        for (const auto& bus : buses)
+        {
+            V2 f;
+            V2 point = city.busPosition(bus, f);
+            if (blocked(point, f, .303f, .844f))
+                clear = false;
+        }
+        if (!clear)
+        {
+            motor.velocity = 0;
+            motor.braking = true;
+            break;
+        }
+        sedan.dir = dir;
+        sedan.pos = next;
+        motor.rolling += step;
+    }
+    avatar.center = sedan.pos;
+    avatar.yaw = sedan.dir.yaw();
 }
 } // namespace Dhaka

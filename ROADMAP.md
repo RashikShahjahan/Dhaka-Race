@@ -84,6 +84,8 @@ Start with walking, a drivable car, negotiated rickshaw fares and public buses. 
 
 Owned vehicles need handling, parking, fuel where applicable, maintenance, customization and resale. Keep the map useful for navigation while removing instant relocation from ordinary play.
 
+**Current build** — [Solo transportation](Unreal/README.md#getting-around) includes a sedan parked near home, saved parking, route previews, a choice of rickshaw fares and a public bus that serves residents and players. The city map returns to your street position. The home shortcut remains available. Fuel, maintenance, resale and additional vehicle types are future work.
+
 ### Food and shopping
 
 Give each establishment a menu or catalogue, opening hours, staff, stock and prices. A tea stall can serve someone standing at the counter. A restaurant needs seating, preparation time, table service and payment. Support takeaway, food delivery and shared meals.
@@ -128,7 +130,7 @@ Keep the street network, population, traffic, weather, spatial audio, procedural
 | Household activity queues and a separate apartment view | Direct actions in furnished rooms connected to the street. |
 | Resident purchases and player shop stock are separate | Residents and players buy from the same stock. Deliveries replenish it. |
 | Resident wages follow scheduled shifts | Track attendance and apply the job's pay rules to actual work. |
-| Household bus management | Public services run independently. Operating a line becomes an optional business. |
+| One independent public line per solo game and optional household lines | Expand the public network and add connections. |
 | Launches move along the river | Arrivals bring passengers to the terminal, fill nearby rides and generate foot traffic. |
 
 Use these situations to test the later phases.

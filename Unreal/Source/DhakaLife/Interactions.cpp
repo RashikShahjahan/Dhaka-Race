@@ -35,7 +35,7 @@ void Interactions::offer(Target kind, int id, V2 point, int sign)
     case Target::Resident: title = game.population.people[id].name; break;
     case Target::Walker: title = "Passerby"; break;
     case Target::Rickshaw: title = "Rickshaw"; break;
-    case Target::Bus: title = "Bus line " + to_string(id + 1); break;
+    case Target::Bus: title = game.transport.buses[id].publicLine ? "Public bus" : "Bus line " + to_string(id + 1); break;
     default: return;
     }
     prompt = {kind, id, sign, point, score, title};
@@ -143,7 +143,25 @@ void Interactions::interact()
         });
         float remaining = service.sign > 0 ? service.route.length() - service.distance : service.distance;
         menu.detail = "Near " + nearest->name + "   /   " + to_string(int(remaining)) + " m";
-        actions.push_back({Verb::Board, "Ride to the terminal", -1, Economy::busFare(remaining)});
+        int stops = 0;
+        for (int i : service.stops)
+            if ((service.route.cumulative[i] - service.distance) * service.sign > .001f)
+                ++stops;
+        float seconds = remaining / (4 * game.sim.weather.trafficFactor()) + service.driver.dwell;
+        if (service.publicLine)
+            seconds += 32 * std::max(0, stops - 1);
+        int eta = int(std::ceil(seconds / 60));
+        if (game.household.solo())
+        {
+            for (int i = 0; i < int(service.route.nodes.size()); ++i)
+                if ((service.route.cumulative[i] - service.distance) * service.sign >= -.001f)
+                    menu.itinerary.nodes.push_back(service.route.nodes[i]);
+            if (service.sign < 0)
+                std::reverse(menu.itinerary.nodes.begin(), menu.itinerary.nodes.end());
+            if (!menu.itinerary.nodes.empty())
+                menu.itinerary.measure(game.city.nodes);
+        }
+        actions.push_back({Verb::Board, "Ride to terminal   /   ~" + to_string(eta) + " min", -1, Economy::busFare(remaining)});
         return;
     }
     if (t.kind == Target::Rickshaw)
@@ -248,7 +266,7 @@ void Interactions::listFares()
             continue;
         int pickup = 2 + (4 - weather.rideOptions());
         float minutes = route.length() * game.city.places[i].congestion(game.sim.clock) / 180;
-        actions.push_back({Verb::Ride, game.city.places[i].name, i, weather.rickshawFare(route.length()),
+        actions.push_back({game.household.solo() ? Verb::Quote : Verb::Ride, game.city.places[i].name, i, weather.rickshawFare(route.length()),
                            pickup + int(std::ceil(minutes / weather.trafficFactor()))});
     }
     if (actions.empty())
@@ -307,6 +325,20 @@ void Interactions::choose(int action)
     if (purchase && !game.shops.remainingStock(t, k))
     {
         note = "Sold out. Come back tomorrow.";
+        return;
+    }
+    if (c.verb == Verb::Quote)
+    {
+        menu.itinerary = game.city.path(game.city.closest(game.avatar.center * (1 / Units)),
+                                        game.city.closest(game.city.places[k].spawn * (1 / Units)));
+        if (menu.itinerary.nodes.empty())
+            return;
+        int offer = c.price - std::max(1, c.price / (game.sim.weather.rainPremium() ? 10 : 6));
+        menu.detail = c.label + "   /   Driver asks Tk " + to_string(c.price);
+        menu.actions = {{Verb::Ride, "Accept fare", k, c.price, c.minutes},
+                        {Verb::Ride, "Bargain", k, offer, c.minutes + 2}};
+        menu.feedback.clear();
+        game.menus.hits.clear();
         return;
     }
     if (c.price > game.household.budget.available())
@@ -421,7 +453,25 @@ void Interactions::choose(int action)
         game.menus.focus = t.id;
         game.menus.open(Panel::Day);
         return;
+    case Verb::Quote: return;
     case Verb::Ride:
+        if (game.household.solo())
+        {
+            auto& a = game.avatar;
+            auto route = std::move(menu.itinerary);
+            if (route.nodes.empty())
+                return;
+            a.dest = k;
+            a.travelled = 0;
+            a.hireSpeed = route.length() / (60 * c.minutes);
+            a.hire = std::move(route);
+            if (t.kind == Target::Rickshaw)
+                a.startTransfer(Transfer::EnterRickshaw, game.city.sites[t.id].point,
+                                forward(game.city.sites[t.id].yaw), k);
+            result = "Rickshaw to " + game.city.places[k].name;
+            clip = Clip::Idle;
+            break;
+        }
         if (t.kind == Target::Rickshaw && game.city.sites[t.id].model == 21)
         {
             game.avatar.dest = k;
@@ -435,6 +485,7 @@ void Interactions::choose(int action)
         break;
     case Verb::Board:
         game.avatar.bus = t.id;
+        game.avatar.zoom = 1.85f;
         game.avatar.riding = game.transport.buses[game.avatar.bus].trips;
         {
             V2 dir;
@@ -497,7 +548,8 @@ void Interactions::choose(int action)
         return;
     }
     game.menus.open(Panel::None);
-    for (int i = 0; i < c.minutes; ++i)
+    int elapsed = game.avatar.hire.nodes.empty() ? c.minutes : 0;
+    for (int i = 0; i < elapsed; ++i)
     {
         game.updateExposure(1, c.verb == Verb::Ride);
         game.minute(true, c.verb == Verb::Shift ? game.household.selected : -1);
@@ -505,7 +557,7 @@ void Interactions::choose(int action)
     }
     if (c.verb == Verb::Shift)
         game.household.budget.post(Account::Work, Economy::ShiftPay);
-    if (c.minutes)
+    if (elapsed)
     {
         game.population.nearby.clear();
         game.transport.traffic.clear();

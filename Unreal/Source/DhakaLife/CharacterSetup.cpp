@@ -89,6 +89,7 @@ void CharacterSetup::finish(Game& game)
     constexpr int furniture[] = {0, 3, 27};
     h.upgrades = furniture[p.apartment];
     game.explore(p.district);
+    game.transport.initTransport(p.entrance);
     game.avatar.center = p.entrance;
     game.avatar.inside = true;
     game.notices.news = "Welcome to " + game.city.places[p.district].name + "   /   WASD to walk   /   E at the front door";

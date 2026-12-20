@@ -11,7 +11,7 @@ inline constexpr const char* tasks[] = {"Make dal and rice",    "Power nap",    
                        "Design commission",    "Practice design", "Chat together",
                        "Share egg fried rice", "Call a friend",   "Outing",
                        "Tend the garden",      "Delivery"};
-inline string busStatus(const Bus& service)
+inline string busStatus(const Bus& service, bool aboard = false)
 {
     const auto& driver = service.driver;
     if (driver.dwell > 0)
@@ -26,7 +26,9 @@ inline string busStatus(const Bus& service)
     case Brake::Pedestrian: return rate + "   /   Crossing";
     case Brake::Stop: return rate + "   /   Arriving";
     case Brake::Weather: return rate + "   /   Weather delay";
-    default: return rate + "   /   " + to_string(service.riders) + " riders";
+    default:
+        int count = service.riders + int(aboard);
+        return rate + "   /   " + to_string(count) + (count == 1 ? " rider" : " riders");
     }
 }
 inline string timeOf(int m)

@@ -30,11 +30,28 @@ struct Player
     Clip gesture = Clip::Idle;
     float gestureUntil = 0, gestureYaw = 0;
     int riding = -1;
+    bool driving = false, previewing = false;
+    V2 streetPosition{};
+    void beginPreview()
+    {
+        if (!previewing)
+            streetPosition = center;
+        previewing = true;
+    }
+    void endPreview()
+    {
+        if (previewing)
+            center = streetPosition;
+        previewing = false;
+    }
+    Route hire{};
+    float travelled = 0, hireSpeed = 0;
+    bool inVehicle() const { return driving || !hire.nodes.empty(); }
     V2 velocity{}, interactionPoint{};
     bool counterReach = false;
     Transfer transfer;
     int shoulder = 0;
-    bool onFoot() const { return !transfer && !inside && !room && !planning && zoom < 2 && tracked < 0 && bus < 0; }
+    bool onFoot() const { return !inVehicle() && !transfer && !inside && !room && !planning && zoom < 2 && tracked < 0 && bus < 0; }
     void startTransfer(Transfer::Phase phase, V2 vehicle, V2 dir, int destination = -1);
     V2 footStep(V2 direction, const Request& input);
     void walkRoom(const Request& input);
@@ -257,6 +274,14 @@ struct Transport
     CorridorCache driverRoutes{};
     vector<uint8_t> activeDrivers{};
     vector<Bus> buses{};
+    Vehicle sedan{};
+    void initTransport(V2 entrance);
+    void drive(const Request& input);
+    bool besideCar() const { return sedan.model && avatar.onFoot() && (avatar.center - sedan.pos).length() < .85f; }
+    int ownedLines() const
+    {
+        return int(std::count_if(buses.begin(), buses.end(), [](const Bus& b) { return !b.publicLine; }));
+    }
     vector<Vehicle> traffic{};
     vector<TyreSpray> spray{};
     float updateSpray();

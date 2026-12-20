@@ -3,12 +3,17 @@ namespace Dhaka
 {
 void Game::cityView()
 {
+    if (household.solo())
+        avatar.beginPreview();
     avatar.room = {};
     avatar.inside = false;
     avatar.tracked = avatar.bus = avatar.riding = -1;
     if (avatar.zoom >= 10 && !avatar.planning)
     {
-        avatar.center = transport.nearestSidewalk(avatar.center);
+        if (avatar.previewing)
+            avatar.endPreview();
+        else
+            avatar.center = transport.nearestSidewalk(avatar.center);
         avatar.zoom = .56f;
     }
     else
@@ -20,6 +25,10 @@ void Game::cityView()
 }
 void Game::resetView()
 {
+    avatar.endPreview();
+    avatar.driving = false;
+    avatar.hire = {};
+    transport.sedan.driver.velocity = 0;
     avatar.velocity = {};
     avatar.transfer = {};
     avatar.armLength = 100;
@@ -122,7 +131,14 @@ void Game::mapClick(V2 p, bool twice)
     }
     else if (twice && avatar.zoom >= 10)
     {
-        avatar.center = transport.nearestSidewalk(point);
+        if (household.solo())
+        {
+            menus.waypoint = point;
+            menus.waypointName = "Map pin";
+            avatar.endPreview();
+        }
+        else
+            avatar.center = transport.nearestSidewalk(point);
         avatar.zoom = .56f;
         avatar.tracked = avatar.bus = -1;
     }
@@ -158,6 +174,37 @@ void Game::event(const Request& e)
         if (e.Kind == 6)
             menus.setup.type(*this, e.Key);
         if (e.Kind == 1)
+            return;
+    }
+    if (avatar.inVehicle() && menus.panel != Panel::None && e.Kind == 1 && e.Key != 7)
+        return;
+    if (avatar.inVehicle() && menus.panel == Panel::None)
+    {
+        if (e.Kind == 1 && e.Key == 8 && avatar.driving)
+        {
+            auto& car = transport.sedan;
+            if (std::abs(car.driver.velocity) > .5f)
+            {
+                notices.news = "Slow down before parking";
+                return;
+            }
+            avatar.driving = false;
+            car.driver = {};
+            avatar.center = transport.nearestSidewalk(car.pos);
+            avatar.yaw = (car.pos - avatar.center).yaw();
+            avatar.zoom = .56f;
+            notices.news = "Car parked   /   M to locate it";
+            return;
+        }
+        if (e.Kind == 1 && e.Key == 7 && !avatar.hire.nodes.empty())
+        {
+            avatar.hire = {};
+            avatar.center = transport.nearestSidewalk(avatar.center);
+            avatar.zoom = .56f;
+            notices.news = "Left the rickshaw early";
+            return;
+        }
+        if (e.Kind != 1 || (e.Key != 7 && e.Key != 13 && (e.Key < 2 || e.Key > 4)))
             return;
     }
     if (e.Kind == 2)
@@ -203,8 +250,14 @@ void Game::event(const Request& e)
         else if (avatar.inside)
             avatar.homeZoom = std::clamp(avatar.homeZoom * factor, .58f, 8.f);
         else
+        {
             avatar.zoom = std::clamp(avatar.zoom * factor, avatar.planning ? 10.f : .44f,
-                                     menus.panel == Panel::Photo ? 9.f : 1480.f);
+                                     avatar.riding >= 0 ? 1.95f : menus.panel == Panel::Photo ? 9.f : 1480.f);
+            if (household.solo() && avatar.zoom >= 2)
+                avatar.beginPreview();
+            else if (avatar.onFoot())
+                avatar.endPreview();
+        }
     }
     else if (e.Kind == 6 && menus.panel == Panel::Search)
     {
@@ -286,7 +339,17 @@ void Game::event(const Request& e)
             toggle(Panel::Budget);
             break;
         case 8:
-            if (avatar.room)
+            if (menus.panel == Panel::None && transport.besideCar())
+            {
+                avatar.driving = true;
+                avatar.velocity = {};
+                avatar.center = transport.sedan.pos;
+                avatar.yaw = transport.sedan.dir.yaw();
+                avatar.zoom = 1.55f;
+                actions.prompt = {};
+                notices.news = "W accelerate   /   S brake or reverse   /   A D steer";
+            }
+            else if (avatar.room)
             {
                 avatar.room.angle = 0;
                 avatar.room.zoom = 3.1f;
@@ -328,7 +391,9 @@ void Game::advanceTransfer(float dt)
     avatar.transfer.elapsed += dt;
     if (avatar.transfer.elapsed < 1.35f)
         return;
-    if (avatar.transfer.phase == Transfer::EnterRickshaw)
+    if (!avatar.hire.nodes.empty())
+        avatar.transfer = {};
+    else if (avatar.transfer.phase == Transfer::EnterRickshaw)
     {
         explore(avatar.transfer.destination);
         V2 dir = forward(avatar.yaw);
@@ -351,6 +416,32 @@ void Game::navigate(const Request& input)
         advanceTransfer(scene.frameDt);
         return;
     }
+    if (avatar.inVehicle())
+    {
+        if (menus.panel != Panel::None || !sim.speed)
+            return;
+        if (avatar.driving)
+            transport.drive(input);
+        else
+        {
+            constexpr float secondsPerSecond[] = {0, 7.5f, 60, 300};
+            avatar.travelled += scene.frameDt * secondsPerSecond[sim.speed] * avatar.hireSpeed;
+            V2 dir;
+            avatar.center = city.followStreet(avatar.hire, avatar.travelled, 1, TravelWay::Lane, dir);
+            avatar.yaw = dir.yaw();
+            avatar.zoom = 1.28f;
+            if (avatar.travelled >= avatar.hire.length())
+            {
+                V2 vehicle = avatar.center;
+                avatar.hire = {};
+                avatar.center = transport.nearestSidewalk(vehicle);
+                avatar.zoom = .56f;
+                avatar.startTransfer(Transfer::ExitRickshaw, vehicle, dir);
+                notices.news = "Arrived near " + city.places[avatar.dest].name;
+            }
+        }
+        return;
+    }
     if (menus.panel != Panel::None || (!avatar.room && !avatar.onFoot()) ||
         (!sim.speed && !input.Horizontal && !input.Vertical))
         avatar.velocity = {};
@@ -360,6 +451,8 @@ void Game::navigate(const Request& input)
             avatar.walkRoom(input);
         return;
     }
+    if (avatar.onFoot())
+        avatar.endPreview();
     if (avatar.bus < 0)
         avatar.riding = -1;
     else if (avatar.riding >= 0 && (transport.buses[avatar.bus].trips != avatar.riding ||
@@ -382,6 +475,8 @@ void Game::navigate(const Request& input)
             if (delta.length() > .000001f)
             {
                 avatar.tracked = avatar.bus = -1;
+                if (avatar.zoom < 2)
+                    avatar.endPreview();
                 avatar.gestureUntil = 0;
                 V2 before = avatar.center;
                 if (avatar.zoom < 2)

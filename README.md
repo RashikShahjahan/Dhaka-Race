@@ -14,6 +14,8 @@ Press **P** or click **Phone** for the [nine phone apps](Unreal/README.md#phone)
 
 Walk with WASD, hold **Control** to jog or **Shift** to sprint. Drag to turn and scroll to zoom. Press **C** to cycle shoulder views on foot and **V** to change outfits and hair colour. Tap **E** at an open shop to enter. Walk to the counter, a table or a display and tap **E** again. Return to the entrance mat to leave. Press **I** for the shared bag and **K** for the [household budget](Unreal/Economy.md). Press **M** to find a place, **L** to follow residents, **B** to run a bus line or **N** to go home. **Space** pauses the game.
 
+In solo play, press **F** beside your sedan to drive. Use **WASD** to drive, stop and press **F** again to park. Press **M** to find your car or pin a destination. Press **B** to bargain for a rickshaw or find the public bus. See [Getting around](Unreal/README.md#getting-around) for details.
+
 [Phone](docs/phone.png) · [Apartment](docs/flat.png) · [City map](docs/citywide.png) · [Resident](docs/resident.png) · [Night street](docs/night.png) · [Banani avenue](docs/banani.png) · [Ramna from above](docs/ramna.png)
 
 ## Build and verify
