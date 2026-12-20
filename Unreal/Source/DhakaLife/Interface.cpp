@@ -68,15 +68,22 @@ void GameUI::hud()
     {
         canvas.button(b, std::move(text), std::move(fn), hot);
     };
+    if (setup.step != CharacterSetup::Off && setup.step != CharacterSetup::Appearance)
+    {
+        setup.draw(game);
+        return;
+    }
     if (panel == Panel::Wardrobe)
     {
         const float x = w - 403, y = (h - 450) * .5f;
         rect({x - 24, y - 22, 397, 494}, paper, 250, 18);
         label({x, y, 345, 36}, "Wardrobe", 27);
-        for (int i : {0, 1})
-            button(
-                {x + 180 * float(i), y + 52, 168, 44}, names[i], [this, i]() { game.household.selected = i; },
-                game.household.selected == i);
+        if (game.household.solo())
+            label({x, y + 52, 348, 44}, game.household.playerName(), 22, teal);
+        else
+            for (int i : {0, 1})
+                button({x + 180 * float(i), y + 52, 168, 44}, names[i],
+                       [this, i]() { game.household.selected = i; }, game.household.selected == i);
         auto& look = game.household.looks[game.household.selected];
         label({x, y + 116, 348, 32}, "Look " + to_string(look.design + 1) + " of 28", 19, teal, true);
         button({x, y + 110, 82, 43}, "Prev", [this]() {
@@ -99,7 +106,12 @@ void GameUI::hud()
             button(
                 {x + 89.f * i, y + 343, 81, 39}, hair[i],
                 [this, i]() { game.household.looks[game.household.selected].hair = i; }, look.hair == i);
-        button({x, y + 407, 348, 43}, "Done", [this]() { open(Panel::None); }, true);
+        if (setup.step == CharacterSetup::Appearance)
+        {
+            button({x, y + 407, 110, 43}, "Back", [this]() { setup.step = CharacterSetup::Identity; });
+            button({x + 120, y + 407, 228, 43}, "Choose home", [this]() { setup.step = CharacterSetup::Address; }, true);
+        }
+        else button({x, y + 407, 348, 43}, "Done", [this]() { open(Panel::None); }, true);
         return;
     }
     if (!game.avatar.inside && game.avatar.zoom >= 10)
@@ -191,7 +203,8 @@ void GameUI::hud()
         int actionRows = 0;
         for (auto& c : actions)
             actionRows += c.verb != Verb::Eat;
-        const float height = 220 + 54.f * actionRows;
+        bool essentials = panel == Panel::Bag && game.household.solo();
+        const float height = 220 + 54.f * (actionRows + int(essentials));
         const float left = w - 490, top = (h - height) * .5f;
         rect({0, 0, w, h}, 0x081c24, 70, 0);
         rect({left - 20, top, 470, height}, paper, 255, 18);
@@ -200,10 +213,19 @@ void GameUI::hud()
         label({left, top + 55, 430, 28}, game.actions.menu.detail, 16, teal);
         rect({left, top + 92, 430, 38}, mint);
         label({left + 12, top + 92, 405, 38},
-              string(names[game.household.selected]) + "    /    Tk " + to_string(game.household.budget.available()) +
+              string(game.household.playerName()) + "    /    Tk " + to_string(game.household.budget.available()) +
                   " free    /    Bag " + to_string(game.household.bag.size()) + "/" + to_string(Household::Capacity),
               16);
         float row = top + 144;
+        if (essentials)
+        {
+            button({left, row, 112, 43}, "Phone", [this]() { open(Panel::Phone); });
+            button({left + 120, row, 112, 43}, "Wallet", [this]() { open(Panel::Budget); });
+            string address = game.city.places[game.city.home].name + " #" +
+                             to_string(game.household.profile.building + 1);
+            button({left + 240, row, 190, 43}, "Keys / " + address, [this]() { game.toggleHome(); });
+            row += 54;
+        }
         for (int j = 0; j < int(actions.size()); ++j)
         {
             const auto& c = actions[j];
@@ -251,7 +273,7 @@ void GameUI::hud()
                 if (c.verb == Verb::Wear)
                     text = "Apply colours   /   " + text;
                 if (c.verb == Verb::Gift)
-                    text = "Give " + text + " to " + names[1 - game.household.selected];
+                    text = game.household.solo() ? text + "   /   Keep in bag" : "Give " + text + " to " + names[1 - game.household.selected];
                 button({left, row, 430, 43}, text, run, j == 0);
             }
             row += 54;
@@ -349,6 +371,15 @@ void GameUI::minimap()
     }
     map.rect({4, 4, 20, 20}, ink, 225, 10);
     map.label({4, 4, 20, 20}, "N", 13, paper, true);
+    if (game.household.solo())
+    {
+        V2 gate = origin + (game.household.profile.entrance - game.avatar.center) * scale;
+        if (gate.X > 9 && gate.Y > 9 && gate.X < side - 9 && gate.Y < side - 9)
+        {
+            map.rect({gate.X - 9, gate.Y - 9, 18, 18}, ink, 255, 5);
+            map.label({gate.X - 9, gate.Y - 9, 18, 18}, "H", 14, gold, true);
+        }
+    }
     V2 f = forward(game.avatar.yaw);
     map.rect({56, 56, 22, 22}, ink, 255, 11);
     // A chevron keeps the camera heading legible at walking scale.
@@ -393,7 +424,7 @@ void GameUI::exploration()
     const string day = string(days[game.sim.clock / 1440 % 7]) + "  " + timeOf(game.sim.clock);
     c.rect({16, 16, 220, 50}, ink, 225, 15);
     c.image({21, 21, 40, 40}, -3 - game.household.selected);
-    c.label({68, 19, 76, 22}, names[game.household.selected], 16, paper);
+    c.label({68, 19, 76, 22}, game.household.playerName(), 16, paper);
     c.label({68, 40, 81, 21}, "Tk " + to_string(game.household.budget.funds), 15, gold);
     c.label({144, 19, 84, 22}, day, 15, paper, true);
     c.hit({16, 16, 124, 50}, [this]() { open(Panel::Budget); });
@@ -455,9 +486,21 @@ void GameUI::exploration()
     }
     else if (game.avatar.inside)
     {
-        c.button({16, h - 61, 118, 43}, "Activities", [this]() { open(Panel::Activities); });
-        c.button({140, h - 61, 106, 43}, "Plans   " + to_string(r.queue.size()), [this]() { open(Panel::Plans); });
-        c.button({252, h - 61, 60, 43}, "Fit", [this]() { game.avatar.homeZoom = 5.8f; game.avatar.homeYaw = 0; });
+        const auto& home = game.avatar.home;
+        if (game.household.solo() && home.hall())
+        {
+            string hint = home.riding() ? (home.moving() ? "Lift in motion" : "Lift")
+                        : home.pos.Z < 8 ? "Upper floor   /   Stairs and lift"
+                        : home.pos.Y == home.ground ? "Ground floor   /   Street gate" : "Stairs";
+            c.rect({16, h - 61, 265, 43}, ink, 230, 12);
+            c.label({22, h - 61, 253, 43}, hint, 16, paper, true);
+        }
+        else
+        {
+            c.button({16, h - 61, 118, 43}, "Activities", [this]() { open(Panel::Activities); });
+            c.button({140, h - 61, 106, 43}, "Plans   " + to_string(r.queue.size()), [this]() { open(Panel::Plans); });
+            c.button({252, h - 61, 60, 43}, "Fit", [this]() { game.avatar.homeZoom = 5.8f; game.avatar.homeYaw = 0; });
+        }
     }
     else
     {

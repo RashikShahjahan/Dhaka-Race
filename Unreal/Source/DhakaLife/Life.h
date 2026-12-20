@@ -32,9 +32,24 @@ struct Interactions
     void listBanking();
 };
 
+struct CharacterSetup
+{
+    enum Step { Off, Identity, Appearance, Address } step = Off;
+    int field = -1;
+    bool replace = false;
+    string age = "30", money = "2500";
+    vector<int> districts{};
+    vector<vector<int>> homes{};
+    void begin(Game& game);
+    void type(Game& game, int key);
+    void draw(Game& game);
+    void finish(Game& game);
+};
+
 struct GameUI
 {
     Game& game;
+    CharacterSetup setup{};
     int focus = 0, page = 0;
     float ui = 1;
     string query{};
@@ -99,6 +114,8 @@ struct Scene
     Camera camera{};
     Motion movement[2] = {{{-.78f, 0, -1.79f}}, {{1.01f, 0, -1.34f}}};
     void drawRoom();
+    void drawHall();
+    vector<int> openedFlats{};
     void drawTransfer();
     void followCamera();
     void drawSignals();
@@ -141,10 +158,10 @@ struct Game
     bool performanceMode = false;
     bool ambience = true;
 
-    bool save() const { return saves.save(*this); }
+    bool save() const { return menus.setup.step != CharacterSetup::Off || saves.save(*this); }
     bool restore() { return saves.restore(*this); }
     void answer(bool chat);
-    void start(const string& data, const string& save = "", bool apartment = false);
+    void start(const string& data, const string& save = "", bool apartment = false, bool createPlayer = true);
 #ifdef DHAKALIFE_API
     DHAKALIFE_API
 #endif
@@ -160,6 +177,9 @@ struct Game
     void explore(int place);
     void mapClick(V2 p, bool twice);
     void toggleHome();
+    void walkHome(const Request& input);
+    Prompt homePrompt() const;
+    void useHome();
     Game() = default;
     Game(const Game&) = delete;
     Game& operator=(const Game&) = delete;

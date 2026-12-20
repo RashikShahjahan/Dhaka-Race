@@ -23,6 +23,7 @@ void Game::resetView()
     avatar.velocity = {};
     avatar.transfer = {};
     avatar.armLength = 100;
+    avatar.home = {};
     avatar.room = {};
     avatar.inside = avatar.planning = false;
     avatar.tracked = avatar.bus = avatar.riding = transport.firstStop = -1;
@@ -35,7 +36,15 @@ void Game::toggleHome()
     resetView();
     avatar.inside = !leaving;
     if (leaving)
+    {
+        if (household.solo())
+        {
+            explore(city.home);
+            avatar.center = household.profile.entrance;
+            notices.news = city.places[city.home].name + "   /   E at your gate to enter";
+        }
         avatar.zoom = .56f;
+    }
 }
 void Game::explore(int place)
 {
@@ -64,10 +73,12 @@ void Game::mapClick(V2 p, bool twice)
                 id = i;
             }
         }
+        if (household.solo() && avatar.home.hall())
+            return;
         if (id == 6)
             menus.open(Panel::Search);
         else if (id >= 0)
-            household.add(household.selected, household.make(tasks[id]));
+            household.add(household.selected, household.make(household.solo() && tasks[id] == Meal ? Cook : tasks[id]));
         return;
     }
     V2 point = scene.ground(p);
@@ -142,6 +153,13 @@ void Game::event(const Request& e)
 {
     if (avatar.transfer)
         return;
+    if (menus.setup.step != CharacterSetup::Off)
+    {
+        if (e.Kind == 6)
+            menus.setup.type(*this, e.Key);
+        if (e.Kind == 1)
+            return;
+    }
     if (e.Kind == 2)
     {
         press = {e.X, e.Y};
@@ -236,7 +254,7 @@ void Game::event(const Request& e)
         switch (e.Key)
         {
         case 1:
-            if (avatar.inside)
+            if (avatar.inside && !household.solo())
                 toggle(Panel::Activities);
             break;
         case 2:
@@ -292,6 +310,8 @@ void Game::event(const Request& e)
             sim.speed = sim.speed ? 0 : 1;
             break;
         case 14:
+            if (household.solo())
+                break;
             household.selected = 1 - household.selected;
             if (menus.panel == Panel::Acquaintances)
                 menus.open(menus.panel);
@@ -321,6 +341,11 @@ void Game::advanceTransfer(float dt)
 void Game::navigate(const Request& input)
 {
     avatar.walking = false;
+    if (avatar.inside && household.solo())
+    {
+        walkHome(input);
+        return;
+    }
     if (avatar.transfer)
     {
         advanceTransfer(scene.frameDt);
@@ -403,3 +428,118 @@ void Game::navigate(const Request& input)
     avatar.center.Y = std::clamp(avatar.center.Y, -1113.f, 1446.f);
 }
 } // namespace Dhaka
+
+namespace Dhaka
+{
+namespace
+{
+enum HomeAction { EnterGate = 100, Door, Gate, CallLift, RideLift };
+}
+
+Prompt Game::homePrompt() const
+{
+    if (!household.solo() || menus.panel != Panel::None)
+        return {};
+    auto offer = [](int action, string title) { return Prompt{Target::Home, action, -1, {}, 0, title}; };
+    if (!avatar.inside)
+    {
+        if (avatar.onFoot() && (avatar.center - household.profile.entrance).length() < .42f)
+            return offer(EnterGate, "Enter home gate");
+        return {};
+    }
+    if (household.family[household.selected].current() && !avatar.home.hall())
+        return {};
+    const auto& h = avatar.home;
+    float x = h.pos.X, z = h.pos.Z;
+    if (std::abs(z - h.threshold) < 1.55f && std::abs(x - .17f) < 1 && std::abs(z - h.threshold) >= .35f)
+        return offer(Door, h.door ? "Close apartment door" : "Open apartment door");
+    if (z > 13.45f && z < 14.68f && std::abs(x) < 1.2f)
+        return offer(Gate, h.gate ? "Close street gate" : "Open street gate");
+    if (h.riding() && !h.moving())
+        return offer(RideLift, h.lift == 0 ? "Lift to ground floor" : "Lift to apartment");
+    if (x > 1.45f && z > 6.6f && z < 11.4f && !h.moving() && h.lift != h.pos.Y)
+        return offer(CallLift, "Call lift");
+    if (h.hall())
+        return {};
+    struct Station { float x, z; Task task; const char* title; };
+    constexpr Station stations[] = {{-3, 3.42f, Cook, "Cook at stove"}, {3.5f, 2, Sleep, "Sleep in bed"},
+        {-5.27f, .28f, Shower, "Take shower"}, {-3.1f, -2.49f, Read, "Read on sofa"},
+        {5.34f, -.87f, Work, "Work at desk"}, {3.56f, -3.54f, Garden, "Tend plants"}};
+    for (auto s : stations)
+        if ((V2{x, z} - V2{s.x, s.z}).length() < 1.65f)
+            return offer(s.task, s.title);
+    return {};
+}
+
+void Game::useHome()
+{
+    auto prompt = homePrompt();
+    if (prompt.kind == Target::None)
+        return;
+    auto& h = avatar.home;
+    switch (prompt.id)
+    {
+    case EnterGate:
+        resetView();
+        avatar.inside = true;
+        avatar.homeYaw = 180;
+        h.pos = {0, h.ground, 14.5f};
+        h.gate = true;
+        notices.news.clear();
+        break;
+    case Door: h.door = !h.door; break;
+    case Gate: h.gate = !h.gate; break;
+    case CallLift: h.destination = h.pos.Y; break;
+    case RideLift: h.destination = h.lift == 0 ? h.ground : 0; break;
+    default: household.add(household.selected, household.make(Task(prompt.id))); break;
+    }
+    actions.prompt = {};
+}
+
+void Game::walkHome(const Request& input)
+{
+    auto& h = avatar.home;
+    if (menus.panel != Panel::None)
+    {
+        avatar.velocity = {};
+        return;
+    }
+    avatar.homeYaw += input.Turn * input.Dt * 90;
+    if (h.moving())
+    {
+        float step = 1.5f * scene.frameDt;
+        h.lift += std::clamp(h.destination - h.lift, -step, step);
+        if (h.riding())
+            h.pos.Y = h.lift;
+    }
+    if ((h.moving() && h.riding()) || (household.family[household.selected].current() && !h.hall()))
+    {
+        avatar.velocity = {};
+        return;
+    }
+    V2 f = forward(avatar.homeYaw);
+    V2 delta = avatar.footStep(f * input.Vertical + f.side() * input.Horizontal, input);
+    V3 before = h.pos;
+    // Subdivide sprints to keep narrow door jambs and lift edges solid.
+    int count = 1 + int(delta.length() / .06f);
+    for (int i = 0; i < count; ++i)
+    {
+        float x = h.pos.X + delta.X / count, z = h.pos.Z - delta.Y / count;
+        if (h.clear(x, h.pos.Z))
+            h.pos.X = x;
+        if (h.clear(h.pos.X, z))
+            h.pos.Z = z;
+        h.pos.Y = h.riding() ? h.lift : h.pos.X >= 1.5f ? (h.pos.Z < 8 ? 0 : h.ground)
+                    : std::clamp((8 - h.pos.Z) * .6f, h.ground, 0.f);
+        if (h.pos.Z >= h.exit)
+        {
+            toggleHome();
+            return;
+        }
+    }
+    auto moved = (h.pos - before).flat();
+    avatar.walking = moved.length() > .00001f;
+    if (avatar.walking)
+        h.facing = moved.yaw() + 180;
+}
+}

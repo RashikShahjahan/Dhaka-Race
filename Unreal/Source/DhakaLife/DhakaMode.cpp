@@ -128,17 +128,19 @@ bool FDhakaStage::Start()
     MotionPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaMotion"));
     LightingPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaLightingSmoke"));
     WeatherPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaWeatherSmoke"));
+    CreatorPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaCreatorSmoke"));
     PhonePreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaPhoneSmoke"));
     FacadePreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaFacadeSmoke"));
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
-    if (LightingPreview || DistrictPreview || CharacterPreview || PhonePreview || WeatherPreview || MotionPreview ||
+    if (CreatorPreview || LightingPreview || DistrictPreview || CharacterPreview || PhonePreview || WeatherPreview || MotionPreview ||
         FParse::Param(FCommandLine::Get(), TEXT("DhakaSmoke")))
         SmokeFrame = TrafficPreview ? 99 : 0;
     try
     {
         Game.start(TCHAR_TO_UTF8(*(Runtime / TEXT("Dhaka.dhk"))),
-                   SmokeFrame >= 0 ? "" : TCHAR_TO_UTF8(*(Saves / TEXT("Native.sav"))),
+                   SmokeFrame >= 0 ? "" : TCHAR_TO_UTF8(*(Saves / (FParse::Param(FCommandLine::Get(), TEXT("solo"))
+                                                           ? TEXT("Solo.sav") : TEXT("Native.sav")))),
                    FParse::Param(FCommandLine::Get(), TEXT("home")));
         UE_LOG(LogTemp, Display, TEXT("Dhaka native simulation loaded %d residents including %d named profiles"),
                Game.city.censusPopulation + Game.city.fringePopulation, int32(Game.population.people.size()));
@@ -149,6 +151,8 @@ bool FDhakaStage::Start()
             if (!Game.save() || !Game.restore())
                 UE_LOG(LogTemp, Error, TEXT("Dhaka smoke save round trip failed"));
             Game.saves.saveFile.clear();
+            if (CreatorPreview)
+                Game.menus.setup.begin(Game);
         }
     }
     catch (const std::exception& Error)
@@ -488,6 +492,85 @@ void FDhakaStage::Tick(float Dt)
     {
         if (SmokeFrame < 0)
             Poll();
+        else if (CreatorPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaHomeWalk")))
+        {
+            const int Frame = ++SmokeFrame;
+            Input.Dt = .05f;
+            if (Frame == 1)
+                Game.menus.setup.finish(Game);
+            if (Frame == 10)
+                FAssetCompilingManager::Get().FinishAllCompilation();
+            // Replay the native round trip through the normal tick and E handler.
+            Input.Vertical = Input.Horizontal = 0;
+            auto Walk = [&](int Start, int Count, int X, int Z)
+            {
+                if (Frame >= Start && Frame < Start + Count)
+                {
+                    if (Frame == Start)
+                        Game.avatar.velocity = {};
+                    Input.Horizontal = X;
+                    Input.Vertical = Z;
+                }
+                if (Frame == Start + Count)
+                    Game.avatar.velocity = {};
+            };
+            Game.avatar.homeYaw = Frame < 300 || (Frame >= 663 && Frame < 852) ? 0 : 180;
+            Walk(15, 19, 1, 0);
+            Walk(34, 54, 0, 1);
+            Walk(88, 7, -1, 0);
+            Walk(95, 20, 0, 1);
+            Walk(120, 152, 0, 1);
+            Walk(276, 6, 0, 1);
+            Walk(301, 11, 0, 1);
+            Walk(312, 28, -1, 0);
+            Walk(340, 54, 0, 1);
+            Walk(440, 13, 0, 1);
+            Walk(500, 38, 0, 1);
+            Walk(538, 26, 1, 0);
+            Walk(564, 27, 0, 1);
+            Walk(595, 26, 0, 1);
+            Walk(621, 39, 1, 0);
+            Walk(663, 39, 1, 0);
+            Walk(702, 47, 0, 1);
+            Walk(749, 26, 1, 0);
+            Walk(775, 39, 0, 1);
+            Walk(862, 56, 0, -1);
+            Walk(918, 26, 1, 0);
+            Walk(944, 138, 0, 1);
+            Walk(1082, 39, 1, 0);
+            for (int Tap : {118, 275, 300, 396, 456, 594, 817, 1124})
+                if (Frame == Tap)
+                {
+                    UE_LOG(LogTemp, Display, TEXT("Home walk %d: %s"), Frame, UTF8_TO_TCHAR(Game.actions.prompt.title.c_str()));
+                    Game.event({1180, 700, 1, 6});
+                }
+            for (int Shot : {13, 114, 122, 133, 155, 204, 270, 293, 309, 392, 477, 520, 590, 660, 810, 840, 910, 983, 1050, 1138})
+                if (Frame == Shot)
+                    FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
+                        FString::Printf(TEXT("HomeWalk-%03d.png"), Frame), false, false);
+            if (Frame == 1145)
+                Game.quit = true;
+        }
+        else if (CreatorPreview)
+        {
+            ++SmokeFrame;
+            Input.Dt = 1.f / 30;
+            if (SmokeFrame == 10)
+                FAssetCompilingManager::Get().FinishAllCompilation();
+            if (SmokeFrame == 41)
+                Game.menus.setup.step = Dhaka::CharacterSetup::Appearance;
+            if (SmokeFrame == 71)
+                Game.menus.setup.step = Dhaka::CharacterSetup::Address;
+            if (SmokeFrame == 101)
+                Game.menus.setup.finish(Game);
+            if (SmokeFrame == 131)
+                Game.toggleHome();
+            if (SmokeFrame % 30 == 9 && SmokeFrame > 10)
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
+                    FString::Printf(TEXT("Creator-%03d.png"), SmokeFrame), false, false);
+            if (SmokeFrame == 165)
+                Game.quit = true;
+        }
         else if (LightingPreview)
         {
             ++SmokeFrame;

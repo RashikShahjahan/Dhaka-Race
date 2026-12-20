@@ -1,12 +1,14 @@
 # Dhaka Life
 
-Explore Dhaka on foot, follow residents through their day, run bus services and share an apartment in Sadarghat. This offline simulation runs in native C++ on Unreal Engine 5.9.
+Create a character, choose a home in one of 150 neighbourhoods and explore Dhaka. Follow residents through their day or run a bus service. This offline simulation runs in native C++ on Unreal Engine 5.9.
 
 ![Sadarghat in the morning](docs/street.png)
 
 ## Play on Mac
 
 Open [DhakaLife.app](Unreal/Saved/StagedBuilds/Mac/DhakaLife.app) after packaging, or run [Play.command](Unreal/Play.command) with Unreal Engine installed. See the [Unreal guide](Unreal/README.md) for prerequisites, controls, saves and testing.
+
+A fresh game opens the [character creator](Unreal/README.md#play-on-mac). Existing Maya and Rafi saves continue as before. Run `./Unreal/Play.command -solo` to try the creator in a separate save.
 
 Press **P** or click **Phone** for the [nine phone apps](Unreal/README.md#phone). Click the minimap to search for a destination and pin it. The gold dot points toward your pin, and the distance below the map updates as you walk.
 

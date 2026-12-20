@@ -68,14 +68,8 @@ static vector<V3> routeHome(V3 start, V3 goal)
 {
     auto cell = [](V3 p) { return (13 + int(std::round(4 * p.Z))) * 35 + 17 + int(std::round(4 * p.X)); };
     auto world = [](int index) { return V3{.25f * (index % 35 - 17), 0, .25f * (index / 35 - 13)}; };
-    auto clear = [](V3 p)
-    {
-        float x = p.X, z = p.Z;
-        return !((x < -1 && z > 2.5f) || (x > .85f && x < 1.72f && z > .9f) || (x > 2.41f && z > .39f) ||
-                 (x < -1.17f && z < -1.68f && z > -3.24f) || (x > 1.85f && z < -2.86f) ||
-                 (x > -1.7f && x < .59f && z > -.69f && z < 1.52f) ||
-                 (x > -1.13f && x < .05f && z > -1.27f && z < 2.1f));
-    };
+    auto clear = [](V3 p) { return !HomeWalk::furniture(p.X, p.Z); };
+    start.Z = std::clamp(start.Z, -3.25f, 3.25f);
     int a = cell(start), b = cell(goal);
     vector<int> prev(35 * 27, -1), queue{a};
     prev[a] = a;
@@ -103,9 +97,16 @@ void Scene::moveFamily(float dt)
                                    {1.42f, 0, -2.08f}, {.62f, 0, .43f}};
     for (int i = 0; i < 2; ++i)
     {
+        if (household.solo() && i != household.selected)
+            continue;
         auto p = household.family[i].current(), other = household.family[1 - i].current();
         int goal = other && other->shared() ? 9 : p && !household.waiting(i) ? p->station() : -1;
         auto& motion = movement[i];
+        if (household.solo() && (!p || avatar.home.hall()))
+        {
+            motion = {avatar.home.pos};
+            continue;
+        }
         if (motion.goal != goal)
         {
             auto target = goal < 0 ? (i ? V3{1.01f, 0, -1.34f} : V3{-.78f, 0, -1.79f}) : destinations[goal];
@@ -170,8 +171,34 @@ void Scene::apartment()
             view({0, 1, -1.76f}, avatar.homeYaw, 12, avatar.homeZoom, false);
         return;
     }
-    draw(24, {});
-    draw(500 + 16 * household.palette + (household.upgrades & 3) + ((household.upgrades & 24) >> 1), {});
+    // Keep the river diorama's near bank beyond the ground-floor gate.
+    draw(24, household.solo() ? V3{0, -4, 13} : V3{});
+    int flat = 500 + 16 * household.palette + (household.upgrades & 3) + ((household.upgrades & 24) >> 1);
+    if (household.solo() && std::find(openedFlats.begin(), openedFlats.end(), flat) == openedFlats.end())
+    {
+        // The studio export bakes the closed door into each furnishing variant.
+        auto& mesh = city.meshes.at(flat);
+        auto& indices = mesh.tris;
+        size_t out = 0;
+        for (size_t i = 0; i < indices.size(); i += 3)
+        {
+            // The wall, skirting and cap span the full width behind the
+            // decorative door. Replace these continuous faces with two jambs.
+            bool leaf = true, wall = true;
+            for (size_t j = i; j < i + 3; ++j)
+            {
+                auto v = mesh.verts[indices[j]];
+                wall &= std::abs(v.X) > 5.9f && v.Z > 3.77f && v.Z < 4.14f && v.Y >= -.01f;
+                leaf &= v.X > -.55f && v.X < .88f && v.Z > 3.48f && v.Z < 4.1f && v.Y > -.1f;
+            }
+            if (!leaf && !wall)
+                for (size_t j = i; j < i + 3; ++j)
+                    indices[out++] = indices[j];
+        }
+        indices.resize(out);
+        openedFlats.push_back(flat);
+    }
+    draw(flat, {});
     draw(23, {std::sin(seconds * .025f) * 25, -1, -17}, 0, {.32f, .32f, .32f});
     constexpr V3 spots[] = {{-3.32f, .03f, 2.58f}, {3.42f, 1.145f, 1.5f}, {-5.05f, .18f, .4f},
                             {-3, .02f, -2.66f},    {4.57f, .02f, -.86f},  {-1.61f, 0, .42f},
@@ -180,6 +207,8 @@ void Scene::apartment()
     V3 target{};
     for (int i = 0; i < 2; ++i)
     {
+        if (household.solo() && i != household.selected)
+            continue;
         auto p = household.family[i].current(), other = household.family[1 - i].current();
         bool join = other && other->shared();
         int station = join ? 5 : p && !household.waiting(i) ? p->station() : -1;
@@ -201,14 +230,38 @@ void Scene::apartment()
             angle = motion.angle;
             clip = Clip::Walk;
         }
+        if (household.solo() && (!p || avatar.home.hall()))
+        {
+            pos = avatar.home.pos;
+            angle = avatar.home.facing;
+            clip = avatar.walking ? Clip::Walk : Clip::Idle;
+        }
+        else if (household.solo())
+            avatar.home.pos = motion.pos;
         auto& person = actor({Role::Family, i}, i, pos, angle, 1, clip);
         if (i == household.selected)
             target = person.Origin + V3{0, .05f + person.Y.Y * (avatar.homeZoom < 1 ? 1.43f : .89f), 0};
     }
-    float fit = std::clamp((avatar.homeZoom - 1.2f) / 4, 0.f, 1.f);
+    float fit = household.solo() ? 0.f : std::clamp((avatar.homeZoom - 1.2f) / 4, 0.f, 1.f);
     target = target * (1 - fit) + V3{0, .85f, 0} * fit;
-    view(target, avatar.homeYaw, 8 + fit * 34, avatar.homeZoom, false);
+    float pitch = 8 + fit * 34;
+    if (household.solo())
+    {
+        // Look over the cupboards on the return trip, easing back to the
+        // normal follow angle as the player clears the kitchen.
+        float back = std::clamp(forward(avatar.homeYaw).Y, 0.f, 1.f);
+        float kitchen = std::clamp(2.f - std::abs(target.Z - 2.4f), 0.f, 1.f);
+        // The upper landing is directly behind the descending platform.
+        // Raise the camera before the lift drops below its edge.
+        float shaft = std::clamp(3.f - std::abs(target.Z - 9), 0.f, 1.f) *
+                      std::clamp(target.X - .6f, 0.f, 1.f);
+        float descending = std::clamp(-forward(avatar.homeYaw).Y * 1.5f, 0.f, 1.f);
+        pitch = 36 + std::max(39 * kitchen * back, 42 * shaft * descending);
+    }
+    view(target, avatar.homeYaw, pitch, avatar.homeZoom, false);
     lights = {{{-3, 2, 2}, 5}, {{3, 2, -1}, 5}, {{0, 2, .5f}, 4}};
+    if (household.solo())
+        drawHall();
 }
 // Sweep the camera boom against the same oriented footprints used for walking.
 // Instanced buildings have no Unreal collision. Work in each object's local
@@ -281,12 +334,8 @@ void Scene::followCamera()
 
 namespace
 {
-// Three shared, vertex-coloured signal heads. Alpha zero selects the existing
-// emissive finish for the active lens. Local +Z faces approaching vehicles.
-Mesh signalHead(int lit)
+void appendBox(Mesh& mesh, V3 p, float w, float h, float depth, int color)
 {
-    Mesh mesh;
-    mesh.size = {.144f, .91f, .145f};
     auto face = [&](V3 p, V3 u, V3 v, V3 normal, Tint color)
     {
         int start = int(mesh.verts.size());
@@ -300,24 +349,29 @@ Mesh signalHead(int lit)
         for (int i : {0, 1, 2, 0, 2, 3})
             mesh.tris.push_back(start + i);
     };
-    auto box = [&](V3 p, float w, float h, float depth, int color)
-    {
-        V3 x{w, 0, 0}, y{0, h, 0}, z{0, 0, depth};
-        face(p, x, y, {0, 0, -1}, rgb(color));
-        face(p + z, x, y, {0, 0, 1}, rgb(color));
-        face(p, z, y, {-1, 0, 0}, rgb(color));
-        face(p + x, z, y, {1, 0, 0}, rgb(color));
-        face(p, x, z, {0, -1, 0}, rgb(color));
-        face(p + y, x, z, {0, 1, 0}, rgb(color));
-    };
-    box({-.016f, 0, -.016f}, .032f, .62f, .032f, 0x454640);
-    box({-.04f, 0, -.04f}, .08f, .09f, .08f, 0x393935);
-    box({-.072f, .54f, -.045f}, .144f, .37f, .09f, 0x222829);
+    V3 x{w, 0, 0}, y{0, h, 0}, z{0, 0, depth};
+    face(p, x, y, {0, 0, -1}, rgb(color));
+    face(p + z, x, y, {0, 0, 1}, rgb(color));
+    face(p, z, y, {-1, 0, 0}, rgb(color));
+    face(p + x, z, y, {1, 0, 0}, rgb(color));
+    face(p, x, z, {0, -1, 0}, rgb(color));
+    face(p + y, x, z, {0, 1, 0}, rgb(color));
+}
+
+// Three shared, vertex-coloured signal heads. Alpha zero selects the existing
+// emissive finish for the active lens. Local +Z faces approaching vehicles.
+Mesh signalHead(int lit)
+{
+    Mesh mesh;
+    mesh.size = {.144f, .91f, .145f};
+    appendBox(mesh, {-.016f, 0, -.016f}, .032f, .62f, .032f, 0x454640);
+    appendBox(mesh, {-.04f, 0, -.04f}, .08f, .09f, .08f, 0x393935);
+    appendBox(mesh, {-.072f, .54f, -.045f}, .144f, .37f, .09f, 0x222829);
     int colors[] = {0xff2413, 0xffae08, 0x12ff78};
     for (int i = 0; i < 3; ++i)
     {
         float y = .84f - i * .115f;
-        box({-.06f, y + .048f, .045f}, .12f, .01f, .055f, 0x15191b);
+        appendBox(mesh, {-.06f, y + .048f, .045f}, .12f, .01f, .055f, 0x15191b);
         for (int j = 0; j < 12; ++j)
         {
             float a = j * 30 * Rad, b = (j + 1) * 30 * Rad;
@@ -1234,6 +1288,106 @@ void Scene::drawWallFittings(const Site& site, Draw shell, Streetscape style, un
     }
 }
 
+void Scene::drawHall()
+{
+    const auto& h = avatar.home;
+    // Shared unit blocks use the same vertex-colour material as traffic signals.
+    constexpr int plaster = 991, jade = 992, brass = 993, iron = 994, wood = 995;
+    constexpr int colors[] = {0xe3d9bf, 0x267568, 0xdfaa54, 0x334649, 0x995235};
+    auto block = [&](int id, float x, float y, float z, float width, float height, float depth)
+    {
+        if (!city.meshes.count(id))
+        {
+            Mesh mesh;
+            mesh.size = {1, 1, 1};
+            appendBox(mesh, {}, 1, 1, 1, colors[id - plaster]);
+            city.meshes.emplace(id, std::move(mesh));
+        }
+        draw(id, {x, y, z}, 0, {width, height, depth});
+    };
+    // Cut away the near wall when looking across it at the player.
+    bool across = (camera.Position.Z - 4) * (h.pos.Z - 4) < 0;
+    if (!across)
+    {
+        for (float x : {-6.13f, .77f})
+        {
+            float width = x < 0 ? 5.7f : 5.36f;
+            block(plaster, x, 0, 3.91f, width, 2.74f, .18f);
+            block(wood, x, 0, 3.8f, width, .23f, .11f);
+        }
+        block(plaster, -.43f, 2.3f, 3.91f, 1.2f, .44f, .18f);
+        block(plaster, -6.17f, 2.74f, 3.88f, 12.34f, .08f, .24f);
+    }
+    if (!across || std::abs(h.pos.Z - 4) < .5f)
+    {
+        float door = h.door ? -1.64f : -.43f;
+        block(wood, door, 0, 3.9f, 1.2f, 2.3f, .17f);
+        block(brass, door + .98f, 1, 3.74f, .09f, .18f, .41f);
+        for (float x : {-.53f, .77f})
+            block(iron, x, 0, 3.7f, .1f, 2.4f, .45f);
+        block(iron, -.53f, 2.3f, 3.7f, 1.4f, .1f, .45f);
+    }
+    // Ground the cutaway on a paved forecourt with a kerb beyond the gate.
+    block(iron, -15, -3.65f, -8, 30, .26f, 30);
+    block(plaster, -15, -3.39f, -8, 30, .36f, 25);
+    block(jade, -6.13f, -3.06f, -4, 12.26f, 2.9f, 8);
+    block(iron, -.95f, -3.05f, 4, 4.2f, 2.86f, 4);
+    block(iron, 1.05f, -3.06f, 8, .15f, 3.06f, 2);
+    block(iron, 1.2f, -3.1f, 8, 2.05f, .1f, 2);
+    for (int i = -7; i <= 7; ++i)
+    {
+        block(iron, 2.f * i, -3.04f, 15.2f, .025f, .02f, 1.8f);
+        block(i % 2 ? plaster : iron, 2.f * i, -3.25f, 17, 2, .22f, .23f);
+        block(plaster, 2.f * i, -3.39f, 19, 1, .02f, .1f);
+    }
+    block(jade, -.6f, .005f, 3.08f, 1.45f, .015f, .6f);
+    block(plaster, -.95f, -.18f, 3.9f, 4.2f, .18f, 4.1f);
+    block(jade, -.95f, -3.18f, 13, 4.2f, .18f, 2.2f);
+    block(plaster, 1.2f, -3.18f, 10, 2.05f, .18f, 3);
+    for (int i = 0; i < 18; ++i)
+    {
+        float z = 8 + i * (5.f / 18), y = -(i + 1) / 6.f;
+        block(plaster, -.95f, y - .18f, z, 2, .18f, 5.f / 18);
+        block(jade, -.95f, y, z, 2, .012f, .04f);
+        for (float x : {-.86f, 1.f})
+            block(iron, x, y, z, .05f, 1.08f, .05f);
+    }
+    for (float x : {-.86f, 1.f})
+    {
+        auto& rail = draw(brass, {x, .88f, 8});
+        rail.X = {.065f, 0, 0};
+        rail.Y = {0, .06f, .036f};
+        rail.Z = {0, -3, 5};
+    }
+    // Open-sided lift with opposite exits on the two landings.
+    block(iron, 1.2f, h.lift - .16f, 8, 2.05f, .16f, 2);
+    block(brass, 1.3f, h.lift, 8.1f, 1.85f, .01f, 1.8f);
+    for (float x : {1.2f, 3.15f})
+    {
+        for (float z : {8.f, 9.9f})
+            block(iron, x, -3, z, .1f, 5.4f, .1f);
+        block(jade, x, h.lift, 8, .1f, 1.1f, 2);
+    }
+    for (float x : {-.99f, 3.25f})
+    {
+        block(plaster, x, -3.3f, 4, .1f, 3.85f, 11);
+        block(jade, x, .55f, 4, .1f, .08f, 11);
+    }
+    // Cut away the street-facing wall when looking back into the lobby.
+    if (camera.Position.Z < 15)
+    {
+        block(plaster, -1, -3, 15, .1f, 2.35f, .16f);
+        block(plaster, 1, -3, 15, 2.3f, 2.35f, .16f);
+        float gate = h.gate ? 1.1f : -.9f;
+        for (int i = 0; i <= 12; ++i)
+            block(iron, gate + i * .15f, -3, 14.89f, .055f, 2.1f, .08f);
+        for (float y : {-2.9f, -1.95f, -1.f})
+            block(jade, gate, y, 14.86f, 1.9f, .1f, .13f);
+    }
+    lights.push_back({{0, 2, 6}, 5});
+    lights.push_back({{1, -.6f, 13}, 5});
+}
+
 void Scene::drawWorld()
 {
     actions.prompt = {};
@@ -1243,7 +1397,8 @@ void Scene::drawWorld()
     if (menus.panel == Panel::Wardrobe)
     {
         draw(24, {});
-        actor({Role::Preview, household.selected}, household.selected, {-.55f, 0, -1.6f}, 0, 1, Clip::Idle);
+        if (menus.setup.step != CharacterSetup::Address)
+            actor({Role::Preview, household.selected}, household.selected, {-.55f, 0, -1.6f}, 0, 1, Clip::Idle);
         view({-.05f, .92f, -1.6f}, 0, 4, 1.12f, false);
         lights = {{{-1, 2, -3}, 4}};
     }
@@ -1253,6 +1408,8 @@ void Scene::drawWorld()
         apartment();
     else
         street();
+    if (auto prompt = actions.game.homePrompt(); prompt.kind != Target::None)
+        actions.prompt = prompt;
     // Never evict a visible tile. Keeping the most recently drawn roads
     // avoids rebuilding collision and render buffers on every cache rollover.
     constexpr size_t budget = 150;

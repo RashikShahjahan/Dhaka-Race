@@ -75,6 +75,8 @@ Plan Household::make(Task kind, int target) const
 }
 bool Household::add(int i, Plan p)
 {
+    if (solo() && (i != selected || p.shared()))
+        return false;
     auto& a = family[i];
     auto& b = family[1 - i];
     if (p.kind == Tea && (size_t(p.target) >= city.catalog.size() || !city.catalog[p.target].edible()))
@@ -143,7 +145,7 @@ void Household::finish(int i, Plan p)
     auto& r = family[i];
     if (p.cost)
         budget.post(p.kind == Trip ? Account::Travel : Account::Food, -p.cost);
-    notices.news = i ? "Rafi finished a plan" : "Maya finished a plan";
+    notices.news = solo() ? profile.name + " finished a plan" : i ? "Rafi finished a plan" : "Maya finished a plan";
     switch (p.kind)
     {
     case Cook:
@@ -230,6 +232,8 @@ void Household::advance(int onShift)
 {
     for (int i = 0; i < 2; ++i)
     {
+        if (solo() && i != selected)
+            continue;
         auto& r = family[i];
         auto p = r.current(), other = family[1 - i].current();
         bool asleep = p && (p->kind == Sleep || p->kind == Nap) && !waiting(i);

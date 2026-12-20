@@ -136,6 +136,7 @@ class FDhakaStage
     bool FacadePreview = false;
     bool DistrictPreview = false;
     bool PhonePreview = false;
+    bool CreatorPreview = false;
     bool WeatherPreview = false, LightingPreview = false;
     double SampleStart = 0;
     float LastSkyHour = -100;

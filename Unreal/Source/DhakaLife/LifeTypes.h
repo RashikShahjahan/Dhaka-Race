@@ -186,7 +186,7 @@ struct Store
     float offset;
     vector<int> stock;
 };
-enum class Target { None, Store, Table, Exit, Resident, Walker, Rickshaw, Bus };
+enum class Target { None, Store, Table, Exit, Resident, Walker, Rickshaw, Bus, Home };
 struct Prompt
 {
     Target kind = Target::None;

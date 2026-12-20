@@ -8,15 +8,23 @@ If the packaged app quits before the game appears, open [PlayPackaged.command](P
 
 After packaging, open `Saved/StagedBuilds/Mac/DhakaLife.app` to run the standalone game. Open [Play.command](Play.command) to run the project in game mode through Unreal Editor. The script selects Xcode for this process. It builds on first use. After changing gameplay C++, run `./build-mac.sh` from this directory to rebuild. Open [DhakaLife.uproject](DhakaLife.uproject) in Unreal Editor and press Play to work in the editor. The Entry level starts empty because the game creates the city at runtime.
 
+A fresh game starts with one player. Click a field to replace its contents, use Shift for capitals and enter an age from 18 to 99. Country of residence and occupation are profile details. Starting money goes into your wallet. Choose a look, clothing colours and hair colour, then pick a neighbourhood on the map or browse alphabetically. Each address uses the pavement closest to a residential building. The three apartment types share a floor plan and have different furnishings.
+
+Choose **Move in** to start at home. Walk around the dining table with **WASD** and tap **E** at the wooden door beside the kitchen. Walk down the stairs or step onto the brass lift platform and tap **E** to ride. If the platform is on the other floor, tap **E** at the landing to call it first. Open the gate with **E** and walk through to the pavement. To return, look for **H** on the minimap and tap **E** at your address.
+
+Tap **E** near the stove, bed, shower, sofa, desk or plants to start the corresponding activity. **N** remains a shortcut to step outside at your address or return home from anywhere. Open the bag with **I** to use your phone, wallet or apartment keys. These stay with you and leave all six purchase slots free. Closing the game during setup leaves the save untouched.
+
+Existing Maya and Rafi saves keep the two-person controls described below. To create or resume a separate character while keeping that save, run `./Play.command -solo` from this directory. This uses `Solo.sav` alongside `Native.sav`.
+
 - Walk with WASD or the arrows. Hold Control to jog or Shift to sprint. Drag or press Q and E to turn, including while standing still. Press C at street zoom to cycle between the right shoulder, left shoulder and centred views.
-- Press V or choose **Wardrobe** in Settings. Pick Maya or Rafi, browse 28 looks per housemate and select clothing and hair colours. The household save remembers each look. Applying a purchased textile selects its colours again.
+- Press V or choose **Wardrobe** in Settings. Browse 28 looks per player and select clothing and hair colours. The household save remembers each look. Applying a purchased textile selects its colours again.
 - Scroll to zoom, then double-click a point on the map to return to the street.
 - Walk up to a storefront, resident, parked rickshaw or boarding bus at street zoom. Tap E or click the prompt to interact. Click an action to confirm. Escape closes the menu.
-- Press I for the shared bag. Tab changes who uses an item. Both controls also work at home.
+- Press I for the shared bag. In a two-person save, Tab changes who uses an item. Both controls also work at home.
 - Press M and type a place name. Select a result and choose Explore 3D or plan an outing.
 - Press L to inspect residents and their schedules. Find a walker follows the nearest scheduled traveller.
 - Press B to open bus lines. Start a route, pick two street stops at least 300 route metres apart and launch the line. Up to six services can share the household wallet.
-- Press N to enter or leave the apartment. Tab switches housemates. Press A to plan activities, order food or call a neighbour. F restores the apartment camera. Use Fit to see all the furniture.
+- Press N to enter or leave the apartment. Tab switches housemates in two-person saves. Click Activities to plan activities, order food or call a neighbour. Two-person saves also support A for Activities. F restores the apartment camera. Use Fit to see all the furniture.
 - Space pauses. Keys 1, 2 and 3 select speed. Escape closes panels, clears tracking or opens settings.
 - Start with `./Play.command -home` to go directly to the apartment.
 
@@ -36,7 +44,7 @@ Keep the [recording credits](Data/Bangla/CREDITS.txt) and [CC BY-SA 4.0 licence]
 
 ### Phone
 
-Press **P** or click **Phone**. Tap the portrait to switch between Maya and Rafi. The phone also has controls for game speed, the apartment, the shared bag and settings. Choose **All apps** to return to the grid. Press **Escape** or click outside the phone to close it. During an outing, reply to the message to continue.
+Press **P** or click **Phone**. In a two-person save, tap the portrait to switch between Maya and Rafi. The phone also has controls for game speed, the apartment, the shared bag and settings. Choose **All apps** to return to the grid. Press **Escape** or click outside the phone to close it. During an outing, reply to the message to continue.
 
 The street minimap faces north. The chevron points in the direction of the camera. A gold dot marks your destination or points toward it at the map edge. Distances are straight-line estimates. Click the map to change or clear a pin. Pins last for the current session.
 
@@ -47,7 +55,7 @@ The street minimap faces north. The chevron points in the direction of the camer
 | Wallet | Check spending by category, reserves and bills. Transfer Tk 100 or 500 between cash and savings. |
 | Transport | Book a nearby ride while on foot. Plan, track or retire a bus line. |
 | Careers | Take a design commission, practise design or pin a mill to work a shift at its counter. |
-| Marketplace | Order food, locate shops, check the bag, redecorate or upgrade the Sadarghat apartment. |
+| Marketplace | Order food, locate shops, check the bag, redecorate or upgrade your apartment. |
 | Calendar | View each housemate’s estimated schedule, add or cancel plans and check daily events. Waiting for furniture can change the times. |
 | Camera | In a 3D view, drag to turn, scroll to zoom and press **Space** or click **Take photo**. The game saves a PNG without the HUD under `Saved/Screenshots` in the platform folder. |
 | Contacts | Message family, call neighbours you’ve met, pin businesses and inspect residents’ schedules. |
@@ -106,6 +114,10 @@ For a repeatable CPU comparison, run `./test-native.sh --benchmark` with the sam
 The second command stages offline data and builds the Mac editor module. [Materials.py](Materials.py) authors the environment and character materials. [RoadMaterial.py](RoadMaterial.py) builds the street material from [Road.ush](Road.ush) and generates the tileable noise lookup if missing. The last command also builds, cooks and stages the Mac Development game under `Saved/StagedBuilds`. It is a local development build without distribution signing or notarization.
 
 Run `./Play.command -DhakaPhoneSmoke -RenderOffscreen -unattended -nosound` to capture the street HUD, launcher and nine app screens in `Saved/Phone-00.png` through `Saved/Phone-10.png`. The test also takes a HUD-free photo through Camera.
+
+Run `./Play.command -DhakaCreatorSmoke -RenderOffscreen -unattended -nosound` to capture the three setup screens, apartment and street in `Saved/Creator-*.png`.
+
+Run `./Play.command -DhakaCreatorSmoke -DhakaHomeWalk -RenderOffscreen -unattended -nosound` to replay walking downstairs to the street, returning by lift, riding down and climbing back up to cook. Check `Saved/HomeWalk-*.png` for unobstructed views of the player on both routes. The game log records the prompt at each E press.
 
 Run `./Play.command -DhakaSmoke -RenderOffscreen -unattended -nosound` for a rendering check. This mode uses a separate `DhakaSmoke.sav` for a save and reload check and exits after 1385 frames. The screenshots in Saved include Sadarghat in daylight and at night (120 and 420), a divided avenue in Banani (480), a local overhead view of Ramna (540), the apartment, the city map and an indoor resident. Compare the two lake views (600 and 660) to check ripple motion and shoreline reflections. Frames 720 and 780 show the same busy junction 15 simulated seconds apart. Frames 840 through 1140 cover entering a tea house, walking to the counter, buying tea, checking the bag and leaving. Frames 1200 through 1320 show a market, a textile shop and a bank. Frame 1380 shows the household budget after buying tea. Smoke tests use Full effects by default. Add `-DhakaPerformance` to test Performance without changing the saved preference. Compare the same viewport and resolution settings after shader warmup.
 

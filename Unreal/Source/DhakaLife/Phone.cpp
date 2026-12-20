@@ -187,7 +187,7 @@ void GameUI::drawPhone()
     c.rect({197, 23, 9, 9}, 0x23414e);
     c.label({9, 14, 111, 27}, string(days[game.sim.clock / 1440 % 7]) + "   " + timeOf(game.sim.clock), 15,
             launcher ? mint : teal);
-    c.label({226, 14, 108, 27}, names[game.household.selected], 15, launcher ? mint : teal, true);
+    c.label({226, 14, 108, 27}, game.household.playerName(), 15, launcher ? mint : teal, true);
     c.rect({111, 635, 116, 5}, launcher ? mint : ink);
     if (!encounter)
     {
@@ -279,7 +279,8 @@ void GameUI::drawPhone()
                 string(seasons[int(game.sim.weather.season)]) + "   /   " + game.sim.weather.conditions() + "   /   " +
                     to_string(int(std::round(game.sim.weather.humidity * 100))) + "% humidity",
                 14, mint);
-        c.hit({0, 51, 68, 61}, [this]() { game.household.selected = 1 - game.household.selected; });
+        if (!game.household.solo())
+            c.hit({0, 51, 68, 61}, [this]() { game.household.selected = 1 - game.household.selected; });
         c.hit({69, 51, 269, 61}, go(Panel::Budget));
         int i = 0;
         for (float v : {r.food, r.energy, r.clean, r.social, r.joy})
@@ -334,7 +335,9 @@ void GameUI::drawPhone()
                 game.sim.speed == j);
         }
         c.label({4, 591, 251, 36},
-                game.actions.menu.feedback.empty() ? "Tap portrait to switch player" : game.actions.menu.feedback, 14,
+                !game.actions.menu.feedback.empty() ? game.actions.menu.feedback
+                : game.household.solo() ? game.household.profile.occupation + "   /   " + game.household.profile.country
+                                        : "Tap portrait to switch player", 14,
                 mint);
         return;
     }
@@ -388,13 +391,21 @@ void GameUI::drawPhone()
     case Panel::Messages:
     {
         title("Messages");
-        info(91,
-             string(names[1 - game.household.selected]) + "   /   Household bond " + to_string(game.household.bond) +
-                 "/100",
-             ink, 19);
-        const auto meal = game.household.make(Meal);
-        half(0, 128, "Chat together", schedule(game.household.make(Chat)));
-        half(1, 128, "Dinner   Tk " + to_string(meal.cost), schedule(meal));
+        if (game.household.solo())
+        {
+            const auto& profile = game.household.profile;
+            info(91, profile.name + "   /   " + to_string(profile.age) + "   /   " + profile.occupation);
+            half(0, 128, "Contacts", go(Panel::Contacts));
+            half(1, 128, "Acquaintances", go(Panel::Acquaintances));
+        }
+        else
+        {
+            info(91, string(names[1 - game.household.selected]) + "   /   Household bond " +
+                         to_string(game.household.bond) + "/100", ink, 19);
+            const auto meal = game.household.make(Meal);
+            half(0, 128, "Chat together", schedule(game.household.make(Chat)));
+            half(1, 128, "Dinner   Tk " + to_string(meal.cost), schedule(meal));
+        }
         info(185, "Outing invitations", ink, 19);
         // Each invitation goes to a real place served by that neighbour's encounter.
         std::array<int, 10> invitations;
@@ -584,7 +595,9 @@ void GameUI::drawPhone()
         row(195, "Find local shops", go(Panel::Businesses));
         row(247, "Household bag   " + to_string(game.household.bag.size()) + " / " + to_string(Household::Capacity),
             [this]() { game.actions.openBag(); });
-        info(333, "Sadarghat apartment", ink, 19);
+        info(333, game.household.solo() ? game.city.places[game.city.home].name + " #" +
+            to_string(game.household.profile.building + 1) + " / " + PlayerProfile::styles[game.household.profile.apartment]
+            : "Sadarghat apartment", ink, 19);
         row(379, "Decor and upgrades", go(Panel::Decor));
         row(431, game.avatar.inside ? "Explore 3D" : "Go home", [this]() { game.toggleHome(); });
         break;
@@ -615,7 +628,7 @@ void GameUI::drawPhone()
         }
         else
         {
-            row(94, string(names[1 - game.household.selected]) + "   /   Family   /   Send message", go(Panel::Messages));
+            row(94, game.household.solo() ? "Outing invitations" : string(names[1 - game.household.selected]) + "   /   Family   /   Send message", go(Panel::Messages));
             half(0, 143, "Residents", go(Panel::Residents));
             half(1, 143, "Businesses", go(Panel::Businesses));
             info(192, "Neighbours   /   Tap a friend to call");
@@ -640,8 +653,9 @@ void GameUI::drawPhone()
     case Panel::Plans:
     {
         title("Calendar");
-        info(91, string(names[game.household.selected]) + "   /   " + to_string(r.queue.size()) + " of 4 plans", ink, 19);
-        c.button({204, 89, 134, 34}, "View " + string(names[1 - game.household.selected]),
+        info(91, string(game.household.playerName()) + "   /   " + to_string(r.queue.size()) + " of 4 plans", ink, 19);
+        if (!game.household.solo())
+            c.button({204, 89, 134, 34}, "View " + string(names[1 - game.household.selected]),
                  [this]() { game.household.selected = 1 - game.household.selected; });
         if (r.queue.empty())
         {
@@ -678,6 +692,8 @@ void GameUI::drawPhone()
         int j = 0;
         for (Task kind : {Cook, Nap, Sleep, Shower, Read, Music, Work, Learn, Chat, Meal, Garden, Call})
         {
+            if (game.household.solo() && (kind == Chat || kind == Meal))
+                continue;
             auto p = game.household.make(kind);
             float x = 173.f * (j % 2), y = 92 + 63.f * (j / 2);
             c.rect({x, y, 165, 56}, teal);
@@ -757,7 +773,7 @@ void GameUI::drawPhone()
                 to_string(life.stress) + "   Reputation " + to_string(life.reputation), 15);
         c.label({10, 246, 318, 29}, string(goals[int(life.goal)]) + "   " + to_string(life.progress) +
                 " / " + to_string(life.target()) + (life.progress == life.target() ? "   Achieved" : ""), 16, teal);
-        info(294, string(names[game.household.selected]) + "   /   " + m.relationship() + "   /   " +
+        info(294, string(game.household.playerName()) + "   /   " + m.relationship() + "   /   " +
                   to_string(m.affinity) + " affinity", ink, 18);
         if (m.days)
             info(323, "Met day " + to_string(m.first + 1) + "   /   Last spoke day " + to_string(m.last + 1) +

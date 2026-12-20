@@ -1158,6 +1158,174 @@ static void validateJourneySave(const string& save)
     assert(rider.journey.line == -1 && rider.journey.result.missed);
 }
 
+static void validateCharacterSetup(const string& data, const string& file)
+{
+    Game g;
+    g.start(data, file);
+    auto& setup = g.menus.setup;
+    auto& h = g.household;
+    auto& p = h.profile;
+    assert(setup.step == CharacterSetup::Identity && h.selected == 1);
+    assert(g.city.places[p.district].name == "Banasree" && p.country == "Canada");
+    assert(setup.districts.size() == 150);
+    int buildings = 0;
+    for (int district : setup.districts)
+        for (int site : setup.homes[district])
+        {
+            V2 entrance = g.transport.nearestSidewalk(g.city.sites[site].point);
+            assert(g.city.streetHeight(entrance) == PavingHeight);
+            assert((g.transport.walk(entrance, {}) - entrance).length() < .001f);
+            ++buildings;
+        }
+    std::cout << buildings << " apartment entrances in " << setup.districts.size() << " districts" << std::endl;
+    Request frame{1180, 700};
+    frame.Dt = .2f;
+    auto click = [&](float x, float y)
+    {
+        g.tick(frame);
+        Request mouse = frame;
+        mouse.X = x;
+        mouse.Y = y;
+        mouse.Kind = 2;
+        g.event(mouse);
+        mouse.Kind = 4;
+        g.event(mouse);
+    };
+    auto fill = [&](int field, const string& text)
+    {
+        click(950, 170 + field * 61);
+        for (char ch : text)
+            g.event({1180, 700, 6, ch});
+    };
+    fill(0, "Nila Khan");
+    fill(1, "17");
+    click(950, 600);
+    assert(setup.step == CharacterSetup::Identity);
+    fill(1, "25");
+    fill(2, "Bangladesh");
+    fill(3, "Artist");
+    fill(4, "7250");
+    click(900, 480);
+    assert(h.selected == 0 && p.name == "Nila Khan");
+    click(950, 600);
+    assert(setup.step == CharacterSetup::Appearance);
+    click(1080, 250);
+    click(1000, 550);
+    assert(setup.step == CharacterSetup::Address && h.looks[0].design == 1);
+    int initial = p.district;
+    click(1080, 190);
+    assert(p.district != initial);
+    click(950, 300);
+    click(1050, 410);
+    assert(p.building == 1 && p.apartment == 2);
+    assert(g.save() && !std::ifstream(file));
+    click(970, 600);
+    assert(setup.step == CharacterSetup::Off && g.avatar.inside && g.city.home == p.district);
+    g.actions.openBag();
+    click(1020, 378);
+    assert(!g.avatar.inside && g.menus.panel == Panel::None);
+    g.toggleHome();
+    assert(h.budget.funds == 7250 && h.upgrades == 27 && p.age == 25);
+    assert(!h.add(0, h.make(Chat)) && !h.add(1, h.make(Work)));
+    g.event({1180, 700, 1, 14});
+    assert(h.selected == 0);
+    g.tick(frame);
+    assert(g.save());
+    Game restored;
+    restored.start(data, file);
+    auto& profile = restored.household.profile;
+    assert(profile.name == "Nila Khan" && profile.country == "Bangladesh" && profile.occupation == "Artist");
+    assert(restored.avatar.inside && restored.city.home == p.district && restored.household.looks[0].design == 1);
+    // Follow the selected apartment's route with real walking input.
+    auto& a = restored.avatar;
+    auto& home = a.home;
+    Request walk{1180, 700};
+    walk.Dt = .05f;
+    auto stride = [&](float x, float z, int steps)
+    {
+        a.homeYaw = 0;
+        walk.Horizontal = x;
+        walk.Vertical = z;
+        restored.scene.frameDt = walk.Dt;
+        for (int i = 0; i < steps; ++i)
+            restored.navigate(walk);
+        a.velocity = {};
+    };
+    auto tap = [&](string label)
+    {
+        restored.tick(frame);
+        assert(restored.actions.prompt.kind == Target::Home && restored.actions.prompt.title == label);
+        restored.event({1180, 700, 1, 6});
+    };
+    stride(1, 0, 19);
+    stride(0, 1, 54);
+    stride(-1, 0, 7);
+    stride(0, 1, 20);
+    assert(!home.door && home.pos.Z > 3.3f && home.pos.Z < 3.5f);
+    tap("Open apartment door");
+    stride(0, 1, 88);
+    assert(home.pos.Y < -1 && home.pos.Y > -2);
+    stride(0, 1, 64);
+    assert(a.inside && home.pos.Y == home.ground && home.pos.Z < 15);
+    tap("Open street gate");
+    stride(0, 1, 6);
+    assert(!a.inside && (a.center - p.entrance).length() < .001f);
+    tap("Enter home gate");
+    stride(0, -1, 11);
+    stride(1, 0, 28);
+    stride(0, -1, 54);
+    assert(!home.riding() && home.pos.Z > 10);
+    tap("Call lift");
+    stride(0, 0, 42);
+    stride(0, -1, 13);
+    assert(home.riding());
+    tap("Lift to apartment");
+    stride(0, -1, 20);
+    assert(home.riding() && home.pos.Y > -2 && home.pos.Y < -1);
+    stride(0, -1, 58);
+    assert(!home.riding() && home.pos.Y == 0);
+    stride(-1, 0, 26);
+    stride(0, -1, 27);
+    tap("Open apartment door");
+    stride(0, -1, 26);
+    assert(a.inside && !home.hall());
+    stride(-1, 0, 39);
+    tap("Cook at stove");
+    assert(restored.household.family[0].current()->kind == Cook);
+    restored.household.family[0].queue.clear();
+    // The default solo appearance uses the second household slot.
+    restored.household.selected = 1;
+    tap("Cook at stove");
+    assert(restored.household.family[1].current() && restored.household.family[1].current()->kind == Cook);
+    assert(restored.homePrompt().kind == Target::None);
+    restored.household.family[1].queue.clear();
+    restored.household.selected = 0;
+    stride(1, 0, 39);
+    stride(0, 1, 47);
+    stride(1, 0, 26);
+    stride(0, 1, 39);
+    assert(home.riding());
+    tap("Lift to ground floor");
+    stride(0, 0, 42);
+    assert(home.pos.Y == home.ground);
+    stride(0, -1, 20);
+    assert(home.riding()); // Cannot leave through the upper exit below the landing.
+    stride(0, 1, 70);
+    stride(-1, 0, 26);
+    stride(0, -1, 95);
+    assert(home.pos.Y == 0 && home.hall());
+    stride(0, -1, 37);
+    assert(!home.hall());
+    restored.toggleHome();
+    assert((restored.avatar.center - p.entrance).length() < .001f);
+    assert(restored.city.streetHeight(restored.avatar.center) == PavingHeight);
+    restored.explore(initial);
+    restored.toggleHome();
+    restored.toggleHome();
+    assert((restored.avatar.center - p.entrance).length() < .001f);
+    assert(std::remove(file.c_str()) == 0);
+}
+
 int main(int argc, char** argv)
 {
     assert(argc == 3);
@@ -1210,7 +1378,8 @@ int main(int argc, char** argv)
     validateJunction();
     validateTraffic();
     Game g;
-    g.start(argv[1], argv[2]);
+    validateCharacterSetup(argv[1], string(argv[2]) + ".solo");
+    g.start(argv[1], argv[2], false, false);
     validatePopulation(g);
     validateClimate(g);
     assert(g.sim.clock == 480 && g.population.people.size() == 12614 && g.population.totals[Travel] == 2770);

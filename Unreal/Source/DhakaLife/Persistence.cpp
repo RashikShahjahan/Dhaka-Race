@@ -119,6 +119,11 @@ bool SaveStore::save(const Game& game) const
             j.returning, j.departed, j.since, j.duration, j.line, j.board, j.exit, j.origin, j.quote, j.offer, j.distance);
         record(j.result);
     }
+    const auto& profile = game.household.profile;
+    if (profile.active())
+        put("PLAYER1", std::quoted(profile.name), std::quoted(profile.country), std::quoted(profile.occupation),
+            profile.age, profile.district, profile.building, profile.apartment, profile.entrance.X,
+            profile.entrance.Y, game.avatar.inside);
     put("END");
     out.close();
     return out.good() && std::rename(tmp.c_str(), saveFile.c_str()) == 0;
@@ -515,8 +520,31 @@ bool SaveStore::restore(Game& game) const
                              { return journeys[a].since < journeys[z].since; });
         }
     }
-    if (!(in >> version) || version != "END")
+    PlayerProfile profile;
+    bool inside = false;
+    if (!(in >> version))
         return false;
+    if (version == "PLAYER1")
+    {
+        if (!(in >> std::quoted(profile.name) >> std::quoted(profile.country) >> std::quoted(profile.occupation)
+              >> profile.age >> profile.district >> profile.building >> profile.apartment >> profile.entrance.X
+              >> profile.entrance.Y >> inside >> version) ||
+            profile.name.empty() || profile.country.empty() || profile.occupation.empty() ||
+            profile.name.size() > 30 || profile.country.size() > 30 || profile.occupation.size() > 30 ||
+            profile.age < 18 || profile.age > 99 || size_t(profile.district) >= game.city.places.size() ||
+            game.city.places[profile.district].kind != "district" || profile.building < 0 || profile.building >= 3 ||
+            profile.apartment < 0 || profile.apartment > 2 || !(profile.entrance.length() < 4000) ||
+            !residents[1 - who].queue.empty())
+            return false;
+    }
+    if (version != "END")
+        return false;
+    game.household.profile = profile;
+    if (profile.active())
+    {
+        game.city.home = game.avatar.dest = profile.district;
+        game.avatar.inside = inside;
+    }
     game.household.looks[0] = styles[0];
     game.household.looks[1] = styles[1];
     game.avatar.velocity = {};

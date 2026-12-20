@@ -7,7 +7,7 @@ void Game::loadData(const string& data)
     city.loadData(data, population.people);
 }
 
-void Game::start(const string& data, const string& savePath, bool apartmentMode)
+void Game::start(const string& data, const string& savePath, bool apartmentMode, bool createPlayer)
 {
     loadData(data);
     city.buildUmbrellas();
@@ -24,7 +24,7 @@ void Game::start(const string& data, const string& savePath, bool apartmentMode)
             population.people[i].life = std::move(lives[i]);
         notices.news = "A new morning by the Buriganga";
     }
-    avatar.inside = apartmentMode;
+    avatar.inside = apartmentMode || (loaded && household.solo() && avatar.inside);
     if (household.pending() >= 0)
         avatar.inside = true;
     if (avatar.inside)
@@ -47,6 +47,8 @@ void Game::start(const string& data, const string& savePath, bool apartmentMode)
     population.updatePeople();
     if (household.pending() >= 0)
         menus.open(Panel::Encounter);
+    if (!loaded && createPlayer && !savePath.empty())
+        menus.setup.begin(*this);
     if (music)
         notices.sound("music", 1, true);
 }

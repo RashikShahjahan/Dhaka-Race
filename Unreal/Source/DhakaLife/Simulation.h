@@ -1,5 +1,5 @@
 #pragma once
-#include "LifeTypes.h"
+#include "Home.h"
 
 namespace Dhaka
 {
@@ -25,6 +25,7 @@ struct Player
     V2 center{};
     float heading = 0, yaw = 0, zoom = .56f, homeZoom = 2.65f, homeYaw = -12;
     float armLength = 100, shoulderOffset = 0;
+    HomeWalk home;
     VisitRoom room;
     Clip gesture = Clip::Idle;
     float gestureUntil = 0, gestureYaw = 0;
@@ -144,8 +145,20 @@ struct Budget
     bool withdraw(int amount);
 };
 
+struct PlayerProfile
+{
+    string name = "Arif", country = "Canada", occupation = "Professional";
+    int age = 30, district = -1, building = 0, apartment = 0;
+    V2 entrance{};
+    static constexpr const char* styles[] = {"Standard", "Furnished", "Premium"};
+    bool active() const { return district >= 0; }
+};
+
 struct Household
 {
+    PlayerProfile profile{};
+    bool solo() const { return profile.active(); }
+    string playerName() const { return solo() ? profile.name : selected ? "Rafi" : "Maya"; }
     const City& city;
     const SimulationClock& sim;
     Feedback& notices;

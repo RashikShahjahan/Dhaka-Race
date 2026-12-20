@@ -74,6 +74,11 @@ void Interactions::interact()
         game.menus.open(Panel::None);
         return;
     }
+    if (prompt.kind == Target::Home && game.menus.panel == Panel::None)
+    {
+        game.useHome();
+        return;
+    }
     if ((!game.avatar.onFoot() && !game.avatar.room) || game.menus.panel != Panel::None || prompt.kind == Target::None)
         return;
     if (prompt.kind == Target::Exit)
@@ -254,7 +259,7 @@ void Interactions::openBag()
 {
     game.menus.open(Panel::Bag);
     menu = {};
-    menu.target.title = "Household bag";
+    menu.target.title = game.household.solo() ? "My bag" : "Household bag";
     refreshBag();
 }
 
@@ -341,6 +346,11 @@ void Interactions::choose(int action)
     case Verb::Wear:
     case Verb::Gift:
     {
+        if (c.verb == Verb::Gift && game.household.solo())
+        {
+            note = "Meet a resident to share a gift";
+            return;
+        }
         const int bagItem = game.household.bag[k];
         if (c.verb == Verb::Wear)
         {

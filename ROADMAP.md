@@ -9,8 +9,10 @@ This document describes planned gameplay. The [project overview](README.md) and 
 ## Starting a new game
 
 1. **Create a character.** Choose a name, age, gender, appearance, clothing, country of residence, occupation and starting money.
-2. **Choose a home.** Pick a neighbourhood on the city map, then an available residential building and apartment type. The goal is to support all 150 neighbourhoods.
+2. **Choose a home.** Pick a neighbourhood on the city map, then an available residential building and apartment type. All 150 neighbourhoods have three starting buildings each.
 3. **Start playing.** Begin inside the furnished apartment with a phone, wallet, keys and everyday belongings. Walk out whenever you like.
+
+**Current build** — [Character creation and home selection](Unreal/README.md#play-on-mac) are playable. Apartment types vary the furnishings. Solo players can walk through the apartment door, take the stairs or lift and open the street gate. The gate connects the interior to the selected address on the street. Tap E to interact with doors, the lift and furnishings. N and the keys in your bag remain shortcuts.
 
 The editable default is a 30-year-old man who lives in Canada, works as a professional and is visiting Dhaka. His apartment is in Banasree. Choosing Banasree sets a starting address. It implies no childhood history, family ties or personal connection to the area.
 
@@ -122,7 +124,7 @@ Keep the street network, population, traffic, weather, spatial audio, procedural
 
 | Current system | Planned change |
 | --- | --- |
-| Maya and Rafi share a fixed Sadarghat apartment | One configurable player with a chosen address. Other residents act independently. |
+| New games have one configurable player. Older saves retain Maya and Rafi. | Connect the chosen address to a walkable building interior. |
 | Household activity queues and a separate apartment view | Direct actions in furnished rooms connected to the street. |
 | Resident purchases and player shop stock are separate | Residents and players buy from the same stock. Deliveries replenish it. |
 | Resident wages follow scheduled shifts | Track attendance and apply the job's pay rules to actual work. |

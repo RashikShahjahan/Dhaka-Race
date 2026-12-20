@@ -63,7 +63,8 @@ void FDhakaStage::Poll()
         Send(1, 6);
         InteractPressed = -1;
     }
-    const bool Typing = Game.menus.panel == Dhaka::Panel::Search;
+    const bool Creating = Game.menus.setup.step != Dhaka::CharacterSetup::Off;
+    const bool Typing = Creating || Game.menus.panel == Dhaka::Panel::Search;
     const FKey Keys[] = {EKeys::A, EKeys::One, EKeys::Two, EKeys::Three, EKeys::B, EKeys::E,        EKeys::Escape,
                          EKeys::F, EKeys::L,   EKeys::M,   EKeys::N,     EKeys::Q, EKeys::SpaceBar, EKeys::Tab,
                          EKeys::I, EKeys::K, EKeys::P, EKeys::C, EKeys::V};
@@ -77,7 +78,15 @@ void FDhakaStage::Poll()
     if (Typing)
         for (int32 I = 0; I < UE_ARRAY_COUNT(Letters); I++)
             if (Press(Letters[I]))
-                Send(6, 'a' + I);
+                Send(6, (Creating && Input.Sprint ? 'A' : 'a') + I);
+    if (Creating)
+    {
+        const FKey Digits[] = {EKeys::Zero, EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four,
+                               EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine};
+        for (int32 I = 0; I < UE_ARRAY_COUNT(Digits); ++I)
+            if (Press(Digits[I]))
+                Send(6, '0' + I);
+    }
     if (Press(EKeys::SpaceBar))
         Send(6, ' ');
     if (Press(EKeys::BackSpace))
