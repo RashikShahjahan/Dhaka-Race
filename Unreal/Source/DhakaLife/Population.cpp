@@ -6,6 +6,8 @@ void Population::planDay()
 {
     scheduleMinute = -1;
     int day = sim.clock / 1440;
+    const auto calendar = sim.today();
+    const auto festival = calendar.festival.venue ? city.gathering(calendar.festival, V2{}) : Gathering{};
     // Sample each ten-minute departure window once for the whole population.
     std::array<Weather, 288> forecast;
     for (int i = 0; i < int(forecast.size()); ++i)
@@ -21,7 +23,7 @@ void Population::planDay()
                 continue;
             int id = int(&p - people.data()), phase = int((id * 7919LL + day * 1723LL + p.family * 241LL) % 10007);
             int shift = (id * 47 + p.family * 11) % 105 + phase % 29;
-            bool weekend = day % 7 >= 5;
+            bool weekend = day % 7 >= 5 || calendar.holiday;
             auto stop = [&](const Route& route, Activity purpose, int start, int stay, int d) {
                 // A primary commute has an arrival target. Only the journey
                 // state determines how fast the person actually moves.
@@ -96,7 +98,10 @@ void Population::planDay()
                 int start = cat == "Market" || cat == "Bakery" || cat == "Groceries"     ? 280
                             : (cat == "Restaurant" || cat == "Fast food") && id % 2 == 0 ? 700
                                                                                          : 410;
-                p.first = stop(p.primary, Working, start + shift, 390 + id % 95, day);
+                int hours = 390 + id % 95;
+                if (calendar.ramadan && start == 410)
+                    hours -= 75;
+                p.first = stop(p.primary, Working, start + shift, hours, day);
                 p.first.stay -= std::max(0, p.first.end() - 1380);
             }
             else if (p.role == 0 && phase % 4)
@@ -106,6 +111,31 @@ void Population::planDay()
                 int start = !p.first.route ? 540 + phase % 550 : std::max(p.first.end() + 36, 975 + phase % 175);
                 p.second = optional(p.local, p.leisure ? Visiting : Shopping, start, 30 + phase % 68,
                                     p.age < 16 ? 1229 : 1339);
+            }
+            if (sim.culture && p.age >= 16)
+            {
+                // Use the resident’s own neighbourhood route, never teleport
+                // a household to a landmark across town.
+                if (calendar.ramadan && p.family % 4)
+                {
+                    p.dinner = calendar.sunset;
+                    if (p.second.route && p.second.end() > p.dinner - 35)
+                        p.second = {};
+                }
+                else if (festival.contains(p.seat[2]) && phase % 3)
+                {
+                    int start = std::max(p.first.end() + 20, festival.event.start + phase % 120);
+                    auto visit = optional(p.local, Visiting, start, 60, festival.event.end);
+                    if (visit.route)
+                        p.second = visit;
+                }
+                else if (phase % 4 == 0 && (!p.first.route || p.first.end() < 1040))
+                {
+                    int start = (calendar.holiday ? 1040 : 1080) + phase % 55;
+                    auto visit = optional(p.local, Visiting, start, 45, 1290);
+                    if (visit.route)
+                        p.second = visit;
+                }
             }
             p.wake = p.first.route ? std::min(455, p.first.start - 32 - phase % 30) : 415 + phase % 110;
             p.dinner = std::max(p.dinner, std::max(p.first.end(), p.second.end()) + 5);

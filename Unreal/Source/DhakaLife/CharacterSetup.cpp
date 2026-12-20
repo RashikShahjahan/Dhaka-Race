@@ -80,6 +80,8 @@ void CharacterSetup::finish(Game& game)
 {
     auto& h = game.household;
     auto& p = h.profile;
+    game.sim.culture = true;
+    game.population.planDay();
     game.city.home = p.district;
     const auto& site = game.city.sites[homes[p.district][p.building]];
     p.entrance = game.transport.nearestSidewalk(site.point);

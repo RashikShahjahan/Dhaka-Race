@@ -471,6 +471,7 @@ void Transport::advanceTraffic(float duration, bool local)
 
 void Transport::trafficStep(float dt, float time, bool local)
 {
+    const auto events = city.events(sim);
     const float pace = sim.weather.trafficFactor();
     const float grip = 1 - .26f * sim.weather.wetness;
     const float headway = .85f + .65f * (1 - pace);
@@ -532,7 +533,7 @@ void Transport::trafficStep(float dt, float time, bool local)
                                                    s.widths[1].X + s.widths[1].Y) - a.halfWidth - .015f);
         a.cruise *= .92f + .16f * driver.aggression;
         a.cruise = std::min(a.cruise, s.width < .45f ? 3.5f : s.width < .7f ? 5.f : 8.f);
-        a.cruise /= congestion(city, a.street, sim.clock);
+        a.cruise /= congestion(city, a.street, sim.clock) * city.crowdDelay(a.street, events);
         float end = a.sign > 0 ? route.length() - a.distance : a.distance;
         a.restrictTo(end * Units, Brake::Stop);
         if (a.bus())

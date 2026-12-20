@@ -496,6 +496,53 @@ void FDhakaStage::Tick(float Dt)
     {
         if (SmokeFrame < 0)
             Poll();
+        else if (CreatorPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaCulture")))
+        {
+            const int Frame = ++SmokeFrame;
+            Input.Dt = .05f;
+            auto& UI = Game.menus;
+            auto& Sim = Game.sim;
+            if (Frame == 1)
+            {
+                UI.setup.finish(Game);
+                Game.explore(Game.city.home);
+            }
+            if (Frame == 10)
+                FAssetCompilingManager::Get().FinishAllCompilation();
+            if (Frame == 26)
+                UI.open(Dhaka::Panel::Events);
+            if (Frame == 46)
+                UI.open(Dhaka::Panel::Lines);
+            if (Frame == 66 || Frame == 106 || Frame == 146)
+            {
+                // Independent snapshots of the same game year.
+                int Day = Frame == 66 ? 245 : Frame == 106 ? 276 : 304;
+                Sim.clock = Day * 1440 + (Frame == 146 ? 1080 : 1020);
+                for (auto& Person : Game.population.people)
+                    Person.journey = {};
+                Game.transport.cycles.clear();
+                Game.transport.hired.clear();
+                Game.transport.traffic.clear();
+                Game.transport.buses.clear();
+                Game.population.nearby.clear();
+                Game.population.planDay();
+                Game.population.updatePeople();
+                auto Spot = Game.city.gathering(Sim.today().festival, Game.city.places[Game.city.home].spawn);
+                Game.explore(Spot.place);
+                UI.open(Dhaka::Panel::Events);
+            }
+            if (Frame == 86 || Frame == 126 || Frame == 166)
+            {
+                UI.attend(Game.city.gathering(Sim.today().festival, Game.avatar.center));
+                UE_LOG(LogTemp, Display, TEXT("Culture visit %d, time %d, wallet %d"), Frame,
+                       Sim.clock % 1440, Game.household.budget.funds);
+            }
+            if (Frame % 20 == 2 && Frame > 10)
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
+                    FString::Printf(TEXT("Culture-%03d.png"), Frame), false, false);
+            if (Frame == 187)
+                Game.quit = true;
+        }
         else if (CreatorPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaSports")))
         {
             const int Frame = ++SmokeFrame;

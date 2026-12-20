@@ -358,6 +358,41 @@ void appendBox(Mesh& mesh, V3 p, float w, float h, float depth, int color)
     face(p + y, x, z, {0, 1, 0}, rgb(color));
 }
 
+// A sagging cord mounted to the two ends of the shop canopy. Reuse one
+// instanced mesh per palette and stretch it to the actual frontage width.
+Mesh garland(int style)
+{
+    constexpr int colours[][4] = {{0xf14c42, 0xffb422, 0x139d94, 0xfdf0c1},
+                                   {0x16826b, 0xf2b94d, 0xfff4bb, 0x25afae},
+                                   {0xd53134, 0xfff3d0, 0xe83d32, 0xffbb24}};
+    Mesh mesh;
+    mesh.size = {1, .20f, .30f};
+    for (float x : {-.5f, .5f})
+        appendBox(mesh, {x - .003f, 0, 0}, .006f, .008f, .28f, 0x503933);
+    auto cord = [](float x) { return V3{x, .32f * x * x - .08f, 0}; };
+    for (int i = 0; i < 16; ++i)
+    {
+        V3 left = cord(i / 16.f - .5f), right = cord((i + 1) / 16.f - .5f);
+        V3 mid = (left + right) * .5f;
+        int k = int(mesh.verts.size());
+        int colour = colours[style][i % 4];
+        for (auto v : {left, right, left + V3{0, .006f, 0}, right + V3{0, .006f, 0},
+                       left + (right - left) * .11f, right + (left - right) * .11f,
+                       mid + V3{.003f, -.105f, -.014f}})
+        {
+            mesh.verts.push_back(v);
+            mesh.normals.push_back({0, 0, -1});
+            mesh.colors.push_back(rgb(int(mesh.verts.size()) - k <= 4 ? 0x594333 : colour));
+            mesh.uv.push_back({-2, 0});
+        }
+        mesh.tris.insert(mesh.tris.end(), {k, k + 1, k + 2, k + 1, k + 3, k + 2, k + 4, k + 5, k + 6});
+        int bulb = int(mesh.colors.size());
+        appendBox(mesh, left + V3{-.004f, -.023f, -.012f}, .008f, .023f, .022f, 0xffdf86);
+        std::fill(mesh.colors.begin() + bulb, mesh.colors.end(), rgb(0xffdf86, 0));
+    }
+    return mesh;
+}
+
 // Three shared, vertex-coloured signal heads. Alpha zero selects the existing
 // emissive finish for the active lens. Local +Z faces approaching vehicles.
 Mesh signalHead(int lit)
@@ -565,9 +600,11 @@ void Scene::refreshWalkers()
         }
     std::sort(edges.begin(), edges.end());
     edges.erase(std::unique(edges.begin(), edges.end()), edges.end());
+    const auto events = city.events(sim);
     for (int edge : edges)
     {
         int street = edge / 3;
+        float delay = city.crowdDelay(street, events);
         auto slots = city.footfall[street];
         if (!slots.count)
             continue;
@@ -583,16 +620,24 @@ void Scene::refreshWalkers()
             // Some longer journeys are in vehicles. Shopping and visiting
             // include indoor time, so only a fraction are out on the street.
             int chance = a == Travel ? 78 : a == Shopping ? 45 : a == Visiting ? 16 : 0;
+            // People coming outside for the gathering share the pavement
+            // placement and collision checks with the regular walkers.
+            if (delay > 1 && (a == Home || a == Visiting || a == Shopping))
+            {
+                chance = std::max(chance, delay > 2 ? 40 : 20);
+                if (a == Home)
+                    a = Visiting;
+            }
             if (int(seed % 100) >= chance)
                 continue;
             walkers.push_back({street, id, seed, a, origin.profiles[local % origin.profiles.size()]});
             // Pair two existing travellers on this pavement. Each retains
             // their own identity, outfit and gait through a shared walk.
             int index = int(walkers.size()) - 1;
-            if (index && a == Travel && (seed >> 12) % 4 == 0)
+            if (index && (a == Travel || (delay > 1 && a == Visiting)) && (seed >> 12) % 4 == 0)
             {
                 auto& neighbour = walkers[index - 1];
-                if (neighbour.street == street && neighbour.activity == Travel && neighbour.friendIndex < 0)
+                if (neighbour.street == street && neighbour.activity == a && neighbour.friendIndex < 0)
                 {
                     neighbour.friendIndex = index;
                     walkers[index].friendIndex = index - 1;
@@ -695,6 +740,11 @@ void Scene::street()
             if (!blocked(p, size.X * k, size.Z * k, 0))
                 site(200 + i, p, 0, {size.X * k, size.Y * .195f, size.Z * k});
         }
+    const auto calendar = sim.today();
+    const bool serving = sim.openNow();
+    Gathering festival;
+    if (!wide && calendar.festival.live(sim.clock % 1440))
+        festival = city.gathering(calendar.festival, avatar.center);
     int minute = sim.clock % 1440;
     float time = minute + sim.fraction;
     constexpr int outfits[] = {4, 5, 8, 9, 10, 11, 12, 15, 18, 21, 24, 25, 32, 29, 46, 49};
@@ -780,7 +830,7 @@ void Scene::street()
                     {
                         obstacles.push_back({p, axis, w, d});
                     });
-                if (!followingIndoors && minute >= 375 && minute <= 1310 && avatar.zoom <= 3 &&
+                if (!followingIndoors && serving && avatar.zoom <= 3 &&
                     (s.point - avatar.center).length() < 9.2f && (s.model <= 7 || s.model == 19))
                 {
                     int seed = s.shopSeed();
@@ -864,8 +914,20 @@ void Scene::street()
                     float pixels = screen.Y * std::max(s.w, s.d) / spanY;
                     city.siteDetail[j] = detailLevel(pixels, city.siteDetail[j]);
                     if (s.model <= 16)
+                    {
                         drawBuilding(s, city.buildings[j], city.siteDetail[j], pixels,
                                      !wide && pixels >= 235 && (s.point - eye).length() < 14);
+                        if (s.model <= 7 && pixels > 100 && festival.contains(s.point))
+                        {
+                            int style = calendar.ramadan || (calendar.holiday && !festival.event.venue) ? 1 :
+                                        calendar.holiday ? 2 : 0;
+                            int id = 996 + style;
+                            if (!city.meshes.count(id))
+                                city.meshes.emplace(id, garland(style));
+                            V2 hook = s.point - forward(s.yaw) * (s.d * .5f + .25f);
+                            draw(id, at(hook, .825f), s.yaw, {s.w * .96f, 1, 1});
+                        }
+                    }
                     else if (s.model == 17 || s.model == 18)
                     {
                         // Keep the trunk at its planted site. Use a position hash

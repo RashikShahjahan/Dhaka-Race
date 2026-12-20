@@ -265,10 +265,14 @@ int Population::dinnerTime(int id, V2 destination) const
     int day = sim.clock / 1440 * 1440;
     // Allow time to get to the restaurant and back between scheduled visits.
     int travel = 5 + int((p.seat[0] - destination).length() / Units / 250);
-    for (int start = std::max(1080, sim.clock - day + travel); start <= 1250; start += 5)
+    const auto calendar = sim.today();
+    for (int start = std::max(1080, sim.clock - day + travel); start <= calendar.closes - 60; start += 5)
     {
         int leave = start - travel, back = start + 60 + travel;
         if (back >= 1440 || (p.nights ? leave < p.wake : back > p.bed))
+            continue;
+        if (!calendar.open(start) || (start < calendar.pause.start && start + 60 > calendar.pause.start) ||
+            (sim.culture && calendar.reserved(p.family, leave, back)))
             continue;
         bool busy = false;
         for (auto v : {p.previous, p.first, p.second})

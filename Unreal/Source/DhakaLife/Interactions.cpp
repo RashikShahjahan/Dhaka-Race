@@ -1,4 +1,4 @@
-#include "Life.h"
+#include "HudCanvas.h"
 
 namespace Dhaka
 {
@@ -179,11 +179,11 @@ void Interactions::interact()
         const auto& kind = store.kind;
         if (!game.sim.openNow())
         {
-            menu.detail = "Closed   /   Open daily 06:15 – 21:50";
+            menu.detail = game.sim.service();
             return;
         }
         t.title = store.name;
-        menu.detail = store.stock.empty() ? "Open until 21:50" : "Open until 21:50   /   Fresh stock daily";
+        menu.detail = game.sim.service() + (store.stock.empty() ? "" : "   /   Fresh stock daily");
         if (kind == "home")
         {
             menu.detail = "Residents’ lobby";
@@ -282,7 +282,7 @@ void Interactions::listDeliveries()
     game.menus.listBusinesses();
     game.menus.hits.clear();
     menu.actions.clear();
-    menu.detail = "Choose a parcel   /   Hand over at counter by 21:50";
+    menu.detail = "Choose a parcel   /   Hand over at counter by " + Ui::timeOf(game.sim.today().closes);
     const auto& shops = game.menus.directory;
     for (int i = 0; i < int(shops.size()) && menu.actions.size() < 3; ++i)
     {
@@ -328,24 +328,40 @@ void Interactions::listFares()
         destinations.emplace_back((game.city.places[i].spawn - game.avatar.center).length(), i);
     std::sort(destinations.begin(), destinations.end());
     int start = game.city.closest(game.avatar.center * (1 / Units));
+    const auto active = game.city.events(game.sim);
+    // Keep a pinned festival in the short list even when closer places
+    // would fill every offer. Normal distance and flood checks still apply.
+    if (active.festival.place >= 0 && !game.menus.waypointName.empty() &&
+        (game.menus.waypoint - active.festival.centre).length() < .001f)
+    {
+        auto pin = std::find_if(destinations.begin(), destinations.end(),
+                                [&](auto d) { return d.second == active.festival.place; });
+        if (pin != destinations.end() && pin->first <= 6000 * Units)
+            std::rotate(destinations.begin(), pin, pin + 1);
+    }
+    bool delayed = false;
     for (auto [distance, i] : destinations)
     {
         if (distance < 150 * Units)
             continue;
         if (distance > 6000 * Units || int(actions.size()) >= weather.rideOptions())
             break;
-        auto route = game.city.path(start, game.city.closest(game.city.places[i].spawn * (1 / Units)));
+        float cost = 0;
+        auto route = game.city.path(start, game.city.closest(game.city.places[i].spawn * (1 / Units)), active, cost);
         if (route.nodes.empty() || route.length() > 8000)
             continue;
         if (game.city.waterDepth(game.city.places[i].spawn, weather) >= 12)
             continue;
         int pickup = 2 + (4 - weather.rideOptions());
-        float minutes = route.length() * game.city.places[i].congestion(game.sim.clock) / 180;
+        float minutes = cost * game.city.places[i].congestion(game.sim.clock) / 180;
+        delayed |= cost > route.length() + 1;
         actions.push_back({game.household.solo() ? Verb::Quote : Verb::Ride, game.city.places[i].name, i, weather.rickshawFare(route.length()),
                            pickup + int(std::ceil(minutes / weather.trafficFactor()))});
     }
     if (actions.empty())
         menu.detail = "No nearby destinations connected by road";
+    else if (delayed)
+        menu.detail += menu.detail.empty() ? "Crowds" : "   /   Crowds";
 }
 
 void Interactions::openKitchen(bool storage)
@@ -442,7 +458,7 @@ void Interactions::choose(int action)
     const bool purchase = shared || c.verb == Verb::Eat || c.verb == Verb::Pack || c.verb == Verb::Serve;
     if (purchase && !game.sim.openNow())
     {
-        note = "Closed. Come back after 06:15.";
+        note = game.sim.service();
         return;
     }
     if (purchase && !game.shops.remainingStock(t, k))
@@ -457,12 +473,16 @@ void Interactions::choose(int action)
     }
     if (c.verb == Verb::Quote)
     {
+        float cost = 0;
         menu.itinerary = game.city.path(game.city.closest(game.avatar.center * (1 / Units)),
-                                        game.city.closest(game.city.places[k].spawn * (1 / Units)));
+                                        game.city.closest(game.city.places[k].spawn * (1 / Units)),
+                                        game.city.events(game.sim), cost);
         if (menu.itinerary.nodes.empty())
             return;
         int offer = c.price - std::max(1, c.price / (game.sim.weather.rainPremium() ? 10 : 6));
         menu.detail = c.label + "   /   Driver asks Tk " + to_string(c.price);
+        if (cost > menu.itinerary.length() + 1)
+            menu.detail += "   /   Crowds";
         menu.actions = {{Verb::Ride, "Accept fare", k, c.price, c.minutes},
                         {Verb::Ride, "Bargain", k, offer, c.minutes + 2}};
         menu.feedback.clear();
@@ -496,7 +516,7 @@ void Interactions::choose(int action)
         game.household.parcel = {p.id, p.sign, courierPay(game.household, p)};
         game.menus.waypoint = p.point;
         game.menus.waypointName = p.title;
-        result = "Parcel collected   /   " + p.title + " counter by 21:50";
+        result = "Parcel collected   /   " + p.title + " counter by " + Ui::timeOf(game.sim.today().closes);
         break;
     }
     case Verb::Deliver:

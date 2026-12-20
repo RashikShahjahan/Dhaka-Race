@@ -1,5 +1,6 @@
 #pragma once
 #include "Home.h"
+#include "Culture.h"
 
 namespace Dhaka
 {
@@ -8,7 +9,10 @@ struct SimulationClock
     int clock = 480, speed = 1;
     float fraction = 0;
     Weather weather{};
-    bool openNow() const { return clock % 1440 >= 375 && clock % 1440 <= 1310; }
+    bool culture = false;
+    CityDay today() const { return culture ? CityDay::forDay(clock / 1440) : CityDay{}; }
+    bool openNow() const { return today().open(clock % 1440); }
+    string service() const { return today().service(clock % 1440); }
 };
 
 struct Feedback
@@ -125,7 +129,22 @@ struct City
     void prepareTraffic();
     Signal signalAt(int node, V2 approach, float time) const;
     int closest(V2 metres) const;
-    Route path(int start, int goal) const;
+    int nearestDistrict(V2 origin) const;
+    Gathering gathering(StreetEvent event, V2 origin) const;
+    Gathering nearbyEvent(const SimulationClock& sim, V2 origin) const;
+    struct Events
+    {
+        StreetEvent local{};
+        Gathering festival{};
+    };
+    Events events(const SimulationClock& sim) const;
+    float crowdDelay(int street, const Events& events) const;
+    Route path(int start, int goal, const Events& events, float& cost) const;
+    Route path(int start, int goal) const
+    {
+        float cost;
+        return path(start, goal, {}, cost);
+    }
     void buildStreets();
     void roadMesh(Block& b);
     float streetHeight(V2 p, const Street** surface = nullptr) const;

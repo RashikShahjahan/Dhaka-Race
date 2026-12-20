@@ -522,6 +522,17 @@ void GameUI::exploration()
             c.label({20, y, 212, 26}, condition, 14, mint, true);
         }
     }
+    if (game.household.solo() && game.avatar.onFoot())
+    {
+        auto here = game.city.nearbyEvent(game.sim, game.avatar.center);
+        if (here.place >= 0)
+        {
+            c.rect({16, 135, 220, 52}, ink, 235, 12);
+            c.label({26, 138, 200, 24}, here.event.name, 16, gold);
+            c.label({26, 161, 200, 21}, "Until " + timeOf(here.event.end) + "   /   View events", 14, mint);
+            c.hit({16, 135, 220, 52}, [this]() { open(Panel::Events); });
+        }
+    }
     if (!game.avatar.inVehicle())
     {
         c.rect({w - 143, h - 63, 125, 45}, ink, 238, 16);
@@ -608,7 +619,7 @@ void GameUI::exploration()
     }
     string status = noticeTime > 0 || game.avatar.planning ? game.notices.news : "";
     if (game.avatar.room && !game.sim.openNow())
-        status = "Closed for today. Exit at the mat.";
+        status = game.sim.service() + "   /   Exit at mat";
     else if (game.avatar.room && game.avatar.room.table && status.empty())
         status = "Use WASD to stand up";
     else if (game.actions.prompt.kind != Target::None && status == "Walk up to the counter")

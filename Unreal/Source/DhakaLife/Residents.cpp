@@ -408,8 +408,7 @@ void Population::updateResidents(const Transport& transport)
                 continue;
             }
         }
-        int minute = sim.clock % 1440;
-        if (mind.elapsed >= mind.nextShopCheck && minute >= 375 && minute <= 1310 &&
+        if (mind.elapsed >= mind.nextShopCheck && sim.openNow() &&
             (p.current.purpose == Shopping || p.current.purpose == Visiting))
         {
             V2 facing;

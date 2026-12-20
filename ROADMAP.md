@@ -128,6 +128,8 @@ Prioritize playable cricket, carrom and badminton. Expand to football, chess, Lu
 
 Build daily rhythms around school runs, markets, office travel, azaan, prayer routines, street vendors and evening adda. Let Ramadan and iftar, Eid, Durga Puja, Pohela Boishakh, the Ekushey Book Fair, national holidays and winter pitha stalls affect the streets and residents' plans. Participation stays optional.
 
+**Current build** — [Solo city events](Unreal/README.md#city-events) use the saved game clock. Pin a market, join an adda, eat pitha or visit a festival. Crowds slow traffic and affect rickshaw routes. Shop breaks, shorter Ramadan shifts, holiday visits and prayer windows change when residents can meet. Dates and times follow a fictional game year.
+
 ## Making the city work together
 
 Keep the street network, population, traffic, weather, spatial audio, procedural buildings and Blender assets. Use the [resident journeys](Unreal/README.md#resident-journeys) and [household economy](Unreal/Economy.md) as starting points for shared systems.

@@ -40,6 +40,7 @@ struct Surroundings
     bool teaStall = false;
     explicit Surroundings(const Game& g, V2 ear)
     {
+        const bool serving = g.sim.openNow();
         // Work from the same spatial index as collision, including behind the camera.
         for (int x = -1; x <= 1; ++x)
             for (int y = -1; y <= 1; ++y)
@@ -60,7 +61,7 @@ struct Surroundings
                         walls.push_back({diff, forward(s.yaw), .5f*s.w, .5f*s.d});
                         roof.consider(ear, s.point - forward(s.yaw)*(.5f*s.d), j);
                     }
-                    if (!g.sim.openNow() || (s.model > 7 && s.model != 19) || g.city.stores[s.model].empty())
+                    if (!serving || (s.model > 7 && s.model != 19) || g.city.stores[s.model].empty())
                         continue;
                     V2 spot = s.shopSpot();
                     float distance = (spot - ear).length();
@@ -380,6 +381,9 @@ void Soundscape::update(const Game& g, float dt)
         }
         if (old && g.sim.openNow() && ship.distance < 14)
             area.crowd += 2.5f; // passengers at the launch terminal
+        auto gathering = g.city.nearbyEvent(g.sim, ear);
+        if (gathering.place >= 0)
+            area.crowd += gathering.event.venue ? 4.f : 2.f;
         if (area.crowd > 0)
         {
             float gain = std::min(.18f, .027f*area.crowd*bustle) * (1-.47f*rain);

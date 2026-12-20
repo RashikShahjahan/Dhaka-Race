@@ -593,6 +593,7 @@ enum class Panel
     Phone,
     Messages,
     Recreation,
+    Events,
     Match,
     Careers,
     SideJobs,

@@ -273,6 +273,7 @@ void Transport::commuteMinute(bool initialise)
 
 void Transport::moveRickshaws(float seconds, bool local)
 {
+    const auto events = city.events(sim);
     // Only nearby drivers need the fine-grained queue and signal model.
     // Promotion preserves the paid journey's distance in either direction.
     std::erase_if(hired, [&](const auto& pair)
@@ -304,6 +305,7 @@ void Transport::moveRickshaws(float seconds, bool local)
         int street = city.arms[a][arm - city.graph[a].begin()];
         int district = city.districtByStreet.empty() ? -1 : city.districtByStreet[street];
         float delay = district < 0 ? 1 : std::clamp(city.places[district].congestion(sim.clock), 1.f, 4.f);
+        delay *= city.crowdDelay(street, events);
         float speed = (1.8f + .1f * (id % 6)) * sim.weather.trafficFactor() / delay;
         if (sim.weather.puddles > 0)
         {

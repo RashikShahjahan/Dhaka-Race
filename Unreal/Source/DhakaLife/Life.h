@@ -70,6 +70,7 @@ struct GameUI
     void open(Panel next);
     void hud();
     void drawPhone();
+    void attend(Gathering gathering);
     void minimap();
     void exploration();
     void listBusinesses();

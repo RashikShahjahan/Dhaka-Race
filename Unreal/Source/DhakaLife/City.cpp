@@ -385,9 +385,10 @@ int City::closest(V2 metres) const
     }
     return result;
 }
-Route City::path(int start, int goal) const
+Route City::path(int start, int goal, const Events& active, float& costOut) const
 {
     Route route;
+    costOut = 0;
     if (size_t(start) >= nodes.size() || size_t(goal) >= nodes.size() || start == goal)
         return route;
     using Entry = std::pair<float, int>;
@@ -404,9 +405,13 @@ Route City::path(int start, int goal) const
             break;
         if (score > costs[a] + (nodes[a] - nodes[goal]).length())
             continue;
-        for (int b : graph[a])
+        for (size_t i = 0; i < graph[a].size(); ++i)
         {
-            float cost = costs[a] + (nodes[a] - nodes[b]).length();
+            int b = graph[a][i];
+            float length = (nodes[a] - nodes[b]).length();
+            if (active.local.end || active.festival.place >= 0)
+                length *= crowdDelay(arms[a][i], active);
+            float cost = costs[a] + length;
             if (cost >= costs[b])
                 continue;
             prev[b] = a;
@@ -419,6 +424,7 @@ Route City::path(int start, int goal) const
     for (int i = goal; i >= 0; i = prev[i])
         route.nodes.push_back(i);
     std::reverse(route.nodes.begin(), route.nodes.end());
+    costOut = costs[goal];
     route.measure(nodes);
     return route;
 }

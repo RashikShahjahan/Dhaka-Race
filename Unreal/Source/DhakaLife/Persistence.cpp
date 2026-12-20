@@ -684,7 +684,7 @@ bool SaveStore::restore(Game& game) const
         if (parcel.pay)
         {
             if (parcel.pay < 50 || parcel.pay > 310 || !address(parcel.site, parcel.sign) ||
-                t % 1440 < 375 || t % 1440 > 1310)
+                t % 1440 < std::min(375, CityDay::forDay(today).opens) || t % 1440 > CityDay::forDay(today).closes)
                 return false;
             if (parcel.site < 0)
                 parcel = {};
@@ -806,6 +806,7 @@ bool SaveStore::restore(Game& game) const
     game.transport.hired.clear();
     game.transport.refreshIn = game.sim.fraction = 0;
     game.sim.clock = t;
+    game.sim.culture = profile.active();
     game.sim.weather = weatherAt(game.sim.clock);
     game.household.budget.funds = money;
     game.household.bond = relation;

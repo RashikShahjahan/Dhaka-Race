@@ -66,7 +66,7 @@ The street minimap faces north. The chevron points in the direction of the camer
 | Transport | Book a nearby ride while on foot. Plan, track or retire a bus line. |
 | Careers | Take a design commission, practise design or pin a mill. Solo players can also find courier jobs and run a tea stall. |
 | Marketplace | Order food, locate shops, check the bag, redecorate or upgrade your apartment. |
-| Calendar | View each housemate’s estimated schedule, add or cancel plans and check daily events. Waiting for furniture can change the times. |
+| Calendar | View each housemate’s estimated schedule, add or cancel plans and check daily events. In solo play, open **City events** for local activities, festivals and shop hours. |
 | Camera | In a 3D view, drag to turn, scroll to zoom and press **Space** or click **Take photo**. The game saves a PNG without the HUD under `Saved/Screenshots` in the platform folder. |
 | Contacts | Message family, call neighbours you’ve met, pin businesses and inspect residents’ schedules. |
 
@@ -86,6 +86,27 @@ Press **K**, click the cash balance or open **Wallet** for today’s budget and 
 
 At home, open Activities to earn Tk 300–361 per design commission or cook using pantry ingredients. Delivery prices include a Tk 15 fee. A bus line pays a 20% share of positive operating margins after diesel and crew costs. The [economic data notes](Economy.md) describe the Dhaka price and wage sources, dates and game assumptions.
 
+## City events
+
+In solo play, open **P → Calendar → City events** to see the current or next neighbourhood activity and the next seasonal gathering. Tap **Pin** to mark the location. Walk within 12 metres and tap the street banner or reopen **City events**. A gold button appears when you can take part. Each visit takes 15 game minutes. Finish your current plan first and leave at least 15 minutes before the event ends.
+
+Try breakfast during the first morning’s school run, jhalmuri from an afternoon vendor or a free evening adda. Food comes out of your wallet and restores hunger. Shared time improves social satisfaction and fun. You can also walk past and carry on with your day.
+
+| When in the game year | Where to go |
+| --- | --- |
+| December and January | Find winter pitha stalls at any district pin. On 16 December, head to Suhrawardy Udyan for Victory Day. |
+| February | Browse the Ekushey Book Fair at Bangla Academy. |
+| 1–30 March | Ramadan crowds gather before sunset. Share iftar at a district pin from sunset onwards. |
+| 31 March–1 April and 8–9 June | Visit neighbours for Eid. Shops open at 11:00. |
+| 14 April | Join Pohela Boishakh at Ramna Park. |
+| 4–8 October | Visit Durga Puja at Dhakeshwari Temple. |
+
+The calendar repeats every 365 days from 1 May. Movable festivals have fictional dates. Azaan notices and prayer windows use approximate game times. Residents have different routines. Some reserve time for prayer or family visits, and some finish work earlier during Ramadan. Check the times offered for dinner and sports invitations.
+
+Look for busier pavements, shop decorations and slower traffic. Rickshaw drivers can take a longer road to avoid crowds. Pin an active landmark festival and open **B** to check for a ride within the usual distance and flood limits. Public buses keep their routes.
+
+Shops normally serve from 06:15 through 21:50. Weekend markets can open earlier, and festival days extend service to 23:00. Check the calendar for Friday prayer and iftar breaks. Staffed tea stalls also pause. A parcel stays valid during a break and expires after the day’s final closing time. Existing two-person households keep their original hours.
+
 ## Sports clubs
 
 In solo play, open **P → Messages → Sports club** to pin the nearest club. Each of the 150 districts has a meeting point at its map pin. Approach on foot within 12 metres. Tap **E** at the sports club prompt or reopen the phone page if another interaction is closer.
@@ -102,9 +123,9 @@ The on-screen buttons also work. **Esc** leaves a match. Finishing increases fun
 
 New solo characters rent their chosen apartment. The move-in screen shows daily rent including utilities. Standard costs Tk 668, Furnished Tk 768 and Premium Tk 868. Earlier saves keep the Tk 668 rate. The pantry costs another Tk 240 per day. Open **P → Marketplace → Apartment rental** to prepay three nights at a 10% discount. Only the pantry is due on those nights. Daily rent resumes automatically.
 
-Open **P → Careers → Courier jobs and tea stalls** and pin a nearby tea shop. Press **E** to enter, walk straight to the counter and press **E** again. Shops open at 06:15 and close after 21:50.
+Open **P → Careers → Courier jobs and tea stalls** and pin a nearby tea shop. Press **E** to enter, walk straight to the counter and press **E** again. Check **Calendar → City events** for today’s hours.
 
-- **Courier work.** Choose **Pick up a delivery** and compare distances and pay. Collect one sealed parcel, follow its gold pin to the exact shop and hand it over at the counter with **E** by 21:50. The parcel travels separately from your bag. Reopen Careers to pin it again or cancel. Only completed deliveries pay. Every three handoffs raise your level up to seven.
+- **Courier work.** Choose **Pick up a delivery** and compare distances and pay. Collect one sealed parcel, follow its gold pin to the exact shop and hand it over at the counter with **E** by the displayed deadline. The parcel travels separately from your bag. Reopen Careers to pin it again or cancel. Only completed deliveries pay. Every three handoffs raise your level up to seven.
 - **Tea stall.** Choose **Rent tea stall** to lease one counter for Tk 60 through midnight. Buy a kettle and supplies, then set a cup price. Press **E** at your counter to serve a named buyer in five minutes. Hire an employee to keep selling while you’re elsewhere. Reopen **Careers** to check stock, reorder, change prices, release staff or end the lease. The regular shop menu stays available alongside the stall.
 - **Midnight.** Home bills come first. If you can’t cover the next Tk 60 the stall pauses and keeps its equipment and supplies. Renew through **Manage stall**. Ending the lease gives up those items without a refund. **K** shows delivery income under Work and the stall’s net cash flow separately.
 
@@ -147,7 +168,7 @@ Each shop starts the day with five of each product, or two for apparel, gifts an
 
 The clock pauses while the menu is open. Spending respects money reserved for household plans. Finish pending outings before starting another timed action.
 
-- Most counters open daily from 06:15 through 21:50. The bag holds six purchases. Food and drinks restore needs. Gifts go to the other housemate. Applying a textile consumes it and changes the selected character’s clothing colours.
+- Most counters open from 06:15 through 21:50, with [calendar changes](#city-events) in solo play. The bag holds six purchases. Food and drinks restore needs. Gifts go to the other housemate. Applying a textile consumes it and changes the selected character’s clothing colours.
 - At a bank, transfer Tk 100 or 500 between the household wallet and savings. A salon visit improves cleanliness and mood. A free housemate with at least 25 energy can earn Tk 53 for an hour of packing at a mill.
 - Introduce yourself to a scheduled walker, view their day or ask for the bearing and straight-line distance to a landmark. Each resident remembers conversations and gifts separately for each housemate. Background walkers can give directions.
 - Parked rickshaws and travel agencies offer up to four nearby destinations. In two-person saves, choosing a fare advances time and moves the player to the destination. Tap E beside a household bus while it boards to ride to the terminal. Escape or walking gets you off early.
@@ -177,6 +198,8 @@ Run `./Play.command -DhakaPhoneSmoke -RenderOffscreen -unattended -nosound` to c
 Run `./Play.command -DhakaCreatorSmoke -RenderOffscreen -unattended -nosound` to capture the three setup screens, apartment and street in `Saved/Creator-*.png`.
 
 Run `./Play.command -DhakaCreatorSmoke -DhakaTransport -RenderOffscreen -unattended -nosound` to drive and park in Banasree, negotiate a rickshaw ride and get off early. The replay then places the player beside a stopped public bus to check boarding, riding and dismounting. Check `Saved/Transport-*.png` and the transport entries in the game log.
+
+Run `./Play.command -DhakaCreatorSmoke -DhakaCulture -RenderOffscreen -unattended -nosound` to capture the school run, ride quotes, pitha stalls, Book Fair and iftar in `Saved/Culture-*.png`. The native tests compare routes and crowds, check service breaks and reload a parcel during extended hours.
 
 Run `./Play.command -DhakaCreatorSmoke -DhakaSports -RenderOffscreen -unattended -nosound` to replay the three games at the starting district’s club. Inspect `Saved/Sports-*.png` and the scores in the game log. The native test also covers invitations, early exits, carrom physics and saved results.
 

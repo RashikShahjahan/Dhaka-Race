@@ -6,21 +6,7 @@ int GameUI::nearestClub() const
 {
     const auto& a = game.avatar;
     V2 origin = a.inside ? game.household.profile.entrance : a.previewing ? a.streetPosition : a.center;
-    int nearest = -1;
-    float best = 1e30f;
-    for (int i = 0; i < int(game.city.places.size()); ++i)
-    {
-        const auto& place = game.city.places[i];
-        if (place.kind != "district")
-            continue;
-        V2 delta = place.spawn - origin;
-        if (delta.dot(delta) < best)
-        {
-            best = delta.dot(delta);
-            nearest = i;
-        }
-    }
-    return nearest;
+    return game.city.nearestDistrict(origin);
 }
 
 int GameUI::clubWait(int guest) const
@@ -33,6 +19,7 @@ int GameUI::clubWait(int guest) const
     int travel = 5 + int((p.seat[0] - game.avatar.center).length() / Units / 250);
     // Find a gap for both journeys and the match within the next two hours.
     int now = game.sim.clock % 1440;
+    const auto calendar = game.sim.today();
     for (int wait = travel; wait <= 120; wait += 5)
     {
         int leave = now + wait - travel, back = now + wait + Match::Minutes + travel;
@@ -40,7 +27,7 @@ int GameUI::clubWait(int guest) const
             break;
         if (leave < p.wake || (!p.nights && back > p.bed))
             continue;
-        bool busy = false;
+        bool busy = calendar.reserved(p.family, leave, back);
         for (auto v : {p.previous, p.first, p.second})
             busy |= v.route && leave < v.end() && back > v.start;
         if (!busy)

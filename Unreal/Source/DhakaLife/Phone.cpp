@@ -265,9 +265,40 @@ void GameUI::drawStall(float x, float y)
         line(433, !stall.stock ? "Sold out   /   Order more supplies" :
              stall.staffed ? "Staff check for buyers every " + to_string(stall.serviceInterval()) + " min" :
                              "Press E at your counter to serve a buyer.");
-        line(460, "Open 06:15 – 21:50   /   Net income in Wallet");
+        line(460, game.sim.service() + "   /   Net income in Wallet");
     }
     c.button({0, 508, 338, 40}, "End stall lease", [this, &note]() { page = 1; note.clear(); });
+}
+
+void GameUI::attend(Gathering gathering)
+{
+    auto& home = game.household;
+    auto& member = home.family[home.selected];
+    auto event = gathering.event;
+    int now = game.sim.clock % 1440;
+    if (panel != Panel::Events || !home.solo() || !game.avatar.onFoot() || gathering.place < 0 ||
+        !event.available(now) || member.current() || home.budget.available() < event.price ||
+        (game.avatar.center - gathering.centre).length() > Gathering::Reach)
+        return;
+    if (event.price)
+        home.budget.post(Account::Food, -event.price);
+    for (int i = 0; i < StreetEvent::Minutes; ++i)
+    {
+        game.updateExposure(1);
+        game.minute(true, home.selected);
+    }
+    game.population.updatePeople();
+    game.population.nearby.clear();
+    game.transport.traffic.clear();
+    game.transport.refreshIn = 0;
+    member.joy += 10;
+    member.social += event.price ? 5 : 12;
+    if (event.price)
+        member.food += 25;
+    member.clamp();
+    game.notices.news = string(event.name) + "   /   " + (event.price ? "Food +25" : "Social +12") + "   /   Fun +10";
+    game.notices.sound("chime");
+    open(Panel::None);
 }
 
 void GameUI::drawPhone()
@@ -793,7 +824,7 @@ void GameUI::drawPhone()
         if (job.site >= 0)
         {
             const auto& nameplate = game.city.shopAt(job.site, job.sign).name;
-            info(125, "Hand over by 21:50   /   Tk " + to_string(job.pay));
+            info(125, "Hand over by " + timeOf(game.sim.today().closes) + "   /   Tk " + to_string(job.pay));
             row(159, "Pin " + nameplate, pin(game.city.shopDoor(job.site, job.sign), nameplate), true);
             row(206, "Cancel delivery   /   No pay", [this]()
             {
@@ -804,7 +835,7 @@ void GameUI::drawPhone()
         else
         {
             info(128, "Press E at a tea counter to collect a parcel");
-            info(157, "or rent a stall. Open 06:15 – 21:50.");
+            info(157, "or rent a stall. " + game.sim.service());
         }
         if (home.stall.site >= 0)
         {
@@ -896,8 +927,14 @@ void GameUI::drawPhone()
         else
         {
             info(90, "Near " + game.city.places[game.avatar.dest].name + "   /   Change in Maps");
-            info(121, "Shared meals   /   " + to_string(game.population.met.at({game.household.selected, focus}).dinners) +
-                      "   ·   Choose a time below");
+            auto calendar = game.sim.today();
+            if (calendar.ramadan)
+                info(121, "Iftar break   /   Tables reopen at " + timeOf(calendar.pause.end));
+            else if (calendar.holiday && guest.family % 3 == 0)
+                info(121, "Family visits until 20:00");
+            else
+                info(121, "Shared meals   /   " + to_string(game.population.met.at({game.household.selected, focus}).dinners) +
+                          "   ·   Choose a time below");
             pages(int(directory.size()), 4, 353);
             for (int j = 0; j < 4 && page * 4 + j < int(directory.size()); ++j)
             {
@@ -938,7 +975,7 @@ void GameUI::drawPhone()
     }
     case Panel::Businesses:
         title("Businesses");
-        info(90, game.sim.openNow() ? "Open until 21:50   /   Tap to pin" : "Opens at 06:15   /   Tap to pin");
+        info(90, game.sim.service() + "   /   Tap to pin");
         pages(int(directory.size()), 8, 516);
         for (int j = 0; j < 8 && page * 8 + j < int(directory.size()); ++j)
         {
@@ -995,6 +1032,86 @@ void GameUI::drawPhone()
         }
         break;
     }
+    case Panel::Events:
+    {
+        const auto calendar = game.sim.today();
+        int t = game.sim.clock % 1440;
+        title("City events   /   " + calendar.dateLabel());
+        info(87, "Shops   " + calendar.hours() + (game.sim.openNow() ? "   /   Open" : "   /   Closed"), ink);
+        if (calendar.pause.end)
+            info(114, string(calendar.pause.name) + "   " + timeOf(calendar.pause.start) + " – " +
+                      timeOf(calendar.pause.end), rust);
+        else
+            info(114, "Crowds slow traffic near event pins.");
+        string azaan = "Azaan";
+        for (int prayer : calendar.prayers())
+            azaan += "   " + timeOf(prayer);
+        info(141, azaan, teal, 15);
+        const auto& a = game.avatar;
+        V2 origin = a.inside ? home.profile.entrance : a.previewing ? a.streetPosition : a.center;
+        auto card = [&](float y, StreetEvent event, string when)
+        {
+            auto spot = game.city.gathering(event, origin);
+            if (spot.place < 0)
+                return;
+            bool live = when.empty() && event.live(t);
+            string name = game.city.places[spot.place].name;
+            c.rect({0, y, 338, 152}, live ? mint : 0xf3e8d6, 255, 15);
+            c.label({12, y + 7, 315, 27}, string(event.name) + "   /   " + (live ? "Now" : when), 19, ink);
+            c.label({12, y + 36, 315, 24}, name + "   ·   " + timeOf(event.start) + " – " + timeOf(event.end),
+                    16, teal);
+            bool here = a.onFoot() && (spot.centre - a.center).length() <= Gathering::Reach;
+            bool canJoin = here && live && event.available(t);
+            string detail = live ? "Busy streets   /   Allow extra time" : "Tap below for walking directions";
+            if (event.action)
+            {
+                string cost = event.price ? "Tk " + to_string(event.price) : "Free";
+                detail = "15 min   /   " + cost + "   /   " +
+                         (canJoin ? (event.price ? "Food and fun" : "Social and fun") : event.action);
+                if (canJoin && (r.current() || home.budget.available() < event.price))
+                {
+                    detail = r.current() ? "Finish your current plan first." : "Not enough unreserved cash.";
+                    canJoin = false;
+                }
+                else if (live && t < event.serveFrom)
+                    detail = "Gather now   /   Food at " + timeOf(event.serveFrom);
+                else if (live && t + StreetEvent::Minutes > event.end)
+                    detail = "Wrapping up   /   Last entry has passed";
+            }
+            c.label({12, y + 63, 315, 26}, detail, 15, ink);
+            if (canJoin)
+                c.button({12, y + 98, 314, 41}, event.action, [this, spot]() { attend(spot); }, true);
+            else
+                c.button({12, y + 98, 314, 41}, "Pin " + name, pin(spot.centre, event.name));
+        };
+        // Surface the next local window during quiet hours.
+        int next = t;
+        while (next < 1440 && !calendar.local(next).end)
+            ++next;
+        if (next < 1440)
+            card(181, calendar.local(next), next == t ? "" : "Later");
+        else
+            info(225, "Quiet streets   /   Local events have ended.");
+        for (int offset = 0; offset <= 365; ++offset)
+        {
+            auto date = CityDay::forDay(game.sim.clock / 1440 + offset);
+            if (date.festival.end && (offset || t < date.festival.end))
+            {
+                if (!offset && !date.festival.venue && date.festival.live(next))
+                {
+                    info(378, "Gatherings at every district pin", ink, 18);
+                    info(414, "Tap the street banner to take part.");
+                    info(444, "Crowds can slow nearby rides.");
+                }
+                else
+                    card(346, date.festival, offset ? date.dateLabel() : t < date.festival.start ? "Later" : "");
+                break;
+            }
+        }
+        info(509, "Join on foot within 12 m of an event pin.", ink, 15);
+        info(536, "Game calendar   /   Times are approximate", teal, 14);
+        break;
+    }
     case Panel::Plans:
     {
         title("Calendar");
@@ -1031,8 +1148,17 @@ void GameUI::drawPhone()
              game.household.waiting(game.household.selected) ? "Waiting for furniture. Times may change."
                                                              : "Daily events",
              ink, 18);
-        info(440, "06:15 – 21:50    Shops open");
-        info(466, "00:00    Home bills   Tk " + to_string(home.bills()));
+        if (home.solo())
+        {
+            info(440, "Shops   " + game.sim.today().hours());
+            info(466, "00:00   Bills   Tk " + to_string(home.bills()));
+            c.button({170, 445, 168, 42}, "City events", go(Panel::Events), true);
+        }
+        else
+        {
+            info(440, "06:15 – 21:50    Shops open");
+            info(466, "00:00    Home bills   Tk " + to_string(home.bills()));
+        }
         half(0, 505, "Add activity", go(Panel::Activities), true);
         half(1, 505, "Invitations", go(Panel::Messages));
         break;
@@ -1181,7 +1307,10 @@ void GameUI::drawPhone()
                 {
                     float y = 210 + 53.f * j++;
                     info(y, timeOf(v.start) + " – " + timeOf(v.end()) + "   /   " + activities[v.purpose], ink);
-                    info(y + 23, v.weatherDelay ? "Weather delay" : v.route->name, teal, 14);
+                    auto festival = game.sim.today().festival;
+                    bool attending = v.purpose == Visiting && festival.venue && festival.live(v.start) &&
+                                     game.city.gathering(festival, {}).contains(person.seat[v.route == &person.primary ? 1 : 2]);
+                    info(y + 23, attending ? festival.name : v.weatherDelay ? "Weather delay" : v.route->name, teal, 14);
                 }
             if (person.cancelledByWeather)
                 info(336, "Outing cancelled due to rain", rust);

@@ -1718,6 +1718,176 @@ static void validateSports(Game& g)
     std::cout << "Solo club, contact invitation, cricket, carrom, badminton and sports saves passed" << std::endl;
 }
 
+static void validateCulture(Game& g)
+{
+    auto& ui = g.menus;
+    auto& h = g.household;
+    auto& pop = g.population;
+    auto click = playerClick(g);
+    g.explore(g.city.home);
+    h.budget.funds = 2500;
+    // Sample independent dates, discarding in-progress travel from the previous snapshot.
+    auto at = [&](int day, int minute)
+    {
+        for (auto& p : pop.people)
+            p.journey = {};
+        for (auto& b : g.transport.buses)
+        {
+            b.passengers.clear();
+            b.waiting.clear();
+        }
+        g.transport.cycles.clear();
+        g.transport.hired.clear();
+        g.transport.traffic.clear();
+        pop.nearby.clear();
+        g.sim.clock = day * 1440 + minute;
+        g.sim.weather = weatherAt(g.sim.clock);
+        pop.planDay();
+        pop.updatePeople();
+        ui.open(Panel::None);
+    };
+    assert(g.sim.culture && CityDay::forDay(365).dateLabel() == "1 May");
+    at(5, 749);
+    assert(g.sim.openNow());
+    ui.open(Panel::Businesses);
+    auto shop = std::find_if(ui.directory.begin(), ui.directory.end(), [&](const Prompt& p)
+        { return g.city.shopAt(p.id, p.sign).kind == "store"; });
+    assert(shop != ui.directory.end());
+    auto destination = *shop;
+    h.parcel = {destination.id, destination.sign, 100};
+    g.minute();
+    assert(!g.sim.openNow() && h.parcel.pay && g.sim.service().find("13:30") != string::npos);
+    assert(g.save() && g.restore() && !g.sim.openNow() && h.parcel.pay);
+    ui.open(Panel::None);
+    g.actions.prompt = destination;
+    g.actions.interact();
+    assert(!g.avatar.room && g.actions.menu.actions.empty());
+    ui.open(Panel::None);
+    for (int i = 0; i < 60; ++i)
+        g.minute();
+    assert(g.sim.openNow() && h.parcel.pay);
+    g.actions.prompt = destination;
+    g.actions.interact();
+    assert(g.avatar.room);
+    g.actions.exitBuilding();
+
+    at(245, 1020);
+    assert(g.sim.today().dateLabel() == "1 Jan");
+    g.toggleHome();
+    ui.open(Panel::Phone);
+    click("Calendar");
+    click("City events");
+    assert(ui.panel == Panel::Events);
+    click("Pin ");
+    assert(ui.waypointName == "Winter pitha stalls");
+    g.toggleHome();
+    g.avatar.center = ui.waypoint;
+    click("Until ");
+    assert(ui.panel == Panel::Events);
+    auto& player = h.family[h.selected];
+    player.food = 40;
+    int before = g.sim.clock, cash = h.budget.funds;
+    click("Eat warm pitha");
+    assert(ui.panel == Panel::None && g.sim.clock == before + 15);
+    assert(h.budget.funds == cash - 25 && player.food > 60);
+    at(245, 1380);
+    assert(g.sim.openNow() && g.save() && g.restore() && h.parcel.pay);
+    g.minute();
+    assert(!g.sim.openNow() && !h.parcel.pay);
+
+    at(276, 1020);
+    auto active = g.city.events(g.sim);
+    auto fair = active.festival;
+    assert(fair.place >= 0 && g.city.places[fair.place].name == "Bangla Academy");
+    ui.open(Panel::Events);
+    click("Pin Bangla Academy");
+    assert((ui.waypoint - fair.centre).length() < .001f);
+    auto nearby = g.city.nearestDistrict(fair.centre);
+    g.explore(nearby);
+    ui.open(Panel::Lines);
+    assert(!g.actions.menu.actions.empty() && g.actions.menu.actions.front().index == fair.place);
+    g.explore(fair.place);
+    g.scene.refreshWalkers();
+    size_t busy = g.scene.walkers.size();
+    // Same people, time, camera and weather without the calendar.
+    g.sim.culture = false;
+    g.scene.crowdMinute = -1;
+    g.scene.refreshWalkers();
+    size_t quiet = g.scene.walkers.size();
+    assert(busy > quiet);
+    assert(std::any_of(pop.people.begin(), pop.people.end(), [&](const Citizen& p)
+    {
+        return p.second.purpose == Visiting && fair.contains(p.seat[2]) && fair.event.live(p.second.start);
+    }));
+    g.sim.culture = true;
+    g.scene.crowdMinute = -1;
+    click("Until ");
+    click("Browse the books");
+    assert(g.sim.clock % 1440 == 1035 && h.budget.funds == cash - 25);
+
+    // A route crossing the fair should favour an uncrowded alternative.
+    // The quoted length must stay in physical metres, not weighted metres.
+    int detours = 0;
+    for (int i = 0; i < 12; ++i)
+    {
+        auto origin = fair.centre * (1 / Units);
+        auto delta = forward(i * 15.f) * 650;
+        int a = g.city.closest(origin - delta), b = g.city.closest(origin + delta);
+        float cost = 0;
+        auto direct = g.city.path(a, b);
+        auto ride = g.city.path(a, b, active, cost);
+        if (direct.nodes.empty())
+            continue;
+        assert(!ride.nodes.empty() && cost >= ride.length() - .01f);
+        detours += ride.length() > direct.length() + 1;
+    }
+    assert(detours > 0);
+    ui.open(Panel::Lines);
+    assert(g.actions.menu.detail.find("Crowds") != string::npos);
+    auto quote = g.actions.menu.actions.front();
+    g.actions.choose(0);
+    auto preview = g.actions.menu.itinerary.nodes;
+    assert(!preview.empty());
+    g.actions.choose(0);
+    assert(g.avatar.hire.nodes == preview && h.budget.funds == cash - 25 - quote.price);
+    g.avatar.hire = {};
+    at(304, 1000);
+    auto calendar = g.sim.today();
+    assert(calendar.ramadan && !calendar.open(calendar.sunset) && calendar.open(calendar.pause.end));
+    auto meal = g.city.gathering(calendar.festival, g.avatar.center);
+    assert(meal.place >= 0);
+    g.explore(meal.place);
+    ui.open(Panel::Events);
+    int money = h.budget.funds;
+    ui.attend(meal);
+    assert(ui.panel == Panel::Events && h.budget.funds == money);
+    assert(calendar.festival.available(calendar.sunset) && !calendar.festival.available(calendar.sunset + 31));
+    auto& guest = pop.people.front();
+    guest.first = guest.previous = guest.second = {};
+    guest.nights = false;
+    int family = guest.family;
+    guest.family = 1;
+    guest.bed = 1380;
+    int dinner = pop.dinnerTime(0, guest.seat[0]) % 1440;
+    assert(dinner >= calendar.sunset + 50);
+    guest.family = family;
+    at(304, calendar.sunset);
+    click("Until ");
+    click("Share iftar");
+    assert(h.budget.funds == money - 40 && g.sim.clock % 1440 == calendar.sunset + 15);
+    at(334, 600);
+    assert(g.sim.today().holiday && !g.sim.openNow() && !pop.totals[School]);
+    for (int day : {156, 229, 276, 348})
+    {
+        auto event = CityDay::forDay(day).festival;
+        assert(event.venue && g.city.gathering(event, {}).place >= 0);
+    }
+    assert(CityDay::forDay(1).reserved(5, 745, 770));
+    assert(!CityDay::forDay(1).reserved(1, 745, 770));
+    std::cout << "City events passed, Book Fair walkers " << quiet << " -> " << busy
+              << ", detours " << detours << "/12, Ramadan dinner " << dinner << std::endl;
+}
+
 static void validateCharacterSetup(const string& data, const string& file)
 {
     Game g;
@@ -1973,6 +2143,7 @@ static void validateCharacterSetup(const string& data, const string& file)
     validateSocial(restored);
     validateWork(restored);
     validateSports(restored);
+    validateCulture(restored);
     assert(std::remove(file.c_str()) == 0);
 }
 

@@ -107,8 +107,17 @@ void Game::minute(bool moveBuses, int onShift)
     household.advance(onShift);
     if (household.solo())
     {
+        const auto calendar = sim.today();
+        int now = sim.clock % 1440;
+        for (int prayer : calendar.prayers())
+            if (now == prayer)
+                notices.news = calendar.ramadan && now == calendar.sunset ? "Sunset   /   Iftar" : "Azaan   /   Prayer time";
+        if (calendar.pause.start == now && calendar.pause.end)
+            notices.news = sim.service();
+        if (calendar.festival.start == now && calendar.festival.end)
+            notices.news = string(calendar.festival.name) + "   /   P  ·  Calendar";
         population.socialMinute();
-        if (household.parcel.site >= 0 && !sim.openNow())
+        if (household.parcel.site >= 0 && (now == 0 || now > calendar.closes))
         {
             clearParcel();
             notices.news = "Delivery expired at closing   /   No pay";
