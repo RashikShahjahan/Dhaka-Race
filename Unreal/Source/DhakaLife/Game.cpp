@@ -53,6 +53,14 @@ void Game::start(const string& data, const string& savePath, bool apartmentMode,
         notices.sound("music", 1, true);
 }
 
+void Game::clearParcel()
+{
+    auto& job = household.parcel;
+    if (job.site >= 0 && (menus.waypoint - city.shopDoor(job.site, job.sign)).length() < .001f)
+        menus.waypointName.clear();
+    job = {};
+}
+
 void Game::answer(bool chat)
 {
     if (household.pending() < 0)
@@ -98,7 +106,15 @@ void Game::minute(bool moveBuses, int onShift)
     transport.commuteMinute();
     household.advance(onShift);
     if (household.solo())
+    {
         population.socialMinute();
+        if (household.parcel.site >= 0 && !sim.openNow())
+        {
+            clearParcel();
+            notices.news = "Delivery expired at closing   /   No pay";
+        }
+        population.businessMinute();
+    }
     if (household.pending() >= 0)
     {
         avatar.room = {};

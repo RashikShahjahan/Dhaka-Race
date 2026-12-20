@@ -119,6 +119,7 @@ struct City
     void loadData(const string& path, vector<Citizen>& people);
     void distributePopulation(const vector<Citizen>& people);
     const Store& shopAt(int site, int sign) const { return stores[sites[site].model][sign]; }
+    V2 shopDoor(int site, int sign) const;
     string keeper(int site, int sign) const;
     void buildUmbrellas();
     void prepareTraffic();
@@ -157,7 +158,7 @@ struct Budget
     void post(Account account, int amount);
     void settleBills();
     int available() const;
-    void closeDay();
+    void closeDay(int due);
     bool deposit(int amount);
     bool withdraw(int amount);
 };
@@ -171,9 +172,34 @@ struct PlayerProfile
     bool active() const { return district >= 0; }
 };
 
+struct Delivery
+{
+    int site = -1, sign = -1, pay = 0;
+    bool at(int id, int index) const { return site >= 0 && site == id && sign == index; }
+};
+
+struct TeaStall
+{
+    int site = -1, sign = -1, stock = 0, price = 20, sold = 0, receipts = 0, wages = 0;
+    bool paid = false, kettle = false, staffed = false;
+    bool at(int id, int index) const { return site >= 0 && site == id && sign == index; }
+    bool ready() const { return paid && kettle && stock > 0; }
+    int serviceInterval() const { return 10 * (price / 5 - 2); }
+    bool renew(Budget& budget);
+    bool supply(Budget& budget, int supplier);
+};
+
 struct Household
 {
     PlayerProfile profile{};
+    int rent = Economy::Housing, prepaid = 0;
+    int rentOffer() const { return rent * 27 / 10; }
+    int bills() const { return Economy::Pantry + (prepaid ? 0 : rent); }
+    bool prepayRent();
+    TeaStall stall{};
+    Delivery parcel{};
+    int deliveries = 0;
+    int courierLevel() const { return std::min(7, 1 + deliveries / 3); }
     bool solo() const { return profile.active(); }
     string playerName() const { return solo() ? profile.name : selected ? "Rafi" : "Maya"; }
     const City& city;
@@ -244,6 +270,9 @@ struct Population
     int dinnerTime(int id, V2 destination) const;
     int customer(int site, int sign) const;
     void socialMinute();
+    int teaBuyer() const;
+    bool sellTea(int id, bool employee);
+    void businessMinute();
     vector<ResidentLife> initialLives() const;
     void finishResidentDay();
     void converse(int id, int other);

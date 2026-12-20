@@ -107,12 +107,8 @@ void GameUI::listAcquaintances()
         if (key[0] != game.household.selected)
             continue;
         int id = key[1], sign = key[2];
-        const auto& site = game.city.sites[id];
-        const auto& mesh = game.city.meshes.at(site.model);
         const auto& shop = game.city.shopAt(id, sign);
-        V2 f = forward(site.yaw);
-        float offset = (shop.offset - mesh.pivot.X) * site.w / mesh.size.X;
-        V2 door = site.point - f * (.5f * site.d + .18f) + f.side() * offset;
+        V2 door = game.city.shopDoor(id, sign);
         string status = history.invited(game.sim.clock) ? "Tea today" : history.regular(game.sim.clock / 1440) ? "10% off"
                         : history.regularFrom >= 0 ? "10% off tomorrow" : to_string(history.days) + "/3 days";
         directory.push_back({Target::Store, id, sign, door, float(std::max(history.last, history.teaDay)),
@@ -131,25 +127,30 @@ void GameUI::listBusinesses()
         if (game.population.dinner.guest >= 0)
             return;
     }
-    std::array<int, 21> nearest;
-    nearest.fill(-1);
+    // Careers can offer several nearby branches of the same tea shop.
+    // The other directories keep a single representative of each model.
+    std::array<std::array<int, 3>, 21> nearest;
+    for (auto& sites : nearest)
+        sites.fill(-1);
+    int branches = panel == Panel::SideJobs ? 3 : 1;
     for (int i = 0; i < int(game.city.sites.size()); ++i)
     {
         const auto& s = game.city.sites[i];
         if (size_t(s.model) >= game.city.stores.size() || game.city.stores[s.model].empty())
             continue;
-        int& best = nearest[s.model];
-        if (best < 0 ||
-            (s.point - origin).length() < (game.city.sites[best].point - origin).length())
-            best = i;
+        auto& sites = nearest[s.model];
+        float distance = (s.point - origin).length();
+        for (int j = 0; j < branches; ++j)
+            if (sites[j] < 0 || distance < (game.city.sites[sites[j]].point - origin).length())
+            {
+                std::move_backward(sites.begin() + j, sites.begin() + branches - 1, sites.begin() + branches);
+                sites[j] = i;
+                break;
+            }
     }
-    for (int i : nearest)
+    auto addFrontages = [&](int i)
     {
-        if (i < 0)
-            continue;
         const auto& s = game.city.sites[i];
-        const auto& mesh = game.city.meshes.at(s.model);
-        V2 f = forward(s.yaw);
         for (int j = 0; j < int(game.city.stores[s.model].size()); ++j)
         {
             const auto& shop = game.city.shopAt(i, j);
@@ -159,12 +160,114 @@ void GameUI::listBusinesses()
                 continue;
             if (shop.kind == "home" || (panel == Panel::Careers && shop.kind != "work"))
                 continue;
-            float offset = (shop.offset - mesh.pivot.X) * s.w / mesh.size.X;
-            V2 point = s.point - f * (.5f * s.d + .18f) + f.side() * offset;
+            if (panel == Panel::SideJobs && (shop.kind != "tea" || s.model == 19))
+                continue;
+            V2 point = game.city.shopDoor(i, j);
             directory.push_back({Target::Store, i, j, point, (point - game.avatar.center).length(), shop.name});
         }
-    }
+    };
+    for (const auto& sites : nearest)
+        for (int i : sites)
+            if (i >= 0)
+                addFrontages(i);
     std::sort(directory.begin(), directory.end(), [](const Prompt& a, const Prompt& b) { return a.score < b.score; });
+}
+
+void GameUI::drawStall(float x, float y)
+{
+    using namespace Ui;
+    Canvas c{*this, x, y};
+    auto& stall = game.household.stall;
+    auto& budget = game.household.budget;
+    auto& note = game.actions.menu.feedback;
+    if (stall.site < 0)
+        return;
+    auto line = [&](float top, string text, int color = teal)
+    {
+        c.label({3, top, 332, 27}, std::move(text), 16, color);
+    };
+    c.label({2, 48, 334, 38}, game.city.shopAt(stall.site, stall.sign).name, 24);
+    line(86, "Available   Tk " + to_string(budget.available()) + "   /   Rent   Tk " +
+         to_string(Economy::StallRent) + " daily");
+    c.rect({0, 119, 338, 66}, ink);
+    c.label({10, 123, 318, 27}, "Today   " + to_string(stall.sold) + " cups   /   Tk " + to_string(stall.receipts) +
+            "   /   Staff   Tk " + to_string(stall.wages), 16, paper);
+    c.label({10, 151, 318, 27}, "Stock   " + to_string(stall.stock) + " / " + to_string(Economy::StockLimit) +
+            "    /    " + (stall.paid ? "Renews at midnight" : "Rent paused"), 16, mint);
+    if (page == 1)
+    {
+        line(220, "End this lease and release your employee?", ink);
+        line(254, "Equipment and supplies cannot be refunded.");
+        c.button({0, 305, 338, 41}, "Keep stall", [this]() { page = 0; }, true);
+        c.button({0, 356, 338, 41}, "End lease and give up supplies", [this, &stall]()
+        {
+            stall = {};
+            open(Panel::SideJobs);
+        });
+        return;
+    }
+    if (!stall.paid)
+    {
+        line(211, "Not enough available cash at midnight.", rust);
+        line(243, "Your stock and equipment are safe.");
+        c.button({0, 290, 338, 41}, "Renew today   /   Tk " + to_string(Economy::StallRent), [&]()
+        {
+            note = stall.renew(budget) ? "Stall reopened" : "Not enough available cash";
+        }, true);
+    }
+    else if (!stall.kettle)
+    {
+        line(211, "Equip the counter to start selling milk tea.", ink);
+        line(243, "Then buy supplies and serve or hire staff.");
+        c.button({0, 290, 338, 41}, "Buy kettle   /   Tk " + to_string(Economy::Kettle), [&]()
+        {
+            if (budget.available() < Economy::Kettle)
+                note = "Not enough available cash";
+            else if (!stall.kettle)
+            {
+                stall.kettle = true;
+                budget.post(Account::Stall, -Economy::Kettle);
+                note = "Kettle ready   /   Choose a supplier";
+            }
+        }, true);
+    }
+    else
+    {
+        for (int i = 0; i < int(std::size(Economy::Suppliers)); ++i)
+        {
+            auto pack = Economy::Suppliers[i];
+            c.button({0, 199 + i * 47.f, 338, 40}, string(pack.name) + "   /   " + to_string(pack.cups) +
+                " cups   Tk " + to_string(pack.cost), [&, i, pack]()
+            {
+                if (stall.supply(budget, i))
+                    note = "Supplies delivered";
+                else
+                    note = stall.stock + pack.cups > Economy::StockLimit ? "Not enough storage" : "Not enough available cash";
+            });
+        }
+        line(295, "Price per cup   /   Higher prices slow sales", ink);
+        for (int i = 0; i < 3; ++i)
+        {
+            int price = 15 + i * 5;
+            c.button({i * 115.f, 328, 108, 39}, "Tk " + to_string(price), [&, price]()
+            {
+                stall.price = price;
+                note = "Price updated";
+            }, price == stall.price);
+        }
+        string clerk = game.city.keeper(stall.site, stall.sign);
+        c.button({0, 382, 338, 41}, (stall.staffed ? "Release " : "Hire ") + clerk + "   /   Tk " +
+                 to_string(Economy::CommissionPerCup) + " per cup", [&]()
+        {
+            stall.staffed = !stall.staffed;
+            note = stall.staffed ? "Staff will sell while you’re away" : "Counter service is now up to you";
+        }, !stall.staffed);
+        line(433, !stall.stock ? "Sold out   /   Order more supplies" :
+             stall.staffed ? "Staff check for buyers every " + to_string(stall.serviceInterval()) + " min" :
+                             "Press E at your counter to serve a buyer.");
+        line(460, "Open 06:15 – 21:50   /   Net income in Wallet");
+    }
+    c.button({0, 508, 338, 40}, "End stall lease", [this, &note]() { page = 1; note.clear(); });
 }
 
 void GameUI::drawPhone()
@@ -217,7 +320,8 @@ void GameUI::drawPhone()
             c.hit({91, 591, 156, 36}, go(Panel::Phone));
         }
     }
-    auto& r = game.household.family[game.household.selected];
+    auto& home = game.household;
+    auto& r = home.family[home.selected];
     auto title = [&](string text) { c.label({2, 47, 334, 40}, std::move(text), 27, ink); };
     auto info = [&](float y, string text, int color = teal, float size = 16)
     {
@@ -455,7 +559,8 @@ void GameUI::drawPhone()
     {
         title("Wallet");
         c.rect({0, 91, 338, 74}, ink);
-        int free = game.household.budget.available(), projected = free - game.household.budget.overdue - Economy::DailyBills;
+        int free = game.household.budget.available(), projected = free - game.household.budget.overdue - home.bills() -
+            (home.stall.paid ? Economy::StallRent : 0);
         int j = 0;
         for (int v : {game.household.budget.funds, free, game.household.budget.savings})
         {
@@ -468,7 +573,7 @@ void GameUI::drawPhone()
              "Reserved   Tk " + to_string(game.household.budget.funds - free) + "     /     Overdue   Tk " +
                  to_string(game.household.budget.overdue),
              game.household.budget.overdue ? rust : teal);
-        info(193, "Midnight bills   Tk " + to_string(Economy::DailyBills) + "     /     After bills   Tk " +
+        info(193, "Midnight costs   Tk " + to_string(home.bills() + (home.stall.paid ? Economy::StallRent : 0)) + "     /     After bills   Tk " +
                   to_string(projected), projected < 0 ? rust : teal);
         for (int i = 0; i < int(game.actions.menu.actions.size()); ++i)
         {
@@ -489,16 +594,16 @@ void GameUI::drawPhone()
         c.rect({0, 306, 338, 25}, mint);
         ledger(306, "Transactions in Tk", "Today", "7 days");
         constexpr const char* captions[] = {"Work", "Bus payouts", "Food and delivery", "Shopping and services",
-                                            "Travel and outings", "Home upgrades", "Bus launches", "Bills paid"};
+                                            "Travel and outings", "Home upgrades", "Bus launches", "Bills paid", "Tea stall (net)"};
         static_assert(std::size(captions) == size_t(Account::Count));
         for (size_t i = 0; i < week.amounts.size(); ++i)
-            ledger(332 + 25 * i, captions[i], to_string(game.household.budget.statements.front().amounts[i]),
+            ledger(332 + 22 * i, captions[i], to_string(game.household.budget.statements.front().amounts[i]),
                    to_string(week.amounts[i]));
         c.rect({0, 535, 338, 25}, mint);
         ledger(535, "Net change", to_string(game.household.budget.statements.front().net()), to_string(week.net()));
         if (game.actions.menu.feedback.empty())
             info(561, game.household.budget.overdue ? "Overdue bills are paid from available cash first."
-                              : "Housing and utilities   Tk " + to_string(Economy::Housing) + "   /   Pantry   Tk " +
+                              : (home.prepaid ? "Rent prepaid" : "Rent and utilities   Tk " + to_string(home.rent)) + "   /   Pantry   Tk " +
                                 to_string(Economy::Pantry), teal, 14);
         break;
     }
@@ -612,6 +717,79 @@ void GameUI::drawPhone()
             const auto& p = directory[j];
             row(365 + j * 50.f, p.title + "   /   " + to_string(int(p.score / Units)) + " m", pin(p.point, p.title));
         }
+        if (home.solo())
+            row(516, home.parcel.site >= 0 ? "Active delivery and tea stall" : "Courier jobs and tea stalls",
+                go(Panel::SideJobs), true);
+        break;
+    }
+    case Panel::SideJobs:
+    {
+        title("Courier and tea stall");
+        info(91, "Courier level " + to_string(home.courierLevel()) + "   /   " +
+             to_string(home.deliveries) + " deliveries", ink, 18);
+        const auto& job = home.parcel;
+        if (job.site >= 0)
+        {
+            const auto& nameplate = game.city.shopAt(job.site, job.sign).name;
+            info(125, "Hand over by 21:50   /   Tk " + to_string(job.pay));
+            row(159, "Pin " + nameplate, pin(game.city.shopDoor(job.site, job.sign), nameplate), true);
+            row(206, "Cancel delivery   /   No pay", [this]()
+            {
+                game.clearParcel();
+                open(Panel::SideJobs);
+            });
+        }
+        else
+        {
+            info(128, "Press E at a tea counter to collect a parcel");
+            info(157, "or rent a stall. Open 06:15 – 21:50.");
+        }
+        if (home.stall.site >= 0)
+        {
+            const auto& stall = home.stall;
+            auto shop = game.city.shopAt(stall.site, stall.sign).name;
+            info(255, shop + "   /   " + to_string(stall.stock) + " cups left", ink, 18);
+            half(0, 292, "Pin my stall", pin(game.city.shopDoor(stall.site, stall.sign), shop));
+            half(1, 292, "Manage stall", go(Panel::Stall), true);
+        }
+        else if (job.site < 0)
+        {
+            info(221, "Stall costs", ink, 18);
+            info(254, "Daily rent   Tk " + to_string(Economy::StallRent) + "   /   Kettle   Tk " + to_string(Economy::Kettle));
+            info(284, "Supplies from Tk " + to_string(Economy::Suppliers[0].cost) + " for ten cups");
+        }
+        info(344, "Nearby tea counters   /   Tap to pin", ink, 18);
+        for (int j = 0; j < std::min(3, int(directory.size())); ++j)
+        {
+            const auto& p = directory[j];
+            row(382 + j * 48.f, p.title + "   /   " + to_string(int(p.score / Units)) + " m", pin(p.point, p.title));
+        }
+        break;
+    }
+    case Panel::Stall:
+        drawStall(c.x, c.y);
+        break;
+    case Panel::Lease:
+    {
+        title("Apartment rental");
+        info(95, game.city.places[home.profile.district].name + " #" +
+             to_string(home.profile.building + 1) + "   /   " + PlayerProfile::styles[home.profile.apartment], ink, 20);
+        info(142, "Rent with utilities   /   Tk " + to_string(home.rent) + " daily");
+        info(174, "Pantry   /   Tk " + to_string(Economy::Pantry) + " daily");
+        info(206, "Home bills at midnight   /   Tk " + to_string(home.bills()), ink, 18);
+        info(260, "Available   Tk " + to_string(home.budget.available()) + "   /   Overdue   Tk " + to_string(home.budget.overdue));
+        if (home.prepaid)
+            info(311, "Rent prepaid for " + to_string(home.prepaid) + " more nights", ink, 18);
+        else
+        {
+            info(311, "Save 10% by paying three nights in advance.");
+            row(353, "Prepay rent   /   Tk " + to_string(home.rentOffer()), [this, &home]()
+            {
+                game.actions.menu.feedback = home.prepayRent() ? "Rent paid for three nights" : "Not enough available cash";
+            }, true);
+        }
+        info(415, "Daily rent resumes after prepaid nights.");
+        row(471, "Open wallet", go(Panel::Budget));
         break;
     }
     case Panel::Marketplace:
@@ -626,6 +804,8 @@ void GameUI::drawPhone()
             : "Sadarghat apartment", ink, 19);
         row(379, "Decor and upgrades", go(Panel::Decor));
         row(431, game.avatar.inside ? "Explore 3D" : "Go home", [this]() { game.toggleHome(); });
+        if (home.solo())
+            row(483, "Apartment rental   /   Tk " + to_string(home.rent) + " daily", go(Panel::Lease));
         break;
     case Panel::Dinner:
     {
@@ -640,10 +820,7 @@ void GameUI::drawPhone()
             info(126, game.population.people[plan.guest].name + "   /   " + timeOf(plan.arrival) +
                       " – " + timeOf(plan.until));
             info(159, plan.player < 0 ? "You haven’t arrived yet" : "You arrived at " + timeOf(plan.player));
-            const auto& s = game.city.sites[plan.site];
-            const auto& mesh = game.city.meshes.at(s.model);
-            V2 f = forward(s.yaw);
-            V2 point = s.point - f * (.5f * s.d + .18f) + f.side() * ((shop.offset - mesh.pivot.X) * s.w / mesh.size.X);
+            V2 point = game.city.shopDoor(plan.site, plan.sign);
             row(204, "Pin restaurant", pin(point, shop.name), true);
             if (plan.meal < 0)
                 row(254, "Cancel dinner", [this]()
@@ -793,7 +970,7 @@ void GameUI::drawPhone()
                                                              : "Daily events",
              ink, 18);
         info(440, "06:15 – 21:50    Shops open");
-        info(466, "00:00    Restock and bills of Tk " + to_string(Economy::DailyBills));
+        info(466, "00:00    Home bills   Tk " + to_string(home.bills()));
         half(0, 505, "Add activity", go(Panel::Activities), true);
         half(1, 505, "Invitations", go(Panel::Messages));
         break;

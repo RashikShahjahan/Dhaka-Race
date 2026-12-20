@@ -118,6 +118,8 @@ Let players rent premises, buy equipment, choose suppliers, set prices and hire 
 
 Driving, cooking, fitness, communication, negotiation, photography, sports and professional skills improve through practice. Players can ignore careers and spend their time exploring.
 
+**Current build** — [Solo work and rentals](Unreal/README.md#work-and-rentals) include courier pickups and handoffs, daily apartment rent, discounted prepayment and a leased tea stall. Serve customers yourself or hire a worker, choose suppliers and set prices. Named residents pay for tea from their wallets while you’re away. Other careers, property transactions and additional business types remain future work.
+
 ### Recreation and culture
 
 Prioritize playable cricket, carrom and badminton. Expand to football, chess, Ludo, pool, fishing, swimming, kite flying, gym visits, photography, cinema, concerts and rooftop gatherings.

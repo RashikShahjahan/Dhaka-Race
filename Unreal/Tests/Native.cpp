@@ -946,7 +946,7 @@ static void validateContinuity(Game& g)
         old << "DhakaNative" << version << " 1920 999 32 0 0 0 0 1 1 0 0 0\n"
                "50 50 50 50 50 0 0 0 0 0 0 0 0 0 0 0 0 0\n"
                "50 50 50 50 50 0 0 0 0 0 0 0 0 0 0 0 0 0\n0 100 0 - - 1 0 12 1 0 0 0 ";
-        for (size_t i = 0; i < g.household.budget.statements.size() * size_t(Account::Count); ++i)
+        for (size_t i = 0; i < g.household.budget.statements.size() * size_t(Account::Stall); ++i)
             old << "0 ";
         if (version == 5)
             old << "3 1 1 0 0 0 ";
@@ -1279,17 +1279,12 @@ static void validateKitchen(Game& g)
     assert(h.pantry.size() == Household::Capacity - 1 && h.bag.size() == Household::Capacity);
 }
 
-static void validateSocial(Game& g)
+static auto playerClick(Game& g)
 {
-    auto& ui = g.menus;
-    auto& pop = g.population;
-    auto& room = g.avatar.room;
-    auto& h = g.household;
-    auto& a = g.actions;
-    Request frame{1280, 720};
-    auto click = [&](const string& prefix)
+    return [&g](const string& prefix)
     {
-        g.tick(frame);
+        auto& ui = g.menus;
+        g.tick({1280, 720});
         for (auto& label : ui.labels)
             if (label.caption.starts_with(prefix))
             {
@@ -1302,9 +1297,165 @@ static void validateSocial(Game& g)
                 g.event(e);
                 return;
             }
-        std::cerr << "Missing social control " << prefix << "\n";
+        std::cerr << "Missing control " << prefix << "\n";
+        for (auto& label : ui.labels)
+            if (!label.caption.empty())
+                std::cerr << label.caption << "\n";
         std::abort();
     };
+}
+
+static void validateWork(Game& g)
+{
+    auto& ui = g.menus;
+    auto& h = g.household;
+    auto& stall = h.stall;
+    auto& budget = h.budget;
+    auto& a = g.actions;
+    auto click = playerClick(g);
+    auto counter = [&]()
+    {
+        g.tick({1280, 720});
+        assert(a.prompt.kind == Target::Store && g.avatar.room);
+        g.event({1280, 720, 1, 6});
+        assert(ui.panel == Panel::Interact);
+    };
+    auto visit = [&](int site, int sign)
+    {
+        ui.open(Panel::None);
+        g.avatar.center = g.city.shopDoor(site, sign);
+        g.avatar.yaw = g.city.sites[site].yaw;
+        g.tick({1280, 720});
+        assert(a.prompt.kind == Target::Store && a.prompt.id == site && a.prompt.sign == sign);
+        g.event({1280, 720, 1, 6});
+        assert(g.avatar.room.site == site);
+        Request step{1280, 720};
+        step.Dt = .1f;
+        step.Vertical = 1;
+        for (int i = 0; i < 24; ++i)
+            g.avatar.walkRoom(step);
+        counter();
+    };
+    g.resetView();
+    g.avatar.center = h.profile.entrance;
+    g.avatar.zoom = .56f;
+    budget.funds = 6000;
+    assert(h.rent == Economy::rent(2) && !h.prepaid);
+    ui.open(Panel::Phone);
+    click("Marketplace");
+    click("Apartment rental");
+    click("Prepay rent");
+    int cash = 6000 - h.rentOffer();
+    assert(budget.funds == cash && h.prepaid == 3 && !h.prepayRent());
+    click("All apps");
+    click("Careers");
+    click("Courier jobs");
+    auto shop = ui.directory.at(0);
+    click(shop.title);
+    assert(ui.waypointName == shop.title);
+    visit(shop.id, shop.sign);
+    click("Rent tea stall");
+    assert(stall.paid && stall.at(shop.id, shop.sign) && ui.panel == Panel::Stall);
+    click("Buy kettle");
+    click("Grocer");
+    click("Tk 25");
+    cash -= Economy::StallRent + Economy::Kettle + 100;
+    assert(budget.funds == cash && stall.kettle && stall.price == 25 && stall.stock == 10);
+    click("Close");
+    counter();
+    int buyer = g.population.teaBuyer();
+    assert(buyer >= 0);
+    auto& life = g.population.people[buyer].life;
+    int wallet = life.wallet;
+    click("Serve ");
+    cash += 25;
+    assert(life.wallet == wallet - 25 && g.city.catalog[life.inventory.back()].id == "milk-tea");
+    assert(budget.funds == cash && stall.stock == 9 && stall.sold == 1 && !stall.wages);
+    counter();
+    click("Manage tea stall");
+    click("Tk 15");
+    click("Hire ");
+    click("Close");
+    counter();
+    click("Pick up a delivery");
+    assert(a.menu.actions.size() >= 2);
+    auto dest = ui.directory.at(a.menu.actions[0].index);
+    click(dest.title + "   /");
+    assert(ui.panel == Panel::None && h.parcel.at(dest.id, dest.sign) && budget.funds == cash);
+    assert((ui.waypoint - dest.point).length() < .001f);
+    assert(g.save());
+    h.parcel = {};
+    h.stall = {};
+    h.prepaid = 0;
+    assert(g.restore() && h.parcel.at(dest.id, dest.sign) && stall.staffed && stall.stock == 9 && h.prepaid == 3);
+    assert(budget.statements[0].amounts[size_t(Account::Stall)] == 25 - Economy::StallRent - Economy::Kettle - 100);
+    counter();
+    assert(std::none_of(a.menu.actions.begin(), a.menu.actions.end(), [](const Choice& c)
+                        { return c.verb == Verb::Deliver || c.verb == Verb::DeliveryList; }));
+    ui.open(Panel::None);
+    a.exitBuilding();
+    for (int i = 0; i < 30; ++i)
+        g.minute();
+    assert(stall.stock == 6 && stall.sold == 4 && stall.wages == 12 && stall.receipts == 70);
+    cash += 33;
+    assert(budget.funds == cash);
+    visit(dest.id, dest.sign);
+    cash += h.parcel.pay;
+    click("Hand over parcel   +");
+    assert(budget.funds == cash && h.parcel.site < 0 && h.deliveries == 1);
+    counter();
+    assert(std::none_of(a.menu.actions.begin(), a.menu.actions.end(),
+                        [](const Choice& c) { return c.verb == Verb::Deliver; }));
+    ui.open(Panel::None);
+    a.exitBuilding();
+    visit(shop.id, shop.sign);
+    click("Pick up a delivery");
+    click(dest.title + "   /");
+    ui.open(Panel::SideJobs);
+    click("Cancel delivery");
+    assert(h.parcel.site < 0 && ui.waypointName.empty() && budget.funds == cash);
+    ui.open(Panel::None);
+    counter();
+    click("Pick up a delivery");
+    click(dest.title + "   /");
+    a.exitBuilding();
+    while (g.sim.clock % 1440)
+        g.minute();
+    assert(h.parcel.site < 0 && ui.waypointName.empty() && h.deliveries == 1);
+    cash += 6 * 11 - Economy::StallRent - Economy::Pantry;
+    assert(stall.paid && !stall.stock && !stall.sold && !stall.wages && budget.funds == cash && h.prepaid == 2);
+    ui.open(Panel::SideJobs);
+    click("Manage stall");
+    click("Wholesale");
+    assert(stall.stock == 30);
+    for (int i = 0; i < 120; ++i)
+        g.minute();
+    assert(stall.stock == 30);
+    click("End stall lease");
+    click("Keep stall");
+    assert(stall.paid && stall.stock == 30);
+    assert(g.save());
+    std::ifstream input(g.saves.saveFile);
+    string data((std::istreambuf_iterator<char>(input)), {});
+    size_t start = data.find("WORK1 ");
+    assert(start != string::npos);
+    std::ofstream(g.saves.saveFile) << data.substr(0, start) << "WORK1 668 4 0 0 0 END";
+    assert(!g.restore() && stall.stock == 30 && h.prepaid == 2);
+    std::ofstream(g.saves.saveFile) << data.substr(0, start) << "END";
+    assert(g.restore() && h.rent == Economy::Housing && !h.prepaid && h.stall.site < 0 && !h.deliveries);
+    ui.open(Panel::None);
+    std::cout << "Solo lease, courier, tea sales, wages, midnight and legacy save passed" << std::endl;
+}
+
+static void validateSocial(Game& g)
+{
+    auto& ui = g.menus;
+    auto& pop = g.population;
+    auto& room = g.avatar.room;
+    auto& h = g.household;
+    auto& a = g.actions;
+    Request frame{1280, 720};
+    auto click = playerClick(g);
     auto table = [&]()
     {
         room.pos = {-2, 1.6f};
@@ -1655,6 +1806,7 @@ static void validateCharacterSetup(const string& data, const string& file)
     assert((restored.avatar.center - p.entrance).length() < .001f);
     validateKitchen(restored);
     validateSocial(restored);
+    validateWork(restored);
     assert(std::remove(file.c_str()) == 0);
 }
 

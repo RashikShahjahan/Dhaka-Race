@@ -496,6 +496,90 @@ void FDhakaStage::Tick(float Dt)
     {
         if (SmokeFrame < 0)
             Poll();
+        else if (CreatorPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaWork")))
+        {
+            const int Frame = ++SmokeFrame;
+            Input.Dt = .05f;
+            auto& UI = Game.menus;
+            auto& House = Game.household;
+            auto& Room = Game.avatar.room;
+            auto Choose = [&](Dhaka::Verb Verb)
+            {
+                const auto& Choices = Game.actions.menu.actions;
+                for (int I = 0; I < int(Choices.size()); ++I)
+                    if (Choices[I].verb == Verb)
+                    {
+                        Game.actions.choose(I);
+                        return;
+                    }
+                UE_LOG(LogTemp, Error, TEXT("Work playtest missing action at frame %d"), Frame);
+                Game.quit = true;
+            };
+            auto Tap = [&](float Y)
+            {
+                Dhaka::Request Click{};
+                Click.X = Input.Width - 222 * UI.ui;
+                Click.Y = Input.Height * .5f + (Y - 329) * UI.ui;
+                Click.Kind = 2;
+                Game.event(Click);
+                Click.Kind = 4;
+                Game.event(Click);
+            };
+            if (Frame == 1)
+            {
+                UI.setup.finish(Game);
+                UI.open(Dhaka::Panel::Lease);
+            }
+            if (Frame == 10)
+                FAssetCompilingManager::Get().FinishAllCompilation();
+            if (Frame == 20)
+            {
+                Game.toggleHome();
+                UI.open(Dhaka::Panel::SideJobs);
+            }
+            if (Frame == 35)
+            {
+                auto Shop = UI.directory.at(0);
+                UI.open(Dhaka::Panel::None);
+                Game.avatar.center = Shop.point;
+                Room = {Shop.id, Shop.sign, {0, -.5f}};
+            }
+            if (Frame == 38 || Frame == 82 || Frame == 88 || Frame == 109)
+                Game.event({Input.Width, Input.Height, 1, 6});
+            if (Frame == 50)
+                Choose(Dhaka::Verb::LeaseStall);
+            if (Frame == 54 || Frame == 57 || Frame == 60)
+                Tap(Frame == 54 ? 310 : Frame == 57 ? 266 : 402);
+            if (Frame == 80)
+                UI.open(Dhaka::Panel::None);
+            if (Frame == 84)
+                Choose(Dhaka::Verb::ServeTea);
+            if (Frame == 90)
+                Choose(Dhaka::Verb::DeliveryList);
+            if (Frame == 103)
+            {
+                Choose(Dhaka::Verb::Collect);
+                Game.actions.exitBuilding();
+                for (int Minute = 0; Minute < 60; ++Minute)
+                    Game.minute();
+                Game.avatar.center = UI.waypoint;
+                Room = {House.parcel.site, House.parcel.sign, {0, -.5f}};
+            }
+            if (Frame == 118)
+                Choose(Dhaka::Verb::Deliver);
+            if (Frame == 125)
+                UI.open(Dhaka::Panel::Budget);
+            for (int Shot : {18, 32, 48, 77, 101, 116, 138})
+                if (Frame == Shot)
+                    FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
+                        FString::Printf(TEXT("Work-%03d.png"), Frame), false, false);
+            if (Frame == 142)
+            {
+                UE_LOG(LogTemp, Display, TEXT("Work playtest deliveries %d, cups %d, staff wages %d, cash %d"),
+                       House.deliveries, House.stall.sold, House.stall.wages, House.budget.funds);
+                Game.quit = true;
+            }
+        }
         else if (CreatorPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaSocial")))
         {
             const int Frame = ++SmokeFrame;

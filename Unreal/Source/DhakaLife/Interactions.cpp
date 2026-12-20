@@ -209,6 +209,34 @@ void Interactions::interact()
             if (plan.at(t.id, t.sign) && game.sim.clock < plan.arrival)
                 actions.push_back({Verb::WaitDinner, "Wait for dinner", -1, 0, plan.arrival - game.sim.clock});
         }
+        if (game.household.solo() && game.avatar.room && t.kind == Target::Store && t.point.Y < 0)
+        {
+            auto& h = game.household;
+            auto& stall = h.stall;
+            if (h.parcel.at(t.id, t.sign))
+                actions.push_back({Verb::Deliver, "Hand over parcel   +Tk " + to_string(h.parcel.pay)});
+            if (kind == "tea")
+            {
+                if (h.parcel.site < 0)
+                    actions.push_back({Verb::DeliveryList, "Pick up a delivery"});
+                if (stall.site < 0)
+                {
+                    menu.feedback = "To start selling   /   Kettle Tk " + to_string(Economy::Kettle) +
+                                    " plus supplies from Tk " + to_string(Economy::Suppliers[0].cost);
+                    actions.push_back({Verb::LeaseStall, "Rent tea stall   /   Renews at midnight", -1, Economy::StallRent});
+                }
+                if (stall.at(t.id, t.sign))
+                {
+                    actions.push_back({Verb::ManageStall, "Manage tea stall   /   " + to_string(stall.stock) + " cups"});
+                    int buyer = game.population.teaBuyer();
+                    if (stall.ready() && buyer < 0)
+                        menu.detail = "No local orders right now   /   Try again later";
+                    if (buyer >= 0)
+                        actions.push_back({Verb::ServeTea, "Serve " + game.population.people[buyer].name +
+                                           "   +Tk " + to_string(stall.price), buyer, 0, 5});
+                }
+            }
+        }
         for (int k : store.stock)
         {
             const auto& item = game.city.catalog[k];
@@ -237,6 +265,34 @@ void Interactions::interact()
     }
 
     listFares();
+}
+
+static int courierPay(const Household& h, const Prompt& destination)
+{
+    return 50 + std::min(200, int(destination.score / Units / 5)) + 10 * (h.courierLevel() - 1);
+}
+
+void Interactions::listDeliveries()
+{
+    game.menus.listBusinesses();
+    game.menus.hits.clear();
+    menu.actions.clear();
+    menu.detail = "Choose a parcel   /   Hand over at counter by 21:50";
+    const auto& shops = game.menus.directory;
+    for (int i = 0; i < int(shops.size()) && menu.actions.size() < 3; ++i)
+    {
+        const auto& p = shops[i];
+        const auto& kind = game.city.shopAt(p.id, p.sign).kind;
+        if (p.id == menu.target.id || game.city.sites[p.id].model == 19 ||
+            (kind != "hotel" && kind != "market" && kind != "store"))
+            continue;
+        menu.actions.push_back({Verb::Collect, p.title + "   /   " + to_string(int(p.score / Units)) +
+                                " m   /   +Tk " + to_string(courierPay(game.household, p)), i});
+    }
+    if (menu.actions.empty())
+        menu.detail = "No deliveries available";
+    else
+        menu.feedback = "Sealed parcel   /   No bag space needed";
 }
 
 void Interactions::listBanking()
@@ -426,6 +482,58 @@ void Interactions::choose(int action)
     Clip clip = Clip::Order;
     switch (c.verb)
     {
+    case Verb::DeliveryList:
+        listDeliveries();
+        return;
+    case Verb::Collect:
+    {
+        const auto& p = game.menus.directory.at(k);
+        game.household.parcel = {p.id, p.sign, courierPay(game.household, p)};
+        game.menus.waypoint = p.point;
+        game.menus.waypointName = p.title;
+        result = "Parcel collected   /   " + p.title + " counter by 21:50";
+        break;
+    }
+    case Verb::Deliver:
+    {
+        auto& h = game.household;
+        if (!h.parcel.at(t.id, t.sign) || !game.sim.openNow())
+            return;
+        result = "Delivered   +Tk " + to_string(h.parcel.pay);
+        h.budget.post(Account::Work, h.parcel.pay);
+        game.clearParcel();
+        int level = h.courierLevel();
+        ++h.deliveries;
+        if (h.courierLevel() > level)
+            result += "   /   Courier level " + to_string(h.courierLevel());
+        break;
+    }
+    case Verb::LeaseStall:
+    {
+        TeaStall stall{t.id, t.sign};
+        if (game.household.stall.site >= 0 || !stall.renew(game.household.budget))
+            return;
+        game.household.stall = stall;
+        game.notices.sound("chime");
+        game.menus.open(Panel::Stall);
+        return;
+    }
+    case Verb::ManageStall:
+        game.menus.open(Panel::Stall);
+        return;
+    case Verb::ServeTea:
+        if (member.current())
+        {
+            note = "Finish your plans before serving";
+            return;
+        }
+        if (!game.population.sellTea(k, false))
+        {
+            note = "No order available";
+            return;
+        }
+        result = "Served " + game.population.people[k].name + "   +Tk " + to_string(game.household.stall.price);
+        break;
     case Verb::Talk:
         prompt = {Target::Resident, k, -1, t.point, 0, game.population.people[k].name};
         game.menus.open(Panel::None);

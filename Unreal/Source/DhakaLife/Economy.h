@@ -25,6 +25,13 @@ constexpr int Pantry = int(7916 * DailyFactor * 2 / 4 + .5);
 constexpr int DailyBills = Housing + Pantry;
 constexpr int DeliveryFee = 15;
 
+// Solo gameplay prices, in taka. Housing includes utilities.
+constexpr int rent(int apartment) { return Housing + 100 * apartment; }
+constexpr int StallRent = 60, Kettle = 280, CommissionPerCup = 4;
+constexpr int StockLimit = 60;
+struct Supplier { const char* name; int cups, cost; };
+constexpr Supplier Suppliers[] = {{"Grocer", 10, 100}, {"Wholesale", 30, 240}};
+
 constexpr double BusPerKm = 2.70, BusMinimum = 10;
 constexpr int DieselPerLitre = 135;
 constexpr double KmPerLitre = 4, ServiceKmh = 15, HouseholdShare = .20;

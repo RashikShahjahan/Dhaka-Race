@@ -14,10 +14,23 @@ void Member::clamp()
 }
 void Household::closeDay()
 {
-    budget.closeDay();
+    int due = bills();
+    budget.closeDay(due);
+    if (prepaid)
+        --prepaid;
     bond = std::max(0, bond - 2);
     notices.news = budget.overdue ? "Bills due   Tk " + to_string(budget.overdue)
-                                  : "Daily bills paid   -Tk " + to_string(Economy::DailyBills);
+                                  : "Daily bills paid   -Tk " + to_string(due);
+    if (stall.site >= 0)
+    {
+        stall.sold = stall.receipts = stall.wages = 0;
+        if (stall.paid)
+        {
+            stall.paid = false;
+            if (!stall.renew(budget))
+                notices.news = "Tea stall paused   /   Renew in Careers";
+        }
+    }
 }
 
 bool Household::buyUpgrade(int index)
@@ -295,7 +308,7 @@ void Household::advance(int onShift)
         {
             constexpr Task leisure[] = {Read, Call, Garden};
             int hour = sim.clock / 60 % 24;
-            bool needsWork = hour >= 7 && hour < 19 && budget.available() < 2 * Economy::DailyBills &&
+            bool needsWork = hour >= 7 && hour < 19 && budget.available() < 2 * bills() &&
                              std::none_of(family[1 - i].queue.begin(), family[1 - i].queue.end(),
                                           [](const Plan& plan) { return plan.kind == Work; });
             Task task = r.energy < 24                              ? Sleep

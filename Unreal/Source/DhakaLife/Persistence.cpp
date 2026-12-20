@@ -84,8 +84,9 @@ bool SaveStore::save(const Game& game) const
     put(game.household.budget.overdue);
     for (const auto& day : game.household.budget.statements)
     {
-        for (int amount : day.amounts)
-            out << amount << ' ';
+        // The original statement has eight columns. Solo additions follow SOCIAL1.
+        for (size_t i = 0; i < size_t(Account::Stall); ++i)
+            out << day.amounts[i] << ' ';
         out << '\n';
     }
     for (const auto& service : game.transport.buses)
@@ -159,6 +160,20 @@ bool SaveStore::save(const Game& game) const
                 put(d.arrival, d.player, d.until, d.meal < 0 ? "-" : game.city.catalog[d.meal].id, d.bill, d.paid);
             }
         }
+        const auto& h = game.household;
+        const auto& stall = h.stall;
+        put("WORK1", h.rent, h.prepaid, h.deliveries, h.parcel.pay);
+        if (h.parcel.pay)
+            address(h.parcel.site, h.parcel.sign);
+        put(stall.site >= 0);
+        if (stall.site >= 0)
+        {
+            address(stall.site, stall.sign);
+            put(stall.stock, stall.price, stall.sold, stall.receipts, stall.wages,
+                stall.paid, stall.kettle, stall.staffed);
+        }
+        for (const auto& day : h.budget.statements)
+            put(day.amounts[size_t(Account::Stall)]);
     }
     put("END");
     out.close();
@@ -379,10 +394,10 @@ bool SaveStore::restore(Game& game) const
     decltype(game.household.budget.statements) history{};
     if (version >= "DhakaNative4")
     {
-        if (!(in >> unpaid) || unpaid < 0 || unpaid > (t / 1440) * Economy::DailyBills)
+        if (!(in >> unpaid) || unpaid < 0 || unpaid > (t / 1440) * (Economy::rent(2) + Economy::Pantry))
             return false;
         for (auto& day : history)
-            for (size_t i = 0; i < day.amounts.size(); ++i)
+            for (size_t i = 0; i < size_t(Account::Stall); ++i)
             {
                 int& amount = day.amounts[i];
                 if (!(in >> amount) || amount < -100000000 || amount > 100000000 ||
@@ -647,6 +662,60 @@ bool SaveStore::restore(Game& game) const
         if (!(in >> version))
             return false;
     }
+    int rent = Economy::Housing, prepaid = 0, deliveries = 0;
+    Delivery parcel;
+    TeaStall stall;
+    if (profile.active() && version == "WORK1")
+    {
+        if (!(in >> rent >> prepaid >> deliveries >> parcel.pay) ||
+            (rent != Economy::Housing && rent != Economy::rent(profile.apartment)) ||
+            prepaid < 0 || prepaid > 3 || deliveries < 0 || deliveries > 100000000)
+            return false;
+        if (parcel.pay)
+        {
+            if (parcel.pay < 50 || parcel.pay > 310 || !address(parcel.site, parcel.sign) ||
+                t % 1440 < 375 || t % 1440 > 1310)
+                return false;
+            if (parcel.site < 0)
+                parcel = {};
+            else
+            {
+                const auto& kind = game.city.shopAt(parcel.site, parcel.sign).kind;
+                if (kind != "hotel" && kind != "market" && kind != "store")
+                    return false;
+            }
+        }
+        bool leased;
+        if (!(in >> leased))
+            return false;
+        if (leased)
+        {
+            if (!address(stall.site, stall.sign) ||
+                !(in >> stall.stock >> stall.price >> stall.sold >> stall.receipts >> stall.wages >>
+                  stall.paid >> stall.kettle >> stall.staffed) ||
+                stall.stock < 0 || stall.stock > Economy::StockLimit ||
+                (stall.price != 15 && stall.price != 20 && stall.price != 25) ||
+                stall.sold < 0 || size_t(stall.sold) > game.population.people.size() ||
+                stall.receipts < stall.sold * 15 || stall.receipts > stall.sold * 25 ||
+                stall.wages < 0 || stall.wages > stall.sold * Economy::CommissionPerCup ||
+                (!stall.kettle && (stall.stock || stall.sold || stall.staffed)))
+                return false;
+            if (stall.site < 0)
+                stall = {};
+            else if (game.city.shopAt(stall.site, stall.sign).kind != "tea")
+                return false;
+        }
+        for (auto& day : history)
+        {
+            int& value = day.amounts[size_t(Account::Stall)];
+            if (!(in >> value) || value < -100000000 || value > 100000000)
+                return false;
+        }
+        if (!(in >> version))
+            return false;
+    }
+    if (unpaid > (t / 1440) * (rent + Economy::Pantry))
+        return false;
     // Check all reservations before committing any of the loaded state.
     auto freeItems = pantry;
     for (const auto& resident : residents)
@@ -659,6 +728,11 @@ bool SaveStore::restore(Game& game) const
     if (version != "END")
         return false;
     game.household.profile = profile;
+    game.household.rent = rent;
+    game.household.prepaid = prepaid;
+    game.household.deliveries = deliveries;
+    game.household.parcel = parcel;
+    game.household.stall = stall;
     if (profile.active())
     {
         game.city.home = game.avatar.dest = profile.district;

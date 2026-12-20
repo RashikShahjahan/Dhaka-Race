@@ -47,13 +47,112 @@ bool Budget::withdraw(int amount)
     return true;
 }
 
-void Budget::closeDay()
+void Budget::closeDay(int due)
 {
-    overdue += Economy::DailyBills;
+    overdue += due;
     settleBills();
     // Midnight closes the day that incurred the bills.
     std::move_backward(statements.begin(), statements.end() - 1, statements.end());
     statements.front() = {};
+}
+
+bool Household::prepayRent()
+{
+    if (!solo() || prepaid || budget.available() < rentOffer())
+        return false;
+    budget.post(Account::Bills, -rentOffer());
+    prepaid = 3;
+    return true;
+}
+
+bool TeaStall::renew(Budget& budget)
+{
+    if (site < 0 || paid || budget.available() < Economy::StallRent)
+        return false;
+    budget.post(Account::Stall, -Economy::StallRent);
+    paid = true;
+    return true;
+}
+
+bool TeaStall::supply(Budget& budget, int supplier)
+{
+    if (!paid || !kettle || size_t(supplier) >= std::size(Economy::Suppliers))
+        return false;
+    auto pack = Economy::Suppliers[supplier];
+    if (stock + pack.cups > Economy::StockLimit || budget.available() < pack.cost)
+        return false;
+    budget.post(Account::Stall, -pack.cost);
+    stock += pack.cups;
+    return true;
+}
+
+V2 City::shopDoor(int site, int sign) const
+{
+    const auto& s = sites[site];
+    const auto& mesh = meshes.at(s.model);
+    V2 f = forward(s.yaw);
+    float offset = (shopAt(site, sign).offset - mesh.pivot.X) * s.w / mesh.size.X;
+    return s.point - f * (.5f * s.d + .18f) + f.side() * offset;
+}
+
+// Takeaway customers come from the neighbourhood's named profiles. The
+// current ten-minute window fixes demand while the player compares prices.
+int Population::teaBuyer() const
+{
+    const auto& stall = household.stall;
+    if (!stall.ready() || !sim.openNow())
+        return -1;
+    const auto& site = city.sites[stall.site];
+    int node = city.closest(site.point * (1 / Units));
+    if (node < 0 || city.arms[node].empty())
+        return -1;
+    int district = city.districtByStreet[city.arms[node].front()];
+    if (size_t(district) >= city.districts.size())
+        return -1;
+    const auto& ids = city.districts[district].profiles;
+    auto seed = weatherSeed(site.shopSeed() + sim.clock / 10);
+    for (size_t i = 0; i < ids.size(); ++i)
+    {
+        int id = ids[(seed + i) % ids.size()];
+        const auto& person = people[id];
+        const auto& life = person.life;
+        if (person.age >= 18 && id != dinner.guest && life.wallet >= stall.price &&
+            life.orderDay != sim.clock / 1440 && life.inventory.size() < ResidentLife::Capacity)
+            return id;
+    }
+    return -1;
+}
+
+bool Population::sellTea(int id, bool employee)
+{
+    auto& stall = household.stall;
+    int buyer = teaBuyer();
+    if (buyer < 0 || (employee ? !stall.staffed : buyer != id))
+        return false;
+    auto item = std::find_if(city.catalog.begin(), city.catalog.end(), [](const Item& k) { return k.id == "milk-tea"; });
+    if (item == city.catalog.end())
+        return false;
+    auto& life = people[buyer].life;
+    life.wallet -= stall.price;
+    life.inventory.push_back(int(item - city.catalog.begin()));
+    life.orderDay = sim.clock / 1440;
+    life.feel(3, -2);
+    --stall.stock;
+    ++stall.sold;
+    stall.receipts += stall.price;
+    int wage = employee ? Economy::CommissionPerCup : 0;
+    stall.wages += wage;
+    household.budget.post(Account::Stall, stall.price - wage);
+    if (!stall.stock)
+        household.notices.news = "Tea sold out   /   Restock in Careers";
+    return true;
+}
+
+void Population::businessMinute()
+{
+    const auto& stall = household.stall;
+    if (stall.staffed && stall.ready() && sim.openNow() && sim.clock % stall.serviceInterval() == 0)
+        sellTea(-1, true);
 }
 
 int Shops::remainingStock(const Prompt& target, int item) const

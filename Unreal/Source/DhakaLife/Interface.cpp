@@ -43,7 +43,7 @@ void GameUI::open(Panel next)
     }
     if (panel == Panel::Acquaintances)
         listAcquaintances();
-    if (panel == Panel::Dinner || panel == Panel::Businesses || panel == Panel::Careers)
+    if (panel == Panel::Dinner || panel == Panel::Businesses || panel == Panel::Careers || panel == Panel::SideJobs)
         listBusinesses();
     if (panel == Panel::Encounter && game.household.pending() >= 0)
     {

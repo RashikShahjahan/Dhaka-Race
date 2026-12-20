@@ -197,7 +197,8 @@ struct Prompt
     string title;
 };
 enum class Verb { Eat, Pack, Use, Wear, Gift, Greet, Exchange, Talk, WaitDinner, Treat, Split, Directions, Schedule, Quote, Ride, Board, Deposit, Withdraw,
-                  Shift, Haircut, Rest, Profile, Share, AcceptTea, Kitchen, StoreFood, Retrieve, Prepare, Serve, InspectItem, Discard, BackToBag };
+                  Shift, Haircut, Rest, Profile, Share, AcceptTea, Kitchen, StoreFood, Retrieve, Prepare, Serve, InspectItem, Discard, BackToBag,
+                  DeliveryList, Collect, Deliver, LeaseStall, ManageStall, ServeTea };
 struct Choice
 {
     Verb verb;
@@ -524,7 +525,7 @@ struct Bus
     double riderOffset = 0; // passenger-metres relative to carrying today's load from the terminal
 };
 // Signed cash flows. Bank transfers and reservations leave household wealth unchanged.
-enum class Account { Work, Bus, Food, Shopping, Travel, Home, Routes, Bills, Count };
+enum class Account { Work, Bus, Food, Shopping, Travel, Home, Routes, Bills, Stall, Count };
 struct Statement
 {
     std::array<int, size_t(Account::Count)> amounts{};
@@ -588,6 +589,9 @@ enum class Panel
     Phone,
     Messages,
     Careers,
+    SideJobs,
+    Stall,
+    Lease,
     Marketplace,
     Businesses,
     Dinner,

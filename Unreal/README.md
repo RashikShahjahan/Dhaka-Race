@@ -64,7 +64,7 @@ The street minimap faces north. The chevron points in the direction of the camer
 | Messages | Chat or share dinner with your housemate. Join an outing to meet a neighbour and reply when they get in touch. |
 | Wallet | Check spending by category, reserves and bills. Transfer Tk 100 or 500 between cash and savings. |
 | Transport | Book a nearby ride while on foot. Plan, track or retire a bus line. |
-| Careers | Take a design commission, practise design or pin a mill to work a shift at its counter. |
+| Careers | Take a design commission, practise design or pin a mill. Solo players can also find courier jobs and run a tea stall. |
 | Marketplace | Order food, locate shops, check the bag, redecorate or upgrade your apartment. |
 | Calendar | View each housemate’s estimated schedule, add or cancel plans and check daily events. Waiting for furniture can change the times. |
 | Camera | In a 3D view, drag to turn, scroll to zoom and press **Space** or click **Take photo**. The game saves a PNG without the HUD under `Saved/Screenshots` in the platform folder. |
@@ -82,9 +82,19 @@ The native save is `SaveGames/Native.sav` under Unreal's project Saved directory
 
 ## Household economy
 
-Press **K**, click the cash balance or open **Wallet** for today’s budget and seven days of cash flow. Tk 908 is due at midnight for housing, utilities and the pantry. Plans reserve cash immediately. Bills use only unreserved money and carry over any unpaid balance. Deposits and withdrawals move money between accounts without affecting household income.
+Press **K**, click the cash balance or open **Wallet** for today’s budget and seven days of cash flow. Standard housing, utilities and the pantry cost Tk 908 per day. Furnished and Premium rentals cost more in new solo games. Plans reserve cash immediately. Bills use only unreserved money and carry over any unpaid balance. Deposits and withdrawals move money between accounts without affecting household income.
 
 At home, open Activities to earn Tk 300–361 per design commission or cook using pantry ingredients. Delivery prices include a Tk 15 fee. A bus line pays a 20% share of positive operating margins after diesel and crew costs. The [economic data notes](Economy.md) describe the Dhaka price and wage sources, dates and game assumptions.
+
+## Work and rentals
+
+New solo characters rent their chosen apartment. The move-in screen shows daily rent including utilities. Standard costs Tk 668, Furnished Tk 768 and Premium Tk 868. Earlier saves keep the Tk 668 rate. The pantry costs another Tk 240 per day. Open **P → Marketplace → Apartment rental** to prepay three nights at a 10% discount. Only the pantry is due on those nights. Daily rent resumes automatically.
+
+Open **P → Careers → Courier jobs and tea stalls** and pin a nearby tea shop. Press **E** to enter, walk straight to the counter and press **E** again. Shops open at 06:15 and close after 21:50.
+
+- **Courier work.** Choose **Pick up a delivery** and compare distances and pay. Collect one sealed parcel, follow its gold pin to the exact shop and hand it over at the counter with **E** by 21:50. The parcel travels separately from your bag. Reopen Careers to pin it again or cancel. Only completed deliveries pay. Every three handoffs raise your level up to seven.
+- **Tea stall.** Choose **Rent tea stall** to lease one counter for Tk 60 through midnight. Buy a kettle and supplies, then set a cup price. Press **E** at your counter to serve a named buyer in five minutes. Hire an employee to keep selling while you’re elsewhere. Reopen **Careers** to check stock, reorder, change prices, release staff or end the lease. The regular shop menu stays available alongside the stall.
+- **Midnight.** Home bills come first. If you can’t cover the next Tk 60 the stall pauses and keeps its equipment and supplies. Renew through **Manage stall**. Ending the lease gives up those items without a refund. **K** shows delivery income under Work and the stall’s net cash flow separately.
 
 ## Dinner with a resident
 
@@ -155,6 +165,8 @@ Run `./Play.command -DhakaPhoneSmoke -RenderOffscreen -unattended -nosound` to c
 Run `./Play.command -DhakaCreatorSmoke -RenderOffscreen -unattended -nosound` to capture the three setup screens, apartment and street in `Saved/Creator-*.png`.
 
 Run `./Play.command -DhakaCreatorSmoke -DhakaTransport -RenderOffscreen -unattended -nosound` to drive and park in Banasree, negotiate a rickshaw ride and get off early. The replay then places the player beside a stopped public bus to check boarding, riding and dismounting. Check `Saved/Transport-*.png` and the transport entries in the game log.
+
+Run `./Play.command -DhakaCreatorSmoke -DhakaWork -RenderOffscreen -unattended -nosound` for a staged rental, tea service, staff sales, courier handoff and wallet check. Inspect `Saved/Work-*.png` and the totals in the game log. The replay positions the player at both counters.
 
 Run `./Play.command -DhakaCreatorSmoke -DhakaSocial -RenderOffscreen -unattended -nosound` for a staged introduction, number exchange, invitation, wait and shared bill. Check `Saved/Social-*.png` and the bill in the game log.
 

@@ -37,6 +37,36 @@ int main()
     assert(budget.available() == 0 && notices.cues.size() == 1);
     assert(budget.statements.front().amounts[size_t(Account::Home)] == -620);
 
+    // Rent is never charged twice and a stall cannot spend reserved cash.
+    other.profile.district = 0;
+    auto& cash = other.budget;
+    auto& stall = other.stall;
+    cash.funds = other.rentOffer() + 34;
+    assert(other.add(0, other.make(Tea, 0)));
+    assert(!other.prepayRent() && !other.prepaid);
+    other.cancel(0, 0);
+    assert(other.prepayRent() && !other.prepayRent() && cash.available() == 34);
+    stall.site = 0;
+    assert(!stall.renew(cash));
+    cash.post(Account::Work, Economy::StallRent + 300);
+    assert(stall.renew(cash) && !stall.renew(cash));
+    assert(!stall.supply(cash, 1));
+    stall.kettle = true;
+    assert(stall.supply(cash, 1) && !stall.supply(cash, 0) && stall.stock == 30);
+    other.closeDay();
+    assert(!stall.paid && cash.overdue == Economy::Pantry - 94 && !cash.available());
+    cash.post(Account::Work, cash.overdue + 2000);
+    assert(stall.renew(cash) && stall.supply(cash, 1) && !stall.supply(cash, 0));
+    other.closeDay();
+    other.closeDay();
+    assert(!other.prepaid && other.bills() == Economy::DailyBills && stall.paid);
+    assert(cash.funds == 2000 - 3 * Economy::StallRent - 240 - 2 * Economy::Pantry);
+    assert(other.courierLevel() == 1);
+    other.deliveries = 3;
+    assert(other.courierLevel() == 2);
+    other.deliveries = 30;
+    assert(other.courierLevel() == 7);
+
     Shops shops{city};
     Prompt counter;
     counter.id = 17;

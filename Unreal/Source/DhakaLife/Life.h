@@ -30,6 +30,7 @@ struct Interactions
     void leaveBus();
     void refreshBag();
     void listFares();
+    void listDeliveries();
     void listBanking();
 };
 
@@ -71,6 +72,7 @@ struct GameUI
     void minimap();
     void exploration();
     void listBusinesses();
+    void drawStall(float x, float y);
     void listAcquaintances();
 };
 
@@ -161,6 +163,7 @@ struct Game
 
     bool save() const { return menus.setup.step != CharacterSetup::Off || saves.save(*this); }
     bool restore() { return saves.restore(*this); }
+    void clearParcel();
     void answer(bool chat);
     void start(const string& data, const string& save = "", bool apartment = false, bool createPlayer = true);
 #ifdef DHAKALIFE_API

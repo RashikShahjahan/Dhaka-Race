@@ -497,7 +497,12 @@ void Scene::drawRoom()
         if (std::abs(pos.X) < 1.28f && pos.Y > 2.72f)
             actions.prompt = {Target::Exit, avatar.room.site, avatar.room.sign, {0, 4}, 0, "Exit to street"};
         else if (serving && sim.openNow())
-            actions.prompt = {Target::Store, avatar.room.site, avatar.room.sign, {0, -2.64f}, 0, "Talk to staff"};
+        {
+            const auto& room = avatar.room;
+            string title = household.parcel.at(room.site, room.sign) ? "Hand over parcel" :
+                           household.solo() && shop.kind == "tea" ? "Tea counter and work" : "Talk to staff";
+            actions.prompt = {Target::Store, room.site, room.sign, {0, -2.64f}, 0, title};
+        }
         else if (sim.openNow() && !shop.stock.empty() && std::abs(pos.X) > 1.35f && pos.Y > .22f && pos.Y < 2.8f)
         {
             V2 display{pos.X < 0 ? -islandX : islandX, -islandZ};

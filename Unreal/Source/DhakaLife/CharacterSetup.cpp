@@ -86,6 +86,7 @@ void CharacterSetup::finish(Game& game)
     p.age = std::stoi(age);
     h.budget.funds = std::stoi(money);
     h.autonomy = false;
+    h.rent = Economy::rent(p.apartment);
     constexpr int furniture[] = {0, 3, 27};
     h.upgrades = furniture[p.apartment];
     game.explore(p.district);
@@ -171,8 +172,11 @@ void CharacterSetup::draw(Game& game)
     const char* details[] = {"Basic furnishings", "Adds a pressure cooker and bedside rug",
                              "Also includes indoor palms and a second monitor"};
     c.label({30, 405, 390, 32}, details[p.apartment], 16, teal);
-    c.label({30, 465, 390, 35}, p.name + "   /   Tk " + money, 19);
+    c.label({30, 441, 390, 32}, "Rent incl. utilities   Tk " + to_string(Economy::rent(p.apartment)) +
+            " per day   /   Due at midnight", 16);
+    c.label({30, 478, 390, 32}, "Starting cash   Tk " + money + "   /   Pantry   Tk " +
+            to_string(Economy::Pantry) + " daily", 16, teal);
     c.button({30, 530, 110, 50}, "Back", [this]() { step = Appearance; });
-    c.button({150, 530, 270, 50}, "Move in", [this, &game]() { finish(game); }, true);
+    c.button({150, 530, 270, 50}, "Rent and move in", [this, &game]() { finish(game); }, true);
 }
 } // namespace Dhaka

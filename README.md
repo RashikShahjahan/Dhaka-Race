@@ -20,6 +20,8 @@ Find restaurants and groceries through **P → Marketplace → Find local shops*
 
 In solo play, approach the left table at a tea shop, press **E** and introduce yourself to a named customer. Talk again to exchange numbers. Open **P → Messages → Acquaintances** and choose their name to [plan dinner](Unreal/README.md#dinner-with-a-resident).
 
+For solo [work and rentals](Unreal/README.md#work-and-rentals), open **P → Careers → Courier jobs and tea stalls**. Pin a tea counter, press **E** there and choose a delivery or rent a stall. Check your apartment rent in **Marketplace** and your earnings in **Wallet**.
+
 [Phone](docs/phone.png) · [Apartment](docs/flat.png) · [City map](docs/citywide.png) · [Resident](docs/resident.png) · [Night street](docs/night.png) · [Banani avenue](docs/banani.png) · [Ramna from above](docs/ramna.png)
 
 ## Build and verify
