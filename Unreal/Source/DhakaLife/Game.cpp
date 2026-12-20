@@ -97,6 +97,8 @@ void Game::minute(bool moveBuses, int onShift)
     }
     transport.commuteMinute();
     household.advance(onShift);
+    if (household.solo())
+        population.socialMinute();
     if (household.pending() >= 0)
     {
         avatar.room = {};

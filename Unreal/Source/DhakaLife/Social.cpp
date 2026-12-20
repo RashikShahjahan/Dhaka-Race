@@ -258,4 +258,86 @@ string Population::shareFood(int id, int slot)
     memory.affinity = std::min(100, memory.affinity + (favourite ? 20 : 8));
     return p.name + (favourite ? "   “You remembered my favourite!”" : "   “I’ll save it for later. Thank you!”");
 }
+
+int Population::dinnerTime(int id, V2 destination) const
+{
+    const auto& p = people[id];
+    int day = sim.clock / 1440 * 1440;
+    // Allow time to get to the restaurant and back between scheduled visits.
+    int travel = 5 + int((p.seat[0] - destination).length() / Units / 250);
+    for (int start = std::max(1080, sim.clock - day + travel); start <= 1250; start += 5)
+    {
+        int leave = start - travel, back = start + 60 + travel;
+        if (back >= 1440 || (p.nights ? leave < p.wake : back > p.bed))
+            continue;
+        bool busy = false;
+        for (auto v : {p.previous, p.first, p.second})
+            busy |= v.route && leave < v.end() && back > v.start;
+        if (!busy)
+            return day + start;
+    }
+    return -1;
+}
+
+int Population::customer(int site, int sign) const
+{
+    if (!household.solo())
+        return -1;
+    if (dinner.at(site, sign))
+        return dinner.seated(sim.clock) ? dinner.guest : -1;
+    if (avatar.room.patron != -2)
+        return avatar.room.patron == dinner.guest ? -1 : avatar.room.patron;
+    // Pick a local adult with a free evening. Keep the same table companion
+    // through the conversation even when ordering tea advances the clock.
+    const auto& building = city.sites[site];
+    int node = city.closest(building.point * (1 / Units));
+    if (node < 0 || city.arms[node].empty())
+        return -1;
+    int district = city.districtByStreet[city.arms[node].front()];
+    if (size_t(district) >= city.districts.size())
+        return -1;
+    const auto& ids = city.districts[district].profiles;
+    for (size_t j = 0; j < ids.size(); ++j)
+    {
+        int id = ids[(building.shopSeed() + j) % ids.size()];
+        const auto& p = people[id];
+        if (id != dinner.guest && p.age >= 18 && (p.activity == Home || p.activity == Eating) &&
+            dinnerTime(id, building.point) >= 0)
+            return id;
+    }
+    return -1;
+}
+
+void Population::socialMinute()
+{
+    auto& notices = household.notices;
+    for (auto& [key, memory] : met)
+        if (key.first == household.selected && memory.exchanged >= 0 && memory.exchanged + 30 == sim.clock &&
+            dinner.guest < 0)
+        {
+            int id = key.second;
+            notices.news = people[id].name + (dinnerTime(id, avatar.center) >= 0 ?
+                "   “Dinner tonight?”   P / Messages / Acquaintances" : "   “Busy tonight. Let’s talk tomorrow.”");
+            notices.sound("chime");
+        }
+    if (dinner.guest < 0)
+        return;
+    auto& guest = people[dinner.guest];
+    if (sim.clock == dinner.arrival)
+    {
+        notices.news = guest.name + "   “I’m at the left table.”";
+        notices.sound("chime");
+    }
+    if (sim.clock >= dinner.until)
+    {
+        if (dinner.meal < 0)
+        {
+            auto& m = met.at({household.selected, dinner.guest});
+            m.affinity = std::max(0, m.affinity - 3);
+            guest.life.feel(-3, 2);
+            notices.news = guest.name + "   “Had to go. Maybe another day.”";
+        }
+        dinner = {};
+    }
+}
 } // namespace Dhaka

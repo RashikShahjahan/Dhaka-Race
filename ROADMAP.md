@@ -92,11 +92,13 @@ Give each establishment a menu or catalogue, opening hours, staff, stock and pri
 
 Build out breakfasts of paratha, dal and dim, street snacks such as fuchka and jhalmuri, and meals such as kacchi and tehari. Extend shopping from kacha bazaars and groceries to clothing, electronics, pharmacies, furniture and vehicle dealers. Purchases can be used, stored, gifted or resold.
 
-**Current build** — [Solo food and cooking](Unreal/README.md#food-and-cooking) includes timed restaurant orders, takeaway, grocery shopping, a saved pantry and three recipes. Phone delivery remains available. Outings with a friend and shared restaurant bills belong to the social phase. Broader retail and resale remain future work.
+**Current build** — [Solo food and cooking](Unreal/README.md#food-and-cooking) includes timed restaurant orders, takeaway, grocery shopping, a saved pantry and three recipes. Phone delivery remains available. Broader retail and resale remain future work.
 
 ### People and the phone
 
 Residents have their own schedules, money, relationships and memories. A stranger might offer directions. After a conversation, they might exchange numbers. A friend can initiate a call, introduce someone or arrange a visit. Let relationships develop through shared experiences, disagreements and reconciliation. Later, support romance, marriage and family life.
+
+**Current build** — [Solo dinner plans](Unreal/README.md#dinner-with-a-resident) let you exchange numbers after a conversation, receive a message, choose a restaurant near a map destination and meet at the left table. You can split the bill or pay for both meals. The game remembers the contact, shared meals and latest receipt. Guest travel time is estimated. Other kinds of visits and group conversations remain future work.
 
 Expand the [existing phone](Unreal/README.md#phone) as each service becomes playable.
 

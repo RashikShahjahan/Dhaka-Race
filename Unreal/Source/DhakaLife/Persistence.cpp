@@ -141,6 +141,25 @@ bool SaveStore::save(const Game& game) const
         for (int item : game.household.pantry)
             put(game.city.catalog[item].id);
     }
+    if (profile.active())
+    {
+        int contacts = 0;
+        for (const auto& entry : game.population.met)
+            contacts += entry.second.exchanged >= 0;
+        put("SOCIAL1", contacts);
+        for (const auto& [key, m] : game.population.met)
+            if (m.exchanged >= 0)
+                put(key.second, m.exchanged, m.dinners);
+        for (const auto& d : {game.population.dinner, game.population.receipt})
+        {
+            put(d.guest);
+            if (d.guest >= 0)
+            {
+                address(d.site, d.sign);
+                put(d.arrival, d.player, d.until, d.meal < 0 ? "-" : game.city.catalog[d.meal].id, d.bill, d.paid);
+            }
+        }
+    }
     put("END");
     out.close();
     return out.good() && std::rename(tmp.c_str(), saveFile.c_str()) == 0;
@@ -274,26 +293,26 @@ bool SaveStore::restore(Game& game) const
     }
     VisitRoom visit;
     decltype(game.shops.sold) sales;
+    auto address = [&](int& id, int& sign)
+    {
+        V2 p;
+        int model;
+        if (!(in >> p.X >> p.Y >> model >> sign) || !(p.length() < 4000) || model <= 0 ||
+            size_t(model) >= game.city.stores.size() || size_t(sign) >= game.city.stores[model].size())
+            return false;
+        auto block = game.city.blocks.find({int(std::floor(p.X / 16)), int(std::floor(p.Y / 16))});
+        if (block != game.city.blocks.end())
+            for (int j : block->second.sites)
+                if (game.city.sites[j].model == model && (game.city.sites[j].point - p).length() < .0001f)
+                {
+                    id = j;
+                    break;
+                }
+        // If a district edit removed the store, fall back to the street.
+        return true;
+    };
     if (version >= "DhakaNative3")
     {
-        auto address = [&](int& id, int& sign)
-        {
-            V2 p;
-            int model;
-            if (!(in >> p.X >> p.Y >> model >> sign) || !(p.length() < 4000) || model <= 0 ||
-                size_t(model) >= game.city.stores.size() || size_t(sign) >= game.city.stores[model].size())
-                return false;
-            auto block = game.city.blocks.find({int(std::floor(p.X / 16)), int(std::floor(p.Y / 16))});
-            if (block != game.city.blocks.end())
-                for (int j : block->second.sites)
-                    if (game.city.sites[j].model == model && (game.city.sites[j].point - p).length() < .0001f)
-                    {
-                        id = j;
-                        break;
-                    }
-            // If a district edit removed the store, fall back to the street.
-            return true;
-        };
         bool visiting;
         if (!(in >> visiting))
             return false;
@@ -585,6 +604,49 @@ bool SaveStore::restore(Game& game) const
         if (!(in >> version))
             return false;
     }
+    Dinner dinner, receipt;
+    if (profile.active() && version == "SOCIAL1")
+    {
+        if (!(in >> count) || count < 0 || size_t(count) > meetings.size())
+            return false;
+        for (int i = 0; i < count; ++i)
+        {
+            int id, exchanged, dinners;
+            if (!(in >> id >> exchanged >> dinners) || exchanged < 0 || exchanged > t || dinners < 0 || dinners > t)
+                return false;
+            auto it = meetings.find({who, id});
+            if (it == meetings.end() || !it->second.days || it->second.exchanged >= 0)
+                return false;
+            it->second.exchanged = exchanged;
+            it->second.dinners = dinners;
+        }
+        for (Dinner* d : {&dinner, &receipt})
+        {
+            if (!(in >> d->guest))
+                return false;
+            if (d->guest == -1)
+                continue;
+            auto it = meetings.find({who, d->guest});
+            if (it == meetings.end() || it->second.exchanged < 0 || !address(d->site, d->sign) ||
+                !(in >> d->arrival >> d->player >> d->until) || !readItem(d->meal, true) ||
+                !(in >> d->bill >> d->paid) || d->arrival < 0 || d->arrival > t + 1440 ||
+                d->player < -1 || d->player > t || d->until <= d->arrival || d->until > d->arrival + 85 ||
+                (d == &dinner && d->until <= t))
+                return false;
+            if (d->meal >= 0)
+            {
+                if (game.city.catalog[d->meal].category != "meal" || d->arrival > t || d->player < 0 ||
+                    d->paid <= 0 || d->bill < d->paid || !it->second.dinners)
+                    return false;
+            }
+            else if (d == &receipt || d->bill || d->paid)
+                return false;
+            if (d->site < 0)
+                *d = {};
+        }
+        if (!(in >> version))
+            return false;
+    }
     // Check all reservations before committing any of the loaded state.
     auto freeItems = pantry;
     for (const auto& resident : residents)
@@ -615,6 +677,8 @@ bool SaveStore::restore(Game& game) const
     game.household.bag = std::move(items);
     game.household.outfit[0] = colours[0];
     game.household.outfit[1] = colours[1];
+    game.population.dinner = dinner;
+    game.population.receipt = receipt;
     game.population.met = std::move(meetings);
     game.shops.customers = std::move(regulars);
     for (size_t i = 0; i < lives.size(); ++i)

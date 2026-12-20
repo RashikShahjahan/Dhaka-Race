@@ -101,7 +101,7 @@ void GameUI::listAcquaintances()
     for (const auto& [key, m] : game.population.met)
         if (key.first == game.household.selected && m.days)
             directory.push_back({Target::Resident, key.second, -1, {}, float(std::max(m.last, m.giftDay)),
-                                 game.population.people[key.second].name + "   /   " + m.relationship()});
+                                 game.population.people[key.second].name + "   /   " + m.relationship() + (m.exchanged >= 0 ? "   /   Contact" : "")});
     for (const auto& [key, history] : game.shops.customers)
     {
         if (key[0] != game.household.selected)
@@ -124,6 +124,13 @@ void GameUI::listAcquaintances()
 void GameUI::listBusinesses()
 {
     directory.clear();
+    V2 origin = game.avatar.center;
+    if (panel == Panel::Dinner)
+    {
+        origin = game.city.places[game.avatar.dest].spawn;
+        if (game.population.dinner.guest >= 0)
+            return;
+    }
     std::array<int, 21> nearest;
     nearest.fill(-1);
     for (int i = 0; i < int(game.city.sites.size()); ++i)
@@ -133,7 +140,7 @@ void GameUI::listBusinesses()
             continue;
         int& best = nearest[s.model];
         if (best < 0 ||
-            (s.point - game.avatar.center).length() < (game.city.sites[best].point - game.avatar.center).length())
+            (s.point - origin).length() < (game.city.sites[best].point - origin).length())
             best = i;
     }
     for (int i : nearest)
@@ -146,6 +153,10 @@ void GameUI::listBusinesses()
         for (int j = 0; j < int(game.city.stores[s.model].size()); ++j)
         {
             const auto& shop = game.city.shopAt(i, j);
+            if (panel == Panel::Dinner && (shop.kind != "hotel" || s.model == 19 ||
+                std::none_of(shop.stock.begin(), shop.stock.end(),
+                             [&](int k) { return game.city.catalog[k].category == "meal"; })))
+                continue;
             if (shop.kind == "home" || (panel == Panel::Careers && shop.kind != "work"))
                 continue;
             float offset = (shop.offset - mesh.pivot.X) * s.w / mesh.size.X;
@@ -616,6 +627,76 @@ void GameUI::drawPhone()
         row(379, "Decor and upgrades", go(Panel::Decor));
         row(431, game.avatar.inside ? "Explore 3D" : "Go home", [this]() { game.toggleHome(); });
         break;
+    case Panel::Dinner:
+    {
+        auto& plan = game.population.dinner;
+        const auto& last = game.population.receipt;
+        const auto& guest = game.population.people[focus];
+        title("Dinner with " + (plan.guest >= 0 ? game.population.people[plan.guest].name : guest.name));
+        if (plan.guest >= 0)
+        {
+            const auto& shop = game.city.shopAt(plan.site, plan.sign);
+            info(93, shop.name + "   /   Left table", ink, 19);
+            info(126, game.population.people[plan.guest].name + "   /   " + timeOf(plan.arrival) +
+                      " – " + timeOf(plan.until));
+            info(159, plan.player < 0 ? "You haven’t arrived yet" : "You arrived at " + timeOf(plan.player));
+            const auto& s = game.city.sites[plan.site];
+            const auto& mesh = game.city.meshes.at(s.model);
+            V2 f = forward(s.yaw);
+            V2 point = s.point - f * (.5f * s.d + .18f) + f.side() * ((shop.offset - mesh.pivot.X) * s.w / mesh.size.X);
+            row(204, "Pin restaurant", pin(point, shop.name), true);
+            if (plan.meal < 0)
+                row(254, "Cancel dinner", [this]()
+                {
+                    game.population.dinner = {};
+                    game.population.scheduleMinute = -1;
+                    open(Panel::None);
+                    game.notices.news = "Dinner cancelled. You can arrange another time.";
+                });
+        }
+        else
+        {
+            info(90, "Near " + game.city.places[game.avatar.dest].name + "   /   Change in Maps");
+            info(121, "Shared meals   /   " + to_string(game.population.met.at({game.household.selected, focus}).dinners) +
+                      "   ·   Choose a time below");
+            pages(int(directory.size()), 4, 353);
+            for (int j = 0; j < 4 && page * 4 + j < int(directory.size()); ++j)
+            {
+                auto p = directory[page * 4 + j];
+                int start = game.population.dinnerTime(focus, p.point);
+                float y = 155 + 48.f * j;
+                if (start < 0)
+                    info(y, p.title + "   /   Busy tonight");
+                else
+                    row(y, p.title + "   /   " + timeOf(start) + "   /   " + to_string(int(p.score / Units)) + " m",
+                        [this, p, start]()
+                        {
+                            auto& d = game.population.dinner;
+                            d = {focus, p.id, p.sign, start, -1, start + 60};
+                            if (d.at(game.avatar.room.site, game.avatar.room.sign))
+                                d.player = game.sim.clock;
+                            waypoint = p.point;
+                            waypointName = p.title;
+                            game.notices.news = game.population.people[focus].name + "   “See you at " + p.title +
+                                                " at " + timeOf(start) + "!”";
+                            game.notices.sound("chime");
+                            open(Panel::None);
+                        });
+            }
+            row(394, "Not tonight", [this]()
+            {
+                game.notices.news = "Maybe another evening. Number saved.";
+                open(Panel::None);
+            });
+        }
+        if (last.guest == focus)
+        {
+            info(446, "Day " + to_string(last.arrival / 1440 + 1) + "   /   " + game.city.catalog[last.meal].name + " × 2", ink, 18);
+            info(477, "You " + timeOf(last.player) + "   /   " + guest.name + " " + timeOf(last.arrival));
+            info(508, "Bill Tk " + to_string(last.bill) + "   /   You paid Tk " + to_string(last.paid));
+        }
+        break;
+    }
     case Panel::Businesses:
         title("Businesses");
         info(90, game.sim.openNow() ? "Open until 21:50   /   Tap to pin" : "Opens at 06:15   /   Tap to pin");
@@ -679,10 +760,16 @@ void GameUI::drawPhone()
     {
         title("Calendar");
         info(91, string(game.household.playerName()) + "   /   " + to_string(r.queue.size()) + " of 4 plans", ink, 19);
+        if (game.population.dinner.guest >= 0)
+            c.button({204, 89, 134, 34}, "Dinner " + timeOf(game.population.dinner.arrival), [this]()
+            {
+                focus = game.population.dinner.guest;
+                open(Panel::Dinner);
+            });
         if (!game.household.solo())
             c.button({204, 89, 134, 34}, "View " + string(names[1 - game.household.selected]),
                  [this]() { game.household.selected = 1 - game.household.selected; });
-        if (r.queue.empty())
+        if (r.queue.empty() && game.population.dinner.guest < 0)
         {
             c.rect({0, 146, 338, 105}, mint, 255, 14);
             c.label({12, 157, 314, 31}, "No activities planned", 18, ink, true);
@@ -809,7 +896,10 @@ void GameUI::drawPhone()
             info(351, "Remembers your " + game.city.catalog[m.gift].name);
         else if (life.chatPartner >= 0)
             info(351, "Last chat with " + game.population.people[life.chatPartner].name);
-        if (m.days && m.last < game.sim.clock / 1440 && person.activity != Sleeping)
+        bool contact = !game.household.solo() || m.exchanged >= 0;
+        if (m.days && !contact)
+            info(384, "Exchange numbers in person to message");
+        else if (m.days && m.last < game.sim.clock / 1440 && person.activity != Sleeping)
             row(379, "Send a message", [this]()
             {
                 game.notices.news = game.population.greetResident(focus, true);
@@ -821,7 +911,13 @@ void GameUI::drawPhone()
         if (life.relative >= 0)
             row(427, "Family   /   " + game.population.people[life.relative].name,
                 [this, id = life.relative]() { focus = id; });
-        if (life.friendId >= 0)
+        if (m.exchanged >= 0)
+        {
+            half(0, 475, "Dinner plans", go(Panel::Dinner), true);
+            if (life.friendId >= 0)
+                half(1, 475, "Friend profile", [this, id = life.friendId]() { focus = id; });
+        }
+        else if (life.friendId >= 0)
             row(475, "Friend   /   " + game.population.people[life.friendId].name,
                 [this, id = life.friendId]() { focus = id; });
         half(0, 523, "See day", go(Panel::Day));

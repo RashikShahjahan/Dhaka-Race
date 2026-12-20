@@ -240,6 +240,10 @@ struct Population
     vector<int> travellers{};
     std::map<int, ResidentState> nearby{};
     std::map<std::pair<int, int>, Memory> met{};
+    Dinner dinner{}, receipt{};
+    int dinnerTime(int id, V2 destination) const;
+    int customer(int site, int sign) const;
+    void socialMinute();
     vector<ResidentLife> initialLives() const;
     void finishResidentDay();
     void converse(int id, int other);

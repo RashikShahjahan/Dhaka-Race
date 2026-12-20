@@ -207,6 +207,11 @@ void Population::updatePeople()
             }
             if (j.leg != JourneyStage::OnBus && j.leg != JourneyStage::Queue)
                 p.pos = p.seat[p.station()];
+            if (dinner.seated(sim.clock) && &p == &people[dinner.guest])
+            {
+                p.pos = city.sites[dinner.site].point;
+                p.activity = Visiting;
+            }
             if (p.activity == Travel)
                 travellers.push_back(int(&p - people.data()));
             ++totals[p.activity];

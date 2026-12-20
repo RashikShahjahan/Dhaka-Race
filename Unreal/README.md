@@ -86,6 +86,17 @@ Press **K**, click the cash balance or open **Wallet** for today’s budget and 
 
 At home, open Activities to earn Tk 300–361 per design commission or cook using pantry ingredients. Delivery prices include a Tk 15 fee. A bus line pays a 20% share of positive operating margins after diesel and crew costs. The [economic data notes](Economy.md) describe the Dhaka price and wage sources, dates and game assumptions.
 
+## Dinner with a resident
+
+In solo play, press **E** beside a named walker or at the left table of a tea shop or restaurant with a named customer. Choose **Talk to** at a table, then **Introduce yourself**. Talk again and choose **Exchange numbers**. A message arrives about half an hour later in game time. You can also initiate plans yourself.
+
+1. Select an area such as Rampura in **Maps**. Open **P → Messages → Acquaintances**, choose your contact and tap **Dinner plans**.
+2. Choose a restaurant and time. The guest needs a free hour plus estimated travel time around their other commitments. Dinner starts at 18:00 or later. You can decline, or use **Calendar** to cancel or pin the entrance again.
+3. Travel there yourself. At the left table press **E** to wait if you arrive early. The guest leaves after an hour if you miss dinner. Cancelling ahead avoids the loss of affinity.
+4. Choose a meal and **Pay for both** or **Split**. Splitting requires enough cash in the guest’s wallet. Both options use two portions. Your share appears in the food budget.
+
+The contact’s dinner screen shows the latest shared receipt, including both arrivals. Only one dinner can be booked at a time. The guest appears at the restaurant at the agreed time. Their journey is estimated offscreen.
+
 ## Food and cooking
 
 In solo play, open **P → Marketplace → Find local shops**. Tap a **Restaurant** or **Groceries** listing to pin its entrance.
@@ -144,6 +155,8 @@ Run `./Play.command -DhakaPhoneSmoke -RenderOffscreen -unattended -nosound` to c
 Run `./Play.command -DhakaCreatorSmoke -RenderOffscreen -unattended -nosound` to capture the three setup screens, apartment and street in `Saved/Creator-*.png`.
 
 Run `./Play.command -DhakaCreatorSmoke -DhakaTransport -RenderOffscreen -unattended -nosound` to drive and park in Banasree, negotiate a rickshaw ride and get off early. The replay then places the player beside a stopped public bus to check boarding, riding and dismounting. Check `Saved/Transport-*.png` and the transport entries in the game log.
+
+Run `./Play.command -DhakaCreatorSmoke -DhakaSocial -RenderOffscreen -unattended -nosound` for a staged introduction, number exchange, invitation, wait and shared bill. Check `Saved/Social-*.png` and the bill in the game log.
 
 Run `./Play.command -DhakaCreatorSmoke -DhakaFood -RenderOffscreen -unattended -nosound` to check restaurant service, buying two groceries in one visit, storing them and starting morog polao. The replay places the player at each stop. Inspect `Saved/Food-*.png` and check the game log for missing actions.
 
@@ -331,7 +344,7 @@ Residents may nod if you’ve spoken today, give a warmer greeting after a gift 
 
 Walk up to a scheduled resident and press **E** to introduce yourself. **View profile** shows their favourite food, personality, occupation, wallet, inventory, mood, reputation and goal. Tap a family member or friend to see their profile. After you meet, you can offer food from the household bag once per day if they have space. The game offers their favourite first. Generous friends and close friends may share a snack in return.
 
-Press **L** and choose **People & shops**. Tap a resident to send a message while they’re awake. You can catch up once per day in person or by message. Meeting in person builds friendship faster. A passing wave leaves a memory and still lets you introduce yourself. Friends can mention you to another member of their household or a friend.
+Press **L** and choose **People & shops**. Tap a resident to send a message while they’re awake. Solo players must [exchange numbers](#dinner-with-a-resident) first. You can catch up once per day in person or by message. Meeting in person builds friendship faster. A passing wave leaves a memory and still lets you introduce yourself. Friends can mention you to another member of their household or a friend.
 
 Tap a shop in **People & shops** to pin the exact entrance. Buy something there on three different days with the same housemate. Starting the next day, the shopkeeper remembers your last order and gives you **10% off**. The menu shows the final price. On Fridays through 21:35 you can also join them for tea once that day. Tea takes 15 minutes and raises Social and Fun. Counters, displays and tables share a history. Other branches and signs have their own customers.
 

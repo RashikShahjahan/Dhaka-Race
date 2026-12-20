@@ -293,6 +293,9 @@ void Interactions::enterBuilding()
 {
     game.avatar.velocity = {};
     game.avatar.room = {prompt.id, prompt.sign};
+    auto& plan = game.population.dinner;
+    if (plan.at(prompt.id, prompt.sign) && plan.player < 0)
+        plan.player = game.sim.clock;
     game.avatar.heading = game.avatar.gestureUntil = 0;
     game.menus.open(Panel::None);
     game.notices.news = "Walk up to the counter";
@@ -409,6 +412,7 @@ void Scene::drawRoom()
               avatar.walking ? Clip::Walk
               : acting       ? avatar.gesture
                              : Clip::Idle);
+    int patron = -1;
     if (sim.openNow())
     {
         int seed = city.sites[avatar.room.site].shopSeed();
@@ -476,7 +480,15 @@ void Scene::drawRoom()
                 draw(package, position);
         }
         if (cafe)
-            actor({Role::Customer, 0}, 17 + seed % 8, {-islandX, 0, islandZ + seatOffset}, 0, 1, Clip::Sit);
+        {
+            patron = population.customer(avatar.room.site, avatar.room.sign);
+            avatar.room.patron = population.dinner.at(avatar.room.site, avatar.room.sign) ? -1 : patron;
+            if (patron >= 0)
+                actor({Role::Customer, patron}, population.people[patron].design,
+                      {-islandX, 0, islandZ + seatOffset}, 0, 1, Clip::Sit, patron);
+            else if (!population.dinner.at(avatar.room.site, avatar.room.sign))
+                actor({Role::Customer, 0}, 17 + seed % 8, {-islandX, 0, islandZ + seatOffset}, 0, 1, Clip::Sit);
+        }
         else if (layout == Layout::Market || layout == Layout::Fabric || layout == Layout::Flowers)
             actor({Role::Customer, 0}, 19 + seed % 8, {islandX, 0, 2.63f}, 180, 1, Clip::Browse);
     }
@@ -491,6 +503,8 @@ void Scene::drawRoom()
             V2 display{pos.X < 0 ? -islandX : islandX, -islandZ};
             actions.prompt = {cafe ? Target::Table : Target::Store,    avatar.room.site, avatar.room.sign, display, 0,
                               cafe ? "Order at table" : "Browse goods"};
+            if (cafe && pos.X < 0 && patron >= 0)
+                actions.prompt.title = "Order or talk to " + population.people[patron].name;
         }
     }
     float follow = std::clamp(1.f - (avatar.room.zoom - 1.7f) * .42f, .26f, 1.f);

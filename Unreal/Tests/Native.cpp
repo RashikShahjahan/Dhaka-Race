@@ -1279,6 +1279,129 @@ static void validateKitchen(Game& g)
     assert(h.pantry.size() == Household::Capacity - 1 && h.bag.size() == Household::Capacity);
 }
 
+static void validateSocial(Game& g)
+{
+    auto& ui = g.menus;
+    auto& pop = g.population;
+    auto& room = g.avatar.room;
+    auto& h = g.household;
+    auto& a = g.actions;
+    Request frame{1280, 720};
+    auto click = [&](const string& prefix)
+    {
+        g.tick(frame);
+        for (auto& label : ui.labels)
+            if (label.caption.starts_with(prefix))
+            {
+                Request e{};
+                e.X = label.Area.X + label.Area.W * .5f;
+                e.Y = label.Area.Y + label.Area.H * .5f;
+                e.Kind = 2;
+                g.event(e);
+                e.Kind = 4;
+                g.event(e);
+                return;
+            }
+        std::cerr << "Missing social control " << prefix << "\n";
+        std::abort();
+    };
+    auto table = [&]()
+    {
+        room.pos = {-2, 1.6f};
+        g.tick(frame);
+        assert(a.prompt.kind == Target::Table);
+        g.event({1280, 720, 1, 6});
+    };
+    ui.open(Panel::Businesses);
+    auto tea = std::find_if(ui.directory.begin(), ui.directory.end(), [&](const Prompt& p)
+                            { return g.city.shopAt(p.id, p.sign).kind == "tea"; });
+    assert(tea != ui.directory.end());
+    a.prompt = *tea;
+    a.enterBuilding();
+    table();
+    int id = room.patron;
+    assert(id >= 0);
+    click("Drink");
+    table();
+    click("Talk to ");
+    click("Introduce yourself");
+    table();
+    click("Talk to ");
+    click("Exchange numbers");
+    auto key = std::make_pair(h.selected, id);
+    assert(pop.met.at(key).exchanged == g.sim.clock);
+    a.exitBuilding();
+    for (int i = 0; i < 30; ++i)
+        g.minute();
+    assert(g.notices.news.find("Dinner tonight") != string::npos);
+    g.event({1280, 720, 1, 17});
+    click("Messages");
+    click("Acquaintances");
+    click(pop.people[id].name);
+    click("Dinner plans");
+    assert(ui.panel == Panel::Dinner && !ui.directory.empty());
+    auto venue = ui.directory.front();
+    click("Not tonight");
+    assert(pop.dinner.guest < 0);
+    ui.open(Panel::Dinner);
+    click(venue.title);
+    assert(pop.dinner.guest == id && ui.waypointName == venue.title);
+    ui.open(Panel::Plans);
+    click("Dinner ");
+    click("Cancel dinner");
+    assert(pop.dinner.guest < 0 && pop.met.at(key).exchanged >= 0);
+    ui.open(Panel::Dinner);
+    click(venue.title);
+    assert(g.save());
+    pop.dinner = {};
+    pop.met.clear();
+    assert(g.restore() && pop.dinner.guest == id && pop.met.at(key).exchanged >= 0);
+    a.prompt = venue;
+    a.enterBuilding();
+    int arrival = g.sim.clock;
+    table();
+    click("Wait for dinner");
+    assert(g.sim.clock == pop.dinner.arrival && pop.people[id].activity == Visiting);
+    table();
+    assert(a.menu.actions.front().verb == Verb::Talk && a.menu.actions.front().index == id);
+    int funds = h.budget.funds, affinity = pop.met.at(key).affinity;
+    pop.people[id].life.wallet = 1000;
+    click("Order or take away");
+    int meal = a.menu.actions.front().index;
+    int price = a.menu.actions.front().price;
+    int stock = g.shops.remainingStock(venue, meal);
+    assert(g.save());
+    g.shops.sold[{venue.id, venue.sign, meal}] = 4;
+    click("Split ");
+    assert(h.budget.funds == funds && pop.people[id].life.wallet == 1000 && pop.dinner.meal == -1);
+    assert(a.menu.feedback.find("Only one") != string::npos);
+    g.shops.sold[{venue.id, venue.sign, meal}] = 5 - stock;
+    click("Split ");
+    assert(pop.people[id].life.wallet == 1000 - price && h.budget.funds == funds - price);
+    assert(g.shops.remainingStock(venue, meal) == stock - 2);
+    assert(pop.receipt.paid == price && pop.receipt.bill == 2 * price);
+    assert(g.restore());
+    while (pop.dinner.guest >= 0)
+        g.minute();
+    assert(pop.met.at(key).affinity == affinity - 3 && h.budget.funds == funds);
+    assert(g.restore());
+    pop.people[id].life.wallet = 0;
+    table();
+    click("Order or take away");
+    assert(std::none_of(a.menu.actions.begin(), a.menu.actions.end(),
+                        [](const Choice& c) { return c.verb == Verb::Split; }));
+    click("Pay for both");
+    assert(pop.people[id].life.wallet == 0 && h.budget.funds == funds - 2 * price);
+    assert(room.table == -1 && pop.met.at(key).affinity > affinity);
+    assert(g.save());
+    pop.receipt = {};
+    assert(g.restore() && pop.receipt.player == arrival && pop.receipt.guest == id);
+    assert(pop.receipt.paid == price * 2 && pop.receipt.meal == meal && pop.met.at(key).dinners == 1);
+    for (int i = 0; i < 6; ++i)
+        g.minute();
+    assert(pop.dinner.guest < 0 && pop.receipt.guest == id);
+}
+
 static void validateCharacterSetup(const string& data, const string& file)
 {
     Game g;
@@ -1531,6 +1654,7 @@ static void validateCharacterSetup(const string& data, const string& file)
     restored.toggleHome();
     assert((restored.avatar.center - p.entrance).length() < .001f);
     validateKitchen(restored);
+    validateSocial(restored);
     assert(std::remove(file.c_str()) == 0);
 }
 

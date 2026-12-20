@@ -341,7 +341,9 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
 
 void FDhakaStage::ReadLights()
 {
-    const float Strength = Game.avatar.room ? .4f + .6f * Night : Night;
+    // Keep faces visible at the restaurant tables as the daylight fades.
+    const bool Dining = Game.avatar.room && (Game.actions.venue().kind == "hotel" || Game.actions.venue().kind == "tea");
+    const float Strength = Game.avatar.room ? FMath::Lerp(.4f, Dining ? 8.f : 1.f, Night) : Night;
     int32 IndoorCount = 0, OutdoorCount = 0;
     for (const auto& [P, Range, Kind, Atlas, Fade] : Game.scene.lights)
     {
@@ -387,6 +389,8 @@ void FDhakaStage::ReadLights()
         Light->SetUseInverseSquaredFalloff(!Shop && !Street);
         Light->SetLightFalloffExponent(Shop ? 3.8f : 4.f);
         FLinearColor Colour = Street ? FLinearColor(.69f, .83f, 1) : FLinearColor(1, .56f, .29f);
+        if (Dining)
+            Colour = FLinearColor(1, .78f, .57f);
         if (Shop)
         {
             Colour = FLinearColor(1, .57f, .31f);
@@ -492,6 +496,80 @@ void FDhakaStage::Tick(float Dt)
     {
         if (SmokeFrame < 0)
             Poll();
+        else if (CreatorPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaSocial")))
+        {
+            const int Frame = ++SmokeFrame;
+            Input.Dt = .05f;
+            auto& Room = Game.avatar.room;
+            auto& Plan = Game.population.dinner;
+            auto Choose = [&](Dhaka::Verb Verb)
+            {
+                const auto& Choices = Game.actions.menu.actions;
+                for (int I = 0; I < int(Choices.size()); ++I)
+                    if (Choices[I].verb == Verb &&
+                        (Verb != Dhaka::Verb::Eat || Game.city.catalog[Choices[I].index].category == "meal"))
+                    {
+                        Game.actions.choose(I);
+                        return;
+                    }
+                UE_LOG(LogTemp, Error, TEXT("Social playtest missing action at frame %d"), Frame);
+            };
+            if (Frame == 1)
+            {
+                Game.menus.setup.finish(Game);
+                Game.toggleHome();
+                Game.menus.open(Dhaka::Panel::Dinner);
+                auto Venue = Game.menus.directory.front();
+                Game.menus.open(Dhaka::Panel::None);
+                Room = {Venue.id, Venue.sign, {-2.f, 1.6f}};
+            }
+            if (Frame == 10)
+                FAssetCompilingManager::Get().FinishAllCompilation();
+            if (Frame == 12 || Frame == 24 || Frame == 59 || Frame == 78)
+                Game.event({Input.Width, Input.Height, 1, 6});
+            if (Frame == 14 || Frame == 26)
+                Choose(Dhaka::Verb::Talk);
+            if (Frame == 21)
+                Choose(Dhaka::Verb::Greet);
+            if (Frame == 33)
+                Choose(Dhaka::Verb::Exchange);
+            if (Frame == 36)
+            {
+                Game.menus.focus = Room.patron;
+                Game.menus.open(Dhaka::Panel::Dinner);
+            }
+            if (Frame == 52)
+            {
+                // Stage owns the rendered labels now. Click the first restaurant row.
+                Dhaka::Request Click{};
+                Click.X = Input.Width - 222 * Game.menus.ui;
+                Click.Y = Input.Height * .5f - 154 * Game.menus.ui;
+                Click.Kind = 2;
+                Game.event(Click);
+                Click.Kind = 4;
+                Game.event(Click);
+                if (Plan.guest < 0)
+                {
+                    UE_LOG(LogTemp, Error, TEXT("Social invitation failed"));
+                    Game.quit = true;
+                }
+            }
+            if (Frame == 62)
+                Choose(Dhaka::Verb::WaitDinner);
+            if (Frame == 83)
+                Choose(Dhaka::Verb::Eat);
+            if (Frame == 100)
+                Choose(Dhaka::Verb::Treat);
+            for (int Shot : {31, 49, 75, 96, 116})
+                if (Frame == Shot)
+                    FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
+                        FString::Printf(TEXT("Social-%03d.png"), Frame), false, false);
+            if (Frame == 120)
+            {
+                UE_LOG(LogTemp, Display, TEXT("Social playtest bill Tk %d"), Game.population.receipt.bill);
+                Game.quit = true;
+            }
+        }
         else if (CreatorPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaFood")))
         {
             const int Frame = ++SmokeFrame;

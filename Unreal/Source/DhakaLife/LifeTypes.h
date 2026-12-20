@@ -196,7 +196,7 @@ struct Prompt
     float score = 1e6f;
     string title;
 };
-enum class Verb { Eat, Pack, Use, Wear, Gift, Greet, Directions, Schedule, Quote, Ride, Board, Deposit, Withdraw,
+enum class Verb { Eat, Pack, Use, Wear, Gift, Greet, Exchange, Talk, WaitDinner, Treat, Split, Directions, Schedule, Quote, Ride, Board, Deposit, Withdraw,
                   Shift, Haircut, Rest, Profile, Share, AcceptTea, Kitchen, StoreFood, Retrieve, Prepare, Serve, InspectItem, Discard, BackToBag };
 struct Choice
 {
@@ -209,6 +209,7 @@ struct VisitRoom
     int site = -1, sign = -1;
     V2 pos{0, 2.35f};
     float zoom = 3.1f, angle = 0;
+    int patron = -2;
     int table = 0; // -1 or +1 while seated, 0 while standing
     explicit operator bool() const { return site >= 0; }
 };
@@ -356,7 +357,16 @@ struct ResidentLife
 struct Memory
 {
     int wave = -1, first = -1, last = -1, days = 0, affinity = 0, giftDay = -1, gift = -1;
+    int exchanged = -1, dinners = 0;
     const char* relationship() const;
+};
+struct Dinner
+{
+    int guest = -1, site = -1, sign = -1;
+    int arrival = -1, player = -1, until = -1;
+    int meal = -1, bill = 0, paid = 0;
+    bool at(int id, int door) const { return guest >= 0 && site == id && sign == door; }
+    bool seated(int now) const { return guest >= 0 && now >= arrival && now < until; }
 };
 struct Customer
 {
@@ -580,6 +590,7 @@ enum class Panel
     Careers,
     Marketplace,
     Businesses,
+    Dinner,
     Photo,
     Search,
     Residents,
