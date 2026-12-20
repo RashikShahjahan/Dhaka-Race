@@ -237,6 +237,23 @@ void Scene::expression(Animation& state, const Performance& act, float energy, f
         // Brief breaks in eye contact and a soft return to the listener.
         yaw += .12f * std::sin(1.9f * time) * ease((std::sin(2.3f * time) - .56f) * 2.3f);
     }
+    if (act.handoff)
+    {
+        // The seller reaches first. The customer looks down, takes the
+        // order, then nods as both hands return to their resting positions.
+        float beat = handoffBeat(seconds, act.conversation);
+        float start = act.replies ? .12f : .52f;
+        float finish = act.replies ? 1.63f : 2.17f;
+        if (beat < 2.4f)
+        {
+            state.reach = ease((beat - start) / .55f) * ease((finish - beat) / .56f);
+            state.hand = {.045f, 1.12f + (act.replies ? .045f : 0.f), -.59f};
+            pitch = -.21f * state.reach;
+            if (!act.replies)
+                pitch -= .19f * ease(1 - std::abs(beat - 1.93f) / .33f);
+            state.speech = 0;
+        }
+    }
     state.wiping = act.gesture == Gesture::Wipe;
     if (act.gesture == Gesture::Phone)
     {

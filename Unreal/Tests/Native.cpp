@@ -1888,6 +1888,142 @@ static void validateCulture(Game& g)
               << ", detours " << detours << "/12, Ramadan dinner " << dinner << std::endl;
 }
 
+static void validateLocalGuide(const string& data)
+{
+    Game g;
+    g.start(data);
+    g.menus.setup.begin(g);
+    g.menus.setup.finish(g);
+    auto& ui = g.menus;
+    auto& a = g.avatar;
+    auto& scene = g.scene;
+    auto& shops = g.shops;
+    auto click = playerClick(g);
+    int home = g.city.home;
+    const auto& route = g.city.suppliers[home];
+    const auto& tea = g.city.guideDoor({home, true});
+    assert((tea.point - g.city.places[home].spawn).length() < 320 * Units);
+    a.dest = home;
+    V2 origin = a.center;
+    ui.open(Panel::Search);
+    click("Local guide");
+    assert(ui.panel == Panel::LocalGuide);
+    click("Pin tea counter");
+    assert(ui.panel == Panel::None && ui.waypointName == tea.title &&
+           (ui.waypoint - tea.point).length() < .001f && (a.center - origin).length() < .001f);
+    ui.open(Panel::Search);
+    click("Local guide");
+    click("Pin kitchen");
+    assert((ui.waypoint - route.kitchen.point).length() < .001f && a.inside);
+    ui.waypointName.clear();
+    g.toggleHome();
+    int stops = 0;
+    std::array<int, ServingLantern - FirstCanopy> styles{};
+    auto visit = [&](const Prompt& door)
+    {
+        a.yaw = g.city.sites[door.id].yaw;
+        a.center = door.point - forward(a.yaw) * .52f;
+        a.armLength = 100;
+        scene.seconds = 8.1f - door.id % 11;
+        scene.drawWorld();
+    };
+    for (const auto& [site, entries] : g.city.localStops)
+        for (auto stop : entries)
+        {
+            const auto& profile = streetProfile(g.city.places[stop.district]);
+            const auto& door = g.city.guideDoor(stop);
+            assert(door.id == site);
+            ++styles[profile.canopy - FirstCanopy];
+            for (int minute : {480, profile.lunch, profile.afternoonTea, profile.supper, 1410})
+            {
+                g.sim.clock = minute;
+                auto pick = shops.localPick(stop, g.sim);
+                const auto& stock = g.city.shopAt(site, door.sign).stock;
+                assert(std::find(stock.begin(), stock.end(), pick.item) != stock.end());
+                assert(pick.count == shops.remainingStock(door, pick.item));
+                bool teaTime = minute == 480 || minute == profile.afternoonTea;
+                assert(pick.busy == (minute != 1410 && teaTime == stop.tea));
+            }
+            g.sim.clock = stop.tea ? 480 : 810;
+            visit(door);
+            assert(scene.lights.size() <= 12);
+            assert(std::any_of(scene.draws.begin(), scene.draws.end(), [&](const Draw& draw)
+            {
+                return draw.Id == profile.canopy && (draw.Origin.flat() - door.point).length() < .19f;
+            }));
+            assert(std::any_of(scene.draws.begin(), scene.draws.end(), [&](const Draw& draw)
+            { return draw.Id == ServingLantern && (draw.Origin.flat() - door.point).length() < 3; }));
+            ++stops;
+        }
+    assert(stops == 300 && std::all_of(styles.begin(), styles.end(), [](int count) { return count > 0; }));
+    g.sim.clock = 480;
+    visit(tea);
+    assert(std::any_of(scene.draws.begin(), scene.draws.end(), [&](const Draw& draw)
+    { return draw.Id == RoomLayout::Cup && draw.actorKey == ActorKey{Role::Shop, 2 * tea.id}; }));
+    for (int role : {0, 1})
+    {
+        const auto& actor = scene.animations.at({Role::Shop, 2 * tea.id + role});
+        assert(actor.reach > .95f && actor.hand.Z < -.5f);
+    }
+    g.sim.clock = 5 * 1440 + 755;
+    assert(!shops.localPick({home, false}, g.sim).busy); // Friday break
+    g.sim.clock = 810;
+    auto dish = shops.localPick({home, false}, g.sim);
+    assert(dish.item == route.meal);
+    auto sold = shops.sold;
+    shops.sold[{route.kitchen.id, route.kitchen.sign, dish.item}] = 5;
+    auto fallback = shops.localPick({home, false}, g.sim);
+    assert(fallback.item != dish.item && fallback.count);
+    for (int k : g.city.shopAt(route.kitchen.id, route.kitchen.sign).stock)
+        shops.sold[{route.kitchen.id, route.kitchen.sign, k}] = 5;
+    assert(!shops.localPick({home, false}, g.sim).busy);
+    shops.sold = std::move(sold);
+    g.sim.clock = 480;
+    Driver motor;
+    auto lamps = [&]()
+    {
+        scene.draws.clear();
+        scene.drawVehicle(38, a.center, forward(a.yaw), .87f, motor, 0);
+        return std::count_if(scene.draws.begin(), scene.draws.end(), [](const Draw& d) { return d.Id == ReverseLamp; });
+    };
+    assert(!lamps());
+    motor.velocity = -1;
+    assert(lamps() == 2);
+    // Approach from the pavement. Use the normal E prompts and compare
+    // the guide's regular price and stock before and after a real purchase.
+    a.center = tea.point - forward(a.yaw) * .35f;
+    scene.drawWorld();
+    g.event({1280, 720, 1, 6});
+    assert(a.room.site == tea.id && a.room.sign == tea.sign);
+    auto pick = shops.localPick({home, true}, g.sim);
+    auto& history = shops.customers[{g.household.selected, tea.id, tea.sign}];
+    history.regularFrom = 0;
+    int price = history.price(0, g.city.catalog[pick.item].price);
+    int cash = g.household.budget.funds;
+    auto listed = [&](int count)
+    {
+        ui.open(Panel::LocalGuide);
+        ui.hud();
+        string label = g.city.catalog[pick.item].name + "   /   Tk " + to_string(price) +
+                       "   /   " + to_string(count) + " left";
+        assert(std::any_of(ui.labels.begin(), ui.labels.end(), [&](const Overlay& o) { return o.caption == label; }));
+        ui.open(Panel::None);
+    };
+    listed(pick.count);
+    a.room.pos = {0, -.8f};
+    scene.drawWorld();
+    g.event({1280, 720, 1, 6});
+    auto& options = g.actions.menu.actions;
+    auto order = std::find_if(options.begin(), options.end(), [&](const Choice& c)
+    { return c.verb == Verb::Pack && c.index == pick.item; });
+    assert(order != options.end() && order->price == price);
+    g.actions.choose(int(order - options.begin()));
+    assert(g.household.budget.funds == cash - price && g.household.bag.back() == pick.item);
+    listed(pick.count - 1);
+    std::cout << "Local guide passed, " << stops << " storefronts, " << styles.size()
+              << " profiles, handoff, closures, stock and reversing lights" << std::endl;
+}
+
 static void validateInfrastructure(const string& data, const string& file)
 {
     Game g;
@@ -2236,6 +2372,7 @@ static void validateCharacterSetup(const string& data, const string& file)
     walk.Vertical = 1;
     for (int i = 0; i < 6; ++i)
         restored.navigate(walk);
+    assert(transit.sedan.driver.acceleration > 0);
     assert((transit.sedan.pos - start).length() > .01f && (transit.sedan.dir - heading).length() > .01f);
     walk.Horizontal = 0;
     restored.sim.speed = 0;
@@ -2367,6 +2504,7 @@ int main(int argc, char** argv)
     validateTraffic();
     Game g;
     validateCharacterSetup(argv[1], string(argv[2]) + ".solo");
+    validateLocalGuide(argv[1]);
     validateInfrastructure(argv[1], string(argv[2]) + ".solo");
     g.start(argv[1], argv[2], false, false);
     validatePopulation(g);

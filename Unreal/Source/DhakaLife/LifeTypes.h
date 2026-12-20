@@ -607,6 +607,7 @@ enum class Panel
     Dinner,
     Photo,
     Search,
+    LocalGuide,
     Residents,
     Profile,
     Acquaintances,

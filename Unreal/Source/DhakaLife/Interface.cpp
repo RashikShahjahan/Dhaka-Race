@@ -451,18 +451,7 @@ void GameUI::minimap()
         }
     }
     else
-    {
-        float nearest = 1e30f;
-        for (const auto& place : game.city.places)
-        {
-            V2 delta = place.point * Units - game.avatar.center;
-            if (delta.dot(delta) < nearest)
-            {
-                nearest = delta.dot(delta);
-                caption = place.name;
-            }
-        }
-    }
+        caption = game.city.areaName(game.avatar.center);
     map.label({0, side, side, 29}, caption, 15, paper, true);
     map.hit({-5, -5, side + 10, side + 36}, [this]() { open(Panel::Search); });
 }

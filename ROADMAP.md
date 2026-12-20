@@ -152,3 +152,11 @@ Use these situations to test phase 9.
 - **A neighbourhood hosts a cricket tournament.** Residents rearrange plans, spectators gather and vendors see more demand. The player can join, watch or walk past.
 
 Extend those connections to waste collection, construction, healthcare, education and changing rents. As coverage grows, revisit each neighbourhood at different times of day and check whether its businesses, crowds, architecture and sounds give players a reason to return.
+
+## Phase 10 playtest
+
+**Current build** — The solo [Local guide](Unreal/README.md#local-guide) covers 150 neighbourhoods and 300 shop entrances. Eight neighbourhood profiles set the mix of pavement furniture, canopy colours and busy hours. The guide uses live prices and stock. Its recommendations can cross district boundaries.
+
+1. Start in Banasree at 08:00. Pin the tea counter from Maps. Follow the gold marker, match the canopy to the phone and listen for cups as the seller serves a customer. Enter and buy the suggested item. Reopen the guide to check stock.
+2. Look up Rampura at lunchtime. Check the area and distance before setting out. Compare the kitchen during service and a Friday break. When a dish sells out, check which meal the guide suggests next.
+3. Visit Old Dhaka in the evening. Watch the kitchen handoff and listen at the door. Come back after closing to compare the lanterns, pavement lighting and sound. Reverse the sedan and brake to check its lights and suspension.

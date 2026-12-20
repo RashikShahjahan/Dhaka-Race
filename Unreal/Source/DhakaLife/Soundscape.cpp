@@ -35,7 +35,8 @@ struct Nearest
 struct Surroundings
 {
     vector<Wall> walls;
-    Nearest tree, roof, water, park, vendor, voices;
+    Nearest tree, roof, water, park, vendor, voices, counter;
+    bool teaRush = false;
     float crowd = 0;
     bool teaStall = false;
     explicit Surroundings(const Game& g, V2 ear)
@@ -61,7 +62,24 @@ struct Surroundings
                         walls.push_back({diff, forward(s.yaw), .5f*s.w, .5f*s.d});
                         roof.consider(ear, s.point - forward(s.yaw)*(.5f*s.d), j);
                     }
-                    if (!serving || (s.model > 7 && s.model != 19) || g.city.stores[s.model].empty())
+                    if (!serving)
+                        continue;
+                    auto stop = g.household.solo() && s.model <= 16 ? g.shops.busyStop(j, g.sim) : nullptr;
+                    if (stop)
+                    {
+                        V2 door = g.city.guideDoor(*stop).point;
+                        float distance = (door - ear).length();
+                        if (distance < 6)
+                        {
+                            counter.consider(ear, door, j);
+                            if (counter.id == j)
+                                teaRush = stop->tea;
+                            voices.consider(ear, door, j);
+                            crowd += 2 / (1 + distance);
+                        }
+                        continue;
+                    }
+                    if ((s.model > 7 && s.model != 19) || g.city.stores[s.model].empty())
                         continue;
                     V2 spot = s.shopSpot();
                     float distance = (spot - ear).length();
@@ -307,6 +325,26 @@ void Soundscape::update(const Game& g, float dt)
         if (area.water.distance < 8)
             loop("lapping", 0, area.water.point, .23f + .15f*rain, 8);
 
+        // Project the kitchen through its own doorway. Tea crockery follows
+        // the handover beat even when the camera turns away from the stall.
+        if (area.counter.id >= 0)
+        {
+            const auto& counter = area.counter;
+            float beat = handoffBeat(g.scene.seconds, counter.id);
+            if (!area.teaRush)
+                loop("frying", counter.id, counter.point, .19f, 5, 1, 6300);
+            else if (running && dishes <= 0 && beat >= 1 && beat < 1.25f)
+            {
+                play("cup", counter.point, .32f, 5, .94f + .12f * random());
+                dishes = 4;
+            }
+            if (counter.distance < area.vendor.distance)
+            {
+                area.vendor = counter;
+                area.teaStall = area.teaRush;
+            }
+        }
+
         // Keep engines and horns tied to route identities across culling and turns.
         Nearest cycle, driver, ship;
         vector<std::pair<float, int>> motors;
@@ -326,14 +364,15 @@ void Soundscape::update(const Game& g, float dt)
             if (state.wantsHorn())
                 driver.consider(ear, p, id);
             auto last = speeds.find(id);
-            currentSpeeds[id] = state.velocity;
-            float change = last == speeds.end() ? 0 : state.velocity - last->second;
+            float magnitude = std::abs(state.velocity);
+            currentSpeeds[id] = magnitude;
+            float change = last == speeds.end() ? 0 : magnitude - last->second;
             if (brakes <= 0 && d < 5 && change < -.07f && state.brake != Brake::None)
             {
                 play("brake", p, heavy ? .36f : .19f, 6, heavy ? .72f : .94f + random()*.2f, id);
                 brakes = 1.1f + random();
             }
-            float speed = std::min(1.f, state.velocity / (heavy ? 4.4f : 7.f));
+            float speed = std::min(1.f, magnitude / (heavy ? 4.4f : 7.f));
             float pitch = .81f + speed*.93f + (id%9)*.023f + std::clamp(change, 0.f, .2f);
             float gain = (heavy ? .22f : .16f) * (.7f + .54f*speed + std::clamp(change, 0.f, .3f));
             size_t index = scene.size();

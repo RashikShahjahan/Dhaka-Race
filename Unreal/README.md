@@ -70,6 +70,16 @@ The street minimap faces north. The chevron points in the direction of the camer
 | Camera | In a 3D view, drag to turn, scroll to zoom and press **Space** or click **Take photo**. The game saves a PNG without the HUD under `Saved/Screenshots` in the platform folder. |
 | Contacts | Message family, call neighbours you’ve met, pin businesses and inspect residents’ schedules. |
 
+### Local guide
+
+In solo play press **M**, select a neighbourhood and choose **Local guide**. Check both shop cards for the keeper, nearest map label, distance from you, stock and price including any regular discount. Choose **Pin tea counter** or **Pin kitchen** and approach the matching striped canopy. Press **E** at the entrance. A pin leaves your character in place.
+
+Each of the 150 neighbourhoods has two recommendations. The tea counter is chosen near the district pin. The kitchen is the restaurant on the district's lunch supply route. The closest available shop can be in another area, especially in residential districts. Distances are straight-line estimates. The tea counter in City services is chosen near the kitchen and can differ from the guide.
+
+Look for **Busy now** during morning or afternoon tea, lunch or dinner. A stocked counter hangs two lanterns during its rush. Watch for cups and takeaway boxes changing hands, and listen for crockery at tea counters or frying at kitchen doors. The outdoor customers are scenery. The guide reads the same stock as purchases inside the shop and switches dishes when one sells out. Breaks and closures follow the game calendar.
+
+[Streetscape.cpp](Source/DhakaLife/Streetscape.cpp) sets the colours, decorative pavement objects and fictional rush hours for eight profiles. Returning after dark also shows the difference between an active counter and a closed shop. The sedan now pitches as you accelerate and brake. Reversing turns on two white lights and raises the engine pitch with speed.
+
 ### Rendering performance and 3D resolution
 
 Press Escape to open Settings. **Full effects** is the default. **Performance** shortens the shadow distance, uses two shadow cascades, and skips ambient occlusion, bloom, screen-space reflections and the mirrored view of the river and wet roads. Water still moves. The population, traffic, models, animation and resolution stay the same. The game remembers this choice separately from the household.
@@ -210,6 +220,8 @@ Run `./Play.command -DhakaCreatorSmoke -RenderOffscreen -unattended -nosound` to
 Run `./Play.command -DhakaCreatorSmoke -DhakaTransport -RenderOffscreen -unattended -nosound` to drive and park in Banasree, negotiate a rickshaw ride and get off early. The replay then places the player beside a stopped public bus to check boarding, riding and dismounting. Check `Saved/Transport-*.png` and the transport entries in the game log.
 
 Run `./Play.command -DhakaCreatorSmoke -DhakaInfrastructure -RenderOffscreen -unattended -nosound` for a staged Banasree outage, supply road and restaurant visit. Compare `Saved/Infrastructure-*.png` before and after the delivery. The native test follows two lunches, saves during an outage and tries both tournament actions.
+
+Run `./Play.command -DhakaCreatorSmoke -DhakaLocalGuide -RenderOffscreen -unattended -nosound` for the [Phase 10 playtest](../ROADMAP.md#phase-10-playtest). Inspect `Saved/LocalGuide-*.png` for Maps, the Banasree tea recommendation, the Rampura lunch recommendation and the same Old Dhaka doorway during dinner and after closing. The replay stages each visit. The native suite checks both entrances for all 150 districts. Run `./test-native.sh --audio` for the spatial sound checks.
 
 Run `./Play.command -DhakaCreatorSmoke -DhakaCulture -RenderOffscreen -unattended -nosound` to capture the school run, ride quotes, pitha stalls, Book Fair and iftar in `Saved/Culture-*.png`. The native tests compare routes and crowds, check service breaks and reload a parcel during extended hours.
 

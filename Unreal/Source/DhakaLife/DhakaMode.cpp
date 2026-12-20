@@ -496,6 +496,60 @@ void FDhakaStage::Tick(float Dt)
     {
         if (SmokeFrame < 0)
             Poll();
+        else if (CreatorPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaLocalGuide")))
+        {
+            using namespace Dhaka;
+            const int Frame = ++SmokeFrame;
+            Input.Dt = .05f;
+            auto& UI = Game.menus;
+            auto& Avatar = Game.avatar;
+            if (Frame == 1)
+            {
+                UI.setup.finish(Game);
+                Game.toggleHome();
+                Avatar.dest = Game.city.home;
+                UI.open(Panel::Search);
+                UI.open(Panel::LocalGuide);
+            }
+            if (Frame == 10)
+                FAssetCompilingManager::Get().FinishAllCompilation();
+            if (Frame == 26 || Frame == 66 || Frame == 106 || Frame == 146)
+            {
+                const char* District = Frame == 26 ? "Banasree" : Frame == 66 ? "Rampura" : "Old Dhaka";
+                int Minute = Frame == 26 ? 480 : Frame == 66 ? 810 : Frame == 106 ? 1230 : 1410;
+                while (Game.sim.clock < Minute)
+                    Game.minute();
+                Game.population.updatePeople();
+                UI.open(Panel::None);
+                auto& Places = Game.city.places;
+                auto Found = std::find_if(Places.begin(), Places.end(), [&](const Place& P) { return P.name == District; });
+                if (Found == Places.end() || Found->kind != "district")
+                {
+                    UE_LOG(LogTemp, Error, TEXT("Missing guide district %s"), UTF8_TO_TCHAR(District));
+                    Game.quit = true;
+                    return;
+                }
+                Avatar.dest = int(Found - Places.begin());
+                LocalStop Stop{Avatar.dest, Frame == 26};
+                const auto& Door = Game.city.guideDoor(Stop);
+                Avatar.yaw = Game.city.sites[Door.id].yaw;
+                Avatar.center = Door.point - forward(Avatar.yaw) * .41f + forward(Avatar.yaw).side() * .21f;
+                Avatar.heading = Avatar.yaw;
+                Game.notices.news.clear();
+                UI.waypoint = Door.point;
+                UI.waypointName = Door.title;
+                Avatar.zoom = .56f;
+                Avatar.armLength = 100;
+                Game.scene.seconds = 7.f - Door.id % 11;
+                UE_LOG(LogTemp, Display, TEXT("Local guide %s at %d, busy %d"), UTF8_TO_TCHAR(District), Minute,
+                       Game.shops.localPick(Stop, Game.sim).busy);
+            }
+            if (Frame == 21 || Frame == 46 || Frame == 86 || Frame == 126 || Frame == 166)
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
+                    FString::Printf(TEXT("LocalGuide-%03d.png"), Frame), false, false);
+            if (Frame == 172)
+                Game.quit = true;
+        }
         else if (CreatorPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaInfrastructure")))
         {
             const int Frame = ++SmokeFrame;

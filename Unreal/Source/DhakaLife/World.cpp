@@ -401,6 +401,80 @@ Mesh garland(int style)
     return mesh;
 }
 
+// Local -Z faces the street. Scale the cloth across one shop bay while
+// keeping the hanging brass lanterns the same size on narrow premises.
+Mesh stripedCanopy(const StreetProfile& profile)
+{
+    Mesh mesh;
+    mesh.size = {1, .16f, .37f};
+    for (int j = 0; j < 9; ++j)
+    {
+        float x = -.5f + j / 9.f;
+        int first = int(mesh.verts.size());
+        appendBox(mesh, {x, 0, -.36f}, 1.f / 9, .012f, .36f, profile.cloth);
+        appendBox(mesh, {x + .041f, .001f, -.361f}, .029f, .012f, .36f, profile.trim);
+        // Pitch the fabric and its normals about the front rail.
+        for (int k = first; k < int(mesh.verts.size()); ++k)
+        {
+            auto& v = mesh.verts[k];
+            v.Y += (v.Z + .36f) * .23f;
+            auto& n = mesh.normals[k];
+            n.Z -= .23f * n.Y;
+            n = n * (1 / std::sqrt(n.dot(n)));
+        }
+        appendBox(mesh, {x, -.057f, -.366f}, 1.f / 9, .066f, .012f, profile.cloth);
+        appendBox(mesh, {x + .041f, -.057f, -.368f}, .029f, .066f, .004f, profile.trim);
+        appendBox(mesh, {x, -.061f, -.369f}, 1.f / 9, .008f, .016f, 0xffe3a0);
+    }
+    for (float x : {-.47f, .46f})
+        appendBox(mesh, {x, -.018f, -.35f}, .01f, .02f, .35f, 0x5d4434);
+    return mesh;
+}
+
+Mesh lantern()
+{
+    Mesh m;
+    m.size = {.057f, .138f, .057f};
+    appendBox(m, {-.003f, -.05f, -.003f}, .006f, .05f, .006f, 0x47372a);
+    int start = int(m.colors.size());
+    appendBox(m, {-.023f, -.121f, -.023f}, .046f, .068f, .046f, 0xffd685);
+    std::fill(m.colors.begin() + start, m.colors.end(), rgb(0xffd685, 0));
+    for (float y : {-.131f, -.057f})
+        appendBox(m, {-.028f, y, -.028f}, .056f, .012f, .056f, 0x95682e);
+    for (float x : {-.025f, .020f})
+        appendBox(m, {x, -.121f, -.025f}, .005f, .067f, .005f, 0x704427);
+    return m;
+}
+
+void drawCanopies(Scene& scene, int site)
+{
+    auto& city = scene.city;
+    auto stops = city.localStops.find(site);
+    if (stops == city.localStops.end())
+        return;
+    const auto& s = city.sites[site];
+    V2 f = forward(s.yaw);
+    // Retail signs sit beneath the rail. The office nameplate is higher,
+    // so tuck its fabric below the lettering and above the glass doors.
+    float rail = s.model <= 7 ? .91f : .60f;
+    float width = s.w * (city.stores[s.model].size() > 1 ? .31f : .75f);
+    for (const auto& stop : stops->second)
+    {
+        const auto& profile = streetProfile(city.places[stop.district]);
+        if (!city.meshes.count(profile.canopy))
+            city.meshes.emplace(profile.canopy, stripedCanopy(profile));
+        V2 door = city.guideDoor(stop).point;
+        scene.draw(profile.canopy, at(door + f * .18f, rail), s.yaw, {width, 1, 1});
+        if (scene.actions.game.shops.localPick(stop, scene.sim).busy)
+        {
+            if (!city.meshes.count(ServingLantern))
+                city.meshes.emplace(ServingLantern, lantern());
+            for (float side : {-.41f, .41f})
+                scene.draw(ServingLantern, at(door - f * .16f + f.side() * (side * width), rail), s.yaw);
+        }
+    }
+}
+
 // Three shared, vertex-coloured signal heads. Alpha zero selects the existing
 // emissive finish for the active lens. Local +Z faces approaching vehicles.
 Mesh signalHead(int lit)
@@ -552,6 +626,18 @@ void Scene::drawVehicle(int model, V2 point, V2 dir, float scale, const Driver& 
     for (int side : {-1, 1})
     {
         auto lens = [&](V3 p) { return V3{side * p.X, p.Y, p.Z}; };
+        if (model == 38 && driver.velocity < -.01f)
+        {
+            if (!city.meshes.count(ReverseLamp))
+            {
+                Mesh lamp;
+                lamp.size = {.025f, .018f, .006f};
+                appendBox(lamp, lamp.size * -.5f, lamp.size.X, lamp.size.Y, lamp.size.Z, 0xffffff);
+                std::fill(lamp.colors.begin(), lamp.colors.end(), rgb(0xf2fbff, 0));
+                city.meshes.emplace(ReverseLamp, std::move(lamp));
+            }
+            mounted(ReverseLamp, lens({.066f, lamps.brake.Y, lamps.brake.Z}), full);
+        }
         if (driver.braking)
             mounted(47, lens(lamps.brake), {lamps.width, lamps.height, .006f});
         if (blink && driver.indicator == side)
@@ -838,7 +924,57 @@ void Scene::street()
                     {
                         obstacles.push_back({p, axis, w, d});
                     });
-                if (!followingIndoors && serving && avatar.zoom <= 3 &&
+                const LocalStop* busy = household.solo() && !wide && serving && s.model <= 16
+                    ? actions.game.shops.busyStop(j, sim) : nullptr;
+                if (busy && !followingIndoors && avatar.zoom <= 3 && (s.point - avatar.center).length() < 9.2f)
+                {
+                    V2 side = forward(s.yaw).side();
+                    V2 door = city.guideDoor(*busy).point;
+                    // Keep both pairs of shoes clear of the paving edge.
+                    for (float offset : {0.f, .045f, .09f})
+                    {
+                        V2 middle = door - forward(s.yaw) * offset;
+                        bool paved = true;
+                        for (float lateral : {-.13f, .13f})
+                            for (float z : {-.04f, .04f})
+                                paved &= city.streetHeight(middle + side * lateral + forward(s.yaw) * z) == PavingHeight;
+                        if (paved)
+                        {
+                            door = middle;
+                            break;
+                        }
+                    }
+                    V2 seller = door - side * .13f, buyer = door + side * .13f;
+                    bool pair = roomFor(Role::Shop, seller) && roomFor(Role::Shop, buyer) &&
+                                occupied.size() + 2 <= crowdLimit;
+                    for (bool vendor : {true, false})
+                    {
+                        V2 spot = vendor ? seller : buyer;
+                        Performance act{side * (vendor ? 1.f : -1.f), j, vendor};
+                        act.handoff = pair;
+                        extra({Role::Shop, 2 * j + !vendor}, s.shopSeed() + (vendor ? 0 : 7), spot,
+                              s.yaw + (vendor ? -90 : 90), pair ? Clip::StandTalk : Clip::Idle,
+                              city.streetHeight(spot) + .004f, -1, pair ? act : Performance{});
+                    }
+                    float beat = handoffBeat(seconds, j);
+                    if (pair && beat > .12f && beat < 2.17f)
+                    {
+                        if (!busy->tea && !city.meshes.count(FoodBox))
+                        {
+                            Mesh box;
+                            box.size = {.25f, .10f, .18f};
+                            appendBox(box, {-.12f, 0, -.085f}, .24f, .08f, .17f, 0xf9e2bd);
+                            appendBox(box, {-.125f, .08f, -.09f}, .25f, .02f, .18f, 0xfafff1);
+                            appendBox(box, {-.035f, .101f, -.09f}, .07f, .002f, .18f, 0x11846d);
+                            city.meshes.emplace(FoodBox, std::move(box));
+                        }
+                        float scale = std::min({1.f, (beat - .12f) * 5, (2.17f - beat) * 5}) *
+                                      (busy->tea ? .33f : .195f);
+                        draw(busy->tea ? RoomLayout::Cup : FoodBox, at(door), s.yaw,
+                             {scale, scale, scale}).actorKey = {Role::Shop, 2 * j};
+                    }
+                }
+                else if (!followingIndoors && serving && avatar.zoom <= 3 &&
                     (s.point - avatar.center).length() < 9.2f && (s.model <= 7 || s.model == 19))
                 {
                     int seed = s.shopSeed();
@@ -883,9 +1019,11 @@ void Scene::street()
                 }
                 if (!wide && (s.model == 19 || s.model <= 16))
                 {
-                    V2 door = s.point - forward(s.yaw) * (.5f * s.d + .22f);
+                    V2 door = busy ? city.guideDoor(*busy).point - forward(s.yaw) * .13f
+                                   : s.point - forward(s.yaw) * (.5f * s.d + .22f);
                     if ((door - avatar.center).length() < 12)
-                        lights.push_back({at(door, s.model >= 8 && s.model <= 16 ? .75f : .59f), 2.85f, Fixture::Shop, s.model});
+                        lights.push_back({at(door, s.model >= 8 && s.model <= 16 ? .75f : .59f), 2.85f,
+                                          Fixture::Shop, s.model, !household.solo() || busy ? 1.f : serving ? .86f : .32f});
                 }
                 if (!visible(s.point, std::max(s.w, s.d)) || (followingIndoors && (s.point - lot).length() < 4.2f))
                     continue;
@@ -925,6 +1063,8 @@ void Scene::street()
                     {
                         drawBuilding(s, city.buildings[j], city.siteDetail[j], pixels,
                                      !wide && pixels >= 235 && (s.point - eye).length() < 14);
+                        if (household.solo() && !wide && pixels > 100 && (s.point - eye).length() < 14)
+                            drawCanopies(*this, j);
                         if (s.model <= 7 && pixels > 100 && festival.contains(s.point))
                         {
                             int style = calendar.ramadan || (calendar.holiday && !festival.event.venue) ? 1 :
@@ -977,7 +1117,7 @@ void Scene::street()
     for (auto& light : lights)
     {
         float t = std::clamp((cutoff - distance(light)) / 1.6f, 0.f, 1.f);
-        light.fade = t * t * (3 - 2 * t);
+        light.fade *= t * t * (3 - 2 * t);
     }
     if (followingIndoors)
         lights.push_back({at(lot, 1.64f), 4});

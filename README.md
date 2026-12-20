@@ -18,6 +18,8 @@ In solo play, press **F** beside your sedan to drive. Use **WASD** to drive, sto
 
 Find restaurants and groceries through **P → Marketplace → Find local shops**. Order at a table or bring ingredients home and press **E** by the stove to [stock the pantry and cook](Unreal/README.md#food-and-cooking).
 
+In solo play, press **M**, choose a neighbourhood and open **[Local guide](Unreal/README.md#local-guide)**. Pin a tea counter or kitchen and look for a striped canopy in the colours shown on the phone. The guide shows prices, stock and busy hours for all 150 neighbourhoods.
+
 In solo play, approach the left table at a tea shop, press **E** and introduce yourself to a named customer. Talk again to exchange numbers. Open **P → Messages → Acquaintances** and choose their name to [plan dinner](Unreal/README.md#dinner-with-a-resident).
 
 For solo [work and rentals](Unreal/README.md#work-and-rentals), open **P → Careers → Courier jobs and tea stalls**. Pin a tea counter, press **E** there and choose a delivery or rent a stall. Check your apartment rent in **Marketplace** and your earnings in **Wallet**.

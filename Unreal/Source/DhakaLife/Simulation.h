@@ -92,6 +92,31 @@ struct SupplyRoute
     bool serves(const Prompt& p) const { return kitchen.id == p.id && kitchen.sign == p.sign; }
 };
 
+// Guide stops share storefront inventories with players and residents.
+struct LocalStop
+{
+    int district;
+    bool tea;
+};
+
+struct StreetProfile
+{
+    const char* style;
+    int cloth, trim, lunch, afternoonTea, supper;
+    int canopy;
+    std::array<int, 6> pavement;
+};
+const StreetProfile& streetProfile(const Place& place);
+constexpr int FirstCanopy = 945, ServingLantern = 953, ReverseLamp = 954, FoodBox = 955;
+
+inline float handoffBeat(float seconds, int site) { return std::fmod(seconds + site % 11, 7.f); }
+
+struct LocalPick
+{
+    int item, count;
+    bool busy;
+};
+
 struct SupplyDay
 {
     int arrival = SupplyRoute::Noon, diverted = 0, lastBuyer = -1;
@@ -125,6 +150,13 @@ struct City
     vector<uint8_t> siteDetail{};
     vector<BuildingPlan> buildings{};
     vector<SupplyRoute> suppliers{};
+    vector<Prompt> guideTea{};
+    std::unordered_map<int, vector<LocalStop>> localStops{};
+    const Prompt& guideDoor(LocalStop stop) const
+    {
+        return stop.tea ? guideTea[stop.district] : suppliers[stop.district].kitchen;
+    }
+    string areaName(V2 point) const;
     void mapSuppliers();
     void dressStreets();
     vector<uint8_t> water{};
@@ -183,6 +215,8 @@ struct Shops
     // Returns true only on the purchase that unlocks tomorrow's regular discount.
     bool recordPurchase(int member, const Prompt& target, int item, int day);
     int remainingStock(const Prompt& target, int item) const;
+    LocalPick localPick(LocalStop stop, const SimulationClock& sim) const;
+    const LocalStop* busyStop(int site, const SimulationClock& sim) const;
 };
 
 // Reservations are computed from the live queues, never stored a second time.

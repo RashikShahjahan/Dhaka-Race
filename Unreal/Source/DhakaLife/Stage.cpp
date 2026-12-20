@@ -150,7 +150,7 @@ void FDhakaStage::ReadGeometry(int32 Id)
     if (!Dhaka::buildingModule(Id) && !Dhaka::streetAddition(Id) && Dhaka::streetModel(Id) > 22 && (Id < 30 || Id > 48) &&
         (Id < 621 || Id > 695) && (Id < 900 || Id > 906) && (Id < 991 || Id > 998) &&
         (Id < Dhaka::RoomLayout::Chair || Id > Dhaka::RoomLayout::TeaTable) &&
-        (Id < Dhaka::Condenser || Id > Dhaka::ServiceDoor))
+        (Id < Dhaka::Condenser || Id > Dhaka::FoodBox))
         return;
     FMeshDescription Description;
     FStaticMeshAttributes Attributes(Description);
@@ -215,6 +215,16 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
     {
         DrawPerson(D, Transform);
         return;
+    }
+    if (D.actorKey.first == Dhaka::Role::Shop && (D.Id == Dhaka::RoomLayout::Cup || D.Id == Dhaka::FoodBox))
+    {
+        // Keep the serving upright as the weight passes between right hands.
+        auto* Seller = People.at(D.actorKey).Mesh;
+        auto* Buyer = People.at({Dhaka::Role::Shop, D.actorKey.second + 1}).Mesh;
+        float Beat = Dhaka::handoffBeat(Game.scene.seconds, D.actorKey.second / 2);
+        FVector Hand = FMath::Lerp(Seller->GetSocketLocation(TEXT("hand_r")), Buyer->GetSocketLocation(TEXT("hand_r")),
+                                   FMath::SmoothStep(.88f, 1.27f, Beat));
+        Transform.SetTranslation(Hand + FVector(0, 0, 1));
     }
     if (D.Id == 27)
     {

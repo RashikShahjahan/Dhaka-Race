@@ -91,6 +91,7 @@ struct Performance
     bool replies = false, groceries = false;
     Gesture gesture = Gesture::None;
     float progress = 0;
+    bool handoff = false;
 };
 
 struct Scene

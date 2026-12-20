@@ -32,6 +32,35 @@ void City::mapSuppliers()
                     }
             }
         }
+        // The delivery route pairs tea with lunch. A player looking for
+        // morning tea wants a counter by the district pin instead. Reserve
+        // unique signs without changing the order of any supplier choices.
+        if (!kitchen)
+        {
+            guideTea.assign(places.size(), {});
+            vector<bool> taken(choices.size());
+            for (size_t i = 0; i < places.size(); ++i)
+            {
+                if (places[i].kind != "district")
+                    continue;
+                size_t nearest = choices.size();
+                float best = 1e30f;
+                for (size_t j = 0; j < choices.size(); ++j)
+                {
+                    V2 delta = choices[j].point - places[i].spawn;
+                    if (!taken[j] && delta.dot(delta) < best)
+                    {
+                        nearest = j;
+                        best = delta.dot(delta);
+                    }
+                }
+                if (nearest < choices.size())
+                {
+                    guideTea[i] = choices[nearest];
+                    taken[nearest] = true;
+                }
+            }
+        }
         for (size_t i = 0; i < places.size() && !choices.empty(); ++i)
         {
             if (places[i].kind != "district")
@@ -69,6 +98,14 @@ void City::mapSuppliers()
     };
     assign(true);
     assign(false);
+    localStops.clear();
+    for (int d = 0; d < int(suppliers.size()); ++d)
+        for (LocalStop stop : {LocalStop{d, true}, LocalStop{d, false}})
+        {
+            int site = guideDoor(stop).id;
+            if (site >= 0)
+                localStops[site].push_back(stop);
+        }
     // A district's delivery van uses the nearest flood-prone approach to
     // its kitchen. Prefer low links over raised roads within a block.
     Weather full;

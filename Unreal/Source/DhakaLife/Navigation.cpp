@@ -683,6 +683,7 @@ void Transport::initTransport(V2 entrance)
 void Transport::drive(const Request& input)
 {
     auto& motor = sedan.driver;
+    float previous = motor.velocity;
     float dt = std::clamp(input.Dt, 0.f, .25f);
     float target = input.Vertical * (input.Vertical < 0 ? 4.f : 16.f) * sim.weather.trafficFactor();
     motor.braking = motor.velocity * input.Vertical < 0;
@@ -730,6 +731,12 @@ void Transport::drive(const Request& input)
         sedan.dir = dir;
         sedan.pos = next;
         motor.rolling += step;
+    }
+    // Match the ambient suspension without pitching violently on a collision.
+    if (dt > 0)
+    {
+        float load = std::clamp((motor.velocity - previous) / dt, -7.f, 7.f);
+        motor.acceleration += (load - motor.acceleration) * (1 - std::exp(-9 * dt));
     }
     avatar.center = sedan.pos;
     avatar.yaw = sedan.dir.yaw();

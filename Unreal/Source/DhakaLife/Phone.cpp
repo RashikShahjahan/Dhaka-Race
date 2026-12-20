@@ -536,9 +536,50 @@ void GameUI::drawPhone()
         half(1, 515, game.avatar.zoom >= 10 && !game.avatar.planning ? "Street" : "Citywide", [this]() { game.cityView(); });
         if (game.actions.menu.feedback.empty() && !waypointName.empty() && waypointName != place.name)
         {
-            info(561, "Clear pin   /   " + waypointName);
-            c.hit({0, 559, 338, 31}, [this]() { waypointName.clear(); });
+            c.button({0, 561, 165, 30}, "Clear pin", [this]() { waypointName.clear(); });
         }
+        if (home.solo() && place.kind == "district" && game.actions.menu.feedback.empty())
+            c.button({173, 561, 165, 30}, "Local guide", go(Panel::LocalGuide), true);
+        break;
+    }
+    case Panel::LocalGuide:
+    {
+        int district = game.avatar.dest;
+        const auto& place = game.city.places[district];
+        const auto& profile = streetProfile(place);
+        title(place.name);
+        info(89, game.sim.service(), game.sim.openNow() ? teal : rust);
+        V2 origin = game.avatar.previewing ? game.avatar.streetPosition : game.avatar.center;
+        for (bool tea : {true, false})
+        {
+            LocalStop stop{district, tea};
+            const auto& door = game.city.guideDoor(stop);
+            if (door.id < 0)
+                continue;
+            auto pick = game.shops.localPick(stop, game.sim);
+            const auto& item = game.city.catalog[pick.item];
+            auto history = game.shops.customers.find({home.selected, door.id, door.sign});
+            int price = history == game.shops.customers.end() ? item.price :
+                        history->second.price(game.sim.clock / 1440, item.price);
+            float y = tea ? 129 : 340;
+            c.rect({0, y, 338, 199}, pick.busy ? mint : 0xf2eadd, 255, 14);
+            c.rect({12, y + 12, 314, 10}, profile.cloth, 255, 3);
+            for (int j = 0; j < 9; ++j)
+                c.rect({25 + 35.f * j, y + 12, 8, 10}, profile.trim, 255, 0);
+            c.label({13, y + 29, 226, 29}, door.title, 18);
+            if (pick.busy)
+                c.label({240, y + 29, 85, 29}, "Busy now", 15, teal, true);
+            string rush = tea ? "Morning tea   /   Afternoon from " + timeOf(profile.afternoonTea) :
+                            "Lunch from " + timeOf(profile.lunch) + "   /   Dinner from " + timeOf(profile.supper);
+            c.label({13, y + 58, 312, 25}, rush, 15, teal);
+            c.label({13, y + 87, 312, 26}, pick.count ? item.name + "   /   Tk " + to_string(price) +
+                    "   /   " + to_string(pick.count) + " left" : "Sold out now", 16, pick.count ? ink : rust);
+            c.label({13, y + 113, 312, 25}, game.city.keeper(door.id, door.sign) + "   /   Near " +
+                    game.city.areaName(door.point), 15, teal);
+            c.button({12, y + 146, 314, 41}, string(tea ? "Pin tea counter" : "Pin kitchen") + "   /   " +
+                     to_string(int((door.point - origin).length() / Units)) + " m", pin(door.point, door.title), pick.busy);
+        }
+        info(550, "Look for the striped canopy at the pin.", ink, 15);
         break;
     }
     case Panel::Recreation:

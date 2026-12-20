@@ -65,6 +65,10 @@ static void verify()
     mix.update(g, .05f);
     auto rev = *find(mix, "motor");
     assert(rev.pitch > idle.pitch && rev.gain > idle.gain);
+    car.driver.velocity = -5;
+    mix.update(g, .05f);
+    assert(find(mix, "motor")->pitch > idle.pitch);
+    car.driver.velocity = 5;
     g.city.sites.push_back({{1, 0}, 37, .12f, 1, .65f, 1});
     g.city.blocks[{0, 0}].sites.push_back(0);
     mix.update(g, .05f);
@@ -253,4 +257,29 @@ int main(int argc, char** argv)
     g.sim.clock = 1200;
     mix.update(g, .05f);
     assert(!g.household.blackout() && find(mix, "fan") && find(mix, "tv"));
+
+    g.avatar.inside = false;
+    g.sim.culture = true;
+    g.scene.animationDt = .05f;
+    auto& line = g.city.suppliers[0];
+    g.sim.clock = 810;
+    g.avatar.center = line.kitchen.point;
+    mix.update(g, .05f);
+    auto kitchen = find(mix, "frying");
+    assert(kitchen && kitchen->id == line.kitchen.id);
+    g.sim.clock += 5 * 1440 - 50; // Friday break
+    mix.update(g, .05f);
+    assert(!find(mix, "frying"));
+    g.sim.clock = 480;
+    g.avatar.center = g.city.guideDoor({0, true}).point;
+    bool clink = false;
+    for (int frame = 0; frame < 280; ++frame)
+    {
+        g.scene.seconds += .05f;
+        mix.update(g, .05f);
+        clink |= find(mix, "cup") != nullptr;
+        assert(!find(mix, "frying"));
+    }
+    assert(clink);
+    std::cout << "Local counter service, Friday break and tea handover passed" << std::endl;
 }

@@ -66,6 +66,90 @@ bool clearVerge(const City& city, const Site& prop, int bx, int by)
 }
 } // namespace
 
+// Fictional local rush hours. Each row also colours the shop and its map key.
+static constexpr StreetProfile profiles[] = {
+    {"suburb",    0x127369, 0xffcf65, 720,  945, 1155, FirstCanopy + 0,
+     {Bicycle, BenchPot, FruitCart, NoticeBin, Bicycle, FruitCart}},
+    {"old",       0xb13435, 0xffb842, 750,  990, 1200, FirstCanopy + 1,
+     {FruitCart, Bicycle, FruitCart, NoticeBin, FruitCart, Bicycle}},
+    {"office",    0x205596, 0x8be2df, 735,  975, 1110, FirstCanopy + 2,
+     {NoticeBin, BenchPot, Bicycle, NoticeBin, Bicycle, NoticeBin}},
+    {"luxury",    0x5f345c, 0xffcc90, 780, 1020, 1170, FirstCanopy + 3,
+     {BenchPot, NoticeBin, BenchPot, Bicycle, BenchPot, BenchPot}},
+    {"gulshan",   0x164965, 0xff986c, 780, 1005, 1185, FirstCanopy + 4,
+     {BenchPot, NoticeBin, Bicycle, BenchPot, NoticeBin, BenchPot}},
+    {"dhanmondi", 0x406634, 0xffad89, 765,  960, 1170, FirstCanopy + 5,
+     {BenchPot, Bicycle, BenchPot, NoticeBin, FruitCart, BenchPot}},
+    {"mirpur",    0x913452, 0xffda72, 720,  960, 1140, FirstCanopy + 6,
+     {NoticeBin, FruitCart, Bicycle, Bicycle, Bricks, Bricks}},
+    {"mill",      0x994126, 0x91dfbe, 690,  930, 1110, FirstCanopy + 7,
+     {Bicycle, Bricks, NoticeBin, Bricks, Bicycle, Bricks}}
+};
+static_assert(FirstCanopy + std::size(profiles) == ServingLantern);
+
+const StreetProfile& streetProfile(const Place& place)
+{
+    for (const auto& profile : profiles)
+        if (place.style == profile.style)
+            return profile;
+    return profiles[0];
+}
+
+LocalPick Shops::localPick(LocalStop stop, const SimulationClock& sim) const
+{
+    const auto& route = city.suppliers[stop.district];
+    const auto& door = city.guideDoor(stop);
+    const auto& profile = streetProfile(city.places[stop.district]);
+    int t = sim.clock % 1440;
+    bool mealTime = (t >= profile.lunch && t < profile.afternoonTea) || t >= profile.supper;
+    // Rotate through real menu items at breakfast and supper. At lunch
+    // prefer the supplier's rice, falling back to another dish if delayed.
+    const auto& stock = city.shopAt(door.id, door.sign).stock;
+    int first = stop.tea ? route.drink : route.meal;
+    if ((stop.tea && t < profile.lunch) || (!stop.tea && t >= profile.supper))
+        first = stock[(weatherSeed(door.id) + sim.clock / 1440) % stock.size()];
+    int item = stop.tea ? route.drink : route.meal;
+    int count = 0;
+    for (int k : stock)
+    {
+        if (!city.catalog[k].edible() || (!stop.tea && city.catalog[k].category != "meal"))
+            continue;
+        int left = remainingStock(door, k);
+        if (left && (!count || k == first))
+        {
+            item = k;
+            count = left;
+        }
+    }
+    return {item, count, sim.openNow() && count > 0 && mealTime != stop.tea};
+}
+
+const LocalStop* Shops::busyStop(int site, const SimulationClock& sim) const
+{
+    auto found = city.localStops.find(site);
+    if (found != city.localStops.end())
+        for (const auto& stop : found->second)
+            if (localPick(stop, sim).busy)
+                return &stop;
+    return nullptr;
+}
+
+string City::areaName(V2 point) const
+{
+    string name;
+    float best = 1e30f;
+    for (const auto& place : places)
+    {
+        V2 delta = place.point * Units - point;
+        if (delta.dot(delta) < best)
+        {
+            best = delta.dot(delta);
+            name = place.name;
+        }
+    }
+    return name;
+}
+
 void City::dressStreets()
 {
     // Append after all addressable lots. Keep the original indexes intact.
@@ -107,12 +191,6 @@ void City::dressStreets()
     // Dress remaining pavement after the interactive lots and original carts
     // have their indices. Walkers follow the line .32 from the kerb. These
     // footprints begin at least .46 out, even beneath the fruit umbrellas.
-    constexpr int mix[][6] = {
-        {Bicycle, BenchPot, FruitCart, NoticeBin, Bicycle, FruitCart},
-        {FruitCart, Bicycle, FruitCart, NoticeBin, FruitCart, Bicycle},
-        {BenchPot, NoticeBin, Bicycle, BenchPot, NoticeBin, BenchPot},
-        {NoticeBin, FruitCart, Bicycle, Bicycle, Bricks, Bricks},
-        {BenchPot, Bicycle, BenchPot, NoticeBin, FruitCart, BenchPot}};
     for (int i = 0; i < int(streets.size()); ++i)
     {
         const Street& s = streets[i];
@@ -123,7 +201,8 @@ void City::dressStreets()
             uint32_t seed = weatherSeed(0x7214ac13u + 2*i + (side > 0));
             if (seed % 100 >= (s.style == Streetscape::Mixed ? 38 : 62))
                 continue;
-            int model = mix[int(s.style)][(seed >> 8) % 6];
+            const auto& mix = streetProfile(places[districtByStreet[i]]).pavement;
+            int model = mix[(seed >> 8) % mix.size()];
             V3 size = meshes.at(model).size * .18f;
             V2 out = s.along.side() * side;
             float margin = std::max(1.16f, s.width + .48f + size.X * .5f);
