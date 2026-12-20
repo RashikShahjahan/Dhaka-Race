@@ -1,10 +1,10 @@
-# Dhaka Life gameplay roadmap
+# Dhaka Life roadmap
 
 Dhaka Life is an open-ended, offline life simulator. Create one character, choose a home in Dhaka and decide how to spend the day. The city keeps moving while you sleep, work, visit friends or spend an afternoon driving around.
 
-**First milestone — make an ordinary day in Dhaka fun to play.** Build enough of phases 1–5 to play through the day below. Expand each system once those activities work together.
+**Next milestone — one photorealistic street in Banasree.** Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features while we build and test the [graphics roadmap](#graphics-roadmap) on a playable 200-metre stretch of street. Keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test throughout.
 
-This document describes planned gameplay. The [project overview](README.md) and [Unreal guide](Unreal/README.md) describe the current build.
+The [project overview](README.md) and [Unreal guide](Unreal/README.md) describe the current build. The graphics phases below are planned work.
 
 ## Starting a new game
 
@@ -160,3 +160,46 @@ Extend those connections to waste collection, construction, healthcare, educatio
 1. Start in Banasree at 08:00. Pin the tea counter from Maps. Follow the gold marker, match the canopy to the phone and listen for cups as the seller serves a customer. Enter and buy the suggested item. Reopen the guide to check stock.
 2. Look up Rampura at lunchtime. Check the area and distance before setting out. Compare the kitchen during service and a Friday break. When a dish sells out, check which meal the guide suggests next.
 3. Visit Old Dhaka in the evening. Watch the kitchen handoff and listen at the door. Come back after closing to compare the lanterns, pavement lighting and sound. Reverse the sedan and brake to check its lights and suspension.
+
+## Graphics roadmap
+
+Aim for the visual fidelity of a high-end open-world game at normal walking and driving distances. Use photographs and footage of Dhaka to judge how the streets, people and light should look. Keep the existing simulation, controls and saves working as the art changes.
+
+### First visual milestone — 200 metres of Banasree
+
+Choose a continuous route from a furnished apartment through its gate to a working tong and a restaurant. Include parked vehicles, moving traffic, pedestrians, trees, overhead cables, drains and worn road surfaces. The player should be able to buy tea, watch the handoff, walk to the restaurant, then drive back past both storefronts.
+
+Start G1 by recording that route in the current packaged build. Repeat it in daylight, at sunset, at night and in monsoon rain. Save the camera positions, game time, weather, traffic conditions and display settings so each phase can be compared against the same scenes.
+
+### Graphics development order
+
+Apply G1–G9 to the Banasree route first. Begin G10 once the street passes the [visual playtest](#visual-playtest).
+
+| Phase | Focus | Playable result |
+| --- | --- | --- |
+| G1 | Rendering and performance | Establish a playable Apple M4 Mac profile and a higher-fidelity profile. Compare lighting, shadows, reflections and image stability on the same route. Set frame-time and memory budgets from the measurements. |
+| G2 | Player and camera | Follow a realistically proportioned player with a shoulder camera that handles doors, crowds and tight corners. Check skin, eyes, hair and clothing at conversation distance. |
+| G3 | Movement and interaction | Use motion capture and hand and foot placement to make walking, turning, climbing stairs, taking a cup and getting into a car feel natural. |
+| G4 | Architecture and materials | Build modular apartments and shops with visible interior depth, weathered concrete, exposed brick, balcony grilles, air conditioners and hand-painted Bangla signs. |
+| G5 | Street detail | Give the street uneven paving, patched asphalt, drains, tangled utility lines, posters, dust and litter. Keep kerbs and shop entrances walkable. |
+| G6 | Vehicles and traffic | Inspect a sedan, rickshaw, CNG and bus up close. Show interiors, glass, paint wear, wheel contact and suspension reacting to damaged roads. |
+| G7 | Vegetation, water and weather | Let wind move foliage, runoff collect around drains and tyres throw spray. Keep traffic and pedestrians visible through rain and haze. |
+| G8 | Residents and crowds | Give nearby residents distinct faces, builds, clothing and gestures. Show customers queuing and vendors serving them. Use simpler distant characters that retain their appearance as they approach. |
+| G9 | Lighting and colour | Balance sunlight, indoor light, shop signs, headlights and wet reflections. Keep faces and doorways readable as the camera moves between bright streets and shaded interiors. |
+| G10 | Citywide rollout | Stream detailed assets as the player moves. Test a contrasting district such as Old Dhaka, then expand in batches across all 150 neighbourhoods while preserving local character and performance. |
+
+### Producing the artwork
+
+- **Build from local references.** Photograph or scan building fronts, paving, shop fittings and vehicles. Extend the [Blender library](Tools/Blender/README.md) with reusable parts at real-world scale. Record sources and licences in [model credits](MODEL_CREDITS.md).
+- **Author materials for close views.** Use photogrammetry and tools such as Substance 3D Painter to capture colour, surface relief and roughness. Check how plaster, fabric, metal and asphalt respond to dry and wet conditions.
+- **Develop characters at two levels of detail.** Target MetaHuman-quality faces for the player and key residents. Test a lighter crowd rig alongside them. Fit saris, lungis, panjabis and everyday clothing to animated bodies and check cloth movement during interactions.
+- **Test the Unreal rendering pipeline early.** The [current renderer](Unreal/README.md#citywide-rendering) builds much of the scenery at runtime. Compare it with meshes prepared offline for the same storefront. Evaluate Lumen, Nanite, Virtual Shadow Maps and temporal upscaling on each target profile before adopting them.
+
+### Visual playtest
+
+Use the packaged game and the G1 route. Repeat these checks on both profiles in all four lighting and weather conditions before expanding beyond Banasree.
+
+1. **Compare the street with local references.** Capture the same views from the gate, tea counter and driver's seat. Check building scale, shop depth, material wear and the way light falls on faces and surfaces.
+2. **Review the route in motion.** Walk and drive in both directions. Turn the camera at the counter and in the crowd. Look for sliding feet, missed handoffs, clipping, flickering shadows, repeated faces and objects appearing abruptly.
+3. **Check the simulation.** Buy tea, verify the price and remaining stock in the Local guide, park and return home. Reload and confirm the wallet and parked vehicle still match. Repeat the [full-day playtest](#first-playable-milestone) to catch regressions outside the block.
+4. **Check performance.** Record hardware, resolution, render scale, median and 95th-percentile frame times, peak memory and visible stalls. Compare with the G1 budgets, including the busiest wet-weather drive. Resolve regressions before rolling the assets out to more districts.
