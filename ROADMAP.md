@@ -124,6 +124,8 @@ Driving, cooking, fitness, communication, negotiation, photography, sports and p
 
 Prioritize playable cricket, carrom and badminton. Expand to football, chess, Ludo, pool, fishing, swimming, kite flying, gym visits, photography, cinema, concerts and rooftop gatherings.
 
+**Current build** — [Solo sports clubs](Unreal/README.md#sports-clubs) at all 150 district map pins offer a last-over cricket chase, five rounds of carrom and first-to-three badminton. Invite a contact when their schedule allows or join a local player. Results and shared games survive a reload.
+
 Build daily rhythms around school runs, markets, office travel, azaan, prayer routines, street vendors and evening adda. Let Ramadan and iftar, Eid, Durga Puja, Pohela Boishakh, the Ekushey Book Fair, national holidays and winter pitha stalls affect the streets and residents' plans. Participation stays optional.
 
 ## Making the city work together

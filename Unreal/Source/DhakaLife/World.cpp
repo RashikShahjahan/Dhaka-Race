@@ -1432,6 +1432,13 @@ void Scene::drawWorld()
         street();
     if (auto prompt = actions.game.homePrompt(); prompt.kind != Target::None)
         actions.prompt = prompt;
+    else if (household.solo() && avatar.onFoot() && menus.panel == Panel::None &&
+             (actions.prompt.kind == Target::None || actions.prompt.kind == Target::Walker))
+    {
+        int club = menus.nearestClub();
+        if (club >= 0 && (city.places[club].spawn - avatar.center).length() <= Match::Radius)
+            actions.prompt = {Target::Club, club, -1, city.places[club].spawn, 0, city.places[club].name + " sports club"};
+    }
     // Never evict a visible tile. Keeping the most recently drawn roads
     // avoids rebuilding collision and render buffers on every cache rollover.
     constexpr size_t budget = 150;

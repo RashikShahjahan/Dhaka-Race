@@ -86,6 +86,18 @@ Press **K**, click the cash balance or open **Wallet** for today’s budget and 
 
 At home, open Activities to earn Tk 300–361 per design commission or cook using pantry ingredients. Delivery prices include a Tk 15 fee. A bus line pays a 20% share of positive operating margins after diesel and crew costs. The [economic data notes](Economy.md) describe the Dhaka price and wage sources, dates and game assumptions.
 
+## Sports clubs
+
+In solo play, open **P → Messages → Sports club** to pin the nearest club. Each of the 150 districts has a meeting point at its map pin. Approach on foot within 12 metres. Tap **E** at the sports club prompt or reopen the phone page if another interaction is closer.
+
+Choose a game and **Join** to play against a local, or invite a resident after you [exchange numbers](#dinner-with-a-resident). The club shows the estimated wait for each contact. Someone with a dinner booking or no free slot in the next two hours is busy. The clock advances by the wait plus 20 game minutes when you join. Matches are free.
+
+- **Cricket** — Chase 12 in six balls with two wickets left. Press **Space** to face each ball. As it crosses the gold line, press **1**, **2** or **3** for the left, centre or right lane. The closer you get to the line, the more runs you score.
+- **Carrom** — Take five shots each. Click the lower baseline to position the striker, then click on the board to aim. Brown dots show the first coin’s direction. Choose power and press **Space** to strike. Pocket any coin for a point, the red for two. Pocketing the striker costs a point.
+- **Badminton** — First to three wins. Press **Space** to start a rally. As the shuttle reaches the line, press **1**, **2** or **3** to aim left, centre or right. Move the opponent to one side, then time a smash to the other.
+
+The on-screen buttons also work. **Esc** leaves a match. Finishing increases fun and social satisfaction, and playing with a contact improves affinity. The club tracks completed matches and wins. Contact profiles show games played together. Leaving early or reloading mid-match keeps the elapsed time and gives no result.
+
 ## Work and rentals
 
 New solo characters rent their chosen apartment. The move-in screen shows daily rent including utilities. Standard costs Tk 668, Furnished Tk 768 and Premium Tk 868. Earlier saves keep the Tk 668 rate. The pantry costs another Tk 240 per day. Open **P → Marketplace → Apartment rental** to prepay three nights at a 10% discount. Only the pantry is due on those nights. Daily rent resumes automatically.
@@ -165,6 +177,8 @@ Run `./Play.command -DhakaPhoneSmoke -RenderOffscreen -unattended -nosound` to c
 Run `./Play.command -DhakaCreatorSmoke -RenderOffscreen -unattended -nosound` to capture the three setup screens, apartment and street in `Saved/Creator-*.png`.
 
 Run `./Play.command -DhakaCreatorSmoke -DhakaTransport -RenderOffscreen -unattended -nosound` to drive and park in Banasree, negotiate a rickshaw ride and get off early. The replay then places the player beside a stopped public bus to check boarding, riding and dismounting. Check `Saved/Transport-*.png` and the transport entries in the game log.
+
+Run `./Play.command -DhakaCreatorSmoke -DhakaSports -RenderOffscreen -unattended -nosound` to replay the three games at the starting district’s club. Inspect `Saved/Sports-*.png` and the scores in the game log. The native test also covers invitations, early exits, carrom physics and saved results.
 
 Run `./Play.command -DhakaCreatorSmoke -DhakaWork -RenderOffscreen -unattended -nosound` for a staged rental, tea service, staff sales, courier handoff and wallet check. Inspect `Saved/Work-*.png` and the totals in the game log. The replay positions the player at both counters.
 

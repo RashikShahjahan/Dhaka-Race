@@ -81,6 +81,11 @@ void Interactions::interact()
     }
     if ((!game.avatar.onFoot() && !game.avatar.room) || game.menus.panel != Panel::None || prompt.kind == Target::None)
         return;
+    if (prompt.kind == Target::Club)
+    {
+        game.menus.open(Panel::Recreation);
+        return;
+    }
     if (prompt.kind == Target::Exit)
     {
         exitBuilding();

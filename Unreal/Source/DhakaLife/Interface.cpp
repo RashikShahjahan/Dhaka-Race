@@ -8,7 +8,7 @@ void GameUI::open(Panel next)
     // Keep Back tied to the entry point. Several apps share the same pages.
     auto app = [](Panel p)
     {
-        return p != Panel::None && p != Panel::Phone && p != Panel::Interact && p != Panel::Bag &&
+        return p != Panel::Match && p != Panel::None && p != Panel::Phone && p != Panel::Interact && p != Panel::Bag &&
                p != Panel::Wardrobe && p != Panel::Settings && p != Panel::Encounter;
     };
     if (!app(next) || !app(panel))
@@ -41,6 +41,8 @@ void GameUI::open(Panel next)
                 game.actions.listFares();
         }
     }
+    if (panel == Panel::Recreation)
+        match = {};
     if (panel == Panel::Acquaintances)
         listAcquaintances();
     if (panel == Panel::Dinner || panel == Panel::Businesses || panel == Panel::Careers || panel == Panel::SideJobs)
@@ -100,6 +102,11 @@ void GameUI::hud()
     if (setup.step != CharacterSetup::Off && setup.step != CharacterSetup::Appearance)
     {
         setup.draw(game);
+        return;
+    }
+    if (panel == Panel::Match)
+    {
+        drawMatch();
         return;
     }
     if (panel == Panel::Wardrobe)

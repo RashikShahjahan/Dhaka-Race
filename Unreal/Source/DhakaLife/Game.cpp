@@ -164,6 +164,8 @@ void Game::tick(const Request& input)
         population.updatePeople();
         population.updateResidents(transport);
     }
+    if (menus.panel == Panel::Match)
+        menus.updateMatch(dt);
     navigate(input);
     float splash = transport.updateSpray();
     if (splash > 0 && avatar.onFoot() && sim.speed && active)

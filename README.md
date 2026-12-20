@@ -22,6 +22,8 @@ In solo play, approach the left table at a tea shop, press **E** and introduce y
 
 For solo [work and rentals](Unreal/README.md#work-and-rentals), open **P → Careers → Courier jobs and tea stalls**. Pin a tea counter, press **E** there and choose a delivery or rent a stall. Check your apartment rent in **Marketplace** and your earnings in **Wallet**.
 
+Open **P → Messages → Sports club** in solo play to pin the nearest [neighbourhood club](Unreal/README.md#sports-clubs). Walk to the pin and play cricket, carrom or badminton against a local player or someone whose number you saved.
+
 [Phone](docs/phone.png) · [Apartment](docs/flat.png) · [City map](docs/citywide.png) · [Resident](docs/resident.png) · [Night street](docs/night.png) · [Banani avenue](docs/banani.png) · [Ramna from above](docs/ramna.png)
 
 ## Build and verify

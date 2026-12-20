@@ -171,6 +171,16 @@ void Game::event(const Request& e)
 {
     if (avatar.transfer)
         return;
+    if (menus.panel == Panel::Match && e.Kind == 1)
+    {
+        if (e.Key == 7)
+            menus.open(Panel::None);
+        else if (e.Key == 13)
+            menus.match.play();
+        else if (e.Key >= 2 && e.Key <= 4)
+            menus.match.swing(e.Key - 2);
+        return;
+    }
     if (menus.setup.step != CharacterSetup::Off)
     {
         if (e.Kind == 6)

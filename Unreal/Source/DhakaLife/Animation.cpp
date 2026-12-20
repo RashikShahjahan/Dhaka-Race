@@ -201,7 +201,7 @@ void Scene::drawTransfer()
 bool GameUI::phoneVisible() const
 {
     return panel != Panel::None && panel != Panel::Wardrobe && panel != Panel::Settings &&
-           panel != Panel::Bag && panel != Panel::Interact && panel != Panel::Encounter;
+           panel != Panel::Match && panel != Panel::Bag && panel != Panel::Interact && panel != Panel::Encounter;
 }
 
 void Scene::expression(Animation& state, const Performance& act, float energy, float time, float dt)

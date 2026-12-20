@@ -1,5 +1,6 @@
 #pragma once
 #include "Simulation.h"
+#include "Match.h"
 
 namespace Dhaka
 {
@@ -74,6 +75,12 @@ struct GameUI
     void listBusinesses();
     void drawStall(float x, float y);
     void listAcquaintances();
+    Match match{};
+    int nearestClub() const;
+    int clubWait(int guest) const;
+    void joinMatch(int guest);
+    void drawMatch();
+    void updateMatch(float dt);
 };
 
 struct Performance

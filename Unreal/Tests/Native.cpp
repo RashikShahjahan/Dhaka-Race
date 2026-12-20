@@ -1553,6 +1553,171 @@ static void validateSocial(Game& g)
     assert(pop.dinner.guest < 0 && pop.receipt.guest == id);
 }
 
+static void validateCarrom()
+{
+    auto shot = [](float dt)
+    {
+        Match m;
+        m.start(Match::Carrom, -1, 5);
+        m.aimAt({190, 414});
+        m.aimAt({250, 235});
+        m.play();
+        for (int i = 0; i < 500 && m.phase == Match::Rolling; ++i)
+            m.advance(dt);
+        assert(m.phase == Match::Break);
+        return m;
+    };
+    auto fine = shot(1.f / 60), coarse = shot(.091f);
+    for (size_t i = 0; i < fine.pieces.size(); ++i)
+    {
+        assert(fine.pieces[i].pocketed == coarse.pieces[i].pocketed);
+        assert((fine.pieces[i].pos - coarse.pieces[i].pos).length() < .001f);
+    }
+    assert((fine.pieces[1].pos - V2{250, 250}).length() > 1);
+    Match m;
+    m.start(Match::Carrom, -1, 5);
+    m.phase = Match::Rolling;
+    m.pieces[1].pos = {39, 39};
+    m.advance(.05f);
+    assert(m.score == 2 && m.pieces[1].pocketed);
+    m.turns = 2;
+    m.phase = Match::Rolling;
+    m.captured = 0;
+    m.pieces[0].pos = {42, 42};
+    m.advance(.05f);
+    assert(m.score == 1 && m.pieces[0].pocketed);
+}
+
+static void validateSports(Game& g)
+{
+    auto& ui = g.menus;
+    auto& m = ui.match;
+    auto& h = g.household;
+    auto& pop = g.population;
+    auto click = playerClick(g);
+    auto key = [&](int k) { g.event({1280, 720, 1, k}); };
+    g.toggleHome();
+    assert(g.avatar.inside);
+    key(17);
+    click("Messages");
+    click("Sports club");
+    assert(ui.panel == Panel::Recreation);
+    ui.joinMatch(-1);
+    assert(ui.panel == Panel::Recreation);
+    click("Pin ");
+    assert(ui.waypointName.ends_with("sports club"));
+    g.toggleHome();
+    g.avatar.center = ui.waypoint;
+    g.tick({1280, 720});
+    if (g.actions.prompt.kind == Target::Club)
+        key(6);
+    else
+    {
+        key(17);
+        click("Messages");
+        click("Sports club");
+    }
+    assert(ui.panel == Panel::Recreation);
+    int guest = pop.receipt.guest;
+    assert(guest >= 0 && ui.clubWait(guest) < 0); // still asleep
+    while (g.sim.clock % 1440 < 510)
+        g.minute();
+    // Find a free resident and use the regular introduction and exchange actions.
+    for (int i = 0; i < int(pop.people.size()) && ui.clubWait(guest) < 0; ++i)
+    {
+        if (pop.people[i].age < 18 || pop.people[i].first.route || pop.people[i].nights)
+            continue;
+        ui.open(Panel::None);
+        g.actions.prompt = {Target::Resident, i, -1, g.avatar.center, 0, pop.people[i].name};
+        g.actions.interact();
+        click("Introduce yourself");
+        g.actions.prompt = {Target::Resident, i, -1, g.avatar.center, 0, pop.people[i].name};
+        g.actions.interact();
+        click("Exchange numbers");
+        guest = i;
+        ui.open(Panel::Recreation);
+    }
+    int wait = ui.clubWait(guest), start = g.sim.clock;
+    assert(wait >= 5);
+    auto contact = std::make_pair(h.selected, guest);
+    int affinity = pop.met.at(contact).affinity;
+    pop.dinner.guest = guest;
+    assert(ui.clubWait(guest) < 0);
+    pop.dinner = {};
+    click("Invite " + pop.people[guest].name);
+    assert(ui.panel == Panel::Match && m.guest == guest && g.sim.clock == start + wait + Match::Minutes);
+    int speed = g.sim.speed;
+    key(11);
+    key(17);
+    assert(ui.panel == Panel::Match && !g.avatar.inside);
+    auto run = [&](bool hit)
+    {
+        for (int n = 0; n < 2400 && m.phase != Match::Finished; ++n)
+        {
+            if (m.phase == Match::Ready)
+                key(13);
+            if (hit && m.phase == Match::Incoming && m.ball().Y >= 382)
+                key(m.sport == Match::Cricket ? 2 + m.lane : m.opponent >= 250 ? 2 : 4);
+            ui.updateMatch(.05f);
+        }
+        assert(m.phase == Match::Finished);
+        ui.updateMatch(.1f);
+    };
+    run(true);
+    assert(m.score == 12 && m.turns == 2 && h.sports[0].won == 1 && h.sports[0].played == 1);
+    assert(g.sim.speed == speed && pop.met.at(contact).games == 1 && pop.met.at(contact).affinity == affinity + 6);
+    click("Back to club");
+    click("Badminton");
+    click("Join Badminton");
+    run(true);
+    assert(m.score == 3 && m.rival == 0 && h.sports[2].won == 1);
+    click("Back to club");
+    click("Carrom");
+    click("Join Carrom");
+    auto board = [&](float x, float y)
+    {
+        g.tick({1280, 720});
+        Request e{};
+        e.X = 640 + (x - 455) * ui.ui;
+        e.Y = 360 + (y - 250) * ui.ui;
+        e.Kind = 2;
+        g.event(e);
+        e.Kind = 4;
+        g.event(e);
+    };
+    board(190, 414);
+    board(250, 235);
+    assert(std::abs(m.pieces[0].pos.X - 190) < .1f && std::abs(m.aim.Y - 235) < .1f);
+    click("Hard");
+    click("Strike");
+    assert(m.phase == Match::Rolling && m.power > 1);
+    run(false);
+    assert(m.turns == 10 && h.sports[1].played == 1);
+    click("Back to club");
+    click("Join Cricket");
+    run(false);
+    assert(m.wickets == 2 && !m.score && h.sports[0].played == 2);
+    click("Back to club");
+    click("Join Cricket");
+    key(13);
+    key(7);
+    assert(ui.panel == Panel::None && h.sports[0].played == 2 && g.sim.speed == speed);
+    assert(g.save());
+    h.sports = {};
+    pop.met.at(contact).games = 0;
+    assert(g.restore() && h.sports[0].won == 1 && h.sports[1].played == 1 && h.sports[2].won == 1);
+    assert(pop.met.at(contact).games == 1);
+    std::ifstream input(g.saves.saveFile);
+    string data((std::istreambuf_iterator<char>(input)), {});
+    size_t sports = data.find("SPORTS1 ");
+    assert(sports != string::npos);
+    std::ofstream(g.saves.saveFile) << data.substr(0, sports) << "SPORTS1 1 2 0 0 0 0 0 END";
+    assert(!g.restore() && h.sports[0].played == 2);
+    std::ofstream(g.saves.saveFile) << data.substr(0, sports) << "END";
+    assert(g.restore() && !h.sports[0].played && !pop.met.at(contact).games);
+    std::cout << "Solo club, contact invitation, cricket, carrom, badminton and sports saves passed" << std::endl;
+}
+
 static void validateCharacterSetup(const string& data, const string& file)
 {
     Game g;
@@ -1807,6 +1972,7 @@ static void validateCharacterSetup(const string& data, const string& file)
     validateKitchen(restored);
     validateSocial(restored);
     validateWork(restored);
+    validateSports(restored);
     assert(std::remove(file.c_str()) == 0);
 }
 
@@ -1854,6 +2020,7 @@ int main(int argc, char** argv)
                   << ", median across " << counts.size() << " spawns " << counts[counts.size()/2] << "\n";
         return 0;
     }
+    validateCarrom();
     validateStreetWeather();
     validateResidents();
     validateMannerisms();

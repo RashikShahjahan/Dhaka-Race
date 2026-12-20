@@ -496,6 +496,61 @@ void FDhakaStage::Tick(float Dt)
     {
         if (SmokeFrame < 0)
             Poll();
+        else if (CreatorPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaSports")))
+        {
+            const int Frame = ++SmokeFrame;
+            Input.Dt = .1f;
+            auto& UI = Game.menus;
+            auto& Match = UI.match;
+            if (Frame == 1)
+            {
+                UI.setup.finish(Game);
+                Game.explore(Game.city.home);
+                UI.open(Dhaka::Panel::Recreation);
+                for (int Id = 0; Id < int(Game.population.people.size()); ++Id)
+                {
+                    const auto& Person = Game.population.people[Id];
+                    if (Person.age < 18 || Person.district != Game.city.home || Person.first.route || Person.nights)
+                        continue;
+                    Game.population.greetResident(Id);
+                    Game.population.met.at({Game.household.selected, Id}).exchanged = Game.sim.clock;
+                    if (UI.clubWait(Id) >= 0)
+                        break;
+                }
+            }
+            if (Frame == 10)
+                FAssetCompilingManager::Get().FinishAllCompilation();
+            if (Frame == 25 || Frame == 120 || Frame == 175)
+            {
+                UI.open(Dhaka::Panel::Recreation);
+                Match.sport = Frame == 25 ? Dhaka::Match::Cricket :
+                              Frame == 120 ? Dhaka::Match::Carrom : Dhaka::Match::Badminton;
+                int Guest = -1;
+                if (Frame == 25)
+                    for (const auto& Entry : Game.population.met)
+                        if (UI.clubWait(Entry.first.second) >= 0)
+                            Guest = Entry.first.second;
+                UI.joinMatch(Guest);
+            }
+            if (UI.panel == Dhaka::Panel::Match)
+            {
+                if (Match.phase == Dhaka::Match::Ready && (Match.sport != Dhaka::Match::Carrom || Frame == 142))
+                    Game.event({Input.Width, Input.Height, 1, 13});
+                if (Match.phase == Dhaka::Match::Incoming && Match.ball().Y >= 377)
+                    Game.event({Input.Width, Input.Height, 1, Match.sport == Dhaka::Match::Cricket ?
+                        Match.lane + 2 : Match.opponent >= 250 ? 2 : 4});
+            }
+            for (int Shot : {20, 36, 112, 137, 148, 185, 220, 350})
+                if (Frame == Shot)
+                    FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
+                        FString::Printf(TEXT("Sports-%03d.png"), Frame), false, false);
+            if (Frame == 355)
+            {
+                UE_LOG(LogTemp, Display, TEXT("Sports playtest cricket wins %d, badminton %d - %d"),
+                    Game.household.sports[0].won, Match.score, Match.rival);
+                Game.quit = true;
+            }
+        }
         else if (CreatorPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaWork")))
         {
             const int Frame = ++SmokeFrame;

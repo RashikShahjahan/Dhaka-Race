@@ -199,6 +199,7 @@ struct Household
     TeaStall stall{};
     Delivery parcel{};
     int deliveries = 0;
+    std::array<SportRecord, 3> sports{};
     int courierLevel() const { return std::min(7, 1 + deliveries / 3); }
     bool solo() const { return profile.active(); }
     string playerName() const { return solo() ? profile.name : selected ? "Rafi" : "Maya"; }

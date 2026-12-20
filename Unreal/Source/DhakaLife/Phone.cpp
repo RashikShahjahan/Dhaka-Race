@@ -463,27 +463,27 @@ void GameUI::drawPhone()
         title("Maps");
         c.rect({0, 94, 338, 39}, mint);
         c.label({10, 94, 318, 39}, query.empty() ? "Type a neighbourhood or landmark" : query + "_", 16, teal);
-        vector<int> match;
+        vector<int> matches;
         for (int i = 0; i < int(game.city.places.size()); ++i)
         {
             string key = game.city.places[i].name;
             for (auto& ch : key)
                 ch = char(std::tolower((unsigned char)ch));
             if (key.find(query) != string::npos)
-                match.push_back(i);
+                matches.push_back(i);
         }
-        if (match.empty())
+        if (matches.empty())
         {
             info(157, "No matches. Try a shorter name.");
             row(215, "Clear search", [this]() { query.clear(); });
             break;
         }
-        if (std::find(match.begin(), match.end(), game.avatar.dest) == match.end())
-            game.avatar.dest = match.front();
-        pages(int(match.size()), 5, 368);
-        for (int j = 0; j < 5 && page * 5 + j < int(match.size()); ++j)
+        if (std::find(matches.begin(), matches.end(), game.avatar.dest) == matches.end())
+            game.avatar.dest = matches.front();
+        pages(int(matches.size()), 5, 368);
+        for (int j = 0; j < 5 && page * 5 + j < int(matches.size()); ++j)
         {
-            int k = match[page * 5 + j];
+            int k = matches[page * 5 + j];
             row(141 + j * 45.f, game.city.places[k].name, [this, k]() { game.avatar.dest = k; }, game.avatar.dest == k);
         }
         auto trip = game.household.make(Trip, game.avatar.dest);
@@ -508,6 +508,62 @@ void GameUI::drawPhone()
         }
         break;
     }
+    case Panel::Recreation:
+    {
+        title("Sports club");
+        int club = nearestClub();
+        if (club < 0)
+            break;
+        const auto& place = game.city.places[club];
+        bool here = game.avatar.onFoot() && (place.spawn - game.avatar.center).length() <= Match::Radius;
+        info(87, place.name + "   /   Free   /   20 min per match", ink, 18);
+        for (int j = 0; j < 3; ++j)
+        {
+            float y = 126.f + j * 46;
+            const auto& record = home.sports[j];
+            half(0, y, Match::Names[j], [this, j]() { match.sport = Match::Sport(j); }, match.sport == j);
+            c.label({177, y, 160, 41}, to_string(record.won) + " wins   /   " +
+                to_string(record.played) + " played", 16, teal);
+        }
+        if (!here)
+        {
+            info(287, "Go to the club on foot to join a match.", ink);
+            info(318, "Tap E or open this page when you arrive.");
+            row(365, "Pin " + place.name + " sports club", pin(place.spawn, place.name + " sports club"), true);
+            info(433, "Each district has a club at its map pin.");
+            info(464, "Exchange numbers to invite someone.");
+            break;
+        }
+        if (r.current())
+        {
+            info(293, "Finish or cancel your current plan first.", rust);
+            row(349, "View plans", go(Panel::Plans));
+            break;
+        }
+        row(275, string("Join ") + Match::Names[match.sport] + " with a local", [this]() { joinMatch(-1); }, true);
+        info(323, "Invite a contact   /   Wait included below", ink, 17);
+        vector<int> contacts;
+        for (const auto& [key, memory] : game.population.met)
+            if (key.first == home.selected && memory.exchanged >= 0)
+                contacts.push_back(key.second);
+        if (contacts.empty())
+        {
+            info(373, "Meet a resident and exchange numbers");
+            info(402, "to play a match together.");
+        }
+        pages(int(contacts.size()), 3, 515);
+        for (int j = 0; j < 3 && page * 3 + j < int(contacts.size()); ++j)
+        {
+            int id = contacts[page * 3 + j], wait = clubWait(id);
+            float y = 362 + j * 47.f;
+            string guestName = game.population.people[id].name;
+            if (wait < 0)
+                info(y + 6, guestName + "   /   Busy", rust);
+            else
+                row(y, "Invite " + guestName + "   /   Wait " + to_string(wait) + " min", [this, id]() { joinMatch(id); });
+        }
+        break;
+    }
     case Panel::Messages:
     {
         title("Messages");
@@ -526,7 +582,13 @@ void GameUI::drawPhone()
             half(0, 128, "Chat together", schedule(game.household.make(Chat)));
             half(1, 128, "Dinner   Tk " + to_string(meal.cost), schedule(meal));
         }
-        info(185, "Outing invitations", ink, 19);
+        if (home.solo())
+        {
+            c.label({3, 177, 163, 41}, "Outing invitations", 18);
+            half(1, 177, "Sports club", go(Panel::Recreation), true);
+        }
+        else
+            info(185, "Outing invitations", ink, 19);
         // Each invitation goes to a real place served by that neighbour's encounter.
         std::array<int, 10> invitations;
         invitations.fill(-1);
@@ -1066,7 +1128,8 @@ void GameUI::drawPhone()
                   to_string(m.affinity) + " affinity", ink, 18);
         if (m.days)
             info(323, "Met day " + to_string(m.first + 1) + "   /   Last spoke day " + to_string(m.last + 1) +
-                      "   /   " + to_string(m.days) + " chats");
+                      "   /   " + to_string(m.days) + " chats" +
+                      (m.games ? "   /   " + to_string(m.games) + " games" : ""));
         else
             info(323, m.wave >= 0 ? "Waved to you on day " + to_string(m.wave + 1) : "You haven’t met yet");
         if (m.gift >= 0)

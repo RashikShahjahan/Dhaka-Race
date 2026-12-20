@@ -187,7 +187,7 @@ struct Store
     float offset;
     vector<int> stock;
 };
-enum class Target { None, Store, Table, Exit, Resident, Walker, Rickshaw, Bus, Home };
+enum class Target { None, Store, Table, Exit, Resident, Walker, Rickshaw, Bus, Home, Club };
 struct Prompt
 {
     Target kind = Target::None;
@@ -358,8 +358,12 @@ struct ResidentLife
 struct Memory
 {
     int wave = -1, first = -1, last = -1, days = 0, affinity = 0, giftDay = -1, gift = -1;
-    int exchanged = -1, dinners = 0;
+    int exchanged = -1, dinners = 0, games = 0;
     const char* relationship() const;
+};
+struct SportRecord
+{
+    int played = 0, won = 0;
 };
 struct Dinner
 {
@@ -588,6 +592,8 @@ enum class Panel
     None,
     Phone,
     Messages,
+    Recreation,
+    Match,
     Careers,
     SideJobs,
     Stall,

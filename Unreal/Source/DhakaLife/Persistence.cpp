@@ -174,6 +174,16 @@ bool SaveStore::save(const Game& game) const
         }
         for (const auto& day : h.budget.statements)
             put(day.amounts[size_t(Account::Stall)]);
+        put("SPORTS1");
+        for (const auto& stats : h.sports)
+            put(stats.played, stats.won);
+        int partners = 0;
+        for (const auto& entry : game.population.met)
+            partners += entry.second.games > 0;
+        put(partners);
+        for (const auto& [key, memory] : game.population.met)
+            if (memory.games)
+                put(key.second, memory.games);
     }
     put("END");
     out.close();
@@ -714,6 +724,33 @@ bool SaveStore::restore(Game& game) const
         if (!(in >> version))
             return false;
     }
+    std::array<SportRecord, 3> sports{};
+    if (profile.active() && version == "SPORTS1")
+    {
+        int total = 0;
+        for (auto& record : sports)
+        {
+            if (!(in >> record.played >> record.won) || record.played < 0 || record.played > t / Match::Minutes ||
+                record.won < 0 || record.won > record.played)
+                return false;
+            total += record.played;
+        }
+        if (total > t / Match::Minutes || !(in >> count) || count < 0 || size_t(count) > meetings.size())
+            return false;
+        for (int i = 0; i < count; ++i)
+        {
+            int id, games;
+            if (!(in >> id >> games) || games <= 0 || games > total)
+                return false;
+            auto it = meetings.find({who, id});
+            if (it == meetings.end() || it->second.exchanged < 0 || it->second.games)
+                return false;
+            it->second.games = games;
+            total -= games;
+        }
+        if (!(in >> version))
+            return false;
+    }
     if (unpaid > (t / 1440) * (rent + Economy::Pantry))
         return false;
     // Check all reservations before committing any of the loaded state.
@@ -733,6 +770,7 @@ bool SaveStore::restore(Game& game) const
     game.household.deliveries = deliveries;
     game.household.parcel = parcel;
     game.household.stall = stall;
+    game.household.sports = sports;
     if (profile.active())
     {
         game.city.home = game.avatar.dest = profile.district;
