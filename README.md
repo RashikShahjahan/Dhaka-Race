@@ -16,6 +16,8 @@ Walk with WASD, hold **Control** to jog or **Shift** to sprint. Drag to turn and
 
 In solo play, press **F** beside your sedan to drive. Use **WASD** to drive, stop and press **F** again to park. Press **M** to find your car or pin a destination. Press **B** to bargain for a rickshaw or find the public bus. See [Getting around](Unreal/README.md#getting-around) for details.
 
+Find restaurants and groceries through **P → Marketplace → Find local shops**. Order at a table or bring ingredients home and press **E** by the stove to [stock the pantry and cook](Unreal/README.md#food-and-cooking).
+
 [Phone](docs/phone.png) · [Apartment](docs/flat.png) · [City map](docs/citywide.png) · [Resident](docs/resident.png) · [Night street](docs/night.png) · [Banani avenue](docs/banani.png) · [Ramna from above](docs/ramna.png)
 
 ## Build and verify

@@ -46,10 +46,46 @@ bool Household::waiting(int i) const
     return a && b && a->station() != 6 && a->station() == b->station() &&
            (b->elapsed > 0 || (a->elapsed == 0 && i == 1));
 }
+bool Household::consumeRecipe(vector<int>& food, int recipe) const
+{
+    if (size_t(recipe) >= std::size(recipes))
+        return false;
+    auto remaining = food;
+    for (auto id : {recipes[recipe].first, recipes[recipe].second})
+    {
+        auto it = std::find_if(remaining.begin(), remaining.end(), [&](int k) { return city.catalog[k].id == id; });
+        if (it == remaining.end())
+            return false;
+        remaining.erase(it);
+    }
+    food.swap(remaining);
+    return true;
+}
+
+int Household::availableIngredient(const string& id) const
+{
+    int count = std::count_if(pantry.begin(), pantry.end(), [&](int k) { return city.catalog[k].id == id; });
+    for (const auto& p : family[selected].queue)
+        if (p.kind == Cook && p.target >= 0)
+        {
+            const auto& recipe = recipes[p.target];
+            count -= (id == recipe.first) + (id == recipe.second);
+        }
+    return count;
+}
+
+bool Household::canPrepare(int recipe) const
+{
+    return solo() && size_t(recipe) < std::size(recipes) &&
+           availableIngredient(recipes[recipe].first) > 0 && availableIngredient(recipes[recipe].second) > 0;
+}
+
 Plan Household::make(Task kind, int target) const
 {
     constexpr int durations[] = {35, 75, 420, 25, 50, 40, Economy::CommissionMinutes, 80, 35, 60, 30, 60, 35, 30};
     Plan p{kind, durations[kind], 0, target};
+    if (kind == Cook && size_t(target) < std::size(recipes))
+        p.duration = recipes[target].minutes;
     if (kind == Tea)
     {
         const auto& item = city.catalog.at(target);
@@ -79,7 +115,9 @@ bool Household::add(int i, Plan p)
         return false;
     auto& a = family[i];
     auto& b = family[1 - i];
-    if (p.kind == Tea && (size_t(p.target) >= city.catalog.size() || !city.catalog[p.target].edible()))
+    if (p.kind == Cook && p.target != -1 && !canPrepare(p.target))
+        notices.news = "Put both ingredients in the pantry first";
+    else if (p.kind == Tea && (size_t(p.target) >= city.catalog.size() || !city.catalog[p.target].edible()))
         notices.news = "Choose food or a drink for delivery";
     else if (b.current() && b.current()->shared())
         notices.news = "Already spending time together";
@@ -149,6 +187,17 @@ void Household::finish(int i, Plan p)
     switch (p.kind)
     {
     case Cook:
+        if (p.target >= 0)
+        {
+            if (!consumeRecipe(pantry, p.target))
+            {
+                notices.news = "Missing ingredients";
+                break;
+            }
+            notices.news = string("Cooked and ate ") + recipes[p.target].name;
+            r.joy += 15;
+            r.food += 20;
+        }
         r.food += 50 + std::min(25, 4 * r.cooking++);
         break;
     case Tea:

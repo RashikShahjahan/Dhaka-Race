@@ -25,6 +25,7 @@ struct Interactions
     void offerSite(int index);
     void interact();
     void openBag();
+    void openKitchen(bool storage = false);
     void choose(int action);
     void leaveBus();
     void refreshBag();

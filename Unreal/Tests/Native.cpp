@@ -1158,6 +1158,127 @@ static void validateJourneySave(const string& save)
     assert(rider.journey.line == -1 && rider.journey.result.missed);
 }
 
+static void validateKitchen(Game& g)
+{
+    auto& h = g.household;
+    auto& member = h.family[h.selected];
+    auto& a = g.actions;
+    auto visit = [&](const string& product, Target target)
+    {
+        for (int i = 0; i < int(g.city.sites.size()); ++i)
+        {
+            int model = g.city.sites[i].model;
+            if (size_t(model) >= g.city.stores.size())
+                continue;
+            for (int j = 0; j < int(g.city.stores[model].size()); ++j)
+                for (int k : g.city.shopAt(i, j).stock)
+                    if (g.city.catalog[k].id == product)
+                    {
+                        g.avatar.room = {i, j};
+                        a.prompt = {target, i, j, {-1, 1}, 0, "Order"};
+                        a.interact();
+                        return k;
+                    }
+        }
+        assert(false);
+        return -1;
+    };
+    auto choose = [&](Verb verb, int index)
+    {
+        for (int i = 0; i < int(a.menu.actions.size()); ++i)
+            if (a.menu.actions[i].verb == verb && a.menu.actions[i].index == index)
+            {
+                a.choose(i);
+                return;
+            }
+        assert(false);
+    };
+    int funds = h.budget.funds, start = g.sim.clock;
+    member.food = 10;
+    int meal = visit("kacchi", Target::Table);
+    choose(Verb::Eat, meal);
+    assert(h.budget.funds == funds && g.sim.clock == start);
+    choose(Verb::Serve, meal);
+    funds -= g.city.catalog[meal].price;
+    assert(g.avatar.room.table == -1 && member.food > 75 && g.sim.clock == start + 20);
+    assert(h.budget.funds == funds && g.shops.remainingStock(a.prompt, meal) == 4);
+    int takeaway = visit("tehari", Target::Store);
+    float food = member.food;
+    choose(Verb::Pack, takeaway);
+    funds -= g.city.catalog[takeaway].price;
+    assert(g.sim.clock == start + 30 && member.food < food && !g.avatar.room.table);
+    assert(h.bag == vector<int>{takeaway} && h.budget.funds == funds);
+    a.openBag();
+    choose(Verb::Use, 0);
+    assert(h.bag.empty() && member.food > food - 1);
+    g.menus.open(Panel::None);
+    int rice = visit("rice", Target::Store);
+    for (auto id : {"rice", "broiler", "milk"})
+    {
+        int item = -1;
+        for (int k : a.venue().stock)
+            if (g.city.catalog[k].id == id)
+                item = k;
+        assert(item >= 0 && g.menus.panel == Panel::Interact);
+        choose(Verb::Pack, item);
+        funds -= g.city.catalog[item].price;
+        assert(h.budget.funds == funds && h.bag.back() == item);
+    }
+    g.avatar.room = {};
+    g.toggleHome();
+    a.openKitchen();
+    choose(Verb::Prepare, 0);
+    assert(!member.current() && !a.menu.feedback.empty());
+    choose(Verb::StoreFood, -1);
+    assert(h.bag.empty() && h.pantry.size() == 3 && h.canPrepare(0) && h.canPrepare(1));
+    choose(Verb::Prepare, 0);
+    assert(member.current() && !h.canPrepare(1));
+    h.cancel(h.selected, 0);
+    assert(h.canPrepare(1));
+    a.openKitchen();
+    choose(Verb::Prepare, 0);
+    member.food = 12;
+    int cooking = member.cooking;
+    g.minute(true);
+    assert(g.save());
+    h.pantry.clear();
+    assert(g.restore() && h.pantry.size() == 3 && !h.canPrepare(1));
+    assert(member.current() && member.current()->elapsed == 1);
+    a.openKitchen(true);
+    choose(Verb::Retrieve, 0);
+    assert(h.bag.empty() && h.pantry.size() == 3 && a.menu.feedback == "Reserved for cooking");
+    g.menus.open(Panel::None);
+    for (int i = 1; i < Household::recipes[0].minutes; ++i)
+        g.minute(true);
+    assert(!member.current());
+    assert(h.pantry.size() == 1 && member.cooking == cooking + 1 && member.food > 70);
+    assert(h.budget.funds == funds);
+    a.openKitchen();
+    assert(std::any_of(a.menu.actions.begin(), a.menu.actions.end(), [](const Choice& c)
+                       { return c.verb == Verb::Prepare && c.index == 1 && c.label.ends_with("Need rice"); }));
+    a.openKitchen(true);
+    choose(Verb::Retrieve, 0);
+    assert(h.pantry.empty() && h.bag.size() == 1 && g.city.catalog[h.bag[0]].id == "milk");
+    g.menus.open(Panel::None);
+    assert(g.save());
+    h.pantry = h.bag;
+    assert(g.restore() && h.pantry.empty() && h.bag.size() == 1);
+
+    // Uncooked ingredients cannot be eaten to clear a full bag.
+    h.bag.assign(Household::Capacity, rice);
+    h.pantry = h.bag;
+    a.openBag();
+    choose(Verb::InspectItem, 2);
+    choose(Verb::BackToBag, -1);
+    assert(h.bag.size() == Household::Capacity);
+    choose(Verb::InspectItem, 2);
+    choose(Verb::Discard, 2);
+    assert(h.bag.size() == Household::Capacity - 1 && h.budget.funds == funds);
+    a.openKitchen(true);
+    choose(Verb::Retrieve, 0);
+    assert(h.pantry.size() == Household::Capacity - 1 && h.bag.size() == Household::Capacity);
+}
+
 static void validateCharacterSetup(const string& data, const string& file)
 {
     Game g;
@@ -1296,11 +1417,15 @@ static void validateCharacterSetup(const string& data, const string& file)
     assert(a.inside && !home.hall());
     stride(-1, 0, 39);
     tap("Cook at stove");
+    assert(restored.menus.panel == Panel::Interact);
+    restored.actions.choose(int(restored.actions.menu.actions.size()) - 1);
     assert(restored.household.family[0].current()->kind == Cook);
     restored.household.family[0].queue.clear();
     // The default solo appearance uses the second household slot.
     restored.household.selected = 1;
     tap("Cook at stove");
+    assert(restored.menus.panel == Panel::Interact);
+    restored.actions.choose(int(restored.actions.menu.actions.size()) - 1);
     assert(restored.household.family[1].current() && restored.household.family[1].current()->kind == Cook);
     assert(restored.homePrompt().kind == Target::None);
     restored.household.family[1].queue.clear();
@@ -1405,6 +1530,7 @@ static void validateCharacterSetup(const string& data, const string& file)
     restored.toggleHome();
     restored.toggleHome();
     assert((restored.avatar.center - p.entrance).length() < .001f);
+    validateKitchen(restored);
     assert(std::remove(file.c_str()) == 0);
 }
 

@@ -248,6 +248,8 @@ void GameUI::drawPhone()
     {
         if (p.kind == Trip)
             return game.city.places[p.target].name;
+        if (p.kind == Cook && p.target >= 0)
+            return string(Household::recipes[p.target].name);
         if (p.kind == Tea)
             return game.city.catalog[p.target].name;
         if (p.kind == Call && p.target >= 0)
@@ -621,7 +623,17 @@ void GameUI::drawPhone()
         for (int j = 0; j < 8 && page * 8 + j < int(directory.size()); ++j)
         {
             const auto& p = directory[page * 8 + j];
-            row(125 + 48.f * j, p.title + "   /   " + game.city.shopAt(p.id, p.sign).kind + "   /   " +
+            const auto& shop = game.city.shopAt(p.id, p.sign);
+            string kind = shop.kind;
+            for (int k : shop.stock)
+            {
+                const auto& item = game.city.catalog[k];
+                if (item.ingredient())
+                    kind = "Groceries";
+                if (item.category == "meal")
+                    kind = "Restaurant";
+            }
+            row(125 + 48.f * j, p.title + "   /   " + kind + "   /   " +
                 to_string(int(p.score / Units)) + " m", pin(p.point, p.title));
         }
         break;

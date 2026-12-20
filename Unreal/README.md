@@ -86,6 +86,22 @@ Press **K**, click the cash balance or open **Wallet** for today’s budget and 
 
 At home, open Activities to earn Tk 300–361 per design commission or cook using pantry ingredients. Delivery prices include a Tk 15 fee. A bus line pays a 20% share of positive operating margins after diesel and crew costs. The [economic data notes](Economy.md) describe the Dhaka price and wage sources, dates and game assumptions.
 
+## Food and cooking
+
+In solo play, open **P → Marketplace → Find local shops**. Tap a **Restaurant** or **Groceries** listing to pin its entrance.
+
+At a restaurant, walk to a table and press **E**. Select a meal to review the price and time before paying. Dining advances the clock by 20 minutes, including 10 minutes of preparation. You stay seated until you move. Takeaway takes 10 minutes and uses one bag slot. The counter also sells takeaway. Tea and snacks are available right at the counter.
+
+At Natun Bazaar, Nagar Plaza, Janata Store, Sabuj Store or Mayer Doa, buy rice, chicken or milk. The three stores also carry toast. Buy several items in one visit, then press **E** to close the list and **I** to check your bag. Select **Options** on raw ingredients or unwanted gifts to discard one without a refund. At home, press **E** beside the stove and choose **Put away food from bag**. Food and drinks move in bag order until the six pantry slots fill. **View pantry** lets you take items back.
+
+| Recipe | Ingredients | Game minutes |
+| --- | --- | --- |
+| Morog polao | Rice and chicken | 45 |
+| Payesh | Rice and milk | 30 |
+| Milk toast | Toast and milk | 10 |
+
+Each recipe reserves one purchase of each ingredient. Cancelling releases both. Finishing uses them, feeds your character and improves cooking skill and mood. Pantry contents and cooking progress survive saves. **Basic meal** still uses the daily staples covered by household bills.
+
 ## Street interactions
 
 Start at Sadarghat and walk toward Shital Tea House. When its name appears, tap E or click the prompt to enter. Use WASD or the arrow keys inside. Drag to adjust the view, scroll to zoom and press F to reset it. Walk to the counter and tap E to order milk tea for Tk 20 or pack it for later.
@@ -129,7 +145,9 @@ Run `./Play.command -DhakaCreatorSmoke -RenderOffscreen -unattended -nosound` to
 
 Run `./Play.command -DhakaCreatorSmoke -DhakaTransport -RenderOffscreen -unattended -nosound` to drive and park in Banasree, negotiate a rickshaw ride and get off early. The replay then places the player beside a stopped public bus to check boarding, riding and dismounting. Check `Saved/Transport-*.png` and the transport entries in the game log.
 
-Run `./Play.command -DhakaCreatorSmoke -DhakaHomeWalk -RenderOffscreen -unattended -nosound` to replay walking downstairs to the street, returning by lift, riding down and climbing back up to cook. Check `Saved/HomeWalk-*.png` for unobstructed views of the player on both routes. The game log records the prompt at each E press.
+Run `./Play.command -DhakaCreatorSmoke -DhakaFood -RenderOffscreen -unattended -nosound` to check restaurant service, buying two groceries in one visit, storing them and starting morog polao. The replay places the player at each stop. Inspect `Saved/Food-*.png` and check the game log for missing actions.
+
+Run `./Play.command -DhakaCreatorSmoke -DhakaHomeWalk -RenderOffscreen -unattended -nosound` to replay walking downstairs to the street, returning by lift, riding down and climbing back up to open the kitchen menu. Check `Saved/HomeWalk-*.png` for unobstructed views of the player on both routes. The game log records the prompt at each E press.
 
 Run `./Play.command -DhakaSmoke -RenderOffscreen -unattended -nosound` for a rendering check. This mode uses a separate `DhakaSmoke.sav` for a save and reload check and exits after 1385 frames. The screenshots in Saved include Sadarghat in daylight and at night (120 and 420), a divided avenue in Banani (480), a local overhead view of Ramna (540), the apartment, the city map and an indoor resident. Compare the two lake views (600 and 660) to check ripple motion and shoreline reflections. Frames 720 and 780 show the same busy junction 15 simulated seconds apart. Frames 840 through 1140 cover entering a tea house, walking to the counter, buying tea, checking the bag and leaving. Frames 1200 through 1320 show a market, a textile shop and a bank. Frame 1380 shows the household budget after buying tea. Smoke tests use Full effects by default. Add `-DhakaPerformance` to test Performance without changing the saved preference. Compare the same viewport and resolution settings after shader warmup.
 

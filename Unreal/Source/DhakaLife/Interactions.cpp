@@ -202,9 +202,12 @@ void Interactions::interact()
         {
             const auto& item = game.city.catalog[k];
             int price = history.price(day, item.price);
-            if (item.edible())
-                actions.push_back({Verb::Eat, item.name, k, price, item.category == "drink" ? 2 : 5});
-            actions.push_back({Verb::Pack, item.name, k, price});
+            bool meal = game.household.solo() && item.category == "meal";
+            if (meal && t.kind == Target::Store && !history.days)
+                menu.detail = game.city.keeper(t.id, t.sign) + "   /   Order at a table to dine in";
+            if (item.edible() && (!meal || t.kind == Target::Table))
+                actions.push_back({Verb::Eat, item.name, k, price, meal ? 20 : item.category == "drink" ? 2 : 5});
+            actions.push_back({Verb::Pack, item.name, k, price, meal ? 10 : 0});
         }
         if (history.invited(game.sim.clock))
             actions.push_back({Verb::AcceptTea, "Join " + game.city.keeper(t.id, t.sign) + " for Friday tea", -1, 0, 15});
@@ -273,6 +276,45 @@ void Interactions::listFares()
         menu.detail = "No nearby destinations connected by road";
 }
 
+void Interactions::openKitchen(bool storage)
+{
+    auto& h = game.household;
+    if (!h.solo() || !game.avatar.inside || game.avatar.home.hall())
+        return;
+    game.menus.open(Panel::Interact);
+    menu = {};
+    menu.target.title = "Kitchen   /   Pantry " + to_string(h.pantry.size()) + "/" + to_string(Household::Capacity);
+    menu.detail = storage ? "Take food back to your bag" : "Buy rice, chicken and milk at a bazaar or store";
+    if (storage)
+    {
+        menu.actions.push_back({Verb::Kitchen, "Back to recipes", 0});
+        for (int i = 0; i < int(h.pantry.size()); ++i)
+        {
+            const auto& item = game.city.catalog[h.pantry[i]];
+            menu.actions.push_back({Verb::Retrieve, "Take   /   " + item.name, i});
+        }
+        return;
+    }
+    menu.actions.push_back({Verb::StoreFood, "Put away food from bag"});
+    menu.actions.push_back({Verb::Kitchen, "View pantry", 1});
+    for (int i = 0; i < int(std::size(h.recipes)); ++i)
+    {
+        const auto& recipe = h.recipes[i];
+        string missing;
+        for (string id : {recipe.first, recipe.second})
+            if (h.availableIngredient(id) == 0)
+            {
+                if (!missing.empty())
+                    missing += " + ";
+                missing += id == "broiler" ? "chicken" : id;
+            }
+        string label = string(recipe.name) + "   /   " +
+                       (missing.empty() ? "Ready   " + string(recipe.ingredients) : "Need " + missing);
+        menu.actions.push_back({Verb::Prepare, label, i, 0, recipe.minutes});
+    }
+    menu.actions.push_back({Verb::Prepare, "Basic meal   /   Daily staples", -1, 0, h.make(Cook).duration});
+}
+
 void Interactions::openBag()
 {
     game.menus.open(Panel::Bag);
@@ -293,6 +335,8 @@ void Interactions::refreshBag()
             menu.actions.push_back({Verb::Use, item.name, i});
         else if (item.category == "apparel")
             menu.actions.push_back({Verb::Wear, item.name, i});
+        else if (game.household.solo())
+            menu.actions.push_back({Verb::InspectItem, item.name + "   /   Options", i});
         else
             menu.actions.push_back({Verb::Gift, item.name, i});
     }
@@ -321,7 +365,12 @@ void Interactions::choose(int action)
     auto& member = game.household.family[game.household.selected];
     int k = c.index;
     auto& note = menu.feedback;
-    const bool purchase = c.verb == Verb::Eat || c.verb == Verb::Pack;
+    const bool purchase = c.verb == Verb::Eat || c.verb == Verb::Pack || c.verb == Verb::Serve;
+    if (purchase && !game.sim.openNow())
+    {
+        note = "Closed. Come back after 06:15.";
+        return;
+    }
     if (purchase && !game.shops.remainingStock(t, k))
     {
         note = "Sold out. Come back tomorrow.";
@@ -359,6 +408,72 @@ void Interactions::choose(int action)
     Clip clip = Clip::Order;
     switch (c.verb)
     {
+    case Verb::InspectItem:
+    {
+        const auto& item = game.city.catalog[game.household.bag.at(k)];
+        game.menus.hits.clear();
+        menu.detail = item.name;
+        menu.actions = {{Verb::BackToBag, "Back to bag"}};
+        if (item.ingredient() && game.avatar.inside && !game.avatar.home.hall())
+            menu.actions.push_back({Verb::Kitchen, "Open kitchen", 0});
+        menu.actions.push_back({Verb::Discard, "Discard one   /   No refund", k});
+        note = item.ingredient() ? "Store ingredients at your apartment stove" : "Keep in bag or discard";
+        return;
+    }
+    case Verb::BackToBag:
+        openBag();
+        return;
+    case Verb::Discard:
+        game.household.bag.erase(game.household.bag.begin() + k);
+        openBag();
+        note = "Removed one item";
+        return;
+    case Verb::Kitchen:
+        openKitchen(k == 1);
+        return;
+    case Verb::StoreFood:
+    {
+        auto& h = game.household;
+        int moved = 0;
+        for (auto it = h.bag.begin(); it != h.bag.end() && h.pantry.size() < Household::Capacity;)
+        {
+            const auto& item = game.city.catalog[*it];
+            if (item.edible() || item.ingredient())
+            {
+                h.pantry.push_back(*it);
+                it = h.bag.erase(it);
+                ++moved;
+            }
+            else
+                ++it;
+        }
+        openKitchen();
+        note = moved ? "Stored " + to_string(moved) + " items" :
+               h.pantry.size() == Household::Capacity ? "Pantry full" : "No food in bag";
+        return;
+    }
+    case Verb::Retrieve:
+    {
+        auto& h = game.household;
+        int item = h.pantry.at(k);
+        if (h.bag.size() >= Household::Capacity)
+            note = "Bag full";
+        else if (!h.availableIngredient(game.city.catalog[item].id))
+            note = "Reserved for cooking";
+        else
+        {
+            h.bag.push_back(item);
+            h.pantry.erase(h.pantry.begin() + k);
+            openKitchen(true);
+        }
+        return;
+    }
+    case Verb::Prepare:
+        if (game.household.add(game.household.selected, game.household.make(Cook, k)))
+            game.menus.open(Panel::None);
+        else
+            note = game.notices.news;
+        return;
     case Verb::Pack:
         if (game.household.bag.size() >= Household::Capacity)
         {
@@ -366,23 +481,29 @@ void Interactions::choose(int action)
             return;
         }
         game.household.bag.push_back(k);
-        result = "Packed " + c.label;
+        result = "Packed " + game.city.catalog[k].name;
         break;
     case Verb::Eat:
+        if (game.household.solo() && game.city.catalog[k].category == "meal")
+        {
+            menu.detail = c.label + "   /   Tk " + to_string(c.price);
+            menu.actions = {{Verb::Serve, "Dine here", k, c.price, c.minutes},
+                            {Verb::Pack, "Take away", k, c.price, 10}};
+            menu.feedback = "Includes 10 min to prepare your order";
+            game.menus.hits.clear();
+            return;
+        }
+        [[fallthrough]];
+    case Verb::Serve:
         if (t.kind == Target::Table)
             game.avatar.room.table = t.point.X < 0 ? -1 : 1;
         game.household.eat(game.household.selected, k);
-        result = "Enjoyed " + c.label;
+        result = (c.verb == Verb::Serve ? "Served at table   /   " : "Enjoyed ") + game.city.catalog[k].name;
         break;
     case Verb::Use:
     case Verb::Wear:
     case Verb::Gift:
     {
-        if (c.verb == Verb::Gift && game.household.solo())
-        {
-            note = "Meet a resident to share a gift";
-            return;
-        }
         const int bagItem = game.household.bag[k];
         if (c.verb == Verb::Wear)
         {
@@ -535,13 +656,18 @@ void Interactions::choose(int action)
         result = game.city.keeper(t.id, t.sign) + "   “You’re a regular! 10% off from tomorrow.”";
     if (c.price && c.verb != Verb::Deposit)
     {
-        Account account = purchase && game.city.catalog[k].edible()            ? Account::Food
-                        : c.verb == Verb::Ride || c.verb == Verb::Board ? Account::Travel
-                                                                        : Account::Shopping;
+        const bool food = purchase && (game.city.catalog[k].edible() || game.city.catalog[k].ingredient());
+        Account account = food ? Account::Food :
+                          c.verb == Verb::Ride || c.verb == Verb::Board ? Account::Travel : Account::Shopping;
         game.household.budget.post(account, -c.price);
     }
     member.clamp();
-    if (game.menus.panel == Panel::Budget)
+    // Keep the grocery list open so a recipe can be bought in one visit.
+    bool groceries = false;
+    if (game.household.solo() && c.verb == Verb::Pack && !c.minutes)
+        for (int item : game.city.shopAt(t.id, t.sign).stock)
+            groceries |= game.city.catalog[item].ingredient();
+    if (game.menus.panel == Panel::Budget || groceries)
     {
         note = result;
         game.notices.sound("chime");
@@ -571,6 +697,6 @@ void Interactions::choose(int action)
         game.avatar.interactionPoint = {game.avatar.room.pos.X, -1.35f};
     game.avatar.gestureUntil = game.avatar.transfer ? 0 : game.scene.seconds + 1.45f;
     game.notices.news = result + (c.price ? "   -Tk " + to_string(c.price) : "");
-    game.notices.sound(c.verb == Verb::Eat ? (game.city.catalog[k].category == "drink" ? "sip" : "bite") : "chime");
+    game.notices.sound((c.verb == Verb::Eat || c.verb == Verb::Serve) ? (game.city.catalog[k].category == "drink" ? "sip" : "bite") : "chime");
 }
 } // namespace Dhaka

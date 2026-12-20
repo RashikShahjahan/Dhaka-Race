@@ -263,9 +263,16 @@ void GameUI::hud()
             string text = c.label;
             if (c.minutes)
                 text += "   " + to_string(c.minutes) + " min";
-            if (c.price)
+            bool bill = !actions.empty() && actions.front().verb == Verb::Serve;
+            if (c.price && !bill)
                 text += "   Tk " + to_string(c.price);
             auto run = [this, j]() { game.actions.choose(j); };
+            if (bill)
+            {
+                button({left, row, 430, 43}, text, run, j == 0);
+                row += 54;
+                continue;
+            }
             if (c.verb == Verb::Eat || c.verb == Verb::Pack)
             {
                 int count = game.shops.remainingStock(game.actions.menu.target, c.index);
@@ -284,16 +291,22 @@ void GameUI::hud()
             if (c.verb == Verb::Eat)
             {
                 bool drink = game.city.catalog[c.index].category == "drink";
-                button({left + 200, row, 138, 43}, string(drink ? "Drink" : "Eat") + "   " +
-                       to_string(c.minutes) + " min", run, true);
-                button({left + 346, row, 84, 43}, "Pack", [this, j]() { game.actions.choose(j + 1); });
+                bool meal = game.household.solo() && game.city.catalog[c.index].category == "meal";
+                if (meal)
+                    button({left + 200, row, 230, 43}, "Order or take away", run, true);
+                else
+                {
+                    button({left + 200, row, 138, 43}, string(drink ? "Drink" : "Eat") + "   " +
+                           to_string(c.minutes) + " min", run, true);
+                    button({left + 346, row, 84, 43}, "Pack", [this, j]() { game.actions.choose(j + 1); });
+                }
                 ++j;
             }
             else
             {
                 if (c.verb == Verb::Pack)
                 {
-                    button({left + 200, row, 230, 43}, "Buy", run, true);
+                    button({left + 200, row, 230, 43}, c.minutes ? "Take away   " + to_string(c.minutes) + " min" : "Buy", run, true);
                     row += 54;
                     continue;
                 }
@@ -304,7 +317,7 @@ void GameUI::hud()
                 if (c.verb == Verb::Wear)
                     text = "Apply colours   /   " + text;
                 if (c.verb == Verb::Gift)
-                    text = game.household.solo() ? text + "   /   Keep in bag" : "Give " + text + " to " + names[1 - game.household.selected];
+                    text = "Give " + text + " to " + names[1 - game.household.selected];
                 button({left, row, 430, 43}, text, run, j == 0);
             }
             row += 54;

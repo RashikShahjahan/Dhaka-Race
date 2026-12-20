@@ -135,6 +135,12 @@ bool SaveStore::save(const Game& game) const
                 line = i;
         put("TRANSPORT1", car.pos.X, car.pos.Y, car.dir.yaw(), line);
     }
+    if (profile.active() && !game.household.pantry.empty())
+    {
+        put("PANTRY1", game.household.pantry.size());
+        for (int item : game.household.pantry)
+            put(game.city.catalog[item].id);
+    }
     put("END");
     out.close();
     return out.good() && std::rename(tmp.c_str(), saveFile.c_str()) == 0;
@@ -567,6 +573,27 @@ bool SaveStore::restore(Game& game) const
     }
     if (lines.size() > 6 && publicIndex < 0)
         return false;
+    vector<int> pantry;
+    if (profile.active() && version == "PANTRY1")
+    {
+        if (!(in >> count) || count < 0 || count > Household::Capacity)
+            return false;
+        pantry.resize(count);
+        for (int& k : pantry)
+            if (!readItem(k) || !(game.city.catalog[k].edible() || game.city.catalog[k].ingredient()))
+                return false;
+        if (!(in >> version))
+            return false;
+    }
+    // Check all reservations before committing any of the loaded state.
+    auto freeItems = pantry;
+    for (const auto& resident : residents)
+        for (const auto& plan : resident.queue)
+            if (plan.kind == Cook && plan.target != -1)
+            {
+                if (!profile.active() || plan.automatic || !game.household.consumeRecipe(freeItems, plan.target))
+                    return false;
+            }
     if (version != "END")
         return false;
     game.household.profile = profile;
@@ -584,6 +611,7 @@ bool SaveStore::restore(Game& game) const
     game.avatar.room = visit;
     game.shops.sold = std::move(sales);
     game.household.budget.savings = bank;
+    game.household.pantry = std::move(pantry);
     game.household.bag = std::move(items);
     game.household.outfit[0] = colours[0];
     game.household.outfit[1] = colours[1];

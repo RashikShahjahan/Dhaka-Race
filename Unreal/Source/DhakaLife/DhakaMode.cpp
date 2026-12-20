@@ -492,6 +492,72 @@ void FDhakaStage::Tick(float Dt)
     {
         if (SmokeFrame < 0)
             Poll();
+        else if (CreatorPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaFood")))
+        {
+            const int Frame = ++SmokeFrame;
+            Input.Dt = .05f;
+            auto& Actions = Game.actions;
+            auto Choose = [&](Dhaka::Verb Verb, const char* Product = nullptr)
+            {
+                const auto& Choices = Actions.menu.actions;
+                for (int I = 0; I < int(Choices.size()); ++I)
+                    if (Choices[I].verb == Verb && (!Product || Game.city.catalog.at(Choices[I].index).id == Product))
+                    {
+                        Actions.choose(I);
+                        return;
+                    }
+                UE_LOG(LogTemp, Error, TEXT("Food playtest missing action at frame %d"), Frame);
+            };
+            if (Frame == 1)
+            {
+                Game.menus.setup.finish(Game);
+                Game.toggleHome();
+            }
+            if (Frame == 10)
+                FAssetCompilingManager::Get().FinishAllCompilation();
+            if (Frame == 1 || Frame == 61)
+            {
+                const char* Kind = Frame == 1 ? "hotel" : "market";
+                for (int I = 0; I < int(Game.city.sites.size()); ++I)
+                {
+                    int Model = Game.city.sites[I].model;
+                    if (Model < 1 || Model > 16)
+                        continue;
+                    const auto& Signs = Game.city.stores[Model];
+                    auto Sign = std::find_if(Signs.begin(), Signs.end(), [&](const Dhaka::Store& S) { return S.kind == Kind; });
+                    if (Sign != Signs.end())
+                    {
+                        Game.avatar.room = {I, int(Sign - Signs.begin()), {-2.f, 1.6f}};
+                        break;
+                    }
+                }
+            }
+            if (Frame == 14 || Frame == 66 || Frame == 90 || Frame == 105)
+                Game.event({Input.Width, Input.Height, 1, 6});
+            if (Frame == 30)
+                Choose(Dhaka::Verb::Eat, "kacchi");
+            if (Frame == 45)
+                Choose(Dhaka::Verb::Serve);
+            if (Frame == 81 || Frame == 89)
+                Choose(Dhaka::Verb::Pack, Frame == 81 ? "rice" : "broiler");
+            if (Frame == 91)
+                Game.event({Input.Width, Input.Height, 1, 15});
+            if (Frame == 101)
+            {
+                Game.toggleHome();
+                Game.avatar.home.pos = {-3, 0, 2.45f};
+            }
+            if (Frame == 115)
+                Choose(Dhaka::Verb::StoreFood);
+            if (Frame == 131)
+                Choose(Dhaka::Verb::Prepare);
+            for (int Shot : {28, 43, 59, 79, 99, 113, 129, 150})
+                if (Frame == Shot)
+                    FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
+                        FString::Printf(TEXT("Food-%03d.png"), Frame), false, false);
+            if (Frame == 155)
+                Game.quit = true;
+        }
         else if (CreatorPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaTransport")))
         {
             const int Frame = ++SmokeFrame;

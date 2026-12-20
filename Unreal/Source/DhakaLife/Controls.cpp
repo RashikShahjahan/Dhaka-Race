@@ -86,8 +86,10 @@ void Game::mapClick(V2 p, bool twice)
             return;
         if (id == 6)
             menus.open(Panel::Search);
+        else if (household.solo() && (id == 0 || id == 5))
+            actions.openKitchen();
         else if (id >= 0)
-            household.add(household.selected, household.make(household.solo() && tasks[id] == Meal ? Cook : tasks[id]));
+            household.add(household.selected, household.make(tasks[id]));
         return;
     }
     V2 point = scene.ground(p);
@@ -582,6 +584,7 @@ void Game::useHome()
         h.gate = true;
         notices.news.clear();
         break;
+    case Cook: actions.openKitchen(); break;
     case Door: h.door = !h.door; break;
     case Gate: h.gate = !h.gate; break;
     case CallLift: h.destination = h.pos.Y; break;

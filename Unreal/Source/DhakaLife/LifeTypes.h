@@ -175,6 +175,7 @@ struct Item
 {
     string name, category, id;
     int price;
+    bool ingredient() const { return id == "rice" || id == "broiler"; }
     bool edible() const
     {
         return category == "drink" || category == "meal" || category == "food" || category == "snack";
@@ -196,7 +197,7 @@ struct Prompt
     string title;
 };
 enum class Verb { Eat, Pack, Use, Wear, Gift, Greet, Directions, Schedule, Quote, Ride, Board, Deposit, Withdraw,
-                  Shift, Haircut, Rest, Profile, Share, AcceptTea };
+                  Shift, Haircut, Rest, Profile, Share, AcceptTea, Kitchen, StoreFood, Retrieve, Prepare, Serve, InspectItem, Discard, BackToBag };
 struct Choice
 {
     Verb verb;

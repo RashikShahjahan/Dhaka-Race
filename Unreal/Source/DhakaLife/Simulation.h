@@ -197,7 +197,20 @@ struct Household
     int bond = 32, selected = 0, palette = 0, upgrades = 0, visits = 0;
     bool autonomy = true;
     static constexpr int Capacity = 6;
-    vector<int> bag{};
+    vector<int> bag{}, pantry{};
+    // Recipe indices are saved as Cook plan targets. Append new entries.
+    struct Recipe
+    {
+        const char *name, *ingredients, *first, *second;
+        int minutes;
+    };
+    static constexpr Recipe recipes[] = {
+        {"Morog polao", "Rice + chicken", "rice", "broiler", 45},
+        {"Payesh", "Rice + milk", "rice", "milk", 30},
+        {"Milk toast", "Toast + milk", "toast", "milk", 10}};
+    bool consumeRecipe(vector<int>& food, int recipe) const;
+    bool canPrepare(int recipe) const;
+    int availableIngredient(const string& id) const;
     int outfit[2] = {-1, -1};
     Look looks[2]{};
     void eat(int member, int product);
