@@ -5,6 +5,7 @@ namespace Dhaka
 void Population::planDay()
 {
     scheduleMinute = -1;
+    household.planSupply();
     int day = sim.clock / 1440;
     const auto calendar = sim.today();
     const auto festival = calendar.festival.venue ? city.gathering(calendar.festival, V2{}) : Gathering{};

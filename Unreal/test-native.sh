@@ -5,7 +5,7 @@ export DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer
 work=$(mktemp -d)
 trap 'rm -f "$work/test" "$work/test.sav" "$work/test.sav.tmp" "$work/preview.pcm"; rmdir "$work"' EXIT
 src=Source/DhakaLife
-simulation=("$src"/{City,Culture,Streetscape,Navigation,Traffic,Commutes,Player,Population,Commerce,Household,Residents,Social,Weather}.cpp)
+simulation=("$src"/{City,Culture,Infrastructure,Streetscape,Navigation,Traffic,Commutes,Player,Population,Commerce,Household,Residents,Social,Weather}.cpp)
 compiler=(xcrun clang++ -std=c++20 -O2 -Wall -Wextra -Werror -I"$src")
 case "${1:-}" in
     --systems)

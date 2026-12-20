@@ -303,6 +303,8 @@ struct Street
     bool divided;
     uint8_t basinSeed = 0;
     float waterDepth(V2 point, const Weather& weather) const; // centimetres
+    V2 deliveryLane() const { return (start + end) * .5f + along.side() * (width * .72f); }
+    bool flooded(const Weather& w) const { return waterDepth(deliveryLane(), w) >= 12; }
     V2 corner(int endIndex, int side, bool paving) const;
 };
 enum class TravelWay { Lane, Sidewalk };
@@ -594,6 +596,7 @@ enum class Panel
     Messages,
     Recreation,
     Events,
+    Services,
     Match,
     Careers,
     SideJobs,

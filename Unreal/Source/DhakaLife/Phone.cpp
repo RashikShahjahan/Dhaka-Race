@@ -262,8 +262,10 @@ void GameUI::drawStall(float x, float y)
             stall.staffed = !stall.staffed;
             note = stall.staffed ? "Staff will sell while you’re away" : "Counter service is now up to you";
         }, !stall.staffed);
+        int interval = game.population.teaInterval();
         line(433, !stall.stock ? "Sold out   /   Order more supplies" :
-             stall.staffed ? "Staff check for buyers every " + to_string(stall.serviceInterval()) + " min" :
+             stall.staffed && interval < stall.serviceInterval() ? "Cricket crowd   /   Orders every " + to_string(interval) + " min" :
+             stall.staffed ? "Staff check for buyers every " + to_string(interval) + " min" :
                              "Press E at your counter to serve a buyer.");
         line(460, game.sim.service() + "   /   Net income in Wallet");
     }
@@ -1032,6 +1034,86 @@ void GameUI::drawPhone()
         }
         break;
     }
+    case Panel::Services:
+    {
+        title("City services");
+        int now = game.sim.clock % 1440, start = home.outageStart();
+        bool off = home.blackout();
+        string address = game.city.places[home.profile.district].name + " #" + to_string(home.profile.building + 1);
+        c.rect({0, 91, 338, 176}, off ? 0xffe3cb : mint, 255, 16);
+        c.label({12, 100, 314, 28}, address + (off ? "   /   Power cut" : "   /   Grid online"), 19, ink);
+        c.label({12, 133, 314, 24}, start < 0 ? "No outages today" :
+                string(start == SupplyRoute::Noon ? "Flood outage" : "Maintenance") +
+                "   " + timeOf(start) + " – " + timeOf(start + 120), 16, off ? rust : teal);
+        c.label({12, 160, 314, 24}, string("Lift ") + (home.liftOn() ? "on" : "off · take stairs") +
+                "    /    Pump " + (home.pumpOn() ? "on" : "off"), 16, ink);
+        c.label({12, 188, 314, 24}, "Tank   " + to_string(home.water) + " / " + to_string(Household::Tank) +
+                " L     ·     Shower   " + to_string(Household::ShowerLitres) + " L", 16, ink);
+        c.rect({12, 218, 312, 7}, paper);
+        if (home.water)
+            c.rect({12, 218, 312.f * home.water / Household::Tank, 7}, teal);
+        c.label({12, 232, 314, 24}, home.pumpOn() ? "The pump tops up the shared tank." :
+                "Neighbours draw 15 L every 15 min.", 15, teal);
+        int d = home.profile.district;
+        if (!game.avatar.room && !game.avatar.inside && nearestClub() != d)
+            c.button({0, 547, 338, 38}, page ? "Show home district" : "Show nearby deliveries",
+                     [this]() { page = !page; });
+        if (game.avatar.room)
+        {
+            const auto& room = game.avatar.room;
+            for (int i = 0; i < int(home.supply.size()); ++i)
+            {
+                const auto& route = game.city.suppliers[i];
+                if ((room.site == route.kitchen.id && room.sign == route.kitchen.sign) ||
+                    (room.site == route.tea.id && room.sign == route.tea.sign))
+                {
+                    d = i;
+                    break;
+                }
+            }
+        }
+        else if (!game.avatar.inside && page)
+            d = nearestClub();
+        if (size_t(d) >= home.supply.size())
+            break;
+        const auto& route = game.city.suppliers[d];
+        const auto& day = home.supply[d];
+        info(278, game.city.places[d].name + "   /   Lunch deliveries", ink, 19);
+        if (route.meal < 0)
+        {
+            info(310, "No local supplier listed.");
+            break;
+        }
+        bool late = day.late(now);
+        int left = game.shops.remainingStock(route.kitchen, route.meal);
+        info(310, route.kitchen.title + "   /   Egg fried rice   " + to_string(left) + " left", teal, 15);
+        info(338, now < SupplyRoute::Noon ? "Van due at noon   /   Checks every 30 min" :
+                  late ? "Flood delay   /   Delivery at " + timeOf(day.arrival) :
+                  "Restocked at " + timeOf(day.arrival) + (day.arrival > SupplyRoute::Noon ? " after flooding" : ""),
+             late ? rust : ink);
+        if (route.street >= 0)
+        {
+            const auto& road = game.city.streets[route.street];
+            V2 point = road.deliveryLane();
+            int depth = int(road.waterDepth(point, game.sim.weather));
+            row(377, "Pin supply road   /   " + to_string(depth) + " cm of water", pin(point, "Supply road"), late);
+        }
+        half(0, 428, "Pin restaurant", pin(route.kitchen.point, route.kitchen.title));
+        if (route.drink >= 0)
+        {
+            half(1, 428, "Pin tea stall", pin(route.tea.point, route.tea.title));
+            info(477, route.tea.title + "   /   Milk tea   " +
+                      to_string(game.shops.remainingStock(route.tea, route.drink)) + " left", ink);
+            if (day.lastBuyer >= 0)
+            {
+                info(501, to_string(day.diverted) + " switched to tea when rice ran out.", rust, 15);
+                info(524, "Latest customer   /   " + game.population.people[day.lastBuyer].name, teal, 14);
+            }
+            else
+                info(507, "If rice sells out, locals try the tea stall.");
+        }
+        break;
+    }
     case Panel::Events:
     {
         const auto calendar = game.sim.today();
@@ -1079,7 +1161,16 @@ void GameUI::drawPhone()
                     detail = "Wrapping up   /   Last entry has passed";
             }
             c.label({12, y + 63, 315, 26}, detail, 15, ink);
-            if (canJoin)
+            if (canJoin && event.cricket && t + Match::Minutes <= event.end)
+            {
+                c.button({12, y + 98, 152, 41}, event.action, [this, spot]() { attend(spot); });
+                c.button({173, y + 98, 153, 41}, "Play   /   20 min", [this]()
+                {
+                    open(Panel::Recreation);
+                    joinMatch(-1);
+                }, true);
+            }
+            else if (canJoin)
                 c.button({12, y + 98, 314, 41}, event.action, [this, spot]() { attend(spot); }, true);
             else
                 c.button({12, y + 98, 314, 41}, "Pin " + name, pin(spot.centre, event.name));
@@ -1152,7 +1243,8 @@ void GameUI::drawPhone()
         {
             info(440, "Shops   " + game.sim.today().hours());
             info(466, "00:00   Bills   Tk " + to_string(home.bills()));
-            c.button({170, 445, 168, 42}, "City events", go(Panel::Events), true);
+            c.button({170, 407, 168, 40}, "City services", go(Panel::Services), home.blackout());
+            c.button({170, 454, 168, 40}, "City events", go(Panel::Events), true);
         }
         else
         {

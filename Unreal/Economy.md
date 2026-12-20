@@ -15,7 +15,7 @@ With autonomy on, free housemates look for work from 07:00 to 19:00 when availab
 
 These are game settings. Deliveries pay Tk 50 plus Tk 1 per five straight-line metres up to Tk 200 extra, plus Tk 10 for each courier level above one. Cancelled and expired parcels pay nothing.
 
-A stall leases a spot at a tea counter for Tk 60 per calendar day, paid in advance. A kettle costs Tk 280. The grocer supplies ten cups for Tk 100 and the wholesaler supplies thirty for Tk 240. Storage holds sixty cups. Staff try a sale every 10, 20 or 30 minutes at prices of Tk 15, 20 or 25 respectively and earn Tk 4 per sale. You keep the full price when serving in person. The stall and employee share stock. Nearby adult buyers are simulated from district profiles, subject to wallet, inventory and daily snack limits. The host shop keeps its own retail stock.
+A stall leases a spot at a tea counter for Tk 60 per calendar day, paid in advance. A kettle costs Tk 280. The grocer supplies ten cups for Tk 100 and the wholesaler supplies thirty for Tk 240. Storage holds sixty cups. Staff try a sale every 10, 20 or 30 minutes at prices of Tk 15, 20 or 25 respectively and earn Tk 4 per sale. You keep the full price when serving in person. The stall and employee share stock. Nearby adult buyers are simulated from district profiles, subject to wallet, inventory and daily snack limits. The host shop keeps its own retail stock. During a cricket tournament, staffed stalls within 320 metres of the host club check for customers twice as often. Each sale still needs stock and a paying buyer.
 
 ## Daily bills
 

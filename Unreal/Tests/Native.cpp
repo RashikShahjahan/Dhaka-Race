@@ -1888,6 +1888,172 @@ static void validateCulture(Game& g)
               << ", detours " << detours << "/12, Ramadan dinner " << dinner << std::endl;
 }
 
+static void validateInfrastructure(const string& data, const string& file)
+{
+    Game g;
+    g.start(data, file);
+    auto& ui = g.menus;
+    auto& h = g.household;
+    auto& pop = g.population;
+    auto& a = g.avatar;
+    auto click = playerClick(g);
+    ui.setup.finish(g);
+    int district = h.profile.district;
+    const auto& route = g.city.suppliers[district];
+    assert(g.city.places[district].name == "Banasree");
+    std::map<std::pair<int, int>, int> doors;
+    for (size_t i = 0; i < g.city.places.size(); ++i)
+        if (g.city.places[i].kind == "district")
+        {
+            const auto& line = g.city.suppliers[i];
+            assert(line.street >= 0 && line.meal >= 0 && line.drink >= 0);
+            for (const auto& stop : {line.kitchen, line.tea})
+                assert(doors.emplace(std::make_pair(stop.id, stop.sign), int(i)).second);
+        }
+    assert(doors.size() == 300);
+    auto rice = [&]() { return g.shops.remainingStock(route.kitchen, route.meal); };
+    auto tea = [&]() { return g.shops.remainingStock(route.tea, route.drink); };
+    auto until = [&](int minute)
+    {
+        while (g.sim.clock % 1440 < minute)
+            g.minute();
+        pop.updatePeople();
+    };
+    // Compare this district at lunch on a dry day and in the following storm.
+    until(719);
+    assert(!rice() && tea() == 5);
+    until(720);
+    assert(rice() == 5 && !h.blackout());
+    while (g.sim.clock < 1440)
+        g.minute();
+    assert(rice() == 5 && tea() == 5);
+    until(719);
+    assert(h.liftOn() && !rice());
+    a.home.pos = {2, 0, 9};
+    g.useHome();
+    assert(a.home.moving());
+    until(720);
+    assert(h.blackout() && !h.pumpOn() && !h.liftOn());
+    // A car already in motion must finish at a safe landing.
+    Request frame{1280, 720};
+    frame.Dt = .2f;
+    g.sim.speed = 0;
+    for (int i = 0; i < 12; ++i)
+        g.tick(frame);
+    assert(!a.home.moving() && a.home.lift == HomeWalk::ground);
+    g.useHome();
+    assert(ui.panel == Panel::Services && !a.home.moving());
+    click("Pin supply road");
+    const auto& road = g.city.streets[route.street];
+    assert((ui.waypoint - road.deliveryLane()).length() < .001f && road.flooded(g.sim.weather));
+    int from = g.city.edges[3 * route.street], to = g.city.edges[3 * route.street + 1];
+    float cost = 0;
+    auto ride = g.city.path(from, to, g.city.events(g.sim), cost);
+    assert(!ride.nodes.empty() && cost > (g.city.nodes[from] - g.city.nodes[to]).length());
+    assert(!rice() && tea() == 4 && h.supply[district].diverted == 1);
+    int buyer = h.supply[district].lastBuyer;
+    auto& life = pop.people[buyer].life;
+    int wallet = life.wallet;
+    assert(life.orderDay == 1 && life.inventory.back() == route.drink);
+    assert(!pop.buyAt(buyer, route.tea, route.drink) && life.wallet == wallet && tea() == 4);
+    h.profile.building = 1;
+    assert(h.pumpOn() && !h.liftOn());
+    h.profile.building = 2;
+    assert(h.pumpOn() && h.liftOn());
+    h.profile.building = 0;
+    a.home = {};
+    a.home.pos = {-4, 0, .28f};
+    g.useHome();
+    int water = h.water;
+    g.minute();
+    assert(h.water == water - Household::ShowerLitres);
+    assert(g.save());
+    h.water = 0;
+    g.shops.sold.clear();
+    h.supply.clear();
+    assert(g.restore() && h.blackout() && !rice() && tea() == 4 && life.wallet == wallet);
+    assert(h.supply[district].lastBuyer == buyer && h.water == water - Household::ShowerLitres);
+    g.minute();
+    assert(h.water == water - Household::ShowerLitres);
+    until(750);
+    ui.open(Panel::Phone);
+    click("Calendar");
+    click("City services");
+    click("Pin restaurant");
+    assert((ui.waypoint - route.kitchen.point).length() < .001f);
+    g.toggleHome();
+    a.center = ui.waypoint;
+    g.actions.prompt = route.kitchen;
+    g.actions.interact();
+    assert(a.room);
+    a.room.pos = {2, 1.6f};
+    g.tick({1280, 720});
+    g.event({1280, 720, 1, 6});
+    assert(ui.panel == Panel::Interact && g.actions.menu.detail.find("Flooded") != string::npos);
+    int cash = h.budget.funds;
+    auto& actions = g.actions.menu.actions;
+    auto order = std::find_if(actions.begin(), actions.end(), [&](const Choice& c)
+        { return c.index == route.meal && c.verb == Verb::Pack; });
+    assert(order != actions.end());
+    g.actions.choose(int(order - actions.begin()));
+    assert(h.budget.funds == cash && g.actions.menu.feedback.starts_with("Sold out"));
+    ui.open(Panel::None);
+    until(839);
+    assert(!h.water && !h.add(h.selected, h.make(Shower)));
+    until(855);
+    assert(h.water == Household::Tank - 5 && !h.blackout() && h.liftOn());
+    int arrival = h.supply[district].arrival;
+    assert(arrival > 855 && !rice());
+    until(arrival);
+    assert(rice() == 5);
+    g.tick({1280, 720});
+    g.event({1280, 720, 1, 6});
+    click("Order or take away");
+    click("Take away");
+    assert(rice() == 4 && h.bag.back() == route.meal && h.budget.funds == cash - g.city.catalog[route.meal].price);
+    assert(g.save() && g.restore() && rice() == 4);
+    std::ifstream saved(file);
+    string text((std::istreambuf_iterator<char>(saved)), {});
+    auto section = text.find("SERVICES1 ");
+    assert(section != string::npos);
+    std::ofstream(file) << text.substr(0, section) << "SERVICES1 -1 0 END";
+    assert(!g.restore() && rice() == 4 && h.water > 0);
+    std::ofstream(file) << text.substr(0, section) << "END";
+    assert(g.restore() && h.water == Household::Tank);
+    assert(std::remove(file.c_str()) == 0);
+
+    // Independent Saturday snapshot at the host club.
+    g.explore(district);
+    g.sim.clock = 6 * 1440 + 839;
+    for (auto& person : pop.people)
+        person.journey = {};
+    g.transport.cycles.clear();
+    g.transport.hired.clear();
+    g.transport.buses.clear();
+    g.shops.sold.clear();
+    pop.planDay();
+    until(840);
+    auto festival = g.city.events(g.sim).festival;
+    assert(festival.place == district && festival.event.cricket && festival.contains(route.clubTea.point));
+    assert(g.shops.remainingStock(route.clubTea, route.drink) == 4);
+    h.stall = {route.clubTea.id, route.clubTea.sign, 5};
+    h.stall.paid = h.stall.kettle = h.stall.staffed = true;
+    assert(pop.teaInterval() * 2 == h.stall.serviceInterval());
+    assert(std::any_of(pop.people.begin(), pop.people.end(), [&](const Citizen& person)
+    {
+        return person.second.purpose == Visiting && festival.contains(person.seat[2]) &&
+               festival.event.live(person.second.start);
+    }));
+    click("Until ");
+    click("Watch cricket");
+    assert(g.sim.clock % 1440 == 855 && h.stall.sold == 1);
+    click("Until ");
+    click("Play   /");
+    assert(ui.panel == Panel::Match && ui.match.sport == Match::Cricket && g.sim.clock % 1440 == 875);
+    std::cout << "Infrastructure passed, " << doors.size() << " counters, Banasree delivery "
+              << arrival << " min, lift, tank, reload and tournament" << std::endl;
+}
+
 static void validateCharacterSetup(const string& data, const string& file)
 {
     Game g;
@@ -2201,6 +2367,7 @@ int main(int argc, char** argv)
     validateTraffic();
     Game g;
     validateCharacterSetup(argv[1], string(argv[2]) + ".solo");
+    validateInfrastructure(argv[1], string(argv[2]) + ".solo");
     g.start(argv[1], argv[2], false, false);
     validatePopulation(g);
     validateClimate(g);

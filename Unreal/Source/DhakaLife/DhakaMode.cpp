@@ -496,6 +496,64 @@ void FDhakaStage::Tick(float Dt)
     {
         if (SmokeFrame < 0)
             Poll();
+        else if (CreatorPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaInfrastructure")))
+        {
+            const int Frame = ++SmokeFrame;
+            Input.Dt = .05f;
+            auto& UI = Game.menus;
+            auto& Sim = Game.sim;
+            if (Frame == 1)
+            {
+                UI.setup.finish(Game);
+                Sim.speed = 0;
+                Sim.clock = 1440 + 660;
+                for (auto& Person : Game.population.people)
+                    Person.journey = {};
+                Game.transport.cycles.clear();
+                Game.transport.buses.clear();
+                Game.population.planDay();
+                for (int I = 0; I < 80; ++I)
+                    Game.minute();
+                Game.population.updatePeople();
+                Game.avatar.home.pos = {2, 0, 9};
+            }
+            const auto& Route = Game.city.suppliers[Game.city.home];
+            if (Frame == 10)
+                FAssetCompilingManager::Get().FinishAllCompilation();
+            if (Frame == 26 || Frame == 106)
+            {
+                UI.open(Dhaka::Panel::Services);
+                UE_LOG(LogTemp, Display, TEXT("Infrastructure %d, water %d, rice %d, switched %d"), Sim.clock % 1440,
+                       Game.household.water, Game.shops.remainingStock(Route.kitchen, Route.meal),
+                       Game.household.supply[Game.city.home].diverted);
+            }
+            if (Frame == 46)
+            {
+                Game.toggleHome();
+                Game.avatar.center = Game.transport.nearestSidewalk(Game.city.streets.at(Route.street).deliveryLane());
+            }
+            if (Frame == 66)
+            {
+                Game.avatar.center = Route.kitchen.point;
+                Game.avatar.room = {Route.kitchen.id, Route.kitchen.sign, {2, 1.6f}};
+            }
+            if (Frame == 76 || Frame == 140)
+                Game.event({Input.Width, Input.Height, 1, 6});
+            if (Frame == 90)
+            {
+                UI.open(Dhaka::Panel::None);
+                while (Sim.clock % 1440 < 970)
+                    Game.minute();
+                Game.population.updatePeople();
+            }
+            if (Frame == 126)
+                UI.open(Dhaka::Panel::None);
+            if (Frame == 166)
+                Game.quit = true;
+            if (Frame == 21 || Frame == 42 || Frame == 62 || Frame == 85 || Frame == 120 || Frame == 160)
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
+                    FString::Printf(TEXT("Infrastructure-%03d.png"), Frame), false, false);
+        }
         else if (CreatorPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaCulture")))
         {
             const int Frame = ++SmokeFrame;

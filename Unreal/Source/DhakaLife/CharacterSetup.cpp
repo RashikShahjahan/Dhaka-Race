@@ -167,6 +167,9 @@ void CharacterSetup::draw(Game& game)
         c.button({30 + 133.f * i, 235, 124, 46}, "#" + to_string(i + 1) + " / " +
                  to_string(game.city.buildings[choices[i]].floors) + " floors",
                  [&p, i]() { p.building = i; }, p.building == i);
+    constexpr const char* backup[] = {"No generator   /   Use stairs during outages",
+                                      "Generator   /   Water pump only", "Generator   /   Water pump and lift"};
+    c.label({30, 282, 390, 26}, backup[p.building], 15, teal);
     c.label({30, 310, 390, 32}, "Apartment", 18);
     for (int i = 0; i < 3; ++i)
         c.button({30 + 133.f * i, 350, 124, 46}, PlayerProfile::styles[i],

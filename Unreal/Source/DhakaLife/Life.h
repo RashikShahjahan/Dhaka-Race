@@ -157,7 +157,7 @@ struct Game
     Player avatar;
     Shops shops{city};
     Household household{city, sim, notices};
-    Population population{city, sim, avatar, household};
+    Population population{city, sim, avatar, household, shops};
     Transport transport{city, sim, population, avatar, household.budget, notices};
     Interactions actions{*this};
     GameUI menus{*this};

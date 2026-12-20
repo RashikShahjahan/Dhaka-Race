@@ -157,18 +157,26 @@ void Population::orderSnack(int id, int site)
     if (life.orderDay == sim.clock / 1440 || life.inventory.size() >= ResidentLife::Capacity)
         return;
     int choice = -1;
-    for (const auto& store : city.stores[city.sites[site].model])
-        for (int k : store.stock)
+    Prompt counter{};
+    counter.id = site;
+    const auto& signs = city.stores[city.sites[site].model];
+    for (int sign = 0; sign < int(signs.size()); ++sign)
+    {
+        Prompt shop{};
+        shop.id = site;
+        shop.sign = sign;
+        for (int k : signs[sign].stock)
             if (city.catalog[k].edible() && city.catalog[k].price <= life.wallet &&
+                (!household.solo() || shops.remainingStock(shop, k)) &&
                 (choice < 0 || k == life.favourite ||
                  (choice != life.favourite && city.catalog[k].price < city.catalog[choice].price)))
+            {
                 choice = k;
-    if (choice < 0)
-        return;
-    life.wallet -= city.catalog[choice].price;
-    life.inventory.push_back(choice);
-    life.orderDay = sim.clock / 1440;
-    life.feel(choice == life.favourite ? 5 : 2, -2);
+                counter = shop;
+            }
+    }
+    if (choice >= 0)
+        buyAt(id, counter, choice);
 }
 
 string City::keeper(int site, int sign) const

@@ -227,8 +227,10 @@ void Soundscape::update(const Game& g, float dt)
         loop("street", 0, opening, (day ? .10f : .05f) + door*.12f, 12, 1, 650+door*3400);
         loop("rain", 0, opening, rain*(.15f+.23f*door), 12, 1, 1200+door*6000);
         loop("tin", 0, ear, rain*.145f, 0, .89f, 3900);
-        loop("fan", 0, following ? ear : V2{.35f, -.45f}, .145f, 12, cafe ? 1.14f : .94f);
-        if (tv)
+        bool power = !home || !g.household.blackout();
+        if (power)
+            loop("fan", 0, following ? ear : V2{.35f, -.45f}, .145f, 12, cafe ? 1.14f : .94f);
+        if (power && tv)
             loop("tv", 0, home ? V2{-4, 2.8f} : V2{3.4f, -3}, .29f, 14);
         if (cooking || (open && cafe) || (following && g.population.people[g.avatar.tracked].activity == Eating))
         {

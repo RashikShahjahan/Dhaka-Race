@@ -10,6 +10,7 @@ struct StreetEvent
     const char* venue = nullptr; // otherwise at each district pin
     const char* action = nullptr;
     int price = 0, serveFrom = 0;
+    bool cricket = false;
     static constexpr int Minutes = 15;
     bool available(int t) const { return action && live(t) && t >= serveFrom && t + Minutes <= end; }
     bool live(int t) const { return start <= t && t < end; }

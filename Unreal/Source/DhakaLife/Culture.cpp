@@ -51,6 +51,11 @@ CityDay CityDay::forDay(int day)
         d.festival = {"Winter pitha stalls", 960, 1260, nullptr, "Eat warm pitha", 25};
     if (d.festival.end)
         d.closes = 1380;
+    else if (day % 7 == 6)
+    {
+        constexpr const char* grounds[] = {"Banasree", "Rampura", "Dhanmondi", "Mirpur 1"};
+        d.festival = {"Cricket tournament", 840, 1080, grounds[(day / 7) % 4], "Watch cricket", 0, 0, true};
+    }
     if (day % 7 == 5 && !d.ramadan)
         d.pause = {"Friday prayers", 750, 810};
     if (d.weekend && !d.holiday && !d.ramadan)
@@ -196,6 +201,7 @@ City::Events City::events(const SimulationClock& sim) const
     auto day = sim.today();
     int t = sim.clock % 1440;
     Events result{day.local(t)};
+    result.weather = sim.weather;
     if (day.festival.venue && day.festival.live(t))
         result.festival = gathering(day.festival, {});
     return result;

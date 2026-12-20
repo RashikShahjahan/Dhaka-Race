@@ -104,6 +104,11 @@ void Game::minute(bool moveBuses, int onShift)
         population.planDay();
     }
     transport.commuteMinute();
+    if (household.solo())
+    {
+        household.utilityMinute();
+        population.supplyMinute();
+    }
     household.advance(onShift);
     if (household.solo())
     {

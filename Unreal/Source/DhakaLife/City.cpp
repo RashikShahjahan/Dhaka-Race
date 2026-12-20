@@ -275,6 +275,7 @@ void City::loadData(const string& data, vector<Citizen>& people)
     r.bytes(bones.data(), sizeof(bones));
     require(r.num() == 0x31444e45);
     dressStreets();
+    mapSuppliers();
     for (auto& s : sites)
         require(meshes.count(s.model));
     for (auto& p : people)
@@ -411,6 +412,8 @@ Route City::path(int start, int goal, const Events& active, float& costOut) cons
             float length = (nodes[a] - nodes[b]).length();
             if (active.local.end || active.festival.place >= 0)
                 length *= crowdDelay(arms[a][i], active);
+            if (active.weather.puddles > 0 && streets[arms[a][i]].flooded(active.weather))
+                length *= 4;
             float cost = costs[a] + length;
             if (cost >= costs[b])
                 continue;

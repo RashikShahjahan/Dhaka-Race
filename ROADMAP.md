@@ -138,12 +138,14 @@ Keep the street network, population, traffic, weather, spatial audio, procedural
 | --- | --- |
 | New games have one configurable player. Older saves retain Maya and Rafi. | Connect the chosen address to a walkable building interior. |
 | Household activity queues and a separate apartment view | Direct actions in furnished rooms connected to the street. |
-| Resident purchases and player shop stock are separate | Residents and players buy from the same stock. Deliveries replenish it. |
+| Residents and players share storefront stock. A noon supplier serves one restaurant per district. | Expand deliveries to more shops and products. |
 | Resident wages follow scheduled shifts | Track attendance and apply the job's pay rules to actual work. |
 | One independent public line per solo game and optional household lines | Expand the public network and add connections. |
 | Launches move along the river | Arrivals bring passengers to the terminal, fill nearby rides and generate foot traffic. |
 
-Use these situations to test the later phases.
+**Current build** — [Solo city services](Unreal/README.md#city-services) connect road flooding, lunch deliveries, resident purchases and apartment outages. Each district has one participating restaurant and tea counter. Residents and players draw from the same storefront stock. On tournament Saturdays, a host club attracts spectators and extra tea orders. Supply runs use timed road checks and an estimated detour. Individual delivery vans and utility networks are future work.
+
+Use these situations to test phase 9.
 
 - **A flooded road delays a supplier.** A restaurant runs short of ingredients, changes its menu and loses some customers to a nearby stall. The player can see why an item sold out.
 - **An apartment building loses power.** Backup power determines which lifts and pumps work. Stored water lasts until residents use it up or pumping resumes.

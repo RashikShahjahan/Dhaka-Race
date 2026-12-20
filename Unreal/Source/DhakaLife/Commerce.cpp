@@ -148,10 +148,19 @@ bool Population::sellTea(int id, bool employee)
     return true;
 }
 
+int Population::teaInterval() const
+{
+    const auto& stall = household.stall;
+    auto festival = sim.today().festival;
+    bool busy = stall.site >= 0 && festival.cricket && festival.live(sim.clock % 1440) &&
+                city.gathering(festival, {}).contains(city.sites[stall.site].point);
+    return stall.serviceInterval() / (busy ? 2 : 1);
+}
+
 void Population::businessMinute()
 {
     const auto& stall = household.stall;
-    if (stall.staffed && stall.ready() && sim.openNow() && sim.clock % stall.serviceInterval() == 0)
+    if (stall.staffed && stall.ready() && sim.openNow() && sim.clock % teaInterval() == 0)
         sellTea(-1, true);
 }
 

@@ -26,6 +26,8 @@ Open **P → Messages → Sports club** in solo play to pin the nearest [neighbo
 
 Open **P → Calendar → City events** in solo play for [neighbourhood gatherings](Unreal/README.md#city-events), shop breaks and festival locations. Follow a pin on foot and tap the street banner to join. Crowds can change your rickshaw route and the time a friend can meet.
 
+Open **P → Calendar → City services** to [track disruptions](Unreal/README.md#city-services) in solo play. Check the lift and water tank, pin a flooded road and see when a restaurant expects its next delivery. On tournament Saturdays, **City events** lets you watch or play cricket.
+
 [Phone](docs/phone.png) · [Apartment](docs/flat.png) · [City map](docs/citywide.png) · [Resident](docs/resident.png) · [Night street](docs/night.png) · [Banani avenue](docs/banani.png) · [Ramna from above](docs/ramna.png)
 
 ## Build and verify

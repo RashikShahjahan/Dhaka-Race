@@ -253,6 +253,21 @@ void Interactions::interact()
                 actions.push_back({Verb::Eat, item.name, k, price, meal ? 20 : item.category == "drink" ? 2 : 5});
             actions.push_back({Verb::Pack, item.name, k, price, meal ? 10 : 0});
         }
+        if ((kind == "hotel" || kind == "tea") && game.household.solo())
+        {
+            for (size_t d = 0; d < game.household.supply.size(); ++d)
+            {
+                if (!game.city.suppliers[d].serves(t))
+                    continue;
+                int now = game.sim.clock % 1440;
+                const auto& supply = game.household.supply[d];
+                if (supply.late(now))
+                    menu.detail = "Flooded road   /   Egg fried rice due at " + Ui::timeOf(supply.arrival);
+                else if (now < SupplyRoute::Noon)
+                    menu.detail = "Egg fried rice   /   Delivery due at noon";
+                break;
+            }
+        }
         if (history.invited(game.sim.clock))
             actions.push_back({Verb::AcceptTea, "Join " + game.city.keeper(t.id, t.sign) + " for Friday tea", -1, 0, 15});
         if (kind == "bank")
@@ -361,7 +376,14 @@ void Interactions::listFares()
     if (actions.empty())
         menu.detail = "No nearby destinations connected by road";
     else if (delayed)
-        menu.detail += menu.detail.empty() ? "Crowds" : "   /   Crowds";
+    {
+        if (!menu.detail.empty())
+            menu.detail += "   /   ";
+        if (active.local.end || active.festival.place >= 0)
+            menu.detail += "Crowds";
+        if (active.weather.puddles > 0)
+            menu.detail += (active.local.end || active.festival.place >= 0) ? " + flooding" : "Flooding";
+    }
 }
 
 void Interactions::openKitchen(bool storage)
@@ -463,7 +485,7 @@ void Interactions::choose(int action)
     }
     if (purchase && !game.shops.remainingStock(t, k))
     {
-        note = "Sold out. Come back tomorrow.";
+        note = "Sold out. Try another dish or shop.";
         return;
     }
     if (shared && game.shops.remainingStock(t, k) < 2)

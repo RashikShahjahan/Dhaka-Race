@@ -522,6 +522,13 @@ void GameUI::exploration()
             c.label({20, y, 212, 26}, condition, 14, mint, true);
         }
     }
+    if (game.avatar.inside && game.household.blackout())
+    {
+        c.rect({16, 135, 235, 52}, ink, 235, 12);
+        c.label({26, 138, 215, 24}, "Power cut until " + timeOf(game.household.outageStart() + 120), 16, gold);
+        c.label({26, 161, 215, 21}, "Tank " + to_string(game.household.water) + " L   /   City services", 14, mint);
+        c.hit({16, 135, 235, 52}, [this]() { open(Panel::Services); });
+    }
     if (game.household.solo() && game.avatar.onFoot())
     {
         auto here = game.city.nearbyEvent(game.sim, game.avatar.center);

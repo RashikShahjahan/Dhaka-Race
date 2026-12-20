@@ -261,7 +261,15 @@ void Scene::apartment()
     view(target, avatar.homeYaw, pitch, avatar.homeZoom, false);
     lights = {{{-3, 2, 2}, 5}, {{3, 2, -1}, 5}, {{0, 2, .5f}, 4}};
     if (household.solo())
+    {
         drawHall();
+        if (household.blackout())
+        {
+            lights.clear();
+            lights.push_back({{0, 1.9f, 6}, 3});
+            lights.push_back({{0, -.8f, 13}, 3});
+        }
+    }
 }
 // Sweep the camera boom against the same oriented footprints used for walking.
 // Instanced buildings have no Unreal collision. Work in each object's local

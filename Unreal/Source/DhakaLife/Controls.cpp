@@ -540,7 +540,7 @@ namespace Dhaka
 {
 namespace
 {
-enum HomeAction { EnterGate = 100, Door, Gate, CallLift, RideLift };
+enum HomeAction { EnterGate = 100, Door, Gate, CallLift, RideLift, LiftOff };
 }
 
 Prompt Game::homePrompt() const
@@ -562,6 +562,8 @@ Prompt Game::homePrompt() const
         return offer(Door, h.door ? "Close apartment door" : "Open apartment door");
     if (z > 13.45f && z < 14.68f && std::abs(x) < 1.2f)
         return offer(Gate, h.gate ? "Close street gate" : "Open street gate");
+    if (!household.liftOn() && x > 1.45f && z > 6.6f && z < 11.4f && !h.moving())
+        return offer(LiftOff, "Power cut   /   Use stairs");
     if (h.riding() && !h.moving())
         return offer(RideLift, h.lift == 0 ? "Lift to ground floor" : "Lift to apartment");
     if (x > 1.45f && z > 6.6f && z < 11.4f && !h.moving() && h.lift != h.pos.Y)
@@ -597,6 +599,7 @@ void Game::useHome()
     case Cook: actions.openKitchen(); break;
     case Door: h.door = !h.door; break;
     case Gate: h.gate = !h.gate; break;
+    case LiftOff: menus.open(Panel::Services); break;
     case CallLift: h.destination = h.pos.Y; break;
     case RideLift: h.destination = h.lift == 0 ? h.ground : 0; break;
     default: household.add(household.selected, household.make(Task(prompt.id))); break;

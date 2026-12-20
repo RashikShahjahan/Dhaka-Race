@@ -128,7 +128,9 @@ bool Household::add(int i, Plan p)
         return false;
     auto& a = family[i];
     auto& b = family[1 - i];
-    if (p.kind == Cook && p.target != -1 && !canPrepare(p.target))
+    if (solo() && p.kind == Shower && water < ShowerLitres)
+        notices.news = "Tank low   /   Wait for the pump to refill it";
+    else if (p.kind == Cook && p.target != -1 && !canPrepare(p.target))
         notices.news = "Put both ingredients in the pantry first";
     else if (p.kind == Tea && (size_t(p.target) >= city.catalog.size() || !city.catalog[p.target].edible()))
         notices.news = "Choose food or a drink for delivery";
@@ -328,6 +330,17 @@ void Household::advance(int onShift)
         }
         else if (p && !waiting(i))
         {
+            // A queued shower may reach the front after neighbours have
+            // used the reserve. Wait for water, then draw once, even on reload.
+            if (solo() && p->kind == Shower && !p->elapsed)
+            {
+                if (water < ShowerLitres)
+                {
+                    r.clamp();
+                    continue;
+                }
+                water -= ShowerLitres;
+            }
             ++p->elapsed;
             if (p->kind == Trip && p->elapsed > 5 && !p->met)
             {

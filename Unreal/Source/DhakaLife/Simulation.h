@@ -82,6 +82,22 @@ struct Footfall
     int start = 0, count = 0;
 };
 
+// One lunch supplier per district. The low spot is sampled on the
+// carriageway, in the same units and weather as the traffic simulation.
+struct SupplyRoute
+{
+    static constexpr int Noon = 720, Detour = 960;
+    Prompt kitchen{}, tea{}, clubTea{};
+    int meal = -1, drink = -1, street = -1;
+    bool serves(const Prompt& p) const { return kitchen.id == p.id && kitchen.sign == p.sign; }
+};
+
+struct SupplyDay
+{
+    int arrival = SupplyRoute::Noon, diverted = 0, lastBuyer = -1;
+    bool late(int t) const { return t >= SupplyRoute::Noon && t < arrival; }
+};
+
 // Shared geography, route queries and assets. Block pointers refer to nodes in this city.
 struct City
 {
@@ -108,6 +124,8 @@ struct City
     std::array<StreetBase, 4> streetBases{}; // normalised trunk and lamp bases for models 17, 18 and 20
     vector<uint8_t> siteDetail{};
     vector<BuildingPlan> buildings{};
+    vector<SupplyRoute> suppliers{};
+    void mapSuppliers();
     void dressStreets();
     vector<uint8_t> water{};
     std::map<std::pair<int, int>, Block> blocks{};
@@ -136,6 +154,7 @@ struct City
     {
         StreetEvent local{};
         Gathering festival{};
+        Weather weather{};
     };
     Events events(const SimulationClock& sim) const;
     float crowdDelay(int street, const Events& events) const;
@@ -211,6 +230,15 @@ struct TeaStall
 struct Household
 {
     PlayerProfile profile{};
+    vector<SupplyDay> supply{};
+    static constexpr int Tank = 120, ShowerLitres = 30;
+    int water = Tank;
+    void planSupply();
+    int outageStart() const;
+    bool blackout() const;
+    bool pumpOn() const { return !blackout() || profile.building >= 1; }
+    bool liftOn() const { return !blackout() || profile.building >= 2; }
+    void utilityMinute();
     int rent = Economy::Housing, prepaid = 0;
     int rentOffer() const { return rent * 27 / 10; }
     int bills() const { return Economy::Pantry + (prepaid ? 0 : rent); }
@@ -279,6 +307,9 @@ struct Population
     const SimulationClock& sim;
     const Player& avatar;
     Household& household;
+    Shops& shops;
+    void supplyMinute();
+    bool buyAt(int id, const Prompt& shop, int item);
     int totals[8]{};
     std::array<int, 8> fullTotals{};
     vector<Citizen> people{};
@@ -291,6 +322,7 @@ struct Population
     int customer(int site, int sign) const;
     void socialMinute();
     int teaBuyer() const;
+    int teaInterval() const;
     bool sellTea(int id, bool employee);
     void businessMinute();
     vector<ResidentLife> initialLives() const;

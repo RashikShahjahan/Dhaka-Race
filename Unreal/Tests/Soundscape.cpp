@@ -245,4 +245,12 @@ int main(int argc, char** argv)
     g.household.family[0].queue = {{Cook, 60}};
     auto house = record("Apartment", 6);
     assert(house.count("fan") && house.count("tv") && house.count("frying"));
+    // Evening maintenance cuts mains power but leaves the gas stove audible.
+    g.household.profile.district = 0;
+    g.sim.clock = 1110;
+    mix.update(g, .05f);
+    assert(g.household.blackout() && !find(mix, "fan") && !find(mix, "tv") && find(mix, "frying"));
+    g.sim.clock = 1200;
+    mix.update(g, .05f);
+    assert(!g.household.blackout() && find(mix, "fan") && find(mix, "tv"));
 }

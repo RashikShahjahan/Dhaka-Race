@@ -86,6 +86,16 @@ Press **K**, click the cash balance or open **Wallet** for today’s budget and 
 
 At home, open Activities to earn Tk 300–361 per design commission or cook using pantry ingredients. Delivery prices include a Tk 15 fee. A bus line pays a 20% share of positive operating margins after diesel and crew costs. The [economic data notes](Economy.md) describe the Dhaka price and wage sources, dates and game assumptions.
 
+## City services
+
+In solo play, open **P → Calendar → City services**. The top card follows your apartment wherever you go. Below it you can pin the delivery road, restaurant or tea stall for your home district. Use **Show nearby deliveries** when exploring another district. Inside a participating shop you see its own supply area. Each district uses a different pair of existing counters, sometimes across a district boundary.
+
+**Try the first Monday in Banasree.** Choose building #1 and look at City services around 12:20. The noon van is late, the power is out and the lift is off. Check the menu at Hotel Neelima and try the tea stall if egg fried rice has sold out. Check again at 14:00 for power and at 15:00 for the delivery.
+
+- **Roads and lunch.** Rickshaw routes favour drier roads. At 12 cm or more on the delivery lane, the supplier checks again in 30 minutes and takes a detour by 16:00. A delivery restores five portions of egg fried rice. From 11:10 to 12:30 named residents order from the same stock as you. If rice runs out they may spend their money on milk tea instead. The phone shows the latest customer who switched. Weather and demand continue while you are away.
+- **Power and water.** Flooding at the noon check cuts local power until 14:00. On dry days some districts have maintenance from 18:00 to 20:00. Building #1 has no generator, #2 backs up the pump, and #3 backs up the pump and lift. A moving lift finishes its trip. You can always take the stairs. Neighbours use 15 litres every 15 minutes from the shared 120-litre tank. A shower uses 30 litres when it starts. Queued showers wait if the tank runs low. A powered pump adds 10 litres per minute.
+- **Cricket.** On Saturdays without a seasonal event, check **Calendar → City events** for the 14:00–18:00 tournament. The host rotates between Banasree, Rampura, Dhanmondi and Mirpur 1. Within 12 metres, watch for 15 minutes or play a 20-minute last-over chase. Residents fit visits around their schedules. Spectators buy tea and staffed stalls within 320 metres serve twice as often.
+
 ## City events
 
 In solo play, open **P → Calendar → City events** to see the current or next neighbourhood activity and the next seasonal gathering. Tap **Pin** to mark the location. Walk within 12 metres and tap the street banner or reopen **City events**. A gold button appears when you can take part. Each visit takes 15 game minutes. Finish your current plan first and leave at least 15 minutes before the event ends.
@@ -164,7 +174,7 @@ Move next to a café table and tap E to order there. Eating or drinking seats yo
 
 [Interiors.cpp](Source/DhakaLife/Interiors.cpp) provides furnished rooms for the 16 street building models. Homes open to shared lobbies, hotels to dining rooms and mills to their packing counters. Outdoor fruit stalls serve you directly. Standalone landmarks and map-only venues have no doorway through this system.
 
-Each shop starts the day with five of each product, or two for apparel, gifts and flowers. At midnight all stock replenishes. A sold-out product stays unavailable at that address until then, including across saves.
+Each shop starts the day with five of each product, or two for apparel, gifts and flowers. At midnight all stock replenishes. In solo play residents also draw from these counters. The [lunch delivery](#city-services) replenishes egg fried rice at participating restaurants during the day. Other sold-out products stay unavailable at that address until midnight, including across saves.
 
 The clock pauses while the menu is open. Spending respects money reserved for household plans. Finish pending outings before starting another timed action.
 
@@ -198,6 +208,8 @@ Run `./Play.command -DhakaPhoneSmoke -RenderOffscreen -unattended -nosound` to c
 Run `./Play.command -DhakaCreatorSmoke -RenderOffscreen -unattended -nosound` to capture the three setup screens, apartment and street in `Saved/Creator-*.png`.
 
 Run `./Play.command -DhakaCreatorSmoke -DhakaTransport -RenderOffscreen -unattended -nosound` to drive and park in Banasree, negotiate a rickshaw ride and get off early. The replay then places the player beside a stopped public bus to check boarding, riding and dismounting. Check `Saved/Transport-*.png` and the transport entries in the game log.
+
+Run `./Play.command -DhakaCreatorSmoke -DhakaInfrastructure -RenderOffscreen -unattended -nosound` for a staged Banasree outage, supply road and restaurant visit. Compare `Saved/Infrastructure-*.png` before and after the delivery. The native test follows two lunches, saves during an outage and tries both tournament actions.
 
 Run `./Play.command -DhakaCreatorSmoke -DhakaCulture -RenderOffscreen -unattended -nosound` to capture the school run, ride quotes, pitha stalls, Book Fair and iftar in `Saved/Culture-*.png`. The native tests compare routes and crowds, check service breaks and reload a parcel during extended hours.
 
@@ -397,7 +409,7 @@ Press **L** and choose **People & shops**. Tap a resident to send a message whil
 
 Tap a shop in **People & shops** to pin the exact entrance. Buy something there on three different days with the same housemate. Starting the next day, the shopkeeper remembers your last order and gives you **10% off**. The menu shows the final price. On Fridays through 21:35 you can also join them for tea once that day. Tea takes 15 minutes and raises Social and Fun. Counters, displays and tables share a history. Other branches and signs have their own customers.
 
-[Social.cpp](Source/DhakaLife/Social.cpp) uses the resident ID and household data to generate stable traits and ties. At midnight, residents earn pay for completed shifts or receive household allowances, eat from their bags and make progress on savings, school, visits or errands. Reaching a goal improves their reputation and lifts the mood of people close to them. Nearby chats and purchases can change mood or inventory before midnight. Residents spend their own money and leave the player’s reserved shop stock alone. These are fictional gameplay values. Shopkeepers have address-based customer memories and no separate walking schedule.
+[Social.cpp](Source/DhakaLife/Social.cpp) uses the resident ID and household data to generate stable traits and ties. At midnight, residents earn pay for completed shifts or receive household allowances, eat from their bags and make progress on savings, school, visits or errands. Reaching a goal improves their reputation and lifts the mood of people close to them. Nearby chats and purchases can change mood or inventory before midnight. Residents spend their own money. In solo play, orders at a storefront reduce the stock available to the player. These are fictional gameplay values. Shopkeepers have address-based customer memories and no separate walking schedule.
 
 ## Character animation
 
@@ -441,6 +453,7 @@ The [DhakaRig commandlet](Source/DhakaRig/DhakaRig.cpp) builds the meshes, seque
 
 - [City.cpp](Source/DhakaLife/City.cpp) loads the city and finds routes with A*. [Population.cpp](Source/DhakaLife/Population.cpp) builds schedules and updates activity. [Commutes.cpp](Source/DhakaLife/Commutes.cpp) handles travel choices, boarding, fares and arrival times. [Residents.cpp](Source/DhakaLife/Residents.cpp) and [Social.cpp](Source/DhakaLife/Social.cpp) handle nearby behaviour and social memory.
 - [Household.cpp](Source/DhakaLife/Household.cpp) manages needs, plans and upgrades. [Commerce.cpp](Source/DhakaLife/Commerce.cpp) handles the budget, bank transfers, shop stock and loyalty. Available cash is calculated from the two live plan queues.
+- [Infrastructure.cpp](Source/DhakaLife/Infrastructure.cpp) pairs lunch counters with supply roads, resolves daily deliveries, and tracks apartment power and water.
 - [Traffic.cpp](Source/DhakaLife/Traffic.cpp) runs the bus services and local traffic. Bus payments go through the same budget as household purchases.
 - [Persistence.cpp](Source/DhakaLife/Persistence.cpp) reads and writes the versioned household save. It validates the records before applying them to the live systems.
 - [Interactions.cpp](Source/DhakaLife/Interactions.cpp) handles street and inventory actions. [World.cpp](Source/DhakaLife/World.cpp) builds the scene, camera and draw lists. Visible objects nominate nearby interaction targets during scene construction.

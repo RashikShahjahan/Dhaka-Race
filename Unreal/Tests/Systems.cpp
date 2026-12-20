@@ -95,7 +95,7 @@ int main()
     avatar.transfer = {};
     assert(avatar.onFoot());
 
-    Population population{city, sim, avatar, household};
+    Population population{city, sim, avatar, household, shops};
     Transport transport{city, sim, population, avatar, budget, notices};
     city.nodes = {{0, 0}, {60, 0}, {560, 0}, {1060, 0}, {1560, 0}, {2060, 0}, {2120, 0}};
     for (int k = 0; k < 6; ++k)

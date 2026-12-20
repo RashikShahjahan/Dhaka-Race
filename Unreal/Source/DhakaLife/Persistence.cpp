@@ -184,6 +184,12 @@ bool SaveStore::save(const Game& game) const
         for (const auto& [key, memory] : game.population.met)
             if (memory.games)
                 put(key.second, memory.games);
+        int affected = int(std::count_if(h.supply.begin(), h.supply.end(),
+                                         [](const SupplyDay& d) { return d.diverted > 0; }));
+        put("SERVICES1", h.water, affected);
+        for (int i = 0; i < int(h.supply.size()); ++i)
+            if (h.supply[i].diverted)
+                put(i, h.supply[i].diverted, h.supply[i].lastBuyer);
     }
     put("END");
     out.close();
@@ -751,6 +757,26 @@ bool SaveStore::restore(Game& game) const
         if (!(in >> version))
             return false;
     }
+    int water = Household::Tank;
+    std::map<int, SupplyDay> diversions;
+    if (profile.active() && version == "SERVICES1")
+    {
+        if (!(in >> water >> count) || water < 0 || water > Household::Tank ||
+            count < 0 || size_t(count) > game.city.suppliers.size())
+            return false;
+        for (int i = 0; i < count; ++i)
+        {
+            int district;
+            SupplyDay day;
+            if (!(in >> district >> day.diverted >> day.lastBuyer) ||
+                size_t(district) >= game.city.suppliers.size() || day.diverted < 1 || day.diverted > 5 ||
+                size_t(day.lastBuyer) >= lives.size() || game.population.people[day.lastBuyer].district != district ||
+                !diversions.emplace(district, day).second)
+                return false;
+        }
+        if (!(in >> version))
+            return false;
+    }
     if (unpaid > (t / 1440) * (rent + Economy::Pantry))
         return false;
     // Check all reservations before committing any of the loaded state.
@@ -830,6 +856,13 @@ bool SaveStore::restore(Game& game) const
     game.household.family[1] = std::move(residents[1]);
     game.sim.fraction = fraction;
     game.population.planDay();
+    game.household.water = water;
+    for (auto& [district, day] : diversions)
+    {
+        auto& restored = game.household.supply[district];
+        restored.diverted = day.diverted;
+        restored.lastBuyer = day.lastBuyer;
+    }
     for (size_t i = 0; i < missed.size(); ++i)
         if (missed[i])
         {
