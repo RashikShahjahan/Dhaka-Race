@@ -86,7 +86,7 @@ custom(-540,'BASE_COLOR',"""
     float tag=round(Finish*255);
     // Traffic is instanced with linear vertex colours. Keep the incandescent
     // lenses separate from the painted panels and muted upholstery.
-    float3 base=pow(saturate(Tint.rgb),Vehicle>.5 ? 1.18 : 2.2);
+    float3 base=pow(saturate(Tint.rgb),Vehicle>.5 ? 1.06 : 1.52);
     float3 p=Texture2DSample(Palette,PaletteSampler,float2(Coords.x,1-Coords.y)).rgb;
     if (Coords.x>=-1) base*=p;
     if(tag==120 || tag==30) {
@@ -101,18 +101,15 @@ custom(-540,'BASE_COLOR',"""
         float2 grid=abs(frac(Coords*11)-.5);
         base=lerp(base,float3(.55,.65,.84),.55*(1-smoothstep(.04,.09,min(grid.x,grid.y))));
     }
-    // Two frequencies of local grain give brushed trim a directional
-    // highlight and keep paint and glass smooth at the same viewing angle.
+    // Soft painted surfaces share one low-contrast wash in local space.
+    // Broader highlights distinguish the hard edges of ceramics and trim.
     float2 uv=float2(Local.x+.63*Local.y,Local.z+.42*Local.y);
-    float3 sampleRGB=sqrt(saturate(Texture2DSample(Grain,GrainSampler,uv*.009).rgb));
-    float3 brush=sqrt(saturate(Texture2DSample(Grain,GrainSampler,uv*float2(.003,.042)).rgb));
+    float2 wash=sqrt(saturate(Texture2DSample(Grain,GrainSampler,uv*.006).rg))-.5;
     float detail=1-smoothstep(.2,2,length(fwidth(Local)));
-    float2 bump=(float2(sampleRGB.r,brush.r)-.52)*detail;
-    float wear=sampleRGB.g-.5;
+    float2 bump=wash*detail;
     OutMETALLIC=0;
-    OutROUGHNESS=.78+.15*wear+.15*bump.x;
-    OutNORMAL=normalize(float3(.23*bump,1));
-    float dirt=Vehicle*(1-smoothstep(3,15,Local.z-6*wear))*(.36+.27*wear+.3*bump.y);
+    OutROUGHNESS=.82+.045*wash.y;
+    OutNORMAL=normalize(float3(.055*bump,1));
     if(tag==201) {
         float3 n=cross(ddx(WorldPos),ddy(WorldPos));
         n/=max(length(n),.000001);
@@ -120,32 +117,29 @@ custom(-540,'BASE_COLOR',"""
         // A soft sky band follows the curvature of the windshield.
         float3 ray=reflect(-Eye,n);
         float sky=smoothstep(-.07,.42,ray.z);
-        float3 haze=lerp(float3(.024,.029,.03),float3(.38,.46,.53),sky);
+        float3 haze=lerp(float3(.028,.06,.09),float3(.43,.64,.77),sky);
         float band=exp(-14*abs(ray.z-.19));
         base=base*.48+(haze*(.21+.56*edge)+band*.036)*(1-.88*Night);
-        OutROUGHNESS=.105+.065*wear;
+        OutROUGHNESS=.18;
         OutNORMAL=normalize(float3(.018*bump,1));
     } else if(tag==75) {
-        OutMETALLIC=.89;
-        OutROUGHNESS=.285+.16*wear+.12*(brush.g-.5);
-        OutNORMAL=normalize(float3(bump*float2(.05,.19),1));
+        OutMETALLIC=.64;
+        OutROUGHNESS=.37+.045*wash.y;
     } else if(tag==247 && Vehicle>.5) {
-        float warp=sin(uv.x*15)*sin(uv.y*11)*detail;
-        base*=.83+.21*wear+.064*warp;
-        OutROUGHNESS=.74+.16*wear;
-        OutNORMAL=normalize(float3(.26*bump+float2(.11*warp,0),1));
+        base*=.92+.08*wash.y;
+        OutROUGHNESS=.84;
     } else if(tag==244 && Vehicle>.5) {
-        base=base*.58+.008+.013*bump.x;
-        OutROUGHNESS=.79+.12*wear;
+        base=base*.64+float3(.014,.013,.022);
+        OutROUGHNESS=.82;
     } else if(tag==245) {
-        base*=1+Vehicle*.08*wear;
-        OutMETALLIC=Vehicle*.18;
-        OutROUGHNESS=.34-.115*Vehicle+.12*wear+.075*bump.x;
-        OutNORMAL=normalize(float3(.064*bump,1));
-    }
-    if(tag==244 || tag==245 || tag==75) {
-        base=lerp(base,float3(.145,.106,.077),dirt);
-        OutROUGHNESS=lerp(OutROUGHNESS,.82,dirt);
+        // A satin enamel body and a thin, pale rim on curved fenders.
+        float3 n=cross(ddx(WorldPos),ddy(WorldPos));
+        n/=max(length(n),.000001);
+        float rim=pow(1-saturate(abs(dot(n,Eye))),3);
+        base=lerp(base,float3(1,.91,.75),Vehicle*.085*rim);
+        OutMETALLIC=Vehicle*.075;
+        OutROUGHNESS=lerp(.38,.46,Vehicle)+.025*wash.y;
+        OutNORMAL=float3(0,0,1);
     }
     return base;
 """,dict(**common,Vehicle=(vehicle,''),Tint=(vertex,''),Local=(position,''),Grain=(grain,''),Eye=(eye,''),
@@ -253,7 +247,7 @@ for player in (False, True):
     link(local, '', position, '')
     grain = node(u.MaterialExpressionTextureObject, -1100, 1920, texture=noise)
     custom(-300,'BASE_COLOR',"""
-        float3 c=pow(saturate(Base.rgb),2.2);
+        float3 c=pow(saturate(Base.rgb),1.58);
         if (Enabled > .5) {
             if (Dye.x > .5) c=Cloth.rgb;
             if (Dye.y > .5) c=Trim.rgb;
@@ -279,9 +273,9 @@ for player in (False, True):
         float2 socket=(float2(cheek,Local.z)-float2(4.55,161.65))/float2(3.8,2.35);
         float2 underNose=float2(cheek*.55,(Local.z-155.9)*1.13);
         float2 blush=float2((cheek-5.3)*.29,(Local.z-157.4)*.4);
-        float shade=.31*exp(-dot(socket,socket))+.22*exp(-dot(underNose,underNose));
-        float3 tone=Base.rgb*float3(.83,.86,.91)*(.98+.075*bump.x-face*shade);
-        tone*=1+float3(.07,-.048,-.046)*face*exp(-dot(blush,blush));
+        float shade=.18*exp(-dot(socket,socket))+.12*exp(-dot(underNose,underNose));
+        float3 tone=Base.rgb*float3(.83,.86,.91)*(1-face*shade);
+        tone*=1+float3(.20,-.09,-.04)*face*exp(-dot(blush,blush));
         c=lerp(c,tone*(1+.31*Traits.z),skin);
         // The groom uses the same bind pose as the scalp and reserved negative
         // UVs across each ribbon. Filter the fibres as the head recedes.
@@ -292,25 +286,22 @@ for player in (False, True):
         float root=lerp(.78,1.26,ribbon*(.55-.45*Dye.y));
         float3 fibre=Base.rgb*float3(.81,.73,.56)+.003;
         if (Recolour>.5 && Region<.45) fibre=Hair.rgb*(.82+Base.r);
-        c=lerp(c,fibre*root*(1+.22*strands),locks);
-        // Break up the uniform complexion and soften the lip paint.
-        float2 pores=(sqrt(Texture2DSample(Grain,GrainSampler,uv*.075).rg)-.51)
-                      *(1-smoothstep(.06,.54,width));
-        c*=1+skin*(.08*pores.x+.044*(grain.g-.5));
+        c=lerp(c,fibre*root*(1+.065*strands),locks);
+        // Keep the cheek planes smooth and the lip paint soft.
         float lip=step(Local.x,-9)*step(152.9,Local.z)*step(Local.z,155.1)*step(cheek,4.25);
         c=lerp(c,float3(.33,.095,.066),.27*lip*(1-skin));
         // Shade the eye whites beneath the lid.
         float eyes=step(.52,Base.b)*(1-smoothstep(.45,1.15,dot(socket,socket)))*step(Local.x,-8);
-        c*=1-eyes*.52;
+        c*=1-eyes*.32;
         // A little warm indirect light in the deep shadows below brow and cheek.
-        OutEMISSIVE_COLOR = c*skin*.035;
+        OutEMISSIVE_COLOR = c*skin*.046;
         // Draped cloth gathers below the waist and at bent sleeves.
         float waist=exp(-abs(Local.z-97)*.08);
         float sleeve=smoothstep(14,21,cheek)*exp(-abs(Local.z-111)*.125);
         float folds=(waist+sleeve)*sin(Local.z*1.19+.33*cheek+sin(.41*Local.x)+grain.g);
         float drape=sin(.84*Local.y+.51*Local.x+.07*Local.z+1.2*grain.r);
         float pleat=(.55*folds+.45*drape)*(1-smoothstep(.65,4,width));
-        c*=1+fabric*(.064*weave.x*weave.y+.16*bump.x-.35*Wetness+.125*pleat);
+        c*=1+fabric*(.023*weave.x*weave.y+.048*bump.x-.23*Wetness+.145*pleat);
         // Faded checks and staggered woven motifs on a subset of street outfits.
         float2 loom=float2(Local.y+.7*Local.x, Local.z+.72*folds);
         float2 tile=loom/6.8;
@@ -321,15 +312,14 @@ for player in (False, True):
                     PrintSeed>.55 ? 1-smoothstep(.025,.068,abs(diamond-.22)) : 0;
         float dyeFade=(1-smoothstep(.28,1.8,width))*saturate(Dye.x)*print;
         c=lerp(c,Trim.rgb,.27*dyeFade);
-        c=lerp(c,dot(c,float3(.23,.67,.1)).xxx,fabric*(.104+.11*Traits.y));
-        float sheen=lerp(.82,.51,Wetness);
-        OutROUGHNESS=lerp(lerp(.72,.56-.09*Wetness,skin),sheen,fabric)
-                     +.12*bump.y+.035*fabric*weave.y;
-        OutSPECULAR=lerp(lerp(.38,.34,skin),.24,fabric)+.14*Wetness;
-        OutROUGHNESS=lerp(OutROUGHNESS,.43+.08*strands-.12*Wetness,locks);
-        OutSPECULAR=lerp(OutSPECULAR,.48,locks);
-        OutNORMAL=normalize(float3(.13*skin*pores+bump*lerp(.14,.23,fabric)+.057*fabric*weave
-            +float2(.089*locks*strands+.055*fabric*drape,.085*folds*fabric),1));
+        c=lerp(c,dot(c,float3(.23,.67,.1)).xxx,fabric*(.035+.055*Traits.y));
+        float sheen=lerp(.85,.64,Wetness);
+        OutROUGHNESS=lerp(lerp(.78,.70-.07*Wetness,skin),sheen,fabric)+.035*bump.y;
+        OutSPECULAR=lerp(lerp(.29,.235,skin),.18,fabric)+.09*Wetness;
+        OutROUGHNESS=lerp(OutROUGHNESS,.55+.026*strands-.09*Wetness,locks);
+        OutSPECULAR=lerp(OutSPECULAR,.36,locks);
+        OutNORMAL=normalize(float3(.04*bump+.014*fabric*weave
+            +float2(.032*locks*strands+.065*fabric*drape,.088*folds*fabric),1));
     """ + (detail if player else '') + """
         // Bind-pose coordinates keep the mud line attached through each stride.
         float fleck=.5+.25*sin(Local.x*2.1+Local.y)+.25*cos(Local.y*3.7+Local.z);
@@ -337,7 +327,7 @@ for player in (False, True):
         return lerp(c,float3(.116,.056,.021)*(.6+.7*fleck),Mud*shoe);
     """,dict(Base=(vertex,''),Region=(vertex,'A'),Dye=(dye,''),Cloth=(cloth,''),Enabled=(cloth,'A'),Trim=(trim,''),Wetness=(wet,''),
              Traits=(variation,''),PrintSeed=(variation,'A'),Mud=(mud,''),Local=(position,''),Hair=(hair,''),Recolour=(hair,'A'),Grain=(grain,''),**gaze,**face),
-           True,('ROUGHNESS','NORMAL','SPECULAR','EMISSIVE_COLOR'),rgb_emission=player)
+           True,('ROUGHNESS','NORMAL','SPECULAR','EMISSIVE_COLOR'),rgb_emission=True)
     custom(350,'WORLD_POSITION_OFFSET',"""
         float fabric = saturate(max(Dye.x,Dye.y));
         float hem = smoothstep(24,55,Local.z)*(1-smoothstep(116,148,Local.z));
@@ -403,9 +393,9 @@ custom(120,'EMISSIVE_COLOR',"""
     float3 r=reflect(-ViewDir,n);
     float grazing=pow(1-saturate(abs(dot(n,ViewDir))),4);
     float sky=smoothstep(.01,.52,r.z);
-    float horizon=exp(-13*abs(r.z-.215));
+    float horizon=exp(-9*abs(r.z-.215));
     OutOPACITY=.21+.105*sky+.51*grazing;
-    float3 mist=lerp(float3(.018,.037,.045),float3(.127,.193,.248),sky);
+    float3 mist=lerp(float3(.025,.051,.078),float3(.15,.255,.33),sky);
     return (mist+.11*horizon)*(1-.91*Night);
 """,dict(GlassNormal=(normal,''),ViewDir=(eye,''),Night=(night,'')),True,('OPACITY',))
 edit.recompile_material(material)

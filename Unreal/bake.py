@@ -14,6 +14,7 @@ import sys
 import tempfile
 
 import world
+from palette import SWATCHES, paint as P
 from models import STREET, STRIDES, TRAFFIC, block, models, number, read, text
 
 ROOT = Path(__file__).resolve().parent
@@ -23,9 +24,11 @@ import seed_city
 FIRST = ('Runa Arman Farah Imran Shila Tuhin Nadia Sohan Nabila Kamal Afsana Raihan Lamia '
          'Ishaan Rina Tamim Nusrat Joy Tithi Hasan Mousumi Sajid Keya Shuvo').split()
 LAST = 'Islam Hasan Rahman Das Sarker Khan Ahmed Roy Chowdhury Haque Karim Bose Hossain Ali Akter Biswas'.split()
-FABRICS = bytes.fromhex('b63546 285c8c 137567 d67228 743b81 e0a238 317d9a 56663f 753547 f4d6a3 345052 4c3b68 '
-                        '3461a8 d04f32 488d7f c06385 7291b2 36364a 39816b 932b53 d1bfae 785837 946aba 1f425e')
-TRIM = bytes.fromhex('efaa47 ffe1b0 3da59c c32f45 552949 315570 ff8254 87bba6')
+# Keep the original order of the seeded outfit choices.
+FABRICS = (P.Hibiscus, P.River, P.Bottle, P.Saffron, P.Plum, P.Mango, P.Peacock, P.Leaf,
+           0x933d50, P.Butter, 0x365963, 0x685087, P.Indigo, P.Coral, P.Lagoon, P.Rose,
+           P.Sky, P.Ink, P.Jade, 0xac355a, P.Peach, P.Chai, P.Lilac, 0x284767)
+TRIM = (P.Mango, P.Cream, P.Lagoon, P.Hibiscus, P.Plum, P.Indigo, P.Papaya, P.Mint)
 
 
 def table(city, name):
@@ -42,8 +45,9 @@ def appearance(i, age):
     key = mix(i)
     pair = 16 + key % 5 if age < 16 else 21 + key % 5 if age >= 65 else key % 16
     color = mix(i ^ 0x253a9)
-    a, b = 3 * (color % 24), 3 * ((color >> 8) % 8)
-    return struct.pack('<i3sB3sB', 4 + 2 * pair + i % 2, FABRICS[a:a+3], 255, TRIM[b:b+3], 255)
+    cloth = FABRICS[color % len(FABRICS)]
+    trim = TRIM[(color >> 8) % len(TRIM)]
+    return struct.pack('<i3sB3sB', 4 + 2 * pair + i % 2, cloth.to_bytes(3, 'big'), 255, trim.to_bytes(3, 'big'), 255)
 
 
 def routines(city, work):
@@ -248,7 +252,7 @@ def build(data, work, output, inspect=None):
     people, stops = residents(city, routines(city, work), districts, len(nodes) // 8)
     landmarks = [(i, p['style']) for i, p in enumerate(places) if p['kind'] == 'landmark']
     sources = [data / 'Art/Details.gz', data / 'Art/Transit.png', data / 'Art/Shopfronts.png',
-               ROOT / 'streetscape.py', ROOT / 'buildings.py']
+               ROOT / 'streetscape.py', ROOT / 'buildings.py', ROOT / 'palette.py', SWATCHES]
     sources.extend(sorted((city / 'Models').glob('*.glb')))
     sources.extend(sorted((data / 'Art/PolyHaven').glob('*.glb')))
     sources.extend(sorted((data / 'Art/Blender').glob('*.glb')))
@@ -340,6 +344,7 @@ def digest(path):
 def fingerprint(data):
     city = data / 'City'
     files = [ROOT / name for name in ('bake.py', 'world.py', 'models.py', 'buildings.py', 'streetscape.py', 'layout.cpp', 'Source/DhakaLife/LifeTypes.h')]
+    files.extend((ROOT / 'palette.py', SWATCHES))
     files.extend(city / name for name in ('dhaka.bin', 'routines.sha256', 'census.json',
                                           'places.json', 'world.json', 'contacts.json',
                                           'catalog.json', 'shops.json', 'stock.json', 'congestion.json', 'density.json', 'venues.json'))

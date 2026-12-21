@@ -5,6 +5,7 @@ import math
 import struct
 
 import buildings
+from palette import paint as P, repaint
 from streetscape import additions, transit_cabin
 
 
@@ -265,6 +266,15 @@ def combined_vehicle(parts):
     return (*attributes, b'', indices, b'', b'')
 
 
+# Only painted body panels (finish 245), before splitting near and distant traffic.
+LIVERIES = {
+    0xffbb28: P.Mango, 0x078457: P.Jade, 0xc52241: P.Hibiscus, 0xb51b3d: P.Coral, 0x107672: P.Peacock,
+    0x96c4b1: P.Mint, 0xdaa29f: P.Blush, 0xa1b6c6: P.Sky, 0xf5d392: P.Butter, 0xbda8bf: P.Lilac,
+    0xabcaa4: P.Lime, 0xf6af20: P.Mango, 0x32758a: P.Lagoon, 0x245463: P.Peacock, 0xe1e6db: P.Cream,
+    0x485466: P.Indigo, 0xeee5d0: P.Peach, 0xb73430: P.Coral, 0xd51d3e: P.Rose,
+}
+
+
 def traffic_parts(data):
     def load(name):
         path = data / 'Art/Blender' / (name + '.glb')
@@ -283,6 +293,7 @@ def traffic_parts(data):
             for i, wheel in enumerate(wheels):
                 yield 650 + 2*(chassis-21) + i, wheel, axles[chassis][i]
         body = load(name)
+        repaint(body[2], LIVERIES, finish=245)
         if 30 <= model <= 36:
             body = combined_vehicle((body,transit_cabin(model != 36)))
         yield 600+model, name, body
@@ -387,6 +398,9 @@ def models(data, places):
             # No triangle from the old building is written to the city archive.
             base = 'Base_'+name
             parts = {base: building_part(base)}
+            repaint(parts[base][2], {0xbeac91: P.Peach, 0xf6e5be: P.Cream, 0xf5d89e: P.Butter,
+                                     0x127458: P.Bottle, 0xa72d58: P.Rose, 0x2a4482: P.Indigo,
+                                     0x94262a: P.Hibiscus, 0x163c70: P.River, 0x72302d: P.Chai, 0x16513b: P.Jade})
             plate = list(parts[base])
             plate[6] = arrays[6]
             append(model, base, plate)

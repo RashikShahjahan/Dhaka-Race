@@ -6,7 +6,7 @@ namespace Dhaka
 namespace
 {
 using namespace Ui;
-constexpr int shell = 0x08181f, ivory = 0xfffbf1, rust = 0xa43e29;
+constexpr int shell = 0x201c32, ivory = Palette::Cream, rust = 0xa43e29;
 struct App
 {
     Panel panel;
@@ -14,11 +14,11 @@ struct App
     int color;
 };
 constexpr App apps[] = {
-    {Panel::Search, "Maps", 0x70d6bb},       {Panel::Messages, "Messages", 0xa1df88},
-    {Panel::Budget, "Wallet", 0xffbe60},     {Panel::Lines, "Transport", 0x82c7fc},
-    {Panel::Careers, "Careers", 0xc3b4ff},   {Panel::Marketplace, "Marketplace", 0xff9275},
-    {Panel::Plans, "Calendar", 0xffda89},    {Panel::Photo, "Camera", 0xd6e7ee},
-    {Panel::Contacts, "Contacts", 0xf4b3d2}
+    {Panel::Search, "Maps", Palette::Lagoon},      {Panel::Messages, "Messages", Palette::Lime},
+    {Panel::Budget, "Wallet", Palette::Mango},     {Panel::Lines, "Transport", Palette::Sky},
+    {Panel::Careers, "Careers", Palette::Lilac},   {Panel::Marketplace, "Marketplace", Palette::Papaya},
+    {Panel::Plans, "Calendar", Palette::Butter},   {Panel::Photo, "Camera", Palette::Mint},
+    {Panel::Contacts, "Contacts", Palette::Blush}
 };
 
 void icon(Canvas c, const App& app)
@@ -327,7 +327,7 @@ void GameUI::drawPhone()
     if (!encounter)
         screenUI.hit({0, 0, c.x - 25, h}, go(Panel::None));
     c.rect({-29, 5, 396, 659}, shell, 105, 41);
-    c.rect({-25, 0, 388, 658}, 0x638180, 255, 38);
+    c.rect({-25, 0, 388, 658}, Palette::Lagoon, 255, 38);
     c.rect({-23, 2, 384, 654}, shell, 255, 37);
     c.rect({-16, 9, 370, 640}, launcher ? ink : ivory, 255, 31);
     c.rect({123, 17, 92, 21}, shell, 255, 11);
@@ -419,7 +419,7 @@ void GameUI::drawPhone()
     case Panel::Phone:
     {
         constexpr const char* seasons[] = {"Pre-monsoon", "Monsoon", "Post-monsoon", "Winter"};
-        c.rect({0, 51, 338, 106}, 0x245055, 255, 19);
+        c.rect({0, 51, 338, 106}, 0x204b52, 255, 19);
         c.image({11, 58, 54, 54}, -3 - game.household.selected);
         c.label({77, 57, 251, 28},
                 "Tk " + to_string(game.household.budget.funds) +
@@ -438,7 +438,7 @@ void GameUI::drawPhone()
             float left = 13.f + 64 * i;
             c.label({left, 111, 55, 21}, needs[i++], 14, paper);
             c.rect({left, 136, 54, 5}, ink);
-            c.rect({left, 136, .54f * v, 5}, v < 25 ? 0xff7656 : 0x82deb5);
+            c.rect({left, 136, .54f * v, 5}, v < 25 ? Palette::Coral : Palette::Lagoon);
         }
         for (int j = 0; j < int(std::size(apps)); ++j)
         {
@@ -457,7 +457,7 @@ void GameUI::drawPhone()
                 open(app.panel);
             });
         }
-        c.rect({0, 493, 338, 48}, 0x245055, 255, 15);
+        c.rect({0, 493, 338, 48}, 0x204b52, 255, 15);
         for (int j = 0; j < 3; ++j)
         {
             Box b{j * 113.f, 493, 112, 48};
@@ -562,7 +562,7 @@ void GameUI::drawPhone()
             int price = history == game.shops.customers.end() ? item.price :
                         history->second.price(game.sim.clock / 1440, item.price);
             float y = tea ? 129 : 340;
-            c.rect({0, y, 338, 199}, pick.busy ? mint : 0xf2eadd, 255, 14);
+            c.rect({0, y, 338, 199}, pick.busy ? mint : 0xf9e6c4, 255, 14);
             c.rect({12, y + 12, 314, 10}, profile.cloth, 255, 3);
             for (int j = 0; j < 9; ++j)
                 c.rect({25 + 35.f * j, y + 12, 8, 10}, profile.trim, 255, 0);
@@ -1081,7 +1081,7 @@ void GameUI::drawPhone()
         int now = game.sim.clock % 1440, start = home.outageStart();
         bool off = home.blackout();
         string address = game.city.places[home.profile.district].name + " #" + to_string(home.profile.building + 1);
-        c.rect({0, 91, 338, 176}, off ? 0xffe3cb : mint, 255, 16);
+        c.rect({0, 91, 338, 176}, off ? Palette::Peach : mint, 255, 16);
         c.label({12, 100, 314, 28}, address + (off ? "   /   Power cut" : "   /   Grid online"), 19, ink);
         c.label({12, 133, 314, 24}, start < 0 ? "No outages today" :
                 string(start == SupplyRoute::Noon ? "Flood outage" : "Maintenance") +
@@ -1179,7 +1179,7 @@ void GameUI::drawPhone()
                 return;
             bool live = when.empty() && event.live(t);
             string name = game.city.places[spot.place].name;
-            c.rect({0, y, 338, 152}, live ? mint : 0xf3e8d6, 255, 15);
+            c.rect({0, y, 338, 152}, live ? mint : 0xf9e6c4, 255, 15);
             c.label({12, y + 7, 315, 27}, string(event.name) + "   /   " + (live ? "Now" : when), 19, ink);
             c.label({12, y + 36, 315, 24}, name + "   ·   " + timeOf(event.start) + " – " + timeOf(event.end),
                     16, teal);

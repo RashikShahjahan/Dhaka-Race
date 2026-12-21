@@ -222,7 +222,7 @@ void FDhakaStage::SetupWorld()
     Post.bOverride_AmbientOcclusionBias = true;
     Post.AmbientOcclusionBias = .85f;
     Post.bOverride_AmbientOcclusionPower = true;
-    Post.AmbientOcclusionPower = 2.35f;
+    Post.AmbientOcclusionPower = 1.45f;
     Post.bOverride_ScreenSpaceReflectionMaxRoughness = true;
     Post.ScreenSpaceReflectionMaxRoughness = .48f;
     Post.bOverride_ScreenSpaceReflectionQuality = true;
@@ -240,10 +240,10 @@ void FDhakaStage::SetupWorld()
     Sun = NewObject<UDirectionalLightComponent>(WorldRoot);
     Sun->SetMobility(EComponentMobility::Movable);
     Sun->SetAtmosphereSunLight(true);
-    Sun->SetLightSourceAngle(1.15f);
+    Sun->SetLightSourceSoftAngle(2.4f);
     Sun->SetShadowBias(.26f);
-    Sun->ContactShadowLength = .045f;
-    Sun->ContactShadowCastingIntensity = .92f;
+    Sun->ContactShadowLength = .028f;
+    Sun->ContactShadowCastingIntensity = .56f;
     Sun->RegisterComponent();
     // A broad, diffuse sky fill keeps faces and dark outfits readable in
     // the gaps between streetlights. Channel 1 is reserved for people.
@@ -264,7 +264,8 @@ void FDhakaStage::SetupWorld()
     // Let the renderer spread sky updates across frames. Synchronous
     // recapture every 30 game minutes stalled normal-speed apartment play.
     Sky->SetRealTimeCapture(true);
-    Sky->SetLowerHemisphereColor(FLinearColor(.035f, .03f, .026f));
+    // Warm light reflected up from the paving and floor.
+    Sky->SetLowerHemisphereColor(FLinearColor(.073f, .052f, .047f));
     Sky->RegisterComponent();
     Fog = NewObject<UExponentialHeightFogComponent>(WorldRoot);
     Fog->SetStartDistance(480);
@@ -367,34 +368,38 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
     // Preserve some contact under the chin without blackening the eye sockets.
     const bool CloseView = Window || CastingPreview ||
         (!V.Ortho && Game.avatar.shoulder && (Game.avatar.inside || Game.avatar.room));
-    Lens->PostProcessSettings.AmbientOcclusionIntensity = Game.performanceMode ? 0.f : (CloseView ? .32f : 1.f);
+    Lens->PostProcessSettings.AmbientOcclusionIntensity = Game.performanceMode ? 0.f : (CloseView ? .20f : .53f);
     const bool Fill = (Outdoors || Window) && !V.Ortho;
     PedestrianFill->SetVisibility(Fill);
     if (Fill)
     {
         PedestrianFill->SetWorldRotation(FRotator(Window ? -14 : -29, Camera->GetActorRotation().Yaw + 24, 0));
-        PedestrianFill->SetLightColor(Window ? FMath::Lerp(FLinearColor(1,.87f,.78f), FLinearColor(.76f,.89f,1), Day) :
-            FMath::Lerp(FLinearColor(.68f, .80f, 1), FLinearColor(1, .89f, .77f), Day));
+        PedestrianFill->SetLightColor(Window ? FMath::Lerp(FLinearColor(1,.87f,.78f), FLinearColor(1,.91f,.85f), Day) :
+            FMath::Lerp(FLinearColor(.79f, .81f, 1), FLinearColor(1, .89f, .82f), Day));
         PedestrianFill->SetIntensity(Window ? FMath::Lerp(1.38f, 1.88f, Day) :
-            FMath::Lerp(.85f, .29f, Day) + .23f * Weather.cloud);
+            FMath::Lerp(.82f, .62f, Day) + .14f * Weather.cloud);
     }
     const float Cloud = Outdoors ? Weather.cloud : .32f;
     Sun->SetWorldRotation(FRotator(-10 - 60 * FMath::Abs(Elevation), Azimuth, 0));
-    Sun->SetIntensity(FMath::Lerp(.52f, 4.1f + High * 2.1f, Day) * (1 - .75f * Cloud) * (Window ? 1-.43f*Day : 1) +
+    Sun->SetIntensity(FMath::Lerp(.46f, 3.55f + High * 1.58f, Day) * (1 - .68f * Cloud) * (Window ? 1-.43f*Day : 1) +
                       (Outdoors ? 4.8f * Weather.flash : 0));
     // Broaden shadows near the horizon and soften direct sun under cloud.
     const float Twilight = 4 * Day * (1 - Day);
-    Sun->SetLightSourceAngle(1.45f + 2.1f * Twilight + 6 * Cloud);
-    const auto Warm = FMath::Lerp(Window ? FLinearColor(1,.84f,.70f) : FLinearColor(1,.39f,.14f),
-                                   FLinearColor(1, .92f, .80f), High);
-    Sun->SetLightColor(FMath::Lerp(FMath::Lerp(FLinearColor(.35f, .54f, 1), Warm, Day),
+    Sun->SetLightSourceAngle(3.6f + 2.4f * Twilight + 6 * Cloud);
+    // Limit contrast in the cascaded shadow maps too. The contact map
+    // still anchors feet and tyres even under a fully overcast sky.
+    Sun->SetShadowAmount(1.f - Day * (.13f + .22f * Cloud));
+    const auto Warm = FMath::Lerp(Window ? FLinearColor(1,.84f,.70f) : FLinearColor(1,.54f,.29f),
+                                   FLinearColor(1, .88f, .72f), High);
+    Sun->SetLightColor(FMath::Lerp(FMath::Lerp(FLinearColor(.47f, .55f, 1), Warm, Day),
                                    FLinearColor(.61f, .77f, 1), Outdoors ? Weather.flash : 0));
     // Diffuse skylight replaces part of the direct light lost on overcast days.
-    const float Ambient = Outdoors ? FMath::Lerp(2.32f, 1.18f, Day) * (1 + .16f * Cloud)
-                                   : FMath::Lerp(1.92f, 1.02f, Day) * (1 - .24f * Cloud);
-    Sky->SetIntensity(Ambient +
+    const float Ambient = Outdoors ? FMath::Lerp(2.22f, 1.52f, Day) * (1 + .20f * Cloud)
+                                   : FMath::Lerp(1.85f, 1.24f, Day);
+    // Bright rain clouds otherwise wash out light vehicles against flooded streets.
+    Sky->SetIntensity(Ambient * (Outdoors ? 1.f - .32f * Day * Weather.rain : 1.f) +
                       (Outdoors ? .82f * Weather.flash : 0));
-    Sky->SetLightColor(FMath::Lerp(FLinearColor(.52f, .68f, 1), FLinearColor::White, Day));
+    Sky->SetLightColor(FMath::Lerp(FLinearColor(.66f, .70f, 1), FLinearColor(1,.97f,.95f), Day));
     SetWeatherLighting(Day, Twilight, Outdoors && !V.Ortho);
     const float Hour = Minute / 60;
     if (!Sky->IsRealTimeCaptureEnabled() && FMath::Abs(Hour - LastSkyHour) > .5f)
@@ -453,7 +458,7 @@ void FDhakaStage::ReadLights()
         // without a hot spot on the wall or a sharp circle at the kerb.
         Light->SetUseInverseSquaredFalloff(!Shop && !Street);
         Light->SetLightFalloffExponent(Shop ? 3.8f : 4.f);
-        FLinearColor Colour = Street ? FLinearColor(.69f, .83f, 1) : FLinearColor(1, .56f, .29f);
+        FLinearColor Colour = Street ? FLinearColor(1, .81f, .59f) : FLinearColor(1, .68f, .43f);
         if (Dining)
             Colour = FLinearColor(1, .78f, .57f);
         if (Shop)
@@ -462,12 +467,12 @@ void FDhakaStage::ReadLights()
             if (Atlas >= 1 && Atlas <= 16)
                 ReadTexture(Atlas); // An off-camera shop may still light the pavement.
             if (const auto* Sign = SignColours.Find(Atlas))
-                Colour = FMath::Lerp(Colour, *Sign, .36f);
+                Colour = FMath::Lerp(Colour, *Sign, .24f);
         }
         Light->SetLightColor(Colour);
-        Light->SetSpecularScale(Shop ? .24f : Street ? .52f : 1.f);
-        Light->SetSourceRadius(Street ? 13.f : Shop ? 19.f : 4.f);
-        Light->SetSoftSourceRadius(Shop ? 24.f : Street ? 15.f : 0.f);
+        Light->SetSpecularScale(Shop ? .18f : Street ? .32f : .48f);
+        Light->SetSourceRadius(Street ? 18.f : Shop ? 22.f : 7.f);
+        Light->SetSoftSourceRadius(Shop ? 28.f : Street ? 20.f : 9.f);
         Light->SetWorldLocation(FVector(P.Z, P.X, P.Y) * 100);
         Light->SetAttenuationRadius(Range * 100);
         Light->SetIntensity(Strength * Fade * (Street ? 2.05f : Shop ? 2.15f : 36.f * Range * Range));
@@ -510,8 +515,8 @@ void FDhakaStage::ApplyDisplaySettings()
     {
         const bool Fast = Game.performanceMode;
         auto& Post = Camera->GetCameraComponent()->PostProcessSettings;
-        Post.ScreenSpaceReflectionIntensity = Fast ? 0.f : 100.f;
-        Post.BloomIntensity = Fast ? 0.f : .36f;
+        Post.ScreenSpaceReflectionIntensity = Fast ? 0.f : 62.f;
+        Post.BloomIntensity = Fast ? 0.f : .24f;
         Sun->SetDynamicShadowDistanceMovableLight(Fast ? 3500 : 9500);
         Sun->SetDynamicShadowCascades(Fast ? 2 : 3);
         UE_LOG(LogTemp, Display, TEXT("Dhaka performance mode %s"), Fast ? TEXT("on") : TEXT("off"));

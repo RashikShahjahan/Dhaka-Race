@@ -390,7 +390,9 @@ At street zoom, [Stage.cpp](Source/DhakaLife/Stage.cpp) draws nearby foot, tyre 
 
 Run `./build-mac.sh` after editing a shader. [Exterior.py](Exterior.py) builds `M_Exterior` from [Exterior.ush](Exterior.ush) after the road material has generated its shared noise texture. Street model IDs select building, foliage, stall and lamp finishes. The terrain uses the baked land-cover colours to distinguish soil, park and river. The city map, interiors, characters and roads keep their own shading paths.
 
-[facades.py](facades.py) supplies shop joinery to the Blender generator. Vertex alpha codes 71–74 select steel, cement, ventilation grilles and brass. Codes 76 and 78 mark brick and glazing. The exterior shader adds rain streaks, plaster wear, brickwork and glass highlights.
+[facades.py](facades.py) supplies shop joinery to the Blender generator. Vertex alpha codes 71–74 select steel, cement, ventilation grilles and brass. Codes 76 and 78 mark brick and glazing. The exterior shader uses broad plaster tones, soft brick edges and restrained glass highlights.
+
+[DhakaMode.cpp](Source/DhakaLife/DhakaMode.cpp) sets the sun size, shadow strength, sky fill and local lights. [WeatherRender.cpp](Source/DhakaLife/WeatherRender.cpp) adjusts the light and haze with the clock and weather. For the G2 look, keep plaster, pavement and textiles matte. Use broader highlights on painted vehicles and stronger reflections on glass and standing water. Check [both replay routes](../docs/art-direction.md#checking-a-change) after changing shared light levels.
 
 The mills use a separate Poly Haven roller door at close range. Tea sets and florist displays share the interior props and appear when the camera is in front of the shop and within five world units of the counter line. The farthest detail level omits the added fittings, including connected strips of awning trim. Run `./Play.command -DhakaFacadeSmoke -RenderOffscreen -unattended -nosound` to inspect all 16 building fronts with their district details in `Saved/Facade-01.png` through `Saved/Facade-16.png`.
 

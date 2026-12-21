@@ -2,9 +2,9 @@
 
 Dhaka Life is an open-ended, offline life simulator. Create one character, choose a home in Dhaka and decide how to spend the day. The city keeps moving while you sleep, work, visit friends or spend an afternoon driving around.
 
-**Next milestone — one photorealistic street in Banasree.** Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features while we build and test the [graphics roadmap](#graphics-roadmap) on a playable 200-metre stretch of street. Keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test throughout.
+**Next milestone — a cute, handcrafted Dhaka across all 150 neighbourhoods.** Start with a shared palette, rounded shapes and expressive characters. Each [graphics phase](#graphics-development-order) changes a whole part of the game citywide. Use Banasree, Old Dhaka, Gulshan and Hatirjheel to check the results.
 
-The [project overview](README.md) and [Unreal guide](Unreal/README.md) describe the current build. G1 has a [packaged Road 5 baseline](docs/banasree.md). G2 is in progress on the same street.
+Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation, controls and existing saves, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
 
 ## Starting a new game
 
@@ -163,51 +163,43 @@ Extend those connections to waste collection, construction, healthcare, educatio
 
 ## Graphics roadmap
 
-Aim for the visual fidelity of a high-end open-world game at normal walking and driving distances. Use photographs and footage of Dhaka to judge how the streets, people and light should look. Keep the existing simulation, controls and saves working as the art changes.
+Make Dhaka feel like a bustling miniature city. From across the street, the player should recognize a tong by its scalloped canopy, a rickshaw by its curved hood and a familiar neighbour by their hair and clothes. Up close, let small details carry the scene, like a painted flower on a cup, a curl of steam and a customer's smile.
 
-### First visual milestone — 200 metres of Banasree
+![A tea seller passes a flowered cup to a smiling customer under a striped awning, with a painted rickshaw and balconies along the street](docs/tea-stall-concept.png)
 
-Choose a continuous route from a furnished apartment through its gate to a working tong and a restaurant. Include parked vehicles, moving traffic, pedestrians, trees, overhead cables, drains and worn road surfaces. The player should be able to buy tea, watch the handoff, walk to the restaurant, then drive back past both storefronts.
-
-Start G1 by recording that route in the current packaged build. Repeat it in daylight, at sunset, at night and in monsoon rain. Save the camera positions, game time, weather, traffic conditions and display settings so each phase can be compared against the same scenes.
-
-**G1 progress** — The [Road 5 replay](Unreal/README.md#road-5-graphics-baseline) follows two OpenStreetMap road segments through Avenue 03. The corner restaurant uses a mapped restaurant point. The apartment, tea counter, storefront art and services are simulated. Use the same route for both profiles and all four conditions. The photorealism and full-day playtests remain open.
-
-**G2 progress** — In solo play, press C to carry a shoulder view from the flat to the street and into shops. The [shoulder replay](Unreal/README.md#shoulder-camera-playtest) checks the apartment door, stairs, crowd and tea handoff. At a busy counter, stop facing the exchange to [see both faces and the cup](docs/banasree.md#framing-the-tea-handoff). The player now has a separate material for close views. The four original outfits have revised shoulders, denser hair and working cloth and trim dyes. The [character review](docs/banasree.md#character-review) compares the same player before and after the changes.
-
-[Maya and Rafi](docs/banasree.md#maya-and-rafi) use [Mint’s South Asian head models](MODEL_CREDITS.md#maya-and-rafi) on the shared gameplay rig. Both have sculpted hairstyles, stylized faces and animated eyes. Their first outfits are a woven red sari and an embroidered navy panjabi. [Compare the characters](docs/g2-casting.html) with the previous build. Other outfits and the crowd retain the Studio models.
-
-The [Mac rendering retest](docs/banasree.md#mac-rendering-retest) met the timing and memory budgets on both profiles in all four conditions. G2 remains open for facial realism, garment fit and sustained testing after two earlier crashes during rendering.
+*Tea stall concept art generated from the [current handoff](docs/g2-counter-day.png) and [Rafi’s portrait](docs/g2-panjabi-day.png). Use it as a guide to proportions, colour and mood. It shows the intended direction for the game.*
 
 ### Graphics development order
 
-Apply G1–G9 to the Banasree route first. Begin G10 once the street passes the [visual playtest](#visual-playtest).
+**The first G2 pass is playable in the editor.** G1 brought shared swatches to buildings, shop canopies, vehicle paint, clothing and the HUD. G2 adds softer shadows, warm fill light and matte finishes across the city. See the [daylight and rainy night captures](docs/art-direction.md#g2-in-the-game). Packaged performance checks remain open. Character shapes and rig proportions are next in G3.
 
-| Phase | Focus | Playable result |
+Work through shared assets, generators and materials. When the rickshaw changes, every street that uses it gets the new model. Keep neighbourhood differences in the building, planting and shop profiles. Run the [visual playtest](#visual-playtest) throughout.
+
+| Phase | Focus | What to build and check |
 | --- | --- | --- |
-| G1 | Rendering and performance | Establish a playable Apple M4 Mac profile and a higher-fidelity profile. Compare lighting, shadows, reflections and image stability on the same route. Set frame-time and memory budgets from the measurements. |
-| G2 | Player and camera | Follow a realistically proportioned player with a shoulder camera that handles doors, crowds and tight corners. Check skin, eyes, hair and clothing at conversation distance. |
-| G3 | Movement and interaction | Use motion capture and hand and foot placement to make walking, turning, climbing stairs, taking a cup and getting into a car feel natural. |
-| G4 | Architecture and materials | Build modular apartments and shops with visible interior depth, weathered concrete, exposed brick, balcony grilles, air conditioners and hand-painted Bangla signs. |
-| G5 | Street detail | Give the street uneven paving, patched asphalt, drains, tangled utility lines, posters, dust and litter. Keep kerbs and shop entrances walkable. |
-| G6 | Vehicles and traffic | Inspect a sedan, rickshaw, CNG and bus up close. Show interiors, glass, paint wear, wheel contact and suspension reacting to damaged roads. |
-| G7 | Vegetation, water and weather | Let wind move foliage, runoff collect around drains and tyres throw spray. Keep traffic and pedestrians visible through rain and haze. |
-| G8 | Residents and crowds | Give nearby residents distinct faces, builds, clothing and gestures. Show customers queuing and vendors serving them. Use simpler distant characters that retain their appearance as they approach. |
-| G9 | Lighting and colour | Balance sunlight, indoor light, shop signs, headlights and wet reflections. Keep faces and doorways readable as the camera moves between bright streets and shaded interiors. |
-| G10 | Citywide rollout | Stream detailed assets as the player moves. Test a contrasting district such as Old Dhaka, then expand in batches across all 150 neighbourhoods while preserving local character and performance. |
+| G1 | Art direction | Define a shared palette, character proportions, corner shapes and surface finishes. Apply the first colour pass to the city and HUD. Compare the same swatches on a shop, outfit, vehicle and phone screen. |
+| G2 | Rendering | Give the city soft shadows, warm light, matte surfaces and restrained highlights. Keep faces, entrances and traffic readable from bright mornings through monsoon nights. |
+| G3 | Characters | Give the player, Maya, Rafi, vendors and crowds rounded faces, sculpted hair and expressive eyes. Try adults around four heads tall. Check outfits, shoulder views, stairs, seats and hand reach before settling proportions. |
+| G4 | Architecture | Regenerate apartment and shop modules with rounded trim, balcony grilles, laundry, rooftop tanks and Bangla lettering. Keep entrances clear and match canopy colours to the Local guide. |
+| G5 | Transport | Restyle every vehicle family, from painted rickshaws and green CNGs to buses and launches. Check wheel contact, passenger fit, lights, boarding and driving views. |
+| G6 | Streets and weather | Round out tree crowns and street furniture. Simplify paving, roads and water. Add swaying leaves, rain splashes and puddles while keeping kerbs, crossings and flood depth visible. |
+| G7 | Interiors and food | Carry the same shapes and colours into apartments, restaurants and shops. Make furniture inviting, food recognizable and usable objects easy to spot and reach. |
+| G8 | Animation | Give walks a gentle bounce and conversations expressive glances and smiles. Keep feet planted on stairs, hands on the saucer and passengers aligned with seats. |
+| G9 | Interface | Redesign the creator, HUD, phone apps, maps, inventory and menus with illustrated icons and rounded panels. Check Bangla and English labels, prices, map pins and input prompts at play size. |
+| G10 | Citywide polish | Review all 150 neighbourhoods for missing assets, repetition and abrupt changes in detail. Refine local variations, fix clipping and verify performance and save compatibility. |
 
 ### Producing the artwork
 
-- **Build from local references.** Photograph or scan building fronts, paving, shop fittings and vehicles. Extend the [Blender library](Tools/Blender/README.md) with reusable parts at real-world scale. Record sources and licences in [model credits](MODEL_CREDITS.md).
-- **Author materials for close views.** Use photogrammetry and tools such as Substance 3D Painter to capture colour, surface relief and roughness. Check how plaster, fabric, metal and asphalt respond to dry and wet conditions.
-- **Develop characters at two levels of detail.** Use original stylized faces with expressive eyes and distinct profiles for the player and key residents. Test a lighter crowd rig alongside them. Fit saris, lungis, panjabis and everyday clothing to animated bodies and check cloth movement during interactions.
-- **Test the Unreal rendering pipeline early.** The [current renderer](Unreal/README.md#citywide-rendering) builds much of the scenery at runtime. Compare it with meshes prepared offline for the same storefront. Evaluate Lumen, Nanite, Virtual Shadow Maps and temporal upscaling on each target profile before adopting them.
+- **Shapes and variation.** Extend the [Blender library](Tools/Blender/README.md) with Geometry Nodes and Python. Keep shared settings for proportions, bevels and foliage density. Export evaluated meshes through the existing GLB and city bake pipeline. Preserve mesh IDs, attachment points, material attributes and collision clearances.
+- **Colour and decoration.** Paint reusable rickshaw panels, textile patterns and shop artwork in Krita. Use local references for details and record [asset credits](MODEL_CREDITS.md). Keep lettering legible when the artwork is reduced to game size.
+- **Materials and effects.** Keep Unreal Engine and the C++ simulation. Expose palette, roughness and weather controls in the [generated materials](Unreal/README.md#citywide-rendering). Use material instances for variations and shared parameters for citywide changes. Try Niagara for small effects such as steam and spray.
+- **Characters and interface.** Adapt the shared rig in Blender and use Unreal Control Rig to refine poses. Design reusable interface components in Figma and introduce UMG screens incrementally while retaining existing actions and bindings.
 
 ### Visual playtest
 
-Use the packaged game and the G1 route. Repeat these checks on both profiles in all four lighting and weather conditions before expanding beyond Banasree.
+Keep the [Road 5 baseline](docs/banasree.md), [shoulder replay](Unreal/README.md#shoulder-camera-playtest) and [character comparisons](docs/g2-casting.html). The G1 and G2 labels in those captures and tools refer to the earlier rendering and camera work. The phases above start a new sequence.
 
-1. **Compare the street with local references.** Capture the same views from the gate, tea counter and driver's seat. Check building scale, shop depth, material wear and the way light falls on faces and surfaces.
-2. **Review the route in motion.** Walk and drive in both directions. Turn the camera at the counter and in the crowd. Look for sliding feet, missed handoffs, clipping, flickering shadows, repeated faces and objects appearing abruptly.
-3. **Check the simulation.** Buy tea, verify the price and remaining stock in the Local guide, park and return home. Reload and confirm the wallet and parked vehicle still match. Repeat the [full-day playtest](#first-playable-milestone) to catch regressions outside the block.
-4. **Check performance.** Record hardware, resolution, render scale, median and 95th-percentile frame times, peak memory and visible stalls. Compare with the G1 budgets, including the busiest wet-weather drive. Resolve regressions before rolling the assets out to more districts.
+1. **Compare neighbourhoods.** Reuse the 200-metre Banasree route for the apartment, tea handoff and drive. Add repeatable views of dense shopfronts in Old Dhaka, an avenue in Gulshan and the waterfront at Hatirjheel. Record camera, time, weather and traffic so each change can be compared with the previous build.
+2. **Check the whole city.** Run the [native checks](Unreal/README.md#citywide-rendering) across all 201 spawn points. Check both Local guide entrances in every neighbourhood. Walk and drive through the sample areas, watching for blocked paths, missing artwork, sudden changes in detail and camera clipping. Inspect the HUD in normal play as the Road 5 replay hides it.
+3. **Play through a day.** Complete the [full-day playtest](#first-playable-milestone), including a rainy trip. Check the tea price and stock, exchange numbers, park, return home and reload. Verify the wallet, contact, groceries and parked vehicle. Open existing solo and household saves too.
+4. **Measure the packaged game.** Run the [Road 5 replay](Unreal/README.md#road-5-graphics-baseline) on M4 and High in daylight, sunset, night and monsoon rain. Compare median and 95th-percentile frame times, driving, stalls and peak memory against the [recorded budgets](docs/banasree.md#provisional-budgets-for-the-next-graphics-pass). Repeat under sustained load to check the [earlier Mac crashes](docs/banasree.md#mac-rendering-retest).

@@ -96,18 +96,20 @@ void FDhakaStage::SetWeatherLighting(float Day, float Twilight, bool Outdoors)
                    : W.season == Dhaka::Season::PreMonsoon ? FVector4(1.055, 1.015, .94, 1)
                    : W.season == Dhaka::Season::PostMonsoon ? FVector4(1.035, 1.02, .972, 1)
                    : FVector4(.987, 1.018, 1.03, 1);
-    Post.ColorGain = Outdoors ? FMath::Lerp(Gain, FVector4(.89, .991, 1.085, 1), Look) : FVector4(1, 1, 1, 1);
-    Post.ColorSaturation = FVector4(1, 1, 1, Outdoors ? 1 - .23 * Look : 1);
+    Post.ColorGain = Outdoors ? FMath::Lerp(Gain, FVector4(.95, 1.01, 1.065, 1), Look) : FVector4(1, 1, 1, 1);
+    Post.ColorSaturation = FVector4(1, 1, 1, Outdoors ? 1.055 - .14 * Look : 1.025);
     // Keep the foreground clear, then separate distant blocks in humid air.
-    Fog->SetFogDensity(.085f + .076f * Twilight + .21f * W.haze + .16f * W.rain + .44f * W.fog);
+    const float DayRain = Day * W.rain;
+    Fog->SetFogDensity(.085f + .076f * Twilight + .21f * W.haze + .16f * W.rain - .085f * DayRain + .44f * W.fog);
     Fog->SetFogHeightFalloff(.22f + .65f * W.fog);
     Fog->SetStartDistance(FMath::Lerp(365.f, 52.f, FMath::Max(W.fog, .70f * W.rain)));
     Fog->SetFogMaxOpacity(.62f + .36f * FMath::Max(W.fog, W.haze));
-    const auto Noon = FMath::Lerp(FLinearColor(.63f, .72f, .81f), FLinearColor(.53f, .6f, .67f), W.cloud);
-    auto Haze = FMath::Lerp(Noon, FLinearColor(.77f, .82f, .84f), W.fog);
-    Haze = FMath::Lerp(FLinearColor(.035f, .063f, .119f), Haze, Day);
+    const auto Noon = FMath::Lerp(FLinearColor(.69f, .80f, .91f), FLinearColor(.61f, .70f, .81f), W.cloud);
+    const auto RainSky = FMath::Lerp(Noon, FLinearColor(.29f, .38f, .54f), DayRain);
+    auto Haze = FMath::Lerp(RainSky, FLinearColor(.77f, .82f, .84f), W.fog);
+    Haze = FMath::Lerp(FLinearColor(.048f, .059f, .126f), Haze, Day);
     Fog->SetFogInscatteringColor(FMath::Lerp(Haze + FLinearColor(.2f, .28f, .4f) * W.flash,
-                                              FLinearColor(.76f, .39f, .21f), .45f * Twilight * (1-W.cloud)));
+                                              FLinearColor(.92f, .48f, .32f), .45f * Twilight * (1-W.cloud)));
     Fog->SetVisibility(Outdoors);
     if (Clouds)
     {

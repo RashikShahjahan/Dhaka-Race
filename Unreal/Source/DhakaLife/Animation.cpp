@@ -1,4 +1,5 @@
 #include "Life.h"
+#include "Palette.h"
 
 namespace Dhaka
 {
@@ -481,16 +482,16 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
     }
     if (isHousehold && household.looks[member].dye)
     {
-        constexpr int cloth[] = {0, 0x127a84, 0xbd385d, 0xe68a22, 0x394a94, 0x24805c};
-        constexpr int trim[] = {0, 0xfee0a2, 0xffc9b4, 0x652745, 0x9ed5df, 0xf9cb52};
+        constexpr int cloth[] = {0, Palette::Peacock, Palette::Rose, Palette::Saffron, Palette::Indigo, Palette::Jade};
+        constexpr int trim[] = {0, Palette::Butter, Palette::Peach, Palette::Plum, Palette::Sky, Palette::Mango};
         d.Cloth = rgb(cloth[household.looks[member].dye]);
         d.Trim = rgb(trim[household.looks[member].dye]);
     }
     else if (isHousehold && household.outfit[member] >= 0)
     {
         const auto& id = city.catalog[household.outfit[member]].id;
-        d.Cloth = rgb(id == "tee" ? 0x15766c : id == "shirt" ? 0x31579a : 0x894284);
-        d.Trim = rgb(0xffcf77);
+        d.Cloth = rgb(id == "tee" ? Palette::Bottle : id == "shirt" ? Palette::River : Palette::Plum);
+        d.Trim = rgb(Palette::Butter);
     }
     if (state.recline > 0)
     {

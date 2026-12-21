@@ -1,5 +1,6 @@
 #pragma once
 #include "Life.h"
+#include "Palette.h"
 
 namespace Dhaka::Ui
 {
@@ -36,7 +37,8 @@ inline string timeOf(int m)
     m = (m + 1440) % 1440;
     return to_string(m / 60) + (m % 60 < 10 ? ":0" : ":") + to_string(m % 60);
 }
-constexpr int ink = 0x142e34, teal = 0x14685e, mint = 0xceeddd, paper = 0xfff7e7, gold = 0xffbb61;
+constexpr int ink = Palette::Ink, teal = Palette::Bottle, mint = Palette::Mint;
+constexpr int paper = Palette::Cream, gold = Palette::Mango;
 
 inline constexpr const char* days[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
 inline constexpr const char* needs[] = {"Food", "Energy", "Clean", "Social", "Fun"};
@@ -50,7 +52,7 @@ struct Canvas
         float u = game.ui;
         return {(b.X + x) * u, (b.Y + y) * u, b.W * u, b.H * u};
     }
-    void rect(Box b, int color, int alpha = 255, float radius = 9) const
+    void rect(Box b, int color, int alpha = 255, float radius = 12) const
     {
         game.labels.push_back({scaled(b), rgb(color, alpha), 0, radius * game.ui});
     }

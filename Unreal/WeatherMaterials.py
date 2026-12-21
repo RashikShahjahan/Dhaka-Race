@@ -41,7 +41,7 @@ def save():
 current = material('M_WeatherParticles')
 vertex = node(u.MaterialExpressionVertexColor)
 exposure = node(u.MaterialExpressionMultiply, 220)
-gain = node(u.MaterialExpressionConstant, 380, r=2.4)
+gain = node(u.MaterialExpressionConstant, 380, r=1.95)
 for source, target in ((vertex, 'A'), (gain, 'B')):
     if not edit.connect_material_expressions(source, '', exposure, target):
         raise RuntimeError('Cannot connect particle colour')
@@ -73,15 +73,17 @@ clouds = node(u.MaterialExpressionCustom, inputs=pins, additional_outputs=[opaci
     float2 uv = World.xy*.000028 - Drift.xy;
     float broad = sqrt(saturate(Texture2DSample(NoiseMap,NoiseMapSampler,uv).g));
     float body = sqrt(saturate(Texture2DSample(NoiseMap,NoiseMapSampler,1.83*uv+.312).g));
-    float detail = sqrt(saturate(Texture2DSample(NoiseMap,NoiseMapSampler,3.66*uv-.198).g));
-    float density = .57*broad+.30*body+.13*detail;
+    // Large silhouettes with a light edge, even when the storm fills the sky.
+    float density = .69*broad+.31*body;
     float base = lerp(.74,.34,Coverage);
-    float edge = smoothstep(base,base+.13,density);
+    float edge = smoothstep(base,base+.09,density);
     CloudOpacity = edge * smoothstep(.009,.19,abs(Eye.z)) * smoothstep(.13,.54,Coverage);
     float lighting = smoothstep(base+.02,base+.31,density);
-    float3 dark = lerp(float3(.012,.018,.038),float3(.31,.37,.46),Day);
-    float3 light = lerp(float3(.072,.091,.125),float3(.89,.92,.96),Day);
-    dark *= lerp(1,.37,Storm);
+    float3 dark = lerp(float3(.025,.028,.065),float3(.44,.52,.68),Day);
+    float3 light = lerp(float3(.097,.104,.176),float3(1,.925,.81),Day);
+    float dusk = 4*Day*(1-Day);
+    light = lerp(light,float3(1,.57,.35),dusk*(1-Storm));
+    dark *= lerp(1,.43,Storm);
     return lerp(light,dark,lighting)*lerp(1,.63,Coverage) + Flash*float3(.62,.75,1)*(.54+.46*lighting);
 """)
 for key, source in inputs.items():

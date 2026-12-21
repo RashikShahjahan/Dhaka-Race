@@ -1,4 +1,5 @@
 #include "Banasree.h"
+#include "Palette.h"
 
 namespace Dhaka
 {
@@ -68,21 +69,21 @@ bool clearVerge(const City& city, const Site& prop, int bx, int by)
 
 // Fictional local rush hours. Each row also colours the shop and its map key.
 static constexpr StreetProfile profiles[] = {
-    {"suburb",    0x127369, 0xffcf65, 720,  945, 1155, FirstCanopy + 0,
+    {"suburb",    Palette::Bottle,   Palette::Butter, 720,  945, 1155, FirstCanopy + 0,
      {Bicycle, BenchPot, FruitCart, NoticeBin, Bicycle, FruitCart}},
-    {"old",       0xb13435, 0xffb842, 750,  990, 1200, FirstCanopy + 1,
+    {"old",       Palette::Hibiscus, Palette::Cream,  750,  990, 1200, FirstCanopy + 1,
      {FruitCart, Bicycle, FruitCart, NoticeBin, FruitCart, Bicycle}},
-    {"office",    0x205596, 0x8be2df, 735,  975, 1110, FirstCanopy + 2,
+    {"office",    Palette::Indigo,   Palette::Sky,    735,  975, 1110, FirstCanopy + 2,
      {NoticeBin, BenchPot, Bicycle, NoticeBin, Bicycle, NoticeBin}},
-    {"luxury",    0x5f345c, 0xffcc90, 780, 1020, 1170, FirstCanopy + 3,
+    {"luxury",    Palette::Plum,     Palette::Peach,  780, 1020, 1170, FirstCanopy + 3,
      {BenchPot, NoticeBin, BenchPot, Bicycle, BenchPot, BenchPot}},
-    {"gulshan",   0x164965, 0xff986c, 780, 1005, 1185, FirstCanopy + 4,
+    {"gulshan",   Palette::River,    Palette::Papaya, 780, 1005, 1185, FirstCanopy + 4,
      {BenchPot, NoticeBin, Bicycle, BenchPot, NoticeBin, BenchPot}},
-    {"dhanmondi", 0x406634, 0xffad89, 765,  960, 1170, FirstCanopy + 5,
+    {"dhanmondi", Palette::Leaf,     Palette::Cream,  765,  960, 1170, FirstCanopy + 5,
      {BenchPot, Bicycle, BenchPot, NoticeBin, FruitCart, BenchPot}},
-    {"mirpur",    0x913452, 0xffda72, 720,  960, 1140, FirstCanopy + 6,
+    {"mirpur",    Palette::Rose,     Palette::Butter, 720,  960, 1140, FirstCanopy + 6,
      {NoticeBin, FruitCart, Bicycle, Bicycle, Bricks, Bricks}},
-    {"mill",      0x994126, 0x91dfbe, 690,  930, 1110, FirstCanopy + 7,
+    {"mill",      Palette::Chai,     Palette::Mint,   690,  930, 1110, FirstCanopy + 7,
      {Bicycle, Bricks, NoticeBin, Bricks, Bicycle, Bricks}}
 };
 static_assert(FirstCanopy + std::size(profiles) == ServingLantern);

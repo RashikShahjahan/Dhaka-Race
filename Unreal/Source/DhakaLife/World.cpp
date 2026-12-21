@@ -1,4 +1,5 @@
 #include "Life.h"
+#include "Palette.h"
 #include "RoomLayout.h"
 #include "Pavement.h"
 
@@ -303,9 +304,9 @@ void appendBox(Mesh& mesh, V3 p, float w, float h, float depth, int color)
 // instanced mesh per palette and stretch it to the actual frontage width.
 Mesh garland(int style)
 {
-    constexpr int colours[][4] = {{0xf14c42, 0xffb422, 0x139d94, 0xfdf0c1},
-                                   {0x16826b, 0xf2b94d, 0xfff4bb, 0x25afae},
-                                   {0xd53134, 0xfff3d0, 0xe83d32, 0xffbb24}};
+    constexpr int colours[][4] = {{Palette::Coral, Palette::Mango, Palette::Peacock, Palette::Cream},
+                                   {Palette::Bottle, Palette::Butter, Palette::Cream, Palette::Lagoon},
+                                   {Palette::Hibiscus, Palette::Cream, Palette::Coral, Palette::Mango}};
     Mesh mesh;
     mesh.size = {1, .20f, .30f};
     for (float x : {-.5f, .5f})
@@ -355,9 +356,28 @@ Mesh stripedCanopy(const StreetProfile& profile)
             n.Z -= .23f * n.Y;
             n = n * (1 / std::sqrt(n.dot(n)));
         }
-        appendBox(mesh, {x, -.057f, -.366f}, 1.f / 9, .066f, .012f, profile.cloth);
-        appendBox(mesh, {x + .041f, -.057f, -.368f}, .029f, .066f, .004f, profile.trim);
-        appendBox(mesh, {x, -.061f, -.369f}, 1.f / 9, .008f, .016f, 0xffe3a0);
+        // One scallop per stripe. Match the stitched edges on the Blender
+        // storefronts, keeping the lowest point above the original hem.
+        constexpr int steps = 8;
+        for (int i = 0; i <= steps; ++i)
+        {
+            float t = float(i) / steps;
+            float u = x + t / 9;
+            float y = -.024f - .029f * (4 * t * (1 - t));
+            int k = int(mesh.verts.size());
+            for (auto v : {V3{u, .012f, -.361f}, V3{u, y, -.366f},
+                           V3{u, y, -.366f}, V3{u, y - .008f, -.369f}})
+            {
+                mesh.verts.push_back(v);
+                mesh.normals.push_back({0, 0, -1});
+                mesh.uv.push_back({-2, 0});
+            }
+            for (int colour : {profile.cloth, profile.cloth, Palette::Mango, Palette::Mango})
+                mesh.colors.push_back(rgb(colour));
+            if (i)
+                for (int a : {k - 4, k - 2})
+                    mesh.tris.insert(mesh.tris.end(), {a, a + 4, a + 1, a + 1, a + 4, a + 5});
+        }
     }
     for (float x : {-.47f, .46f})
         appendBox(mesh, {x, -.018f, -.35f}, .01f, .02f, .35f, 0x5d4434);
@@ -1475,7 +1495,7 @@ void Scene::drawHall()
     const auto& h = avatar.home;
     // Shared unit blocks use the same vertex-colour material as traffic signals.
     constexpr int plaster = 991, jade = 992, brass = 993, iron = 994, wood = 995;
-    constexpr int colors[] = {0xe3d9bf, 0x267568, 0xdfaa54, 0x334649, 0x995235};
+    constexpr int colors[] = {Palette::Cream, Palette::Bottle, Palette::Mango, Palette::Ink, Palette::Chai};
     auto block = [&](int id, float x, float y, float z, float width, float height, float depth)
     {
         if (!city.meshes.count(id))

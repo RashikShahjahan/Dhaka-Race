@@ -3,19 +3,34 @@ import hashlib
 import math
 import struct
 
-# Palette entries replace the wall and accent swatches on the authored bays.
-# Each family has two finishes and two bay rhythms.
+from palette import paint as P
+
+# Two bay counts followed by the original Blender wall and accent swatches.
 FAMILIES = {
-    'Gallery': (4, 5, 0xE8B77E, 0x24665E, 0xDB9278, 0x6F3541),
-    'Courtyard': (4, 3, 0xEACB9D, 0x348684, 0xBFD5C0, 0x995442),
-    'Commercial': (6, 5, 0x95ACAB, 0x315763, 0xDBCAB2, 0x755544),
-    'Terrace': (3, 4, 0xF4E3CB, 0x865237, 0xD4C8B9, 0x426265),
-    'Fin': (5, 6, 0xD7E1DE, 0xBE8C50, 0xB0C9CE, 0x457D86),
-    'Garden': (3, 4, 0xAA5438, 0x713929, 0xC06E49, 0x644434),
-    'Frame': (3, 4, 0xB75E40, 0x6A7B7C, 0xDBAF83, 0x4E675D),
-    'Works': (5, 4, 0x994A38, 0x517879, 0xC98153, 0x773F38),
-    'Wharf': (4, 3, 0xE6CB99, 0x31777A, 0xDDA675, 0x854334),
-    'Arcade': (4, 3, 0xEBDCC5, 0x984830, 0xD2AD8F, 0x334C48),
+    'Gallery': (4, 5, 0xE8B77E, 0x24665E),
+    'Courtyard': (4, 3, 0xEACB9D, 0x348684),
+    'Commercial': (6, 5, 0x95ACAB, 0x315763),
+    'Terrace': (3, 4, 0xF4E3CB, 0x865237),
+    'Fin': (5, 6, 0xD7E1DE, 0xBE8C50),
+    'Garden': (3, 4, 0xAA5438, 0x713929),
+    'Frame': (3, 4, 0xB75E40, 0x6A7B7C),
+    'Works': (5, 4, 0x994A38, 0x517879),
+    'Wharf': (4, 3, 0xE6CB99, 0x31777A),
+    'Arcade': (4, 3, 0xEBDCC5, 0x984830),
+}
+# The Blender swatches in FAMILIES identify the source faces. Both paint
+# schemes use the same authored geometry at all three viewing distances.
+FINISHES = {
+    'Gallery': ((P.Butter, P.Bottle), (P.Papaya, P.Plum)),
+    'Courtyard': ((P.Peach, P.Peacock), (P.Mint, P.Hibiscus)),
+    'Commercial': ((P.Sky, P.Indigo), (P.Cream, P.River)),
+    'Terrace': ((P.Cream, P.Chai), (P.Blush, P.Plum)),
+    'Fin': ((P.Mint, P.Saffron), (P.Sky, P.Peacock)),
+    'Garden': ((P.Coral, P.Plum), (P.Papaya, P.Bottle)),
+    'Frame': ((P.Papaya, P.River), (P.Butter, P.Leaf)),
+    'Works': ((P.Chai, P.Mint), (P.Saffron, P.Ink)),
+    'Wharf': ((P.Butter, P.Peacock), (P.Peach, P.Hibiscus)),
+    'Arcade': ((P.Cream, P.Hibiscus), (P.Lilac, P.Bottle)),
 }
 PROFILES = {
     'old': ('Gallery', 'Wharf'), 'suburb': ('Courtyard', 'Frame'),
@@ -155,12 +170,11 @@ def modules(load):
         parts[bay], parts[roof] = load(bay), load(roof)
         for level, start in enumerate(ROOFS):
             yield start+index, roof, assemble(parts, [(roof, 0, 0, 0, 1)], level*2)
-        alt = {a.to_bytes(3,'big'): b.to_bytes(3,'big') for a,b in zip(swatches[2:4], swatches[4:])}
         for variant in range(4):
-            paint = alt.copy() if variant%2 else {}
+            wall, trim = FINISHES[family][variant % 2]
             # Continue the street colours around the corner to lane-facing walls.
-            for source, target in zip((0xC8B79D, 0x6E665B), swatches[2+2*(variant%2):]):
-                paint[source.to_bytes(3,'big')] = target.to_bytes(3,'big')
+            paint = {src.to_bytes(3,'big'): dst.to_bytes(3,'big')
+                     for src, dst in zip((*swatches[2:4], 0xC8B79D, 0x6E665B), (wall, trim, wall, trim))}
             for level, start in enumerate(ROWS):
                 yield start+index*4+variant, family+str(variant), assemble(
                     parts, course(family, variant), level, paint)

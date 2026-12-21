@@ -1,4 +1,5 @@
 #include "Life.h"
+#include "Palette.h"
 #include "Pavement.h"
 #include "StreetContact.h"
 #include "RoomLayout.h"
@@ -2018,6 +2019,16 @@ static void validateLocalGuide(const string& data)
             }
             g.sim.clock = stop.tea ? 480 : 810;
             visit(door);
+            if (styles[profile.canopy - FirstCanopy] == 1)
+            {
+                const auto& canopy = g.city.meshes.at(profile.canopy);
+                assert(canopy.colors.size() == canopy.verts.size());
+                for (int swatch : {profile.cloth, profile.trim, Palette::Mango})
+                    assert(std::any_of(canopy.colors.begin(), canopy.colors.end(), [=](Tint c)
+                    { return (c.R << 16 | c.G << 8 | c.B) == swatch; }));
+                for (int index : canopy.tris)
+                    assert(size_t(index) < canopy.verts.size());
+            }
             assert(scene.lights.size() <= 12);
             assert(std::any_of(scene.draws.begin(), scene.draws.end(), [&](const Draw& draw)
             {

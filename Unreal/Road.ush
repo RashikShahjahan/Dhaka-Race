@@ -5,7 +5,7 @@ if (Dimensions.x == 0) {
     RoadRoughness = lerp(.85,.46,Weather.g);
     Reflection = 0;
     float lip = smoothstep(.024,.052,StreetUV.x);
-    return lerp(float3(.107,.098,.086),float3(.245,.213,.174),lip)*(1-.28*Weather.g);
+    return lerp(float3(.152,.129,.132),float3(.36,.291,.228),lip)*(1-.28*Weather.g);
 }
 float x = StreetUV.x, y = StreetUV.y;
 // A negative length denotes a divided road with an independently mapped far side.
@@ -28,21 +28,15 @@ float detail = 1-smoothstep(.004,.032,max(ax,ay));
 float3 fine = sqrt(saturate(Texture2DSample(NoiseMap,NoiseMapSampler,world*.61).rgb));
 float3 mid = sqrt(saturate(Texture2DSample(NoiseMap,NoiseMapSampler,world*.21).rgb));
 float3 large = sqrt(saturate(Texture2DSample(NoiseMap,NoiseMapSampler,world*.052).rgb));
-float grit = fine.r-.52;
-float dust = .53*large.g + .31*mid.g + .16*fine.g;
-float fractures = sqrt(saturate(Texture2DSample(NoiseMap,NoiseMapSampler,
-    world*.255+.014*(fine.gb-.5)).b));
-float cracks = smoothstep(.26,.85,fractures)*smoothstep(.32,.59,large.g);
-// Resolve the slopes of aggregate and recessed fractures in world space.
-// A determinant guard keeps thin, grazing triangles from producing spikes.
+// Keep brush variation below the contrast of markings and foot shadows.
+// Broad patches follow world space across tile and intersection boundaries.
+float grit = (fine.r-.52)*.44;
+float dust = .65*large.g + .35*mid.g;
 float2 dx = ddx(world), dy = ddy(world);
 float det = dx.x*dy.y - dy.x*dx.y;
-float height = .00092*grit + .0014*mid.g - .0022*cracks;
-float2 slope = (ddx(height)*float2(dy.y,-dy.x) + ddy(height)*float2(-dx.y,dx.x))
-             * (sign(det)/max(abs(det),1.e-7));
-float2 bumps = float2(grit,mid.r-.52) - clamp(slope,-.42,.42);
-float porous = .15*grit + .13*(dust-.5) + .09*cracks;
-RoadNormal = normalize(float3(bumps*.36*detail,1));
+float2 bumps = float2(grit,mid.r-.52);
+float porous = .045*grit + .055*(dust-.5);
+RoadNormal = normalize(float3(bumps*.12*detail,1));
 RoadRoughness = .84;
 Reflection = 0;
 float rain = Weather.r, film = Weather.g, standing = Weather.b;
@@ -92,7 +86,7 @@ if (MirrorEnabled > .5 && coat > .001) {
     float breakup = lerp(saturate(.78+.99*grit+.48*(fine.g-.5)),1,standingHere);
     float peak = max(lights.r,max(lights.g,lights.b));
     float highlights = smoothstep(.035,.26,peak);
-    float nightWeight = Night*coat*(.67+1.24*highlights);
+    float nightWeight = Night*coat*(.63+.88*highlights);
     float dayWeight = (1-Night)*standingHere*smoothstep(.08,.24,standing)*.61;
     dayWeight *= lerp(.62+.42*mid.g,1,smoothstep(1.5,5,depth));
     Reflection = lights*(dayWeight+nightWeight)*breakup*fresnel*(1-.47*silt);
@@ -115,31 +109,26 @@ if (Dimensions.x < 0) {
     tile = lerp(tile,float2(across/kerbWidth,y/.265+seed),curb);
     float2 cell = floor(tile);
     float variation = frac(52.982*frac(dot(cell,float2(.06711,.00584))+seed));
-    float broken = saturate(10*(variation+.12*(dust-.5)-1+.105*decay));
     float2 local = frac(tile);
     float2 seam = min(local,1-local)*lerp(size,float2(kerbWidth,.265),curb);
     float joint = 1-min(smoothstep(.001-ax,.003+ax,seam.x),smoothstep(.001-ay,.003+ay,seam.y));
-    float split = local.x+.61*local.y-.76+.23*(mid.g-.5)+.12*grit;
-    float scar = (1-smoothstep(.009,.03+ax*4,abs(split)))*broken;
-    float missing = smoothstep(.67,.93,broken+.2*grit)*smoothstep(-.05,.04,split);
-    float3 stone = lerp(float3(.333,.258,.197),float3(.412,.327,.25),variation);
-    if (area == 1) stone *= float3(1,.77,.64);
-    if (area == 2) stone = lerp(float3(.32,.34,.35),float3(.39,.4,.4),variation);
-    if (area == 3) stone *= float3(.74,.81,.9);
-    if (area == 4) stone *= float3(1.06,.73,.57);
-    float3 rim = lerp(float3(.37,.33,.26),float3(.64,.56,.43),chip);
-    if (w>.6) rim = frac((kerbIndex+.5)/2)<.5 ? float3(.105,.109,.11) : float3(.72,.51,.19);
-    float3 paving = lerp(stone,rim,curb)*(.84+.30*dust+.21*grit);
-    paving *= 1-detail*saturate(.33*joint+.19*cracks*decay+.27*scar+.08*broken);
-    paving = lerp(paving,float3(.19,.14,.102)*(.85+.4*dust+.2*grit),.48*missing*detail);
+    // Warm clay pavers in the lanes, sea-glass concrete on wider avenues.
+    float3 stone = lerp(float3(.425,.298,.205),float3(.568,.426,.314),variation);
+    if (area == 1) stone *= float3(1,.79,.70);
+    if (area == 2) stone = lerp(float3(.315,.39,.39),float3(.46,.52,.5),variation);
+    if (area == 3) stone *= float3(.80,.88,.98);
+    if (area == 4) stone *= float3(1.03,.80,.73);
+    float3 rim = lerp(float3(.43,.361,.30),float3(.63,.531,.406),chip);
+    if (w>.6) rim = frac((kerbIndex+.5)/2)<.5 ? float3(.105,.114,.144) : float3(.87,.54,.125);
+    float3 paving = lerp(stone,rim,curb)*(.947+.106*dust+.045*grit);
+    paving *= 1-detail*.23*joint;
     // Bevel both lips of each paving joint in the orientation of the link.
     float2 lipSlope = sign(local-.5)*(1-smoothstep(.001,.006+footprint,seam));
     float2 along = float2(ddy(world.y)*ddx(y)-ddx(world.y)*ddy(y),
                           ddx(world.x)*ddy(y)-ddy(world.x)*ddx(y));
     along *= sign(det)/max(length(along),1.e-8);
     float2 acrossDir = sign(x)*float2(-along.y,along.x);
-    RoadNormal.xy += detail*(.105*(lipSlope.y*along + lipSlope.x*acrossDir)
-                             + .055*scar*sign(split)*acrossDir);
+    RoadNormal.xy += detail*.145*(lipSlope.y*along + lipSlope.x*acrossDir);
     // The channel sits behind the kerb. Alongside the open drain in older
     // lanes, newer pavements carry fitted cast-iron inspection grilles.
     float segment = frac(y/3.37+seed);
@@ -168,7 +157,7 @@ if (Dimensions.x < 0) {
     Reflection += flooded*(1-.85*Night)*float3(.019,.029,.041);
     paving *= (.68+.32*smoothstep(0,.035,across)) * (1-.28*film);
     Reflection *= contact;
-    return contact * lerp(paving,float3(.085,.074,.057),flooded*(.48+.5*silt));
+    return contact * lerp(paving,float3(.092,.124,.149),flooded*(.47+.47*silt));
 }
 
 // Keep paint, wheel tracks and fittings out of intersections.
@@ -177,31 +166,17 @@ float2 clear = round(Info.rg*255)*.01;
 float2 room = ends-clear;
 float inside = min(room.x,room.y);
 float openRoad = smoothstep(-.03,.12,inside);
-float3 bitumen = lerp(float3(.111,.114,.121),float3(.074,.083,.094),smoothstep(.32,.8,w));
-// Oil-darkened wheel paths wander slightly along the road. Dust and
-// exposed aggregate collect in the less travelled strip between them.
-float wheelPath = abs(x)/w-.52+.072*(mid.g-.5)+.1*(large.g-.5);
-float track = 1-smoothstep(.045,.22,abs(wheelPath));
-float span = 2.8 + 2.3*Info.b;
-float section = floor(y/span+Info.b);
-float repairId = frac(52.982*frac(section*.06711 + Info.b));
-float2 repair = abs(float2(x+w*(repairId-.5)*1.14,(frac(y/span+Info.b)-.5)*span));
-float border = max(repair.x-.089-.21*repairId,repair.y-.164-.3*Info.b)
-             +.093*(fine.g-.5)+.022*grit;
-float patch = (1-smoothstep(-ax,ax,border))*smoothstep(.18,.41,inside)*decay;
-float seal = max(patch,smoothstep(.69,.74,mid.g+.08*grit));
-float3 road = bitumen * (.62+.69*dust+.45*grit+.12*(mid.r-.5));
-float aggregate = smoothstep(.61,.78,fine.r+.08*(mid.r-.5))*detail;
-road *= 1-.42*seal-.18*track*openRoad-.44*cracks*(1-patch);
-road += aggregate*(1-.62*seal)*(1-.72*film)*float3(.049,.041,.034);
-float drift = smoothstep(.28,.71,dust+.18*grit+.12*mid.g);
-road = lerp(road,float3(.28,.193,.112)*(.9+.42*grit),.76*sediment*drift*openRoad*decay);
+// Cool slate contrasts with warm tiles and the cream crossings. Keep a
+// soft wheel path to signal direction without painting cracks over the lane.
+float3 bitumen = lerp(float3(.19,.18,.218),float3(.104,.121,.172),smoothstep(.32,.8,w));
+float track = 1-smoothstep(.035,.245,abs(abs(x)/w-.52));
+float3 road = bitumen * (.89+.22*dust+.055*grit-.088*track*openRoad);
+road = lerp(road,float3(.29,.205,.155),.22*sediment*openRoad*decay);
 
 float wet = saturate(.56*film + .67*pool);
-RoadRoughness = lerp(clamp(.81+porous+.09*aggregate-.18*seal-.155*track*openRoad,.43,.97),
-                     .34+.11*grit,.75*film);
-RoadRoughness = lerp(RoadRoughness,.23+.06*grit,Night*sheen);
-RoadNormal = normalize(float3(bumps*.47*detail*(1-wet),1));
+RoadRoughness = lerp(.84+porous-.06*track*openRoad,.39+.06*grit,film);
+RoadRoughness = lerp(RoadRoughness,.26+.05*grit,Night*sheen);
+RoadNormal = normalize(float3(bumps*.14*detail*(1-wet),1));
 
 float gutter = (1-smoothstep(.026-ax,.038+ax,edge))*openRoad;
 road *= 1-.47*gutter;
@@ -234,9 +209,7 @@ if (w>.45) {
         paint = max(paint,space*dash*(1-smoothstep(.013-ax,.013+ax,abs(x))));
         gold = space*(1-smoothstep(.012-ax,.012+ax,abs(edge-.087)));
     }
-    float wear = saturate(.88+.75*grit-.54*cracks-.27*seal-.4*patch-.2*track);
-    float chips = detail*smoothstep(.69,.82,fine.g+.27*cracks+.18*track);
-    wear *= 1-.86*chips;
+    float wear = .90+.065*grit-.085*track;
     road = lerp(road,float3(.83,.78,.63),paint*wear);
     road = lerp(road,float3(.89,.56,.125),gold*wear);
 }
@@ -248,10 +221,10 @@ if (pool > .001) {
     float circle = length(ripple);
     float wave = (1-smoothstep(.025,.076,abs(circle-.51*phase))) * (1-phase)*detail*rain;
     RoadNormal = normalize(float3(lerp(RoadNormal.xy,.13*wave*ripple/max(.01,circle),pool),1));
-    RoadRoughness = lerp(RoadRoughness,.096+.15*wave,pool);
+    RoadRoughness = lerp(RoadRoughness,.15+.12*wave,pool);
     float sky = .14+.73*pow(1-saturate(abs(Eye.z)),4);
-    Reflection += pool*sky*(1-.85*Night)*float3(.075,.113,.155)*(.63+.37*rain);
-    Reflection += pool*wave*float3(.021,.035,.048);
+    Reflection += pool*sky*(1-.85*Night)*float3(.12,.225,.32)*(.63+.37*rain);
+    Reflection += pool*wave*float3(.039,.068,.091);
 }
 Reflection *= contact;
 return contact * lerp(road * (1 - .26*film - .44*pool),float3(.071,.061,.045),.91*silt);

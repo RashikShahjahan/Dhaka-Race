@@ -13,12 +13,28 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import world
-from bake import bake, digest
+from bake import appearance, bake, digest, FABRICS, TRIM
+from palette import paint, repaint
 import buildings
 from models import SPECIES, STREET, glb, shop_props, street_lods, street_modules, traffic_parts
 
 
 class BakeTest(unittest.TestCase):
+    def test_palette(self):
+        # Only the matching painted surface changes. Glass and unrelated paint survive.
+        colours = bytearray.fromhex('32758af5 32758ac9 123456f5')
+        repaint(colours, {0x32758a: paint.Lagoon}, finish=245)
+        self.assertEqual(colours, paint.Lagoon.to_bytes(3, 'big') + bytes.fromhex('f5 32758ac9 123456f5'))
+        fabrics, trims = set(), set()
+        for seed in range(1024):
+            _, cloth, a, trim, b = struct.unpack('<i3sB3sB', appearance(seed, 30))
+            self.assertEqual((a, b), (255, 255))
+            fabrics.add(int.from_bytes(cloth, 'big'))
+            trims.add(int.from_bytes(trim, 'big'))
+        self.assertEqual(fabrics, set(FABRICS))
+        self.assertEqual(trims, set(TRIM))
+        self.assertIn(paint.Hibiscus, fabrics)
+
     def test_workshop(self):
         folder = ROOT / 'Data/Art/Blender'
         for name in ('Palm', 'RainTree', *SPECIES):
@@ -100,6 +116,8 @@ class BakeTest(unittest.TestCase):
             with self.subTest(model=model):
                 base = 650 + 2*((30 if 30 <= model <= 35 else model)-21)
                 parts = [meshes[i] for i in (600+model, base, base+1)]
+                if model == 38:
+                    self.assertIn(paint.Lagoon.to_bytes(3, 'big') + bytes([245]), parts[0][2])
                 # The single distant draw must contain the same imported surfaces.
                 whole = meshes[model]
                 for k in range(4):
@@ -253,7 +271,13 @@ class BakeTest(unittest.TestCase):
             rows = [meshes[start+variant] for start in buildings.ROWS]
             self.assertGreater(len(rows[0][5]), len(rows[1][5]))
             self.assertGreater(len(rows[1][5]), len(rows[2][5]))
-            for mesh in rows:
+            family = list(buildings.FAMILIES)[variant//4]
+            wall, trim = buildings.FINISHES[family][variant % 2]
+            for level, mesh in enumerate(rows):
+                swatches = {int.from_bytes(c, 'big') for c, in struct.iter_unpack('3sx', mesh[2])}
+                self.assertIn(wall, swatches)
+                if level < 2:  # The farthest view drops decorative trim.
+                    self.assertIn(trim, swatches)
                 # Every bay has a complete, stable set of window corners.
                 panes = {}
                 for tag, (u, v) in zip(mesh[2][3::4], struct.iter_unpack('<2f', mesh[3])):

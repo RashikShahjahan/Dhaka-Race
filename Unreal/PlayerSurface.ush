@@ -6,7 +6,7 @@
     if (Dye.x < -9.5) {
         float u = FaceUV.x;
         float d = min(u,1-u);
-        float3 red = Enabled>.5 ? Cloth.rgb : float3(.285,.013,.022);
+        float3 red = Enabled>.5 ? Cloth.rgb : float3(.43,.022,.043);
         float3 gold = Enabled>.5 ? Trim.rgb : float3(.77,.51,.32);
         float selvedge = 1-smoothstep(.13,.144,d);
         float rail = 1-smoothstep(.007,.015,abs(d-.171));
@@ -21,18 +21,18 @@
         float leaf = 1-smoothstep(.02,.06,abs(abs(q.x)+abs(q.y)-.45));
         float threadMask = lerp((flower+.38*leaf)*.87, .63+.34*braid,selvedge);
         threadMask = lerp(.19+.45*selvedge,saturate(threadMask+rail),clothFilter);
-        OutNORMAL=normalize(float3(.13*bump+.037*weave,1));
-        OutROUGHNESS=.72-.29*threadMask-.12*Wetness;
+        OutNORMAL=normalize(float3(.045*bump+.015*weave,1));
+        OutROUGHNESS=.80-.26*threadMask-.11*Wetness;
         OutSPECULAR=.27+.22*threadMask;
         OutEMISSIVE_COLOR=0;
-        return lerp(red,gold,threadMask)*(.96+.12*weave.x*weave.y+.24*bump.x-.31*Wetness);
+        return lerp(red,gold,threadMask)*(1+.032*weave.x*weave.y+.075*bump.x-.23*Wetness);
     }
     if (FaceUV.x<-.5 && fabric>.5 && Dye.x>=0) {
         bool navy = FaceUV.x < -1.5;
         float h = Local.z;
-        float3 ground = navy ? float3(.014,.024,.062) : float3(.28,.012,.023);
+        float3 ground = navy ? float3(.027,.047,.128) : float3(.43,.022,.043);
         if (Enabled>.5) ground = Cloth.rgb;
-        float3 accent = Enabled>.5 ? Trim.rgb : (navy ? float3(.055,.074,.125) : float3(.85,.48,.22));
+        float3 accent = Enabled>.5 ? Trim.rgb : (navy ? float3(.128,.175,.284) : float3(.85,.48,.22));
         float embroidery = 0;
         if (navy) {
             // Repeated leaf stitches on each side of the button placket.
@@ -57,11 +57,11 @@
         }
         embroidery *= 1-smoothstep(.33,1.3,width);
         float3 clothColour = lerp(ground,accent,embroidery);
-        OutNORMAL=normalize(float3(.14*bump+.05*weave,1));
+        OutNORMAL=normalize(float3(.045*bump+.015*weave,1));
         OutROUGHNESS=.79-.2*embroidery-.19*Wetness;
         OutSPECULAR=.26+.13*embroidery;
         OutEMISSIVE_COLOR=0;
-        return clothColour*(1+.082*weave.x*weave.y+.23*bump.x+.14*pleat-.35*Wetness);
+        return clothColour*(1+.027*weave.x*weave.y+.062*bump.x+.14*pleat-.23*Wetness);
     }
     if (Dye.x < -7.5) {
         OutNORMAL=float3(0,0,1);
@@ -71,20 +71,18 @@
         return Base.rgb;
     }
     if (Dye.x < -5.5) {
-        // Follow each sculpted lock around its cross-section, damping fine
-        // strand highlights as the hair recedes below a pixel.
+        // One broad highlight follows each sculpted lock.
         float3 ink = Recolour>.5 ? Hair.rgb : float3(.014,.009,.014);
         float wave = FaceUV.x*6.2831853;
-        float phase = 6*wave+7*FaceUV.y;
+        float phase = 2*wave+3*FaceUV.y;
         float ridge = .5+.5*sin(phase);
-        float fibre = cos(5*phase)*(1-smoothstep(.15,1.1,fwidth(phase)));
         float gleam = pow(saturate(dot(normalize(Form),normalize(ViewDir+float3(-.28,-.26,.73)))),7);
         float edge = pow(1-saturate(dot(normalize(Form),ViewDir)),3);
-        float3 albedo = ink*(.57+.47*ridge+.12*fibre)+float3(.049,.033,.033)*gleam*(.51+.49*ridge);
+        float3 albedo = ink*(.76+.31*ridge)+float3(.049,.033,.033)*gleam*(.51+.49*ridge);
         OutEMISSIVE_COLOR = lerp(.34,1.,Daylight)*(albedo+edge*float3(.024,.016,.013));
         OutNORMAL = float3(0,0,1);
         OutSPECULAR = .112;
-        OutROUGHNESS = .51-.14*Wetness;
+        OutROUGHNESS = .57-.12*Wetness;
         return .18*albedo;
     }
     if (Dye.x < -3) {
@@ -119,7 +117,7 @@
         colour = lerp(colour,complexion*(.45+.31*(1-smoothstep(145,151,h))+.055*n.z),throat);
         float2 flushUV = float2((x-4.34)*.41,(h-159.08)*.62);
         float flush = exp(-dot(flushUV,flushUV))*front;
-        colour += float3(.086,-.024,.003)*flush*(1-.45*male);
+        colour += float3(.122,-.031,.007)*flush*(1-.34*male);
         float2 cheekUV = float2((x-3.9)*.57,(h-159.52)*1.69);
         colour += float3(.083,.046,.029)*exp(-dot(cheekUV,cheekUV))*front;
         float2 lightUV = float2(x*.32,(h-165.96)*.48);
@@ -249,8 +247,8 @@
     float crease = abs(cheek-2.23+.38*(Local.z-156.4));
     float fold = exp(-4.2*crease*crease - .22*(Local.z-155.4)*(Local.z-155.4));
     float nose = exp(-.26*cheek*cheek-.24*(Local.z-157.6)*(Local.z-157.6));
-    float shadow = .15*underLid+.16*fold+.09*smoothstep(6,10,cheek);
-    c *= 1 + faceMask*(float3(.035,-.026,-.019)*nose + .14*mottling.g - shadow);
+    float shadow = .08*underLid+.075*fold+.06*smoothstep(6,10,cheek);
+    c *= 1 + faceMask*(float3(.035,-.026,-.019)*nose + .047*mottling.g - shadow);
     OutROUGHNESS -= .085*faceMask*nose;
     OutEMISSIVE_COLOR = .03*skin*c*float3(1,.71,.54) + .17*glint*iris*closeView;
     // Soften the painted beard edge and replace the even barber-pole
@@ -259,7 +257,7 @@
     float flow = (Local.y + .42*Local.x + .17*Local.z + .28*grain.g);
     float wisps = sin(flow*13 + 5*mottling.x) * (1-smoothstep(.12,.48,width));
     float taper = smoothstep(149.8,155.1,Local.z - .42*cheek + 1.3*mottling.y);
-    c *= 1 + locks*(.14*wisps + .22*mottling.y);
+    c *= 1 + locks*(.056*wisps + .10*mottling.y);
     c = lerp(c, float3(.24,.087,.047), beard*taper*(.46+.22*mottling.x));
     OutROUGHNESS = lerp(OutROUGHNESS,.58+.064*wisps-.13*Wetness,locks);
     // Broader creases radiate from the underarm and gather near the cuff.
@@ -267,5 +265,5 @@
     float pleats = .5 + .5*sin(1.42*Local.z + .82*cheek + 2.8*grain.g + sin(.33*Local.z));
     float gather = exp(-.049*(Local.z-111)*(Local.z-111)) + .43*exp(-.008*(Local.z-126)*(Local.z-126));
     float threads = sin(uv.x*14.6)*sin(uv.y*12.3)*(1-smoothstep(.09,.46,width));
-    c = lerp(c, max(.0,c + .012*Base.rgb) * (1+.09*threads+.22*mottling.b-.21*pleats*gather), body);
-    OutNORMAL = normalize(OutNORMAL + float3(.16*body*mottling.rg + .08*body*threads + .06*faceMask*pores,0));
+    c = lerp(c, max(.0,c + .012*Base.rgb) * (1+.026*threads+.068*mottling.b-.15*pleats*gather), body);
+    OutNORMAL = normalize(OutNORMAL + float3(.05*body*mottling.rg + .025*body*threads,0));

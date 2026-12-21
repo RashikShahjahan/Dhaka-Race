@@ -244,7 +244,7 @@ void GameUI::hud()
         bool essentials = panel == Panel::Bag && game.household.solo();
         const float height = 220 + 54.f * (actionRows + int(essentials));
         const float left = w - 490, top = (h - height) * .5f;
-        rect({0, 0, w, h}, 0x081c24, 70, 0);
+        rect({0, 0, w, h}, ink, 70, 0);
         rect({left - 20, top, 470, height}, paper, 255, 18);
         label({left, top + 16, 336, 36}, game.actions.menu.target.title, 23);
         button({left + 350, top + 16, 80, 34}, "Close", [this]() { open(Panel::None); });
@@ -334,7 +334,7 @@ void GameUI::hud()
         label({left, row + 5, 430, 30}, game.actions.menu.feedback.empty() ? stats : game.actions.menu.feedback, 16, teal);
         return;
     }
-    rect({0, 0, w, h}, 0x081c24, 117, 0);
+    rect({0, 0, w, h}, ink, 117, 0);
     float x = (w - 568) * .5f, y = (h - 532) * .5f;
     rect({x - 24, y - 23, 616, 578}, paper, 255, 20);
     button({x + 496, y, 72, 37}, "Close", [this]() { open(Panel::None); });
@@ -418,7 +418,7 @@ void GameUI::minimap()
             return first < last;
         };
         if (clip(a.X, d.X) && clip(a.Y, d.Y))
-            map.line(a + d * first, a + d * last, s.width * scale, 0xfff6e0);
+            map.line(a + d * first, a + d * last, s.width * scale, paper);
     }
     map.rect({4, 4, 20, 20}, ink, 225, 10);
     map.label({4, 4, 20, 20}, "N", 13, paper, true);
@@ -435,7 +435,7 @@ void GameUI::minimap()
     map.rect({56, 56, 22, 22}, ink, 255, 11);
     // A chevron keeps the camera heading legible at walking scale.
     for (float sideSign : {-1.f, 1.f})
-        map.line(origin + f * 7, origin - f * 5 + f.side() * (sideSign * 5), 3, 0x83ffdf);
+        map.line(origin + f * 7, origin - f * 5 + f.side() * (sideSign * 5), 3, mint);
     string caption;
     if (!waypointName.empty())
     {
@@ -476,7 +476,7 @@ void GameUI::exploration()
     {
         float x = 146.f + 16 * i;
         c.rect({x, 48, 13, 5}, 0x466467);
-        c.rect({x, 48, .13f * value, 5}, value < 25 ? 0xff785e : 0x83dfbe);
+        c.rect({x, 48, .13f * value, 5}, value < 25 ? Palette::Coral : Palette::Lagoon);
         if (value < lowest)
         {
             lowest = value;

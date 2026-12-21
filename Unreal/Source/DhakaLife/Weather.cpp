@@ -1,4 +1,5 @@
 #include "Simulation.h"
+#include "Palette.h"
 
 namespace Dhaka
 {
@@ -251,7 +252,7 @@ const char* Weather::conditions() const
 
 void City::buildUmbrellas()
 {
-    constexpr int cloth[] = {0x164760, 0xa13945, 0x645080, 0x286459};
+    constexpr int cloth[] = {Palette::River, Palette::Hibiscus, Palette::Lilac, Palette::Jade};
     for (int style = 0; style < 4; ++style)
     {
         auto& mesh = meshes[903 + style];
