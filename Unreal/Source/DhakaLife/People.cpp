@@ -7,6 +7,9 @@
 
 bool FDhakaStage::LoadPeople()
 {
+    PlayerSkin.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Player.M_Player")));
+    if (!PlayerSkin.IsValid())
+        return false;
     PersonBlueprint.Reset(LoadClass<UDhakaAnim>(nullptr, TEXT("/Game/Dhaka/People/ABP_Person.ABP_Person_C")));
     if (!PersonBlueprint.IsValid())
         return false;
@@ -43,12 +46,22 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
         Person.Mesh->SetBoundsScale(1.6f);
         Person.Mesh->SetLightingChannels(true, true, false);
         Person.Mesh->RegisterComponent();
-        Person.Material = UMaterialInstanceDynamic::Create(Skin.Get(), Person.Mesh);
+    }
+    const auto ActorRole = D.actorKey.first;
+    const bool Player = ActorRole == Dhaka::Role::Player || ActorRole == Dhaka::Role::Preview ||
+        (ActorRole == Dhaka::Role::Family && D.actorKey.second == Game.household.selected) ||
+        (ActorRole == Dhaka::Role::Outing && D.actorKey.second == 0);
+    if (!Person.Material || Player != Person.Player)
+    {
+        Person.Player = Player;
+        Person.Material = UMaterialInstanceDynamic::Create(Player ? PlayerSkin.Get() : Skin.Get(), Person.Mesh);
+        Person.Design = -1;
     }
     auto* Mesh = Person.Mesh;
     const FTransform Previous = Mesh->GetComponentTransform();
     Mesh->SetWorldTransform(Transform);
-    if (Fresh || Person.Design != D.Id)
+    const bool Changed = Fresh || Person.Design != D.Id;
+    if (Changed)
     {
         // Pool reuse must not carry over another walker's proportions or textile.
         const auto CrowdRole = D.actorKey.first;
@@ -71,7 +84,7 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     }
     auto Color = [](Dhaka::Tint C) { return FColor(C.R, C.G, C.B, C.A); };
     uint64 Colors = (uint64(Color(D.Cloth).ToPackedRGBA()) << 32) | Color(D.Trim).ToPackedRGBA();
-    if (Fresh || Person.Colors != Colors)
+    if (Changed || Person.Colors != Colors)
     {
         Person.Material->SetVectorParameterValue(TEXT("Cloth"), FLinearColor::FromSRGBColor(Color(D.Cloth)));
         Person.Material->SetVectorParameterValue(TEXT("Trim"), FLinearColor::FromSRGBColor(Color(D.Trim)));

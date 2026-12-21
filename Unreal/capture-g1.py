@@ -3,6 +3,7 @@ import argparse
 import csv
 import json
 import math
+import os
 from pathlib import Path
 import re
 import shutil
@@ -10,11 +11,13 @@ import statistics
 import struct
 import subprocess
 import tempfile
+from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parent
 CONDITIONS = ('day', 'sunset', 'night', 'rain')
 PROFILES = {'M4': ('75.0', '1'), 'High': ('100.0', '0')}
 SHOTS = ('apartment', 'gate', 'handoff', 'counter', 'pavement', 'dining', 'driver', 'driver-next', 'drive')
+SHOULDER_SHOTS = ('portrait', 'apartment', 'door', 'stairs', *SHOTS[1:])
 
 
 def map_reference():
@@ -56,7 +59,25 @@ def stats(rows):
                 max_ms=round(times[-1], 2), stalls_over_50ms=sum(t > 50 for t in times))
 
 
-def summarize(folder, profile, condition):
+def baseline_changes(views, condition):
+    """Shoulder shots can reframe people. The drive still has the original camera."""
+    with (ROOT.parent / 'docs/g1-checkpoints.csv').open() as file:
+        original = {r['shot']: r for r in csv.DictReader(file) if r['condition'] == condition}
+    changes = {}
+    camera = {'x', 'y', 'z', 'fx', 'fy', 'fz', 'ux', 'uy', 'uz'}
+    for row in views:
+        shot = row['shot']
+        if shot not in SHOTS:
+            continue
+        before = original[shot]
+        fields = [k for k in before if k != 'condition' and (k not in camera or before['leg'] == 'drive')]
+        changed = [k for k in fields if before[k] != row[k]]
+        if changed:
+            changes[shot] = changed
+    return changes
+
+
+def summarize(folder, profile, condition, shoulders=False):
     log = (folder / 'game.log').read_text(errors='replace')
     hardware = re.search(r'G1 hardware (.+)', log)
     if 'LogTemp: Error:' in log or not hardware or f'G1 complete {condition}, tea Tk ' not in log:
@@ -69,9 +90,10 @@ def summarize(folder, profile, condition):
            (r['width'], r['height']) != ('1440', '900') for r in rows):
         raise ValueError('Unexpected display settings')
     views = [r for r in rows if r['shot']]
-    if tuple(r['shot'] for r in views) != SHOTS:
+    expected = SHOULDER_SHOTS if shoulders else SHOTS
+    if tuple(r['shot'] for r in views) != expected:
         raise ValueError('Missing or duplicate checkpoints')
-    for shot in SHOTS:
+    for shot in expected:
         with (folder / f'{shot}.png').open('rb') as image:
             header = image.read(24)
         if header[:8] != b'\x89PNG\r\n\x1a\n' or struct.unpack('>II', header[16:24]) != (1440, 900):
@@ -83,10 +105,11 @@ def summarize(folder, profile, condition):
         raise ValueError('No moving traffic')
     return dict(hardware=hardware.group(1), profile=profile, condition=condition,
                 peak_mib=round(max(int(r['peak_bytes']) for r in rows) / 2**20),
-                route=stats(rows), drive=stats(drive), views=views)
+                route=stats(rows), drive=stats(drive), views=views,
+                baseline_changes=baseline_changes(views, condition) if shoulders else {})
 
 
-def capture(folder, profile, condition):
+def capture(folder, profile, condition, shoulders=False):
     # The signed Mac game can only write inside its own app container.
     container = Path.home() / 'Library/Containers/com.YourCompany.DhakaLife/Data/Library/Application Support/Epic/DhakaLife'
     container.mkdir(parents=True, exist_ok=True)
@@ -95,6 +118,8 @@ def capture(folder, profile, condition):
         command = [str(ROOT / 'PlayPackaged.command'), f'-UserDir={userdir}',
                    f'-DhakaG1={condition}', f'-DhakaProfile={profile}', '-ResX=1440', '-ResY=900',
                    '-RenderOffscreen', '-unattended', '-nosound', '-NoVSync', '-stdout']
+        if shoulders:
+            command.append('-DhakaShoulders')
         with (folder / 'game.log').open('w') as log:
             subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=300)
         source = Path(userdir) / 'Saved/G1'
@@ -103,14 +128,32 @@ def capture(folder, profile, condition):
         shutil.copytree(source, folder, dirs_exist_ok=True)
 
 
-def report(out, results):
+def report(out, results, before=None):
     # Same world and camera on both sides of the slider. Reject captures
     # where a change to timing or navigation split the route.
     fields = [k for k in results[0]['views'][0] if k not in ('ms', 'peak_bytes', 'percent', 'performance')]
-    for first, second in zip(results[::2], results[1::2]):
+    def match(first, second, keys):
+        if len(first['views']) != len(second['views']):
+            raise ValueError(f"Unmatched {first['condition']} checkpoint count")
         for a, b in zip(first['views'], second['views']):
-            if any(a[key] != b[key] for key in fields):
+            if any(a[key] != b.get(key) for key in keys):
                 raise ValueError(f"Unmatched {first['condition']} views at {a['shot']}")
+
+    for first, second in zip(results[::2], results[1::2]):
+        match(first, second, fields)
+    display = []
+    for current in results:
+        if before is None:
+            display.append(current)
+            continue
+        folder = before / f"{current['profile']}-{current['condition']}"
+        shoulders = current['views'][0]['shot'] == 'portrait'
+        previous = summarize(folder, current['profile'], current['condition'], shoulders)
+        match(current, previous, fields + ['percent', 'performance'])
+        # Link the original files so a review doesn't duplicate every PNG.
+        previous['folder'] = quote(os.path.relpath(folder, out))
+        del previous['views']
+        display.append(dict(current, before=previous))
     with (out / 'checkpoints.csv').open('w', newline='') as file:
         writer = csv.DictWriter(file, ['condition', *fields], extrasaction='ignore', lineterminator='\n')
         writer.writeheader()
@@ -118,7 +161,7 @@ def report(out, results):
             for row in run['views']:
                 writer.writerow(dict(row, condition=run['condition']))
     template = (ROOT / 'G1.html').read_text()
-    data = json.dumps(results).replace('<', r'\u003c')
+    data = json.dumps(display).replace('<', r'\u003c')
     (out / 'index.html').write_text(template.replace('/*RUN_DATA*/[]', data))
     shutil.copyfile(ROOT.parent / 'docs/banasree-road-5.svg', out / 'road-5.svg')
 
@@ -126,10 +169,15 @@ def report(out, results):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, help='New directory for this run')
-    parser.add_argument('--profile', choices=PROFILES)
+    options = parser.add_mutually_exclusive_group()
+    options.add_argument('--profile', choices=PROFILES)
+    options.add_argument('--before', type=Path, help='Compare with the same checkpoints from a previous run')
     parser.add_argument('--condition', choices=CONDITIONS)
+    parser.add_argument('--shoulders', action='store_true', help='Use the playable shoulder camera and G2 checkpoints')
     args = parser.parse_args()
-    base = ROOT / 'Saved/G1'
+    if args.before and not args.before.is_dir():
+        parser.error('--before must point to an existing capture directory')
+    base = ROOT / 'Saved' / ('G2' if args.shoulders else 'G1')
     base.mkdir(parents=True, exist_ok=True)
     out = args.output or Path(tempfile.mkdtemp(dir=base, prefix='run-'))
     if args.output:
@@ -141,13 +189,15 @@ def main():
         for profile in ([args.profile] if args.profile else PROFILES):
             folder = out / f'{profile}-{condition}'
             print(folder.name, flush=True)
-            capture(folder, profile, condition)
-            result = summarize(folder, profile, condition)
+            capture(folder, profile, condition, args.shoulders)
+            result = summarize(folder, profile, condition, args.shoulders)
             print(result['route'], result['peak_mib'], 'MiB', flush=True)
+            if result['baseline_changes']:
+                print('Changed G1 checkpoints', result['baseline_changes'], flush=True)
             results.append(result)
             (out / 'summary.json').write_text(json.dumps(results, indent=2) + '\n')
     if not args.profile:
-        report(out, results)
+        report(out, results, args.before)
 
 
 if __name__ == '__main__':

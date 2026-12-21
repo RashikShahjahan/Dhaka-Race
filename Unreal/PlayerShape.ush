@@ -1,0 +1,17 @@
+    // Local coordinates are bind-pose centimetres. Use the animated head
+    // axes so these changes follow turns, nods, blinks and facial hair.
+    float front = 1 - smoothstep(-9.0, -4.0, Local.x);
+    float temple = smoothstep(5.0, 11.0, x);
+    float jaw = smoothstep(146.0, 152.0, Local.z) * (1 - smoothstep(153.0, 159.0, Local.z));
+    float crown = smoothstep(165.0, 179.0, Local.z);
+    float cheek = exp(-.20*(x-6.0)*(x-6.0) - .20*(Local.z-158.7)*(Local.z-158.7));
+    float ridge = exp(-.75*x*x - .052*(Local.z-159.5)*(Local.z-159.5));
+    float tip = exp(-.52*x*x - .55*(Local.z-157.5)*(Local.z-157.5));
+    float alar = exp(-1.4*(x-1.55)*(x-1.55) - .95*(Local.z-156.9)*(Local.z-156.9));
+    float arch = exp(-.21*(x-5.1)*(x-5.1) - .55*(Local.z-164.2)*(Local.z-164.2));
+    // Round the angle of the jaw, project the bridge and add a brow ridge.
+    // Apply the same continuous field to all layers of the face.
+    offset += head * (
+        Side * (-Local.y * (.028 + .065*temple + .048*jaw) + sign(Local.y)*.09*cheek*front)
+        + back * (.024*Local.x - front*(.58*ridge + .34*tip + .22*alar + .34*cheek + .28*arch))
+        + Up * (-1.16 - 1.05*crown + .56*jaw*temple - .23*front*arch));

@@ -1,0 +1,191 @@
+#include "Life.h"
+#include "Pavement.h"
+
+namespace Dhaka
+{
+namespace
+{
+// All coordinates are in the active scene's units. Sweep the full segment
+// even when a turn moves the lens past a thin wall in a single frame.
+struct Boom
+{
+    V3 anchor, ray;
+    float padding;
+    float fraction = 1;
+
+    void box(V2 p, V2 f, V3 size, float base = 0)
+    {
+        V2 d = anchor.flat() - p;
+        float near = 0, far = fraction;
+        auto slab = [&](float start, float delta, float radius)
+        {
+            radius += padding;
+            if (std::abs(delta) < .000001f)
+                return std::abs(start) < radius;
+            float a = (-radius - start) / delta, b = (radius - start) / delta;
+            near = std::max(near, std::min(a, b));
+            far = std::min(far, std::max(a, b));
+            return near < far;
+        };
+        if (slab(d.dot(f), ray.flat().dot(f), size.Z * .5f) &&
+            slab(d.dot(f.side()), ray.flat().dot(f.side()), size.X * .5f) &&
+            slab(anchor.Y - base - size.Y * .5f, ray.Y, size.Y * .5f) && near > 0)
+            fraction = near;
+    }
+
+    void block(V3 corner, V3 size)
+    {
+        box((corner + size * .5f).flat(), {0, -1}, size, corner.Y);
+    }
+
+    // The apartment and shop are each a single mesh at the origin. Use
+    // conservative bounds of individual faces, leaving the doorway open.
+    void room(const Mesh& mesh)
+    {
+        float floor = std::min(anchor.Y, anchor.Y + ray.Y) - padding;
+        float ceiling = std::max(anchor.Y, anchor.Y + ray.Y) + padding;
+        for (size_t i = 0; i < mesh.tris.size(); i += 3)
+        {
+            V3 a = mesh.verts[mesh.tris[i]], b = mesh.verts[mesh.tris[i + 1]], c = mesh.verts[mesh.tris[i + 2]];
+            if (std::max({a.Y, b.Y, c.Y}) < floor || std::min({a.Y, b.Y, c.Y}) > ceiling)
+                continue;
+            V3 lo{std::min({a.X, b.X, c.X}), std::min({a.Y, b.Y, c.Y}), std::min({a.Z, b.Z, c.Z})};
+            V3 hi{std::max({a.X, b.X, c.X}), std::max({a.Y, b.Y, c.Y}), std::max({a.Z, b.Z, c.Z})};
+            block(lo, hi - lo);
+        }
+    }
+
+    V3 resolve(float& arm, float dt) const
+    {
+        float length = std::sqrt(ray.dot(ray));
+        arm = std::min(fraction * length, arm + (length - arm) * (1 - std::exp(-7 * dt)));
+        return anchor + ray * (arm / length);
+    }
+};
+}
+
+void Scene::interiorCamera(int shell, V3 feet, float yaw, float zoom)
+{
+    // Match a street shoulder at walking scale. Ease the horizontal shift
+    // separately from distance so a shoulder swap does not zoom out.
+    auto& side = avatar.indoorSide;
+    side += (avatar.shoulder - side) * (1 - std::exp(-12 * frameDt));
+    float pitch = 8;
+    float distance = std::clamp(zoom, 1.1f, 3.6f);
+    float offset = std::min(avatar.room ? .36f : .26f, .235f * screen.X / std::max(1.f, screen.Y)) * distance * side;
+    if (avatar.inside)
+    {
+        float stair = std::clamp(std::min(feet.Z - 6, 14 - feet.Z), 0.f, 1.f);
+        if (feet.X < 1.2f)
+            pitch += 24 * stair * std::max(0.f, -forward(yaw).Y);
+        // Centre the lens as it passes between the two jambs.
+        float gap = std::clamp(std::abs(feet.Z - 4) - distance, 0.f, 1.f);
+        offset *= .21f + .79f * gap;
+    }
+    V3 anchor = feet + V3{0, 1.48f, 0};
+    view(anchor, yaw, pitch, distance * .41421356f, false);
+    Boom boom{anchor, camera.Position + at(right * offset) - anchor, .075f};
+    boom.room(city.meshes.at(shell));
+    for (const auto& d : draws)
+    {
+        // drawHall emits the door, jambs, moving lift, landings and gate
+        // as unit boxes with an origin at the minimum corner.
+        if (d.Id >= 991 && d.Id <= 995 && d.Z.Y == 0)
+            boom.block(d.Origin, {d.X.X, d.Y.Y, d.Z.Z});
+        if (d.character && d.actorKey.first == Role::Customer)
+            boom.box(d.Origin.flat(), {0, -1}, {.52f, 1.48f, .52f}, d.Origin.Y);
+    }
+    camera.Position = boom.resolve(avatar.indoorArm, frameDt);
+    if (avatar.indoorArm < .55f)
+    {
+        ActorKey player{avatar.inside ? Role::Family : Role::Player, household.selected};
+        // Consume retires skeletal components by animation key. Omitting
+        // only the draw would leave the last pose parked in the doorway.
+        animations.erase(player);
+        std::erase_if(draws, [&](const Draw& d)
+        {
+            return d.actorKey == player && (d.character || d.Id == 28 || d.Id == 29);
+        });
+    }
+}
+
+void Scene::followCamera()
+{
+    float close = std::clamp((1.1f - avatar.zoom) / .54f, 0.f, 1.f);
+    avatar.shoulderOffset += (avatar.shoulder * close - avatar.shoulderOffset) * (1 - std::exp(-12 * frameDt));
+    auto& tight = avatar.shoulderTight;
+    tight += (std::abs(avatar.shoulder) * close - tight) * (1 - std::exp(-12 * frameDt));
+    V3 anchor = at(avatar.center, city.streetHeight(avatar.center) + .29f + .023f * tight);
+    // Keep a constant angle off the player's head when the boom retracts.
+    // A fixed lateral displacement at the default zoom hid the cup during
+    // a crowded handoff. Bound the shift on narrow displays.
+    float side = std::min(.36f, .235f * screen.X / std::max(1.f, screen.Y)) * avatar.shoulderOffset;
+    float span = avatar.zoom * (1 - .53f * tight);
+    view(anchor, avatar.yaw, 10 + avatar.zoom * 7 - tight * 4, span, false);
+    V3 ray = camera.Position - anchor;
+    float length = std::sqrt(ray.dot(ray));
+    ray = (ray + at(right * (length * side))) * (1 / std::sqrt(1 + side * side));
+    Boom boom{anchor, ray, .035f};
+    for (int x = -1; x <= 1; ++x)
+        for (int y = -1; y <= 1; ++y)
+        {
+            auto it = city.blocks.find(
+                {int(std::floor(avatar.center.X / 16)) + x, int(std::floor(avatar.center.Y / 16)) + y});
+            if (it == city.blocks.end())
+                continue;
+            for (int j : it->second.sites)
+            {
+                auto& s = city.sites[j];
+                streetFootprints(city, s, [&](V2 p, V2 axis, float w, float d)
+                {
+                    boom.box(p, axis, {2 * w, s.h, 2 * d});
+                });
+            }
+            for (auto& post : it->second.signals)
+                boom.box(post.point, post.approach, {.1f, .95f, .1f});
+        }
+    for (int i = 0; i < int(city.places.size()); ++i)
+        if (auto it = city.meshes.find(200 + i); it != city.meshes.end())
+        {
+            V3 size = it->second.size;
+            float k = std::min({.195f, 8 / size.X, 7 / size.Z});
+            boom.box(city.places[i].point * Units, forward(0), {size.X * k, size.Y * .195f, size.Z * k});
+        }
+    for (auto& car : transport.traffic)
+        boom.box(car.pos, car.dir, city.meshes.at(car.model).size * car.scale(), .04f);
+    for (auto& service : transport.buses)
+    {
+        V2 f;
+        auto p = city.busPosition(service, f);
+        boom.box(p, f, {.606f, .637f, 1.688f}, .045f);
+    }
+    const auto& parked = transport.sedan;
+    if (parked.model)
+        boom.box(parked.pos, parked.dir, city.meshes.at(parked.model).size * parked.scale(), .04f);
+    camera.Position = boom.resolve(avatar.armLength, frameDt);
+}
+
+// Use this frame's actual pedestrians after pavement avoidance and pairing.
+// Keep the culling view independent of a passer-by crossing behind the player.
+void Scene::clearCrowd()
+{
+    if (avatar.shoulderTight < .01f)
+        return;
+    V3 anchor = at(avatar.center, city.streetHeight(avatar.center) + .29f + .023f * avatar.shoulderTight);
+    Boom boom{anchor, camera.Position - anchor, .03f};
+    for (const auto& d : draws)
+    {
+        if (!d.character || d.actorKey.first == Role::Player)
+            continue;
+        float scale = d.Y.Y;
+        boom.box(d.Origin.flat(), {0, -1}, V3{.49f, 1.8f, .49f} * scale, d.Origin.Y);
+        if (auto it = animations.find(d.actorKey); it != animations.end() && it->second.carry == Carry::Umbrella)
+            boom.box(d.Origin.flat(), {0, -1}, {.26f, .10f, .26f}, d.Origin.Y + .36f);
+    }
+    if (boom.fraction < 1)
+    {
+        avatar.armLength *= boom.fraction;
+        camera.Position = anchor + boom.ray * boom.fraction;
+    }
+}
+}

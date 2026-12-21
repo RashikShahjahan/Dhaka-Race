@@ -261,12 +261,15 @@ int32 UDhakaRigCommandlet::Main(const FString& Params)
             throw std::runtime_error("Missing M_Person");
         // Rebuild the wardrobe independently of actions and the shared skeleton.
         const bool Wardrobe = FParse::Param(*Params, TEXT("Wardrobe"));
-        if (Wardrobe || FParse::Param(*Params, TEXT("Vendors")))
+        const bool Originals = FParse::Param(*Params, TEXT("Originals"));
+        if (Wardrobe || Originals || FParse::Param(*Params, TEXT("Vendors")))
         {
             auto* Rig = LoadObject<USkeleton>(nullptr, TEXT("/Game/Dhaka/People/SKEL_Person.SKEL_Person"));
             if (!Rig || Rig->GetReferenceSkeleton().GetNum() != 17)
                 throw std::runtime_error("Missing or incompatible character rig");
-            for (int I = Wardrobe ? 0 : Dhaka::FirstVendor; I < Dhaka::DesignCount; ++I)
+            const int FirstDesign = Wardrobe || Originals ? 0 : Dhaka::FirstVendor;
+            const int EndDesign = Originals ? 4 : Dhaka::DesignCount;
+            for (int I = FirstDesign; I < EndDesign; ++I)
                 Outfit(Game.city.meshes.at(50 + I), I, Rig, Skin);
             UE_LOG(LogTemp, Display, TEXT("Imported skeletal designs"));
             return 0;

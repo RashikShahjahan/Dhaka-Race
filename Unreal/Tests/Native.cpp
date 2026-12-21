@@ -328,6 +328,40 @@ static void validateCharacterControls()
     for (int i = 0; i < 60; ++i)
         g.scene.followCamera();
     assert(g.scene.camera.Position.X < -.11f);
+
+    // Crossing centre during a swap must not pull back to the wide view.
+    g.avatar.shoulder = 1;
+    for (int i = 0; i < 60; ++i)
+    {
+        g.scene.followCamera();
+        assert(g.avatar.armLength < .66f);
+    }
+    const auto clear = g.scene.camera.Position;
+    auto& car = g.transport.sedan;
+    car.model = 37;
+    car.dir = forward(90);
+    car.pos = {0, .44f};
+    g.city.meshes[37].size = {.28f, .64f, .82f};
+    g.scene.followCamera();
+    assert(g.avatar.armLength > .25f && g.avatar.armLength < .31f);
+    car = {};
+    for (int i = 0; i < 90; ++i)
+        g.scene.followCamera();
+    assert((clear - g.scene.camera.Position).flat().length() < .001f);
+
+    // A nearby walker in front must stay visible without moving the lens.
+    // Cross behind the player, then leave. Avoid any change to the path.
+    g.scene.draws.clear();
+    auto& walker = g.scene.actor({Role::Walker, 42}, 5, at({0, -.32f}), 0, .195f, Clip::Walk);
+    g.scene.clearCrowd();
+    assert(g.avatar.armLength > .63f);
+    walker.Origin = at({.11f, .32f}, PavingHeight);
+    g.scene.clearCrowd();
+    float squeezed = g.avatar.armLength;
+    assert(squeezed > .2f && squeezed < .27f && g.avatar.center.length() == 0);
+    g.scene.draws.clear();
+    g.scene.followCamera();
+    assert(g.avatar.armLength > squeezed && g.avatar.armLength < .4f);
 }
 
 static void validateAnimation(Game& g)
@@ -2613,6 +2647,28 @@ int main(int argc, char** argv)
             }
         }
         assert(lids > 0 && (i > 51 || strands > 0));
+        if (i < 54)
+        {
+            // The first four source wardrobes have no dye UVs. Keep the
+            // regenerated cloth and piping off faces, hands and footwear.
+            int cloth = 0, trim = 0;
+            for (size_t j = 0; j < inputMesh.verts.size(); ++j)
+            {
+                auto mask = model.dye[j];
+                assert(mask.X * mask.Y == 0);
+                if (mask.X || mask.Y)
+                {
+                    int bone = model.weights[j][0] >> 11;
+                    assert(bone < 8 && bone != 2 && bone != 3);
+                    assert(model.verts[j].Y < 1.48f);
+                    cloth += mask.X == 1;
+                    trim += mask.Y == 1;
+                }
+            }
+            assert(cloth == (i % 2 ? 1600 : 1640));
+            assert(trim == (i % 2 ? 408 : 3358));
+            assert(strands > 4600 && strands <= 11500);
+        }
         for (auto corner : model.tris)
             assert(size_t(corner) < count);
     }

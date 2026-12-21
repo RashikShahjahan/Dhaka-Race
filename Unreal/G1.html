@@ -13,7 +13,7 @@ p,footer{font-size:14px;color:#b0c7c1}
 select{font:inherit;color:inherit;background:#21302f;border:1px solid #49615c;border-radius:6px;padding:9px}
 figure{width:100%;aspect-ratio:8/5;position:relative;margin:20px 0 12px;overflow:hidden;background:#223431;--split:50%}
 figure img{position:absolute;inset:0;width:100%}
-#high{clip-path:inset(0 0 0 var(--split))}
+#second{clip-path:inset(0 0 0 var(--split))}
 figure:after{content:"";position:absolute;left:var(--split);width:2px;top:0;bottom:0;background:white;pointer-events:none}
 input{width:100%;margin:0;accent-color:#80deca;cursor:ew-resize}
 a{color:#87ddcc;text-underline-offset:3px}
@@ -26,11 +26,12 @@ h2{margin:30px 0 4px;font-size:21px}
 details{margin-top:24px}summary{cursor:pointer}details img{margin:14px auto;width:100%}
 </style>
 <header>
-<div><small>DHAKA LIFE &nbsp; / &nbsp; G1</small><h1>Banasree · Road 5</h1></div>
-<nav><select id="condition" aria-label="Time and weather"></select><select id="view" aria-label="Camera"></select></nav>
+<div><small>DHAKA LIFE &nbsp; / &nbsp; <span id="phase">G1</span></small><h1>Banasree · Road 5</h1></div>
+<nav><select id="comparison" aria-label="Comparison" hidden><option value="">M4 vs High</option></select>
+<select id="condition" aria-label="Time and weather"></select><select id="view" aria-label="Camera"></select></nav>
 </header>
-<figure><img id="m4" alt="M4 performance profile"><img id="high" alt="High profile"></figure>
-<input id="split" aria-label="Reveal M4 on the left or High on the right" type="range" value="50">
+<figure><img id="first" alt=""><img id="second" alt=""></figure>
+<input id="split" aria-label="Reveal the left or right image" type="range" value="50">
 <footer><a id="left">M4 · 75%</a><span id="caption"></span><a id="right">High · 100%</a></footer>
 <h2>Packaged game</h2>
 <p id="hardware"></p>
@@ -44,37 +45,49 @@ details{margin-top:24px}summary{cursor:pointer}details img{margin:14px auto;widt
 <script>
 const results = /*RUN_DATA*/[];
 const get = id => document.getElementById(id);
-const labels = {day:'Daylight',sunset:'Sunset',night:'Night',rain:'Monsoon rain',apartment:'Apartment',gate:'Gate',handoff:'Tea house',counter:'Counter',pavement:'Pavement',dining:'Restaurant',driver:'Driver', 'driver-next':'Driver +1 frame',drive:'Drive back'};
-const condition = get('condition'), view = get('view');
+const labels = {day:'Daylight',sunset:'Sunset',night:'Night',rain:'Monsoon rain',portrait:'Player close-up',door:'Apartment door',stairs:'Stairs',apartment:'Apartment',gate:'Gate',handoff:'Tea house',counter:'Counter',pavement:'Pavement',dining:'Restaurant',driver:'Driver', 'driver-next':'Driver +1 frame',drive:'Drive back'};
+const condition = get('condition'), view = get('view'), comparison = get('comparison');
 for (const entry of results.filter(row=>row.profile==='M4'))
   condition.add(new Option(labels[entry.condition],entry.condition));
 for (const row of results[0].views)
   view.add(new Option(labels[row.shot],row.shot));
+if (results[0].views[0].shot==='portrait') get('phase').textContent = 'G2 · Shoulder camera';
 view.value = 'gate';
+if (results[0].before) {
+  comparison.hidden = false;
+  for (const profile of ['M4','High'])
+    comparison.add(new Option(profile+' · Before vs after',profile));
+  comparison.value = 'High';
+  if (results[0].views[0].shot==='portrait') view.value = 'portrait';
+}
 const [cpu, gpu, bytes] = results[0].hardware.split(' / ');
 get('hardware').textContent = [cpu, gpu===cpu ? '' : gpu, Math.round(parseInt(bytes,10)/2**30)+' GiB', 'Metal', '1440 × 900', 'offscreen'].filter(Boolean).join(' · ');
 function display(){
-  const pair = results.filter(row=>row.condition===condition.value);
+  const current = results.filter(row=>row.condition===condition.value);
+  const selected = current.find(row=>row.profile===comparison.value);
+  const pair = selected ? [selected.before,selected] : current;
   const body = document.querySelector('tbody');
   body.replaceChildren();
-  for(const row of pair){
-    const folder = row.profile + '-' + row.condition;
-    const m4 = row.profile==='M4';
-    get(m4?'left':'right').href = get(m4?'m4':'high').src = folder + '/' + view.value + '.png';
+  for(const [i,row] of pair.entries()){
+    const folder = row.folder || row.profile + '-' + row.condition;
+    const label = selected ? (i?'After':'Before')+' · '+row.profile : row.profile+' · '+(i?'100%':'75%');
+    const anchor = get(i?'right':'left'), image = get(i?'second':'first');
+    anchor.textContent = image.alt = label;
+    anchor.href = image.src = folder + '/' + view.value + '.png';
     const tr = body.insertRow();
     const link = document.createElement('a');
     link.href = folder + '/frames.csv';
-    link.textContent = row.profile;
+    link.textContent = label;
     tr.insertCell().append(link);
     for(const value of [row.route.median_ms+' ms',row.route.p95_ms+' ms',row.drive.p95_ms+' ms',row.route.stalls_over_50ms,row.peak_mib+' MiB'])
       tr.insertCell().textContent = value;
   }
-  const frame = pair[0].views[view.selectedIndex];
+  const frame = current[0].views[view.selectedIndex];
   const t = Math.floor(frame.minute)%1440;
   const time = [Math.floor(t/60),t%60].map(n=>String(n).padStart(2,'0')).join(':');
   get('caption').textContent = time+' · Frame '+frame.frame+' · '+frame.moving+' moving vehicles in simulation';
 }
-condition.onchange = view.onchange = display;
+comparison.onchange = condition.onchange = view.onchange = display;
 get('split').oninput = e => document.querySelector('figure').style.setProperty('--split',e.target.value+'%');
 display();
 </script>

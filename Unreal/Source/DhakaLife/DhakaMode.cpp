@@ -136,6 +136,10 @@ bool FDhakaStage::Start()
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
+    PortraitPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaPortraits"));
+    if (PortraitPreview && ReplayCondition.IsEmpty())
+        ReplayCondition = TEXT("day");
+    Replay.shoulders = FParse::Param(FCommandLine::Get(), TEXT("DhakaShoulders"));
     if (!ReplayCondition.IsEmpty())
         SmokeFrame = 0;
     else if (CreatorPreview || LightingPreview || DistrictPreview || CharacterPreview || PhonePreview || WeatherPreview ||
@@ -328,13 +332,22 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
     const bool Outdoors =
         Game.menus.panel != Dhaka::Panel::Wardrobe && !Game.avatar.inside && !Game.avatar.room &&
         (Game.avatar.tracked < 0 || Game.population.people[Game.avatar.tracked].activity == Dhaka::Travel || V.Ortho);
-    const bool Fill = Outdoors && !V.Ortho;
+    // The cutaway rooms have no ceiling to bounce light onto a face.
+    // Reuse the character-only channel, leaving outages and wide shots alone.
+    const bool IndoorShoulder = Game.household.solo() && Game.avatar.shoulder &&
+        Game.menus.panel != Dhaka::Panel::Wardrobe &&
+        ((Game.avatar.inside && !Game.household.blackout() &&
+          (!Game.household.family[Game.household.selected].current() || Game.avatar.home.hall())) ||
+         (Game.avatar.room && !Game.avatar.room.table));
+    const bool Fill = (Outdoors || IndoorShoulder) && !V.Ortho;
     PedestrianFill->SetVisibility(Fill);
     if (Fill)
     {
         PedestrianFill->SetWorldRotation(FRotator(-29, Camera->GetActorRotation().Yaw + 24, 0));
-        PedestrianFill->SetLightColor(FMath::Lerp(FLinearColor(.68f, .80f, 1), FLinearColor(1, .89f, .77f), Day));
-        PedestrianFill->SetIntensity(FMath::Lerp(.85f, .29f, Day) + .23f * Weather.cloud);
+        PedestrianFill->SetLightColor(IndoorShoulder ? FLinearColor(1, .84f, .69f) :
+            FMath::Lerp(FLinearColor(.68f, .80f, 1), FLinearColor(1, .89f, .77f), Day));
+        PedestrianFill->SetIntensity(IndoorShoulder ? FMath::Lerp(1.15f, .43f, Day) :
+            FMath::Lerp(.85f, .29f, Day) + .23f * Weather.cloud);
     }
     const float Cloud = Outdoors ? Weather.cloud : .32f;
     Sun->SetWorldRotation(FRotator(-10 - 60 * FMath::Abs(Elevation), Azimuth, 0));
@@ -525,7 +538,31 @@ void FDhakaStage::Tick(float Dt)
                 Replay.begin(Game, TCHAR_TO_UTF8(*ReplayCondition));
             if (++SmokeFrame == 10)
                 FAssetCompilingManager::Get().FinishAllCompilation();
-            Replay.input(Game, Input);
+            if (PortraitPreview)
+            {
+                // Use the same apartment and lighting as the shoulder replay.
+                // Change only the selected model and its two garment colours.
+                Input.Dt = .05f;
+                Game.avatar.shoulder = 1;
+                Game.avatar.homeYaw = -33;
+                Game.avatar.homeZoom = 1.15f;
+                const int Shot = (SmokeFrame - 1) / 20;
+                if (Shot >= 8)
+                    Game.quit = true;
+                else
+                {
+                    const int Design = Shot / 2;
+                    const int Member = Design % 2;
+                    Game.household.selected = Member;
+                    Game.household.looks[Member] = {Design / 2, Shot % 2, 0};
+                    if (SmokeFrame % 20 == 16)
+                        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
+                            FString::Printf(TEXT("Portrait-%02d-%s.png"), Design,
+                                Shot % 2 ? TEXT("teal") : TEXT("original")), false, false);
+                }
+            }
+            else
+                Replay.input(Game, Input);
         }
         else if (CreatorPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaLocalGuide")))
         {
@@ -1757,7 +1794,7 @@ void FDhakaStage::Tick(float Dt)
             }
         }
         ApplyDisplaySettings();
-        if (!ReplayCondition.IsEmpty())
+        if (!ReplayCondition.IsEmpty() && !PortraitPreview)
         {
             Replay.camera(Game);
             RecordStreetFrame(StartSeconds);

@@ -79,3 +79,73 @@ Across the eight updated runs, 11 measured intervals exceeded 50 ms, all on foot
 - At the daytime handoff the saucer now rests on the palms. The characters aim at a shared height and hold their reach until the transfer finishes. Finger articulation still needs a closer look in G3.
 
 The replay covers a single eastbound drive and an on-foot return. The reverse drive, reference-photo comparison, extended motion review and [full-day playtest](../ROADMAP.md#first-playable-milestone) remain open.
+
+## G2 shoulder camera
+
+In a solo game press **C** in the apartment, walk through the door, take the stairs and cross to Shital Tea House. Switch shoulders with **C** as you leave. Look along the pavement and enter the restaurant. Another press restores the centred view. **F** resets the camera inside either building.
+
+The [shoulder replay](../Unreal/README.md#shoulder-camera-playtest) uses the same movement, prices, game clock and parking space as G1. It adds three views before the gate and uses the playable camera for the exterior exchange. The original replay still cuts to a close shot of the saucer. Compare the drive directly with G1. On foot the new framing changes how much street geometry the renderer sees.
+
+The first pass brought the camera so close behind the player that his head covered part of the cup. The revised camera keeps a wider angle to the side as it moves in. Both hands and the cup are visible at the daylight checkpoint, though the player still blocks most of the seller. The native replay checks the line between the camera and the handoff against the player's head. Separate checks cover a closed door, the open passage, a descending lift, a parked car and a walker passing behind the player.
+
+![The tea handoff seen over the player's right shoulder on M4](g2-m4-handoff.png)
+
+### Character review
+
+The first night close-up exposed a dark face against the lit kitchen window. The shoulder view uses the existing character lighting channel to add soft, warm light in the flat and shops. It turns off in an apartment power cut.
+
+The second pass keeps the shared skeleton. The selected player has a narrower jaw and crown, more relief around the nose and cheeks, darker irises and a finer fabric weave. The first daylight test showed strong glare on the eyes and a step across each brow. The revised material limits highlights to the iris, and the importer now shapes the full brow strip while excluding hair strands.
+
+| M4 at night, frame 16 before | Same camera after |
+| --- | --- |
+| ![Original player under the kitchen light](g2-m4-portrait.png) | ![Revised player under the kitchen light](g2-player-night.png) |
+
+![Revised player by the kitchen window in daylight on High](g2-player-day.png)
+
+From the front, the eyes look wide, the beard follows a sharp V and the upper arms still meet the shirt at a pronounced seam. The collar and sleeve trim are legible. The character still looks stylized at conversation distance.
+
+The four original designs had empty clothing masks. The [wardrobe check](../Unreal/README.md#shoulder-camera-playtest) now shows each in its original colours and in teal with cream trim. In 16 packaged stills on High, the fabric and trim changed while the skin, gold necklace and buttons retained their colours. The first daylight preview once showed an empty kitchen. The packaged launcher now allows the first portrait to wait for the rendering pipeline. Both repeat runs included all four people and wrote no household saves.
+
+| Original colours | Teal and cream |
+| --- | --- |
+| ![Original red outfit with orange drape](g2-outfit-original.png) | ![Recoloured outfit with gold necklace intact](g2-outfit-teal.png) |
+
+### G2 performance
+
+#### Camera pass
+
+Both profiles matched at all [48 shoulder checkpoints](g2-checkpoints.csv). The 36 views shared with G1 kept the same frame, time, weather, traffic, character count and display dimensions. The three driving cameras also matched G1 in each condition. Each row is one packaged run on the 16 GiB M4 at 1440 × 900 using the G1 measurement method. The three additional screenshots exclude a few more intervals from timing.
+
+| Profile | Condition | Median ms | 95th ms | Drive 95th ms | Over 50 ms | Peak MiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| M4 | Daylight | 13.79 | 16.16 | 15.53 | 1 | 3,837 |
+| High | Daylight | 19.35 | 22.00 | 21.47 | 0 | 3,875 |
+| M4 | Sunset | 21.56 | 27.91 | 28.91 | 4 | 3,852 |
+| High | Sunset | 31.13 | 39.05 | 42.02 | 6 | 3,882 |
+| M4 | Night | 23.19 | 30.55 | 32.39 | 2 | 3,847 |
+| High | Night | 29.17 | 37.53 | 40.50 | 12 | 3,890 |
+| M4 | Monsoon | 18.23 | 28.79 | 30.45 | 3 | 3,818 |
+| High | Monsoon | 38.72 | 46.41 | 49.15 | 20 | 3,962 |
+
+All eight runs in the table met the provisional budgets. There were 48 intervals over 50 ms, up from 11 in the G1 sample. High in rain left less than a millisecond of margin on the drive. At the gate, umbrellas still hide parts of the shop sign.
+
+A 256 ms stall on the M4 sunset walk home prompted a second run. The scene and camera metadata matched for all 1,576 recorded rows. Frame 1502 took 28 ms on the repeat and no interval exceeded 50 ms. The repeated drive's 95th percentile reached **33.74 ms**, above the 33.33 ms M4 budget. The cause of the variation remains open. Check sustained performance before adding more costly character details.
+
+#### Player and wardrobe pass
+
+The revised package repeated all eight routes after compilation and native testing finished. The 48 checkpoint rows matched the camera pass byte for byte. All 13,046 frame records also matched after excluding elapsed time and memory. This includes every camera position, vehicle count and character count recorded by the replay.
+
+| Profile | Condition | Median ms | 95th ms | Drive 95th ms | Over 50 ms | Peak MiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| M4 | Daylight | 19.12 | 41.74 | 37.63 | 19 | 3,847 |
+| High | Daylight | 25.86 | 46.88 | 45.97 | 45 | 3,879 |
+| M4 | Sunset | 26.56 | 56.51 | 52.32 | 112 | 3,856 |
+| High | Sunset | 35.48 | 72.35 | 95.12 | 408 | 3,904 |
+| M4 | Night | 26.49 | 51.20 | 77.00 | 92 | 3,867 |
+| High | Night | 35.24 | 63.82 | 66.45 | 332 | 3,892 |
+| M4 | Monsoon | 20.02 | 39.18 | 38.84 | 19 | 3,821 |
+| High | Monsoon | 42.82 | 94.68 | 102.37 | 607 | 4,049 |
+
+Only High in daylight met all the timing targets. Across the eight runs, 1,634 measured intervals exceeded 50 ms. Peak memory stayed under 4,096 MiB. In M4 daylight, median time in the apartment went from 8.4 to 8.5 ms, at the gate from 13.7 to 29.1 ms and on the drive from 14.1 to 21.6 ms. The slowdown extends beyond close views of the player.
+
+Another process was using CPU during the daylight sample. These runs establish a timing problem under the observed load. They cannot isolate how much the player material or the denser meshes contributed. Repeat both builds under comparable low background load before accepting G2 performance.

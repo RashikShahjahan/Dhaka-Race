@@ -31,7 +31,7 @@ void Game::resetView()
     transport.sedan.driver.velocity = 0;
     avatar.velocity = {};
     avatar.transfer = {};
-    avatar.armLength = 100;
+    avatar.indoorArm = avatar.armLength = 100;
     avatar.home = {};
     avatar.room = {};
     avatar.inside = avatar.planning = false;
@@ -340,7 +340,8 @@ void Game::event(const Request& e)
                 actions.openBag();
             break;
         case 18:
-            if (menus.panel == Panel::None && avatar.onFoot())
+            if (menus.panel == Panel::None && (avatar.onFoot() ||
+                (household.solo() && (avatar.inside || avatar.room))))
                 avatar.shoulder = avatar.shoulder == 0 ? 1 : avatar.shoulder == 1 ? -1 : 0;
             break;
         case 19:
@@ -363,11 +364,13 @@ void Game::event(const Request& e)
             }
             else if (avatar.room)
             {
+                if (household.solo()) avatar.shoulder = 0;
                 avatar.room.angle = 0;
                 avatar.room.zoom = 3.1f;
             }
             else if (avatar.inside)
             {
+                if (household.solo()) avatar.shoulder = 0;
                 avatar.homeZoom = 2.65f;
                 avatar.homeYaw = -12;
             }

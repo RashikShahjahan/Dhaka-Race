@@ -16,7 +16,7 @@ Tap **E** near the stove, bed, shower, sofa, desk or plants to start the corresp
 
 Existing Maya and Rafi saves keep the two-person controls described below. To create or resume a separate character while keeping that save, run `./Play.command -solo` from this directory. This uses `Solo.sav` alongside `Native.sav`.
 
-- Walk with WASD or the arrows. Hold Control to jog or Shift to sprint. Drag or press Q and E to turn, including while standing still. Press C at street zoom to cycle between the right shoulder, left shoulder and centred views.
+- Walk with WASD or the arrows. Hold Control to jog or Shift to sprint. Drag or press Q and E to turn, including while standing still. Press **C** at street zoom to cycle between the right shoulder, left shoulder and centred views. In solo play this also works at home and inside shops. The chosen side follows you through the door. Press **F** indoors to restore the wide view.
 - Press V or choose **Wardrobe** in Settings. Browse 28 looks per player and select clothing and hair colours. The household save remembers each look. Applying a purchased textile selects its colours again.
 - Scroll to zoom. Double-click the map to return to street view. Solo players pin the clicked point and return to their original position. Two-person saves move to the chosen street.
 - Walk up to a storefront, resident, parked rickshaw or boarding bus at street zoom. Tap E or click the prompt to interact. Click an action to confirm. Escape closes the menu.
@@ -206,11 +206,21 @@ After packaging, run these commands from `Unreal`.
 python3 capture-g1.py
 ```
 
-The native check follows the same inputs in all four conditions. It checks Road 5 against the street graph, pays for tea, drives back, returns home and reloads a temporary save to check the wallet, stock and car. It does not time the GPU.
+The native check follows the same inputs in all four conditions with both the original cameras and the G2 shoulder camera. It checks Road 5 against the street graph, pays for tea, drives back, returns home and reloads a temporary save to check the wallet, stock and car. It does not time the GPU.
 
 The capture command runs eight separate processes, one at a time. It uses a fresh directory in the Mac app container for each process and copies the evidence to a new folder under `Saved/G1`. Open the generated `index.html` locally to compare matching views. The camera selector includes consecutive frames from the driver’s seat. Compare the generated `checkpoints.csv` with [the recorded route](../docs/g1-checkpoints.csv) before interpreting a performance change. A different camera or traffic count changes the workload. `summary.json` holds the hardware, route and drive statistics and checkpoint records. Each subfolder contains the lossless images, `game.log` and `frames.csv`. Use `python3 capture-g1.py --condition rain` for a paired wet-weather run. Adding `--profile M4` or `--profile High` restricts capture to one profile and skips the comparison page.
 
 For a visible replay, use `./PlayPackaged.command -DhakaG1=day -DhakaProfile=M4`. Replace `day` with `sunset`, `night` or `rain`. The script controls the player, hides the HUD and quits on completion. Direct replays reuse the packaged game's `Saved/G1` folder. They never load or write a household. The camera at the tea handoff and the driver’s eye are inspection views available during the replay only.
+
+### Shoulder camera playtest
+
+Run `python3 capture-g1.py --shoulders` for the same route under `Saved/G2`. Add `--condition day` for a shorter comparison. For a visible run use `./PlayPackaged.command -DhakaG1=day -DhakaProfile=M4 -DhakaShoulders`. The replay selects the right shoulder at home and the left on leaving the tea shop. It keeps the playable view during the outdoor handoff and adds a close-up of the player, the apartment doorway and the stairs. The driving views are unchanged. For the nine shared shots, `baseline_changes` in `summary.json` lists differences from G1 in timing, weather, traffic, character count and display geometry. It checks camera position and orientation on the drive only.
+
+[FollowCamera.cpp](Source/DhakaLife/FollowCamera.cpp) checks the path from the player's upper body to the lens. Indoors it checks the apartment or shop mesh and the blocks used to draw the hall. Outdoors it checks the street footprints, vehicles and nearby characters. A blocked camera moves in immediately and eases back when there is room. At very short distances the player model drops out of view. Sitting at a restaurant table and starting an apartment activity use the wider scene cameras.
+
+To check an art change, keep a complete capture from the earlier build. Run `python3 capture-g1.py --shoulders --before Saved/G2/earlier` with the path to that folder. The viewer opens on the High close-up. Switch to M4 to see the same change at 75% resolution, or select **M4 vs High** to compare the new build's profiles. The report checks the earlier images, camera and simulation data before linking the original files. Keep both directories in their relative locations.
+
+For a quick wardrobe check, run `./PlayPackaged.command -DhakaPortraits -DhakaProfile=High -ResX=1440 -ResY=900 -RenderOffscreen -unattended -nosound`. The game takes eight stills in the flat and exits without loading or writing a household. Look for `Saved/Portrait-00-original.png` through `Saved/Portrait-03-teal.png` in the game's Mac container. Each pair shows the original outfit and the teal dye with cream trim. Add `-DhakaG1=night` to check the same looks under the kitchen lights. A repeat replaces the eight stills.
 
 ## Build and test
 
@@ -473,6 +483,10 @@ Residents wave when greeted, scan both directions at a crossing, lean towards sh
 The [DhakaRig commandlet](Source/DhakaRig/DhakaRig.cpp) builds the meshes, sequences and Blueprint from the Studio and Blender data in the city archive. The two vendor meshes use designs 56 and 57 outside the household wardrobe. [Studio.h](Source/DhakaRig/Studio.h) contains the offline pose sampler. To regenerate the assets, close the editor, move the entire `Content/Dhaka/People` directory outside `Content` as a backup and run `./build-mac.sh`. A normal build preserves edited assets and reports missing files in a partial set. Regeneration creates a fresh graph, so keep any custom edits you want to reapply.
 
 [Portrait.h](Source/DhakaRig/Portrait.h) reshapes the bind pose and transports normals. It samples the scalp and beard by surface area and adds tapered locks weighted to the head. The hair shader reads the region from vertex alpha and strand coordinates from negative UVs. To replace just the 58 skeletal meshes after changing the sculpt, back up manual mesh edits, run `./build-mac.sh` and invoke the editor with `DhakaLife.uproject -run=DhakaRig -Wardrobe -unattended -NullRHI`. This preserves the skeleton, clips and Blueprint.
+
+The four original outfits lack dye masks in the Studio source. The importer derives both masks from garment colours and bone assignments, shapes the shoulders and collar, and samples finer locks for the scalp and beard. To regenerate only `SK_Person_00` through `SK_Person_03`, follow the mesh backup and build steps above and use `-Originals` in place of `-Wardrobe`.
+
+[Materials.py](Materials.py) builds a separate `M_Player` for the selected character and wardrobe preview. [PlayerShape.ush](PlayerShape.ush) shapes the face in the animated head frame. [PlayerSurface.ush](PlayerSurface.ush) adds skin shading, iris detail, hair fibres and fabric texture. The crowd keeps `M_Person`. A Mac build regenerates the material when either shader file changes.
 
 ## Implementation
 

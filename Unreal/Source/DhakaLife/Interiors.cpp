@@ -293,6 +293,7 @@ void Interactions::enterBuilding()
 {
     game.avatar.velocity = {};
     game.avatar.room = {prompt.id, prompt.sign};
+    game.avatar.indoorArm = game.avatar.armLength = 100;
     auto& plan = game.population.dinner;
     if (plan.at(prompt.id, prompt.sign) && plan.player < 0)
         plan.player = game.sim.clock;
@@ -513,6 +514,9 @@ void Scene::drawRoom()
         }
     }
     float follow = std::clamp(1.f - (avatar.room.zoom - 1.7f) * .42f, .26f, 1.f);
-    view(at(pos * follow, 1.04f), avatar.room.angle, 26, avatar.room.zoom, false);
+    if (household.solo() && avatar.shoulder && !avatar.room.table)
+        interiorCamera(id, at(pos), avatar.room.angle, avatar.room.zoom * .75f);
+    else
+        view(at(pos * follow, 1.04f), avatar.room.angle, 26, avatar.room.zoom, false);
 }
 } // namespace Dhaka

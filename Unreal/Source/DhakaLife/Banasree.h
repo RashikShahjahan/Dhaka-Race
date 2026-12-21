@@ -24,6 +24,7 @@ struct StreetReplay
 {
     enum Leg { Apartment, Gate, Walk, Handoff, Counter, Leave, Corner, Dining, Board, Drive, Return, Done };
     Leg leg = Apartment;
+    bool shoulders = false;
     int frame = 0, elapsed = 0;
     int restaurant = -1, paid = 0;
     float lastDistance = -65;

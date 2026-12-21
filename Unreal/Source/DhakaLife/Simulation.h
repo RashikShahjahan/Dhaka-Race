@@ -28,7 +28,8 @@ struct Player
     bool inside = false, planning = false, walking = false;
     V2 center{};
     float heading = 0, yaw = 0, zoom = .56f, homeZoom = 2.65f, homeYaw = -12;
-    float armLength = 100, shoulderOffset = 0;
+    float armLength = 100, shoulderOffset = 0, shoulderTight = 0;
+    float indoorArm = 100, indoorSide = 0;
     HomeWalk home;
     VisitRoom room;
     Clip gesture = Clip::Idle;

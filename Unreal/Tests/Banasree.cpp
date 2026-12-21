@@ -28,11 +28,59 @@ static void checkLot(const City& city, const Site& lot)
     }
 }
 
-static void replay(const string& data, const string& save, const string& condition)
+static void checkInteriorCamera(Game& g)
+{
+    auto& a = g.avatar;
+    auto& h = a.home;
+    auto key = [&](int k) { g.event({1440, 900, 1, k}); };
+    g.scene.frameDt = .05f;
+    g.scene.screen = {1440, 900};
+    assert(a.inside);
+    a.shoulder = 0;
+    key(18);
+    assert(a.shoulder == 1);
+    // Look back into the flat. A shut door stops the camera. Opening it
+    // restores the same view through the gap without moving the player.
+    h.pos = {.15f, 0, 3};
+    a.homeYaw = 180;
+    h.door = false;
+    g.scene.drawWorld();
+    // The leaf starts at z = 3.9 m, with 7.5 cm of camera clearance.
+    assert(std::abs(g.scene.camera.Position.Z - 3.825f) < .001f && a.indoorArm < 1);
+    ActorKey player{Role::Family, g.household.selected};
+    assert(g.scene.animations.count(player));
+    h.pos.Z = 3.4f;
+    g.scene.drawWorld();
+    assert(!g.scene.animations.count(player));
+    assert(std::none_of(g.scene.draws.begin(), g.scene.draws.end(), [&](const Draw& d)
+                        { return d.character && d.actorKey == player; }));
+    h.pos.Z = 3;
+    h.door = true;
+    for (int i = 0; i < 30; ++i)
+        g.scene.drawWorld();
+    assert(g.scene.camera.Position.Z > 5 && h.pos.Z == 3 && g.scene.animations.count(player));
+    key(18);
+    assert(a.shoulder == -1);
+    key(8);
+    assert(a.shoulder == 0 && a.homeZoom == 2.65f);
+    // The landing behind a descending lift becomes solid at head height.
+    h.pos = {2.15f, -1.65f, 9};
+    h.lift = h.pos.Y;
+    a.homeYaw = 0;
+    key(18);
+    g.scene.drawWorld();
+    assert(g.scene.camera.Position.Z > 8 && g.scene.camera.Position.Z < 9);
+    key(18);
+    key(18);
+    assert(a.shoulder == 0);
+}
+
+static void replay(const string& data, const string& save, const string& condition, bool shoulders)
 {
     Game game;
     game.start(data);
     StreetReplay run;
+    run.shoulders = shoulders;
     run.begin(game, condition);
     const auto& c = game.city;
     // Both legs must still follow Road 5 if the offline map is updated.
@@ -65,10 +113,37 @@ static void replay(const string& data, const string& save, const string& conditi
         run.input(game, input);
         game.tick(input);
         run.camera(game);
+        if (shoulders && run.leg == StreetReplay::Apartment && game.avatar.inside)
+        {
+            assert(game.avatar.shoulder == 1);
+            const auto& pos = game.avatar.home.pos;
+            const auto& eye = game.scene.camera.Position;
+            if (pos.Z > 4.2f && eye.Z < 3.7f)
+            {
+                // Look back through the opening where the boom crosses the jambs.
+                auto crossing = eye + (pos - eye) * ((3.9f - eye.Z) / (pos.Z - eye.Z));
+                assert(game.avatar.home.door && crossing.X > -.43f && crossing.X < .77f);
+            }
+        }
         if (run.shot)
         {
             ++shots;
             assert(std::isfinite(game.scene.camera.Position.Y));
+            if (shoulders)
+            {
+                const auto& a = game.avatar;
+                string shot = run.shot;
+                if (shot == "stairs")
+                    assert(a.home.pos.Y < 0 && a.home.pos.Y > -3 && game.scene.camera.Forward.Y < -.4f);
+                if (shot == "counter" || shot == "dining")
+                {
+                    assert(a.room && (shot == "counter" ? a.shoulder == 1 : a.shoulder == -1));
+                    float side = (game.scene.camera.Position.flat() - a.room.pos).dot(game.scene.right);
+                    assert(side * a.shoulder > .45f);
+                }
+                if (shot == "portrait")
+                    assert(game.scene.camera.Position.Y < 2 && a.indoorArm > 1 && a.indoorArm < 1.3f);
+            }
             if (string(run.shot) == "handoff" && condition == "day")
             {
                 assert(std::any_of(game.scene.draws.begin(), game.scene.draws.end(), [&](const Draw& d)
@@ -85,6 +160,17 @@ static void replay(const string& data, const string& save, const string& conditi
                     assert(hands[side] > PavingHeight);
                 }
                 assert(std::abs(hands[0] - hands[1]) < .001f);
+                if (shoulders)
+                {
+                    // The line to the shared saucer must clear the player's head
+                    // even when somebody has just crossed behind the camera.
+                    V3 eye = game.scene.camera.Position;
+                    V3 cup = at(tea.point, hands[0] + .02f);
+                    V3 head = at(game.avatar.center, c.streetHeight(game.avatar.center) + .32f);
+                    V3 ray = cup - eye;
+                    V3 miss = head - eye - ray * std::clamp((head - eye).dot(ray) / ray.dot(ray), 0.f, 1.f);
+                    assert(miss.dot(miss) > .031f * .031f);
+                }
             }
             if (string(run.shot) == "driver")
             {
@@ -93,7 +179,7 @@ static void replay(const string& data, const string& save, const string& conditi
             }
         }
     }
-    assert(shots == 9 && game.avatar.inside && run.paid == c.catalog[item].price);
+    assert(shots == (shoulders ? 12 : 9) && game.avatar.inside && run.paid == c.catalog[item].price);
     auto parked = game.transport.sedan.pos;
     assert((parked - Banasree::street(135, -2)).length() < Units);
     game.saves.saveFile = save;
@@ -104,13 +190,16 @@ static void replay(const string& data, const string& save, const string& conditi
     assert(game.restore());
     assert((game.transport.sedan.pos - parked).length() < .001f);
     assert(game.household.budget.funds == cash - run.paid && game.shops.remainingStock(tea, item) == stock - 1);
-    std::cout << "Road 5 " << condition << " passed, " << run.frame << " frames, tea Tk " << run.paid
+    if (shoulders && condition == "day")
+        checkInteriorCamera(game);
+    std::cout << (shoulders ? "Shoulder " : "Baseline ") << "Road 5 " << condition << " passed, " << run.frame << " frames, tea Tk " << run.paid
               << ", parked sedan and purchase restored" << std::endl;
 }
 
 int main(int argc, char** argv)
 {
     assert(argc == 3);
-    for (const char* condition : {"day", "sunset", "night", "rain"})
-        replay(argv[1], argv[2], condition);
+    for (bool shoulders : {false, true})
+        for (const char* condition : {"day", "sunset", "night", "rain"})
+            replay(argv[1], argv[2], condition, shoulders);
 }

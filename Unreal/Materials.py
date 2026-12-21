@@ -41,12 +41,13 @@ def link(src, pin, dest, target):
     if not edit.connect_material_expressions(src, pin, dest, target):
         raise RuntimeError(f'Failed to connect {src} {pin} to {dest} {target}')
 
-def custom(y, target, code, inputs, vector=False, outputs=()):
+def custom(y, target, code, inputs, vector=False, outputs=(), rgb_emission=False):
     extra = []
     for name in outputs:
         pin = u.CustomOutput()
         pin.set_editor_property('output_name', 'Out' + name)
-        pin.set_editor_property('output_type', u.CustomMaterialOutputType.CMOT_FLOAT3 if name == 'NORMAL'
+        rgb = name == 'NORMAL' or (rgb_emission and name == 'EMISSIVE_COLOR')
+        pin.set_editor_property('output_type', u.CustomMaterialOutputType.CMOT_FLOAT3 if rgb
                                 else u.CustomMaterialOutputType.CMOT_FLOAT1)
         extra.append(pin)
     expr = node(u.MaterialExpressionCustom, -420, y, code=code, description=target, additional_outputs=extra,
@@ -177,161 +178,170 @@ u.log('Dhaka material built')
 
 # Skeletal skinning is provided by the vertex factory. UV0 identifies the
 # two dye regions, with the original vertex colours as the default.
-skin_path = folder + '/M_Person'
-if assets.does_asset_exist(skin_path):
-    material = assets.load_asset(skin_path)
-    edit.delete_all_material_expressions(material)
-else:
-    material = tools.create_asset('M_Person', folder, u.Material, u.MaterialFactoryNew())
-material.set_editor_property('two_sided', True)
-material.set_editor_property('used_with_skeletal_mesh', True)
-vertex = node(u.MaterialExpressionVertexColor, -1100, -300)
-dye = node(u.MaterialExpressionTextureCoordinate, -1100, -100)
-cloth = node(u.MaterialExpressionVectorParameter, -1100, 100, parameter_name='Cloth',
-             default_value=u.LinearColor(0,0,0,0))
-trim = node(u.MaterialExpressionVectorParameter, -1100, 350, parameter_name='Trim',
-            default_value=u.LinearColor(0,0,0,0))
-wind = node(u.MaterialExpressionVectorParameter, -1100, 520, parameter_name='Wind')
-wet = node(u.MaterialExpressionScalarParameter, -1100, 660, parameter_name='Wetness')
-mud = node(u.MaterialExpressionScalarParameter, -1340, 745, parameter_name='Mud')
-time = node(u.MaterialExpressionScalarParameter, -1100, 800, parameter_name='FlowTime')
-local = node(u.MaterialExpressionPreSkinnedPosition, -1100, 970)
-world = node(u.MaterialExpressionWorldPosition, -1100, 1150)
-variation = node(u.MaterialExpressionVectorParameter, -1400, 1450, parameter_name='Variation')
-hair = node(u.MaterialExpressionVectorParameter, -1100, 1300, parameter_name='Hair')
-motion = node(u.MaterialExpressionVectorParameter, -1100, 1450, parameter_name='Motion')
-up = node(u.MaterialExpressionVectorParameter, -1100, 1600, parameter_name='HeadUp')
-side = node(u.MaterialExpressionVectorParameter, -1100, 1750, parameter_name='HeadSide')
-position = node(u.MaterialExpressionVertexInterpolator, -800, 950)
-link(local, '', position, '')
-grain = node(u.MaterialExpressionTextureObject, -1100, 1920, texture=noise)
-custom(-300,'BASE_COLOR',"""
-    float3 c=pow(saturate(Base.rgb),2.2);
-    if (Enabled > .5) {
-        if (Dye.x > .5) c=Cloth.rgb;
-        if (Dye.y > .5) c=Trim.rgb;
-    }
-    // UV0 contains dye masks, so use bind-space centimetres for the
-    // weave. Fade threads before they turn into moire on distant walkers.
-    float fabric=saturate(max(Dye.x,Dye.y));
-    float2 uv=float2(Local.y+.57*Local.x,Local.z+.34*Local.x);
-    float3 grain=sqrt(saturate(Texture2DSample(Grain,GrainSampler,uv*.013).rgb));
-    float2 thread=uv*float2(5.3,6.2);
-    float width=length(fwidth(Local));
-    float2 weave=sin(thread)*(1-smoothstep(.17,.65,width));
-    float2 bump=(grain.rg-.51)*(1-smoothstep(.35,2.1,width));
-    // The rig writes linear vertex colours. Use the Studio complexion
-    // directly here, keeping the deeper painted shadows on clothes and hair.
-    // The skin ramp runs from RGB (152,83,60) to (218,146,102) in sRGB.
-    float skin=(1-fabric)*smoothstep(.21,.30,Base.r)*(1-smoothstep(.73,.84,Base.r))
-               *smoothstep(.13,.21,Base.r-Base.g)*smoothstep(.009,.033,Base.g-Base.b)
-               *smoothstep(10,22,Local.z);
-    // Soft contact shadows and colour variation around the orbit, nose and lips.
-    float cheek=abs(Local.y);
-    float face=skin*(1-smoothstep(-9,-5,Local.x))*smoothstep(148,153,Local.z);
-    float2 socket=(float2(cheek,Local.z)-float2(4.55,161.65))/float2(3.8,2.35);
-    float2 underNose=float2(cheek*.55,(Local.z-155.9)*1.13);
-    float2 blush=float2((cheek-5.3)*.29,(Local.z-157.4)*.4);
-    float shade=.31*exp(-dot(socket,socket))+.22*exp(-dot(underNose,underNose));
-    float3 tone=Base.rgb*float3(.83,.86,.91)*(.98+.075*bump.x-face*shade);
-    tone*=1+float3(.07,-.048,-.046)*face*exp(-dot(blush,blush));
-    c=lerp(c,tone*(1+.31*Traits.z),skin);
-    // The groom uses the same bind pose as the scalp and reserved negative
-    // UVs across each ribbon. Filter the fibres as the head recedes.
-    float ribbon=step(Dye.x,-.99);
-    float locks=1-smoothstep(.67,.87,Region);
-    float phase=lerp(Local.y*8+Local.x*3+grain.g*8, 16*Dye.x+2*Dye.y,ribbon);
-    float strands=(1-smoothstep(.1,.82,width))*(sin(phase)+.54*sin(phase*1.82));
-    float root=lerp(.78,1.26,ribbon*(.55-.45*Dye.y));
-    float3 fibre=Base.rgb*float3(.81,.73,.56)+.003;
-    if (Recolour>.5 && Region<.45) fibre=Hair.rgb*(.82+Base.r);
-    c=lerp(c,fibre*root*(1+.22*strands),locks);
-    // Break up the uniform complexion and soften the lip paint.
-    float2 pores=(sqrt(Texture2DSample(Grain,GrainSampler,uv*.075).rg)-.51)
-                  *(1-smoothstep(.06,.54,width));
-    c*=1+skin*(.08*pores.x+.044*(grain.g-.5));
-    float lip=step(Local.x,-9)*step(152.9,Local.z)*step(Local.z,155.1)*step(cheek,4.25);
-    c=lerp(c,float3(.33,.095,.066),.27*lip*(1-skin));
-    // Shade the eye whites beneath the lid.
-    float eyes=step(.52,Base.b)*(1-smoothstep(.45,1.15,dot(socket,socket)))*step(Local.x,-8);
-    c*=1-eyes*.52;
-    // A little warm indirect light in the deep shadows below brow and cheek.
-    OutEMISSIVE_COLOR = c*skin*.035;
-    // Draped cloth gathers below the waist and at bent sleeves.
-    float waist=exp(-abs(Local.z-97)*.08);
-    float sleeve=smoothstep(14,21,cheek)*exp(-abs(Local.z-111)*.125);
-    float folds=(waist+sleeve)*sin(Local.z*1.19+.33*cheek+sin(.41*Local.x)+grain.g);
-    float drape=sin(.84*Local.y+.51*Local.x+.07*Local.z+1.2*grain.r);
-    float pleat=(.55*folds+.45*drape)*(1-smoothstep(.65,4,width));
-    c*=1+fabric*(.064*weave.x*weave.y+.16*bump.x-.35*Wetness+.125*pleat);
-    // Faded checks and staggered woven motifs on a subset of street outfits.
-    float2 loom=float2(Local.y+.7*Local.x, Local.z+.72*folds);
-    float2 tile=loom/6.8;
-    float2 lines=abs(frac(tile)-.5);
-    tile.x+=.5*floor(tile.y);
-    float diamond=dot(abs(frac(tile)-.5),float2(1,1.27));
-    float print=PrintSeed>.79 ? 1-smoothstep(.035,.092,min(lines.x,lines.y)) :
-                PrintSeed>.55 ? 1-smoothstep(.025,.068,abs(diamond-.22)) : 0;
-    float dyeFade=(1-smoothstep(.28,1.8,width))*saturate(Dye.x)*print;
-    c=lerp(c,Trim.rgb,.27*dyeFade);
-    c=lerp(c,dot(c,float3(.23,.67,.1)).xxx,fabric*(.104+.11*Traits.y));
-    float sheen=lerp(.82,.51,Wetness);
-    OutROUGHNESS=lerp(lerp(.72,.56-.09*Wetness,skin),sheen,fabric)
-                 +.12*bump.y+.035*fabric*weave.y;
-    OutSPECULAR=lerp(lerp(.38,.34,skin),.24,fabric)+.14*Wetness;
-    OutROUGHNESS=lerp(OutROUGHNESS,.43+.08*strands-.12*Wetness,locks);
-    OutSPECULAR=lerp(OutSPECULAR,.48,locks);
-    OutNORMAL=normalize(float3(.13*skin*pores+bump*lerp(.14,.23,fabric)+.057*fabric*weave
-        +float2(.089*locks*strands+.055*fabric*drape,.085*folds*fabric),1));
-    // Bind-pose coordinates keep the mud line attached through each stride.
-    float fleck=.5+.25*sin(Local.x*2.1+Local.y)+.25*cos(Local.y*3.7+Local.z);
-    float shoe=1-smoothstep(4,11,Local.z-5*fleck*Mud);
-    return lerp(c,float3(.116,.056,.021)*(.6+.7*fleck),Mud*shoe);
-""",dict(Base=(vertex,''),Region=(vertex,'A'),Dye=(dye,''),Cloth=(cloth,''),Enabled=(cloth,'A'),Trim=(trim,''),Wetness=(wet,''),
-         Traits=(variation,''),PrintSeed=(variation,'A'),Mud=(mud,''),Local=(position,''),Hair=(hair,''),Recolour=(hair,'A'),Grain=(grain,'')),
-       True,('ROUGHNESS','NORMAL','SPECULAR','EMISSIVE_COLOR'))
-custom(350,'WORLD_POSITION_OFFSET',"""
-    float fabric = saturate(max(Dye.x,Dye.y));
-    float hem = smoothstep(24,55,Local.z)*(1-smoothstep(116,148,Local.z));
-    float edge = smoothstep(10,26,abs(Local.y));
-    float wave = sin(dot(World.xy,float2(.013,.018)) + Local.z*.16 - Time*6.8);
-    float sway = sin(Motion.x*6.283 + Local.z*.08)*Motion.y;
-    float loose = smoothstep(0,18,Local.x)*(1-smoothstep(149,179,Local.z));
-    float hair = loose*step(141,Local.z)*step(Base.r,.41)*step(Base.g,.36);
-    float3 breeze = float3(Wind.xy*wave*3.6, Wind.z*wave);
-    float3 offset = (breeze*Motion.z + Side*sway*.83)*(fabric*hem*(.42+.58*edge)+hair);
-    // Morph the lip strips, jaw and brows in evaluated head space. Local is
-    // the bind position in cm, unaffected by component scale or camera zoom.
-    float x=abs(Local.y);
-    // Bind-space sculpt with the animated head axes. One continuous warp
-    // for skin, eyelids, lashes and hair keeps them aligned while blinking.
-    float head=smoothstep(143,151,Local.z);
-    float3 back=cross(Side,Up)/max(.001,length(Up));
-    float orbit=(1-smoothstep(2.6,5,abs(x-4.55)))*(1-smoothstep(1.2,3.7,abs(Local.z-161.45)))
-               *(1-smoothstep(-9,-6,Local.x));
-    float jawline=(1-smoothstep(151,157,Local.z))*smoothstep(2,7,x);
-    float dy=Local.y*(-.284+.093*Traits.x+(.044+.10*Traits.y)*jawline)-sign(Local.y)*.235*(x-4.55)*orbit;
-    float dz=(-.162+.064*Traits.y)*(Local.z-154)-.321*(Local.z-161.45)*orbit;
-    float bridge=exp(-.57*x*x-.085*(Local.z-158)*(Local.z-158))*(1-smoothstep(-10,-8,Local.x));
-    float lid=orbit*(1-smoothstep(.073,.18,Base.r)+smoothstep(.38,.59,Base.b));
-    float dx=-.225*Local.x-.08*orbit-(.23+.35*Traits.x)*bridge-.062*lid;
-    offset+=head*(back*dx+Side*dy+Up*dz);
-    if(Local.x < -8 && x<6 && Local.z>148 && Local.z<156) {
-        float jaw=(1-smoothstep(153.4,154.35,Local.z))*(1-smoothstep(3,6,x));
-        float lip=smoothstep(151.8,153.3,Local.z)*(1-smoothstep(154.5,155.7,Local.z));
-        float corner=smoothstep(.3,3.3,x)*(1-smoothstep(3.3,5,x))*lip;
-        offset+=Up*(Smile*corner*.76 - Speech*jaw*1.48);
-        offset+=Side*sign(Local.y)*(.31*Smile-.21*Speech)*corner;
-    }
-    if(Local.x < -8 && Local.z>163 && Local.z<166.4 && Base.r<.38)
-        offset+=Up*(.27*Smile+.15*Speech);
-    return offset;
-""",dict(Dye=(dye,''),Local=(local,''),World=(world,''),Wind=(wind,''),Time=(time,''),
-         Traits=(variation,''),Base=(vertex,''),Motion=(motion,''),Up=(up,''),Side=(side,''),Speech=(up,'A'),Smile=(side,'A')),True)
-edit.recompile_material(material)
-if not assets.save_loaded_asset(material,False):
-    raise RuntimeError('Failed to save '+skin_path)
-u.log('Dhaka skeletal material built')
+# The close view shares the crowd's input graph, dye masks and animation.
+# Only the player's compiled material includes the extra shading and sculpt.
+source = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
+detail = (source / 'PlayerSurface.ush').read_text()
+sculpt = (source / 'PlayerShape.ush').read_text()
+for player in (False, True):
+    name = 'M_Player' if player else 'M_Person'
+    skin_path = folder + '/' + name
+    if assets.does_asset_exist(skin_path):
+        material = assets.load_asset(skin_path)
+        edit.delete_all_material_expressions(material)
+    else:
+        material = tools.create_asset(name, folder, u.Material, u.MaterialFactoryNew())
+    material.set_editor_property('two_sided', True)
+    material.set_editor_property('used_with_skeletal_mesh', True)
+    vertex = node(u.MaterialExpressionVertexColor, -1100, -300)
+    dye = node(u.MaterialExpressionTextureCoordinate, -1100, -100)
+    cloth = node(u.MaterialExpressionVectorParameter, -1100, 100, parameter_name='Cloth',
+                 default_value=u.LinearColor(0,0,0,0))
+    trim = node(u.MaterialExpressionVectorParameter, -1100, 350, parameter_name='Trim',
+                default_value=u.LinearColor(0,0,0,0))
+    wind = node(u.MaterialExpressionVectorParameter, -1100, 520, parameter_name='Wind')
+    wet = node(u.MaterialExpressionScalarParameter, -1100, 660, parameter_name='Wetness')
+    mud = node(u.MaterialExpressionScalarParameter, -1340, 745, parameter_name='Mud')
+    time = node(u.MaterialExpressionScalarParameter, -1100, 800, parameter_name='FlowTime')
+    local = node(u.MaterialExpressionPreSkinnedPosition, -1100, 970)
+    world = node(u.MaterialExpressionWorldPosition, -1100, 1150)
+    variation = node(u.MaterialExpressionVectorParameter, -1400, 1450, parameter_name='Variation')
+    hair = node(u.MaterialExpressionVectorParameter, -1100, 1300, parameter_name='Hair')
+    motion = node(u.MaterialExpressionVectorParameter, -1100, 1450, parameter_name='Motion')
+    up = node(u.MaterialExpressionVectorParameter, -1100, 1600, parameter_name='HeadUp')
+    side = node(u.MaterialExpressionVectorParameter, -1100, 1750, parameter_name='HeadSide')
+    position = node(u.MaterialExpressionVertexInterpolator, -800, 950)
+    link(local, '', position, '')
+    grain = node(u.MaterialExpressionTextureObject, -1100, 1920, texture=noise)
+    custom(-300,'BASE_COLOR',"""
+        float3 c=pow(saturate(Base.rgb),2.2);
+        if (Enabled > .5) {
+            if (Dye.x > .5) c=Cloth.rgb;
+            if (Dye.y > .5) c=Trim.rgb;
+        }
+        // UV0 contains dye masks, so use bind-space centimetres for the
+        // weave. Fade threads before they turn into moire on distant walkers.
+        float fabric=saturate(max(Dye.x,Dye.y));
+        float2 uv=float2(Local.y+.57*Local.x,Local.z+.34*Local.x);
+        float3 grain=sqrt(saturate(Texture2DSample(Grain,GrainSampler,uv*.013).rgb));
+        float2 thread=uv*float2(5.3,6.2);
+        float width=length(fwidth(Local));
+        float2 weave=sin(thread)*(1-smoothstep(.17,.65,width));
+        float2 bump=(grain.rg-.51)*(1-smoothstep(.35,2.1,width));
+        // The rig writes linear vertex colours. Use the Studio complexion
+        // directly here, keeping the deeper painted shadows on clothes and hair.
+        // The skin ramp runs from RGB (152,83,60) to (218,146,102) in sRGB.
+        float skin=(1-fabric)*smoothstep(.21,.30,Base.r)*(1-smoothstep(.73,.84,Base.r))
+                   *smoothstep(.13,.21,Base.r-Base.g)*smoothstep(.009,.033,Base.g-Base.b)
+                   *smoothstep(10,22,Local.z);
+        // Soft contact shadows and colour variation around the orbit, nose and lips.
+        float cheek=abs(Local.y);
+        float face=skin*(1-smoothstep(-9,-5,Local.x))*smoothstep(148,153,Local.z);
+        float2 socket=(float2(cheek,Local.z)-float2(4.55,161.65))/float2(3.8,2.35);
+        float2 underNose=float2(cheek*.55,(Local.z-155.9)*1.13);
+        float2 blush=float2((cheek-5.3)*.29,(Local.z-157.4)*.4);
+        float shade=.31*exp(-dot(socket,socket))+.22*exp(-dot(underNose,underNose));
+        float3 tone=Base.rgb*float3(.83,.86,.91)*(.98+.075*bump.x-face*shade);
+        tone*=1+float3(.07,-.048,-.046)*face*exp(-dot(blush,blush));
+        c=lerp(c,tone*(1+.31*Traits.z),skin);
+        // The groom uses the same bind pose as the scalp and reserved negative
+        // UVs across each ribbon. Filter the fibres as the head recedes.
+        float ribbon=step(Dye.x,-.99);
+        float locks=1-smoothstep(.67,.87,Region);
+        float phase=lerp(Local.y*8+Local.x*3+grain.g*8, 16*Dye.x+2*Dye.y,ribbon);
+        float strands=(1-smoothstep(.1,.82,width))*(sin(phase)+.54*sin(phase*1.82));
+        float root=lerp(.78,1.26,ribbon*(.55-.45*Dye.y));
+        float3 fibre=Base.rgb*float3(.81,.73,.56)+.003;
+        if (Recolour>.5 && Region<.45) fibre=Hair.rgb*(.82+Base.r);
+        c=lerp(c,fibre*root*(1+.22*strands),locks);
+        // Break up the uniform complexion and soften the lip paint.
+        float2 pores=(sqrt(Texture2DSample(Grain,GrainSampler,uv*.075).rg)-.51)
+                      *(1-smoothstep(.06,.54,width));
+        c*=1+skin*(.08*pores.x+.044*(grain.g-.5));
+        float lip=step(Local.x,-9)*step(152.9,Local.z)*step(Local.z,155.1)*step(cheek,4.25);
+        c=lerp(c,float3(.33,.095,.066),.27*lip*(1-skin));
+        // Shade the eye whites beneath the lid.
+        float eyes=step(.52,Base.b)*(1-smoothstep(.45,1.15,dot(socket,socket)))*step(Local.x,-8);
+        c*=1-eyes*.52;
+        // A little warm indirect light in the deep shadows below brow and cheek.
+        OutEMISSIVE_COLOR = c*skin*.035;
+        // Draped cloth gathers below the waist and at bent sleeves.
+        float waist=exp(-abs(Local.z-97)*.08);
+        float sleeve=smoothstep(14,21,cheek)*exp(-abs(Local.z-111)*.125);
+        float folds=(waist+sleeve)*sin(Local.z*1.19+.33*cheek+sin(.41*Local.x)+grain.g);
+        float drape=sin(.84*Local.y+.51*Local.x+.07*Local.z+1.2*grain.r);
+        float pleat=(.55*folds+.45*drape)*(1-smoothstep(.65,4,width));
+        c*=1+fabric*(.064*weave.x*weave.y+.16*bump.x-.35*Wetness+.125*pleat);
+        // Faded checks and staggered woven motifs on a subset of street outfits.
+        float2 loom=float2(Local.y+.7*Local.x, Local.z+.72*folds);
+        float2 tile=loom/6.8;
+        float2 lines=abs(frac(tile)-.5);
+        tile.x+=.5*floor(tile.y);
+        float diamond=dot(abs(frac(tile)-.5),float2(1,1.27));
+        float print=PrintSeed>.79 ? 1-smoothstep(.035,.092,min(lines.x,lines.y)) :
+                    PrintSeed>.55 ? 1-smoothstep(.025,.068,abs(diamond-.22)) : 0;
+        float dyeFade=(1-smoothstep(.28,1.8,width))*saturate(Dye.x)*print;
+        c=lerp(c,Trim.rgb,.27*dyeFade);
+        c=lerp(c,dot(c,float3(.23,.67,.1)).xxx,fabric*(.104+.11*Traits.y));
+        float sheen=lerp(.82,.51,Wetness);
+        OutROUGHNESS=lerp(lerp(.72,.56-.09*Wetness,skin),sheen,fabric)
+                     +.12*bump.y+.035*fabric*weave.y;
+        OutSPECULAR=lerp(lerp(.38,.34,skin),.24,fabric)+.14*Wetness;
+        OutROUGHNESS=lerp(OutROUGHNESS,.43+.08*strands-.12*Wetness,locks);
+        OutSPECULAR=lerp(OutSPECULAR,.48,locks);
+        OutNORMAL=normalize(float3(.13*skin*pores+bump*lerp(.14,.23,fabric)+.057*fabric*weave
+            +float2(.089*locks*strands+.055*fabric*drape,.085*folds*fabric),1));
+    """ + (detail if player else '') + """
+        // Bind-pose coordinates keep the mud line attached through each stride.
+        float fleck=.5+.25*sin(Local.x*2.1+Local.y)+.25*cos(Local.y*3.7+Local.z);
+        float shoe=1-smoothstep(4,11,Local.z-5*fleck*Mud);
+        return lerp(c,float3(.116,.056,.021)*(.6+.7*fleck),Mud*shoe);
+    """,dict(Base=(vertex,''),Region=(vertex,'A'),Dye=(dye,''),Cloth=(cloth,''),Enabled=(cloth,'A'),Trim=(trim,''),Wetness=(wet,''),
+             Traits=(variation,''),PrintSeed=(variation,'A'),Mud=(mud,''),Local=(position,''),Hair=(hair,''),Recolour=(hair,'A'),Grain=(grain,'')),
+           True,('ROUGHNESS','NORMAL','SPECULAR','EMISSIVE_COLOR'),rgb_emission=player)
+    custom(350,'WORLD_POSITION_OFFSET',"""
+        float fabric = saturate(max(Dye.x,Dye.y));
+        float hem = smoothstep(24,55,Local.z)*(1-smoothstep(116,148,Local.z));
+        float edge = smoothstep(10,26,abs(Local.y));
+        float wave = sin(dot(World.xy,float2(.013,.018)) + Local.z*.16 - Time*6.8);
+        float sway = sin(Motion.x*6.283 + Local.z*.08)*Motion.y;
+        float loose = smoothstep(0,18,Local.x)*(1-smoothstep(149,179,Local.z));
+        float hair = loose*step(141,Local.z)*step(Base.r,.41)*step(Base.g,.36);
+        float3 breeze = float3(Wind.xy*wave*3.6, Wind.z*wave);
+        float3 offset = (breeze*Motion.z + Side*sway*.83)*(fabric*hem*(.42+.58*edge)+hair);
+        // Morph the lip strips, jaw and brows in evaluated head space. Local is
+        // the bind position in cm, unaffected by component scale or camera zoom.
+        float x=abs(Local.y);
+        // Bind-space sculpt with the animated head axes. One continuous warp
+        // for skin, eyelids, lashes and hair keeps them aligned while blinking.
+        float head=smoothstep(143,151,Local.z);
+        float3 back=cross(Side,Up)/max(.001,length(Up));
+        float orbit=(1-smoothstep(2.6,5,abs(x-4.55)))*(1-smoothstep(1.2,3.7,abs(Local.z-161.45)))
+                   *(1-smoothstep(-9,-6,Local.x));
+        float jawline=(1-smoothstep(151,157,Local.z))*smoothstep(2,7,x);
+        float dy=Local.y*(-.284+.093*Traits.x+(.044+.10*Traits.y)*jawline)-sign(Local.y)*.235*(x-4.55)*orbit;
+        float dz=(-.162+.064*Traits.y)*(Local.z-154)-.321*(Local.z-161.45)*orbit;
+        float bridge=exp(-.57*x*x-.085*(Local.z-158)*(Local.z-158))*(1-smoothstep(-10,-8,Local.x));
+        float lid=orbit*(1-smoothstep(.073,.18,Base.r)+smoothstep(.38,.59,Base.b));
+        float dx=-.225*Local.x-.08*orbit-(.23+.35*Traits.x)*bridge-.062*lid;
+        offset+=head*(back*dx+Side*dy+Up*dz);
+        if(Local.x < -8 && x<6 && Local.z>148 && Local.z<156) {
+            float jaw=(1-smoothstep(153.4,154.35,Local.z))*(1-smoothstep(3,6,x));
+            float lip=smoothstep(151.8,153.3,Local.z)*(1-smoothstep(154.5,155.7,Local.z));
+            float corner=smoothstep(.3,3.3,x)*(1-smoothstep(3.3,5,x))*lip;
+            offset+=Up*(Smile*corner*.76 - Speech*jaw*1.48);
+            offset+=Side*sign(Local.y)*(.31*Smile-.21*Speech)*corner;
+        }
+        if(Local.x < -8 && Local.z>163 && Local.z<166.4 && Base.r<.38)
+            offset+=Up*(.27*Smile+.15*Speech);
+    """ + (sculpt if player else '') + """
+        return offset;
+    """,dict(Dye=(dye,''),Local=(local,''),World=(world,''),Wind=(wind,''),Time=(time,''),
+             Traits=(variation,''),Base=(vertex,''),Motion=(motion,''),Up=(up,''),Side=(side,''),Speech=(up,'A'),Smile=(side,'A')),True)
+    edit.recompile_material(material)
+    if not assets.save_loaded_asset(material,False):
+        raise RuntimeError('Failed to save '+skin_path)
+    u.log('Built ' + skin_path)
 
 # Keep transparency off the bodywork. This material occupies the second
 # section of each nearby motor vehicle with glazing.

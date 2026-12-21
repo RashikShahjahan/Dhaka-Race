@@ -130,6 +130,8 @@ struct Scene
     vector<int> openedFlats{};
     void drawTransfer();
     void followCamera();
+    void clearCrowd();
+    void interiorCamera(int shell, V3 feet, float yaw, float zoom);
     void drawSignals();
     void drawVehicle(int model, V2 point, V2 dir, float scale, const Driver& driver, int riders);
     void drawBuilding(const Site& site, BuildingPlan plan, int level, float pixels, bool fittings);

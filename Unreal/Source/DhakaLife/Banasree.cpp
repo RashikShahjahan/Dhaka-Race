@@ -85,6 +85,23 @@ void StreetReplay::input(Game& g, Request& r)
     {
     case Apartment:
     {
+        if (shoulders)
+        {
+            if (elapsed == 1)
+            {
+                key(18);
+                a.homeYaw = -33;
+                a.homeZoom = 1.15f;
+            }
+            if (elapsed == 16) shot = "portrait";
+            if (elapsed == 17)
+            {
+                a.homeYaw = 0;
+                a.homeZoom = 2.65f;
+            }
+            if (elapsed == 126) shot = "door";
+            if (elapsed == 206) shot = "stairs";
+        }
         if (elapsed == 28) shot = "apartment";
         int t = elapsed - 35;
         if (t <= 0) break;
@@ -113,12 +130,13 @@ void StreetReplay::input(Game& g, Request& r)
         break;
     case Handoff:
         a.yaw = g.city.sites[tea.id].yaw;
-        a.shoulder = 1;
+        if (!shoulders) a.shoulder = 1;
         if (elapsed == 1) g.scene.seconds += 7 - handoffBeat(g.scene.seconds, tea.id);
         if (elapsed == 22) shot = "handoff";
         if (elapsed == 46)
         {
             check(g.actions.prompt.id == tea.id);
+            if (!shoulders) a.shoulder = 0;
             key(6);
             check(a.room.site == tea.id);
             next();
@@ -156,7 +174,7 @@ void StreetReplay::input(Game& g, Request& r)
         else r.Vertical = -1;
         break;
     case Corner:
-        if (elapsed == 1) a.shoulder = 0;
+        if (elapsed == 1 && shoulders) key(18);
         if (elapsed == 65) shot = "pavement";
         if (along > 12) walk(street(11, 7));
         else if (along > -9) walk(street(-10, 7));
@@ -224,7 +242,7 @@ void StreetReplay::input(Game& g, Request& r)
 
 void StreetReplay::camera(Game& g) const
 {
-    if (leg == Handoff)
+    if (leg == Handoff && !shoulders)
     {
         const auto& tea = g.city.guideDoor({g.city.home, true});
         g.scene.view(at(tea.point, .24f), g.city.sites[tea.id].yaw, 5, .127f, false);

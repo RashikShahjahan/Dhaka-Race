@@ -4,7 +4,7 @@ Dhaka Life is an open-ended, offline life simulator. Create one character, choos
 
 **Next milestone — one photorealistic street in Banasree.** Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features while we build and test the [graphics roadmap](#graphics-roadmap) on a playable 200-metre stretch of street. Keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test throughout.
 
-The [project overview](README.md) and [Unreal guide](Unreal/README.md) describe the current build. G1 has a [packaged Road 5 baseline](docs/banasree.md). The later graphics phases are planned work.
+The [project overview](README.md) and [Unreal guide](Unreal/README.md) describe the current build. G1 has a [packaged Road 5 baseline](docs/banasree.md). G2 is in progress on the same street.
 
 ## Starting a new game
 
@@ -172,6 +172,8 @@ Choose a continuous route from a furnished apartment through its gate to a worki
 Start G1 by recording that route in the current packaged build. Repeat it in daylight, at sunset, at night and in monsoon rain. Save the camera positions, game time, weather, traffic conditions and display settings so each phase can be compared against the same scenes.
 
 **G1 progress** — The [Road 5 replay](Unreal/README.md#road-5-graphics-baseline) follows two OpenStreetMap road segments through Avenue 03. The corner restaurant uses a mapped restaurant point. The apartment, tea counter, storefront art and services are simulated. Use the same route for both profiles and all four conditions. The photorealism and full-day playtests remain open.
+
+**G2 progress** — In solo play, press C to carry a shoulder view from the flat to the street and into shops. The [shoulder replay](Unreal/README.md#shoulder-camera-playtest) checks the apartment door, stairs, crowd and tea handoff. The player now has a separate material for close views. The four original outfits have revised shoulders, denser hair and working cloth and trim dyes. The [character review](docs/banasree.md#character-review) compares the same player before and after the changes. G2 remains open for facial realism, garment fit, camera obstructions at the tea stand and [frame times above budget](docs/banasree.md#player-and-wardrobe-pass).
 
 ### Graphics development order
 

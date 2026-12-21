@@ -559,7 +559,7 @@ void GameUI::exploration()
         {
             c.button({16, h - 61, 118, 43}, "Activities", [this]() { open(Panel::Activities); });
             c.button({140, h - 61, 106, 43}, "Plans   " + to_string(r.queue.size()), [this]() { open(Panel::Plans); });
-            c.button({252, h - 61, 60, 43}, "Fit", [this]() { game.avatar.homeZoom = 5.8f; game.avatar.homeYaw = 0; });
+            c.button({252, h - 61, 60, 43}, "Fit", [this]() { game.avatar.shoulder = 0; game.avatar.homeZoom = 5.8f; game.avatar.homeYaw = 0; });
         }
     }
     else

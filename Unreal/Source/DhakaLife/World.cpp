@@ -263,6 +263,8 @@ void Scene::apartment()
     if (household.solo())
     {
         drawHall();
+        if (avatar.shoulder && (!household.family[household.selected].current() || avatar.home.hall()))
+            interiorCamera(flat, avatar.home.pos, avatar.homeYaw, avatar.homeZoom);
         if (household.blackout())
         {
             lights.clear();
@@ -271,75 +273,6 @@ void Scene::apartment()
         }
     }
 }
-// Sweep the camera boom against the same oriented footprints used for walking.
-// Instanced buildings have no Unreal collision. Work in each object's local
-// axes so even a thin obstacle between two frames shortens the boom.
-void Scene::followCamera()
-{
-    float close = std::clamp((1.1f - avatar.zoom) / .54f, 0.f, 1.f);
-    avatar.shoulderOffset += (avatar.shoulder * close - avatar.shoulderOffset) * (1 - std::exp(-12 * frameDt));
-    float tight = std::abs(avatar.shoulderOffset);
-    V3 anchor = at(avatar.center, city.streetHeight(avatar.center) + .29f + .023f * tight);
-    view(anchor, avatar.yaw, 10 + avatar.zoom * 7 - tight * 7, avatar.zoom * (1 - .53f * tight), false);
-    V3 ray = camera.Position + at(right * (.122f * avatar.shoulderOffset)) - anchor;
-    float length = std::sqrt(ray.dot(ray));
-    float limit = length;
-    auto test = [&](V2 p, V2 f, V3 size, float base = 0.f)
-    {
-        V2 d = avatar.center - p;
-        float near = 0, far = 1;
-        auto slab = [&](float start, float delta, float radius)
-        {
-            radius += .035f;
-            if (std::abs(delta) < .000001f)
-                return std::abs(start) < radius;
-            float a = (-radius - start) / delta, b = (radius - start) / delta;
-            near = std::max(near, std::min(a, b));
-            far = std::min(far, std::max(a, b));
-            return near < far;
-        };
-        if (slab(d.dot(f), ray.flat().dot(f), size.Z * .5f) &&
-            slab(d.dot(f.side()), ray.flat().dot(f.side()), size.X * .5f) &&
-            slab(anchor.Y - base - size.Y * .5f, ray.Y, size.Y * .5f) && near > 0)
-            limit = std::min(limit, near * length);
-    };
-    for (int x = -1; x <= 1; ++x)
-        for (int y = -1; y <= 1; ++y)
-        {
-            auto it = city.blocks.find(
-                {int(std::floor(avatar.center.X / 16)) + x, int(std::floor(avatar.center.Y / 16)) + y});
-            if (it == city.blocks.end())
-                continue;
-            for (int j : it->second.sites)
-            {
-                auto& s = city.sites[j];
-                streetFootprints(city, s, [&](V2 p, V2 axis, float w, float d)
-                {
-                    test(p, axis, {2 * w, s.h, 2 * d});
-                });
-            }
-            for (auto& post : it->second.signals)
-                test(post.point, post.approach, {.1f, .95f, .1f});
-        }
-    for (int i = 0; i < int(city.places.size()); ++i)
-        if (auto it = city.meshes.find(200 + i); it != city.meshes.end())
-        {
-            V3 size = it->second.size;
-            float k = std::min({.195f, 8 / size.X, 7 / size.Z});
-            test(city.places[i].point * Units, forward(0), {size.X * k, size.Y * .195f, size.Z * k});
-        }
-    for (auto& car : transport.traffic)
-        test(car.pos, car.dir, city.meshes.at(car.model).size * car.scale(), .04f);
-    for (auto& service : transport.buses)
-    {
-        V2 f;
-        auto p = city.busPosition(service, f);
-        test(p, f, {.606f, .637f, 1.688f}, .045f);
-    }
-    avatar.armLength = std::min(limit, avatar.armLength + (length - avatar.armLength) * (1 - std::exp(-7 * frameDt)));
-    camera.Position = anchor + ray * (avatar.armLength / length);
-}
-
 namespace
 {
 void appendBox(Mesh& mesh, V3 p, float w, float h, float depth, int color)
@@ -1366,6 +1299,8 @@ void Scene::street()
             draw(903 + weatherSeed(i + 73) % 4, pos).actorKey = {Role::Resident, i};
         }
     }
+    if (avatar.onFoot())
+        clearCrowd();
     if (avatar.transfer)
         drawTransfer();
     else if (!avatar.inVehicle() && avatar.tracked < 0 && avatar.bus < 0 && (!avatar.onFoot() || avatar.armLength > .102f))
@@ -1538,7 +1473,8 @@ void Scene::drawHall()
         draw(id, {x, y, z}, 0, {width, height, depth});
     };
     // Cut away the near wall when looking across it at the player.
-    bool across = (camera.Position.Z - 4) * (h.pos.Z - 4) < 0;
+    bool shoulder = avatar.shoulder && (!household.family[household.selected].current() || h.hall());
+    bool across = !shoulder && (camera.Position.Z - 4) * (h.pos.Z - 4) < 0;
     if (!across)
     {
         for (float x : {-6.13f, .77f})
@@ -1606,7 +1542,7 @@ void Scene::drawHall()
         block(jade, x, .55f, 4, .1f, .08f, 11);
     }
     // Cut away the street-facing wall when looking back into the lobby.
-    if (camera.Position.Z < 15)
+    if (shoulder || camera.Position.Z < 15)
     {
         block(plaster, -1, -3, 15, .1f, 2.35f, .16f);
         block(plaster, 1, -3, 15, 2.3f, 2.35f, .16f);

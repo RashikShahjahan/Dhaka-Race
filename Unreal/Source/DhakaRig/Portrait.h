@@ -18,7 +18,7 @@ inline V3 cross(V3 a, V3 b)
 }
 inline V3 unit(V3 a) { return a*(1/std::sqrt(std::max(1.e-12f,a.dot(a)))); }
 
-inline V3 shape(V3 p, bool masculine)
+inline V3 shape(V3 p, bool masculine, bool original)
 {
     float h = p.Y, x = std::abs(p.X);
     // Shoulders slope away from the neck. Taper upper arms, keep the elbow
@@ -35,6 +35,18 @@ inline V3 shape(V3 p, bool masculine)
     p.X *= 1+shoulder*(masculine?.041f:-.027f)-.063f*mid+.041f*calf;
     p.Z *= 1-.086f*upper-.117f*wrist-.079f*mid+.063f*calf+.044f*chest;
     p.Z += .009f*fingers+.009f*calf-.006f*chest;
+
+    if (original)
+    {
+        // Ease the sleeve cap into the shoulder, raise the collar and
+        // carry shallow folds through both the tunic and its piping.
+        float yoke = bell((h - 1.40f) / .079f);
+        p.Y += yoke * (.018f - .032f * ramp(.067f, .244f, x) + .009f * bell((x - .157f) / .032f));
+        p.X *= 1 - .055f * yoke * ramp(.16f, .25f, x);
+        float chestFold = bell((h - 1.19f) / .18f) * ramp(.035f, .12f, std::abs(p.Z));
+        float phase = 43 * h + 12 * p.X + 2 * std::sin(20 * p.X + h * 7);
+        p.Z *= 1 + .037f * chestFold * std::sin(phase);
+    }
 
     // A shaped nape, mandibular angle, chin, cheek pad and nasal bridge.
     float neck = bell((h-1.462f)/.038f);
@@ -54,7 +66,7 @@ inline V3 shape(V3 p, bool masculine)
 
 // Fit the painted eye layers to the actual skin surface. Preserve separation
 // between cornea, iris and lashes, then roll an eyelid over the outer rim.
-inline void eyelids(Mesh& mesh)
+inline void eyelids(Mesh& mesh, bool original)
 {
     vector<int> skin;
     vector<int> eyes;
@@ -64,13 +76,17 @@ inline void eyelids(Mesh& mesh)
         const auto& p = mesh.verts[i];
         if ((mesh.weights[i][0]>>11)==3)
             eyes.push_back(int(i));
-        else if (p.Y>1.60f && p.Y<1.65f && p.Z<-.06f && std::abs(p.X)<.085f &&
+        else if (mesh.colors[i].A == 255 && p.Y>1.60f && p.Y<(original ? 1.656f : 1.65f) &&
+                 p.Z<-.06f && std::abs(p.X)<.085f &&
                  mesh.colors[i].R<90 && (mesh.weights[i][0]>>11)==2)
         {
             // Soften the brow's painted edge.
             auto& c = mesh.colors[i];
             float centre = 1.641f-.008f*bell((std::abs(p.X)-.079f)/.018f);
-            mesh.verts[i].Y += .33f*(centre-p.Y);
+            // The original brow strip reaches 1.652 m. Shape the entire
+            // strip, including its upper edge, and taper the inner end.
+            float blend = original ? .46f + .31f * (1-ramp(.017f,.034f,std::abs(p.X))) : .33f;
+            mesh.verts[i].Y += blend*(centre-p.Y);
             c = {uint8_t(c.R+32),uint8_t(c.G+19),uint8_t(c.B+11),255};
         }
     }
@@ -175,11 +191,42 @@ inline void eyelids(Mesh& mesh)
     }
 }
 
+// The four original Studio outfits predate the two garment masks. Recover
+// the tunic and contrast cloth from their palettes before adding hair UVs.
+// Exclude jewellery, shoes, buttons and skin, including the warmer skin on 3.
+inline V2 studioDye(int design, Tint c, int bone)
+{
+    if (bone == 2 || bone == 3 || bone >= 8)
+        return {};
+    bool main = false, trim = false;
+    switch (design)
+    {
+    case 0:
+        main = c.R >= 173 && c.G <= 22;
+        trim = c.R >= 210 && c.B <= 32;
+        break;
+    case 1:
+        main = c.R <= 24 && c.B >= 128;
+        trim = c.G >= 188 && c.B >= 194;
+        break;
+    case 2:
+        main = c.R <= 17 && c.G >= 101;
+        trim = c.R >= 186 && c.G <= 78;
+        break;
+    case 3:
+        main = c.R >= 166 && c.G <= 70;
+        trim = c.R >= 245 && c.G <= 190 && c.B <= 87;
+        break;
+    }
+    return {float(main), float(trim)};
+}
+
 inline Mesh sculpt(const Mesh& source, int design)
 {
     Mesh mesh = source;
     mesh.dye.resize(mesh.verts.size());
     bool masculine = design%2;
+    auto sculptPoint = [&](V3 p) { return shape(p, masculine, design < 4); };
     vector<float> area;
     vector<size_t> patches;
     float total = 0;
@@ -204,13 +251,15 @@ inline Mesh sculpt(const Mesh& source, int design)
             if (n.dot(n)<.5f)
                 n = {0,0,-1};
         }
-        mesh.verts[i] = shape(p,masculine);
+        mesh.verts[i] = sculptPoint(p);
         // Transport normals through the same nonuniform deformation.
         V3 t = unit(cross(n,std::abs(n.Y)<.86f ? V3{0,1,0} : V3{1,0,0}));
         V3 b = cross(n,t);
-        auto tangent = [&](V3 v) { return shape(p+v*.001f,masculine)-shape(p-v*.001f,masculine); };
+        auto tangent = [&](V3 v) { return sculptPoint(p+v*.001f)-sculptPoint(p-v*.001f); };
         mesh.normals[i] = unit(cross(tangent(t)*500,tangent(b)*500));
         auto& c = mesh.colors[i];
+        if (design < 4)
+            mesh.dye[i] = studioDye(design, c, mesh.weights[i][0] >> 11);
         bool dark = c.R<105 && c.G<78 && c.B<80;
         bool scalp = (mesh.weights[i][0]>>11)==2 && dark && (p.Z>-.060f || p.Y>1.661f);
         bool beard = (mesh.weights[i][0]>>11)==2 && dark && p.Y<1.574f && c.R>45 && c.B<55;
@@ -229,7 +278,7 @@ inline Mesh sculpt(const Mesh& source, int design)
     }
     uint32_t seed = 8701u+design;
     auto random = [&](){ seed=1664525u*seed+1013904223u; return float(seed>>8)/16777216.f; };
-    int locks = std::min(460,int(total*1640));
+    int locks = design < 4 ? std::min(1150, int(total * 3800)) : std::min(460, int(total * 1640));
     for (int j=0; j<locks; ++j)
     {
         size_t index = std::lower_bound(area.begin(),area.end(),total*(j+random())/locks)-area.begin();
@@ -245,6 +294,8 @@ inline Mesh sculpt(const Mesh& source, int design)
             V3{(masculine?.57f:-.25f)+.22f*(random()-.5f),-.38f-6*(root.Z-.04f),1.f};
         V3 across=unit(cross(n,flow)), along=cross(across,n);
         float width=(beard?.00085f:.00195f)*(.5f+random());
+        if (design < 4)
+            width *= .66f;
         float length=(beard?.008f:.029f)*(.57f+.62f*random());
         float curl=(random()-.5f)*.24f;
         float lift=(beard?.0012f:.0038f)*(.45f+random());
@@ -275,7 +326,7 @@ inline Mesh sculpt(const Mesh& source, int design)
             }
         }
     }
-    eyelids(mesh);
+    eyelids(mesh, design < 4);
     // Drop collapsed cap triangles before the skeletal tangent pass.
     size_t valid=0;
     for (size_t i=0; i<mesh.tris.size(); i+=3)

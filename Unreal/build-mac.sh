@@ -18,9 +18,11 @@ if [[ ! -f "$road" || ! -f Content/Dhaka/T_RoadNoise.uasset || RoadMaterial.py -
     "$editor" "$project" -run=pythonscript -AllowCommandletRendering -script="$PWD/RoadMaterial.py" -unattended -nop4 -stdout
     test -f "$road" && test -f Content/Dhaka/T_RoadNoise.uasset
 fi
-if [[ ! -f Content/Dhaka/M_Glazing.uasset || ! -f Content/Dhaka/M_Person.uasset || ! -f Content/Dhaka/M_Dhaka.uasset || Materials.py -nt Content/Dhaka/M_Person.uasset ]]; then
+if [[ ! -f Content/Dhaka/M_Glazing.uasset || ! -f Content/Dhaka/M_Person.uasset || ! -f Content/Dhaka/M_Dhaka.uasset ||
+      ! -s Content/Dhaka/M_Player.uasset || Materials.py -nt Content/Dhaka/M_Person.uasset ||
+      PlayerSurface.ush -nt Content/Dhaka/M_Player.uasset || PlayerShape.ush -nt Content/Dhaka/M_Player.uasset ]]; then
     "$editor" "$project" -run=pythonscript -AllowCommandletRendering -script="$PWD/Materials.py" -unattended -nop4 -stdout
-    test -f Content/Dhaka/M_Glazing.uasset && test -f Content/Dhaka/M_Person.uasset && test -f Content/Dhaka/M_Dhaka.uasset
+    test -s Content/Dhaka/M_Player.uasset && test -f Content/Dhaka/M_Glazing.uasset && test -f Content/Dhaka/M_Person.uasset && test -f Content/Dhaka/M_Dhaka.uasset
 fi
 people=Content/Dhaka/People
 # Never overwrite a partially edited rig. The commandlet creates a complete set.

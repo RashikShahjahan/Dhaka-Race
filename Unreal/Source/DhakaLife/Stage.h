@@ -60,11 +60,12 @@ class FDhakaStage
     };
     ADhakaController& Owner;
     Dhaka::Game Game;
-    TStrongObjectPtr<UMaterialInterface> Skin;
+    TStrongObjectPtr<UMaterialInterface> Skin, PlayerSkin;
     struct FPerson
     {
         class USkeletalMeshComponent* Mesh = nullptr;
         class UMaterialInstanceDynamic* Material = nullptr;
+        bool Player = false;
         int32 Design = -1;
         uint64 Colors = 0;
     };
@@ -134,6 +135,7 @@ class FDhakaStage
     bool MapOnly = false;
     int32 SmokeFrame = -1;
     FString ReplayCondition, ReplayRows;
+    bool PortraitPreview = false;
     Dhaka::StreetReplay Replay;
     double ReplayStart = 0;
     int32 SkipUntil = 0;
