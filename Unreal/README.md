@@ -195,6 +195,23 @@ The clock pauses while the menu is open. Spending respects money reserved for ho
 
 [Interactions.cpp](Source/DhakaLife/Interactions.cpp) builds the actions for the current target. [shops.json](Data/City/shops.json) sets sign positions and names. [stock.json](Data/City/stock.json) maps sign names or shop types to up to five [catalog](Data/City/catalog.json) IDs. A sign name takes precedence. Keep item IDs stable across saves.
 
+## Road 5 graphics baseline
+
+The [G1 route and results](../docs/banasree.md) cover 200 map metres of Road 5 in Banasree. The packaged Mac game accepts two launch presets. Use `./PlayPackaged.command -DhakaProfile=M4` for Performance at 75% scene resolution or `./PlayPackaged.command -DhakaProfile=High` for Full effects at 100%. These flags override the initial display choices for this launch. Normal play keeps the existing display controls and save paths.
+
+After packaging, run these commands from `Unreal`.
+
+```sh
+./test-native.sh --g1
+python3 capture-g1.py
+```
+
+The native check follows the same inputs in all four conditions. It checks Road 5 against the street graph, pays for tea, drives back, returns home and reloads a temporary save to check the wallet, stock and car. It does not time the GPU.
+
+The capture command runs eight separate processes, one at a time. It uses a fresh directory in the Mac app container for each process and copies the evidence to a new folder under `Saved/G1`. Open the generated `index.html` locally to compare matching views. The camera selector includes consecutive frames from the driver’s seat. Compare the generated `checkpoints.csv` with [the recorded route](../docs/g1-checkpoints.csv) before interpreting a performance change. A different camera or traffic count changes the workload. `summary.json` holds the hardware, route and drive statistics and checkpoint records. Each subfolder contains the lossless images, `game.log` and `frames.csv`. Use `python3 capture-g1.py --condition rain` for a paired wet-weather run. Adding `--profile M4` or `--profile High` restricts capture to one profile and skips the comparison page.
+
+For a visible replay, use `./PlayPackaged.command -DhakaG1=day -DhakaProfile=M4`. Replace `day` with `sunset`, `night` or `rain`. The script controls the player, hides the HUD and quits on completion. Direct replays reuse the packaged game's `Saved/G1` folder. They never load or write a household. The camera at the tea handoff and the driver’s eye are inspection views available during the replay only.
+
 ## Build and test
 
 Install Unreal Engine 5.9, Xcode with the Metal toolchain, Python 3 and FFmpeg. Set `UE_ROOT` if the engine is outside `/Users/Shared/Epic Games/UE_5.9`. From this directory run

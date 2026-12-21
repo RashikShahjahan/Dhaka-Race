@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Life.h"
+#include "Banasree.h"
 #include "UObject/StrongObjectPtr.h"
 #include "Engine/Texture2D.h"
 #include "Engine/SkeletalMesh.h"
@@ -111,6 +111,10 @@ class FDhakaStage
     TStrongObjectPtr<UMaterialInterface> Road;
     TMap<int32, TStrongObjectPtr<UTexture2D>> Images;
     TMap<int32, FGeometry> Meshes;
+    TArray<int32> StreetMeshes, StreetTextures;
+    TArray<Dhaka::Block*> StreetRoads;
+    bool StreetQueued = false;
+    void PrepareStreet();
     TMap<int32, TStrongObjectPtr<UMaterialInterface>> Materials;
     TArray<FLabel> Labels;
     FSound Sounds[4];
@@ -129,6 +133,11 @@ class FDhakaStage
     bool Failed = false;
     bool MapOnly = false;
     int32 SmokeFrame = -1;
+    FString ReplayCondition, ReplayRows;
+    Dhaka::StreetReplay Replay;
+    double ReplayStart = 0;
+    int32 SkipUntil = 0;
+    void RecordStreetFrame(double Start);
     bool CharacterPreview = false, TrafficPreview = false;
     bool MotionPreview = false;
     bool StreetPreview = false;

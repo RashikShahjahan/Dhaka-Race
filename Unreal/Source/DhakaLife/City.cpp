@@ -274,8 +274,8 @@ void City::loadData(const string& data, vector<Citizen>& people)
     }
     r.bytes(bones.data(), sizeof(bones));
     require(r.num() == 0x31444e45);
-    dressStreets();
     mapSuppliers();
+    dressStreets();
     for (auto& s : sites)
         require(meshes.count(s.model));
     for (auto& p : people)

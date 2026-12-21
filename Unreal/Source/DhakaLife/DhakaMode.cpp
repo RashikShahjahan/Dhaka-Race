@@ -4,6 +4,7 @@
 #include "UnrealClient.h"
 #include "AssetCompilingManager.h"
 #include <filesystem>
+#include <stdexcept>
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/DirectionalLightComponent.h"
@@ -23,6 +24,7 @@
 #include "Engine/GameViewportClient.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "HAL/FileManager.h"
 #include "HAL/PlatformFileManager.h"
 #include "HAL/PlatformProcess.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -133,8 +135,11 @@ bool FDhakaStage::Start()
     FacadePreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaFacadeSmoke"));
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
-    if (CreatorPreview || LightingPreview || DistrictPreview || CharacterPreview || PhonePreview || WeatherPreview || MotionPreview ||
-        FParse::Param(FCommandLine::Get(), TEXT("DhakaSmoke")))
+    FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
+    if (!ReplayCondition.IsEmpty())
+        SmokeFrame = 0;
+    else if (CreatorPreview || LightingPreview || DistrictPreview || CharacterPreview || PhonePreview || WeatherPreview ||
+             MotionPreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaSmoke")))
         SmokeFrame = TrafficPreview ? 99 : 0;
     try
     {
@@ -144,7 +149,7 @@ bool FDhakaStage::Start()
                    FParse::Param(FCommandLine::Get(), TEXT("home")));
         UE_LOG(LogTemp, Display, TEXT("Dhaka native simulation loaded %d residents including %d named profiles"),
                Game.city.censusPopulation + Game.city.fringePopulation, int32(Game.population.people.size()));
-        if (SmokeFrame >= 0)
+        if (ReplayCondition.IsEmpty() && SmokeFrame >= 0)
         {
             UE_LOG(LogTemp, Display, TEXT("Dhaka smoke save folder %s"), *Saves);
             Game.saves.saveFile = TCHAR_TO_UTF8(*(Saves / TEXT("DhakaSmoke.sav")));
@@ -170,6 +175,20 @@ bool FDhakaStage::Start()
     GConfig->GetBool(TEXT("Dhaka.Display"), TEXT("Performance"), SavedPerformance, GGameUserSettingsIni);
     if (SmokeFrame >= 0)
         SavedPerformance = FParse::Param(FCommandLine::Get(), TEXT("DhakaPerformance"));
+    FString Profile;
+    FParse::Value(FCommandLine::Get(), TEXT("DhakaProfile="), Profile);
+    if (!ReplayCondition.IsEmpty() && Profile.IsEmpty())
+        Profile = TEXT("M4");
+    if (Profile == TEXT("M4") || Profile == TEXT("High"))
+    {
+        SavedPerformance = Profile == TEXT("M4");
+        Game.renderScale = SavedScale = SavedPerformance ? 75 : 100;
+    }
+    else if (!Profile.IsEmpty())
+    {
+        UE_LOG(LogTemp, Error, TEXT("Unknown DhakaProfile, expected M4 or High"));
+        return false;
+    }
     Game.performanceMode = SavedPerformance;
     GConfig->GetBool(TEXT("Dhaka.Audio"), TEXT("Ambience"), SavedAmbience, GGameUserSettingsIni);
     Game.ambience = SavedAmbience;
@@ -236,6 +255,9 @@ void FDhakaStage::SetupWorld()
     Atmosphere->RegisterComponent();
     Sky = NewObject<USkyLightComponent>(WorldRoot);
     Sky->SetMobility(EComponentMobility::Movable);
+    // Let the renderer spread sky updates across frames. Synchronous
+    // recapture every 30 game minutes stalled normal-speed apartment play.
+    Sky->SetRealTimeCapture(true);
     Sky->SetLowerHemisphereColor(FLinearColor(.035f, .03f, .026f));
     Sky->RegisterComponent();
     Fog = NewObject<UExponentialHeightFogComponent>(WorldRoot);
@@ -332,7 +354,7 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
     Sky->SetLightColor(FMath::Lerp(FLinearColor(.52f, .68f, 1), FLinearColor::White, Day));
     SetWeatherLighting(Day, Twilight, Outdoors && !V.Ortho);
     const float Hour = Minute / 60;
-    if (FMath::Abs(Hour - LastSkyHour) > .5f)
+    if (!Sky->IsRealTimeCaptureEnabled() && FMath::Abs(Hour - LastSkyHour) > .5f)
     {
         Sky->RecaptureSky();
         LastSkyHour = Hour;
@@ -474,6 +496,7 @@ void FDhakaStage::Tick(float Dt)
 {
     if (Failed)
         return;
+    const double StartSeconds = FPlatformTime::Seconds();
     Owner.GetViewportSize(Input.Width, Input.Height);
     if (Input.Width <= 0 || Input.Height <= 0)
         return;
@@ -496,6 +519,14 @@ void FDhakaStage::Tick(float Dt)
     {
         if (SmokeFrame < 0)
             Poll();
+        else if (!ReplayCondition.IsEmpty())
+        {
+            if (SmokeFrame == 0)
+                Replay.begin(Game, TCHAR_TO_UTF8(*ReplayCondition));
+            if (++SmokeFrame == 10)
+                FAssetCompilingManager::Get().FinishAllCompilation();
+            Replay.input(Game, Input);
+        }
         else if (CreatorPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaLocalGuide")))
         {
             using namespace Dhaka;
@@ -1726,12 +1757,19 @@ void FDhakaStage::Tick(float Dt)
             }
         }
         ApplyDisplaySettings();
+        if (!ReplayCondition.IsEmpty())
+        {
+            Replay.camera(Game);
+            RecordStreetFrame(StartSeconds);
+        }
         Consume();
     }
     catch (const std::exception& Error)
     {
         UE_LOG(LogTemp, Error, TEXT("Dhaka frame failed %s"), UTF8_TO_TCHAR(Error.what()));
         Failed = true;
+        if (!ReplayCondition.IsEmpty())
+            UKismetSystemLibrary::QuitGame(&Owner, &Owner, EQuitPreference::Quit, false);
     }
 }
 void FDhakaStage::Stop()
@@ -1750,4 +1788,56 @@ void FDhakaStage::Stop()
         WorldRoot->Destroy();
     if (IsValid(Camera))
         Camera->Destroy();
+}
+
+// Store wall-clock intervals on the frame that was presented. Simulation dt
+// is scripted, and screenshot readback must not inflate the timing budget.
+void FDhakaStage::RecordStreetFrame(double Start)
+{
+    const FString Folder = FPaths::ProjectSavedDir() / TEXT("G1");
+    if (ReplayStart == 0)
+    {
+        if (!IFileManager::Get().MakeDirectory(*Folder, true))
+            throw std::runtime_error("Cannot create G1 output directory");
+        ReplayRows.Reserve(512 * 1024);
+        ReplayRows = TEXT("frame,leg,shot,minute,rain,wetness,puddles,fog,traffic,moving,people,")
+                     TEXT("x,y,z,fx,fy,fz,ux,uy,uz,vfov,width,height,percent,performance,peak_bytes,ms\n");
+        UE_LOG(LogTemp, Display, TEXT("G1 hardware %s / %s / %llu bytes"),
+               *FPlatformMisc::GetCPUBrand(), *FPlatformMisc::GetPrimaryGPUBrand(),
+               uint64(FPlatformMemory::GetConstants().TotalPhysical));
+    }
+    else
+    {
+        if (Replay.frame > SkipUntil)
+            ReplayRows.Appendf(TEXT("%.4f"), (Start - ReplayStart) * 1000);
+        ReplayRows += TEXT("\n");
+    }
+    ReplayStart = Start;
+    if (Game.quit)
+    {
+        if (!FFileHelper::SaveStringToFile(ReplayRows, *(Folder / TEXT("frames.csv")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+            throw std::runtime_error("Cannot write G1 frame data");
+        UE_LOG(LogTemp, Display, TEXT("G1 complete %s, tea Tk %d, parked and home"), *ReplayCondition, Replay.paid);
+        return;
+    }
+    if (Replay.frame <= 35 || Replay.shot)
+        SkipUntil = Replay.frame + 3;
+    const FString Shot = Replay.shot ? UTF8_TO_TCHAR(Replay.shot) : TEXT("");
+    if (Replay.shot)
+        FScreenshotRequest::RequestScreenshot(Folder / (Shot + TEXT(".png")), false, false);
+    const auto& W = Game.sim.weather;
+    const auto& C = Game.scene.camera;
+    const auto& Traffic = Game.transport.traffic;
+    const int32 Moving = std::count_if(Traffic.begin(), Traffic.end(),
+        [](const auto& V) { return V.driver.velocity > .1f; });
+    const int32 Characters = std::count_if(Game.scene.draws.begin(), Game.scene.draws.end(),
+        [](const auto& D) { return D.character; });
+    static const auto* Scale = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"));
+    ReplayRows.Appendf(TEXT("%d,%s,%s,%.5f,%.4f,%.4f,%.4f,%.4f,%d,%d,%d,")
+                       TEXT("%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.2f,%d,%d,%.1f,%d,%llu,"),
+                       Replay.frame, UTF8_TO_TCHAR(Replay.name()), *Shot, Game.sim.clock + double(Game.sim.fraction),
+                       W.rain, W.wetness, W.puddles, W.fog, int32(Traffic.size()), Moving, Characters,
+                       C.Position.X, C.Position.Y, C.Position.Z, C.Forward.X, C.Forward.Y, C.Forward.Z,
+                       C.Up.X, C.Up.Y, C.Up.Z, C.Fov, Input.Width, Input.Height, Scale->GetFloat(),
+                       int32(Game.performanceMode), uint64(FPlatformMemory::GetStats().PeakUsedPhysical));
 }

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Road 5 · Dhaka Life</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1240px;background:#111a1a;color:#f6f4ec;font:16px/1.5 system-ui;padding:3vw 4vw 6vw}
+header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(26px,4vw,50px);letter-spacing:-.05em;margin:0;font-weight:600}
+small{color:#88dcca;letter-spacing:.13em;font-weight:650;font-size:12px}
+p,footer{font-size:14px;color:#b0c7c1}
+select{font:inherit;color:inherit;background:#21302f;border:1px solid #49615c;border-radius:6px;padding:9px}
+figure{width:100%;aspect-ratio:8/5;position:relative;margin:20px 0 12px;overflow:hidden;background:#223431;--split:50%}
+figure img{position:absolute;inset:0;width:100%}
+#high{clip-path:inset(0 0 0 var(--split))}
+figure:after{content:"";position:absolute;left:var(--split);width:2px;top:0;bottom:0;background:white;pointer-events:none}
+input{width:100%;margin:0;accent-color:#80deca;cursor:ew-resize}
+a{color:#87ddcc;text-underline-offset:3px}
+section{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+td,th{padding:10px;border-bottom:1px solid #30423e}
+td:first-child,th:first-child{text-align:left}
+th{color:#a9beb9;font-size:14px;font-weight:500}
+h2{margin:30px 0 4px;font-size:21px}
+details{margin-top:24px}summary{cursor:pointer}details img{margin:14px auto;width:100%}
+</style>
+<header>
+<div><small>DHAKA LIFE &nbsp; / &nbsp; G1</small><h1>Banasree · Road 5</h1></div>
+<nav><select id="condition" aria-label="Time and weather"></select><select id="view" aria-label="Camera"></select></nav>
+</header>
+<figure><img id="m4" alt="M4 performance profile"><img id="high" alt="High profile"></figure>
+<input id="split" aria-label="Reveal M4 on the left or High on the right" type="range" value="50">
+<footer><a id="left">M4 · 75%</a><span id="caption"></span><a id="right">High · 100%</a></footer>
+<h2>Packaged game</h2>
+<p id="hardware"></p>
+<section><table>
+<thead><tr><th>Frame log</th><th>Median</th><th>95th percentile</th><th>Drive 95th</th><th>Over 50 ms</th><th>Peak memory</th></tr></thead>
+<tbody></tbody>
+</table></section>
+<p>Drag the slider to compare the same frame. Open a profile link for its full image. Frame times exclude warmup and screenshot readback. Peak memory is the process footprint sampled by Unreal.</p>
+<details><summary>View the 200 m route</summary><img src="road-5.svg" alt="Road 5 at Avenue 03, ending before Road 4/A">
+<p><a href="map.json">View source coordinates</a> · Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> under ODbL 1.0. The simulated restaurant uses a mapped restaurant point. Buildings, trading names, service and traffic are fictional.</p></details>
+<script>
+const results = /*RUN_DATA*/[];
+const get = id => document.getElementById(id);
+const labels = {day:'Daylight',sunset:'Sunset',night:'Night',rain:'Monsoon rain',apartment:'Apartment',gate:'Gate',handoff:'Tea house',counter:'Counter',pavement:'Pavement',dining:'Restaurant',driver:'Driver', 'driver-next':'Driver +1 frame',drive:'Drive back'};
+const condition = get('condition'), view = get('view');
+for (const entry of results.filter(row=>row.profile==='M4'))
+  condition.add(new Option(labels[entry.condition],entry.condition));
+for (const row of results[0].views)
+  view.add(new Option(labels[row.shot],row.shot));
+view.value = 'gate';
+const [cpu, gpu, bytes] = results[0].hardware.split(' / ');
+get('hardware').textContent = [cpu, gpu===cpu ? '' : gpu, Math.round(parseInt(bytes,10)/2**30)+' GiB', 'Metal', '1440 × 900', 'offscreen'].filter(Boolean).join(' · ');
+function display(){
+  const pair = results.filter(row=>row.condition===condition.value);
+  const body = document.querySelector('tbody');
+  body.replaceChildren();
+  for(const row of pair){
+    const folder = row.profile + '-' + row.condition;
+    const m4 = row.profile==='M4';
+    get(m4?'left':'right').href = get(m4?'m4':'high').src = folder + '/' + view.value + '.png';
+    const tr = body.insertRow();
+    const link = document.createElement('a');
+    link.href = folder + '/frames.csv';
+    link.textContent = row.profile;
+    tr.insertCell().append(link);
+    for(const value of [row.route.median_ms+' ms',row.route.p95_ms+' ms',row.drive.p95_ms+' ms',row.route.stalls_over_50ms,row.peak_mib+' MiB'])
+      tr.insertCell().textContent = value;
+  }
+  const frame = pair[0].views[view.selectedIndex];
+  const t = Math.floor(frame.minute)%1440;
+  const time = [Math.floor(t/60),t%60].map(n=>String(n).padStart(2,'0')).join(':');
+  get('caption').textContent = time+' · Frame '+frame.frame+' · '+frame.moving+' moving vehicles in simulation';
+}
+condition.onchange = view.onchange = display;
+get('split').oninput = e => document.querySelector('figure').style.setProperty('--split',e.target.value+'%');
+display();
+</script>
+</html>

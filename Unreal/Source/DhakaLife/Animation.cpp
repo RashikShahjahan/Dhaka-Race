@@ -204,7 +204,7 @@ bool GameUI::phoneVisible() const
            panel != Panel::Match && panel != Panel::Bag && panel != Panel::Interact && panel != Panel::Encounter;
 }
 
-void Scene::expression(Animation& state, const Performance& act, float energy, float time, float dt)
+void Scene::expression(Animation& state, const Performance& act, float energy, float time, float dt, float scale)
 {
     float yaw = 0, pitch = 0;
     float look = 1;
@@ -242,12 +242,14 @@ void Scene::expression(Animation& state, const Performance& act, float energy, f
         // The seller reaches first. The customer looks down, takes the
         // order, then nods as both hands return to their resting positions.
         float beat = handoffBeat(seconds, act.conversation);
-        float start = act.replies ? .12f : .52f;
-        float finish = act.replies ? 1.63f : 2.17f;
+        float start = act.replies ? .12f : .40f;
+        float finish = act.replies ? 1.82f : 2.17f;
         if (beat < 2.4f)
         {
             state.reach = ease((beat - start) / .55f) * ease((finish - beat) / .56f);
-            state.hand = {.045f, 1.12f + (act.replies ? .045f : 0.f), -.59f};
+            // Both palms must stay level throughout the weight transfer.
+            // The actors have different heights but share one serving plane.
+            state.hand = {.025f, .224f / scale, -.59f};
             pitch = -.21f * state.reach;
             if (!act.replies)
                 pitch -= .19f * ease(1 - std::abs(beat - 1.93f) / .33f);
@@ -458,7 +460,7 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
         state.carry = Carry::Phone;
     else if (free && player && !avatar.room && sim.weather.rain >= .17f && !city.underAwning(p.flat()))
         state.carry = Carry::Umbrella;
-    expression(state, act, energy, t, dt);
+    expression(state, act, energy, t, dt, scale);
     const size_t index = draws.size();
     auto& d = draw(50 + model, state.origin, state.yaw, {scale, scale, scale});
     if (who >= 0)

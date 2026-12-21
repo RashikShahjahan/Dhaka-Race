@@ -1,4 +1,4 @@
-#include "Simulation.h"
+#include "Banasree.h"
 
 namespace Dhaka
 {
@@ -224,6 +224,18 @@ void City::dressStreets()
             }
         }
     }
+    // The extra corner restaurant is independent of the district lunch
+    // van. Append after supplier selection and the existing shop indices.
+    auto place = [&](Site site)
+    {
+        blocks[{int(std::floor(site.point.X / 16)), int(std::floor(site.point.Y / 16))}].sites.push_back(int(sites.size()));
+        sites.push_back(site);
+    };
+    // Keep the mapped centre and leave space for the tree behind the lot.
+    place({Banasree::Restaurant * Units, Banasree::axis(-1).yaw() + 90, 13 * Units, 35 * Units, 8 * Units, 10});
+    buildings.resize(sites.size());
+    buildings.back() = {Streetscape::Mixed, 5, 1, 3};
+    place({Banasree::street(72, -7.55f), Banasree::axis(1).yaw(), .34f, 1.67f, 100 * Units, 22});
     siteDetail.resize(sites.size());
 }
 } // namespace Dhaka

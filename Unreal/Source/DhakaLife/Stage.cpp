@@ -206,6 +206,84 @@ void FDhakaStage::ReadGeometry(int32 Id)
     M.DiscardBuffers();
 }
 
+// Spread the first street's runtime mesh builds over the walk downstairs.
+// A shortcut outside can still use the regular on-demand load for any missing part.
+void FDhakaStage::PrepareStreet()
+{
+    using namespace Dhaka;
+    if (!Game.avatar.inside || !Game.household.solo() || Game.menus.panel != Panel::None)
+        return;
+    if (!StreetQueued)
+    {
+        StreetQueued = true;
+        const auto& CityData = Game.city;
+        auto Queue = [&](int32 Id)
+        {
+            if (CityData.images.count(Id))
+                StreetTextures.AddUnique(Id);
+            if (CityData.meshes.count(Id))
+                StreetMeshes.AddUnique(Id);
+        };
+        // Shared vehicles, trees, street furniture and shop fittings.
+        for (const auto& Entry : CityData.meshes)
+        {
+            const int32 Id = Entry.first;
+            if ((Id >= 30 && Id <= 48) || (Id >= 621 && Id <= 695) || treeVariant(Id) ||
+                streetAddition(Id) || (Id >= Condenser && Id <= ServiceDoor) || Id == SetbackSlab)
+                Queue(Id);
+        }
+        const auto Home = Game.household.profile.entrance;
+        const int32 X = FMath::FloorToInt(Home.X / 16), Y = FMath::FloorToInt(Home.Y / 16);
+        for (int32 I = X - 2; I <= X + 2; ++I)
+            for (int32 J = Y - 2; J <= Y + 2; ++J)
+            {
+                auto BlockIt = CityData.blocks.find({I, J});
+                if (BlockIt == CityData.blocks.end())
+                    continue;
+                for (auto* Tile : BlockIt->second.roadOwners)
+                    StreetRoads.AddUnique(Tile);
+                for (int32 Index : BlockIt->second.sites)
+                {
+                    int32 Id = CityData.sites[Index].model;
+                    if (Id > 22)
+                        continue;
+                    Queue(Id);
+                    if (Id > 16)
+                        continue;
+                    auto Plan = CityData.buildings[Index];
+                    Queue(700 + Id);
+                    Queue(800 + Id);
+                    for (int32 Level = 0; Level < 3; ++Level)
+                        Queue(Plan.row(Level));
+                    Queue(Plan.roof());
+                    Queue(Plan.roof() + 10);
+                }
+            }
+        StreetTextures.Add(-2);
+    }
+    // Texture decoding and mesh creation each finish atomically on the game thread.
+    const double Deadline = FPlatformTime::Seconds() + .0015;
+    while (!StreetTextures.IsEmpty() && FPlatformTime::Seconds() < Deadline)
+        ReadTexture(StreetTextures.Pop(EAllowShrinking::No));
+    while (!StreetMeshes.IsEmpty() && FPlatformTime::Seconds() < Deadline)
+    {
+        const int32 Id = StreetMeshes.Pop(EAllowShrinking::No);
+        if (!Meshes.Contains(Id))
+            ReadGeometry(Id);
+    }
+    // Cook the collision of nearby road tiles in the same cache used by
+    // Scene::street. Consume hides unused sections before the frame is sent.
+    while (!StreetRoads.IsEmpty() && FPlatformTime::Seconds() < Deadline)
+    {
+        auto* Tile = StreetRoads.Pop(EAllowShrinking::No);
+        if (Tile->road)
+            continue;
+        Game.city.roadMesh(*Tile);
+        Game.scene.cachedRoads.push_back(Tile);
+        DrawInstance({Tile->road, 0, 1, {}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}});
+    }
+}
+
 void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
 {
     const auto Forward = Axis(D.Z), Right = Axis(D.X), Up = Axis(D.Y);
@@ -222,9 +300,14 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
         auto* Seller = People.at(D.actorKey).Mesh;
         auto* Buyer = People.at({Dhaka::Role::Shop, D.actorKey.second + 1}).Mesh;
         float Beat = Dhaka::handoffBeat(Game.scene.seconds, D.actorKey.second / 2);
-        FVector Hand = FMath::Lerp(Seller->GetSocketLocation(TEXT("hand_r")), Buyer->GetSocketLocation(TEXT("hand_r")),
-                                   FMath::SmoothStep(.88f, 1.27f, Beat));
-        Transform.SetTranslation(Hand + FVector(0, 0, 1));
+        // The hand bone starts at the wrist. Support the base on the fleshy
+        // part of the palm, following the fingers as each arm extends.
+        auto Palm = [](USkeletalMeshComponent* Person)
+        {
+            return Person->GetSocketTransform(TEXT("hand_r")).TransformPosition(FVector(0, 0, -7));
+        };
+        FVector Hand = FMath::Lerp(Palm(Seller), Palm(Buyer), FMath::SmoothStep(.97f, 1.25f, Beat));
+        Transform.SetTranslation(Hand + FVector(0, 0, .45));
     }
     if (D.Id == 27)
     {
@@ -550,6 +633,7 @@ void FDhakaStage::UpdateReflections()
 
 void FDhakaStage::Consume()
 {
+    PrepareStreet();
     for (auto It = People.begin(); It != People.end();)
     {
         if (Game.scene.animations.count(It->first))

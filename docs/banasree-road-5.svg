@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-labelledby="title desc">
+<title id="title">Banasree · Road 5 · 200 metre driving route</title>
+<desc id="desc">The route goes east from the parked sedan, past the restaurant point, across Avenue 03, past the gate and tea house, and ends before Road 4/A. The gate and tea house are game locations.</desc>
+<!-- Map metre (3010,4170) at top left, 4 px/m. Street centrelines from dhaka.bin. -->
+<defs>
+  <path id="streets" d="M228 724L292 572 356 404 416 244 480 64 544 -92 M-664 196L292 572 872 772 M-512 -124L416 244 976 420 M-436 -292L480 64 1040 240 1176 288 1476 388 M544 -92L1528 204 M-328 492L228 724 M872 772L928 596 976 420 1040 240 M992 688L1096 476 1176 288 M-588 24L356 404 928 596 M1368 548L1096 476"/>
+</defs>
+<rect width="1200" height="630" fill="#eceee7"/>
+<g fill="none" stroke-linejoin="round">
+  <use xlink:href="#streets" stroke="#cdd4cb" stroke-width="31"/>
+  <use xlink:href="#streets" stroke="#fffef8" stroke-width="27"/>
+  <path d="M174.3 148.1L416 244 931.2 405.9" stroke="#007c70" stroke-width="13"/>
+  <path d="M174 139V84H70 M931 415V492H909 M628 275V211H566 M703 392V451H749 M332 280V304H300" stroke="#304948" stroke-width="2"/>
+</g>
+<g fill="#007c70" stroke="#fff" stroke-width="4">
+  <circle cx="174.3" cy="148.1" r="11"/><circle cx="931.2" cy="405.9" r="11"/>
+</g>
+<path d="M0 -5L7 0 0 5" fill="none" stroke="#fff" stroke-width="3" transform="translate(802 365) rotate(17.45)"/>
+<g fill="#b35429" stroke="#fff" stroke-width="4">
+  <circle cx="628" cy="275" r="10"/><circle cx="703" cy="392" r="10"/>
+</g>
+<path d="M332 266L346 280 332 294 318 280Z" fill="#253f5a" stroke="#fff" stroke-width="3"/>
+<g font-family="Helvetica Neue,Arial,sans-serif" font-size="18" fill="#536761" text-anchor="middle">
+  <text transform="translate(452 162) rotate(-70)">Avenue 03</text>
+  <text transform="translate(653 124) rotate(17.45)">Road 4</text>
+  <text transform="translate(594 490) rotate(18.56)">Road 6</text>
+  <text transform="translate(1014 334) rotate(-73)">Road 4/A</text>
+  <text transform="translate(515 252) rotate(17.45)" font-weight="700" fill="#006b60">Road 5</text>
+  <g text-anchor="start" font-size="22" font-weight="600" fill="#1d3937">
+    <text x="69" y="71">Sedan</text>
+    <text x="566" y="198">Home gate</text>
+    <text x="758" y="458">Tea house</text>
+    <text x="169" y="311">Restaurant</text>
+    <text x="800" y="499">Park here</text>
+  </g>
+  <path d="M1130 93V45M1121 59L1130 43 1139 59M42 562V574H242V562" stroke="#304948" stroke-width="3" fill="none"/>
+  <text x="1130" y="32" fill="#1d3937">N</text>
+  <text x="142" y="559">50 m</text>
+  <rect y="588" width="1200" height="42" fill="#173e3b"/>
+  <g fill="#fff" font-size="16" text-anchor="start">
+    <text x="30" y="615">BANASREE   /   200 m</text>
+    <text x="325" y="615"><tspan fill="#b2dcff">◆</tspan>   Mapped restaurant point</text>
+    <text x="592" y="615"><tspan fill="#ffa676">●</tspan>   Simulated stops</text>
+    <text x="1170" y="615" text-anchor="end">© OpenStreetMap contributors · ODbL 1.0</text>
+  </g>
+</g>
+</svg>

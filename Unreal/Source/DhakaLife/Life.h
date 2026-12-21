@@ -145,7 +145,7 @@ struct Scene
     Draw& draw(int id, V3 p, float angle = 0, V3 scale = {1, 1, 1});
     Draw& actor(ActorKey key, int model, V3 p, float angle, float scale, Clip clip, int who = -1,
                 Performance performance = {});
-    void expression(Animation& state, const Performance& performance, float energy, float time, float dt);
+    void expression(Animation& state, const Performance& performance, float energy, float time, float dt, float scale);
 };
 
 // The session owns its systems in dependency order. References and UI callbacks
