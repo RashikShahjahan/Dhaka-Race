@@ -769,6 +769,7 @@ void Scene::street()
         }
     const auto calendar = sim.today();
     const bool serving = sim.openNow();
+    float counterFocus = 0;
     Gathering festival;
     if (!wide && calendar.festival.live(sim.clock % 1440))
         festival = city.gathering(calendar.festival, avatar.center);
@@ -880,6 +881,15 @@ void Scene::street()
                     V2 seller = door - side * .13f, buyer = door + side * .13f;
                     bool pair = roomFor(Role::Shop, seller) && roomFor(Role::Shop, buyer) &&
                                 occupied.size() + 2 <= crowdLimit;
+                    // Frame an actual exchange, including the paving adjustment.
+                    // Let the player look or walk away without steering their yaw.
+                    if (pair && avatar.onFoot() && avatar.shoulder && !avatar.walking)
+                    {
+                        V2 toDoor = door - avatar.center;
+                        float near = std::clamp((.60f - toDoor.length()) / .20f, 0.f, 1.f);
+                        float facing = std::clamp((toDoor.unit().dot(forward(avatar.yaw)) - .85f) / .13f, 0.f, 1.f);
+                        counterFocus = std::max(counterFocus, near * facing);
+                    }
                     for (bool vendor : {true, false})
                     {
                         V2 spot = vendor ? seller : buyer;
@@ -1300,7 +1310,12 @@ void Scene::street()
         }
     }
     if (avatar.onFoot())
+    {
         clearCrowd();
+        // Use this frame's visible pair to ease the next camera sweep.
+        counterView += (counterFocus - counterView) * (1 - std::exp(-9 * frameDt));
+        if (counterView < .001f) counterView = 0;
+    }
     if (avatar.transfer)
         drawTransfer();
     else if (!avatar.inVehicle() && avatar.tracked < 0 && avatar.bus < 0 && (!avatar.onFoot() || avatar.armLength > .102f))
@@ -1559,6 +1574,8 @@ void Scene::drawHall()
 void Scene::drawWorld()
 {
     actions.prompt = {};
+    if (!avatar.onFoot() || menus.panel == Panel::Wardrobe)
+        counterView = 0;
     draws.clear();
     lights.clear();
     release.clear();

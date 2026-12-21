@@ -137,6 +137,8 @@ bool FDhakaStage::Start()
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
     PortraitPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaPortraits"));
+    CastingPreview = PortraitPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaCasting"));
+    ExpressionPreview = CastingPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaExpressions"));
     if (PortraitPreview && ReplayCondition.IsEmpty())
         ReplayCondition = TEXT("day");
     Replay.shoulders = FParse::Param(FCommandLine::Get(), TEXT("DhakaShoulders"));
@@ -311,6 +313,27 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
     const float Aspect = float(Input.Width) / Input.Height;
     Lens->SetFieldOfView(
         2 * FMath::RadiansToDegrees(FMath::Atan(Aspect * FMath::Tan(FMath::DegreesToRadians(V.Fov * .5f)))));
+    // Optional close-up of the actual animated household member. Use the
+    // same lights, materials and exposure as the apartment shoulder camera.
+    if (CastingPreview)
+    {
+        for (const auto& D : Game.scene.draws)
+        {
+            if (!D.character || D.actorKey.first != Dhaka::Role::Family || D.actorKey.second != Game.household.selected)
+                continue;
+            FVector Target = Axis(D.Origin + D.Y * 1.532f) * 100;
+            FVector Aim = Axis(D.Z + D.X * (Game.household.selected ? .11f : -.08f)).GetSafeNormal();
+            FVector Eye = Target - Aim * 132 + FVector(0,0,10);
+            Camera->SetActorLocationAndRotation(Eye, (Target - Eye).Rotation());
+            Lens->SetFieldOfView(2 * FMath::RadiansToDegrees(FMath::Atan(Aspect * .195f)));
+            auto& Focus = Lens->PostProcessSettings;
+            Focus.bOverride_DepthOfFieldFocalDistance = true;
+            Focus.DepthOfFieldFocalDistance = 121;
+            Focus.bOverride_DepthOfFieldFstop = true;
+            Focus.DepthOfFieldFstop = 3.5f;
+            break;
+        }
+    }
     const auto& Weather = Game.sim.weather;
     const float Minute = V.Minute + Game.sim.fraction;
     const float Noon = .5f * (Weather.sunrise + Weather.sunset);
@@ -339,24 +362,31 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
         ((Game.avatar.inside && !Game.household.blackout() &&
           (!Game.household.family[Game.household.selected].current() || Game.avatar.home.hall())) ||
          (Game.avatar.room && !Game.avatar.room.table));
-    const bool Fill = (Outdoors || IndoorShoulder) && !V.Ortho;
+    const bool Window = IndoorShoulder || Game.menus.panel == Dhaka::Panel::Wardrobe;
+    // The street occlusion radius spans most of a face in the flat.
+    // Preserve some contact under the chin without blackening the eye sockets.
+    const bool CloseView = Window || CastingPreview ||
+        (!V.Ortho && Game.avatar.shoulder && (Game.avatar.inside || Game.avatar.room));
+    Lens->PostProcessSettings.AmbientOcclusionIntensity = Game.performanceMode ? 0.f : (CloseView ? .32f : 1.f);
+    const bool Fill = (Outdoors || Window) && !V.Ortho;
     PedestrianFill->SetVisibility(Fill);
     if (Fill)
     {
-        PedestrianFill->SetWorldRotation(FRotator(-29, Camera->GetActorRotation().Yaw + 24, 0));
-        PedestrianFill->SetLightColor(IndoorShoulder ? FLinearColor(1, .84f, .69f) :
+        PedestrianFill->SetWorldRotation(FRotator(Window ? -14 : -29, Camera->GetActorRotation().Yaw + 24, 0));
+        PedestrianFill->SetLightColor(Window ? FMath::Lerp(FLinearColor(1,.87f,.78f), FLinearColor(.76f,.89f,1), Day) :
             FMath::Lerp(FLinearColor(.68f, .80f, 1), FLinearColor(1, .89f, .77f), Day));
-        PedestrianFill->SetIntensity(IndoorShoulder ? FMath::Lerp(1.15f, .43f, Day) :
+        PedestrianFill->SetIntensity(Window ? FMath::Lerp(1.38f, 1.88f, Day) :
             FMath::Lerp(.85f, .29f, Day) + .23f * Weather.cloud);
     }
     const float Cloud = Outdoors ? Weather.cloud : .32f;
     Sun->SetWorldRotation(FRotator(-10 - 60 * FMath::Abs(Elevation), Azimuth, 0));
-    Sun->SetIntensity(FMath::Lerp(.52f, 4.1f + High * 2.1f, Day) * (1 - .75f * Cloud) +
+    Sun->SetIntensity(FMath::Lerp(.52f, 4.1f + High * 2.1f, Day) * (1 - .75f * Cloud) * (Window ? 1-.43f*Day : 1) +
                       (Outdoors ? 4.8f * Weather.flash : 0));
     // Broaden shadows near the horizon and soften direct sun under cloud.
     const float Twilight = 4 * Day * (1 - Day);
     Sun->SetLightSourceAngle(1.45f + 2.1f * Twilight + 6 * Cloud);
-    const auto Warm = FMath::Lerp(FLinearColor(1, .39f, .14f), FLinearColor(1, .92f, .80f), High);
+    const auto Warm = FMath::Lerp(Window ? FLinearColor(1,.84f,.70f) : FLinearColor(1,.39f,.14f),
+                                   FLinearColor(1, .92f, .80f), High);
     Sun->SetLightColor(FMath::Lerp(FMath::Lerp(FLinearColor(.35f, .54f, 1), Warm, Day),
                                    FLinearColor(.61f, .77f, 1), Outdoors ? Weather.flash : 0));
     // Diffuse skylight replaces part of the direct light lost on overcast days.
@@ -480,7 +510,6 @@ void FDhakaStage::ApplyDisplaySettings()
     {
         const bool Fast = Game.performanceMode;
         auto& Post = Camera->GetCameraComponent()->PostProcessSettings;
-        Post.AmbientOcclusionIntensity = Fast ? 0.f : 1.f;
         Post.ScreenSpaceReflectionIntensity = Fast ? 0.f : 100.f;
         Post.BloomIntensity = Fast ? 0.f : .36f;
         Sun->SetDynamicShadowDistanceMovableLight(Fast ? 3500 : 9500);
@@ -551,14 +580,15 @@ void FDhakaStage::Tick(float Dt)
                     Game.quit = true;
                 else
                 {
-                    const int Design = Shot / 2;
+                    const int Design = ExpressionPreview ? Shot / 4 : Shot / 2;
                     const int Member = Design % 2;
                     Game.household.selected = Member;
-                    Game.household.looks[Member] = {Design / 2, Shot % 2, 0};
+                    Game.household.looks[Member] = {Design / 2, ExpressionPreview ? 0 : Shot % 2, 0};
                     if (SmokeFrame % 20 == 16)
                         FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
+                            (ExpressionPreview ? FString::Printf(TEXT("Expression-%02d-%d.png"), Design, Shot % 4) :
                             FString::Printf(TEXT("Portrait-%02d-%s.png"), Design,
-                                Shot % 2 ? TEXT("teal") : TEXT("original")), false, false);
+                                Shot % 2 ? TEXT("teal") : TEXT("original"))), false, false);
                 }
             }
             else

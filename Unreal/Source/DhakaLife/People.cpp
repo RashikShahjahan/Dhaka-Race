@@ -26,6 +26,20 @@ bool FDhakaStage::LoadPeople()
         Wardrobe.Emplace(Mesh);
         Game.city.meshes.erase(50 + I);
     }
+    if (!FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginals")))
+    {
+        for (int I = 0; I < 2; ++I)
+        {
+            FString Path = FString::Printf(TEXT("/Game/Dhaka/People/SK_Lead_%02d.SK_Lead_%02d"), I, I);
+            auto* Mesh = LoadObject<USkeletalMesh>(nullptr, *Path);
+            if (!Mesh || Mesh->GetSkeleton() != Wardrobe[0]->GetSkeleton() || Mesh->GetRefSkeleton().GetNum() != 17)
+            {
+                UE_LOG(LogTemp, Error, TEXT("Missing or incompatible Dhaka lead %s"), *Path);
+                return false;
+            }
+            Leads.Emplace(Mesh);
+        }
+    }
     UE_LOG(LogTemp, Display, TEXT("Dhaka loaded %d skeletal designs using %s"), Wardrobe.Num(), *PersonBlueprint->GetName());
     return true;
 }
@@ -48,9 +62,13 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
         Person.Mesh->RegisterComponent();
     }
     const auto ActorRole = D.actorKey.first;
+    // Both members can be on screen together. Keep the same face when
+    // switching control in the flat, even for the unselected member.
     const bool Player = ActorRole == Dhaka::Role::Player || ActorRole == Dhaka::Role::Preview ||
-        (ActorRole == Dhaka::Role::Family && D.actorKey.second == Game.household.selected) ||
+        (ActorRole == Dhaka::Role::Family &&
+         (D.actorKey.second == Game.household.selected || Leads.IsValidIndex(D.Id - 50))) ||
         (ActorRole == Dhaka::Role::Outing && D.actorKey.second == 0);
+    const bool Lead = Player && Leads.IsValidIndex(D.Id - 50);
     if (!Person.Material || Player != Person.Player)
     {
         Person.Player = Player;
@@ -73,7 +91,7 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
             FLinearColor(Trait(0) - .5f, Trait(8) - .5f, Trait(16) - .5f, Trait(24)) :
             FLinearColor::Transparent);
         Person.Design = D.Id;
-        Mesh->SetSkeletalMesh(Wardrobe[D.Id - 50].Get());
+        Mesh->SetSkeletalMesh((Lead ? Leads : Wardrobe)[D.Id - 50].Get());
         Mesh->SetMaterial(0, Person.Material);
         if (Mesh->GetAnimClass() != PersonBlueprint.Get())
             Mesh->SetAnimInstanceClass(PersonBlueprint.Get());
@@ -107,7 +125,10 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     Body.Lean = Motion.lean;
     Body.Swing = Motion.swing;
     Body.HeadYaw = Motion.headYaw;
-    Body.HeadPitch = Motion.headPitch;
+    // The fitted heads sit chin-up on the shared neck. Correct their
+    // resting angle on the joint so hair, earrings and the hands follow.
+    const float ChinDrop = Lead ? (D.Id == 50 ? .079f : .105f) : 0.f;
+    Body.HeadPitch = Motion.headPitch - ChinDrop;
     Body.EyeSide = Motion.eyeSide;
     Body.EyeUp = Motion.eyeUp;
     Body.Step = Motion.step;
@@ -222,11 +243,31 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
         FVector V = Head.GetScaledAxis(Axis);
         return FLinearColor(V.X, V.Y, V.Z, Value);
     };
+    float Smile = Motion.smile, Blink = Motion.blink, Glance = Motion.eyeSide;
+    if (ExpressionPreview && Lead && SmokeFrame > 0)
+    {
+        // Exercise the endpoints with the usual animated mesh and lights.
+        const int Pose = ((SmokeFrame - 1) / 20) % 4;
+        Smile = Pose == 0 ? 1.f : .1f;
+        Blink = Pose == 2 ? 1.f : 0.f;
+        Glance = Pose == 1 ? -.28f : 0.f;
+        Mouth = Pose == 3 ? .85f : 0.f;
+    }
     Person.Material->SetVectorParameterValue(TEXT("HeadUp"), Direction(EAxis::Z, Mouth));
-    Person.Material->SetVectorParameterValue(TEXT("HeadSide"), Direction(EAxis::Y, Motion.smile));
+    Person.Material->SetVectorParameterValue(TEXT("HeadSide"), Direction(EAxis::Y, Smile));
     Person.Material->SetVectorParameterValue(TEXT("Motion"),
         FLinearColor(Motion.phase, Motion.clip == Clip::Walk ? 1 + Motion.jog + Motion.sprint : 0,
                      Transform.GetScale3D().Z, 0));
+    // Keep the same gaze in close-ups and gameplay. Compensate for the
+    // new resting pitch so the eyes still settle on the action.
+    if (Lead)
+    {
+        const float Up = Motion.eyeUp + ChinDrop * .86f;
+        // The alpha channel dims the eye reflection and skin fill at night.
+        const float Daylight = Game.avatar.inside && Game.household.blackout() ? 0.f : 1.f - Night;
+        Person.Material->SetVectorParameterValue(TEXT("Gaze"),
+            FLinearColor(Glance, Up, Blink, Daylight));
+    }
     constexpr uint32 Hair[] = {0, 0x151319, 0x92442c, 0xbcb8b0};
     auto Shade = FLinearColor::FromSRGBColor(Color(rgb(Hair[Motion.hair], Motion.hair ? 255 : 0)));
     Person.Material->SetVectorParameterValue(TEXT("Hair"), Shade);
@@ -320,6 +361,24 @@ void FDhakaStage::CheckAnimation()
            Head.GetUnitAxis(EAxis::X).Y, Gaze.Y, *Brow.ToString());
     if (Head.GetUnitAxis(EAxis::X).Y < .25 || Gaze.Y > -.15 || FVector::Dist(Brow, FVector(-15.5, 4, 19)) > 2)
         UE_LOG(LogTemp, Error, TEXT("Dhaka gaze or forehead reach check failed"));
+    if (!Leads.IsEmpty())
+    {
+        // Switch the same component from each lead to a Studio outfit
+        // and back. Verify the gaze actually reaches the cooked material.
+        State.blink = .75f;
+        for (int Design : {1, 2, 0})
+        {
+            Probe.Id = 50 + Design;
+            DrawPerson(Probe, FTransform(Base));
+            auto* Expected = Design == 2 ? Wardrobe[Design].Get() : Leads[Design].Get();
+            auto* Material = People.at(Probe.actorKey).Material;
+            FLinearColor Value;
+            if (Mesh->GetSkeletalMeshAsset() != Expected || Mesh->GetMaterial(0) != Material ||
+                (Design < 2 && (!Material->GetVectorParameterValue(FMaterialParameterInfo(TEXT("Gaze")), Value) ||
+                 !FMath::IsNearlyEqual(Value.R, State.eyeSide) || !FMath::IsNearlyEqual(Value.B, State.blink))))
+                UE_LOG(LogTemp, Error, TEXT("Dhaka lead mesh or eye control check failed for %d"), Design);
+        }
+    }
     Mesh->DestroyComponent();
     People.erase(Probe.actorKey);
     Game.scene.animations.erase(Probe.actorKey);

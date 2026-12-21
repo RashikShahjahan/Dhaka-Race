@@ -8,6 +8,8 @@
         { "Name": "DhakaRig", "Type": "UncookedOnly", "LoadingPhase": "PreDefault" }
     ],
     "Plugins": [
+        { "Name": "Bridge", "Enabled": false },
+        { "Name": "MetaHumanSDK", "Enabled": false },
         { "Name": "ProceduralMeshComponent", "Enabled": true },
         { "Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": ["Editor"] },
         { "Name": "EditorScriptingUtilities", "Enabled": true, "TargetAllowList": ["Editor"] }

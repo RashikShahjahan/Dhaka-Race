@@ -1,3 +1,231 @@
+    // UV1 carries the original head UVs and garment pattern.
+    // The pallu has its own continuous coordinates around the shoulder.
+    // Filter the brocade as each woven repeat falls below a few pixels.
+    float2 clothGrid = FaceUV*float2(5.4,24);
+    float clothFilter = 1-smoothstep(.12,.52,length(fwidth(clothGrid)));
+    if (Dye.x < -9.5) {
+        float u = FaceUV.x;
+        float d = min(u,1-u);
+        float3 red = Enabled>.5 ? Cloth.rgb : float3(.285,.013,.022);
+        float3 gold = Enabled>.5 ? Trim.rgb : float3(.77,.51,.32);
+        float selvedge = 1-smoothstep(.13,.144,d);
+        float rail = 1-smoothstep(.007,.015,abs(d-.171));
+        float zig = abs(frac(FaceUV.y*47)-.5);
+        float braid = 1-smoothstep(.008,.019,abs(d-.04-.136*zig));
+        clothGrid.x += .5*floor(clothGrid.y);
+        float2 q = frac(clothGrid)-.5;
+        float radius = length(q);
+        float petals = .23+.08*cos(8*atan2(q.y,q.x+.00001));
+        float flower = (1-smoothstep(.01,.055,abs(radius-petals)))
+                     + (1-smoothstep(.07,.114,radius));
+        float leaf = 1-smoothstep(.02,.06,abs(abs(q.x)+abs(q.y)-.45));
+        float threadMask = lerp((flower+.38*leaf)*.87, .63+.34*braid,selvedge);
+        threadMask = lerp(.19+.45*selvedge,saturate(threadMask+rail),clothFilter);
+        OutNORMAL=normalize(float3(.13*bump+.037*weave,1));
+        OutROUGHNESS=.72-.29*threadMask-.12*Wetness;
+        OutSPECULAR=.27+.22*threadMask;
+        OutEMISSIVE_COLOR=0;
+        return lerp(red,gold,threadMask)*(.96+.12*weave.x*weave.y+.24*bump.x-.31*Wetness);
+    }
+    if (FaceUV.x<-.5 && fabric>.5 && Dye.x>=0) {
+        bool navy = FaceUV.x < -1.5;
+        float h = Local.z;
+        float3 ground = navy ? float3(.014,.024,.062) : float3(.28,.012,.023);
+        if (Enabled>.5) ground = Cloth.rgb;
+        float3 accent = Enabled>.5 ? Trim.rgb : (navy ? float3(.055,.074,.125) : float3(.85,.48,.22));
+        float embroidery = 0;
+        if (navy) {
+            // Repeated leaf stitches on each side of the button placket.
+            float placket = (1-smoothstep(3.5,4.1,cheek))*smoothstep(117,122,h)*(1-smoothstep(-6,-2,Local.x));
+            float collar = smoothstep(141,142,h)*(1-smoothstep(6,8,cheek));
+            float2 st = float2(cheek, h);
+            if (collar>.5) st = float2(h-139, Local.y+.65*Local.x);
+            float2 spiral = float2(st.x-.38*sin(2.8*st.y),st.y);
+            float2 loop = frac(spiral/float2(1.4,2.16))-.5;
+            float vine = 1-smoothstep(.025,.112,abs(length(loop)-.29));
+            float piping = 1-smoothstep(.055,.15,abs(cheek-3.67));
+            embroidery = max(Dye.y*.72,max(placket,collar)*(.17+.5*vine)+placket*piping*.46);
+        } else {
+            float2 rep = float2(Local.y+.65*Local.x,h)/5.1;
+            rep.x += .5*floor(rep.y);
+            float2 cell = abs(frac(rep)-.5);
+            float motif = .38*(1-smoothstep(.013,.039,abs(cell.x+cell.y-.11)));
+            float edging = h-.035*cheek*cheek;
+            float piping = 1-smoothstep(.07,.17,abs(edging-140.3));
+            ground *= 1-.34*smoothstep(140.1,140.5,edging);
+            embroidery = max(.82*Dye.y,lerp(motif,.79*piping,smoothstep(139.7,140,edging)));
+        }
+        embroidery *= 1-smoothstep(.33,1.3,width);
+        float3 clothColour = lerp(ground,accent,embroidery);
+        OutNORMAL=normalize(float3(.14*bump+.05*weave,1));
+        OutROUGHNESS=.79-.2*embroidery-.19*Wetness;
+        OutSPECULAR=.26+.13*embroidery;
+        OutEMISSIVE_COLOR=0;
+        return clothColour*(1+.082*weave.x*weave.y+.23*bump.x+.14*pleat-.35*Wetness);
+    }
+    if (Dye.x < -7.5) {
+        OutNORMAL=float3(0,0,1);
+        OutEMISSIVE_COLOR=0;
+        OutROUGHNESS=.28;
+        OutSPECULAR=.58;
+        return Base.rgb;
+    }
+    if (Dye.x < -5.5) {
+        // Follow each sculpted lock around its cross-section, damping fine
+        // strand highlights as the hair recedes below a pixel.
+        float3 ink = Recolour>.5 ? Hair.rgb : float3(.014,.009,.014);
+        float wave = FaceUV.x*6.2831853;
+        float phase = 6*wave+7*FaceUV.y;
+        float ridge = .5+.5*sin(phase);
+        float fibre = cos(5*phase)*(1-smoothstep(.15,1.1,fwidth(phase)));
+        float gleam = pow(saturate(dot(normalize(Form),normalize(ViewDir+float3(-.28,-.26,.73)))),7);
+        float edge = pow(1-saturate(dot(normalize(Form),ViewDir)),3);
+        float3 albedo = ink*(.57+.47*ridge+.12*fibre)+float3(.049,.033,.033)*gleam*(.51+.49*ridge);
+        OutEMISSIVE_COLOR = lerp(.34,1.,Daylight)*(albedo+edge*float3(.024,.016,.013));
+        OutNORMAL = float3(0,0,1);
+        OutSPECULAR = .112;
+        OutROUGHNESS = .51-.14*Wetness;
+        return .18*albedo;
+    }
+    if (Dye.x < -3) {
+        // Distances on the head are in bind-pose centimetres. Drawing the
+        // lids and irises here keeps them aligned across the many UV seams.
+        float male = saturate(-Dye.y);
+        float h = Local.z;
+        float x = cheek;
+        float sideSign = sign(Local.y);
+        float depth = -Local.x;
+        float front = smoothstep(4.4,6.6,depth);
+        float aa = clamp(width*.51,.05,.38);
+        float3 raw = lerp(Texture2DSample(T_LeadWoman,T_LeadWomanSampler,FaceUV).rgb,
+                          Texture2DSample(T_LeadMan,T_LeadManSampler,FaceUV).rgb,male);
+        float3 ink = Recolour>.5 ? Hair.rgb : float3(.013,.008,.013);
+        float3 n = normalize(Form);
+        float sheen = pow(1-saturate(dot(n,ViewDir)),3);
+        float daylight = lerp(.34,1.,Daylight);
+        float hairMask = (1-smoothstep(-.005,.041,raw.r-raw.b))*(1-smoothstep(.15,.36,raw.r));
+        float hairZone = saturate(smoothstep(164.6,166.4,h)+smoothstep(5.75,6.52,x)+smoothstep(-5,-1,Local.x));
+        float hairWeight = max(smoothstep(168.9,170.1,h),hairZone*hairMask);
+        float3 hairTone = ink*(.51+8*raw.g)+float3(.12,.103,.099)*raw.g;
+        // Warm, broad colour planes. Keep the original ear folds and hairline
+        // but leave the deep painted eye sockets and white rim behind.
+        float3 complexion = lerp(float3(.385,.148,.081),float3(.297,.117,.067),male);
+        float facePlane = smoothstep(2,8,depth);
+        float throat = (1-smoothstep(148,153.4,h))*(1-smoothstep(5,8.4,depth));
+        float ear = smoothstep(6.6,7.9,x)*(1-smoothstep(161,164,h));
+        float3 colour = complexion * (.59+.41*facePlane+.087*n.z);
+        colour *= 1-.18*smoothstep(4.06,7.5,x)-.25*smoothstep(165,169.8,h);
+        colour = lerp(colour,complexion*float3(.89,.79,.75)*(.42+1.25*raw.r),ear);
+        colour = lerp(colour,complexion*(.45+.31*(1-smoothstep(145,151,h))+.055*n.z),throat);
+        float2 flushUV = float2((x-4.34)*.41,(h-159.08)*.62);
+        float flush = exp(-dot(flushUV,flushUV))*front;
+        colour += float3(.086,-.024,.003)*flush*(1-.45*male);
+        float2 cheekUV = float2((x-3.9)*.57,(h-159.52)*1.69);
+        colour += float3(.083,.046,.029)*exp(-dot(cheekUV,cheekUV))*front;
+        float2 lightUV = float2(x*.32,(h-165.96)*.48);
+        colour += float3(.106,.064,.041)*exp(-dot(lightUV,lightUV))*front;
+
+        // A short bridge, a softly lit tip and two tapered nostrils.
+        float noseY = h-157.88;
+        float nostril = x-lerp(.91,1.03,male);
+        float tip = exp(-1.39*x*x-2.7*noseY*noseY);
+        float ridge = exp(-3.1*x*x-.29*(noseY-1.64)*(noseY-1.64));
+        float wing = exp(-1.8*nostril*nostril-.28*(noseY-2.55)*(noseY-2.55));
+        float baseShadow = exp(-.42*x*x-3.6*(noseY+.71)*(noseY+.71));
+        float2 hollow = float2(nostril*2.12,(noseY+.52+.18*nostril+.81*nostril*nostril)*5.8);
+        colour *= 1-front*(.171*wing+.29*baseShadow);
+        colour += front*(float3(.159,.075,.048)*tip+float3(.084,.052,.034)*ridge);
+        colour = lerp(colour,float3(.09,.021,.014),.86*front*exp(-dot(hollow,hollow)));
+        float stud = length(float2((Local.y-1.35),noseY-.16));
+        colour += (1-male)*front*float3(1.48,1.01,.54)*(1-smoothstep(.048,.096+aa,stud));
+
+        // Brow arch, upper crease and a softly raised outer corner.
+        float2 orbit = float2(x-lerp(3.54,3.34,male),h-161.42);
+        float u = orbit.x/lerp(1.94,1.79,male);
+        float v = orbit.y-.127*u;
+        float arch = 1-u*u;
+        float happy = saturate(Expression);
+        float eyeZone = front*(1-smoothstep(1.13,1.32,abs(u)));
+        float blink = saturate(Gaze.z);
+        float lowerLid = -.655*arch+.026*u+.075+.117*happy+.04*male;
+        float upperLid = lerp((.773-.147*male)*arch+.053-.072*u,lowerLid,blink);
+        float lid = v-upperLid;
+        float lidShadow = exp(-.94*u*u-.75*(v-1.13)*(v-1.13));
+        colour *= 1-float3(.24,.31,.28)*lidShadow*front;
+        float foldLine = v-(.44+.99*arch);
+        colour *= 1-.30*exp(-24*foldLine*foldLine)*saturate(arch*1.42)*eyeZone*(1-blink);
+        float browU = (orbit.x+.07)/2.29;
+        float browV = orbit.y-(2.29-.24*male+.07*sideSign+.16*browU
+                     -(.51-.28*male)*browU*browU-.47*smoothstep(.42,1,browU));
+        float thickness = (.235+.109*male)*(1-.9*smoothstep(.14,1,browU))*(.5+.5*smoothstep(-1,-.77,browU));
+        float browShape = max(abs(browV)-thickness,2.2*(abs(browU)-1)+.36*abs(browV));
+        colour = lerp(colour,float3(.04,.019,.015),front*(1-smoothstep(-aa-.02,aa+.115,browShape)));
+
+        // Move both pupils together in signed space. Only the aperture
+        // closes on a blink, so the pupil can never escape onto the cheek.
+        float aperture = min(min(upperLid-v,v-lowerLid),1.86*(1-abs(u)));
+        float eye = eyeZone*smoothstep(-aa,aa,aperture)*(1-smoothstep(.89,1,blink));
+        float2 q = float2(sideSign*(orbit.x-.011)-Gaze.x*1.12,orbit.y-.045-.67*Gaze.y);
+        float r = length(q)/lerp(.914,.788,male);
+        float3 sclera = float3(.622,.526,.444)*(.61+.39*smoothstep(.03,.61,-lid)-.28*u*u);
+        float3 irisColour = lerp(float3(.031,.011,.005),float3(.192,.061,.015),saturate(.29-.95*q.y));
+        irisColour *= .59+.41*smoothstep(-.05,.51,-lid);
+        irisColour = lerp(irisColour,float3(.011,.004,.006),smoothstep(.73,.93,r));
+        irisColour = lerp(float3(.005,.002,.005),irisColour,smoothstep(.49,.61,r));
+        float3 eyeColour = lerp(irisColour,sclera,smoothstep(.95-aa,1+aa,r));
+        float sparkle = 1-smoothstep(.127-aa,.174+aa,length(q-float2(-.289,.242)));
+        sparkle += .64*(1-smoothstep(.041,.087+aa,length(q-float2(.293,-.26))));
+        colour = lerp(colour,eyeColour+float3(1.38,1.14,.92)*sparkle,eye);
+        float lashY = lerp(lid,v-.05-1.03*(u-1),smoothstep(.92,1.01,u));
+        float lash = (.117+.062*u+.038*arch)*(1-.34*male);
+        lash *= 1-smoothstep(.91,1.22-.17*male,u);
+        float liner = (1-smoothstep(lash-aa,lash+aa,abs(lashY-.016)))*smoothstep(-1.02,-.66,u)*(1-smoothstep(.99,1.23-.17*male,u));
+        float lowerLine = (1-smoothstep(.006,.076+aa,abs(v-lowerLid)))*smoothstep(-1,.83,u)*(1-smoothstep(.93,1,u));
+        colour = lerp(colour,float3(.012,.004,.006),eyeZone*max(liner,.76*lowerLine));
+
+        // Rafi's beard follows the jaw and clears the smile. Keep the upper
+        // edge softer through the cheek and darker at the sideburn.
+        float mouthH = h-154.85;
+        float stubble = .11*(grain.r-.51);
+        float border = 152.88+4.16*smoothstep(1.94,7.32,x)+2.61*smoothstep(5.68,7.8,x);
+        float beard = (1-smoothstep(border-.32,border+.66,h+stubble))*smoothstep(148.61,150.12,h);
+        beard *= smoothstep(1.13,4.34,depth)*(1-smoothstep(7.4,8.22,x));
+        float moustache = mouthH-1.106+.044*x*x+.104*smoothstep(2.14,3.23,x);
+        float taper = 1-.75*smoothstep(1.43,3.35,x);
+        float whiskers = (1-smoothstep(.18*taper,.53*taper+.128,abs(moustache)))
+                       *(1-smoothstep(2.12,3.31,x))*(.76+.19*smoothstep(0,.56,x));
+        beard = max(beard,front*max(whiskers,.94*(1-smoothstep(-1.68,-1.12,mouthH))*(1-smoothstep(.38,1.42,x))));
+        colour = lerp(colour,ink*1.31,male*saturate(beard*(.973+stubble))*(1-throat));
+
+        // Cupid's bow and a rising smile with a lighter lower lip.
+        float t = x/lerp(2.82,2.97,male);
+        float lipArc = saturate(1-t*t);
+        float seam = mouthH-(.276+.137*male)*t*t+.109-.071*sideSign*t;
+        float peak = .18*exp(-6.3*(x-.71)*(x-.71));
+        float top = (.63+peak-.083*male)*lipArc;
+        float bottom = (.83-.153*male)*lipArc;
+        float lipEdge = min(min(top-seam,seam+bottom),2.4*(1-t));
+        float3 lipstick = lerp(float3(.307,.053,.056),float3(.255,.061,.044),male);
+        float3 lipColour = lipstick*(.72+.505*(1-smoothstep(-.22,.047,seam)));
+        lipColour += float3(.14,.064,.043)*exp(-.51*x*x-43*(seam+.425)*(seam+.425));
+        float lipZone = smoothstep(7,9.5,depth);
+        colour *= 1-.24*lipZone*exp(-.61*x*x-5.5*(mouthH+1.13)*(mouthH+1.13));
+        colour = lerp(colour,lipColour,lipZone*smoothstep(-aa-.103,aa+.031,lipEdge));
+        float opening = (.062+.238*Voice)*lipArc+.044*t;
+        float mouthLine = (1-smoothstep(opening-aa,opening+aa+.048,abs(seam)))*(1-smoothstep(.94,1.057,t));
+        colour = lerp(colour,float3(.079,.012,.012),lipZone*mouthLine);
+        float dimple = exp(-7*(x-2.93)*(x-2.93)-13*(mouthH-.36)*(mouthH-.36));
+        colour *= 1-.28*lipZone*dimple;
+        float bindi = length(float2(x,h-164.12));
+        colour = lerp(colour,float3(.269,.008,.017),front*(1-male)*(1-smoothstep(.151,.212+aa,bindi)));
+
+        float3 albedo = lerp(colour,hairTone,hairWeight);
+        OutEMISSIVE_COLOR = daylight*(albedo*(.915+.072*n.z)+sheen*float3(.027,.014,.011));
+        OutSPECULAR = .064+.097*hairWeight;
+        OutROUGHNESS = .72-.21*hairWeight-.084*Wetness;
+        OutNORMAL = float3(0,0,1);
+        return albedo*.135;
+    }
     // Details are tied to the skinned surface. Filter them away before
     // they are smaller than a pixel, especially in the M4 shoulder view.
     float closeView = 1 - smoothstep(.26, 1.35, width);

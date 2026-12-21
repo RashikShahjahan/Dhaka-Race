@@ -16,6 +16,9 @@ from urllib.parse import quote
 ROOT = Path(__file__).resolve().parent
 CONDITIONS = ('day', 'sunset', 'night', 'rain')
 PROFILES = {'M4': ('75.0', '1'), 'High': ('100.0', '0')}
+# Provisional Road 5 limits in docs/banasree.md. The same percentile
+# applies to the complete route and to the drive in isolation.
+BUDGETS = {'M4': (25, 33.33), 'High': (40, 50)}
 SHOTS = ('apartment', 'gate', 'handoff', 'counter', 'pavement', 'dining', 'driver', 'driver-next', 'drive')
 SHOULDER_SHOTS = ('portrait', 'apartment', 'door', 'stairs', *SHOTS[1:])
 
@@ -57,6 +60,18 @@ def stats(rows):
     return dict(samples=len(times), median_ms=round(statistics.median(times), 2),
                 p95_ms=round(times[math.ceil(.95 * len(times)) - 1], 2),
                 max_ms=round(times[-1], 2), stalls_over_50ms=sum(t > 50 for t in times))
+
+
+def budget_misses(profile, route, drive, peak_bytes):
+    """Return exceeded limits, using the reported precision for frame times."""
+    median, p95 = BUDGETS[profile]
+    checks = {
+        'median': (route['median_ms'], median, 'ms'),
+        'route_p95': (route['p95_ms'], p95, 'ms'),
+        'drive_p95': (drive['p95_ms'], p95, 'ms'),
+        'memory': (peak_bytes / 2**20, 4096, 'MiB'),
+    }
+    return {name: f'{limit} {unit}' for name, (value, limit, unit) in checks.items() if value > limit}
 
 
 def baseline_changes(views, condition):
@@ -103,13 +118,16 @@ def summarize(folder, profile, condition, shoulders=False):
         raise ValueError('Expected heavy monsoon rain')
     if not any(int(r['moving']) for r in drive):
         raise ValueError('No moving traffic')
+    peak = max(int(r['peak_bytes']) for r in rows)
+    route_stats, drive_stats = stats(rows), stats(drive)
     return dict(hardware=hardware.group(1), profile=profile, condition=condition,
-                peak_mib=round(max(int(r['peak_bytes']) for r in rows) / 2**20),
-                route=stats(rows), drive=stats(drive), views=views,
+                originals='-DhakaOriginals' in log,
+                peak_mib=round(peak / 2**20), budget_misses=budget_misses(profile, route_stats, drive_stats, peak),
+                route=route_stats, drive=drive_stats, views=views,
                 baseline_changes=baseline_changes(views, condition) if shoulders else {})
 
 
-def capture(folder, profile, condition, shoulders=False):
+def capture(folder, profile, condition, shoulders=False, originals=False):
     # The signed Mac game can only write inside its own app container.
     container = Path.home() / 'Library/Containers/com.YourCompany.DhakaLife/Data/Library/Application Support/Epic/DhakaLife'
     container.mkdir(parents=True, exist_ok=True)
@@ -120,6 +138,8 @@ def capture(folder, profile, condition, shoulders=False):
                    '-RenderOffscreen', '-unattended', '-nosound', '-NoVSync', '-stdout']
         if shoulders:
             command.append('-DhakaShoulders')
+        if originals:
+            command.append('-DhakaOriginals')
         with (folder / 'game.log').open('w') as log:
             subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=300)
         source = Path(userdir) / 'Saved/G1'
@@ -174,6 +194,7 @@ def main():
     options.add_argument('--before', type=Path, help='Compare with the same checkpoints from a previous run')
     parser.add_argument('--condition', choices=CONDITIONS)
     parser.add_argument('--shoulders', action='store_true', help='Use the playable shoulder camera and G2 checkpoints')
+    parser.add_argument('--originals', action='store_true', help='Use the Studio heads in the same packaged build')
     args = parser.parse_args()
     if args.before and not args.before.is_dir():
         parser.error('--before must point to an existing capture directory')
@@ -189,9 +210,13 @@ def main():
         for profile in ([args.profile] if args.profile else PROFILES):
             folder = out / f'{profile}-{condition}'
             print(folder.name, flush=True)
-            capture(folder, profile, condition, args.shoulders)
+            capture(folder, profile, condition, args.shoulders, args.originals)
             result = summarize(folder, profile, condition, args.shoulders)
+            if result['originals'] != args.originals:
+                raise ValueError('Unexpected character selection in game log')
             print(result['route'], result['peak_mib'], 'MiB', flush=True)
+            if result['budget_misses']:
+                print('Exceeded G1 limits', result['budget_misses'], flush=True)
             if result['baseline_changes']:
                 print('Changed G1 checkpoints', result['baseline_changes'], flush=True)
             results.append(result)

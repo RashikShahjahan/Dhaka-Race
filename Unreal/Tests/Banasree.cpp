@@ -75,6 +75,55 @@ static void checkInteriorCamera(Game& g)
     assert(a.shoulder == 0);
 }
 
+static void checkCounterView(const Game& game, int site)
+{
+    const auto& scene = game.scene;
+    V3 eye = scene.camera.Position;
+    V3 head = at(game.avatar.center, game.city.streetHeight(game.avatar.center) + .32f);
+    // Approximate both faces at eye level. Allow room for the player's
+    // hair and the nearer face, even as a walker passes behind the lens.
+    int faces = 0;
+    for (const auto& draw : scene.draws)
+    {
+        if (!draw.character || draw.actorKey.first != Role::Shop || draw.actorKey.second / 2 != site)
+            continue;
+        V3 face = draw.Origin + draw.Y * 1.58f;
+        V2 pixel = scene.project(face);
+        assert(pixel.X > 100 && pixel.X < scene.screen.X - 100);
+        assert(pixel.Y > 100 && pixel.Y < scene.screen.Y - 100);
+        V3 ray = face - eye;
+        V3 miss = head - eye - ray * std::clamp((head - eye).dot(ray) / ray.dot(ray), 0.f, 1.f);
+        assert(miss.dot(miss) > .045f * .045f);
+        ++faces;
+    }
+    assert(faces == 2);
+    assert((eye.flat() - game.avatar.center).dot(scene.right) * game.avatar.shoulder > .08f);
+}
+
+static void checkShoulderSwap(const string& data)
+{
+    Game game;
+    game.start(data);
+    StreetReplay run;
+    run.shoulders = true;
+    run.begin(game, "day");
+    Request input{1440, 900};
+    while (run.leg != StreetReplay::Handoff || run.elapsed < 22)
+    {
+        run.input(game, input);
+        game.tick(input);
+    }
+    const auto& tea = game.city.guideDoor({game.city.home, true});
+    const float yaw = game.avatar.yaw;
+    game.event({1440, 900, 1, 18});
+    for (int i = 0; i < 20; ++i) game.tick(input);
+    assert(game.avatar.shoulder == -1 && game.avatar.yaw == yaw);
+    checkCounterView(game, tea.id);
+    game.avatar.yaw += 180;
+    for (int i = 0; i < 20; ++i) game.tick(input);
+    assert(game.scene.counterView == 0 && game.avatar.shoulder == -1);
+}
+
 static void replay(const string& data, const string& save, const string& condition, bool shoulders)
 {
     Game game;
@@ -107,12 +156,24 @@ static void replay(const string& data, const string& save, const string& conditi
     const int cash = game.household.budget.funds;
     const int stock = game.shops.remainingStock(tea, item);
     int shots = 0;
+    V3 lastEye{};
     Request input{1440, 900};
     while (!game.quit)
     {
         run.input(game, input);
         game.tick(input);
         run.camera(game);
+        if (shoulders && condition == "day" && run.leg == StreetReplay::Handoff && run.elapsed >= 12)
+        {
+            checkCounterView(game, tea.id);
+            V3 eye = game.scene.camera.Position;
+            if (run.elapsed > 12)
+            {
+                V3 step = eye - lastEye;
+                assert(step.dot(step) < .01f * .01f);
+            }
+            lastEye = eye;
+        }
         if (shoulders && run.leg == StreetReplay::Apartment && game.avatar.inside)
         {
             assert(game.avatar.shoulder == 1);
@@ -137,6 +198,7 @@ static void replay(const string& data, const string& save, const string& conditi
                     assert(a.home.pos.Y < 0 && a.home.pos.Y > -3 && game.scene.camera.Forward.Y < -.4f);
                 if (shot == "counter" || shot == "dining")
                 {
+                    assert(game.scene.counterView == 0);
                     assert(a.room && (shot == "counter" ? a.shoulder == 1 : a.shoulder == -1));
                     float side = (game.scene.camera.Position.flat() - a.room.pos).dot(game.scene.right);
                     assert(side * a.shoulder > .45f);
@@ -202,4 +264,5 @@ int main(int argc, char** argv)
     for (bool shoulders : {false, true})
         for (const char* condition : {"day", "sunset", "night", "rain"})
             replay(argv[1], argv[2], condition, shoulders);
+    checkShoulderSwap(argv[1]);
 }

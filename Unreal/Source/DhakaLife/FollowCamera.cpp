@@ -119,12 +119,21 @@ void Scene::followCamera()
     // Keep a constant angle off the player's head when the boom retracts.
     // A fixed lateral displacement at the default zoom hid the cup during
     // a crowded handoff. Bound the shift on narrow displays.
-    float side = std::min(.36f, .235f * screen.X / std::max(1.f, screen.Y)) * avatar.shoulderOffset;
+    float aspect = screen.X / std::max(1.f, screen.Y);
+    float side = std::min(.36f, .235f * aspect) * avatar.shoulderOffset;
     float span = avatar.zoom * (1 - .53f * tight);
-    view(anchor, avatar.yaw, 10 + avatar.zoom * 7 - tight * 4, span, false);
+    // Move beside the player at a busy counter. Keep the boom short so
+    // walkers can pass behind it, then aim back towards the exchange.
+    float focus = counterView * tight * std::clamp((aspect - 1) * 3, 0.f, 1.f);
+    side += .89f * focus * avatar.shoulderOffset;
+    span += (.18f * .41421356f - span) * focus;
+    float pitch = 10 + avatar.zoom * 7 - tight * 4;
+    view(anchor, avatar.yaw, pitch, span, false);
     V3 ray = camera.Position - anchor;
     float length = std::sqrt(ray.dot(ray));
     ray = (ray + at(right * (length * side))) * (1 / std::sqrt(1 + side * side));
+    if (focus > 0)
+        view(anchor, avatar.yaw - 20 * focus * avatar.shoulderOffset, pitch, span, false);
     Boom boom{anchor, ray, .035f};
     for (int x = -1; x <= 1; ++x)
         for (int y = -1; y <= 1; ++y)

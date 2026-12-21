@@ -460,6 +460,17 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
         state.carry = Carry::Phone;
     else if (free && player && !avatar.room && sim.weather.rain >= .17f && !city.underAwning(p.flat()))
         state.carry = Carry::Umbrella;
+    // Give the leads a short glance between longer holds at rest. Use
+    // the same eye-leading head turn as conversations, on the face clock.
+    if (isHousehold && model < 2 && clip == Clip::Idle && state.carry == Carry::None &&
+        !act.handoff && act.conversation < 0 && act.gesture == Gesture::None &&
+        act.lookAt.dot(act.lookAt) <= .0001f && !avatar.transfer)
+    {
+        const float beat = std::fmod(t, 5.8f + offset);
+        const float glance = ease((beat - 1.7f) / .13f) * ease((2.82f - beat) / .19f);
+        const float turn = 6.5f * glance * std::cos(.47f*t) + 1.1f * std::sin(1.37f*t);
+        act.lookAt = forward(state.yaw + 180.f + turn);
+    }
     expression(state, act, energy, t, dt, scale);
     const size_t index = draws.size();
     auto& d = draw(50 + model, state.origin, state.yaw, {scale, scale, scale});

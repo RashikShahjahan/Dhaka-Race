@@ -3,7 +3,7 @@
 #include "StreetContact.h"
 #include "RoomLayout.h"
 #include "../Source/DhakaRig/Studio.h"
-#include "../Source/DhakaRig/Portrait.h"
+#include "../Source/DhakaRig/Leads.h"
 #include <cassert>
 #include <chrono>
 #include <fstream>
@@ -270,6 +270,44 @@ static void validateDividedRoad()
     assert(a.roadSize[0].Y < 0 && b.roadSize[0].Y < 0);
     assert(a.verts[0].X < 16 && b.verts[0].X > 16);
     assert(std::abs(a.verts[3].X - (196 * Units - roadWidth(3))) < .001f);
+}
+
+static void validateIdleGaze()
+{
+    Game g;
+    for (int member : {0, 1})
+    {
+        ActorKey key{Role::Family, member};
+        auto& scene = g.scene;
+        scene.animationDt = 1.f / 60;
+        auto pose = [&](Performance activity = {})
+        {
+            scene.draws.clear();
+            scene.faceTime += scene.animationDt;
+            scene.actor(key, member, {}, 180, 1, Clip::Idle, -1, activity);
+        };
+        float travel = 0;
+        for (int i = 0; i < 720; ++i)
+        {
+            pose();
+            const auto& state = scene.animations.at(key);
+            travel = std::max(travel, std::abs(state.eyeSide));
+            assert(std::abs(state.headYaw) < .27f);
+        }
+        assert(travel > .01f);
+        // Turning to a speaker takes priority over idle glances.
+        Performance listener;
+        listener.lookAt = forward(30);
+        listener.conversation = 1;
+        for (int i = 0; i < 60; ++i)
+            pose(listener);
+        const auto& state = scene.animations.at(key);
+        assert(state.headYaw > .36f && state.eyeSide < 0);
+        const float yaw = state.headYaw, eyes = state.eyeSide;
+        scene.animationDt = 0;
+        pose();
+        assert(state.headYaw == yaw && state.eyeSide == eyes);
+    }
 }
 
 static void validateCharacterControls()
@@ -2602,6 +2640,7 @@ int main(int argc, char** argv)
         assert(propCounts[model - TeaCart] > 0);
         std::cout << "Pavement model " << model << " placements " << propCounts[model - TeaCart] << "\n";
     }
+    validateIdleGaze();
     validateCharacterControls();
     validateAnimation(g);
     validateWaterView(g);
@@ -2624,6 +2663,62 @@ int main(int argc, char** argv)
     {
         const auto& inputMesh = g.city.meshes.at(i);
         assert(inputMesh.weights.size() == inputMesh.verts.size());
+        if (i < 52)
+        {
+            const auto lead = Leads::build(inputMesh, i-50, "Intermediate/Leads");
+            const auto size = lead.verts.size();
+            assert(lead.normals.size() == size && lead.weights.size() == size);
+            assert(lead.dye.size() == size && lead.uv.size() == size && lead.colors.size() == size);
+            int eyes[2]{}, drape = 0, headVertices = 0, hairVertices = 0;
+            bool onShoulder = false;
+            for (size_t j=0; j<size; ++j)
+            {
+                const auto& point = lead.verts[j];
+                assert(std::isfinite(point.dot(point)));
+                int sum = 0;
+                for (auto w : lead.weights[j])
+                {
+                    assert((w >> 11) < 16);
+                    sum += w & 2047;
+                }
+                assert(std::abs(sum-2047) <= 2);
+                if (lead.dye[j].X > -4) continue;
+                auto n = lead.normals[j];
+                assert(std::abs(n.dot(n)-1) < .002f);
+                if (lead.dye[j].X == -4)
+                {
+                    ++headVertices;
+                    assert(lead.uv[j].X >= 0 && lead.uv[j].X <= 1);
+                    assert(lead.uv[j].Y >= 0 && lead.uv[j].Y <= 1);
+                    assert(lead.dye[j].Y == (i == 50 ? 0 : -1));
+                    if (point.Z < -.07f && std::abs(point.Y-1.616f)<.009f &&
+                        std::abs(std::abs(point.X)-.034f)<.015f)
+                    {
+                        assert((lead.weights[j][0] >> 11) == 2 && (lead.weights[j][0] & 2047) == 2047);
+                        ++eyes[point.X > 0];
+                    }
+                }
+                if (lead.dye[j].X == -6)
+                {
+                    ++hairVertices;
+                    assert(lead.uv[j].X >= 0 && lead.uv[j].X <= 1);
+                    assert(lead.uv[j].Y >= 0 && lead.uv[j].Y <= 1);
+                    assert(lead.dye[j].Y == (i == 50 ? 0 : -1));
+                    if (point.Y < 1.42f && point.Z < -.12f)
+                    {
+                        assert((lead.weights[j][1] & 2047) == 2047);
+                        onShoulder = true;
+                    }
+                }
+                if (lead.dye[j].X == -10) ++drape;
+            }
+            assert(eyes[0] > 0 && eyes[1] > 0);
+            assert(headVertices == (i == 50 ? 12138 : 12309));
+            assert(hairVertices > 1000 && onShoulder == (i == 50));
+            assert((drape > 0) == (i == 50));
+            for (int index : lead.tris)
+                assert(index >= 0 && size_t(index) < size);
+        }
         const auto model = Portrait::sculpt(inputMesh, i-50);
         const auto count = model.verts.size();
         assert(model.weights.size() == count && model.normals.size() == count);

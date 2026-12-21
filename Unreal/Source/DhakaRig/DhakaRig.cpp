@@ -1,6 +1,6 @@
 #include "DhakaRig.h"
 #include "Studio.h"
-#include "Portrait.h"
+#include "Leads.h"
 #include "Animation/AnimBlueprint.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimData/IAnimationDataController.h"
@@ -64,9 +64,12 @@ void Save(UObject* Object)
         throw std::runtime_error("Saving rig asset failed");
 }
 
-USkeletalMesh* Outfit(const Dhaka::Mesh& Source, int Number, USkeleton* Rig, UMaterialInterface* Skin)
+USkeletalMesh* Outfit(const Dhaka::Mesh& Source, int Number, USkeleton* Rig, UMaterialInterface* Skin,
+                      bool Lead = false)
 {
-    const auto Src = Dhaka::Portrait::sculpt(Source, Number);
+    const auto Src = Lead ? Dhaka::Leads::build(Source, Number,
+        TCHAR_TO_UTF8(*FPaths::ConvertRelativePathToFull(FPaths::ProjectIntermediateDir() / TEXT("Leads"))))
+        : Dhaka::Portrait::sculpt(Source, Number);
     const auto& Ref = Rig->GetReferenceSkeleton();
     FMeshDescription Desc;
     FSkeletalMeshAttributes Attr(Desc);
@@ -80,7 +83,7 @@ USkeletalMesh* Outfit(const Dhaka::Mesh& Source, int Number, USkeleton* Rig, UMa
     }
     FMeshDescriptionBuilder Builder;
     Builder.SetMeshDescription(&Desc);
-    Builder.SetNumUVLayers(1);
+    Builder.SetNumUVLayers(Lead ? 2 : 1);
     const FName Slot(TEXT("Wardrobe"));
     auto Group = Builder.AppendPolygonGroup(Slot);
     auto Weights = Attr.GetVertexSkinWeights();
@@ -105,6 +108,8 @@ USkeletalMesh* Outfit(const Dhaka::Mesh& Source, int Number, USkeleton* Rig, UMa
         Builder.SetInstanceColor(Corner, FVector4f(Linear.R, Linear.G, Linear.B, float(C.A)/255));
         auto Dye = Src.dye.empty() ? Dhaka::V2{} : Src.dye[I];
         Builder.SetInstanceUV(Corner, FVector2D(Dye.X, Dye.Y));
+        if (Lead)
+            Builder.SetInstanceUV(Corner, FVector2D(Src.uv[I].X, Src.uv[I].Y), 1);
     }
     for (size_t I = 0; I < Src.tris.size(); I += 3)
     {
@@ -114,7 +119,7 @@ USkeletalMesh* Outfit(const Dhaka::Mesh& Source, int Number, USkeleton* Rig, UMa
             Swap(B, C);
         Builder.AppendTriangle(Corners[A], Corners[B], Corners[C], Group);
     }
-    auto* Mesh = Asset<USkeletalMesh>(FString::Printf(TEXT("SK_Person_%02d"), Number));
+    auto* Mesh = Asset<USkeletalMesh>(FString::Printf(TEXT("SK_%s_%02d"), Lead ? TEXT("Lead") : TEXT("Person"), Number));
     Mesh->SetSkeleton(Rig);
     Mesh->SetHasVertexColors(true);
     FStaticToSkeletalMeshConverter::FInitializationParams Settings;
@@ -262,11 +267,22 @@ int32 UDhakaRigCommandlet::Main(const FString& Params)
         // Rebuild the wardrobe independently of actions and the shared skeleton.
         const bool Wardrobe = FParse::Param(*Params, TEXT("Wardrobe"));
         const bool Originals = FParse::Param(*Params, TEXT("Originals"));
-        if (Wardrobe || Originals || FParse::Param(*Params, TEXT("Vendors")))
+        const bool Leads = FParse::Param(*Params, TEXT("Leads"));
+        if (Leads || Wardrobe || Originals || FParse::Param(*Params, TEXT("Vendors")))
         {
             auto* Rig = LoadObject<USkeleton>(nullptr, TEXT("/Game/Dhaka/People/SKEL_Person.SKEL_Person"));
             if (!Rig || Rig->GetReferenceSkeleton().GetNum() != 17)
                 throw std::runtime_error("Missing or incompatible character rig");
+            if (Leads)
+            {
+                auto* Player = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Player.M_Player"));
+                if (!Player)
+                    throw std::runtime_error("Missing M_Player");
+                for (int I = 0; I < 2; ++I)
+                    Outfit(Game.city.meshes.at(50 + I), I, Rig, Player, true);
+                UE_LOG(LogTemp, Display, TEXT("Built Maya and Rafi on the Studio rig"));
+                return 0;
+            }
             const int FirstDesign = Wardrobe || Originals ? 0 : Dhaka::FirstVendor;
             const int EndDesign = Originals ? 4 : Dhaka::DesignCount;
             for (int I = FirstDesign; I < EndDesign; ++I)

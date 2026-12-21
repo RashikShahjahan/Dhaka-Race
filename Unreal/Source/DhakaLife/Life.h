@@ -124,6 +124,7 @@ struct Scene
     vector<Block*> cachedRoads{};
     uint64_t roadFrame = 0;
     Camera camera{};
+    float counterView = 0;
     Motion movement[2] = {{{-.78f, 0, -1.79f}}, {{1.01f, 0, -1.34f}}};
     void drawRoom();
     void drawHall();

@@ -70,7 +70,7 @@ class FDhakaStage
         uint64 Colors = 0;
     };
     TStrongObjectPtr<UClass> PersonBlueprint;
-    TArray<TStrongObjectPtr<USkeletalMesh>> Wardrobe;
+    TArray<TStrongObjectPtr<USkeletalMesh>> Wardrobe, Leads;
     std::map<Dhaka::ActorKey, FPerson> People;
     TArray<FPerson> SparePeople;
     bool LoadPeople();
@@ -136,6 +136,8 @@ class FDhakaStage
     int32 SmokeFrame = -1;
     FString ReplayCondition, ReplayRows;
     bool PortraitPreview = false;
+    bool CastingPreview = false;
+    bool ExpressionPreview = false;
     Dhaka::StreetReplay Replay;
     double ReplayStart = 0;
     int32 SkipUntil = 0;

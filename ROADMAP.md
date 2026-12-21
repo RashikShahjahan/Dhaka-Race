@@ -173,7 +173,11 @@ Start G1 by recording that route in the current packaged build. Repeat it in day
 
 **G1 progress** — The [Road 5 replay](Unreal/README.md#road-5-graphics-baseline) follows two OpenStreetMap road segments through Avenue 03. The corner restaurant uses a mapped restaurant point. The apartment, tea counter, storefront art and services are simulated. Use the same route for both profiles and all four conditions. The photorealism and full-day playtests remain open.
 
-**G2 progress** — In solo play, press C to carry a shoulder view from the flat to the street and into shops. The [shoulder replay](Unreal/README.md#shoulder-camera-playtest) checks the apartment door, stairs, crowd and tea handoff. The player now has a separate material for close views. The four original outfits have revised shoulders, denser hair and working cloth and trim dyes. The [character review](docs/banasree.md#character-review) compares the same player before and after the changes. G2 remains open for facial realism, garment fit, camera obstructions at the tea stand and [frame times above budget](docs/banasree.md#player-and-wardrobe-pass).
+**G2 progress** — In solo play, press C to carry a shoulder view from the flat to the street and into shops. The [shoulder replay](Unreal/README.md#shoulder-camera-playtest) checks the apartment door, stairs, crowd and tea handoff. At a busy counter, stop facing the exchange to [see both faces and the cup](docs/banasree.md#framing-the-tea-handoff). The player now has a separate material for close views. The four original outfits have revised shoulders, denser hair and working cloth and trim dyes. The [character review](docs/banasree.md#character-review) compares the same player before and after the changes.
+
+[Maya and Rafi](docs/banasree.md#maya-and-rafi) use [Mint’s South Asian head models](MODEL_CREDITS.md#maya-and-rafi) on the shared gameplay rig. Both have sculpted hairstyles, stylized faces and animated eyes. Their first outfits are a woven red sari and an embroidered navy panjabi. [Compare the characters](docs/g2-casting.html) with the previous build. Other outfits and the crowd retain the Studio models.
+
+The [Mac rendering retest](docs/banasree.md#mac-rendering-retest) met the timing and memory budgets on both profiles in all four conditions. G2 remains open for facial realism, garment fit and sustained testing after two earlier crashes during rendering.
 
 ### Graphics development order
 
@@ -196,7 +200,7 @@ Apply G1–G9 to the Banasree route first. Begin G10 once the street passes the 
 
 - **Build from local references.** Photograph or scan building fronts, paving, shop fittings and vehicles. Extend the [Blender library](Tools/Blender/README.md) with reusable parts at real-world scale. Record sources and licences in [model credits](MODEL_CREDITS.md).
 - **Author materials for close views.** Use photogrammetry and tools such as Substance 3D Painter to capture colour, surface relief and roughness. Check how plaster, fabric, metal and asphalt respond to dry and wet conditions.
-- **Develop characters at two levels of detail.** Target MetaHuman-quality faces for the player and key residents. Test a lighter crowd rig alongside them. Fit saris, lungis, panjabis and everyday clothing to animated bodies and check cloth movement during interactions.
+- **Develop characters at two levels of detail.** Use original stylized faces with expressive eyes and distinct profiles for the player and key residents. Test a lighter crowd rig alongside them. Fit saris, lungis, panjabis and everyday clothing to animated bodies and check cloth movement during interactions.
 - **Test the Unreal rendering pipeline early.** The [current renderer](Unreal/README.md#citywide-rendering) builds much of the scenery at runtime. Compare it with meshes prepared offline for the same storefront. Evaluate Lumen, Nanite, Virtual Shadow Maps and temporal upscaling on each target profile before adopting them.
 
 ### Visual playtest

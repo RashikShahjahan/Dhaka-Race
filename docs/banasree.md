@@ -88,7 +88,17 @@ The [shoulder replay](../Unreal/README.md#shoulder-camera-playtest) uses the sam
 
 The first pass brought the camera so close behind the player that his head covered part of the cup. The revised camera keeps a wider angle to the side as it moves in. Both hands and the cup are visible at the daylight checkpoint, though the player still blocks most of the seller. The native replay checks the line between the camera and the handoff against the player's head. Separate checks cover a closed door, the open passage, a descending lift, a parked car and a walker passing behind the player.
 
-![The tea handoff seen over the player's right shoulder on M4](g2-m4-handoff.png)
+### Framing the tea handoff
+
+At street zoom, stop facing an outdoor exchange at a busy Local guide storefront. The camera moves beside the selected shoulder and turns back towards the pair. The shorter distance leaves room for walkers to pass behind the lens. The collision checks still run. Turning away or moving releases the close view. The change scales down on narrow displays and switches off inside.
+
+| Earlier M4 view | Updated M4 view |
+| --- | --- |
+| ![The player obscures the seller at frame 401](g2-m4-handoff.png) | ![Both faces, hands and cup in view at the same point in the exchange](g2-counter-day.png) |
+
+These are packaged daylight views at frame 401. The earlier camera repeatedly pulled in as pedestrians crossed behind the player. Over frames 391–424, after the turn towards the shop, the largest distance between successive camera positions fell from **0.429 to 0.0012 street units**. Five steps exceeded 0.1 units before the change and none did afterwards. This measures camera motion independently of frame time.
+
+The native replay checks face positions, clearance from the player's head and movement between frames throughout that interval. A separate daylight test switches to the left shoulder and looks away. The original G1 replay retains its inspection shot.
 
 ### Character review
 
@@ -109,6 +119,20 @@ The four original designs had empty clothing masks. The [wardrobe check](../Unre
 | Original colours | Teal and cream |
 | --- | --- |
 | ![Original red outfit with orange drape](g2-outfit-original.png) | ![Recoloured outfit with gold necklace intact](g2-outfit-teal.png) |
+
+### Maya and Rafi
+
+[Compare the packaged characters](g2-casting.html) with the previous build and the original Studio outfits. [Maya and Rafi’s new heads](../MODEL_CREDITS.md#maya-and-rafi) use Mint’s textured South Asian busts, scaled and fitted to the collars of their first outfits.
+
+| Maya | Rafi |
+| --- | --- |
+| ![Maya with gold earrings and a red and gold sari](g2-sari-close.png) | ![Rafi with swept hair and an embroidered navy panjabi](g2-panjabi-close.png) |
+
+Maya has long side-swept waves, a red bindi and a nose stud. Rafi has a swept forelock and a short beard. Both use a stylized skin palette, softly rounded profiles and expressive eyes. The irises move behind the lids during a blink. The mouth and cheeks move with speech and expressions. Cloth dyes leave the earrings, skin and hair unchanged.
+
+The indoor shoulder camera uses a cooler fill during daylight and lighter contact shadows around the eyes and nose. The extra [portrait camera](../Unreal/README.md#maya-and-rafi) changes framing and focus while keeping the gameplay gaze. The game still uses the shared skeleton. Loose hair and fabric move with the body and have no independent collision simulation.
+
+The packaged Mac build produced 40 frames across five runs at 1440 × 900 on High. These covered daylight portraits, the shoulder view, night portraits and the original Studio meshes, each with two dye options. The fifth run captured a smile, side glance, blink and speech pose for each character. The game checked skeletal animation, gaze and body motion without writing a household save. The performance measurements below predate the new heads.
 
 ### G2 performance
 
@@ -149,3 +173,41 @@ The revised package repeated all eight routes after compilation and native testi
 Only High in daylight met all the timing targets. Across the eight runs, 1,634 measured intervals exceeded 50 ms. Peak memory stayed under 4,096 MiB. In M4 daylight, median time in the apartment went from 8.4 to 8.5 ms, at the gate from 13.7 to 29.1 ms and on the drive from 14.1 to 21.6 ms. The slowdown extends beyond close views of the player.
 
 Another process was using CPU during the daylight sample. These runs establish a timing problem under the observed load. They cannot isolate how much the player material or the denser meshes contributed. Repeat both builds under comparable low background load before accepting G2 performance.
+
+#### Counter camera pass
+
+The [updated 48 checkpoints](g2-counter-checkpoints.csv) match between M4 and High. Compared with the player and wardrobe pass, only the camera position and orientation changed at the daylight, sunset and rain handoffs. The stall is quiet at night and the normal shoulder framing remains active. The rain image shows part of an umbrella at the top while both faces and the cup remain visible.
+
+The table covers the camera change before the Mac rendering adjustment below. High in rain required a retry. All eight runs exceeded at least one timing limit. Peak memory stayed within budget.
+
+| Profile | Condition | Median ms | 95th ms | Drive 95th ms | Over 50 ms | Peak MiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| M4 | Daylight | 30.05 | 43.18 | 43.18 | 17 | 3,849 |
+| High | Daylight | 37.37 | 53.66 | 55.39 | 120 | 3,891 |
+| M4 | Sunset | 44.09 | 62.25 | 67.22 | 458 | 3,869 |
+| High | Sunset | 56.31 | 77.96 | 80.56 | 892 | 3,966 |
+| M4 | Night | 40.80 | 56.79 | 58.87 | 271 | 3,862 |
+| High | Night | 52.41 | 75.10 | 84.89 | 839 | 3,997 |
+| M4 | Monsoon | 28.79 | 44.44 | 45.83 | 27 | 3,871 |
+| High | Monsoon | 45.63 | 85.83 | 83.69 | 639 | 3,999 |
+
+Just before the change, the earlier package repeated daylight with 95th percentiles of 26.60 ms on M4 and 35.80 ms on High. The slower runs also affected the apartment and drive, where the new view was inactive. A separate process used about one CPU core during a daylight spot check. Background load varied, so the timing differences cannot be attributed to the camera alone.
+
+An M4 daylight preview and the first High rain run crashed while Unreal was cleaning up the render graph. Both stacks showed `FSceneExtensionsUpdaters::End` waiting on six tasks. The UE 5.9 Nanite material updater matches that task count in the Development game. As a precaution, [MacEngine.ini](../Unreal/Config/Mac/MacEngine.ini) sets `r.Nanite.MaterialBuffers.AsyncUpdates=0` to run those updates synchronously on Mac.
+
+#### Mac rendering retest
+
+The repackaged game confirmed the setting was active on all eight runs. Each run met the median, route and drive 95th percentile and memory limits. Six intervals exceeded 50 ms. All 13,046 frame records matched the previous package after excluding elapsed time and memory.
+
+| Profile | Condition | Median ms | 95th ms | Drive 95th ms | Over 50 ms | Peak MiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| M4 | Daylight | 13.55 | 16.02 | 15.58 | 0 | 3,838 |
+| High | Daylight | 19.03 | 22.30 | 21.92 | 0 | 3,872 |
+| M4 | Sunset | 20.59 | 28.33 | 29.54 | 1 | 3,876 |
+| High | Sunset | 27.34 | 34.04 | 36.15 | 0 | 3,897 |
+| M4 | Night | 21.06 | 26.46 | 28.26 | 0 | 3,847 |
+| High | Night | 29.07 | 34.65 | 38.62 | 1 | 3,887 |
+| M4 | Monsoon | 17.90 | 26.23 | 27.12 | 2 | 3,813 |
+| High | Monsoon | 30.10 | 36.60 | 37.64 | 2 | 3,965 |
+
+No crash recurred in this set. The two affected cases ran first, followed by the other six. Background activity was uncontrolled, so these measurements cannot isolate the effect of the setting. Repeat under sustained load before closing the stability issue.

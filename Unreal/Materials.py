@@ -183,6 +183,27 @@ u.log('Dhaka material built')
 source = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
 detail = (source / 'PlayerSurface.ush').read_text()
 sculpt = (source / 'PlayerShape.ush').read_text()
+def lead_texture(filename):
+    path = folder + '/' + Path(filename).stem
+    if not assets.does_asset_exist(path):
+        task = u.AssetImportTask()
+        task.set_editor_property('filename', str(source / 'Intermediate' / 'Leads' / filename))
+        task.set_editor_property('destination_path', folder)
+        task.set_editor_property('automated', True)
+        task.set_editor_property('save', True)
+        tools.import_asset_tasks([task])
+    texture = assets.load_asset(path)
+    if not texture:
+        raise RuntimeError('Run python3 lead_models.py before importing ' + filename)
+    # Both maps have tiny UV islands. Low streaming mips would show
+    # neighbouring pieces of the face on the first frames of a portrait.
+    if not texture.get_editor_property('never_stream'):
+        texture.set_editor_property('never_stream', True)
+        if not assets.save_loaded_asset(texture, False):
+            raise RuntimeError('Could not save ' + path)
+    return texture
+
+
 for player in (False, True):
     name = 'M_Player' if player else 'M_Person'
     skin_path = folder + '/' + name
@@ -210,6 +231,24 @@ for player in (False, True):
     motion = node(u.MaterialExpressionVectorParameter, -1100, 1450, parameter_name='Motion')
     up = node(u.MaterialExpressionVectorParameter, -1100, 1600, parameter_name='HeadUp')
     side = node(u.MaterialExpressionVectorParameter, -1100, 1750, parameter_name='HeadSide')
+    gaze = {}
+    face = {}
+    if player:
+        eyes = node(u.MaterialExpressionVectorParameter, -1100, 2100, parameter_name='Gaze')
+        gaze['Gaze'] = (eyes,'')
+        face['Daylight'] = (eyes,'A')
+        face['Expression'] = (side,'A')
+        face['Voice'] = (up,'A')
+        # Keep the broad planes of the face separate from the procedural texture.
+        form = node(u.MaterialExpressionVertexInterpolator, -800, 2720)
+        link(node(u.MaterialExpressionVertexNormalWS, -1350, 2720), '', form, '')
+        face['Form'] = (form,'')
+        face['ViewDir'] = (node(u.MaterialExpressionCameraVectorWS, -1100, 2920),'')
+        for idx, filename in enumerate(('T_LeadWoman.jpg', 'T_LeadMan.jpg')):
+            image = node(u.MaterialExpressionTextureObject, -1440, 3060+idx*240,
+                         texture=lead_texture(filename))
+            face[Path(filename).stem] = (image, '')
+        face['FaceUV'] = (node(u.MaterialExpressionTextureCoordinate, -1350, 2380, coordinate_index=1),'')
     position = node(u.MaterialExpressionVertexInterpolator, -800, 950)
     link(local, '', position, '')
     grain = node(u.MaterialExpressionTextureObject, -1100, 1920, texture=noise)
@@ -297,7 +336,7 @@ for player in (False, True):
         float shoe=1-smoothstep(4,11,Local.z-5*fleck*Mud);
         return lerp(c,float3(.116,.056,.021)*(.6+.7*fleck),Mud*shoe);
     """,dict(Base=(vertex,''),Region=(vertex,'A'),Dye=(dye,''),Cloth=(cloth,''),Enabled=(cloth,'A'),Trim=(trim,''),Wetness=(wet,''),
-             Traits=(variation,''),PrintSeed=(variation,'A'),Mud=(mud,''),Local=(position,''),Hair=(hair,''),Recolour=(hair,'A'),Grain=(grain,'')),
+             Traits=(variation,''),PrintSeed=(variation,'A'),Mud=(mud,''),Local=(position,''),Hair=(hair,''),Recolour=(hair,'A'),Grain=(grain,''),**gaze,**face),
            True,('ROUGHNESS','NORMAL','SPECULAR','EMISSIVE_COLOR'),rgb_emission=player)
     custom(350,'WORLD_POSITION_OFFSET',"""
         float fabric = saturate(max(Dye.x,Dye.y));
@@ -337,7 +376,7 @@ for player in (False, True):
     """ + (sculpt if player else '') + """
         return offset;
     """,dict(Dye=(dye,''),Local=(local,''),World=(world,''),Wind=(wind,''),Time=(time,''),
-             Traits=(variation,''),Base=(vertex,''),Motion=(motion,''),Up=(up,''),Side=(side,''),Speech=(up,'A'),Smile=(side,'A')),True)
+             Traits=(variation,''),Base=(vertex,''),Motion=(motion,''),Up=(up,''),Side=(side,''),Speech=(up,'A'),Smile=(side,'A'),**gaze),True)
     edit.recompile_material(material)
     if not assets.save_loaded_asset(material,False):
         raise RuntimeError('Failed to save '+skin_path)

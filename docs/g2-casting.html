@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dhaka Life · Maya and Rafi in Unreal</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1130px;padding:clamp(18px,4vw,52px);background:#f6f3eb;color:#153633;font:16px/1.5 system-ui,sans-serif}
+header{border-top:3px solid #153633;padding-top:15px}
+small{font-weight:650;text-transform:uppercase;letter-spacing:.15em;color:#93442d}
+h1{font:normal clamp(36px,5.4vw,74px)/1.04 Georgia,serif;letter-spacing:-.04em;margin:.28em 0}
+p{max-width:74ch;margin:.5em 0 1.3em}
+main{display:grid;grid-template-columns:repeat(2,1fr);gap:clamp(16px,2.3vw,28px)}
+section{min-width:0}
+@media(min-width:900px){main.poses{grid-template-columns:repeat(4,1fr)}}
+h2{font:normal clamp(20px,2vw,30px)/1.1 Georgia,serif;margin:0 0 14px}
+figure{margin:0 0 15px}
+.photo{display:block;position:relative;overflow:hidden;aspect-ratio:1;background:#ebe5d7}
+img{position:absolute;width:201%;height:auto;left:0;top:0}
+.right{left:-101%}.bottom{top:-101%}
+.game{width:160%;left:-30%}
+.wide{width:218%;left:-16%;top:-18%}
+nav{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1.35rem}
+button{font:inherit;font-size:.94rem;padding:.42rem 1rem;background:none;border:1px solid #98a59d;color:inherit;cursor:pointer;border-radius:30px}
+button[aria-pressed=true]{background:#153633;color:white}
+button:hover{border-color:#153633}
+figcaption{font-size:14px;margin-top:5px}
+a{color:#964329;text-underline-offset:3px}
+footer{border-top:1px solid #a9b7ad;padding-top:17px;margin-top:20px}
+footer p{max-width:85ch}
+@media(max-width:760px){
+main{gap:8px}section{display:grid;gap:10px}button{font-size:.8rem;padding:.34rem .61rem}
+h2,section p{grid-column:1/-1;margin:0}
+figure{margin:0}figcaption{font-size:12px}section p{font-size:14px}
+}
+</style>
+<header>
+<small>Dhaka Life &nbsp; / &nbsp; Banasree</small>
+<h1>Maya and Rafi</h1>
+<p>Maya and Rafi have new hairstyles and softer expressions. Compare the two versions of the same Mint heads, switch the lighting or see them from the apartment camera. Select any image for the full frame.</p>
+<nav aria-label="Comparison">
+<button aria-pressed="true" data-view="style">In game</button>
+<button aria-pressed="false" data-view="previous">Before and after</button>
+<button aria-pressed="false" data-view="poses">Expressions</button>
+<button aria-pressed="false" data-view="close">Concept and game</button>
+<button aria-pressed="false" data-view="day">Studio comparison</button>
+<button aria-pressed="false" data-view="night">Day and night</button>
+<button aria-pressed="false" data-view="teal">Wardrobe dye</button>
+</nav>
+</header>
+<main></main>
+<script>
+const models = [['sari','Maya · Red sari'],['panjabi','Rafi · Navy panjabi']];
+const modes = {
+ style: [['close','Portrait'],['day','Shoulder camera']],
+ previous: [['prior','Previous faces'],['close','Stylized faces']],
+ poses: [['smile','Smile'],['glance','Side glance'],['blink','Blink'],['speech','Speech']],
+ close: [['art','Concept B'],['close','Unreal · Daylight']],
+ day: [['studio','Studio models'],['day','Maya and Rafi']],
+ night: [['close','Daylight'],['night','Night']],
+ teal: [['close','Original dye'],['teal','Lagoon dye']]
+};
+const choices=document.querySelectorAll('button');
+function show(mode){
+ const grid=document.querySelector('main');
+ grid.replaceChildren();
+ grid.className=mode==='poses'?'poses':'';
+ for(const [view,label] of modes[mode]){
+  const group=document.createElement('section');
+  const heading=document.createElement('h2');
+  heading.textContent=label;
+  group.append(heading);
+  models.forEach(([name,outfit],i)=>{
+   const figure=document.createElement('figure'),link=document.createElement('a'),img=document.createElement('img'),caption=document.createElement('figcaption');
+   const path=view==='art'?'g2-dhaka-casting.png':'g2-'+name+'-'+view+'.png';
+   link.href=img.src=path;
+   const wide=view==='day'||view==='studio';
+   const subject=view==='studio'?(i?'Studio · Blue':'Studio · Red'):view==='teal'?(i?'Rafi · Teal panjabi':'Maya · Teal sari'):outfit;
+   img.alt=label+' · '+subject;
+   link.className='photo';
+   img.className=view==='art'?(i?'bottom right':'bottom'):(wide?'wide':'game');
+   caption.textContent=mode==='poses'?subject:subject+' · '+(view==='art'?'Original concept':wide?'Shoulder view':'Portrait camera');
+   link.append(img);figure.append(link,caption);group.append(figure);
+  });
+  grid.append(group);
+ }
+ for(const button of choices) button.setAttribute('aria-pressed',String(mode===button.dataset.view));
+}
+for(const button of choices) button.onclick=()=>show(button.dataset.view);
+show('style');
+</script>
+<footer>
+<p>The concept portraits are AI-generated. The game frames were captured in the packaged Mac build at 1440 × 900 on High. The expressions show four poses rendered with the same animation controls used in play. The Studio comparison uses the same apartment, light and camera for both character sets. The shoulder view shows the regular apartment camera.</p>
+<p>Both heads are available under CC0 from Mint. See the <a href="https://mint.gg/free-3d-models/south-asian-woman-head">woman’s model</a> and <a href="https://mint.gg/free-3d-models/south-asian-man-head">man’s model</a>.</p>
+<small>Bangladeshi film and fashion references</small>
+<p>For A, see <a href="https://www.thedailystar.net/life-living/fashion-beauty/news/beyond-the-screen-tasnia-farins-style-files-3485781">Tasnia Farin’s style feature</a> and <a href="https://www.tbsnews.net/glitz/brightening-stars-dhallywood-147391">Siam Ahmed in Dhallywood</a>. For B, see <a href="https://www.thedailystar.net/culture/entertainment/news/baishakh-elegance-stars-celebrate-bengali-new-year-festive-style-4151671">Mehazabien Chowdhury’s Baishakh styling</a> and <a href="https://www.dhakatribune.com/showtime/391300/arifin-shuvoo-stuns-in-retro-%E2%80%9970s-look-in-%E2%80%98jazz">Arifin Shuvoo’s screen wardrobe</a>. Use these as references for expression, grooming and fabric while keeping the game characters fictional.</p>
+</footer>
+</html>

@@ -1,5 +1,16 @@
 # Dhaka Life model credits
 
+## Maya and Rafi
+
+The first outfits use two busts published by Mint under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+| Character | Model | Source triangles |
+| --- | --- | ---: |
+| Maya | [South Asian Woman Head](https://mint.gg/free-3d-models/south-asian-woman-head) | 18,946 |
+| Rafi | [South Asian Man Head](https://mint.gg/free-3d-models/south-asian-man-head) | 19,266 |
+
+The original GLBs are bundled in `Unreal/Data/Art/Mint`. Dhaka Life fits each head to a Studio body and binds it to the shared skeleton. The project keeps the original head geometry and uses the source textures for the hairline and ears. The game reshapes the profiles, adds sculpted hair and shades the skin, eyes, brows, lips and facial hair in the player material. The outfits and earrings come from the project.
+
 ## Blender street and café models
 
 [Streets.blend](Tools/Blender/Streets.blend) contains seven original pavement and utility meshes. Their posters and shop signs reuse the Bangla artwork from [shopfronts.swift](Tools/shopfronts.swift).

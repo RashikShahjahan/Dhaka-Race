@@ -10,6 +10,32 @@ capture = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'capture-g1.p
 
 
 class CaptureTest(unittest.TestCase):
+    def test_original_heads_are_opt_in(self):
+        def replay(command, **options):
+            user = next(arg.split('=', 1)[1] for arg in command if arg.startswith('-UserDir='))
+            folder = Path(user) / 'Saved/G1'
+            folder.mkdir(parents=True)
+            (folder / 'frames.csv').touch()
+
+        with TemporaryDirectory() as tmp, patch.object(Path, 'home', return_value=Path(tmp)), \
+                patch('subprocess.run', side_effect=replay) as run:
+            for originals in (False, True):
+                capture['capture'](Path(tmp) / str(originals), 'M4', 'day', True, originals)
+                command = run.call_args.args[0]
+                self.assertEqual('-DhakaOriginals' in command, originals)
+                self.assertIn('-DhakaShoulders', command)
+
+    def test_profile_budgets(self):
+        check = capture['budget_misses']
+        route = dict(median_ms=25, p95_ms=33.33, stalls_over_50ms=8)
+        peak = 4096 * 2**20
+        self.assertEqual(check('M4', route, route, peak), {})
+        self.assertEqual(check('M4', route, dict(p95_ms=33.34), peak), {'drive_p95': '33.33 ms'})
+        slower = dict(median_ms=40, p95_ms=50)
+        self.assertEqual(check('High', slower, slower, peak), {})
+        self.assertEqual(check('M4', slower, route, peak + 1),
+                         {'median': '25 ms', 'route_p95': '33.33 ms', 'memory': '4096 MiB'})
+
     def test_frame_times(self):
         rows = [{'ms': str(n)} for n in range(1, 20)]
         rows.extend([{'ms': ''}, {'ms': '50.01'}])

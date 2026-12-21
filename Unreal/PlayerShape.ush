@@ -1,3 +1,32 @@
+    // Soften the profile and shorten the lower face. Apply expressions
+    // in the animated head frame. The surface handles blinking.
+    if (Dye.x < -9.5)
+        return float3(0,0,0);
+    if (Dye.x < -3) {
+        float h = Local.z;
+        // Settle the head and attached earrings together at the collar.
+        float male = saturate(-Dye.y);
+        float3 seat = -Up*lerp(2.19,1.54,male)*smoothstep(145,151,h);
+        if (Dye.x < -5.5) return seat;
+        float forwardMask = 1-smoothstep(-8,-5,Local.x);
+        float jaw = smoothstep(148,152,h)*(1-smoothstep(152,161,h));
+        float nose = exp(-.36*x*x-.139*(h-158.55)*(h-158.55))*forwardMask;
+        float cheekRound = exp(-.14*(x-4.4)*(x-4.4)-.107*(h-159)*(h-159))*forwardMask;
+        float throat = smoothstep(141,144,h)*(1-smoothstep(149,153,h));
+        seat += Up*(jaw*(1.01-.53*male)+.32*smoothstep(3.6,5.54,x)*jaw+.36*nose) + back*(.67*nose-.26*cheekRound)
+              + Side*(Local.y*(.033*cheekRound-.013*jaw-.093*throat-.095*nose));
+        float mouthH = h-154.85;
+        float mouth = forwardMask*(1-smoothstep(3,5.2,x));
+        float corner = smoothstep(.26,2.72,x)*(1-smoothstep(.23,2.24,abs(mouthH)));
+        float lower = (1-smoothstep(-.81,.08,mouthH))*smoothstep(147,150,h);
+        float warmth = Smile*(1-.4*saturate(Speech));
+        float cheekLift = exp(-.19*(x-4.1)*(x-4.1)-.16*(h-158)*(h-158))*forwardMask;
+        float brow = exp(-.69*(h-163.66)*(h-163.66))*forwardMask*smoothstep(.4,2,x)*(1-smoothstep(4,6,x));
+        return seat+Up*(mouth*((.098+.147*male+.43*warmth+.032*sign(Local.y))*corner-Speech*lower*.79)
+                   +.47*saturate(warmth)*cheekLift+brow*(.17*Smile+.07*Speech))
+             + Side*sign(Local.y)*(.36*warmth*corner*mouth)
+             + back*(Speech*.18*mouth*lower-.12*saturate(warmth)*cheekLift);
+    }
     // Local coordinates are bind-pose centimetres. Use the animated head
     // axes so these changes follow turns, nods, blinks and facial hair.
     float front = 1 - smoothstep(-9.0, -4.0, Local.x);
