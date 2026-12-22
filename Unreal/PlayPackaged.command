@@ -10,10 +10,10 @@ fi
 # Allow that frame to wait in the wardrobe preview only. Keep the normal
 # proxy policy for live play and for the timed Road 5 route.
 for arg in "$@"; do
-    if [[ "$arg" == "-DhakaPortraits" ]]; then
+    if [[ "$arg" == "-DhakaPortraits" || "$arg" == "-DhakaLineup" || "$arg" == "-DhakaFitting" ]]; then
         set -- "$@" '-ini:Engine:[SystemSettings]:r.PSOPrecache.ProxyCreationStrategy=0'
         break
     fi
 done
-# Avoid an intermittent Binned3 memory tracker crash during AppKit startup.
+# Bypass Binned3. Unreal's memory tracker can still fail during AppKit startup.
 exec "$game" -ansimalloc "$@"

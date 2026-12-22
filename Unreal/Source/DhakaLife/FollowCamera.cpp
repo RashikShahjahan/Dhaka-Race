@@ -72,7 +72,7 @@ void Scene::interiorCamera(int shell, V3 feet, float yaw, float zoom)
     side += (avatar.shoulder - side) * (1 - std::exp(-12 * frameDt));
     float pitch = 8;
     float distance = std::clamp(zoom, 1.1f, 3.6f);
-    float offset = std::min(avatar.room ? .36f : .26f, .235f * screen.X / std::max(1.f, screen.Y)) * distance * side;
+    float offset = std::min(avatar.room ? .42f : .26f, .27f * screen.X / std::max(1.f, screen.Y)) * distance * side;
     if (avatar.inside)
     {
         float stair = std::clamp(std::min(feet.Z - 6, 14 - feet.Z), 0.f, 1.f);
@@ -125,7 +125,7 @@ void Scene::followCamera()
     // Move beside the player at a busy counter. Keep the boom short so
     // walkers can pass behind it, then aim back towards the exchange.
     float focus = counterView * tight * std::clamp((aspect - 1) * 3, 0.f, 1.f);
-    side += .89f * focus * avatar.shoulderOffset;
+    side += 1.04f * focus * avatar.shoulderOffset;
     span += (.18f * .41421356f - span) * focus;
     float pitch = 10 + avatar.zoom * 7 - tight * 4;
     view(anchor, avatar.yaw, pitch, span, false);

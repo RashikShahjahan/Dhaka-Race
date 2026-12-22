@@ -4,7 +4,7 @@ This Mac project runs the game in the DhakaLife C++ module. UnrealBuildTool uses
 
 ## Play on Mac
 
-If the packaged app quits before the game appears, open [PlayPackaged.command](PlayPackaged.command). It launches the same build with Unreal's `-ansimalloc` option to work around an intermittent Mac startup crash in the Binned3 memory tracker. It also accepts the preview flags below.
+[PlayPackaged.command](PlayPackaged.command) launches the packaged game with Unreal's `-ansimalloc` option and accepts the preview flags below. If the app quits before the game appears, relaunch it. An intermittent Mac startup crash in Unreal's memory tracker has occurred with both Binned3 and the ANSI allocator.
 
 After packaging, open `Saved/StagedBuilds/Mac/DhakaLife.app` to run the standalone game. Open [Play.command](Play.command) to run the project in game mode through Unreal Editor. The script selects Xcode for this process. It builds on first use. After changing gameplay C++, run `./build-mac.sh` from this directory to rebuild. Open [DhakaLife.uproject](DhakaLife.uproject) in Unreal Editor and press Play to work in the editor. The Entry level starts empty because the game creates the city at runtime.
 
@@ -226,26 +226,44 @@ To check an art change, keep a complete capture from the earlier build. Run `pyt
 
 For a quick wardrobe check, run `./PlayPackaged.command -DhakaPortraits -DhakaProfile=High -ResX=1440 -ResY=900 -RenderOffscreen -unattended -nosound`. The game takes eight stills in the flat and exits without loading or writing a household. Look for `Saved/Portrait-00-original.png` through `Saved/Portrait-03-teal.png` in the game's Mac container. Each pair shows the original outfit and the teal dye with cream trim. Add `-DhakaG1=night` to check the same looks under the kitchen lights. A repeat replaces the eight stills.
 
+### G3 characters
+
+The player, household, vendors, residents and pedestrians use original [character meshes](Source/DhakaLife/Cast.h). The 28 looks for each player and the two vendor slots keep their existing IDs. [Cast.ush](Cast.ush) paints the eyes, brows and expressions on the face. UV0 selects a material and pattern for each surface. The two fabric dyes and hair colour stay separate from skin, glasses and jewellery.
+
+Run `./build-mac.sh` before opening the project in the editor for the first time. The build runs the DhakaRig commandlet with `-Cast` to generate `SK_Cast_00` through `SK_Cast_57` in `Content/Dhaka/People`. Those files are disposable build outputs. Edit [Cast.h](Source/DhakaLife/Cast.h) for the shapes or [Proportions.h](Source/DhakaLife/Proportions.h) for joint offsets and rebuild. The commandlet needs the existing skeleton and `M_Cast`. It creates the meshes without reading a character model or face texture. The project retains the original wardrobe for comparisons.
+
+To see the whole cast in 15 stills, run this from the Unreal directory. The first image shows the first four designs. The last shows both vendors. The preview exits without opening a household save.
+
+```sh
+./Play.command -DhakaLineup -DhakaProfile=High -RenderOffscreen -unattended -nosound
+```
+
+Check `Saved/Lineup-00.png` through `Saved/Lineup-56.png`. Replace `-DhakaLineup` with `-DhakaFitting` for three more poses per group. Look for trouser fabric coming through a tunic at full stride, hands sinking into the lap when seated and skin breaking through the elbow in a reach. Use `-DhakaPortraits` to test dyes, or `-DhakaPortraits -DhakaCasting -DhakaExpressions` to compare gaze and smiles. See the [in-game comparisons](../docs/art-direction.md#g3-in-the-game).
+
+After packaging, run `python3 capture-g3.py` from this directory. Open `index.html` in the new folder it prints under `Saved/G3`. The gallery includes all four poses, the expressions and dye pairs, the HUD, six vehicles, boarding and café scenes. Add `--motion` to save 240 frames of walking, sprinting and reading. If FFmpeg with libx264 is available, the gallery also includes an eight-second video. Each launch uses a fresh temporary save directory in the Mac app container.
+
+The hand sockets still position the props. The material bends each finger toward the palm using its own index in UV0, the animated wrist axes and the current grip. A wave moves the fingertips slightly. The tea exchange leaves the palm open. The animation check verifies grip and release on the bag and phone. The native tests check both hands, skin weights, hem overlap, proportions and portrait colours for every wardrobe design.
+
 ### Maya and Rafi
+
+The first G3 looks pair Maya’s red and gold drape and jasmine bun with Rafi’s embroidered navy panjabi and swept hair. Add `-DhakaG2Cast` to play with the earlier heads and outfits described below. Use `-DhakaOriginals` for the earlier Studio wardrobe without the Mint heads. Neither flag changes the saved design numbers.
 
 [Leads.h](Source/DhakaRig/Leads.h) fits two [CC0 South Asian head models from Mint](../MODEL_CREDITS.md#maya-and-rafi) to the Studio skeleton. The importer also sweeps tapered locks along each hairstyle. Maya’s longer waves blend from the head to the spine over her shoulder. [PlayerShape.ush](PlayerShape.ush) reshapes the profiles and moves the cheeks, brows and mouth. [PlayerSurface.ush](PlayerSurface.ush) draws the eyes in bind-pose space. Both irises follow the same gaze vector, and the eyelids mask them during blinks.
 
 [lead_models.py](lead_models.py) checks the original GLBs against their recorded hashes and extracts the geometry and base colours. It writes intermediate files to `Intermediate/Leads`. The Mac build runs this step offline. The editor imports the textures as `T_LeadWoman` and `T_LeadMan` in `Content/Dhaka`.
 
-Choose the first outfit for either household member. The wardrobe preview, flat, outings and street use the new heads. Run with `-DhakaOriginals` to compare the same household and outfits with the Studio heads. This switch also works with `-DhakaPortraits`. The crowd and HUD portraits are unchanged.
-
 [Maya and Rafi](../docs/g2-casting.html) wear the red sari and navy panjabi in the first outfit slot. For a focused portrait, run `./PlayPackaged.command -DhakaPortraits -DhakaCasting -DhakaProfile=High -ResX=1440 -ResY=900`. Add `-DhakaG1=night` for night lighting. Omit `-DhakaCasting` for the regular apartment shoulder view. Both cameras use the gameplay gaze. The leads glance around while idle and turn toward a speaker during conversation.
 
 Add `-DhakaExpressions` to the portrait command with `-DhakaCasting` to check a smile, side glance, closed eyelids and speech on each lead. This mode writes eight files named `Expression-00-0.png` through `Expression-01-3.png` in place of the wardrobe stills.
 
-To compare the two sets of heads in one package, run the following from this directory with fresh output folders. Open `Saved/G2/leads/index.html` for the slider and frame times.
+To compare Studio and the current cast in one package, run the following from this directory with fresh output folders. Open `Saved/G2/leads/index.html` for the slider and frame times.
 
 ```sh
 python3 capture-g1.py --shoulders --condition day --originals --output Saved/G2/studio
 python3 capture-g1.py --shoulders --condition day --before Saved/G2/studio --output Saved/G2/leads
 ```
 
-The first build creates both skeletal meshes if they are missing. To regenerate the pair after adjusting the neck fit, build the editor module and run the command below from this directory. It replaces `SK_Lead_00` and `SK_Lead_01` and preserves the rest of the wardrobe. Back up any manual edits to the two assets first.
+The first build creates the two G2 lead meshes if they are missing. To regenerate the pair after adjusting the neck fit, build the editor module and run the command below from this directory. It replaces `SK_Lead_00` and `SK_Lead_01` and preserves the rest of the wardrobe. Back up any manual edits to the two assets first.
 
 ```sh
 python3 lead_models.py
@@ -490,7 +508,9 @@ Movement accelerates and brakes in character metres on streets and in shops. The
 
 [DhakaAnim.cpp](Source/DhakaLife/DhakaAnim.cpp) blends a running stride, arm swing, leaning and pivot steps over the existing clips before terrain correction. Two-bone arm IK reaches for the counter and vehicle handrail and positions the wrists for props. A nonempty shared bag puts a tote in the street player's hand. Opening the phone while standing takes priority over a rain umbrella. Physical rickshaws and buses play boarding and dismount sequences. Solo phone bookings and travel counters use the same street routes as parked drivers.
 
-The shared character material adjusts head and eye proportions in the animated head frame for all 58 Studio bodies. Fabric folds, skin colour and hair highlights follow the mesh through each pose. Street crowds also vary in build, facial proportions and woven patterns. Each variation is tied to the person so it survives reuse of a skeletal mesh component. The eye bone blinks independently of the stride. [Materials.py](Materials.py) animates brows and lips in head space and moves loose hair and clothing with wind and stride. Voiced outings use a 40 ms window of the neighbour’s recording to drive mouth opening. Unvoiced conversations use timed gestures. The wardrobe changes the 3D character. HUD portraits stay the same.
+The G3 cast lowers the head joint by 14 cm and shoulders by 11 cm before arm and foot IK. The knees, ankles, pelvis and arm lengths retain their original dimensions. G3 paints animated eyelids over both irises. Earlier Studio designs use the eye bone for blinking. Both wardrobes use wind and stride to move loose hair and clothing. Street crowds vary in build, facial proportions and woven patterns. Each variation is tied to the person so it survives reuse of a skeletal mesh component.
+
+Voiced outings use a 40 ms window of the neighbour’s recording to drive mouth opening. Unvoiced conversations use timed gestures. [CastPortrait.h](Source/DhakaLife/CastPortrait.h) draws the selected head and collar at 192 × 192 with a simplified smile for the HUD and phone. The two household members have separate cached portraits. Changing the outfit, fabric or hair updates the corresponding portrait. The earlier wardrobe flags retain the original icons.
 
 Add `-DhakaDetailSmoke` to a character or traffic preview to move in close to the driver, seats and faces. It uses the same screenshot filenames.
 
@@ -498,7 +518,7 @@ Run `./Play.command -DhakaCharacterSmoke -RenderOffscreen -unattended -nosound` 
 
 Run `./Play.command -DhakaMotion -RenderOffscreen -unattended -nosound` to capture 240 frames in `Saved/Motion` at a fixed simulation step of 1/30 second. The player walks, jogs, sprints, turns and stops, then a housemate walks to the sofa, sits and reads. This uses the smoke-test save. To view the sequence, run `ffmpeg -framerate 30 -i Saved/Motion/Frame-%03d.png -pix_fmt yuv420p Saved/Motion.mp4`.
 
-Open `Content/Dhaka/People/ABP_Person` in the Animation Blueprint editor. The player, household, pedestrians, residents and riders use the same 17-bone `SKEL_Person` skeleton across 58 Studio meshes and the two lead designs. Edit the sequence evaluators and the blend times in the AnimGraph. The input order matches `Dhaka::Clip` in [LifeTypes.h](Source/DhakaLife/LifeTypes.h).
+Open `Content/Dhaka/People/ABP_Person` in the Animation Blueprint editor. The player, household, pedestrians, residents and riders use the same 17-bone `SKEL_Person` skeleton across 58 G3 designs. The 58 Studio meshes and the two G2 lead designs use it too. Edit the sequence evaluators and the blend times in the AnimGraph. The input order matches `Dhaka::Clip` in [LifeTypes.h](Source/DhakaLife/LifeTypes.h).
 
 | Action index | Sequence | Time input |
 | --- | --- | --- |
@@ -520,7 +540,7 @@ The [DhakaRig commandlet](Source/DhakaRig/DhakaRig.cpp) builds the meshes, seque
 
 The four original outfits lack dye masks in the Studio source. The importer derives both masks from garment colours and bone assignments, shapes the shoulders and collar, and samples finer locks for the scalp and beard. To regenerate only `SK_Person_00` through `SK_Person_03`, follow the mesh backup and build steps above and use `-Originals` in place of `-Wardrobe`.
 
-[Materials.py](Materials.py) builds a separate `M_Player` for the selected character and wardrobe preview. [PlayerShape.ush](PlayerShape.ush) shapes the face in the animated head frame. [PlayerSurface.ush](PlayerSurface.ush) adds skin shading, iris detail, hair fibres and fabric texture. The crowd keeps `M_Person`. A Mac build regenerates the material when either shader file changes.
+For the earlier cast, [Materials.py](Materials.py) builds a separate `M_Player` for the selected character and wardrobe preview. [PlayerShape.ush](PlayerShape.ush) shapes the face in the animated head frame. [PlayerSurface.ush](PlayerSurface.ush) adds skin shading, iris detail, hair fibres and fabric texture. The crowd keeps `M_Person`. A Mac build regenerates the material when either shader file changes.
 
 ## Implementation
 
@@ -537,7 +557,7 @@ The four original outfits lack dye masks in the Studio source. The importer deri
 - [Navigation.cpp](Source/DhakaLife/Navigation.cpp) builds the road mesh, directional lane paths, sidewalks and collision triangles from the same street profiles. Each street has one mesh owner even where it spans several blocks. Active road meshes respond to Unreal visibility traces. The native walker uses the same triangle outlines to stay on the bridge deck over water.
 - The source graph is two-way. The game infers one lane per direction with left-hand travel and rounds vehicle turns between links. It has no authoritative one-way or turn restrictions. Bus timing, fares and saves still use the original centreline distance. Double-clicking the map projects the player onto an unobstructed sidewalk.
 - [Road.ush](Road.ush) uses signed width and length in UV1 to distinguish paving and divided streets. Vertex red and green encode junction setbacks in hundredths of a world unit. Pedestrian routes cross intervening arms at the setback plus 0.25, clipped on short links. Only sufficiently long, wide approaches get zebra paint.
-- [Stage.cpp](Source/DhakaLife/Stage.cpp) builds instanced scenery, caches geometry and submits characters to Unreal’s skeletal mesh renderer. The `M_Person` material uses vertex colours and two cloth dye masks in UV0.
+- [Stage.cpp](Source/DhakaLife/Stage.cpp) builds instanced scenery, caches geometry and submits characters to Unreal’s skeletal mesh renderer. The G3 `M_Cast` material uses vertex colours and surface IDs in UV0. The earlier `M_Person` material uses two cloth dye masks in UV0.
 - [Interface.cpp](Source/DhakaLife/Interface.cpp) defines the controls and overlays. [Hud.cpp](Source/DhakaLife/Hud.cpp) sends input and draws them through Unreal Canvas.
 - [DhakaMode.cpp](Source/DhakaLife/DhakaMode.cpp) owns Unreal cameras, atmosphere, time-of-day lighting, audio and the game lifecycle.
 

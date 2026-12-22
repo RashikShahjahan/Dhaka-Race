@@ -1,4 +1,5 @@
 #include "Stage.h"
+#include "CastPortrait.h"
 #include "StreetContact.h"
 #include "RHITypes.h"
 #include "RoomLayout.h"
@@ -39,6 +40,21 @@ FVector2D UVOf(Dhaka::V2 P)
 
 void FDhakaStage::ReadTexture(int32 Id)
 {
+    if (GeneratedCast && (Id == -3 || Id == -4))
+    {
+        const int Member = -3 - Id;
+        const auto& Home = Game.household;
+        const auto& Look = Home.looks[Member];
+        const FPortraitKey Key{Look.design, Look.hair, Look.dye, Home.outfit[Member]};
+        if (Key != Portraits[Member] || !Images.Contains(Id))
+        {
+            Dhaka::Tint Fabric{}, Edge{};
+            Game.scene.wardrobeColours(Member, Fabric, Edge);
+            Game.city.images.at(Id) = Dhaka::Cast::portrait(Member, Look, Fabric, Edge);
+            Images.Remove(Id);
+            Portraits[Member] = Key;
+        }
+    }
     if (Images.Contains(Id))
         return;
     auto& Source = Game.city.images.at(Id);

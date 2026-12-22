@@ -1,6 +1,7 @@
 #include "DhakaAnim.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "TwoBoneIK.h"
+#include "Proportions.h"
 
 void FAnimNode_DhakaFeet::Initialize_AnyThread(const FAnimationInitializeContext& Context)
 {
@@ -39,6 +40,14 @@ void FAnimNode_DhakaFeet::Evaluate_AnyThread(FPoseContext& Output)
     for (int Id = 0; Id < 16; ++Id)
         if (!Index(Id).IsValid())
             return;
+    // Seat the new head and sleeves before IK, also when reclining or
+    // pedalling. Only the joint origins change. Arm lengths stay intact.
+    if (Body.GeneratedCast)
+    {
+        Output.Pose[Index(2)].AddToTranslation(FVector(0, 0, -Dhaka::Proportions::NeckDrop));
+        for (int Arm : {4, 5})
+            Output.Pose[Index(Arm)].AddToTranslation(FVector(0, 0, -Dhaka::Proportions::ShoulderDrop));
+    }
     Output.Pose[Index(3)].SetScale3D(FVector(1, 1, 1 - .965 * Body.Blink));
     if (!Grounded)
         return;
@@ -80,6 +89,25 @@ void FAnimNode_DhakaFeet::Evaluate_AnyThread(FPoseContext& Output)
         auto B = Pose.GetComponentSpaceTransform(Elbow);
         auto C = Pose.GetComponentSpaceTransform(Hand);
         FVector Goal = C.GetLocation();
+        // The lower shoulder would put a relaxed hand inside the thigh.
+        // Let the wrist settle above the lap as the knee comes forward.
+        double Lap = 0;
+        if (Body.Seated)
+        {
+            const FVector Hip = Pose.GetComponentSpaceTransform(Index(10 + Side)).GetLocation();
+            const FVector Knee = Pose.GetComponentSpaceTransform(Index(12 + Side)).GetLocation();
+            Lap = FMath::SmoothStep(15., 37., Hip.X - Knee.X);
+            FVector Rest = FMath::Lerp(Hip, Knee, .53) + FVector(0, 3 * Sign, 18);
+            Goal = FMath::Lerp(Goal, Rest, Lap);
+        }
+        // Carry the wave back up to eye level, following the clip's own
+        // lift and sweep. Keep the original elbow plane and wrist rotation.
+        double Greeting = 0;
+        if (Side == 1 && Body.Waving)
+        {
+            Greeting = FMath::SmoothStep(-32., 2., Goal.Z - A.GetLocation().Z);
+            Goal += FVector(0, 5, 13) * Greeting;
+        }
         // Arms pump opposite the leading knee. A held prop takes priority.
         FVector Pump(-20 + Sign * Wave * (24 + 8 * Fast), Sign * 23, 111 - 13 * Sign * Wave + 9 * Fast + Lower);
         Goal = FMath::Lerp(Goal, Pump, Run);
@@ -88,10 +116,11 @@ void FAnimNode_DhakaFeet::Evaluate_AnyThread(FPoseContext& Output)
         if (Side == 1 && Body.Wiping)
             Target = Pose.GetComponentSpaceTransform(Index(2)).TransformPosition(Target);
         Goal = FMath::Lerp(Goal, Target, Grip);
-        if (Grip > .001 || Run > .001)
+        if (Grip > .001 || Run > .001 || Greeting > .001 || Lap > .001)
         {
             auto Wrist = C.GetRotation();
-            FVector Pole = A.GetLocation() + FVector(54, Sign * 34, -74);
+            Wrist = FQuat::Slerp(Wrist, FQuat(FVector::RightVector, 1.5), Lap);
+            FVector Pole = Greeting > .001 ? B.GetLocation() : A.GetLocation() + FVector(54, Sign * 34, -74);
             AnimationCore::SolveTwoBoneIK(A, B, C, Pole, Goal, false, 1., 1.);
             C.SetRotation(FQuat::Slerp(Wrist, FQuat(FVector::RightVector, Body.Wrist[Side]), Grip));
             Pose.SetComponentSpaceTransform(Upper, A);

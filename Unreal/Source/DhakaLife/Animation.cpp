@@ -285,6 +285,23 @@ void Scene::expression(Animation& state, const Performance& act, float energy, f
     state.headPitch += (pitch - state.headPitch) * head;
 }
 
+void Scene::wardrobeColours(int member, Tint& fabric, Tint& edge) const
+{
+    if (household.looks[member].dye)
+    {
+        constexpr int cloth[] = {0, Palette::Peacock, Palette::Rose, Palette::Saffron, Palette::Indigo, Palette::Jade};
+        constexpr int trim[] = {0, Palette::Butter, Palette::Peach, Palette::Plum, Palette::Sky, Palette::Mango};
+        fabric = rgb(cloth[household.looks[member].dye]);
+        edge = rgb(trim[household.looks[member].dye]);
+    }
+    else if (household.outfit[member] >= 0)
+    {
+        const auto& id = city.catalog[household.outfit[member]].id;
+        fabric = rgb(id == "tee" ? Palette::Bottle : id == "shirt" ? Palette::River : Palette::Plum);
+        edge = rgb(Palette::Butter);
+    }
+}
+
 Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip clip, int who, Performance act)
 {
     auto& state = animations[key];
@@ -480,19 +497,8 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
         d.Cloth = population.people[who].cloth;
         d.Trim = population.people[who].trim;
     }
-    if (isHousehold && household.looks[member].dye)
-    {
-        constexpr int cloth[] = {0, Palette::Peacock, Palette::Rose, Palette::Saffron, Palette::Indigo, Palette::Jade};
-        constexpr int trim[] = {0, Palette::Butter, Palette::Peach, Palette::Plum, Palette::Sky, Palette::Mango};
-        d.Cloth = rgb(cloth[household.looks[member].dye]);
-        d.Trim = rgb(trim[household.looks[member].dye]);
-    }
-    else if (isHousehold && household.outfit[member] >= 0)
-    {
-        const auto& id = city.catalog[household.outfit[member]].id;
-        d.Cloth = rgb(id == "tee" ? Palette::Bottle : id == "shirt" ? Palette::River : Palette::Plum);
-        d.Trim = rgb(Palette::Butter);
-    }
+    if (isHousehold)
+        wardrobeColours(member, d.Cloth, d.Trim);
     if (state.recline > 0)
     {
         float tilt = state.recline * 90 * Rad;

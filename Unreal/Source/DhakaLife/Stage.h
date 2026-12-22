@@ -111,6 +111,12 @@ class FDhakaStage
     TStrongObjectPtr<UMaterialInterface> Exterior;
     TStrongObjectPtr<UMaterialInterface> Road;
     TMap<int32, TStrongObjectPtr<UTexture2D>> Images;
+    struct FPortraitKey
+    {
+        int Design = -1, Hair = 0, Dye = 0, Outfit = -1;
+        bool operator==(const FPortraitKey&) const = default;
+    };
+    FPortraitKey Portraits[2];
     TMap<int32, FGeometry> Meshes;
     TArray<int32> StreetMeshes, StreetTextures;
     TArray<Dhaka::Block*> StreetRoads;
@@ -135,6 +141,9 @@ class FDhakaStage
     bool MapOnly = false;
     int32 SmokeFrame = -1;
     FString ReplayCondition, ReplayRows;
+    bool GeneratedCast = true;
+    bool LineupPreview = false;
+    bool FittingPreview = false;
     bool PortraitPreview = false;
     bool CastingPreview = false;
     bool ExpressionPreview = false;

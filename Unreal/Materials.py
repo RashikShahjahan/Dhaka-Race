@@ -401,3 +401,82 @@ custom(120,'EMISSIVE_COLOR',"""
 edit.recompile_material(material)
 if not assets.save_loaded_asset(material,False):
     raise RuntimeError('Failed to save '+glass_path)
+
+# G3 uses one paint shader for the whole cast. Each generated surface
+# carries its finish and pattern number in UV0. No imported face textures.
+cast_path = folder + '/M_Cast'
+if assets.does_asset_exist(cast_path):
+    material = assets.load_asset(cast_path)
+    edit.delete_all_material_expressions(material)
+else:
+    material = tools.create_asset('M_Cast', folder, u.Material, u.MaterialFactoryNew())
+material.set_editor_property('two_sided', True)
+material.set_editor_property('used_with_skeletal_mesh', True)
+local = node(u.MaterialExpressionPreSkinnedPosition, -1370, -450)
+position = node(u.MaterialExpressionVertexInterpolator, -980, -450)
+link(local, '', position, '')
+normal = node(u.MaterialExpressionVertexInterpolator, -980, -240)
+link(node(u.MaterialExpressionVertexNormalWS, -1370, -240), '', normal, '')
+paint = node(u.MaterialExpressionTextureCoordinate, -1100, 40)
+inputs = dict(Local=(position, ''), Form=(normal, ''), Tag=(paint, ''),
+              Pigment=(node(u.MaterialExpressionVertexColor, -1100, 220), ''),
+              ViewDir=(node(u.MaterialExpressionCameraVectorWS, -1100, 390), ''))
+for i, (name, alpha) in enumerate((('Cloth','Dyed'), ('Trim',None), ('Hair','Tinted'),
+                                   ('Gaze','Day'), ('HeadUp','Voice'), ('HeadSide','Smile'),
+                                   ('Variation',None))):
+    param = node(u.MaterialExpressionVectorParameter, -1140, 520+i*230, parameter_name=name,
+                 default_value=u.LinearColor(0,0,0,0))
+    if alpha:
+        inputs[alpha] = (param, 'A')
+    if name == 'HeadSide':
+        side = param
+    if name not in ('HeadUp', 'HeadSide'):
+        inputs[name] = (param, '')
+for i, name in enumerate(('Wetness', 'Mud')):
+    inputs[name] = (node(u.MaterialExpressionScalarParameter, -1140, 2220+i*160, parameter_name=name), '')
+custom(0, 'BASE_COLOR', (source / 'Cast.ush').read_text(), inputs, True,
+       ('ROUGHNESS','SPECULAR','EMISSIVE_COLOR'), rgb_emission=True)
+# The head and wrist axes come from the evaluated skeleton in world space.
+grips = {}
+for i, hand in enumerate(('Left', 'Right')):
+    for j, axis in enumerate(('Palm', 'Up')):
+        key = hand + axis
+        param = node(u.MaterialExpressionVectorParameter, -1350, 3330+(2*i+j)*210,
+                     parameter_name=key, default_value=u.LinearColor(0,0,0,0))
+        grips[key] = (param, '')
+        if not j:
+            grips[hand+'Curl'] = (param, 'A')
+custom(1650, 'WORLD_POSITION_OFFSET', """
+    int part = int(round(Tag.x));
+    // UV0.y identifies the four fingers and thumb on each hand. Bend
+    // about the knuckle, then curl the tip further around the handle.
+    if (part==1 && Tag.y>.5)
+    {
+        bool left = Local.y<0;
+        float3 inward = left ? LeftPalm : RightPalm;
+        float3 up = left ? LeftUp : RightUp;
+        float grip = left ? LeftCurl : RightCurl;
+        bool thumb = Tag.y>4.5;
+        float d = max(0,(thumb ? 79 : 74) - Local.z);
+        float flex = thumb ? .56 : .82 + .093*Tag.y;
+        float angle = grip*flex*(.46+.66*smoothstep(1,6,d));
+        float s,c;
+        sincos(angle,s,c);
+        float across = (18.7-abs(Local.y))*(thumb ? .5 : 1);
+        return inward*(d*s+across*(c-1)) + up*(d*(1-c)+across*s);
+    }
+    bool cloth = part==4 || part==5 || part==7 || part==8;
+    float hem = cloth ? (1-smoothstep(72,98,Local.z)) : 0;
+    float locks = part==3 ? smoothstep(0,6,Local.x)*(1-smoothstep(145,158,Local.z)) : 0;
+    float wave = sin(dot(World.xy,float2(.013,.018)) + Local.z*.16 - Time*6.8);
+    float sway = sin(Motion.x*6.283 + Local.z*.08)*Motion.y;
+    float3 breeze = float3(Wind.xy*1.32, Wind.z*.5)*wave*Motion.z;
+    return (breeze + Side*sway*.32)*(hem + locks);
+""", dict(Tag=(paint,''), Local=(local,''), Side=(side,''), **grips,
+          World=(node(u.MaterialExpressionWorldPosition, -1350, 2570),''),
+          Wind=(node(u.MaterialExpressionVectorParameter, -1350, 2740, parameter_name='Wind'),''),
+          Time=(node(u.MaterialExpressionScalarParameter, -1350, 2960, parameter_name='FlowTime'),''),
+          Motion=(node(u.MaterialExpressionVectorParameter, -1350, 3110, parameter_name='Motion'),'')), True)
+edit.recompile_material(material)
+if not assets.save_loaded_asset(material, False):
+    raise RuntimeError('Failed to save '+cast_path)

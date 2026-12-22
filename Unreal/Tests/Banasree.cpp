@@ -1,10 +1,24 @@
 #include "Banasree.h"
 #include "Pavement.h"
+#include "Proportions.h"
 #include "RoomLayout.h"
 #include <cassert>
 #include <iostream>
 
 using namespace Dhaka;
+
+// The close shoulder camera uses a player drawn at 0.195 street units/m.
+// Allow for the width of the head at eye level on either shoulder.
+static void checkSightline(const Game& game, V3 target)
+{
+    constexpr float scale = .195f / 100;
+    V3 eye = game.scene.camera.Position;
+    V3 head = at(game.avatar.center, game.city.streetHeight(game.avatar.center) + scale * Proportions::EyeHeight);
+    V3 ray = target - eye;
+    V3 miss = head - eye - ray * std::clamp((head - eye).dot(ray) / ray.dot(ray), 0.f, 1.f);
+    const float radius = scale * Proportions::HeadRadius;
+    assert(miss.dot(miss) > radius * radius);
+}
 
 static void checkLot(const City& city, const Site& lot)
 {
@@ -79,7 +93,6 @@ static void checkCounterView(const Game& game, int site)
 {
     const auto& scene = game.scene;
     V3 eye = scene.camera.Position;
-    V3 head = at(game.avatar.center, game.city.streetHeight(game.avatar.center) + .32f);
     // Approximate both faces at eye level. Allow room for the player's
     // hair and the nearer face, even as a walker passes behind the lens.
     int faces = 0;
@@ -87,13 +100,11 @@ static void checkCounterView(const Game& game, int site)
     {
         if (!draw.character || draw.actorKey.first != Role::Shop || draw.actorKey.second / 2 != site)
             continue;
-        V3 face = draw.Origin + draw.Y * 1.58f;
+        V3 face = draw.Origin + draw.Y * (Proportions::EyeHeight / 100);
         V2 pixel = scene.project(face);
         assert(pixel.X > 100 && pixel.X < scene.screen.X - 100);
         assert(pixel.Y > 100 && pixel.Y < scene.screen.Y - 100);
-        V3 ray = face - eye;
-        V3 miss = head - eye - ray * std::clamp((head - eye).dot(ray) / ray.dot(ray), 0.f, 1.f);
-        assert(miss.dot(miss) > .045f * .045f);
+        checkSightline(game, face);
         ++faces;
     }
     assert(faces == 2);
@@ -226,12 +237,7 @@ static void replay(const string& data, const string& save, const string& conditi
                 {
                     // The line to the shared saucer must clear the player's head
                     // even when somebody has just crossed behind the camera.
-                    V3 eye = game.scene.camera.Position;
-                    V3 cup = at(tea.point, hands[0] + .02f);
-                    V3 head = at(game.avatar.center, c.streetHeight(game.avatar.center) + .32f);
-                    V3 ray = cup - eye;
-                    V3 miss = head - eye - ray * std::clamp((head - eye).dot(ray) / ray.dot(ray), 0.f, 1.f);
-                    assert(miss.dot(miss) > .031f * .031f);
+                    checkSightline(game, at(tea.point, hands[0] + .02f));
                 }
             }
             if (string(run.shot) == "driver")

@@ -2,7 +2,7 @@
 
 ![Tea stall concept with a scalloped canopy, a flowered cup and a painted rickshaw](tea-stall-concept.png)
 
-*Concept art for [the graphics roadmap](../ROADMAP.md#graphics-roadmap). G1 established the palette and shop canopies. G2 brings in softer light and painted surfaces. G3 will change character shapes.*
+*Concept art for [the graphics roadmap](../ROADMAP.md#graphics-roadmap). G1 established the palette and shop canopies. G2 brought in softer light and painted surfaces. G3 changes character shapes.*
 
 ## What the player should notice
 
@@ -32,6 +32,31 @@ From the other side of the road, the canopy should tell you where to get tea. At
 - Use small bevels on corners that catch light. Give awnings, planters and vehicle roofs bigger curves that read from the pavement. Keep building footprints, wheel axles and seat anchors fixed.
 - Aim for matte plaster and broad folds in cloth. Reserve sharp highlights for eyes, glass, glazed cups, brass and rainwater. Keep a soft contact shadow under shoes, wheels and table legs.
 - Fit the new body to the existing standing height. Check an outfit in profile, sitting, reaching and climbing stairs. At the handoff, both faces and the saucer should fit between the player’s shoulder and the sign.
+
+## G3 in the game
+
+G3 uses [original character models](../Unreal/Source/DhakaLife/Cast.h) for all 56 wardrobe slots and both vendors. The game still reads the saved look, fabric and hair numbers. Selecting an older save shows the new interpretation of that outfit. The phone and HUD [portraits](../Unreal/Source/DhakaLife/CastPortrait.h) use the same head, collar and dyes as the player.
+
+| Maya | Rafi |
+| --- | --- |
+| [![Maya smiles in the kitchen, with jasmine in her hair and gold drop earrings](g3-maya.png)](g3-maya.png) | [![Rafi smiles in the kitchen, with a swept forelock and a short beard](g3-rafi.png)](g3-rafi.png) |
+| Look for a centre part, a coiled bun and a gold edge that follows the red drape over her shoulder. | Look for the raised wave above his brow and two rows of embroidery beside the buttons of his navy panjabi. |
+
+The standing models measure **3.8 to 4.3 heads tall** from the soles to the top of the hair, counting the bun. The jaw sits at 134 cm and the eyes at 151 cm in the neutral pose. The new shoulders sit 11 cm lower on the shared skeleton. A wave lifts the wrist to 147 cm. The palm still supports the saucer 7 cm from the wrist.
+
+| Wardrobe | Road 5 |
+| --- | --- |
+| [![Maya, Rafi and the next two wardrobe looks, from head to toe](g3-lineup.png)](g3-lineup.png) | [![The tea seller and customer hold the same saucer under the shop canopy](g3-counter-day.png)](g3-counter-day.png) |
+| Compare the outlines of the bun, swept hair, bob and curls. | Check the two hands under the cup and the space between the seller and the player's shoulder. |
+
+| Phone grip | Café seating |
+| --- | --- |
+| [![A customer looks down at his phone with his fingers around the case](g3-grip.png)](g3-grip.png) | [![Maya and a customer sit on opposite sides of a café table](g3-cafe.png)](g3-cafe.png) |
+| Check that the fingers wrap around the case and the eyes follow the screen. | Check the seat height, hands above the knees and shoes below the table. |
+
+These stills come from the packaged Mac game at 1440 × 900 using the High profile. The [Road 5 report](banasree.md#g3-characters) covers the shoulder views, stairs, tea exchange and drive on both profiles.
+
+Run the [character gallery](../Unreal/README.md#g3-characters) to see each design standing, walking, sitting and reaching. The centre of the hem follows both thighs. The apron and drape bend over the same rows as the tunic. When seated, the hands settle above the lap. Each finger has its own curl around a phone or handle. At the counter the fingers relax under the saucer.
 
 ## G2 in the game
 

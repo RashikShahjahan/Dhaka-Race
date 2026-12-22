@@ -171,7 +171,9 @@ Make Dhaka feel like a bustling miniature city. From across the street, the play
 
 ### Graphics development order
 
-**The first G2 pass is playable in the editor.** G1 brought shared swatches to buildings, shop canopies, vehicle paint, clothing and the HUD. G2 adds softer shadows, warm fill light and matte finishes across the city. See the [daylight and rainy night captures](docs/art-direction.md#g2-in-the-game). Packaged performance checks remain open. Character shapes and rig proportions are next in G3.
+**G3 is complete.** The [new cast](docs/art-direction.md#g3-in-the-game) uses original bodies, faces, hair and outfits on the shared skeleton. The [character gallery](Unreal/README.md#g3-characters) covers 58 designs, movement, seating and hand reach. All eight [Road 5 runs](docs/banasree.md#g3-characters) met the timing and memory targets. Two needed a relaunch on Mac. G4 covers architecture.
+
+G1 brought shared swatches to buildings, shop canopies, vehicle paint, clothing and the HUD. G2 added softer shadows, warm fill light and matte finishes across the city. See the [daylight and rainy night captures](docs/art-direction.md#g2-in-the-game).
 
 Work through shared assets, generators and materials. When the rickshaw changes, every street that uses it gets the new model. Keep neighbourhood differences in the building, planting and shop profiles. Run the [visual playtest](#visual-playtest) throughout.
 

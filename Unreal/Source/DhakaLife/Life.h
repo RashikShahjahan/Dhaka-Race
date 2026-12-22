@@ -146,6 +146,7 @@ struct Scene
     V2 ground(V2 p) const;
     bool waterInView() const;
     Draw& draw(int id, V3 p, float angle = 0, V3 scale = {1, 1, 1});
+    void wardrobeColours(int member, Tint& fabric, Tint& trim) const;
     Draw& actor(ActorKey key, int model, V3 p, float angle, float scale, Clip clip, int who = -1,
                 Performance performance = {});
     void expression(Animation& state, const Performance& performance, float energy, float time, float dt, float scale);

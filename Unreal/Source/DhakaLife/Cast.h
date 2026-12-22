@@ -1,0 +1,579 @@
+#pragma once
+#include "LifeTypes.h"
+#include "Palette.h"
+#include "Proportions.h"
+
+// Original character geometry. Work in standing centimetres with Y up and
+// the face looking along -Z. Only the joint layout is shared with Studio.
+namespace Dhaka::Cast
+{
+using namespace Palette;
+constexpr float Circle = 360 * Rad;
+constexpr int Gold = 0xffbc4e;
+constexpr int HairDyes[] = {0, 0x151319, 0x92442c, 0xbcb8b0};
+enum Finish
+{
+    Plain,
+    Skin,
+    Face,
+    Hair,
+    Main,
+    Trim,
+    Metal,
+    Apron,
+    Border,
+    Cotton
+};
+struct Paint
+{
+    int colour;
+    Finish finish = Plain;
+    int detail = 0;
+};
+struct Binding
+{
+    int first;
+    int second = 0;
+    float blend = 0;
+    int third = 0;
+    float share = 0;
+};
+inline float smooth(float a, float b, float x)
+{
+    float u = std::clamp((x - a) / (b - a), 0.f, 1.f);
+    return u * u * (3 - 2 * u);
+}
+inline V3 normal(V3 v)
+{
+    return v * (1.f / std::sqrt(std::max(1.e-24f, v.dot(v))));
+}
+inline V3 cross(V3 a, V3 b)
+{
+    return {a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X};
+}
+
+// Details like a parting or a cuff need more control sections
+// than a straight sleeve. Sample a smooth curve between each pair of keys.
+inline V3 curve(const vector<V3>& keys, float t)
+{
+    int last = int(keys.size()) - 1;
+    float s = std::clamp(t, 0.f, 1.f) * last;
+    int i = std::min(last - 1, int(s));
+    float f = s - i;
+    V3 a = keys[std::max(0, i - 1)], b = keys[i], c = keys[i + 1], d = keys[std::min(last, i + 2)];
+    return b + ((c - a) + ((a * 2 - b * 5 + c * 4 - d) + (b * 3 - a - c * 3 + d) * f) * f) * (.5f * f);
+}
+
+struct Character
+{
+    Mesh mesh;
+    bool man, vendor;
+    int look;
+    Paint skin, hair, fabric, edging;
+
+    explicit Character(int id) : man(id % 2), vendor(id >= FirstVendor), look(id / 2)
+    {
+        constexpr int tones[] = {0xc47a50, 0xa85a3b, 0xe39965, 0x914b36, 0xb66746, 0xce8056, 0x85432f};
+        constexpr int colours[] = {Hibiscus, Peacock, Plum,  River,  Saffron, Jade, Rose,
+                                   Indigo,   Bottle,  Coral, Lagoon, Lilac,   Lime, Chai};
+        constexpr int piping[] = {Butter, Mint, Peach, Mango, Cream, Blush, Sky};
+        skin = {tones[(id + look * 3) % 7], Skin};
+        hair = {look % 4 == 2 ? 0x42252b : 0x291d2a, Hair};
+        fabric = {colours[(look + man * 7) % 14], Main, look % 4};
+        edging = {piping[(look + man * 3) % 7], Trim};
+        if (!look || vendor)
+        {
+            fabric = {man ? 0x243564 : 0xc8293e, Main, man ? 2 : 1};
+            edging = {man ? 0x8bbdcc : 0xffbe4f, Trim};
+        }
+    }
+
+    // Counter the two joint offsets at import. Blend the same offsets as
+    // the skin weights so the seam stays continuous at the collar.
+    void vertex(V3 p, V3 n, Paint paint, Binding binding)
+    {
+        auto drop = [](int joint)
+        {
+            return joint == 2 ? Proportions::NeckDrop : joint >= 4 && joint <= 9 ? Proportions::ShoulderDrop : 0.f;
+        };
+        int w = int(std::round(2047 * binding.blend));
+        p.Y += (drop(binding.first) * (2047 - w) + drop(binding.second) * w) / 2047;
+        mesh.verts.push_back(p * .01f);
+        mesh.normals.push_back(n);
+        mesh.colors.push_back(rgb(paint.colour));
+        mesh.dye.push_back({float(paint.finish), float(paint.detail)});
+        const int split = int(std::round(w * binding.share));
+        mesh.weights.push_back({uint16_t(binding.first * 2048 + 2047 - w),
+                                uint16_t(binding.second * 2048 + w - split),
+                                uint16_t(binding.third * 2048 + split), 0});
+    }
+
+    template <class Surface, class Weights>
+    void patch(int sides, int rows, Paint paint, Surface point, Weights weights, bool loop = true)
+    {
+        int start = int(mesh.verts.size()), stride = loop ? sides : sides + 1;
+        auto triangle = [&](int a, int b, int c)
+        {
+            V3 v = cross(mesh.verts[b] - mesh.verts[a], mesh.verts[c] - mesh.verts[a]);
+            if (v.dot(v) > 1.e-18f)
+                mesh.tris.insert(mesh.tris.end(), {a, b, c});
+        };
+        for (int j = 0; j <= rows; ++j)
+            for (int i = 0; i < stride; ++i)
+            {
+                float u = float(i) / sides, t = float(j) / rows;
+                V3 p = point(u, t);
+                // Evaluate just inside the two poles of closed shapes.
+                float v = std::clamp(t, .001f, .999f);
+                V3 du = point(u + .0005f, v) - point(u - .0005f, v);
+                V3 dv = point(u, v + .0005f) - point(u, v - .0005f);
+                vertex(p, normal(cross(dv, du)), paint, weights(p));
+                if (!j || !i)
+                    continue;
+                int a = start + j * stride + i, b = a - 1;
+                triangle(b - stride, b, a);
+                triangle(b - stride, a, a - stride);
+            }
+        if (loop)
+            for (int j = 1; j <= rows; ++j)
+            {
+                int a = start + j * stride, b = a + stride - 1;
+                triangle(b - stride, b, a);
+                triangle(b - stride, a, a - stride);
+            }
+    }
+
+    void oval(V3 centre, V3 radii, Paint paint, int joint, int sides = 12, int rows = 8)
+    {
+        patch(
+            sides, rows, paint,
+            [&](float u, float v)
+            {
+                float a = Circle * u, b = 180 * Rad * (v - .5f), r = std::cos(b);
+                return centre + V3{radii.X * r * std::sin(a), radii.Y * std::sin(b), -radii.Z * r * std::cos(a)};
+            },
+            [&](V3) { return Binding{joint}; });
+    }
+
+    // A section specifies horizontal radius, height, depth radius. Use one
+    // continuous surface across bends so a seated knee has no open edge.
+    template <class Weights>
+    void loft(float x, float z, Paint paint, const vector<V3>& rings, Weights weights, int sides = 18,
+              int subdivisions = 2)
+    {
+        patch(
+            sides, subdivisions * (int(rings.size()) - 1), paint,
+            [&](float u, float t)
+            {
+                V3 r = curve(rings, t);
+                return V3{x + r.X * std::sin(Circle * u), r.Y, z - r.Z * std::cos(Circle * u)};
+            },
+            weights);
+    }
+
+    // Sweep an elliptical section along a curl, seam, bangle or spectacle rim.
+    void strand(Paint paint, int joint, const vector<V3>& path, float radius, float depth, bool tapered = false,
+                V3 guide = {0, 0, 1}, int sides = 10)
+    {
+        patch(
+            sides, 4 * (int(path.size()) - 1), paint,
+            [&](float u, float t)
+            {
+                V3 centre = curve(path, t);
+                V3 axis = normal(curve(path, t + .002f) - curve(path, t - .002f));
+                V3 across = normal(cross(axis, guide)), out = cross(across, axis);
+                float size = tapered ? .035f + .965f * std::pow(std::max(0.f, std::sin(t * 180 * Rad)), .61f) : 1;
+                return centre +
+                       (across * (radius * std::sin(Circle * u)) - out * (depth * std::cos(Circle * u))) * size;
+            },
+            [&](V3) { return Binding{joint}; });
+    }
+
+    void flower(V3 centre, float radius, int joint)
+    {
+        for (int i = 0; i < 6; ++i)
+        {
+            float a = Circle * i / 6;
+            oval(centre + V3{.64f * radius * std::cos(a), .64f * radius * std::sin(a), 0},
+                 {.4f * radius, .4f * radius, .28f * radius}, {Cream}, joint, 7, 4);
+        }
+        oval(centre + V3{0, 0, -.24f * radius}, {.38f * radius, .38f * radius, .27f * radius}, {Mango, Metal},
+             joint, 8, 5);
+    }
+
+    void head()
+    {
+        auto skull = [](V3) { return Binding{2}; };
+        // A broad cheek below the temples and a soft chin, with the bridge
+        // and button nose modelled directly in the surface.
+        const vector<V3> profile = {{.01f, 134.4f, .01f}, {7, 135.2f, 8},      {13, 137.9f, 14},
+                                    {17.1f, 142, 17},     {18.8f, 147, 18.4f}, {18.5f, 153, 18.8f},
+                                    {18.3f, 159, 18.5f},  {16.3f, 165, 16},    {11.8f, 169.6f, 11.8f},
+                                    {6, 172, 6},          {.01f, 173, .01f}};
+        int features = (man ? 1 : 0) | (man && (!look || (look % 3 == 2 && look % 4 != 2)) ? 2 : 0) |
+                       (!man && (vendor || look % 2 == 0) ? 4 : 0);
+        patch(
+            64, 40, {skin.colour, Face, features},
+            [&](float u, float t)
+            {
+                V3 r = curve(profile, t);
+                float x = r.X * std::sin(Circle * u) * (1 + .022f * (look % 4 - 1));
+                float z = -r.Z * std::cos(Circle * u) - 1.8f * (1 - smooth(134, 155, r.Y));
+                float h = r.Y - 147.2f;
+                if (z < -12)
+                    z -= 2.46f * std::exp(-.26f * x * x - .32f * h * h) +
+                         .54f * std::exp(-.38f * x * x - .056f * (h - 2) * (h - 2));
+                return V3{x, r.Y, z};
+            },
+            skull);
+        loft(0, 0, skin, {{6, 123, 6}, {5.8f, 128, 5.8f}, {5.6f, 135, 5.6f}, {6, 140, 6}},
+             [](V3 p) { return Binding{1, 2, smooth(130, 139, p.Y)}; });
+        for (float s : {-1.f, 1.f})
+        {
+            oval({18.1f * s, 147, -.9f}, {3.8f, 4.55f, 2.76f}, skin, 2, 18, 12);
+            oval({19.2f * s, 147, -2.53f}, {1.85f, 2.4f, 1.05f}, {0xab543c, Skin}, 2);
+            if (!man)
+            {
+                oval({19 * s, 143.7f, -3}, {.9f, .9f, .82f}, {Gold, Metal}, 2);
+                oval({19 * s, 142.5f, -3}, {.29f, .93f, .29f}, {Gold, Metal}, 2, 8, 5);
+                loft(19 * s, -3, {Gold, Metal},
+                     {{.1f, 139.9f, .1f}, {1.73f, 140.3f, 1.73f}, {1.3f, 141, 1.3f}, {.1f, 141.9f, .1f}}, skull,
+                     12);
+                oval({19 * s, 139.85f, -3}, {.5f, .55f, .5f}, {Butter, Metal}, 2, 8, 5);
+            }
+        }
+        if (!vendor && look && (look % 4 == 1 || look == 7 || (man && look % 4 == 2)))
+            glasses();
+        hairstyle();
+    }
+
+    void glasses()
+    {
+        Paint frame{0x302033};
+        for (float s : {-1.f, 1.f})
+        {
+            vector<V3> rim;
+            for (int i = 0; i <= 16; ++i)
+            {
+                float a = i * Circle / 16;
+                float x = 7.6f + 6.22f * std::cos(a);
+                rim.push_back({s * x, 151 + 6.12f * std::sin(a), -20.6f + .021f * x * x});
+            }
+            strand(frame, 2, rim, .38f, .42f, false, {0, 0, 1}, 6);
+            strand(frame, 2, {{s * 13.65f, 151.4f, -16.7f}, {s * 17, 151.4f, -13}, {s * 19, 151, -1}}, .39f, .43f,
+                   false, {0, 1, 0}, 6);
+        }
+        strand(frame, 2, {{-1.46f, 151.4f, -20.6f}, {0, 152, -20.9f}, {1.46f, 151.4f, -20.6f}}, .4f, .42f);
+    }
+
+    void hairstyle()
+    {
+        auto skull = [](V3) { return Binding{2}; };
+        float flip = look % 2 ? -1.f : 1.f;
+        // Cap with a curved hairline, dipping behind the ears into the nape.
+        patch(
+            44, 18, hair,
+            [&](float u, float t)
+            {
+                float a = Circle * u;
+                float edge = -.84f + 1.29f * smooth(-.12f, .86f, std::cos(a)) + .05f * std::sin(3 * a);
+                float b = edge + (1.569f - edge) * t;
+                float tuft = .36f * std::cos(11 * a + 3 * b) * std::cos(b);
+                return V3{(20.1f + tuft) * std::sin(a) * std::cos(b), 155.8f + 19.7f * std::sin(b),
+                          .82f - (20.62f + tuft) * std::cos(a) * std::cos(b)};
+            },
+            skull);
+        for (float s : {-1.f, 1.f})
+            strand(hair, 2,
+                   {{15 * s, 167, -8}, {18 * s, 159, -6.2f}, {17.6f * s, 152, -5.9f}, {17.3f * s, 148.5f, -5}},
+                   2.3f, 2.62f, true);
+        auto curl = [&](vector<V3> path, float radius, float depth)
+        {
+            for (auto& p : path)
+                p.X *= flip;
+            strand(hair, 2, path, radius, depth, true, {0, 0, 1}, 14);
+        };
+        const bool bun = !man && (vendor || look % 3 == 0);
+        if (man && look % 3 == 1)
+        {
+            // Two staggered rows keep the round fringe full in profile.
+            for (int i = -3; i <= 3; ++i)
+            {
+                float d = i * i;
+                oval({5.6f * i, 172.8f - 1.33f * d, -5.5f + .34f * d}, {6.5f, 6.4f, 7.2f}, hair, 2, 14, 10);
+                oval({5.48f * i, 165.7f - .63f * d + .77f * std::sin(4.f * i), -14.f + .78f * d},
+                     {5.35f, 5.94f, 6.3f}, hair, 2, 14, 10);
+            }
+        }
+        else if (man && look % 3 == 2)
+        {
+            // Cropped sides below a lifted wave.
+            curl({{-18, 158, -4}, {-13, 166, -9}, {-5, 170, -12}, {5, 172, -10}, {15, 170, -6}, {19, 163, -3}},
+                 6.75f, 7);
+            curl({{-16, 159, -9}, {-9, 164, -14}, {0, 166, -15}, {9, 168, -14}, {17, 173, -11}}, 3.35f, 4.45f);
+            curl({{5, 165, -13}, {12, 165, -12}, {17, 162, -9}, {19, 154, -4}}, 3.63f, 4.73f);
+        }
+        else if (bun || (!man && look % 3 == 1))
+        {
+            // Centre part with two low arcs sweeping back behind the ears.
+            for (float s : {-1.f, 1.f})
+            {
+                curl({{0, 166, -14}, {6 * s, 169, -13}, {14 * s, 165, -8}, {19 * s, 156, -3}, {19 * s, 149, 3}},
+                     5.24f, 6.f);
+                curl({{0, 168, -13}, {4 * s, 164, -16}, {11 * s, 161, -14}, {17 * s, 157, -9}, {18 * s, 151, -4}},
+                     2.87f, 3.48f);
+            }
+        }
+        else
+        {
+            // Rafi's offset part, swept forelock and short loose curl.
+            curl({{7, 166, -10}, {2, 171, -11}, {-7, 171, -10}, {-16, 166, -7}, {-19, 157, -2}}, 5.3f, 6.6f);
+            curl({{6, 167, -12}, {1, 167, -15.3f}, {-8, 164, -15.2f}, {-15, 161, -11}, {-19, 156, -5}}, 3.62f,
+                 4.28f);
+            curl({{5, 165, -11}, {10, 168, -12}, {16, 164, -9}, {19, 157, -4}, {18, 152, -2}}, 4.6f, 5.3f);
+            curl({{0, 167, -15}, {-4, 164, -17}, {-9, 162, -16.4f}, {-12, 159, -15}}, 1.17f, 1.53f);
+        }
+        if (bun)
+        {
+            // Jasmine along one edge of a high coiled bun.
+            oval({-13 * flip, 169.5f, 10}, {11, 10.2f, 10.6f}, hair, 2, 24, 16);
+            curl({{-21, 166, 6}, {-22, 174, 7}, {-16, 179, 9}, {-9, 178, 11}, {-4, 171, 13}}, 2.93f, 4.2f);
+            for (int j = 0; j < 5; ++j)
+                flower({(-22.6f + 1.76f * j) * flip, 162.6f + 2.58f * j, 1.4f}, j == 2 ? 2.27f : 1.91f, 2);
+            flower({16.4f * flip, 160, -12.6f}, 2.53f, 2);
+            flower({18.6f * flip, 157.4f, -10.1f}, 1.55f, 2);
+        }
+        else if (!man)
+        {
+            for (float s : {-1.f, 1.f})
+            {
+                if (look % 3 == 1)
+                    curl({{13 * s, 164, 4},
+                          {18 * s, 156, 6},
+                          {19 * s, 144, 5},
+                          {18 * s, 136, 7},
+                          {13 * s, 131, 10}},
+                         5.15f, 7.6f);
+                else
+                    curl({{13 * s, 164, 4},
+                          {17 * s, 156, 6},
+                          {19 * s, 149, 6},
+                          {17 * s, 139, 7},
+                          {23 * s, 134, 4},
+                          {27 * s, 136, 2}},
+                         6.54f, 8);
+            }
+            oval({0, 146, 12}, {18, 16, 9}, hair, 2, 24, 14);
+        }
+    }
+
+    void arm(int side)
+    {
+        float s = side ? 1.f : -1.f, x = 18.7f * s;
+        int upper = 4 + side, forearm = 6 + side, hand = 8 + side;
+        auto bend = [&](V3 p) { return Binding{forearm, upper, smooth(90, 104, p.Y)}; };
+        float cuff = vendor ? 102 : look % 3 == 1 ? 111 : 92;
+        // End the skin just inside the cuff. A buried forearm can otherwise
+        // cut through the bent sleeve when the player carries a bag.
+        vector<V3> arm = {{2.9f, 68, 3.3f}, {3.78f, 73, 4.13f}, {4.77f, 85, 4.89f}};
+        if (cuff > 98)
+            arm.push_back({5.29f, 96, 5.52f});
+        arm.push_back({5.36f, cuff + 1, 5.52f});
+        arm.push_back({3.1f, cuff + 3, 3.1f});
+        loft(x, 0, skin, arm, bend);
+        loft(x, 0, fabric,
+             {{5.6f, cuff - .3f, 5.6f},
+              {6.57f, cuff, 6.7f},
+              {6.8f, cuff + 2, 7},
+              {7.3f, 117, 7.47f},
+              {7.05f, 124, 7.26f},
+              {5.1f, 128, 5.1f},
+              {.01f, 130, .01f}},
+             bend);
+        loft(x, 0, edging,
+             {{6.6f, cuff, 6.8f},
+              {7.03f, cuff + .43f, 7.21f},
+              {7.12f, cuff + 2.84f, 7.32f},
+              {6.75f, cuff + 3.2f, 6.9f}},
+             bend);
+        if (!man)
+            for (int i = 0; i < 2; ++i)
+            {
+                float y = 75.5f + i * 1.7f;
+                loft(x, 0, {Gold, Metal}, {{4.14f, y - .58f, 4.8f}, {4.68f, y, 5.04f}, {4.25f, y + .58f, 4.8f}},
+                     bend, 14);
+            }
+        // The wrist is at 71.4 cm. The palm centre is the -7 cm socket
+        // offset used by the saucer. Four fingertips curl towards the thumb.
+        oval({x, 66, -1.4f}, {3.27f, 6.8f, 4.72f}, skin, hand, 14, 10);
+        for (int i = 0; i < 4; ++i)
+        {
+            float z = -4.48f + 2.03f * i, y = 56.8f + .46f * (i - 1) * (i - 1);
+            strand({skin.colour, Skin, i + 1}, hand,
+                   {{x, 64, z}, {x, 61.4f, z}, {x - .52f * s, y + .9f, z}, {x - 1.43f * s, y, z}}, 1.22f, 1.13f,
+                   true, {0, 0, 1}, 8);
+        }
+        strand({skin.colour, Skin, 5}, hand,
+               {{x, 69, -3}, {x - .64f * s, 66, -5.22f}, {x - 1.61f * s, 63, -6.1f}, {x - 2.17f * s, 61, -5}},
+               1.92f, 1.83f, true);
+    }
+
+    float hemHeight() const { return vendor ? 71 : look % 3 == 1 ? 79 : man ? 67 : 63; }
+
+    void leg(int side)
+    {
+        float x = side ? 9.3f : -9.3f;
+        auto knee = [&](V3 p) { return Binding{12 + side, 10 + side, smooth(42, 61, p.Y)}; };
+        auto shoe = [&](V3) { return Binding{14 + side}; };
+        constexpr int trousers[] = {0x302d43, 0x293c59, 0x643945, 0x345351, 0xf5ddba};
+        Paint cloth{vendor ? trousers[0] : trousers[(look + man * 4) % 5], Cotton};
+        // End the hidden portion of each leg inside the tunic. The cloth
+        // over the pelvis turns more slowly than a lifted knee.
+        const float hem = hemHeight();
+        loft(x, 0, cloth,
+             {{6.3f, 9, 6.3f},
+              {7.17f, 11, 7.15f},
+              {6.85f, 16, 6.93f},
+              {7.6f, 33, 7.8f},
+              {7.27f, 48, 7.68f},
+              {7.64f, 53, 8.13f},
+              {7.75f, hem, 8.6f},
+              {7.4f, hem + 3, 8.3f},
+              {.01f, hem + 6, .01f}},
+             knee);
+        loft(x, -4.7f, {0x472736},
+             {{.01f, .12f, .01f},
+              {7.6f, .2f, 12.68f},
+              {8.2f, 1.55f, 13.57f},
+              {8.17f, 2.73f, 13.6f},
+              {7.6f, 3.61f, 12.8f}},
+             shoe);
+        loft(x, -4.7f, {0xae633c}, {{8.16f, 2.61f, 13.56f}, {8.29f, 3, 13.73f}, {8, 3.55f, 13.34f}}, shoe);
+        loft(x, -4.7f, {man ? 0x683a31 : 0x8c373c},
+             {{7.76f, 3.1f, 13.19f},
+              {7.98f, 5.06f, 13.27f},
+              {7.23f, 8, 12.1f},
+              {6.32f, 10.32f, 9.28f},
+              {.01f, 11.75f, .01f}},
+             shoe);
+        strand(
+            {0xce854e}, 14 + side,
+            {{-6 + x, 7.2f, -10}, {x - 3, 9.55f, -11}, {x, 10.05f, -11}, {3 + x, 9.55f, -11}, {6 + x, 7.2f, -10}},
+            .45f, 1.26f);
+    }
+
+    void clothes()
+    {
+        const bool sari = !man && !vendor && look % 4 == 0;
+        const float hem = hemHeight();
+        auto dress = [hem](V3 p)
+        {
+            if (p.Y >= 91)
+                return Binding{0, 1, smooth(91, 109, p.Y)};
+            // Share the centre of the hem between the thighs. A hard split
+            // at x=0 pulled a spike out of the braid on alternate strides.
+            return Binding{0, 10, smooth(91, hem + 4, p.Y), 11, smooth(-8, 8, p.X)};
+        };
+        auto chest = [](V3) { return Binding{1}; };
+        // Keep the jacket and its appliqué on the same loft through the
+        // hips, including the part which follows each thigh when seated.
+        const vector<V3> shape = {{20.2f, hem, 14.73f},  {20.5f, hem + 2.25f, 14.91f}, {20.23f, 89, 14.71f},
+                                  {17.29f, 101, 13.71f}, {17.78f, 114, 14.03f},        {19.3f, 122, 12.25f},
+                                  {18.43f, 126, 10.6f},  {13.54f, 129.5f, 8.48f},      {6, 131, 6}};
+        // Match horizontal rows across all layers at the hip bend. The
+        // apron spans the first five sections and the drape spans all eight.
+        constexpr int subdivisions = 4;
+        loft(0, 0, fabric, shape, dress, 32, subdivisions);
+        loft(0, 0, {0x372737, Cotton}, {{.01f, hem + 2, .01f}, {19.9f, hem + 2.5f, 14.48f}}, dress, 32);
+        loft(0, 0, edging, {{20.58f, hem, 15.1f}, {20.82f, hem + 1, 15.24f}, {20.9f, hem + 2.62f, 15.35f}}, dress,
+             32);
+        loft(0, 0, fabric, {{7.6f, 129, 7.45f}, {7.63f, 131, 7.33f}, {7.25f, 132.71f, 7.12f}, {5.62f, 133, 5.58f}},
+             chest, 24);
+        loft(0, 0, edging, {{7.67f, 131.8f, 7.39f}, {7.5f, 132.45f, 7.31f}, {7.09f, 132.87f, 7.13f}}, chest, 24);
+        auto panel = [&](Paint paint, auto edges, float depth)
+        {
+            patch(
+                20, (vendor ? 5 : 8) * subdivisions, paint,
+                [&](float u, float t)
+                {
+                    V3 r = curve(shape, vendor ? t * .625f : t);
+                    V2 x = edges(r.Y);
+                    float a = x.X + (x.Y - x.X) * u;
+                    return V3{(r.X + depth) * std::sin(a), r.Y, -(r.Z + depth) * std::cos(a)};
+                },
+                dress, false);
+        };
+        if (vendor)
+        {
+            // Bottle-green apron, neck straps and a flower below the bib.
+            for (float s : {-1.f, 1.f})
+                strand({Bottle}, 1,
+                       {{s * 10, 115, -11},
+                        {s * 9.3f, 125, -11},
+                        {s * 9.2f, 130.9f, -6},
+                        {s * 9, 131.4f, 2},
+                        {s * 11, 124, 9}},
+                       1.48f, .69f, false, {1, 0, 0});
+            panel(
+                {Bottle, Apron},
+                [](float h)
+                {
+                    float width = 1.38f - .72f * smooth(96, 108, h);
+                    return V2{-width, width};
+                },
+                .77f);
+            flower({0, 111, -15}, 3.48f, 1);
+        }
+        else if (sari)
+        {
+            // A gold-edged pallu travelling diagonally over Maya's shoulder.
+            panel(
+                {0xe13e3b, Border},
+                [](float h)
+                {
+                    float a = -.69f + 1.68f * smooth(83, 132, h);
+                    float width = .81f - .35f * smooth(90, 124, h);
+                    return V2{a - width, a + width};
+                },
+                .89f);
+            strand({Gold, Metal}, 1,
+                   {{-7, 130, -5},
+                    {-7, 125, -11.7f},
+                    {-3, 120, -13.9f},
+                    {0, 119, -14.46f},
+                    {4, 121, -13.6f},
+                    {7, 126, -11},
+                    {7, 130, -5}},
+                   .38f, .38f);
+            oval({0, 118.2f, -14.56f}, {1.14f, 1.41f, .75f}, {Gold, Metal}, 1);
+        }
+        else if (look % 3 != 1)
+        {
+            for (float s : {-1.f, 1.f})
+                strand(edging, 1,
+                       {{s * 2, 109, -14.17f},
+                        {s * 2, 115, -14.09f},
+                        {s * 2, 122, -12.41f},
+                        {s * 2, 126, -10.7f},
+                        {s * 2, 129.5f, -8.58f},
+                        {s * 2, 131, -7.1f}},
+                       .28f, .38f);
+            for (V3 p : {V3{0, 128, -9.89f}, V3{0, 123, -12.1f}, V3{0, 118, -13.7f}, V3{0, 113, -14.11f}})
+                oval(p, {.69f, .69f, .53f}, {Gold, Metal}, 1, 10, 6);
+        }
+    }
+};
+
+inline Mesh build(int design)
+{
+    Character person(design);
+    person.head();
+    person.clothes();
+    for (int side : {0, 1})
+    {
+        person.arm(side);
+        person.leg(side);
+    }
+    return std::move(person.mesh);
+}
+} // namespace Dhaka::Cast

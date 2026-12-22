@@ -113,7 +113,10 @@ bool FDhakaStage::Start()
     if (!Glass)
         return false;
     Exterior.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Exterior.M_Exterior")));
-    Skin.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Person.M_Person")));
+    GeneratedCast = !FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginals")) &&
+                    !FParse::Param(FCommandLine::Get(), TEXT("DhakaG2Cast"));
+    Skin.Reset(LoadObject<UMaterialInterface>(nullptr, GeneratedCast ? TEXT("/Game/Dhaka/M_Cast.M_Cast")
+                                                                  : TEXT("/Game/Dhaka/M_Person.M_Person")));
     Road.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Road.M_Road")));
     ParticleMaterial.Reset(
         LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_WeatherParticles.M_WeatherParticles")));
@@ -136,8 +139,10 @@ bool FDhakaStage::Start()
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
-    PortraitPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaPortraits"));
-    CastingPreview = PortraitPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaCasting"));
+    FittingPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaFitting"));
+    LineupPreview = FittingPreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaLineup"));
+    PortraitPreview = LineupPreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaPortraits"));
+    CastingPreview = PortraitPreview && !LineupPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaCasting"));
     ExpressionPreview = CastingPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaExpressions"));
     if (PortraitPreview && ReplayCondition.IsEmpty())
         ReplayCondition = TEXT("day");
@@ -572,7 +577,23 @@ void FDhakaStage::Tick(float Dt)
                 Replay.begin(Game, TCHAR_TO_UTF8(*ReplayCondition));
             if (++SmokeFrame == 10)
                 FAssetCompilingManager::Get().FinishAllCompilation();
-            if (PortraitPreview)
+            if (LineupPreview)
+            {
+                Input.Dt = .05f;
+                Game.menus.open(Dhaka::Panel::Wardrobe);
+                const int Shot = (SmokeFrame - 1) / 20;
+                const int First = 4 * (FittingPreview ? Shot / 3 : Shot);
+                if (First >= Dhaka::DesignCount)
+                    Game.quit = true;
+                else if (SmokeFrame % 20 == 16)
+                {
+                    const TCHAR* Poses[] = {TEXT("Walk"), TEXT("Sit"), TEXT("Order")};
+                    const TCHAR* Pose = FittingPreview ? Poses[Shot % 3] : TEXT("Lineup");
+                    FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
+                        FString::Printf(TEXT("%s-%02d.png"), Pose, First), false, false);
+                }
+            }
+            else if (PortraitPreview)
             {
                 // Use the same apartment and lighting as the shoulder replay.
                 // Change only the selected model and its two garment colours.
@@ -1709,6 +1730,33 @@ void FDhakaStage::Tick(float Dt)
                 Game.scene.view(Nearest->Origin, Nearest->Z.flat().yaw() + 21, -9, .56f, false);
             }
         }
+        if (LineupPreview)
+        {
+            // Fit four complete silhouettes in the wardrobe camera. Reuse
+            // components between shots to exercise model and dye changes.
+            using namespace Dhaka;
+            auto& Scene = Game.scene;
+            std::erase_if(Scene.draws, [](const Draw& D) { return D.character; });
+            Scene.animations.erase({Role::Preview, Game.household.selected});
+            const int Shot = (SmokeFrame - 1) / 20;
+            const int First = 4 * (FittingPreview ? Shot / 3 : Shot);
+            constexpr Clip Poses[] = {Clip::Walk, Clip::Sit, Clip::Order};
+            const Clip Pose = FittingPreview ? Poses[Shot % 3] : Clip::Idle;
+            const int Count = FMath::Min(4, DesignCount - First);
+            for (int I = 0; I < Count; ++I)
+            {
+                float X = (I - (Count - 1) * .5f) * .78f;
+                const ActorKey Key{Role::Clerk, I};
+                Scene.actor(Key, First + I, {X, 0, -1.6f}, X * 12 + (FittingPreview ? 24 : 0), 1, Pose);
+                if (FittingPreview)
+                {
+                    auto& State = Scene.animations.at(Key);
+                    State.phase = I % 2 ? .75f : .25f;
+                    State.activityTime = .8f;
+                }
+            }
+            Scene.view({0, .91f, -1.6f}, 0, 5, FittingPreview ? 1.24f : 1.06f, false);
+        }
         if (LightingPreview)
         {
             using namespace Dhaka;
@@ -1778,7 +1826,11 @@ void FDhakaStage::Tick(float Dt)
                 Scene.actor({Role::Walker, -1}, 9, {-.54f, 0, Z}, 0, 1, Clip::Walk, 0, A);
                 Scene.actor({Role::Walker, -2}, 12, {.54f, 0, Z}, 0, 1, Clip::Walk, 1, B);
                 if (FParse::Param(FCommandLine::Get(), TEXT("DhakaDetailSmoke")))
-                    Scene.view({SmokeFrame < 401 ? -.54f : .54f, 1.54f, Z}, 0, 2, .268f, false);
+                {
+                    // Include the chin when the walker looks down at a phone.
+                    Scene.view({SmokeFrame < 401 ? -.54f : .54f, GeneratedCast ? 1.48f : 1.54f, Z},
+                               0, 2, GeneratedCast ? .39f : .268f, false);
+                }
                 else
                     Scene.view({0, 1.15f, Z}, 0, 6, .96f, false);
             }

@@ -1,6 +1,7 @@
 #include "DhakaRig.h"
 #include "Studio.h"
 #include "Leads.h"
+#include "../DhakaLife/Cast.h"
 #include "Animation/AnimBlueprint.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimData/IAnimationDataController.h"
@@ -64,12 +65,9 @@ void Save(UObject* Object)
         throw std::runtime_error("Saving rig asset failed");
 }
 
-USkeletalMesh* Outfit(const Dhaka::Mesh& Source, int Number, USkeleton* Rig, UMaterialInterface* Skin,
-                      bool Lead = false)
+USkeletalMesh* SaveOutfit(const Dhaka::Mesh& Src, const FString& Name, USkeleton* Rig, UMaterialInterface* Skin,
+                          bool HasUV = false)
 {
-    const auto Src = Lead ? Dhaka::Leads::build(Source, Number,
-        TCHAR_TO_UTF8(*FPaths::ConvertRelativePathToFull(FPaths::ProjectIntermediateDir() / TEXT("Leads"))))
-        : Dhaka::Portrait::sculpt(Source, Number);
     const auto& Ref = Rig->GetReferenceSkeleton();
     FMeshDescription Desc;
     FSkeletalMeshAttributes Attr(Desc);
@@ -83,7 +81,7 @@ USkeletalMesh* Outfit(const Dhaka::Mesh& Source, int Number, USkeleton* Rig, UMa
     }
     FMeshDescriptionBuilder Builder;
     Builder.SetMeshDescription(&Desc);
-    Builder.SetNumUVLayers(Lead ? 2 : 1);
+    Builder.SetNumUVLayers(HasUV ? 2 : 1);
     const FName Slot(TEXT("Wardrobe"));
     auto Group = Builder.AppendPolygonGroup(Slot);
     auto Weights = Attr.GetVertexSkinWeights();
@@ -108,7 +106,7 @@ USkeletalMesh* Outfit(const Dhaka::Mesh& Source, int Number, USkeleton* Rig, UMa
         Builder.SetInstanceColor(Corner, FVector4f(Linear.R, Linear.G, Linear.B, float(C.A)/255));
         auto Dye = Src.dye.empty() ? Dhaka::V2{} : Src.dye[I];
         Builder.SetInstanceUV(Corner, FVector2D(Dye.X, Dye.Y));
-        if (Lead)
+        if (HasUV)
             Builder.SetInstanceUV(Corner, FVector2D(Src.uv[I].X, Src.uv[I].Y), 1);
     }
     for (size_t I = 0; I < Src.tris.size(); I += 3)
@@ -119,7 +117,7 @@ USkeletalMesh* Outfit(const Dhaka::Mesh& Source, int Number, USkeleton* Rig, UMa
             Swap(B, C);
         Builder.AppendTriangle(Corners[A], Corners[B], Corners[C], Group);
     }
-    auto* Mesh = Asset<USkeletalMesh>(FString::Printf(TEXT("SK_%s_%02d"), Lead ? TEXT("Lead") : TEXT("Person"), Number));
+    auto* Mesh = Asset<USkeletalMesh>(Name);
     Mesh->SetSkeleton(Rig);
     Mesh->SetHasVertexColors(true);
     FStaticToSkeletalMeshConverter::FInitializationParams Settings;
@@ -132,6 +130,16 @@ USkeletalMesh* Outfit(const Dhaka::Mesh& Source, int Number, USkeleton* Rig, UMa
         throw std::runtime_error("Skeletal mesh build failed");
     Save(Mesh);
     return Mesh;
+}
+
+USkeletalMesh* Outfit(const Dhaka::Mesh& Source, int Number, USkeleton* Rig, UMaterialInterface* Skin,
+                      bool Lead = false)
+{
+    const auto Src = Lead ? Dhaka::Leads::build(Source, Number,
+        TCHAR_TO_UTF8(*FPaths::ConvertRelativePathToFull(FPaths::ProjectIntermediateDir() / TEXT("Leads"))))
+        : Dhaka::Portrait::sculpt(Source, Number);
+    const FString Name = FString::Printf(TEXT("SK_%s_%02d"), Lead ? TEXT("Lead") : TEXT("Person"), Number);
+    return SaveOutfit(Src, Name, Rig, Skin, Lead);
 }
 
 UAnimSequence* Sequence(const Dhaka::Game& Game, USkeleton* Rig, int Id)
@@ -259,6 +267,17 @@ int32 UDhakaRigCommandlet::Main(const FString& Params)
 {
     try
     {
+        if (FParse::Param(*Params, TEXT("Cast")))
+        {
+            auto* Rig = LoadObject<USkeleton>(nullptr, TEXT("/Game/Dhaka/People/SKEL_Person.SKEL_Person"));
+            auto* Skin = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Cast.M_Cast"));
+            if (!Rig || Rig->GetReferenceSkeleton().GetNum() != 17 || !Skin)
+                throw std::runtime_error("Missing shared skeleton or cast material");
+            for (int I = 0; I < Dhaka::DesignCount; ++I)
+                SaveOutfit(Dhaka::Cast::build(I), FString::Printf(TEXT("SK_Cast_%02d"), I), Rig, Skin);
+            UE_LOG(LogTemp, Display, TEXT("Generated %d original characters"), Dhaka::DesignCount);
+            return 0;
+        }
         Dhaka::Game Game;
         Game.loadData(TCHAR_TO_UTF8(*FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Runtime/Dhaka.dhk"))));
         auto* Skin = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Person.M_Person"));

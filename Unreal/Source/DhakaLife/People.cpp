@@ -1,5 +1,6 @@
 #include "Stage.h"
 #include "DhakaAnim.h"
+#include "Cast.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/BoxComponent.h"
 #include "Engine/World.h"
@@ -7,7 +8,8 @@
 
 bool FDhakaStage::LoadPeople()
 {
-    PlayerSkin.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Player.M_Player")));
+    PlayerSkin.Reset(GeneratedCast ? Skin.Get()
+                                   : LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Player.M_Player")));
     if (!PlayerSkin.IsValid())
         return false;
     PersonBlueprint.Reset(LoadClass<UDhakaAnim>(nullptr, TEXT("/Game/Dhaka/People/ABP_Person.ABP_Person_C")));
@@ -15,7 +17,8 @@ bool FDhakaStage::LoadPeople()
         return false;
     for (int I = 0; I < Dhaka::DesignCount; ++I)
     {
-        FString Path = FString::Printf(TEXT("/Game/Dhaka/People/SK_Person_%02d.SK_Person_%02d"), I, I);
+        const FString Name = FString::Printf(TEXT("SK_%s_%02d"), GeneratedCast ? TEXT("Cast") : TEXT("Person"), I);
+        const FString Path = TEXT("/Game/Dhaka/People/") + Name + TEXT(".") + Name;
         auto* Mesh = LoadObject<USkeletalMesh>(nullptr, *Path);
         if (!Mesh || Mesh->GetRefSkeleton().GetNum() != 17 || !Mesh->GetSkeleton() ||
             (I && Mesh->GetSkeleton() != Wardrobe[0]->GetSkeleton()))
@@ -26,7 +29,7 @@ bool FDhakaStage::LoadPeople()
         Wardrobe.Emplace(Mesh);
         Game.city.meshes.erase(50 + I);
     }
-    if (!FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginals")))
+    if (!GeneratedCast && !FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginals")))
     {
         for (int I = 0; I < 2; ++I)
         {
@@ -116,6 +119,7 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     auto& Body = Anim->Body;
     const FDhakaBody PreviousBody = Body;
     Body = {};
+    Body.GeneratedCast = GeneratedCast;
     Body.Phase = Motion.phase;
     Body.Jog = Motion.jog;
     Body.Sprint = Motion.sprint;
@@ -124,14 +128,21 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     Body.Blink = Motion.blink;
     Body.Lean = Motion.lean;
     Body.Swing = Motion.swing;
-    Body.HeadYaw = Motion.headYaw;
+    // At the transfer both partners turn slightly out towards the pavement.
+    // Keep their gaze on the saucer as the wrists come together.
+    const float Turn = GeneratedCast && ActorRole == Role::Shop && Motion.clip == Clip::StandTalk
+                           ? (D.actorKey.second % 2 ? -.52f : .16f) * Motion.reach
+                           : 0.f;
+    Body.HeadYaw = Motion.headYaw + Turn;
     // The fitted heads sit chin-up on the shared neck. Correct their
     // resting angle on the joint so hair, earrings and the hands follow.
     const float ChinDrop = Lead ? (D.Id == 50 ? .079f : .105f) : 0.f;
     Body.HeadPitch = Motion.headPitch - ChinDrop;
-    Body.EyeSide = Motion.eyeSide;
+    Body.EyeSide = FMath::Clamp(Motion.eyeSide + Turn * .46f, -.28f, .28f);
     Body.EyeUp = Motion.eyeUp;
     Body.Step = Motion.step;
+    Body.Waving = GeneratedCast && Motion.clip == Clip::Wave;
+    Body.Seated = GeneratedCast && Motion.clip == Clip::Sit;
     if (Motion.bag)
     {
         Body.Grip[0] = 1;
@@ -150,6 +161,8 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
         Body.Wiping = Motion.wiping;
         Body.Wrist[1] = 1.45;
         Body.Target[1] = FVector(Motion.hand.Z, Motion.hand.X, Motion.hand.Y) * 100;
+        if (GeneratedCast && Body.Wiping)
+            Body.Target[1] += FVector(-7, 0, 6);
     }
     // Raising the phone continues while the city clock is paused. Keep
     // contact targets locked through the stride once the hand has arrived.
@@ -219,6 +232,29 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     Mesh->TickAnimation(Delta, false);
     Mesh->RefreshBoneTransforms();
 
+    // Curl fingers independently around a handle or phone. Leave the
+    // palm open for the saucer and forehead wipe. Clear a pooled grip.
+    if (GeneratedCast)
+    {
+        auto FingerPose = [&](int Side, FName Joint, FName Palm, FName Up, double Amount)
+        {
+            if (!Changed && Amount < .001 && PreviousBody.Grip[Side] < .001 && !PreviousBody.Waving)
+                return;
+            const FTransform Hand = Mesh->GetSocketTransform(Joint);
+            const FVector Inward = Hand.GetScaledAxis(EAxis::Y) * (Side ? -1. : 1.);
+            const FVector Vertical = Hand.GetScaledAxis(EAxis::Z);
+            Person.Material->SetVectorParameterValue(Palm, FLinearColor(Inward.X, Inward.Y, Inward.Z, Amount));
+            Person.Material->SetVectorParameterValue(Up, FLinearColor(Vertical.X, Vertical.Y, Vertical.Z, 0));
+        };
+        FingerPose(0, TEXT("hand_l"), TEXT("LeftPalm"), TEXT("LeftUp"), Body.Grip[0]);
+        double Curl = Body.Grip[1] * (Motion.carry == Carry::Umbrella ? 1. : .75);
+        if (Body.Wiping || ActorRole == Role::Shop || Motion.clip == Clip::Order)
+            Curl = 0;
+        if (Body.Waving)
+            Curl = .09 * (1. + FMath::Sin(Motion.activityTime * 12.));
+        FingerPose(1, TEXT("hand_r"), TEXT("RightPalm"), TEXT("RightUp"), Curl);
+    }
+
     // Read a short window at the current playhead. Only the neighbour speaking
     // in an encounter uses the recording. Other conversations use gesture timing.
     float Mouth = Motion.speech;
@@ -243,8 +279,8 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
         FVector V = Head.GetScaledAxis(Axis);
         return FLinearColor(V.X, V.Y, V.Z, Value);
     };
-    float Smile = Motion.smile, Blink = Motion.blink, Glance = Motion.eyeSide;
-    if (ExpressionPreview && Lead && SmokeFrame > 0)
+    float Smile = Motion.smile, Blink = Motion.blink, Glance = Body.EyeSide;
+    if (ExpressionPreview && (Lead || GeneratedCast) && SmokeFrame > 0)
     {
         // Exercise the endpoints with the usual animated mesh and lights.
         const int Pose = ((SmokeFrame - 1) / 20) % 4;
@@ -260,7 +296,7 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
                      Transform.GetScale3D().Z, 0));
     // Keep the same gaze in close-ups and gameplay. Compensate for the
     // new resting pitch so the eyes still settle on the action.
-    if (Lead)
+    if (Lead || GeneratedCast)
     {
         const float Up = Motion.eyeUp + ChinDrop * .86f;
         // The alpha channel dims the eye reflection and skin fill at night.
@@ -268,8 +304,7 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
         Person.Material->SetVectorParameterValue(TEXT("Gaze"),
             FLinearColor(Glance, Up, Blink, Daylight));
     }
-    constexpr uint32 Hair[] = {0, 0x151319, 0x92442c, 0xbcb8b0};
-    auto Shade = FLinearColor::FromSRGBColor(Color(rgb(Hair[Motion.hair], Motion.hair ? 255 : 0)));
+    auto Shade = FLinearColor::FromSRGBColor(Color(rgb(Dhaka::Cast::HairDyes[Motion.hair], Motion.hair ? 255 : 0)));
     Person.Material->SetVectorParameterValue(TEXT("Hair"), Shade);
 }
 
@@ -339,11 +374,24 @@ void FDhakaStage::CheckAnimation()
     const FVector Phone = Gesture(Clip::Idle, 0, TEXT("hand_r")).GetLocation();
     const double Bag = Socket(TEXT("hand_l")).GetLocation().Y;
     const double Eyes = Socket(TEXT("eyes")).GetScale3D().Z;
+    auto CheckGrip = [&](float LeftAmount, float RightAmount)
+    {
+        if (!GeneratedCast)
+            return;
+        FLinearColor L, R;
+        auto* Paint = People.at(Probe.actorKey).Material;
+        if (!Paint->GetVectorParameterValue(FMaterialParameterInfo(TEXT("LeftPalm")), L) ||
+            !Paint->GetVectorParameterValue(FMaterialParameterInfo(TEXT("RightPalm")), R) ||
+            !FMath::IsNearlyEqual(L.A, LeftAmount) || !FMath::IsNearlyEqual(R.A, RightAmount))
+            UE_LOG(LogTemp, Error, TEXT("Dhaka finger pose check failed"));
+    };
+    CheckGrip(1, .75f);
     State.carry = Dhaka::Carry::None;
     State.bag = false;
     State.jog = State.sprint = 1;
     State.phase = .4f;
     const double Lift = Gesture(Clip::Walk, 0, TEXT("foot_l")).GetLocation().Z;
+    CheckGrip(0, 0);
     UE_LOG(LogTemp, Display, TEXT("Dhaka body: phone %s, bag %.1f, eyes %.2f, sprint lift %.1f"),
            *Phone.ToString(), Bag, Eyes, Lift);
     if (FVector::Dist(Phone, FVector(-35, 12, 129)) > 2 || Bag > -32 || Eyes > .1 || Lift < 27)
@@ -359,23 +407,25 @@ void FDhakaStage::CheckAnimation()
     const FVector Brow = Head.InverseTransformPosition(Socket(TEXT("hand_r")).GetLocation());
     UE_LOG(LogTemp, Display, TEXT("Dhaka expression: head %.2f, eye offset %.2f cm, wipe %s"),
            Head.GetUnitAxis(EAxis::X).Y, Gaze.Y, *Brow.ToString());
-    if (Head.GetUnitAxis(EAxis::X).Y < .25 || Gaze.Y > -.15 || FVector::Dist(Brow, FVector(-15.5, 4, 19)) > 2)
+    const FVector WipeTarget = GeneratedCast ? FVector(-22.5, 4, 25) : FVector(-15.5, 4, 19);
+    if (Head.GetUnitAxis(EAxis::X).Y < .25 || Gaze.Y > -.15 || FVector::Dist(Brow, WipeTarget) > 2)
         UE_LOG(LogTemp, Error, TEXT("Dhaka gaze or forehead reach check failed"));
-    if (!Leads.IsEmpty())
+    if (GeneratedCast || !Leads.IsEmpty())
     {
-        // Switch the same component from each lead to a Studio outfit
-        // and back. Verify the gaze actually reaches the cooked material.
+        // Switch outfits on one component and check the cooked gaze parameter.
         State.blink = .75f;
         for (int Design : {1, 2, 0})
         {
             Probe.Id = 50 + Design;
             DrawPerson(Probe, FTransform(Base));
-            auto* Expected = Design == 2 ? Wardrobe[Design].Get() : Leads[Design].Get();
+            auto* Expected = GeneratedCast || Design == 2 ? Wardrobe[Design].Get() : Leads[Design].Get();
             auto* Material = People.at(Probe.actorKey).Material;
             FLinearColor Value;
+            const bool HasGaze = GeneratedCast || Design < 2;
             if (Mesh->GetSkeletalMeshAsset() != Expected || Mesh->GetMaterial(0) != Material ||
-                (Design < 2 && (!Material->GetVectorParameterValue(FMaterialParameterInfo(TEXT("Gaze")), Value) ||
-                 !FMath::IsNearlyEqual(Value.R, State.eyeSide) || !FMath::IsNearlyEqual(Value.B, State.blink))))
+                (HasGaze && (!Material->GetVectorParameterValue(FMaterialParameterInfo(TEXT("Gaze")), Value) ||
+                             !FMath::IsNearlyEqual(Value.R, State.eyeSide) ||
+                             !FMath::IsNearlyEqual(Value.B, State.blink))))
                 UE_LOG(LogTemp, Error, TEXT("Dhaka lead mesh or eye control check failed for %d"), Design);
         }
     }

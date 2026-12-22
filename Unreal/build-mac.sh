@@ -21,9 +21,11 @@ if [[ ! -f "$road" || ! -f Content/Dhaka/T_RoadNoise.uasset || RoadMaterial.py -
 fi
 if [[ ! -f Content/Dhaka/M_Glazing.uasset || ! -f Content/Dhaka/M_Person.uasset || ! -f Content/Dhaka/M_Dhaka.uasset ||
       ! -s Content/Dhaka/T_LeadWoman.uasset || ! -s Content/Dhaka/T_LeadMan.uasset ||
+      ! -s Content/Dhaka/M_Cast.uasset || Cast.ush -nt Content/Dhaka/M_Cast.uasset ||
       ! -s Content/Dhaka/M_Player.uasset || Materials.py -nt Content/Dhaka/M_Player.uasset ||
       PlayerSurface.ush -nt Content/Dhaka/M_Player.uasset || PlayerShape.ush -nt Content/Dhaka/M_Player.uasset ]]; then
     "$editor" "$project" -run=pythonscript -AllowCommandletRendering -script="$PWD/Materials.py" -unattended -nop4 -stdout
+    test -s Content/Dhaka/M_Cast.uasset
     test -s Content/Dhaka/M_Player.uasset && test -f Content/Dhaka/M_Glazing.uasset && test -f Content/Dhaka/M_Person.uasset && test -f Content/Dhaka/M_Dhaka.uasset
 fi
 for texture in Woman Man; do
@@ -40,7 +42,13 @@ fi
 if [[ ! -e "$people/SK_Lead_00.uasset" && ! -e "$people/SK_Lead_01.uasset" ]]; then
     "$editor" "$project" -run=DhakaRig -Leads -unattended -nop4 -nosound -stdout -NullRHI
 fi
-for asset in SK_Lead_0{0,1} SKEL_Person ABP_Person A_{Idle,Walk,Sleep,Sit,Desk,Reach,Read,Talk,StandTalk,Pedal,Wave,CheckRoad,Browse,Order} SK_Person_0{0..9} SK_Person_{10..57}; do
+# SK_Cast files are generated outputs. Never replace the shared skeleton,
+# hand-edited animation graph or earlier wardrobe during a cast rebuild.
+source ./cast-assets.sh
+if ! cast_meshes_current; then
+    "$editor" "$project" -run=DhakaRig -Cast -unattended -nop4 -nosound -stdout -NullRHI
+fi
+for asset in "${cast[@]}" SK_Lead_0{0,1} SKEL_Person ABP_Person A_{Idle,Walk,Sleep,Sit,Desk,Reach,Read,Talk,StandTalk,Pedal,Wave,CheckRoad,Browse,Order} SK_Person_0{0..9} SK_Person_{10..57}; do
     if [[ ! -s "$people/$asset.uasset" ]]; then
         echo "Missing $asset. Restore it or move $people outside Content and rebuild the entire rig." >&2
         exit 1

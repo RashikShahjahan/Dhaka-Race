@@ -211,3 +211,22 @@ The repackaged game confirmed the setting was active on all eight runs. Each run
 | High | Monsoon | 30.10 | 36.60 | 37.64 | 2 | 3,965 |
 
 No crash recurred in this set. The two affected cases ran first, followed by the other six. Background activity was uncontrolled, so these measurements cannot isolate the effect of the setting. Repeat under sustained load before closing the stability issue.
+
+## G3 characters
+
+The packaged Mac Development build ran at 1440 × 900 on an Apple M4 with 16 GiB of memory. The [48 shoulder checkpoints](g3-checkpoints.csv) matched between M4 and High. The route covers the apartment, stairs, gate, tea exchange, dining area and drive. See the [character gallery instructions](../Unreal/README.md#g3-characters) for the separate wardrobe, hand and seat tests.
+
+Across 13,046 frame records, the route, weather, crowd and traffic fields matched the G2 Mac rendering retest. The wider shoulder offset changed the camera during the corner, handoff, counter, dining and departure sequences. Each completed run met the route median, route and drive 95th percentile and peak memory targets. Six measured intervals exceeded 50 ms.
+
+| Profile | Condition | Median ms | 95th ms | Drive 95th ms | Over 50 ms | Peak MiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| M4 | Daylight | 11.13 | 12.39 | 12.21 | 0 | 3,354 |
+| High | Daylight | 15.47 | 17.00 | 16.94 | 1 | 3,917 |
+| M4 | Sunset | 16.13 | 19.60 | 20.70 | 0 | 3,880 |
+| High | Sunset | 21.96 | 26.88 | 27.75 | 0 | 3,916 |
+| M4 | Night | 15.81 | 19.15 | 20.28 | 0 | 3,879 |
+| High | Night | 22.48 | 27.54 | 29.21 | 2 | 3,912 |
+| M4 | Monsoon | 12.94 | 19.04 | 19.32 | 0 | 3,441 |
+| High | Monsoon | 28.59 | 35.48 | 36.95 | 3 | 4,005 |
+
+The first High daylight and High monsoon launches quit before writing a game log. Both Mac crash reports show Unreal's `FLLMTracker::PopTag` during an AppKit transaction with `-ansimalloc` active. Both runs completed on the next launch. The table covers completed runs only. The intermittent startup crash remains open.

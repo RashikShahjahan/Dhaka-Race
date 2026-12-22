@@ -2,7 +2,9 @@
 
 ## Maya and Rafi
 
-The first outfits use two busts published by Mint under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+The G3 cast uses [original geometry](Unreal/Source/DhakaLife/Cast.h) and [procedural surface colours](Unreal/Cast.ush), including the bodies, faces, hair, clothes and accessories. Animation uses the existing shared skeleton and motion clips.
+
+The earlier G2 first outfits, available with `-DhakaG2Cast`, use two busts published by Mint under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 | Character | Model | Source triangles |
 | --- | --- | ---: |

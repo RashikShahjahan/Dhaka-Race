@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dhaka Life · G3 character review</title>
+<style>
+*{box-sizing:border-box}
+body{color:#173b36;margin:auto;background:#f8f5ed;max-width:1360px;padding:clamp(16px,4vw,52px);font:16px/1.5 system-ui,sans-serif}
+header{border-top:4px solid #173b36;padding-top:18px}
+summary{cursor:pointer;color:#914427;font-weight:600}
+video{display:block;width:100%;max-height:75vh;background:#173b36;margin-top:12px;border-radius:5px}
+small,span{color:#914427;letter-spacing:.1em;text-transform:uppercase;font-weight:650;font-size:13px}
+h1{font:normal clamp(38px,4.6vw,68px)/1.1 Georgia,serif;letter-spacing:-.04em;margin:7px 0}
+nav{display:flex;gap:.5rem;flex-wrap:wrap;position:sticky;top:0;background:#f8f5ed;padding:16px 0}
+button{cursor:pointer;border:1px solid #a4b4a8;background:none;padding:.42em .95em;border-radius:2em;font:inherit;color:inherit}
+button:hover{border-color:currentColor}
+button[aria-pressed=true]{background:#173b36;color:white}
+main{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+figure{margin:0}
+img{width:100%;height:auto;display:block;border-radius:5px;background:#e5dfd0}
+a{display:block}
+figcaption{display:flex;align-items:center;justify-content:space-between;margin-top:6px;font-weight:600}
+footer{margin-top:28px;border-top:1px solid #9baf9e;padding:14px 0}
+@media(max-width:780px){main{grid-template-columns:1fr}button{font-size:.87rem}nav{padding:10px 0}}
+</style>
+<header><small>Dhaka Life · G3</small><h1>Character review</h1></header>
+<!-- motion -->
+<nav aria-label="View"></nav>
+<main></main>
+<footer>56 wardrobe designs and two tea sellers · Mac Development build · High · 1440 × 900</footer>
+<script>
+const nav=document.querySelector('nav'), main=document.querySelector('main')
+const pad=i=>String(i).padStart(2,'0')
+const views={}
+for(const [label,pose] of Object.entries({Standing:'Lineup',Walking:'Walk',Seated:'Sit',Reaching:'Order'})){
+  views[label]=Array.from({length:15},(_,j)=>[
+    pose+'-'+pad(4*j), j===14?'Tea sellers':'Looks '+pad(2*j+1)+' & '+pad(2*j+2),pad(4*j)+' – '+pad(Math.min(4*j+3,57))
+  ])
+}
+views.Expressions=['Smile','Glance','Blink','Speech'].flatMap((action,j)=>
+  ['Maya','Rafi'].map((name,i)=>['Expression-'+pad(i)+'-'+j,name,action]))
+views.Dyes=['Maya','Rafi','Look 02 · Maya','Look 02 · Rafi'].flatMap((name,i)=>
+  ['original','teal'].map(dye=>['Portrait-'+pad(i)+'-'+dye,name,dye]))
+views.Gameplay=['Tote','Phone','Wardrobe','Shoulder','Taxi','Sedan','Van','SUV','Delivery van','Hatchback',
+  'Rickshaw exit','Pavement','Boarding','Bus','Outing','Conversation','Phone grip','Glance','Head turn',
+  'Shopkeeper','Counter reach','Dining','Market','Home','Transit','Salon','Phulbagan'].map((name,i)=>
+  ['Character-'+String(59+20*i).padStart(3,'0'),name,'Frame '+(59+20*i)])
+function show(key){
+  for(const button of nav.children)button.setAttribute('aria-pressed',button.textContent===key)
+  main.replaceChildren()
+  for(const [file,title,detail] of views[key]){
+    const figure=document.createElement('figure')
+    figure.innerHTML='<a href="'+file+'.png"><img width="1440" height="900" loading="lazy" alt="'+key+' · '+title+'" src="'+file+'.png"></a><figcaption>'+title+'<span>'+detail+'</span></figcaption>'
+    main.append(figure)
+  }
+  scrollTo(0,0)
+}
+for(const key of Object.keys(views)){
+  const button=document.createElement('button')
+  button.textContent=key
+  button.onclick=()=>show(key)
+  nav.append(button)
+}
+show('Standing')
+</script>
+</html>

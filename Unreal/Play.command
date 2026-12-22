@@ -8,8 +8,11 @@ if [[ ! -x "$editor" ]]; then
     echo "Set UE_ROOT to the installed Unreal 5.9 directory." >&2
     exit 1
 fi
-if [[ ! -f Binaries/Mac/libUnrealEditor-DhakaLife.dylib || ! -f Binaries/Mac/libUnrealEditor-DhakaRig.dylib ||
+source ./cast-assets.sh
+if ! cast_meshes_current ||
+   [[ ! -f Binaries/Mac/libUnrealEditor-DhakaLife.dylib || ! -f Binaries/Mac/libUnrealEditor-DhakaRig.dylib ||
       ! -f Content/Dhaka/People/ABP_Person.uasset || ! -f Content/Dhaka/M_WeatherParticles.uasset ||
+      ! -s Content/Dhaka/M_Cast.uasset || Cast.ush -nt Content/Dhaka/M_Cast.uasset ||
       ! -f Content/Dhaka/M_WeatherClouds.uasset ]]; then
     ./build-mac.sh
 else

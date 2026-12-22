@@ -5,6 +5,7 @@
 #include "RoomLayout.h"
 #include "../Source/DhakaRig/Studio.h"
 #include "../Source/DhakaRig/Leads.h"
+#include "CastPortrait.h"
 #include <cassert>
 #include <chrono>
 #include <fstream>
@@ -12,6 +13,94 @@
 #include <numeric>
 
 using namespace Dhaka;
+
+static void validateCast(int design)
+{
+    const auto model = Cast::build(design);
+    const auto count = model.verts.size();
+    assert(count && model.weights.size() == count && model.normals.size() == count);
+    assert(model.colors.size() == count && model.dye.size() == count);
+    assert(!model.tris.empty() && model.tris.size() % 3 == 0);
+    for (int index : model.tris)
+        assert(size_t(index) < count);
+    int joints[16]{}, finishes[Cast::Cotton + 1]{};
+    int digits[2][5]{};
+    bool sharedHem = false;
+    float hem = 200, trouserTop = 0;
+    float crown = 0, chin = 200, floor = 200;
+    for (size_t i = 0; i < count; ++i)
+    {
+        const auto n = model.normals[i], p = model.verts[i];
+        assert(std::abs(n.dot(n) - 1) < .002f && std::isfinite(p.dot(p)));
+        int sum = 0;
+        for (auto w : model.weights[i])
+        {
+            assert((w >> 11) < 16);
+            if (w & 2047)
+                ++joints[w >> 11];
+            sum += w & 2047;
+        }
+        assert(sum == 2047);
+        int part = int(model.dye[i].X);
+        if (part == Cast::Trim)
+            hem = std::min(hem, 100 * p.Y);
+        if (part == Cast::Cotton && (model.weights[i][0] >> 11) >= 10)
+            trouserTop = std::max(trouserTop, 100 * p.Y);
+        if (part == Cast::Skin && model.dye[i].Y)
+        {
+            int finger = int(model.dye[i].Y) - 1;
+            int side = p.X > 0;
+            assert(finger >= 0 && finger < 5);
+            assert(model.weights[i][0] == (8 + side) * 2048 + 2047);
+            ++digits[side][finger];
+        }
+        if (part == Cast::Trim && (model.weights[i][1] & 2047) && (model.weights[i][2] & 2047))
+        {
+            assert((model.weights[i][1] >> 11) == 10 && (model.weights[i][2] >> 11) == 11);
+            sharedHem = true;
+        }
+        assert(part >= 0 && part <= Cast::Cotton);
+        ++finishes[part];
+        if (part == Cast::Face || part == Cast::Hair)
+        {
+            assert(model.weights[i][0] == 2 * 2048 + 2047);
+            float height = 100 * p.Y - Proportions::NeckDrop;
+            crown = std::max(crown, height);
+            if (part == Cast::Face)
+                chin = std::min(chin, height);
+        }
+        floor = std::min(floor, 100 * p.Y);
+    }
+    // The irises are painted inside animated lids. All other joints
+    // carry geometry, including both hands and both shoes.
+    for (int i = 0; i < 16; ++i)
+        assert((joints[i] > 0) == (i != 3));
+    for (auto part : {Cast::Skin, Cast::Face, Cast::Hair, Cast::Main, Cast::Trim})
+        assert(finishes[part] > 0);
+    assert((finishes[Cast::Apron] > 0) == (design >= FirstVendor));
+    // A small overlap covers the join without pushing trousers through
+    // the tunic as the thigh swings past the pelvis.
+    assert(sharedHem && trouserTop > hem + 3 && trouserTop < hem + 8);
+    for (const auto& hand : digits)
+        for (int n : hand)
+            assert(n > 0);
+    assert(floor >= -.2f && floor < .5f && crown > 171 && crown < 183);
+    float heads = crown / (crown - chin);
+    assert(heads > 3.7f && heads < 4.4f);
+    if (design < FirstVendor)
+    {
+        Look look{design / 2, 0, 0};
+        const Image icon = Cast::portrait(design % 2, look, {}, {});
+        assert(icon.side == 192 && icon.bytes.size() == 192*192*4);
+        assert(!icon.bytes[3] && icon.bytes[4*(96*192+96)+3] == 255);
+        look.hair = 3;
+        const Image silver = Cast::portrait(design % 2, look, {}, {});
+        const Image dyed = Cast::portrait(design % 2, look, rgb(Palette::Peacock), rgb(Palette::Butter));
+        assert(icon.bytes != silver.bytes && silver.bytes != dyed.bytes);
+        // Garment colour changes must leave the face and hair intact.
+        assert(std::equal(silver.bytes.begin()+40*192*4, silver.bytes.end(), dyed.bytes.begin()+40*192*4));
+    }
+}
 
 static void validateWallFittings()
 {
@@ -2672,6 +2761,7 @@ int main(int argc, char** argv)
     assert(g.city.images.at(-3).side == 192 && g.city.images.at(-4).side == 192);
     for (int i = 50; i < 50 + DesignCount; ++i)
     {
+        validateCast(i - 50);
         const auto& inputMesh = g.city.meshes.at(i);
         assert(inputMesh.weights.size() == inputMesh.verts.size());
         if (i < 52)
