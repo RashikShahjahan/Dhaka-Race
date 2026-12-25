@@ -41,6 +41,11 @@ details{margin-top:24px}summary{cursor:pointer}details img{margin:14px auto;widt
 <tbody></tbody>
 </table></section>
 <p>Drag the slider to compare the same frame. Open a profile link for its full image. Frame times exclude warmup and screenshot readback. Peak memory is the process footprint sampled by Unreal.</p>
+<details id="segments"><summary>Compare frame times along the route</summary>
+<section><table>
+<thead><tr><th>Section</th><th>Run</th><th>Samples</th><th>Median</th><th>95th percentile</th><th>Over 50 ms</th><th>Longest</th><th>Frame</th></tr></thead>
+<tbody id="legs"></tbody>
+</table></section></details>
 <details><summary>View the 200 m route</summary><img src="road-5.svg" alt="Road 5 at Avenue 03, ending before Road 4/A">
 <p><a href="map.json">View source coordinates</a> · Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> under ODbL 1.0. The simulated restaurant uses a mapped restaurant point. Buildings, trading names, service and traffic are fictional.</p></details>
 <script>
@@ -69,10 +74,12 @@ function display(){
   const pair = selected ? [selected.before,selected] : current;
   const body = document.querySelector('tbody');
   body.replaceChildren();
+  const names = [];
   for(const [i,row] of pair.entries()){
     const folder = row.folder || row.profile + '-' + row.condition;
     const name = row.originals ? 'Studio' : i ? 'After' : 'Before';
     const label = selected ? name+' · '+row.profile : row.profile+' · '+(i?'100%':'75%')+(row.originals?' · Studio':'');
+    names.push(label);
     const anchor = get(i?'right':'left'), image = get(i?'second':'first');
     anchor.textContent = image.alt = label;
     anchor.href = image.src = folder + '/' + view.value + '.png';
@@ -92,6 +99,21 @@ function display(){
         warning.textContent = 'Over '+limit+' budget';
         cell.append(warning);
       }
+    }
+  }
+  const legs = get('legs');
+  legs.replaceChildren();
+  get('segments').hidden = !pair.every(row=>row.legs);
+  const sections = {walk:'Walk to tea', leave:'Leave shop', corner:'Corner', board:'Get in car',
+                    return:'Walk home', done:'Finish'};
+  for(const key of Object.keys(pair[0].legs || {})){
+    for(const [i,row] of pair.entries()){
+      const part = row.legs?.[key];
+      if(!part) continue;
+      const tr = legs.insertRow();
+      for(const value of [sections[key] || labels[key] || key, names[i], part.samples, part.median_ms+' ms',
+          part.p95_ms+' ms', part.stalls_over_50ms, part.max_ms+' ms', part.worst_frame])
+        tr.insertCell().textContent = value;
     }
   }
   const frame = current[0].views[view.selectedIndex];

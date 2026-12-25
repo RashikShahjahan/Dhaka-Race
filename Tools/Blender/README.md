@@ -27,6 +27,17 @@ python3 Unreal/bake.py
 
 Display transforms and changes to the example layout stay in Blender. Change `course()` in [buildings.py](../../Unreal/buildings.py) to change the repeated bay layout. Run `buildings_export.py` **without** `--from-blend` only to regenerate the scene and overwrite its masters from [architecture.py](architecture.py) and [facades.py](../../Unreal/facades.py). The other library has its own exporter.
 
+### Preview the G4 shopfronts
+
+Run these commands from the repository root after exporting the modules.
+
+```sh
+python3 Unreal/bake.py
+build/blender/bin/python Tools/Blender/fronts.py
+```
+
+[fronts.py](fronts.py) reads the baked models and uses the packed shop artwork from Buildings.blend. It writes [two fixed views](../../docs/art-direction.md#g4-architecture-preview) to `build/g4/street.png` and `build/g4/detail.png`. The scene includes the laundry and tank from [streetscape.py](../../Unreal/streetscape.py). It leaves the source library unchanged. Use the Unreal [Local guide replay](../../Unreal/README.md#build-and-test) to check the additional canopies and lanterns at real addresses.
+
 ### Preview a district in Blender
 
 After baking, run the command below with a name from [places.json](../../Unreal/Data/City/places.json). It reads the nearest 24 enabled buildings to that district’s anchor and writes a separate scene to `build/Buildings-Sadarghat.blend`. Use `--count` to adjust the sample size. Each parent stores the map coordinates. The preview uses the exported floor rows, orientation, width, depth, height, setback and roof choices. Pavements, traffic, street overlays and rooftop props are added in Unreal.
@@ -46,7 +57,7 @@ Use `build/blender/bin/python Tools/Blender/streets.py --from-blend` from the re
 
 ## Vehicles, street furniture and people
 
-Open [Vehicles.blend](Vehicles.blend) in Blender 4.5 to edit the six cars and vans, motorcycle, six bus liveries, occupants and signal lights. Each vehicle faces Blender +Y. Keep its origin at road level and both axles in body coordinates. The five linked copies of the first bus’s wheels are for display. Cars and buses share [Transit.png](../../Unreal/Data/Art/Transit.png) for printed details. The bus signs use finishes 16 and 17. After changing lamp positions, update `Scene::drawVehicle` in [World.cpp](../../Unreal/Source/DhakaLife/World.cpp).
+Open [Vehicles.blend](Vehicles.blend) in Blender 4.5 to edit the six cars and vans, motorcycle, six bus liveries, occupants, signal lights and river launch. Road vehicles face Blender +Y. Keep their origins at road level and both axles in body coordinates. The launch faces +X and spans 42 by 10 units at the original waterline. The five linked copies of the first bus’s wheels are for display. Cars and buses share [Transit.png](../../Unreal/Data/Art/Transit.png) for printed details. The bus signs use finishes 16 and 17. After changing lamp positions, update `Scene::drawVehicle` in [World.cpp](../../Unreal/Source/DhakaLife/World.cpp).
 
 Open [Dhaka.blend](Dhaka.blend) for the two rickshaws, the façade modules, tea cart, furniture, shopkeepers and three detail levels of each tree. Use the Outliner to isolate parts. Edit geometry in Edit Mode. The object positions and scales arrange the library for viewing. Exports strip these display transforms.
 
@@ -59,6 +70,7 @@ Open [Dhaka.blend](Dhaka.blend) for the two rickshaws, the façade modules, tea 
 | Bus0–5, BusRear, BusFront | Household and ambient buses share the two axle meshes. |
 | Taxi, Sedan, Van, SUV, Delivery, Hatchback, Motorcycle | Each body has matching Rear and Front meshes. |
 | Driver, Passenger, Rider, BrakeLight, Indicator | Seated occupants and active lamp overlays. |
+| Launch | Passenger launch on the Buriganga. Mesh 23 keeps the original river routes. |
 | GalleryBay, SunScreen, BrickScreen | Old Dhaka galleries, Gulshan sun shades and Dhanmondi verandas. These dress the first storey of modular buildings. |
 | ShopBay, TradeSign, ChaCart | Mixed and Old Dhaka shops and pavement tea carts. Tea carts are decorative. |
 | TeaTable | Tea houses and restaurants, alongside Poly Haven chairs, cups and teapots. |
@@ -67,7 +79,7 @@ Open [Dhaka.blend](Dhaka.blend) for the two rickshaws, the façade modules, tea 
 
 ## Unreal previews
 
-[View the bus, motorcycle and six road vehicles in the packaged Mac app](../../docs/blender/Vehicles.jpg)
+[View the G5 fleet in the packaged Mac app](../../docs/art-direction.md#g5-in-the-game)
 
 | Old Dhaka | Sadarghat |
 | --- | --- |
@@ -77,7 +89,7 @@ Open [Dhaka.blend](Dhaka.blend) for the two rickshaws, the façade modules, tea 
 
 | Cycle rickshaw | CNG |
 | --- | --- |
-| ![Floral tail panel and folding hood](../../docs/blender/Traffic-179.jpg) | ![Passenger compartment and driver](../../docs/blender/Traffic-139.jpg) |
+| ![Floral tail panel and folding hood](../../docs/g5-rickshaw.jpg) | ![Passenger compartment and driver](../../docs/g5-cng.jpg) |
 | ![Shopkeeper serving tea](../../docs/blender/Character-439.jpg) | ![Table with Poly Haven chairs and cups](../../docs/blender/Character-479.jpg) |
 
 ## Export edits
@@ -102,7 +114,7 @@ ue="${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}"
     "$PWD/Unreal/DhakaLife.uproject" -run=DhakaRig -Vendors -unattended -nop4 -nosound -NullRHI
 ```
 
-To recreate Dhaka.blend only, run `build/blender/bin/python Tools/Blender/export.py` **without** `--from-blend`. This replaces that scene and its GLBs, including manual edits. Vehicles.blend is a separate source file. The generator uses [market.py](market.py), the existing transit fittings and axles, and the first two dressed meshes in Studio.gz.
+To recreate Dhaka.blend only, run `build/blender/bin/python Tools/Blender/export.py` **without** `--from-blend`. This replaces that scene and its GLBs, including manual edits. Vehicles.blend is a separate source file. The generator uses [market.py](market.py), [rickshaws.py](rickshaws.py), and the first two dressed meshes in Studio.gz.
 
 ## Check the result
 
@@ -120,10 +132,13 @@ Run these commands from the repository root to replace the named meshes in both 
 
 ```sh
 python3 Tools/Blender/canopy.py
-build/blender/bin/python Tools/Blender/refine.py --trees --botany --fleet
-Unreal/build-mac.sh
+build/blender/bin/python Tools/Blender/refine.py --trees --botany
+build/blender/bin/python Tools/Blender/refine.py --fleet --rickshaws
+python3 Unreal/bake.py
 ```
 
 [canopy.py](canopy.py) draws the leaf atlas and places branches and foliage at three distances. Finish 79 uses U from −4 to −3. This maps to the left half of Canopy.tga, with rain trees above and palm leaflets below. [botany.py](botany.py) also uses U from −6 to −5 for four tiles in the right half of the atlas. They hold mango and mast tree leaves, fan palm blades and flower clusters. Bark keeps U = −2.
 
-[fleet.py](fleet.py) fits the six car and van bodies to their existing dimensions. [cabin.py](cabin.py) builds seats, steering wheels, consoles, mirrors, belts and trim. [streetscape.py](../../Unreal/streetscape.py) fits out bus and CNG interiors at bake time. The fleet generator also builds the shared bus wheels and clusters two dressed Studio meshes into seated figures. The origin for these figures is at eye height. The bus bodies, motorcycle and working lamps are edited separately in Vehicles.blend.
+[fleet.py](fleet.py) fits the six car and van bodies to their existing dimensions. [cabin.py](cabin.py) builds seats, steering wheels, consoles, mirrors, belts and trim. [streetscape.py](../../Unreal/streetscape.py) fits out bus and CNG interiors at bake time. [occupants.py](occupants.py) builds seated figures with eye-level origins and the working lights. [coaches.py](coaches.py) builds buses and the motorcycle. [launch.py](launch.py) builds the double-deck passenger boat.
+
+For G5 transport alone, run the last two commands. `--fleet` replaces 35 masters in Vehicles.blend. `--rickshaws` replaces the cycle and CNG bodies and four axles in Dhaka.blend. Keep the cycle seats and crank aligned with [Rickshaw.h](../../Unreal/Source/DhakaLife/Rickshaw.h). The bus doors, steps and seats use a common opening centred at local Z 0.22 in game coordinates. Check the result with the [packaged transport gallery](../../Unreal/README.md#g5-transport).

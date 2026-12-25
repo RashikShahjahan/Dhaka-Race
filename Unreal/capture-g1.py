@@ -62,6 +62,16 @@ def stats(rows):
                 max_ms=round(times[-1], 2), stalls_over_50ms=sum(t > 50 for t in times))
 
 
+def leg_stats(rows):
+    """Keep the same warmup and readback exclusions as the full route."""
+    sections = {}
+    for row in rows:
+        if row['ms']:
+            sections.setdefault(row['leg'], []).append(row)
+    return {leg: dict(stats(samples), worst_frame=int(max(samples, key=lambda r: float(r['ms']))['frame']))
+            for leg, samples in sections.items()}
+
+
 def budget_misses(profile, route, drive, peak_bytes):
     """Return exceeded limits, using the reported precision for frame times."""
     median, p95 = BUDGETS[profile]
@@ -123,7 +133,7 @@ def summarize(folder, profile, condition, shoulders=False):
     return dict(hardware=hardware.group(1), profile=profile, condition=condition,
                 originals='-DhakaOriginals' in log,
                 peak_mib=round(peak / 2**20), budget_misses=budget_misses(profile, route_stats, drive_stats, peak),
-                route=route_stats, drive=drive_stats, views=views,
+                route=route_stats, drive=drive_stats, legs=leg_stats(rows), views=views,
                 baseline_changes=baseline_changes(views, condition) if shoulders else {})
 
 

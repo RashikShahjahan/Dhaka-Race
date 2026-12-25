@@ -151,7 +151,7 @@ class FDhakaStage
     double ReplayStart = 0;
     int32 SkipUntil = 0;
     void RecordStreetFrame(double Start);
-    bool CharacterPreview = false, TrafficPreview = false;
+    bool CharacterPreview = false, TrafficPreview = false, FleetPreview = false;
     bool MotionPreview = false;
     bool StreetPreview = false;
     int32 PreviewSite = -1;

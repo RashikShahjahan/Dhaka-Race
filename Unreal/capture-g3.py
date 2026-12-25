@@ -2,43 +2,14 @@
 import argparse
 from pathlib import Path
 import shutil
-import struct
 import subprocess
 import tempfile
 
-ROOT = Path(__file__).resolve().parent
-CONTAINER = Path.home() / 'Library/Containers/com.YourCompany.DhakaLife/Data/Library/Application Support/Epic/DhakaLife'
+from capture_views import CONTAINER, ROOT, capture
 
 
 def lineup(*poses):
     return [f'{pose}-{index:02d}' for pose in poses for index in range(0, 58, 4)]
-
-
-def capture(out, name, flags, shots):
-    print(name, flush=True)
-    with tempfile.TemporaryDirectory(dir=CONTAINER, prefix='G3-') as userdir:
-        command = [str(ROOT / 'PlayPackaged.command'), f'-UserDir={userdir}', *flags, '-DhakaProfile=High',
-                   '-ResX=1440', '-ResY=900', '-RenderOffscreen', '-unattended', '-nosound', '-NoVSync', '-stdout']
-        log = out / f'{name}.log'
-        with log.open('w') as stream:
-            subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT, check=True, timeout=300)
-        text = log.read_text(errors='replace')
-        checks = ('Dhaka loaded 58 skeletal designs', 'Dhaka ABP test:', 'Dhaka gestures:',
-                  'Dhaka body:', 'Dhaka expression:')
-        if 'LogTemp: Error:' in text or 'Failed to compile Material' in text or not all(c in text for c in checks):
-            raise ValueError(f'Check character and animation setup in {log}')
-        if '-DhakaPortraits' in flags or '-DhakaLineup' in flags or '-DhakaFitting' in flags:
-            if any(Path(userdir).rglob('*.sav')):
-                raise ValueError(f'Wardrobe run wrote a save. See {log}')
-        for shot in shots:
-            path = Path(userdir) / 'Saved' / f'{shot}.png'
-            with path.open('rb') as image:
-                header = image.read(24)
-            if header[:8] != b'\x89PNG\r\n\x1a\n' or struct.unpack('>II', header[16:24]) != (1440, 900):
-                raise ValueError(f'Unexpected screenshot for {shot}')
-            dest = out / f'{shot}.png'
-            dest.parent.mkdir(exist_ok=True)
-            shutil.move(path, dest)
 
 
 def gallery(out):

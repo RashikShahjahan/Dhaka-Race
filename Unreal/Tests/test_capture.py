@@ -2,14 +2,38 @@
 import csv
 from pathlib import Path
 import runpy
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
 capture = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'capture-g1.py'))
+with patch.object(sys, 'path', [str(capture['ROOT']), *sys.path]):
+    transport = runpy.run_path(str(capture['ROOT'] / 'capture-g5.py'))
 
 
 class CaptureTest(unittest.TestCase):
+    def test_transport_gallery_checks_the_trip(self):
+        with TemporaryDirectory() as tmp:
+            log = Path(tmp) / 'Transport.log'
+            lines = []
+            for i in transport['TRIP']:
+                cash = 2500 - 63 * (i >= 163) - 10 * (i >= 237)
+                bus = 0 if 237 <= i <= 267 else -1
+                lines.append(f'Transport {i} drive={int(i == 53)} speed={8.1 if i == 53 else 0} '
+                             f'hire={max(0, i - 145)} bus={bus} cash={cash}')
+            trip = '\n'.join(lines)
+            log.write_text(trip)
+            records = transport['trip_records'](log)
+            self.assertEqual(records['Transport-053'], '29 km/h · Tk 2500')
+            self.assertEqual(records['Transport-175'], '30.0 m · Tk 2437')
+            self.assertEqual(records['Transport-302'], 'Tk 2427')
+            for old, new in [('Transport 141', 'missing'), ('speed=8.1', 'speed=0'), ('hire=30', 'hire=18'),
+                             ('cash=2437', 'cash=2500'), ('bus=0', 'bus=-1'), ('cash=2427', 'cash=2437')]:
+                with self.subTest(old=old), self.assertRaises(ValueError):
+                    log.write_text(trip.replace(old, new))
+                    transport['trip_records'](log)
+
     def test_original_heads_are_opt_in(self):
         def replay(command, **options):
             user = next(arg.split('=', 1)[1] for arg in command if arg.startswith('-UserDir='))
@@ -46,6 +70,15 @@ class CaptureTest(unittest.TestCase):
         for value in ('', '0', 'nan', 'inf'):
             with self.assertRaises(ValueError):
                 capture['stats']([{'ms': value}])
+
+    def test_leg_times(self):
+        rows = [dict(leg=leg, ms=ms, frame=str(i)) for i, (leg, ms) in enumerate(
+                [('gate', ''), ('corner', '10'), ('corner', ''), ('drive', '50'), ('corner', '103')])]
+        legs = capture['leg_stats'](rows)
+        self.assertEqual(list(legs), ['corner', 'drive'])
+        self.assertEqual(legs['corner'], dict(samples=2, median_ms=56.5, p95_ms=103,
+                                              max_ms=103, stalls_over_50ms=1, worst_frame=4))
+        self.assertEqual(legs['drive']['stalls_over_50ms'], 0)
 
     def test_shoulder_checkpoints(self):
         with (capture['ROOT'].parent / 'docs/g1-checkpoints.csv').open() as file:

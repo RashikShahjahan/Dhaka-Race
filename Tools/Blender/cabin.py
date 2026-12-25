@@ -1,19 +1,20 @@
 """Cabin assemblies in road coordinates. The seat reference is the driver's eye."""
 from math import cos, sin, tau
+from palette import paint as P
 from vehicles import BLACK, METAL, INSET, oval
 
-VINYL = (0x353c3c, 247)
-BELT = 0x25292c
-SEAM = 0x998b73
+VINYL = (P.Ink, 247)
+BELT = P.Ink
+SEAM = P.Butter
 
 
 def wheel(b, x, y, z, radius, dash, belt):
     def rim(t):
         return (x+radius*cos(t), y+radius*.88*sin(t), z+radius*.47*sin(t))
-    for j in range(24):
-        a, end = rim(tau*j/24), rim(tau*(j+1)/24)
+    for j in range(16):
+        a, end = rim(tau*j/16), rim(tau*(j+1)/16)
         b.tube(a,end,.0038,BLACK,6)
-        if j in (0,12,18):
+        if j in (0,8,12):
             b.tube((x,y,z),a,.0049,VINYL,5)
     b.tube((x,y,z),(x,belt-.016,dash-.022),.009,BLACK,7)
     # A pair of hands wraps the wheel at nine and three. Driver arms finish
@@ -28,7 +29,7 @@ def wheel(b, x, y, z, radius, dash, belt):
             b.tube((xg+side*.006,y+dy,z+.47*dy),(xg-side*.003,y+dy,z+.006+.47*dy),.0022,skin,5)
         b.tube((xg,y+.004,z-.006),(xg-side*.009,y+.009,z),.0032,skin,6)
     oval(b,x,y,z,.014,.012,.009,VINYL)
-    b.box(x,y,z-.009,.008,.003,.002,METAL)
+    b.box(x,y,z-.009,.008,.003,.002,(P.Butter,75))
 
 
 def chair(b,x,eye,z,cloth):
@@ -53,8 +54,8 @@ def interior(b,name,w,l,front,back,hood,roof,belt):
     x = w*.43
     z = (front-.15)*l
     eye = roof-.071
-    cloth = ({'taxi':0x76604c,'sedan':0x8a8071,'suv':0x66514a,
-              'hatchback-sports':0x514650}.get(name,0x525967),247)
+    cloth = ({'taxi':P.Chai,'sedan':P.Peacock,'suv':P.River,
+              'hatchback-sports':P.Plum}.get(name,P.Bottle),247)
     for side in (-1,1):
         chair(b,side*x,eye,z-.038,cloth)
         # Interior pull, armrest, window switch and belt guide.
@@ -72,18 +73,18 @@ def interior(b,name,w,l,front,back,hood,roof,belt):
     dash = (hood-.1)*l
     b.box(0,belt-.021,dash,1.535*w,.047,.074,VINYL)
     b.box(0,belt+.003,dash,1.525*w,.006,.073,BLACK)
-    b.box(0,belt-.012,dash-.038,1.51*w,.005,.003,METAL)
+    b.box(0,belt-.012,dash-.038,1.51*w,.005,.003,(P.Butter,75))
     b.box(-x,belt-.018,dash-.041,.039,.006,.003,BLACK)
     oval(b,x,belt+.002,dash-.031,.047,.018,.033,BLACK)
     for j in (-1,1):
         gx=x+.018*j
         b.tube((gx,belt,dash-.052),(gx,belt,dash-.068),.014,METAL,12)
         b.tube((gx,belt,dash-.068),(gx,belt,dash-.07),.012,INSET,12)
-        b.tube((gx,belt,dash-.071),(gx+.006*j,belt+.008,dash-.071),.001,0xe58b48,3)
+        b.tube((gx,belt,dash-.071),(gx+.006*j,belt+.008,dash-.071),.001,P.Mango,3)
         for k in range(4):
             b.box(.021*j,belt-.004+.003*k,dash-.038,.031,.001,.003,INSET)
     b.box(0,belt-.029,dash-.041,.066,.036,.007,BLACK)
-    b.box(0,belt-.029,dash-.045,.055,.026,.002,0x497477)
+    b.box(0,belt-.029,dash-.045,.055,.026,.002,P.Peacock)
     b.box(0,belt-.066,z+.047,.042,.029,.108,VINYL)
     b.tube((0,belt-.056,z+.062),(0,belt-.029,z+.058),.003,METAL,5)
     oval(b,0,belt-.026,z+.058,.008,.008,.009,BLACK)
@@ -93,8 +94,9 @@ def interior(b,name,w,l,front,back,hood,roof,belt):
     b.panel([(x+.039,eye-.037,z+.024),(x+.032,eye-.035,z+.024),
              (x-.049,eye-.122,z+.026),(x-.042,eye-.124,z+.026)],BELT)
     # Roof lining and rear-view mirror. The mirror is visible through the windshield.
-    b.box(0,roof-.019,(front+back)*l*.5,1.31*w,.004,(front-back)*l*.74,0x787569)
-    mirror = front*l+.013
+    # Leave .055 clear above the eye, even under the padded headlining.
+    b.box(0,roof-.012,(front+back)*l*.5,1.27*w,.004,(front-back)*l*.74,P.Cream)
+    mirror = front*l+.005
     b.tube((0,roof-.022,mirror),(0,roof-.047,mirror),.004,BLACK)
     b.box(0,roof-.049,mirror,.061,.017,.009,BLACK)
     b.box(0,roof-.049,mirror-.005,.056,.013,.002,METAL)

@@ -10,7 +10,7 @@ HERE = Path(__file__).resolve().parent
 UE = HERE.parents[1] / 'Unreal'
 sys.path[:0] = [str(HERE), str(UE)]
 from models import JOINTS, STRIDES, number, read
-from transit import motor_axle
+import rickshaws
 import market
 
 ART = UE/'Data/Art'
@@ -151,13 +151,9 @@ def main():
     color.layer_name = 'Paint'
     color.location = (-440,310)
     mat.node_tree.links.new(color.outputs[0],nodes['Principled BSDF'].inputs['Base Color'])
-    for name,part in [('Cycle',market.rickshaw()),('FrontWheel',market.wheelset(True)),
-                      ('RearWheels',market.wheelset(False))]:
-        export(name,part,(-3,0,0),3.6)
-    export('CNG',market.auto(),(-5,0,0),4)
-    for front in (False,True):
-        axle = motor_axle(front)
-        export('CNGFront' if front else 'CNGRear',(axle,),(-5,0,0),4)
+    for name,parts in rickshaws.masters():
+        motor = name.startswith('CNG')
+        export(name,tuple(parts),(-5 if motor else -3,0,0),4 if motor else 3.6)
     export('GalleryBay',market.gallery(),(0,3,3.05))
     export('SunScreen',market.sun_screen(),(-3,3,3.05))
     export('BrickScreen',market.brick_screen(),(3,3,3.05))

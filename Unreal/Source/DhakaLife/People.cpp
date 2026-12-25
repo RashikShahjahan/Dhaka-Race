@@ -112,6 +112,7 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
         Person.Colors = Colors;
     }
     auto* Anim = CastChecked<UDhakaAnim>(Mesh->GetAnimInstance());
+    const bool NewAction = Changed || Anim->Action != int32(Motion.clip);
     Anim->Action = int32(Motion.clip);
     Anim->ActivityTime = Motion.activityTime;
     Anim->StrideTime = Motion.phase;
@@ -193,7 +194,10 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     Anim->Grounded = Motion.clip != Clip::Pedal && Motion.clip != Clip::Sleep && Motion.recline < .01f;
     if (Anim->Grounded)
     {
-        const bool Boarding = Game.avatar.transfer && D.actorKey.first == Role::Player;
+        // The cycle passenger's local floor is the footboard. Projecting
+        // through it onto the asphalt would also drag the hips off the seat.
+        const bool LocalFloor = (Game.avatar.transfer && D.actorKey.first == Role::Player) ||
+                                (Street && Motion.clip == Clip::Sit);
         const double Scale = Transform.GetScale3D().Z;
         const double Base = Transform.GetLocation().Z;
         const bool Reset =
@@ -204,12 +208,12 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
             // Project the last evaluated ankle through the new component transform.
             const FVector Foot = Mesh->GetSocketLocation(Side ? TEXT("foot_r") : TEXT("foot_l"));
             double Floor =
-                Street && !Boarding ? 100 * Game.city.streetHeight({float(Foot.Y / 100), float(-Foot.X / 100)}) : Base;
+                Street && !LocalFloor ? 100 * Game.city.streetHeight({float(Foot.Y / 100), float(-Foot.X / 100)}) : Base;
             FVector Normal = FVector::UpVector;
             FVector Origin(Foot.X, Foot.Y, Base);
             FHitResult Hit;
             const FVector Offset(0, 0, Scale * 26);
-            if (!Boarding &&
+            if (!LocalFloor &&
                 WorldRoot->GetWorld()->LineTraceSingleByChannel(Hit, Origin + Offset, Origin - Offset,
                                                                 ECC_Visibility) &&
                 Hit.ImpactNormal.Z > .68 && (!Street || Hit.ImpactPoint.Z >= Floor))
@@ -227,10 +231,25 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
         }
     }
     // Drive once from simulation time, before reading hand sockets for props.
-    const float Delta =
+    float Delta =
         D.actorKey.first == Role::Player && Game.scene.frameDt > 0 ? Game.scene.frameDt : Game.scene.animationDt;
+    // A rider can appear already aboard, including while the clock is
+    // paused. Complete the graph's .38 s blend before the first draw so
+    // a recycled standing pose cannot intersect the canopy. Keep the
+    // ordinary blend for a passenger actually climbing onto the bench.
+    if (Street && NewAction && (Motion.clip == Clip::Pedal || Motion.clip == Clip::Sit) &&
+        !(Game.avatar.transfer && ActorRole == Role::Player))
+        Delta = .4f;
     Mesh->TickAnimation(Delta, false);
     Mesh->RefreshBoneTransforms();
+    if (FleetPreview && SmokeFrame == 139 && Motion.clip == Clip::Sit)
+    {
+        const double Hip = Mesh->GetSocketTransform(TEXT("pelvis"), RTS_Component).GetLocation().Z;
+        const FVector Foot = Mesh->GetSocketTransform(TEXT("foot_l"), RTS_Component).GetLocation();
+        UE_LOG(LogTemp, Display, TEXT("Dhaka cycle seat: pelvis %.1f cm, ankle %s"), Hip, *Foot.ToString());
+        if (Hip < 46 || Hip > 64 || Foot.X > -25 || FMath::Abs(Foot.Z - 10) > 5)
+            UE_LOG(LogTemp, Error, TEXT("Dhaka passenger missed the bench or footboard"));
+    }
 
     // Curl fingers independently around a handle or phone. Leave the
     // palm open for the saucer and forehead wipe. Clear a pooled grip.

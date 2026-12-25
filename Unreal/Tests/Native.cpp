@@ -3,6 +3,7 @@
 #include "Pavement.h"
 #include "StreetContact.h"
 #include "RoomLayout.h"
+#include "Rickshaw.h"
 #include "../Source/DhakaRig/Studio.h"
 #include "../Source/DhakaRig/Leads.h"
 #include "CastPortrait.h"
@@ -2125,6 +2126,23 @@ static void validateLocalGuide(const string& data)
             }));
             assert(std::any_of(scene.draws.begin(), scene.draws.end(), [&](const Draw& draw)
             { return draw.Id == ServingLantern && (draw.Origin.flat() - door.point).length() < 3; }));
+            // Approach from each side with street collision enabled. Resolve
+            // the live prompt so a neighbouring sign cannot pass for this door.
+            V2 facing = forward(a.yaw);
+            for (float side : {-.32f, .32f})
+            {
+                V2 start = door.point + facing.side() * side - facing * .16f;
+                start = g.transport.walk(start, {});
+                a.center = g.transport.walk(start, door.point - start);
+                scene.drawWorld();
+                const auto& target = g.actions.prompt;
+                assert(target.kind == Target::Store && target.id == site && target.sign == door.sign);
+                V2 position = a.center;
+                g.actions.interact();
+                assert(a.room.site == site && a.room.sign == door.sign);
+                g.actions.exitBuilding();
+                assert(!a.room && (a.center - position).length() < .001f);
+            }
             ++stops;
         }
     assert(stops == 300 && std::all_of(styles.begin(), styles.end(), [](int count) { return count > 0; }));
@@ -2192,7 +2210,8 @@ static void validateLocalGuide(const string& data)
     g.actions.choose(int(order - options.begin()));
     assert(g.household.budget.funds == cash - price && g.household.bag.back() == pick.item);
     listed(pick.count - 1);
-    std::cout << "Local guide passed, " << stops << " storefronts, " << styles.size()
+    std::cout << "Local guide passed, " << stops << " storefronts, " << 2 * stops
+              << " approaches, " << styles.size()
               << " profiles, handoff, closures, stock and reversing lights" << std::endl;
 }
 
@@ -2580,6 +2599,41 @@ static void validateCharacterSetup(const string& data, const string& file)
     assert(!a.hire.nodes.empty() && restored.household.budget.funds == cash - fare);
     restored.tick(walk);
     assert(a.travelled > 0 && a.inVehicle());
+    // The moving hire carries two animated people. Resolve their origins
+    // back into chassis space so a sloping road doesn't change the test.
+    const auto& draws = restored.scene.draws;
+    auto chassis = std::find_if(draws.begin(), draws.end(), [&](const Draw& d)
+    {
+        return d.Id == 621 && (d.Origin.flat() - a.center).length() < .001f;
+    });
+    assert(chassis != draws.end());
+    auto mounted = [&](ActorKey key, Clip clip, V3 seat)
+    {
+        auto& motion = restored.scene.animations.at(key);
+        assert(motion.clip == clip);
+        V3 delta = motion.origin - Rickshaw::mount(*chassis, seat);
+        assert(delta.dot(delta) < .000001f);
+        auto pose = sample(restored, clip, motion.phase, motion.activityTime * tau / 6);
+        auto socket = [&](int i)
+        {
+            V3 p = pose[i].point(bind[i]) * (Rickshaw::RiderScale / Rickshaw::Scale);
+            return seat + V3{-p.X, p.Y, -p.Z};
+        };
+        if (clip == Clip::Sit)
+        {
+            assert(std::abs(socket(0).Y - .308f) < .025f);
+            for (int foot : {14, 15})
+            {
+                auto ankle = socket(foot);
+                assert(ankle.Z > -.13f && ankle.Z < -.04f);
+                assert(std::abs(ankle.Y - .19f) < .01f);
+            }
+        }
+        else
+            assert(std::abs(socket(0).Y - .253f) < .04f && std::abs(socket(0).Z - .038f) < .01f);
+    };
+    mounted({Role::Rider, -1}, Clip::Pedal, Rickshaw::Saddle);
+    mounted({Role::Player, restored.household.selected}, Clip::Sit, Rickshaw::Bench);
     restored.sim.speed = 3;
     for (int i = 0; i < 500 && a.inVehicle(); ++i)
         restored.navigate(walk);

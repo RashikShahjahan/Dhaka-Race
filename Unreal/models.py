@@ -6,7 +6,7 @@ import struct
 
 import buildings
 from palette import paint as P, repaint
-from streetscape import additions, transit_cabin
+from streetscape import additions, bus_door, cycle_lap, transit_cabin
 
 
 # IDs are shared with layout.cpp and World.cpp. Landmark IDs follow the place table.
@@ -116,7 +116,7 @@ def glb(path, extra=None, *, prop=None, workshop=False, person=False):
             if sorted(names) != sorted(['root', *JOINTS]):
                 raise ValueError(f'Expected the Dhaka skeleton in {path}')
             joint_ids = [-1 if name == 'root' else JOINTS.index(name) for name in names]
-    # Landmark signs and the ferry's decals are separate transformed meshes.
+    # Landmark signs are separate transformed meshes.
     # The studio's street facades instead share one coordinate system across layers.
     layers = doc['meshes'] if name in STREET[:16] else doc['meshes'][:1]
     if prop:
@@ -281,8 +281,14 @@ def traffic_parts(data):
         return glb(path, workshop=True)
 
     for slot, name in enumerate(('Driver', 'Passenger', 'Rider', 'BrakeLight', 'Indicator'), 44):
-        yield slot, name, load(name)
+        figure = load(name)
+        yield slot, name, figure
+        if name == 'Rider':
+            yield 49, 'CyclePassenger', combined_vehicle((figure, cycle_lap()))
 
+    doors = (bus_door(-1), bus_door(1))
+    for i, panel in enumerate(doors):
+        yield 907+i, ('BusLeft', 'BusRight')[i], panel
     axles = {}
     for model, name in TRAFFIC.items():
         chassis = 30 if 30 <= model <= 35 else model
@@ -297,7 +303,7 @@ def traffic_parts(data):
         if 30 <= model <= 36:
             body = combined_vehicle((body,transit_cabin(model != 36)))
         yield 600+model, name, body
-        whole = combined_vehicle((body, *axles[chassis]))
+        whole = combined_vehicle((body, *axles[chassis], *(doors if chassis == 30 else ())))
         if model == 30:  # Buses and cars share one print atlas at both distances.
             whole = (*whole[:6], (data / 'Art/Transit.png').read_bytes(), b'')
         yield model, name, whole
@@ -360,7 +366,6 @@ def models(data, places):
     city = data / 'City'
     folder = data / 'Art/Blender'
     sources = {i: name for i, name in enumerate(STREET, 1)}
-    sources[23] = 'ferry'
     for i, place in enumerate(places):
         if place['kind'] == 'landmark':
             sources[200 + i] = place['style']
@@ -418,6 +423,7 @@ def models(data, places):
             for level, lod in street_lods(arrays, shell_faces):
                 append(600 + level * 100 + model, f'{name}_lod{level}', lod)
 
+    append(23, 'Launch', glb(folder/'Launch.glb', workshop=True))
     for kind, name in enumerate(SPECIES):
         for level in range(3):
             asset = name+str(level)

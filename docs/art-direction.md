@@ -2,7 +2,7 @@
 
 ![Tea stall concept with a scalloped canopy, a flowered cup and a painted rickshaw](tea-stall-concept.png)
 
-*Concept art for [the graphics roadmap](../ROADMAP.md#graphics-roadmap). G1 established the palette and shop canopies. G2 brought in softer light and painted surfaces. G3 changes character shapes.*
+*Concept art for [the graphics roadmap](../ROADMAP.md#graphics-roadmap). G1 established the palette and shop canopies. G2 brought in softer light and painted surfaces. G3 changed character shapes. G4 and G5 carried the rounded edges and painted details into buildings and transport.*
 
 ## What the player should notice
 
@@ -32,6 +32,54 @@ From the other side of the road, the canopy should tell you where to get tea. At
 - Use small bevels on corners that catch light. Give awnings, planters and vehicle roofs bigger curves that read from the pavement. Keep building footprints, wheel axles and seat anchors fixed.
 - Aim for matte plaster and broad folds in cloth. Reserve sharp highlights for eyes, glass, glazed cups, brass and rainwater. Keep a soft contact shadow under shoes, wheels and table legs.
 - Fit the new body to the existing standing height. Check an outfit in profile, sitting, reaching and climbing stairs. At the handoff, both faces and the saucer should fit between the player’s shoulder and the sign.
+
+## G5 in the game
+
+The cycle rickshaw carries its most detailed painting on the back, where the rider sees it for most of a trip. A lotus fills the tail panel. Smaller flowers run along the seat, and the folds of the hood repeat the pink, gold and green. The CNG has a lower roof, a single round headlamp and an open grille beside the passenger.
+
+| Cycle rickshaw | CNG |
+| --- | --- |
+| [![Painted lotus, brass trim and a striped folding hood](g5-rickshaw.jpg)](g5-rickshaw.jpg) | [![Green CNG with a driver, passenger and spare room below the roof](g5-cng.jpg)](g5-cng.jpg) |
+| **Saddle and bench** | **Motorcycle** |
+| [![Driver at the pedals and a seated passenger under the canopy](g5-riders.jpg)](g5-riders.jpg) | [![A rider in a two-tone helmet on a pink motorcycle](g5-motorcycle.jpg)](g5-motorcycle.jpg) |
+| **Taxi** | **Delivery van** |
+| [![Yellow cab with a checker stripe and roof sign](g5-taxi.jpg)](g5-taxi.jpg) | [![A mango on the panel behind the van’s cab](g5-van.jpg)](g5-van.jpg) |
+| **Public bus** | **Buriganga launch** |
+| [![Passengers, grab loops and a Bangla sign on a mint bus](g5-bus.jpg)](g5-bus.jpg) | [![Two decks, life rings, fenders and a Bangladesh flag on the river](g5-launch.jpg)](g5-launch.jpg) |
+| **Driving in Banasree** | **Boarding** |
+| [![The sedan between busy pavements with the driving controls visible](g5-drive.jpg)](g5-drive.jpg) | [![Arif stepping onto the bus through the open sliding door](g5-boarding.jpg)](g5-boarding.jpg) |
+| **Driver’s eye on Road 5** | **Reversing** |
+| [![A bus at the junction and pedestrians beside the windscreen](g5-windshield.jpg)](g5-windshield.jpg) | [![Rear of the sedan with brake lamps, white reversing lights and one amber signal](g5-lights.jpg)](g5-lights.jpg) |
+
+The aisle opens onto the steps between two seat rows. Watch the nearest door slide towards the rear and the other door stay closed. On the road, check the gap between tyres and wheel arches as the body tips under braking. Amber turn signals and white reverse lights sit beside the red brake lamps.
+
+These are 1440 × 900 captures from the packaged Mac game on High. Run the [transport gallery](../Unreal/README.md#g5-transport) for all six bus colours, the other cars, rear lights, fare prompts and the return to the pavement. The driver’s-eye view comes from the [Road 5 replay](banasree.md#g5-transport), which compares both graphics profiles in four conditions.
+
+## G4 architecture preview
+
+[![Two samples with arched galleries, rounded window shades, hung laundry and ribbed rooftop tanks](blender/G4-street.jpg)](blender/G4-street.jpg)
+
+These [Blender views](../Tools/Blender/README.md#preview-the-g4-shopfronts) use a fixed arrangement of meshes from the city bake. The Gallery building on the left carries two shop signs. The Courtyard building on the right has a single sign stretching across the frontage. Both keep the original Bangla and English artwork inside a rounded gold rim.
+
+[![A close look at the diamond grilles, shirts and towels above Dhaka Hotel and Cha Ghor](blender/G4-detail.jpg)](blender/G4-detail.jpg)
+
+The brass diamonds sit between the bars of Gallery and Wharf balconies and across the lower half of Courtyard windows. The washing hangs clear of the cables. On the roof, look for three blue ribs and a curved pipe above the tank lid.
+
+## G4 in the game
+
+The [packaged gallery](../Unreal/README.md#g4-architecture) covers seven neighbourhoods. Use the [28 camera records](g4-districts.csv) to compare the same close-ups, streets and rooflines in later builds.
+
+| Old Dhaka | Gulshan |
+| --- | --- |
+| [![Shop signs and painted balconies on the corner in Old Dhaka](g4-old-dhaka.jpg)](g4-old-dhaka.jpg) | [![Office fronts along the divided avenue in Gulshan](g4-gulshan.jpg)](g4-gulshan.jpg) |
+| **Banasree** | **Hatirjheel** |
+| [![Tea counter, canopy and entrance prompt at Shital Tea House](g4-banasree.jpg)](g4-banasree.jpg) | [![Buildings and traffic on both sides of the water](g4-hatirjheel.jpg)](g4-hatirjheel.jpg) |
+
+[![Shirts and towels hang clear of the grille above the tea house in Sadarghat](g4-sadarghat.jpg)](g4-sadarghat.jpg)
+
+At Sadarghat, the clothesline sits above the sign and in front of the brass grille. The Local guide adds a striped canopy and lanterns at the selected door. In Banasree, look for the green and cream stripes above the tea house sign. Office entrances have a higher nameplate, so their canopy fits below it. The lanterns mark busy hours.
+
+The entrance check caught a corner where an approach to Dhaka Hotel from one side selected Mishti Ghor. Narrowing the neighbouring building in Gandaria cleared the turn. The Jurain guide still points to the same hotel. Both approaches now open the intended counter at all 300 guide stops.
 
 ## G3 in the game
 

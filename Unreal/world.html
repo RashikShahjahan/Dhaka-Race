@@ -54,6 +54,7 @@ section{margin:12px 0;padding:10px 0}
 <label><input type="checkbox" id="enabled"> Include in city</label>
 <label>Model<select id="model"></select></label>
 <label id="heightRow">Height multiplier<input type="number" min=".5" max="2" step="any" placeholder="Automatic" id="height"></label>
+<label id="widthRow">Width multiplier<input type="number" min=".6" max="1" step="any" placeholder="Automatic" id="widthScale"></label>
 <button id="reset">Use generated settings</button>
 </div>
 <form id="placement" hidden>
@@ -177,7 +178,7 @@ function draw() {
         ctx.save();ctx.translate(x,z);ctx.rotate(yaw*Math.PI/180);
         ctx.fillStyle=colors[group];
         ctx.globalAlpha=(edit ? edit.enabled!==false : enabled) ? 1 : .18;
-        const a=Math.max(width,3/scale), b=Math.max(depth,3/scale);
+        const a=Math.max(width*(edit?.widthScale??1),3/scale), b=Math.max(depth,3/scale);
         ctx.fillRect(-a/2,-b/2,a,b);
         if(edit || selected===lot) {
             ctx.globalAlpha=1;ctx.lineWidth=2/scale;
@@ -232,21 +233,24 @@ function select(lot) {
         $('model').value=edit?.model ?? '';
         $('heightRow').hidden=group!=='buildings';
         $('height').value=edit?.height ?? '';
+        $('widthRow').hidden=group!=='buildings';
+        $('widthScale').value=edit?.widthScale ?? '';
         $('enabled').checked=edit ? edit.enabled!==false : enabled;
     }
     draw();
 }
 function change() {
-    if(!$('height').reportValidity()) return;
+    if(!valid()) return;
     const edit={enabled:$('enabled').checked};
     if($('model').value) edit.model=$('model').value;
     if($('height').value) edit.height=$('height').valueAsNumber;
+    if($('widthScale').value) edit.widthScale=$('widthScale').valueAsNumber;
     edits[selected[0]]=edit;draw();
 }
 $('fields').onchange=change;
 $('reset').onclick=()=>{delete edits[selected[0]];select(selected)};
 function valid() {
-    return custom() ? $('placement').reportValidity() : $('height').reportValidity();
+    return custom() ? $('placement').reportValidity() : $('height').reportValidity() && $('widthScale').reportValidity();
 }
 function place(template) {
     pending=template;ghost=null;
@@ -305,7 +309,8 @@ function hitTest(items,x,z,pad=4/scale) {
         const dx=x-lot[1],dz=z-lot[2],a=lot[5]*Math.PI/180;
         const u=Math.abs(dx*Math.cos(a)+dz*Math.sin(a)),v=Math.abs(dz*Math.cos(a)-dx*Math.sin(a));
         const d=dx*dx+dz*dz;
-        if(u<lot[6]/2+pad && v<lot[7]/2+pad && d<best) {hit=item;best=d}
+        const width=lot[6]*(edits[lot[0]]?.widthScale??1);
+        if(u<width/2+pad && v<lot[7]/2+pad && d<best) {hit=item;best=d}
     }
     return hit;
 }

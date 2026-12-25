@@ -195,7 +195,7 @@ def generate(name, rule, parcels, sizes, rows=None):
         if lot in edits:
             edit = edits.pop(lot)
             label = f'{name} lot {lot}'
-            fields(edit, {'enabled', 'model', 'height'}, label)
+            fields(edit, {'enabled', 'model', 'height', 'widthScale'}, label)
             enabled = edit.get('enabled', True)
             if type(enabled) is not bool:
                 raise ValueError(f'{label}: expected a boolean for enabled')
@@ -213,6 +213,11 @@ def generate(name, rule, parcels, sizes, rows=None):
                     raise ValueError(f'{label}: height is only valid for buildings')
                 bounded(edit['height'], .5, 2, label + ' height')
                 h = sizes[model][1] * edit['height']
+            if 'widthScale' in edit:
+                if model > 16:
+                    raise ValueError(f'{label}: widthScale is only valid for buildings')
+                bounded(edit['widthScale'], .6, 1, label + ' widthScale')
+                w *= edit['widthScale']
         if enabled:
             result.extend(SITE.pack(x, z, yaw, w, h, d, model))
     if edits and rows is None:

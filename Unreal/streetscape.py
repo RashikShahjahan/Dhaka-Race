@@ -4,6 +4,8 @@ from math import cos, sin, tau, hypot
 import random
 import struct
 
+from palette import paint as P
+
 
 IRON, WOOD, STONE = 0x373639, 0x79422A, (0xBEAC91, 72)
 BRICK = (0xAD5439, 76)
@@ -112,20 +114,44 @@ class StreetKit(Body):
             prev = curr
 
     def washing(self, x, rng):
-        self.cord((x-2.6, 5.98, -.61), (x+2.6, 5.98, -.61), .23, .032)
+        # The gallery cables cross at -1.41. Allow room behind the folds
+        # for the cord, clips and the outermost balcony rails.
+        z = -1.56
+        self.cord((x-2.6, 5.98, z), (x+2.6, 5.98, z), .23, .032)
         for dx in (-2.6, 2.6):
-            self.box(x+dx, 5.98, .18, .07, .07, 1.7, IRON)
+            self.box(x+dx, 5.98, z/2, .07, .07, .12-z, IRON)
+        fabrics = (P.Peacock, P.Coral, P.Butter, P.Mango, P.Indigo, P.Rose)
+        previous = None
         for i in range(5):
             left = x-2.42+i
-            color = rng.choice([0x19877F, 0xD45240, 0xF1D7AF, 0xE39927, 0x39649C, 0xB33156])
+            color = rng.choice(fabrics)
+            if color == previous:
+                color = fabrics[(fabrics.index(color)+3) % len(fabrics)]
+            previous = color
             length = rng.uniform(.72, 1.52)
+            shirt = i in (1, 3)
             def hem(j, t):
                 dx = left+j*.21-x
-                return (x+dx+.13*t, 5.75+.23*(dx/2.6)**2-length*t+.03*sin(j*3.7)*t,
-                        -.61-t*(.16+.1*sin(j*2.5)))
+                # Fold the shoulders in, leaving room for short sleeves.
+                if shirt:
+                    dx = left+.42-x+(j-2)*.146
+                return (x+dx+.09*t, 5.75+.23*(dx/2.6)**2-length*t+.03*sin(j*3.7)*t,
+                        z-t*(.16+.1*sin(j*2.5)))
             for j in range(4):
-                for a, b, tint in ((0, .84, color), (.84, .91, 0xF4D8A2), (.91, 1, color)):
+                for a, b, tint in ((0, .84, color), (.84, .91, P.Cream), (.91, 1, color)):
                     self.panel([hem(j,b), hem(j,a), hem(j+1,a), hem(j+1,b)], tint)
+            if shirt:
+                a,b,c = hem(2,0)
+                self.panel([(a-.105,b,c-.012), (a+.105,b,c-.012),
+                            (a+.01,b-.125,c-.048)], P.Cream)
+            for side in (-1,1):
+                j = 2+2*side
+                a,b,c = hem(j,0)
+                self.box(a,b,c-.022,.052,.14,.06,P.Chai)
+                if shirt:
+                    sleeve = [(a,b,c), (a+.17*side,b-.10,c-.04),
+                              (a+.14*side,b-.32,c-.09), hem(j,.23)]
+                    self.panel(sleeve[::side], color)
 
     def planter(self, x, y, rng):
         self.box(x, y, -.44, 4.2, .42, .83, 0x98492D)
@@ -260,14 +286,26 @@ def roof(unfinished):
         for x in (-6.9, 6.9):
             box(x, 2.95, 0, .42, .4, 13, STONE)
     else:
-        box(0, .19, 0, 2.61, .76, 2.61, STONE)
-        kit.tube((0,.55,0), (0,2.88,0), 1.15, 0x222831, 14)
-        for i in range(5):
-            y = .72+i*.51
-            kit.tube((0,y,0), (0,y+.09,0), 1.19, 0x353D42, 14)
-        kit.tube((0,2.87,0), (0,3.09,0), .57, 0x22282B, 12)
-        box(1.27, 1.62, 0, .12, 3.48, .12, 0x879693)
-        box(.94, 3.32, 0, .77, .12, .12, 0x879693)
+        # One turned shell with rolled ribs and a domed shoulder. Keep the
+        # plinth and inlet inside the original roof socket on setback lots.
+        box(0,.285,0,2.61,.57,2.61,STONE)
+        profile = [(.56,1.01,P.Ink), (.67,1.13,P.Ink)]
+        for y in (.83,1.44,2.05):
+            profile.extend(((y,1.13,P.Ink), (y+.055,1.19,P.River),
+                            (y+.14,1.19,P.River), (y+.195,1.13,P.Ink)))
+        profile.extend(((2.51,1.13,P.Ink), (2.69,1.06,P.Ink), (2.83,.89,P.Ink),
+                        (2.91,.56,P.Ink), (3.01,.56,P.Peacock), (3.08,.48,P.Mint)))
+        prev = None
+        for y,r,colour in profile:
+            ring = [(r*cos(i*tau/14),y,r*sin(i*tau/14)) for i in range(14)]
+            if prev:
+                kit.strip(prev+prev[:1],ring+ring[:1],[colour]*14)
+            prev = ring
+        kit.panel(ring[::-1],P.Peacock)
+        pipe = [(1.27,0,0),(1.27,3.13,0),(1.21,3.26,0),(1.08,3.32,0),
+                (.47,3.32,0),(.34,3.26,0),(.28,3.13,0),(.28,3.05,0)]
+        for a,b in zip(pipe,pipe[1:]):
+            kit.tube(a,b,.06,(P.Butter,74),6)
     return kit
 
 
@@ -320,13 +358,54 @@ def additions(atlas, modules):
         yield i, name, modules[name]
 
 
+def seated_legs(b, x, y, z, knees, floor, cloth):
+    """Sit on a cushion at y, reaching forward along +Z to the footboard."""
+    for side in (-1,1):
+        hip = (x+side*.022,y+.016,z)
+        knee = (x+side*.025,y+.012,knees)
+        ankle = (x+side*.024,floor+.02,knees-.005)
+        b.tube(hip,knee,.02,cloth,8)
+        b.tube(knee,ankle,.016,cloth,8)
+        b.tube((ankle[0],floor+.005,knees+.01),(ankle[0],floor+.018,knees+.01),.019,P.Chai,8)
+        b.box(ankle[0],floor+.004,knees+.008,.034,.008,.055,P.Ink)
+
+
+def cycle_lap():
+    # Bus passengers share the same bust. Only the open cycle needs
+    # the longer seated pose down to its tread, in eye-relative space.
+    b = StreetKit()
+    seated_legs(b,0,.308-.444,0,.13,.166-.444,P.Plum)
+    return b.arrays()
+
+
+def bus_door(side):
+    """One sliding leaf in body space. Its closed position is also baked into the distant bus."""
+    b = StreetKit()
+    x = side*.256
+    b.box(x,.207,.22,.012,.204,.22,(P.Peacock,245))
+    for z in (.118,.322):
+        b.box(x,.323,z,.012,.436,.016,P.Ink)
+    b.box(x,.534,.22,.012,.022,.218,P.Ink)
+    b.box(x,.305,.22,.014,.016,.218,P.Ink)
+    b.panel([(x,y,z) for y,z in ((.312,.125),(.312,.315),(.524,.315),(.524,.125))],
+            (0x354f68,201))
+    for y,colour in ((.278,P.Cream),(.165,P.Mango)):
+        b.box(x,y,.22,.015,.012,.209,(colour,245))
+    b.tube((side*.266,.243,.299),(side*.266,.366,.299),.005,(P.Mango,75))
+    return b.arrays()
+
+
 def transit_cabin(bus):
     """Fittings in chassis coordinates, shared across the bus liveries."""
     b = StreetKit()
     trim = (0xb2aaa0,75)
     black = 0x252526
     if bus:
-        b.box(0,.235,0,.457,.018,1.53,0x484139)
+        # Recess the steps between the two openings. Keep the second
+        # window free for the boarding animation on either pavement.
+        for start, end in ((-.765,.115),(.325,.765)):
+            b.box(0,.235,(start+end)/2,.457,.018,end-start,0x484139)
+        b.box(0,.235,.22,.245,.018,.21,0x484139)
         b.box(0,.344,.741,.436,.063,.107,(0x484641,247))
         b.box(0,.378,.76,.43,.007,.085,black)
         b.tube((.117,.319,.763),(.117,.367,.709),.012,black,8)
@@ -339,18 +418,19 @@ def transit_cabin(bus):
         for s in (-1,1):
             # Aisle rails, grab loops and seat backs aligned to passenger rows.
             b.tube((s*.077,.523,-.751),(s*.077,.523,.621),.004,trim)
-            for row in range(6):
-                z = .444-.222*row
+            for row,z in enumerate((.444,.006,-.154,-.314,-.474,-.634)):
                 x = s*.15
-                b.box(x,.301,z,.139,.023,.119,(0x314b4a,247))
-                b.box(x,.361,z-.054,.14,.129,.023,(0x346161,247))
-                b.box(x,.399,z-.041,.132,.043,.01,(0x937b54,247))
+                b.box(x,.301,z,.139,.023,.119,(P.Bottle,247))
+                b.box(x,.361,z-.054,.14,.129,.023,(P.Peacock,247))
+                b.box(x,.399,z-.041,.132,.043,.01,(P.Butter,247))
                 b.tube((x-.055,.434,z-.054),(x+.055,.434,z-.054),.004,trim)
                 b.tube((s*.077,.522,z),(s*.077,.483,z),.003,0x47362a)
                 b.tube((s*.077,.483,z-.012),(s*.077,.483,z+.012),.004,0xe7ad37)
                 if row%2==0:
                     b.tube((s*.077,.244,z-.057),(s*.077,.534,z-.057),.004,trim)
     else:
+        seated_legs(b,-.05,.249,-.137,-.042,.110,P.Ink)
+        seated_legs(b,0,.198,.067,.117,.110,P.Indigo)
         b.box(0,.269,-.192,.275,.071,.019,(0x6b402c,247))
         b.box(0,.243,-.131,.279,.012,.102,(0x7d482d,247))
         b.box(0,.232,.036,.112,.073,.017,(0x4f362b,247))

@@ -176,6 +176,9 @@ static void drawTests(const char* data)
     {
         return std::count_if(draws.begin(), draws.end(), [&](const Draw& d) { return d.Id == id; });
     };
+    // The launch shares the old long-axis socket, including the waterline.
+    const auto& hull = g.city.meshes.at(23);
+    assert(hull.size.X == 42 && hull.size.Z == 10 && hull.pivot.Y < 0);
     for (int model : {21, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, TrafficMotorcycle})
     {
         Driver d;
@@ -227,11 +230,52 @@ static void drawTests(const char* data)
         size_t triangles = 0;
         for (int i = 0; i < 3; ++i)
             triangles += g.city.meshes.at(draws[i].Id).tris.size();
+        if (model >= 30 && model <= 35)
+        {
+            assert(count(907) == 1 && count(908) == 1);
+            for (int id : {907, 908})
+                triangles += g.city.meshes.at(id).tris.size();
+        }
         draws.clear();
         scene.drawVehicle(model, g.avatar.center + V2{15, 0}, {1, 0}, 1, d, 5);
         assert(draws.size() == 1 && draws[0].Id == model && draws[0].Texture == (printed ? 30 : 0));
         assert(g.city.meshes.at(model).tris.size() == triangles);
     }
+    // A full bus has six pairs of seats. Neither the rider nor the seat
+    // may block the moving panel on either side of the boarding path.
+    for (auto phase : {Transfer::EnterBus, Transfer::ExitBus})
+        for (float side : {-1.f, 1.f})
+        {
+            V2 stop = g.avatar.center, dir = forward(27);
+            g.avatar.center = stop + dir.side() * (.46f * side);
+            g.avatar.startTransfer(phase, stop, dir);
+            for (float elapsed : {0.f, .68f, 1.35f})
+            {
+                g.avatar.transfer.elapsed = elapsed;
+                draws.clear();
+                scene.drawVehicle(30, stop, dir, 1, {}, 40);
+                assert(count(907) == 1 && count(908) == 1 && count(45) + count(46) == 12);
+                bool open = phase == Transfer::EnterBus ? elapsed > 0 : elapsed < 1.35f;
+                for (const auto& part : draws)
+                {
+                    float z = (part.Origin - draws[0].Origin).dot(draws[0].Z);
+                    if (part.Id == 907 || part.Id == 908)
+                    {
+                        bool moving = (part.Id == 907 ? -1 : 1) == side && open;
+                        assert(std::abs(z - (moving ? -.224f : 0.f)) < .0001f);
+                    }
+                    if (part.Id == 45 || part.Id == 46)
+                    {
+                        const auto& person = g.city.meshes.at(part.Id);
+                        assert(std::abs(z - .22f) > .105f + person.size.Z * .5f);
+                        float eye = (part.Origin - draws[0].Origin).dot(draws[0].Y);
+                        assert(eye + person.pivot.Y + person.size.Y < .52f);
+                        assert(std::abs(eye + person.pivot.Y - .3125f) < .024f);
+                    }
+                }
+            }
+            g.avatar.center = stop;
+        }
 }
 
 int main(int argc, char** argv)

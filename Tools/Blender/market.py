@@ -3,11 +3,10 @@ from math import cos, sin, tau, pi
 
 import canopy
 from streetscape import StreetKit, IRON, WOOD
-from vehicles import BLACK, METAL, TYRE
-from transit import cycle, cng, fender, GOLD, GREEN
+from vehicles import BLACK, METAL
 
-RED, TEAL, BLUE = (0xb51b3d, 245), (0x107672, 245), (0x144273, 245)
-MILK, SUN, ROSE = 0xffe8ad, 0xffb024, 0xf44260
+RED, TEAL = (0xb51b3d, 245), (0x107672, 245)
+MILK, SUN = 0xffe8ad, 0xffb024
 BRASS = (0xe4a239, 74)
 
 
@@ -33,107 +32,6 @@ def flower(b, x, y, z, radius, petals, tint, depth=0):
         b.panel([p(0,.12), p(2.5/petals,.59), p(0,1), p(-2.5/petals,.59)], tint)
     b.panel([(x+radius*.22*cos(-i*tau/10), y+radius*.22*sin(-i*tau/10), z-.001)
              for i in range(10)], SUN)
-
-
-def wheelset(front):
-    b = StreetKit()
-    y, z = .103, .322 if front else -.201
-    for x in ([0] if front else [-.178,.178]):
-        def circle(r, dx, a):
-            return (x+dx, y+r*cos(a), z+r*sin(a))
-        last = None
-        for r, dx, color in ((.086,-.004,METAL), (.092,-.006,METAL), (.094,-.007,MILK),
-                             (.1,-.006,TYRE), (.103,0,TYRE), (.1,.006,TYRE), (.094,.007,TYRE),
-                             (.092,.006,MILK), (.086,.004,METAL), (.086,-.004,METAL)):
-            row = [circle(r, dx, tau*i/36) for i in range(37)]
-            if last:
-                b.strip(last, row, [color]*36)
-            last = row
-        b.tube((x-.012,y,z), (x+.012,y,z), .012, METAL, 12)
-        for i in range(24):
-            s = 1 if i%2 else -1
-            a = i*tau/24
-            b.tube(circle(.009,s*.007,a+.48*s), circle(.087,0,a), .00095, METAL, 3)
-            if not i%6:
-                b.tube(circle(.059,0,a), circle(.08,0,a), .0036, RED, 5)
-    return b
-
-
-def rickshaw():
-    b = StreetKit()
-    # Bicycle and rear chassis. The saddle, steps and crank line up with Pedal.
-    for s in (-1,1):
-        for a, end in [((.103,-.201),(.11,.1)), ((.103,-.201),(.267,.046)),
-                       ((.11,.1),(.285,.043)), ((.11,.1),(.215,.276)),
-                       ((.25,.055),(.236,.27)), ((.103,.322),(.234,.268))]:
-            b.tube((s*.012,*a), (s*.012,*end), .006, GREEN, 8)
-        b.tube((s*.074,.31,.21), (0,.315,.244), .005, METAL, 8)
-        b.tube((s*.074,.31,.21), (s*.074,.31,.169), .007, BLACK, 8)
-        b.tube((s*.032,.109,.1), (s*.032,.109+s*.044,.1), .004, METAL)
-        b.box(s*.047,.109+s*.044,.1,.036,.009,.019,BLACK)
-        fender(b,s*.178,.103,-.201,.109,.031,TEAL)
-        b.tube((s*.178,.103,-.201), (s*.168,.213,-.201), .003, METAL)
-        b.box(s*.155,.237,-.219,.014,.082,.224,RED)
-        for j in range(9):
-            b.box(s*.163,.238,-.31+.023*j,.004,.063,.006,GOLD)
-        for h, z in ((.391,-.1),(.391,-.196),(.391,-.315)):
-            b.tube((s*.15,.30,-.27),(s*.164,h,z),.003,BRASS,6)
-        b.tube((s*.164,.39,-.339),(s*.164,.39,-.092),.004,GOLD,6)
-        b.tube((s*.146,.24,-.285), (s*.146,.419,-.324), .007, GOLD)
-    b.tube((0,.215,.276), (0,.315,.244), .01, METAL, 10)
-    b.tube((-.185,.103,-.201), (.185,.103,-.201), .009, IRON)
-    b.box(0,.155,-.081,.288,.016,.151,TEAL)
-    b.box(0,.234,-.227,.305,.11,.224,BLUE)
-    b.box(0,.342,-.312,.31,.144,.039,RED)
-    # Fluted back cushion and framed folk-art panel on the tail.
-    for j in range(-5,6):
-        b.tube((j*.026,.293,-.291), (j*.026,.409,-.291), .015, RED, 10)
-    b.box(0,.302,-.344,.321,.215,.026,TEAL)
-    for y in (.201,.401):
-        b.box(0,y,-.358,.326,.009,.009,GOLD)
-    for s in (-1,1):
-        b.box(s*.156,.301,-.358,.009,.195,.01,GOLD)
-        for j in range(3):
-            flower(b,s*.116,.241+.061*j,-.359,.026,6,MILK)
-    flower(b,0,.302,-.359,.094,12,MILK)
-    flower(b,0,.302,-.361,.077,12,ROSE)
-    flower(b,0,.302,-.363,.041,8,SUN)
-    # Scalloped hood sweeps from a shallow rear bow to a proud front lip.
-    def bow(t, a, offset=0):
-        return ((.164+offset)*cos(a), .39+(.132+.06*t+offset)*sin(a),
-                -.337+.244*t+.026*t*sin(a))
-    for i in range(32):
-        a, end = i*pi/32,(i+1)*pi/32
-        b.panel([bow(0,a),bow(1,a),bow(1,end),bow(0,end)],(RED,RED,ROSE,RED,TEAL,TEAL,BLUE,TEAL)[i%8])
-        for t in (0,.28,.65,.96):
-            b.panel([bow(t,a,.002),bow(t+.034,a,.002),bow(t+.034,end,.002),bow(t,end,.002)],GOLD)
-        if i%2 == 0:
-            x,h,z = bow(1,end)
-            b.tube((x,h,z),(x,h-.019,z),.003,GOLD)
-            b.tube((x,h-.015,z),(x,h-.029,z),.006, (MILK,ROSE,SUN)[i%3])
-        b.panel([(0,.39,-.337),bow(0,a),bow(0,end)],BLUE)
-    flower(b,0,.454,-.339,.058,9,MILK)
-    return b, cycle()
-
-
-def auto():
-    b = StreetKit()
-    # Caged passenger compartment, brass rub rails, painted quarter panels.
-    for s in (-1,1):
-        for i in range(7):
-            z = -.197+i*.018
-            b.tube((s*.153,.235,z),(s*.153,.381,z),.0022,METAL)
-        for y in (.201,.226,.372):
-            b.tube((s*.16,y,-.23),(s*.16,y,-.068),.0028,GOLD)
-        b.tube((s*.15,.379,-.078),(s*.15,.379,.162),.005,BLACK)
-        b.tube((s*.148,.28,-.08),(s*.148,.135,.01),.004,GOLD)
-        for i in range(4):
-            b.box(s*.162,.14+.011*i,-.094,.006,.004,.036,IRON)
-        b.box(s*.094,.308,-.279,.008,.075,.004,METAL)
-    for j in range(-3,4):
-        flower(b,j*.023,.215,-.288,.01,6,MILK)
-    b.box(0,.366,-.273,.174,.013,.008,RED)
-    return b, cng()
 
 
 def gallery():

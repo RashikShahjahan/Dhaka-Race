@@ -4,6 +4,7 @@ import struct
 
 from buildings import FAMILIES, GROUND
 from facades import Facade, lobby, loading_bay, retail
+from palette import paint as P
 from streetscape import StreetKit, STONE, IRON
 
 CREAM, STEEL, BRASS = 0xF6E5BE, (0x35464B, 71), (0xD89C51, 74)
@@ -25,14 +26,60 @@ class Kit(StreetKit):
             l,b,r,t = atlas
             struct.pack_into('<8f', self.uv, len(self.uv)-32, l,b,l,t,r,t,r,b)
 
-    def railing(self, width, z, color, bars=9):
+    def ledge(self, x, y, z, w, h, d, paint, radius):
+        """Round the two exposed corners in plan. Keep the wall seam square."""
+        r = min(radius, d*.95, w*.45)
+        edge = [(-w/2, d/2)]
+        for side in (-1, 1):
+            for i in range(4):
+                angle = pi+(i+(3 if side>0 else 0))*pi/6
+                edge.append((side*(w/2-r)+r*cos(angle), -d/2+r+r*sin(angle)))
+        edge.append((w/2, d/2))
+        bottom, top = [[(x+a, y+b, z+c) for a,c in edge] for b in (-h/2,h/2)]
+        self.panel(bottom, paint)
+        self.panel(top[::-1], paint)
+        self.strip(bottom+bottom[:1], top+top[:1], [paint]*len(edge))
+
+    def sign(self, left, right, lo, hi, z, back, atlas):
+        # The gold bevel stays outside the print. Clip only the background
+        # at the corners, without stretching the Bangla lettering.
+        def rim(depth, margin):
+            points = []
+            for a,b,start in ((left+.13,lo+.13,3), (left+.13,hi-.13,2),
+                              (right-.13,hi-.13,1), (right-.13,lo+.13,0)):
+                for i in range(4):
+                    t = (start-i/3)*pi/2
+                    points.append((a+(.13+margin)*cos(t), b+(.13+margin)*sin(t), depth))
+            return points
+        face, lip, rear = rim(z-.014,0), rim(z,.04), rim(back,.04)
+        self.strip(face+face[:1],lip+lip[:1],[(P.Mango,74)]*len(face))
+        self.strip(lip+lip[:1],rear+rear[:1], [STEEL]*len(face))
+        start = len(self.uv)
+        self.panel(face,0xffffff)
+        u0,v0,u1,v1 = atlas
+        for i,(x,y,_) in enumerate(face):
+            struct.pack_into('<ff',self.uv,start+8*i,
+                             u0+(u1-u0)*(x-left)/(right-left), v0+(v1-v0)*(y-lo)/(hi-lo))
+
+    def grille(self, x, y, z, width, height, count):
+        # Folded flat bars form linked diamonds between the uprights.
+        step = width/count
+        for i in range(count+1):
+            a = x-width/2+i*step
+            self.box(a,y,z,.05,height,.05,STEEL)
+            if i == count:
+                break
+            def loop(inset):
+                return [(a+step/2+dx*(step/2-inset), y+dy*(height/2-inset), z-.026)
+                        for dx,dy in ((-1,0),(0,1),(1,0),(0,-1),(-1,0))]
+            self.strip(loop(.065),loop(0),[BRASS]*4)
+
+    def railing(self, width, z, color):
         self.box(0, .71, z, width, .1, .11, color)
-        self.box(0, 1.19, z, width, .09, .13, color)
+        self.ledge(0, 1.19, z, width, .11, .18, color, .12)
         self.box(0, .43, z, width, .5, .16, color)
         self.lod = 0
-        for i in range(bars):
-            x = (i/(bars-1)-.5)*(width-.06)
-            self.box(x, .94, z, .046, .46, .045, STEEL)
+        self.grille(0,.95,z,width-.08,.41,6)
 
     def arch(self, w, y, rise, trim):
         # Extruded elliptical archivolt and keystone.
@@ -66,7 +113,10 @@ def bay(style):
     k.lod = 1
     for s in (-1,1):
         box(s*(w+.1)/2,y,-.073,.1,h+.18,.17,STEEL if glazed else accent)
-    box(0,y-h/2,-.11,w+.3,.115,.31,accent)
+    if side:
+        box(0,y-h/2,-.11,w+.3,.115,.31,accent)
+    else:
+        k.ledge(0,y-h/2,-.11,w+.3,.115,.31,accent,.18)
     box(0,y+h/2,-.075,w+.24,.1,.19,accent)
     k.lod = 0
     box(0,y,-.067,.067,h,.108,STEEL)
@@ -84,21 +134,23 @@ def bay(style):
                 box(x,2.13+j*.086,-.28,.44+.08*j,.08,.71+j*.06,CREAM)
         k.arch(1.53,2.28,.79,accent if style=='Arcade' else CREAM)
         if style=='Gallery':
-            box(0,.23,-.5,3.74,.16,1.07,accent)
+            k.ledge(0,.23,-.5,3.74,.16,1.07,accent,.29)
             k.railing(3.69,-.94,accent)
             for i in range(5):
                 box((i-2)*.68,.43,-1.03,.52,.31,.05,BRASS)
         else:
             for s in (-1,1):
                 box(s*.58,1.55,-.11,.08,1.73,.18,CREAM)
-            box(0,.51,-.18,2.78,.31,.45,accent)
+            k.ledge(0,.51,-.18,2.78,.31,.45,accent,.24)
     elif style == 'Courtyard':
-        box(0,2.72,-.33,3.25,.13,.76,accent)
-        box(0,.61,-.14,2.47,.23,.43,CREAM)
+        k.ledge(0,2.72,-.33,3.25,.16,.76,accent,.36)
+        k.ledge(0,.61,-.14,2.47,.23,.43,CREAM,.21)
         k.lod = 0
-        for i in range(-4,5):
-            box(i*.224,1.57,-.22,.031,1.74,.04,STEEL)
-        for y in (1.03,1.52,2.03):
+        k.grille(0,1.35,-.22,2.06,.62,4)
+        for i in range(-2,3):
+            box(i*.515,2.08,-.22,.05,.84,.05,STEEL)
+            box(i*.515,.87,-.22,.05,.34,.05,STEEL)
+        for y in (1.04,1.66,2.08):
             box(0,y,-.22,2.22,.044,.05,STEEL)
         box(-1.65,1.69,-.09,.119,3.02,.18,accent)
     elif style == 'Commercial':
@@ -112,7 +164,7 @@ def bay(style):
             box(x+.095,1.69,-.72,.12,3.02,.085,CREAM)
         box(0,3.08,-.17,3.74,.24,.37,finish)
     elif style in ('Terrace','Garden','Wharf'):
-        box(0,.24,-.63,3.75,.2,1.29,finish)
+        k.ledge(0,.24,-.63,3.75,.2,1.29,finish,.37)
         if style == 'Terrace':
             box(0,.78,-1.14,3.73,.86,.075,(0x779A9B,78))
             box(0,1.24,-1.14,3.73,.072,.105,STEEL)
@@ -121,7 +173,7 @@ def bay(style):
         elif style == 'Garden':
             box(-1.53,1.73,-.56,.55,2.94,1.19,finish)
             box(.25,.59,-1,3.16,.52,.46,accent)
-            box(.25,.91,-1,3.13,.14,.59,CREAM)
+            k.ledge(.25,.91,-1,3.13,.14,.59,CREAM,.25)
             k.lod = 0
             for i in range(19):
                 x = -1.12+i*.15
@@ -142,7 +194,7 @@ def bay(style):
         box(-1.62,1.69,-.28,.46,3.02,.73,STONE)
         box(0,2.99,-.24,3.75,.42,.69,STONE)
         box(0,.48,-.25,3.73,.56,.54,finish)
-        box(0,.85,-.36,3.74,.12,.82,STONE)
+        k.ledge(0,.85,-.36,3.74,.12,.82,STONE,.32)
         k.lod = 0
         for i in range(4):
             box(1.43,1.25+i*.31,-.14,.54,.13,.32,accent)
@@ -185,13 +237,13 @@ def roof(style):
     for s in (-1,1):
         box(s*7.31,.55,0,.28,.74,14.95,wall)
         box(0,.55,s*7.31,14.33,.74,.28,wall)
-    box(0,.94,-7.31,15,.14,.55,accent)
+    k.ledge(0,.94,-7.31,15,.14,.55,accent,.27)
     if style=='Frame':
         return k
     modern = style in ('Fin','Commercial','Terrace')
     x = -2.7 if modern else 2.85
     box(x,1.35,2.83,5.4,2.32,4.64,wall)
-    box(x,2.58,2.83,5.85,.23,5.16,accent)
+    k.ledge(x,2.58,2.83,5.85,.23,5.16,accent,.46)
     k.lod = 1
     box(x-1,1.22,.48,1.41,2,.15,STEEL)
     for i in range(5):
@@ -245,9 +297,9 @@ def ground(name):
         # ventilation grilles inside the 15-unit street frontage.
         box(s*7.39,height-.12,.3,.22,.24,14.4,trim)
         box(s*7.39,.22,.3,.22,.44,14.4,trim)
+        k.lod = 1
         for z in (-6.54,-2.59,1.36,6.95):
             box(s*7.38,height/2,z,.19,height-.47,.26,STONE)
-        k.lod = 1
         for z in (-4.56,-.61):
             h = height-1.2 if modern else 1.47
             y = height*.5 if modern else height-1.31
@@ -280,9 +332,7 @@ def ground(name):
         w = 3.405 if mill else 7.335 if style=='suburb' else 3.075
         signs = [(-w,w,top-1.23,top-.14,-7.65,.003,.997)]
     for a,b,lo,hi,z,u,v1 in signs:
-        box((a+b)/2,(lo+hi)/2,(z+front)/2,b-a+.1,hi-lo+.08,front-z,STEEL)
-        k.face((a+b)/2,(lo+hi)/2,z-.014,b-a,hi-lo,0xffffff,
-               (u,.932,v1,.865) if old else (u,.903,v1,.753))
+        k.sign(a,b,lo,hi,z,front,(u,.932,v1,.865) if old else (u,.903,v1,.753))
     for s in (-1,1):
         box(s*7.27,height/2,front-.12,.34,height,.46,STONE)
     box(0,.11,front-.36,14.92,.22,.88,STONE)
@@ -300,7 +350,7 @@ def ground(name):
         counter = -8.24 if old else -7.48
         for x in (-4.74,4.46):
             box(x,.58,counter+.15,4.05,.81,.62,trim)
-            box(x,.955,counter+.05,4.32,.09,.83,STONE)
+            k.ledge(x,.955,counter+.05,4.32,.09,.83,STONE,.27)
         retail(fittings,old,v)
         edge = (-8.95,-8.70,-8.97,-8.83)[v] if old else -7.51
         if not old or v!=2:

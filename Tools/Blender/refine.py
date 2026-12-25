@@ -18,6 +18,9 @@ def rebuild(library, replacements):
             old.name = name
             old.location = (-6+5*(index%3),17+5*(index//3),0)
             old.scale = (.43,)*3
+            if name == 'Launch':
+                old.location = (0,8,0)
+                old.scale = (.23,)*3
             bpy.context.view_layer.update()
         else:
             old.data.user_remap(obj.data)
@@ -40,6 +43,9 @@ if __name__ == '__main__':
     if '--botany' in sys.argv:
         import botany
         rebuild('Dhaka.blend', botany.variants())
+    if '--rickshaws' in sys.argv:
+        import rickshaws
+        rebuild('Dhaka.blend', rickshaws.masters())
     if '--fleet' in sys.argv:
         import fleet
         rebuild('Vehicles.blend', fleet.masters())

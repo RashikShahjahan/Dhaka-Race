@@ -1,5 +1,6 @@
 #include "Life.h"
 #include "Palette.h"
+#include "Rickshaw.h"
 
 namespace Dhaka
 {
@@ -90,24 +91,7 @@ Mesh accessory(int id)
             panel(p + axes[i], a, b, colour);
         }
     };
-    if (id == 907)
-    {
-        box({0, .308f, 0}, {.244f, .446f, .014f}, rgb(0x10171a));
-        for (float side : {-1.f, 1.f})
-        {
-            box({side * .118f, .307f, .007f}, {.012f, .446f, .013f}, rgb(0x3a444a, 75));
-            box({side * .105f, .302f, .02f}, {.009f, .32f, .009f}, rgb(0xffb138));
-        }
-        for (int i = 0; i < 2; ++i)
-            box({0, .079f + i * .046f, .028f - i * .018f}, {.224f, .012f, .045f}, rgb(0x697471, 75));
-    }
-    else if (id == 908)
-    {
-        box({0, .313f, .028f}, {.226f, .422f, .009f}, rgb(0x33424c));
-        box({0, .38f, .028f}, {.202f, .243f, .012f}, rgb(0x223c49, 201));
-        box({0, .226f, .028f}, {.214f, .012f, .013f}, rgb(0xffb138));
-    }
-    else if (id == 29)
+    if (id == 29)
     {
         box({0, .039f, 0}, {.083f, .161f, .014f}, rgb(0x182737, 75));
         box({0, .039f, .007f}, {.075f, .143f, .002f}, rgb(0x51a6b5, 0));
@@ -149,23 +133,21 @@ void Scene::drawTransfer()
     auto& t = avatar.transfer;
     bool cycle = t.phase == Transfer::EnterRickshaw || t.phase == Transfer::ExitRickshaw;
     bool entering = t.phase == Transfer::EnterRickshaw || t.phase == Transfer::EnterBus;
-    float u = std::clamp(t.elapsed / 1.35f, 0.f, 1.f);
-    if (!entering)
-        u = 1 - u;
+    float u = t.progress();
     auto smooth = [](float x)
     {
         x = std::clamp(x, 0.f, 1.f);
         return x * x * (3 - 2 * x);
     };
     V2 out = t.dir.side() * t.side;
-    V2 door = t.vehicle + t.dir * (cycle ? -.143f : .22f);
+    V2 door = t.vehicle + t.dir * (cycle ? Rickshaw::Bench.Z * Rickshaw::Scale : .22f);
     V2 sill = door + out * (cycle ? .146f : .25f);
     V2 approach = sill + out * .105f;
     float step = smooth((u - .4f) / .49f);
     V2 feet = t.pavement + (approach - t.pavement) * smooth(u / .43f);
-    feet = feet + (sill - approach - out * (cycle ? .144f : .09f)) * step;
+    feet = feet + (sill - approach - out * (cycle ? .144f : .065f)) * step;
     float floor = city.streetHeight(t.pavement) + .004f;
-    float seat = cycle ? .084f + (t.phase == Transfer::ExitRickshaw ? city.streetHeight(t.vehicle) : .018f) : .172f;
+    float seat = city.streetHeight(t.vehicle) + (cycle ? Rickshaw::Bench.Y * Rickshaw::Scale : .168f);
     float height = floor + (seat - floor) * smooth((u - .48f) / .3f);
     float angle = out.yaw() + (entering ? 0 : 180);
     if ((approach - t.pavement).length() > .05f)
@@ -175,21 +157,10 @@ void Scene::drawTransfer()
     }
     if (cycle)
         angle += std::remainder(t.dir.yaw() + 180 - angle, 360.f) * smooth((u - .66f) / .25f);
-    if (!cycle)
-    {
-        // The actual body is narrower than the bus's mirror clearance.
-        // Slide the glazed panel clear before the first foot crosses the sill.
-        if (!city.meshes.count(907))
-            for (int id : {907, 908})
-                city.meshes.emplace(id, accessory(id));
-        const float openDoor = smooth((u - .05f) / .31f);
-        draw(907, at(sill, .045f), out.yaw());
-        draw(908, at(sill - t.dir * (.224f * openDoor), .045f), out.yaw());
-    }
     if (t.phase == Transfer::ExitRickshaw)
         drawVehicle(21, t.vehicle, t.dir, .722f, {}, 0);
     actor({Role::Player, household.selected}, household.selected, at(feet, height), angle, .195f,
-          cycle && u > .79f ? Clip::Sit : Clip::Walk);
+          cycle && u > .58f ? Clip::Sit : Clip::Walk);
     auto& motion = animations.at({Role::Player, household.selected});
     motion.step = std::sin(step * 180 * Rad);
     motion.reach = smooth((u - .27f) / .19f) * (1 - smooth((u - .69f) / .18f));
@@ -337,7 +308,8 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
     state.origin = familyActor && state.duration > .2f ? mix(state.start, p, blend) : p;
     state.recline = state.startRecline + ((clip == Clip::Sleep ? 1.f : 0.f) - state.startRecline) * blend;
     // Riders must stay aligned with the rickshaw even on a tight corner.
-    float rotation = std::remainder(angle - state.yaw, 360.f) * (clip == Clip::Pedal ? 1.f : 1 - std::exp(-15 * dt));
+    bool mounted = clip == Clip::Pedal || (clip == Clip::Sit && !avatar.inside && !avatar.room && !avatar.transfer);
+    float rotation = std::remainder(angle - state.yaw, 360.f) * (mounted ? 1.f : 1 - std::exp(-15 * dt));
     state.yaw += rotation;
     if (dt > 0)
     {

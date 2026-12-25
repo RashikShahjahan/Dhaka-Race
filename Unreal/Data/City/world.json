@@ -53,6 +53,7 @@
     "Babubazar": {"architecture": ["Wharf", "Works"]},
     "Keraniganj": {"architecture": ["Works", "Wharf"]},
     "Wari": {"architecture": ["Arcade", "Gallery"]},
+    "Gandaria": {"lots": {"aed1506348409e06": {"widthScale": 0.62}}},
     "Lalbagh": {"architecture": ["Gallery", "Arcade"]},
     "Shankhari Bazar": {"architecture": ["Gallery", "Courtyard"]},
     "Banani": {"architecture": ["Terrace", "Fin"]},

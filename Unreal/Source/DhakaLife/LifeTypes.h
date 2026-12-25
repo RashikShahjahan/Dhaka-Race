@@ -650,6 +650,12 @@ struct Transfer
     float side = 1, elapsed = 0;
     int destination = -1;
     explicit operator bool() const { return phase != None; }
+    // Position along the boarding path. Run it backwards on exit.
+    float progress() const
+    {
+        float u = std::clamp(elapsed / 1.35f, 0.f, 1.f);
+        return phase == EnterRickshaw || phase == EnterBus ? u : 1 - u;
+    }
 };
 struct Animation
 {

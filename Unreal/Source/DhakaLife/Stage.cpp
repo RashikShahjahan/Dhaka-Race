@@ -163,8 +163,8 @@ void FDhakaStage::ReadGeometry(int32 Id)
             M.Headlamp = FVector(Lenses.Max.X + 1, 0, Lenses.GetCenter().Z);
     }
     // Batch traffic bodies, rolling axles, occupants and lamps as well as street furniture.
-    if (!Dhaka::buildingModule(Id) && !Dhaka::streetAddition(Id) && Dhaka::streetModel(Id) > 22 && (Id < 30 || Id > 48) &&
-        (Id < 621 || Id > 695) && (Id < 900 || Id > 906) && (Id < 991 || Id > 998) &&
+    if (!Dhaka::buildingModule(Id) && !Dhaka::streetAddition(Id) && Dhaka::streetModel(Id) > 23 && (Id < 30 || Id > 49) &&
+        (Id < 621 || Id > 695) && (Id < 900 || Id > 908) && (Id < 991 || Id > 998) &&
         (Id < Dhaka::RoomLayout::Chair || Id > Dhaka::RoomLayout::TeaTable) &&
         (Id < Dhaka::Condenser || Id > Dhaka::FoodBox))
         return;
@@ -177,7 +177,7 @@ void FDhakaStage::ReadGeometry(int32 Id)
     auto Group = Builder.AppendPolygonGroup(TEXT("Surface"));
     // Preserve the single opaque draw for distant traffic. Nearby glass is
     // a separate section sharing the same transform, suspension and wheels.
-    const bool Glazed = Id >= 630 && Id <= 642 &&
+    const bool Glazed = ((Id >= 630 && Id <= 642) || Id == 907 || Id == 908) &&
         M.Colors.ContainsByPredicate([](FColor C) { return C.A == 201; });
     auto GlassGroup = Glazed ? Builder.AppendPolygonGroup(TEXT("Glazing")) : Group;
     TArray<FVertexInstanceID> Instances;
@@ -244,7 +244,7 @@ void FDhakaStage::PrepareStreet()
         for (const auto& Entry : CityData.meshes)
         {
             const int32 Id = Entry.first;
-            if ((Id >= 30 && Id <= 48) || (Id >= 621 && Id <= 695) || treeVariant(Id) ||
+            if ((Id >= 30 && Id <= 49) || Id == 907 || Id == 908 || (Id >= 621 && Id <= 695) || treeVariant(Id) ||
                 streetAddition(Id) || (Id >= Condenser && Id <= ServiceDoor) || Id == SetbackSlab)
                 Queue(Id);
         }
@@ -358,7 +358,8 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
     const int32 Model = (Dhaka::streetAddition(D.Id) || Dhaka::buildingModule(D.Id)) ? Dhaka::Frontage : Dhaka::streetModel(D.Id);
     const bool Outdoor = Model == Dhaka::Frontage || (Model >= 1 && Model <= 20) || (D.Ground && D.Texture == -2);
     // Exterior variants share a model-specific finish even without an atlas.
-    const bool VehicleFinish = D.Id == 21 || (D.Id >= 30 && D.Id <= 46) ||
+    const bool VehicleFinish = D.Id == 21 || D.Id == 23 || D.Id == 49 || D.Id == 907 || D.Id == 908 ||
+        (D.Id >= 30 && D.Id <= 46) ||
         D.Id == 621 || (D.Id >= 630 && D.Id <= 643) || (D.Id >= 650 && D.Id <= 695);
     const int32 Key = Outdoor ? 1000 + Model : VehicleFinish ? 3000 + D.Texture : D.Texture;
     const bool IsRoad = D.Id >= 1000;

@@ -3,6 +3,7 @@ import csv
 import json
 import os
 from pathlib import Path
+import random
 import shutil
 import struct
 import subprocess
@@ -116,6 +117,8 @@ class BakeTest(unittest.TestCase):
             with self.subTest(model=model):
                 base = 650 + 2*((30 if 30 <= model <= 35 else model)-21)
                 parts = [meshes[i] for i in (600+model, base, base+1)]
+                if 30 <= model <= 35:
+                    parts.extend([meshes[907], meshes[908]])
                 if model == 38:
                     self.assertIn(paint.Lagoon.to_bytes(3, 'big') + bytes([245]), parts[0][2])
                 # The single distant draw must contain the same imported surfaces.
@@ -145,22 +148,48 @@ class BakeTest(unittest.TestCase):
                 if model in sizes:
                     for axis, size in zip(zip(*struct.iter_unpack('<3f', xyz)), sizes[model]):
                         self.assertAlmostEqual(max(axis) - min(axis), size)
-                for axle in parts[1:]:
+                for axle in parts[1:3]:
                     _, y, z = zip(*struct.iter_unpack('<3f', axle[0]))
                     self.assertAlmostEqual(min(y), 0)
                     self.assertAlmostEqual(max(y), max(z)-min(z), delta=.0001)
+
+    def test_launch(self):
+        xyz, normals, colours, uv, _, indices, _, _ = glb(ROOT/'Data/Art/Blender/Launch.glb', workshop=True)
+        for axis, (lo, hi) in zip(zip(*struct.iter_unpack('<3f', xyz)), ((-21,21), (-1.15,15.62), (-5,5))):
+            self.assertAlmostEqual(min(axis), lo, places=5)
+            self.assertAlmostEqual(max(axis), hi, places=5)
+        self.assertTrue({0,75,201,245}.issubset(colours[3::4]))
+        self.assertTrue(all(u < -1 for u,v in struct.iter_unpack('<2f', uv)))
+        self.assertEqual(len(normals), len(xyz))
+        self.assertLess(len(indices)//12, 8000)
 
     def test_transit_meshes(self):
         meshes = {}
         for slot, _, arrays in traffic_parts(ROOT / 'Data'):
             self.assertNotIn(slot, meshes)
             meshes[slot] = arrays
+        for slot, side in ((907,-1), (908,1)):
+            panel = meshes[slot]
+            x,y,z = zip(*struct.iter_unpack('<3f', panel[0]))
+            self.assertGreaterEqual(min(side*v for v in x), .248)
+            self.assertLess(min(y), .110)
+            self.assertGreater(max(y), .540)
+            self.assertLess(min(z), .115)
+            self.assertGreater(max(z), .325)
+            self.assertLess(max(z)-.224, .115)  # clear of the entry when slid aft
+            self.assertIn(201, panel[2][3::4])
         for slot in (44,45,46):
             # Mounts use eye height. Bound the per-rider cost of a full bus.
             xyz, _, _, _, _, indices, _, _ = meshes[slot]
             _, y, _ = zip(*struct.iter_unpack('<3f',xyz))
             self.assertTrue(-.16 < min(y) < -.10 and .02 < max(y) < .05)
             self.assertLess(len(indices)//12, 3200)
+        # The open rickshaw shows a complete seated passenger down to
+        # the tread. Bus riders retain the cheaper waist-up mesh.
+        rider = meshes[49]
+        self.assertTrue(rider[0].startswith(meshes[46][0]))
+        self.assertAlmostEqual(.444 + min(y for _,y,_ in struct.iter_unpack('<3f', rider[0])), .166)
+        self.assertLess(len(rider[5])//12, 3200)
         for slot in (621, *range(630, 637), 650, 651, 668, 669, 680, 681):
             with self.subTest(slot=slot):
                 xyz, normals, tint, uv, _, indices, _, _ = meshes[slot]
@@ -221,6 +250,13 @@ class BakeTest(unittest.TestCase):
                     _, y, z = zip(*struct.iter_unpack('<3f', xyz))
                     self.assertEqual((min(z), max(z)), (-3, 3))
                     self.assertGreater(min(y)*.18, .8)
+                if model == 983:
+                    # The plinth starts at the deck. Include the inlet pipe
+                    # when checking clearance on the narrowest setback roof.
+                    x, y, z = zip(*struct.iter_unpack('<3f', xyz))
+                    self.assertEqual(min(y), 0)
+                    self.assertLessEqual(max(y), 3.4)
+                    self.assertLessEqual(max(map(abs,x+z)), 1.34)
                 if model < 980:
                     limit = 7.61 if 972 <= model <= 975 else 7.51
                     self.assertTrue(all(abs(x) <= limit for x, y, z in struct.iter_unpack('<3f', xyz)))
@@ -244,6 +280,39 @@ class BakeTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 world.validate(dict(footprint=invalid), 'invalid')
 
+    def test_frontage_width(self):
+        config = json.loads((ROOT / 'Data/City/world.json').read_text())
+        places = json.loads((ROOT / 'Data/City/places.json').read_text())['places']
+        rule = world.settings(config, places)['Old Dhaka']
+        sizes = [(1, 2, 1)] * len(world.MODELS)
+        for model in (3, 17):
+            parcel = world.SITE.pack(11, 14, 32, 2, 4, 2, model)
+            rows = []
+            original = world.generate('Test', dict(rule, lots={}), parcel, sizes, rows)
+            lot = rows[0][0]
+            def scaled(value):
+                return world.generate('Test', dict(rule, lots={lot: {'widthScale': value}}), parcel, sizes)
+            if model == 3:
+                before = world.SITE.unpack(original)
+                after = world.SITE.unpack(scaled(.62))
+                self.assertAlmostEqual(after[3], before[3] * .62, places=6)
+                self.assertEqual(after[:3] + after[4:], before[:3] + before[4:])
+                self.assertEqual(scaled(1), original)
+            for invalid in [.59, 1.01, True] + ([.62] if model == 17 else []):
+                with self.assertRaises(ValueError):
+                    scaled(invalid)
+
+    def test_washing_clearance(self):
+        from streetscape import StreetKit, IRON
+        for variant in range(4):
+            line = StreetKit()
+            line.washing(3.42, random.Random(29+variant))
+            # Only the two mounting arms go back through the gallery.
+            cloth = [(y,z) for (_,y,z),(rgb,) in zip(struct.iter_unpack('<3f',line.xyz),
+                     struct.iter_unpack('3sx',line.colours)) if int.from_bytes(rgb,'big') != IRON]
+            self.assertGreater(min(y for y,z in cloth), 4)
+            self.assertLess(max(z for y,z in cloth), -1.41)
+
     def test_building_kit(self):
         def load(name):
             return glb(ROOT/'Data/Art/Blender'/(name+'.glb'), workshop=True)
@@ -262,9 +331,27 @@ class BakeTest(unittest.TestCase):
             x, y, z = bounds(base)
             self.assertEqual(x, (-7.5,7.5))
             self.assertEqual(y[0], 0)
-            self.assertLess(y[1], 5.5)
+            style = name.split('_')[0]
+            height = 5.45 if style == 'mill' else buildings.GROUND[style][1]
+            self.assertAlmostEqual(y[1], height, places=5)
             self.assertEqual(z[1], 7.5)
-            self.assertTrue(any(0 < u < 1 and .75 < v < .94 for u,v in struct.iter_unpack('<2f',base[3])))
+            # Preserve each sign's full print band, including the two
+            # independent shops on Old Dhaka façades, at every distance.
+            old = style == 'old'
+            bands = [(.003,.681),(.687,.997)] if old else [(.003,.997)]
+            bottom,top = (.865,.932) if old else (.753,.903)
+            for level in range(3):
+                mesh = buildings.assemble({name:base}, [(name,0,0,0,1)], level)
+                uv = list(struct.iter_unpack('<2f',mesh[3]))
+                signs = [(round(u,4),round(v,4)) for u,v in uv if v > .75]
+                for left,right in bands:
+                    us,vs = zip(*[(u,v) for u,v in signs if left <= u <= right])
+                    self.assertEqual((min(us),max(us),min(vs),max(vs)), (left,right,bottom,top))
+                for tri in struct.iter_unpack('<3I',mesh[5]):
+                    if any(uv[i][1] > .75 for i in tri):
+                        self.assertTrue(any(all(left <= round(uv[i][0],4) <= right and
+                                                bottom <= round(uv[i][1],4) <= top for i in tri)
+                                            for left,right in bands))
         meshes = {i: mesh for i,_,mesh in buildings.modules(load)}
         self.assertEqual(len(meshes), 141)
         for variant in range(40):

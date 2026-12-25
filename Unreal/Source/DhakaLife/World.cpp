@@ -1,6 +1,7 @@
 #include "Life.h"
 #include "Palette.h"
 #include "RoomLayout.h"
+#include "Rickshaw.h"
 #include "Pavement.h"
 
 namespace Dhaka
@@ -407,10 +408,16 @@ void drawCanopies(Scene& scene, int site)
         return;
     const auto& s = city.sites[site];
     V2 f = forward(s.yaw);
-    // Retail signs sit beneath the rail. The office nameplate is higher,
-    // so tuck its fabric below the lettering and above the glass doors.
-    float rail = s.model <= 7 ? .91f : .60f;
-    float width = s.w * (city.stores[s.model].size() > 1 ? .31f : .75f);
+    // Match the sign sockets in architecture.py at the actual storey scale.
+    // The retail hem clears the top trim. On offices the back of the cloth
+    // sits just below the higher nameplate, above the glass doors.
+    const auto& plan = city.buildings[site];
+    float base = city.meshes.at(s.model).size.Y;
+    float unit = s.h / (base + 3.2f * plan.floors + city.meshes.at(plan.roof()).size.Y);
+    bool split = city.stores[s.model].size() > 1;
+    float rail = s.model <= 7 ? (split ? 3.55f : base - .14f) * unit + .095f
+                              : (base - 1.23f) * unit - .095f;
+    float width = s.w * (split ? .31f : .75f);
     for (const auto& stop : stops->second)
     {
         const auto& profile = streetProfile(city.places[stop.district]);
@@ -531,28 +538,38 @@ void Scene::drawVehicle(int model, V2 point, V2 dir, float scale, const Driver& 
     };
     constexpr V3 full{1, 1, 1};
 
-    // Each bus window represents one row. Keep the seated crowd bounded
-    // independently of the animated pedestrian budget.
+    // Doors ride the suspension like the seats. Only slide the leaf on
+    // the boarding side of the stopped service, before the first step.
     if (bus)
     {
+        const auto& t = avatar.transfer;
+        bool boarding = (t.phase == Transfer::EnterBus || t.phase == Transfer::ExitBus) &&
+                        (point - t.vehicle).length() < .001f;
+        float u = boarding ? std::clamp((t.progress() - .05f) / .31f, 0.f, 1.f) : 0;
+        float slide = -.224f * u * u * (3 - 2 * u);
+        mounted(907, {0, 0, t.side < 0 ? slide : 0}, full);
+        mounted(908, {0, 0, t.side > 0 ? slide : 0}, full);
+
+        // Match the six rows in transit_cabin, leaving the stepwell clear.
+        constexpr float rows[] = {.444f, .006f, -.154f, -.314f, -.474f, -.634f};
         mounted(44, {.117f, .423f, .657f}, full);
         for (int i = 0; i < std::min(12, riders); ++i)
         {
             unsigned seed = weatherSeed(model * 31 + i);
             float eye = .424f + .006f * (seed % 5);
-            mounted(45 + (seed >> 8) % 2, {i % 2 ? -.15f : .15f, eye, .444f - .222f * (i / 2)},
+            mounted(45 + (seed >> 8) % 2, {i % 2 ? -.15f : .15f, eye, rows[i / 2]},
                     full, int((seed >> 12) % 17) - 8);
         }
     }
     else if (model == 36)
     {
         mounted(44, {0, .318f, .083f}, full);
-        mounted(45, {-.05f, .307f, -.148f}, full);
+        mounted(45, {-.05f, .358f, -.137f}, full);
     }
     else if (model == 21)
     {
         if (riders > 0)
-            mounted(46, {0, .444f, -.21f}, full);
+            mounted(49, {0, .444f, -.21f}, full);
         return; // pedal rickshaws have no electric indicators
     }
 
@@ -829,7 +846,7 @@ void Scene::street()
         const bool vendor = key.first == Role::Shop && key.second % 2 == 0;
         // Keep a walker's build independent of their outfit and ground contact.
         const unsigned shape = weatherSeed(seed);
-        const float scale = .195f * (.931f + .009f * (shape % 16));
+        const float scale = key.first == Role::Rider ? Rickshaw::RiderScale : .195f * (.931f + .009f * (shape % 16));
         auto& person = actor(key, vendor ? FirstVendor + seed % 2 : outfits[seed % 16],
                              at(pos, height), angle, scale, clip,
                              profile < 0 ? seed % int(population.people.size()) : profile, act);
@@ -1097,10 +1114,13 @@ void Scene::street()
                 if (blocked(car.pos, size.X, size.Z, car.dir.yaw()))
                     continue;
             }
+            auto body = draws.size();
             drawVehicle(car.model, car.pos, car.dir, car.scale(), car.driver, car.model == 21 ? 1 : car.riders);
             if (car.model == 21)
-                extra({Role::Rider, car.route}, car.route, car.pos + car.dir * .03f, car.dir.yaw() + 180,
-                      Clip::Pedal, .082f);
+            {
+                auto saddle = Rickshaw::mount(draws[body], Rickshaw::Saddle);
+                extra({Role::Rider, car.route}, car.route, saddle.flat(), car.dir.yaw() + 180, Clip::Pedal, saddle.Y);
+            }
         }
     }
     if (!wide && !followingIndoors && occupied.size() < crowdLimit)
@@ -1242,11 +1262,12 @@ void Scene::street()
         Driver motion;
         motion.rolling = avatar.travelled * Units;
         V2 dir = forward(avatar.yaw);
-        drawVehicle(21, avatar.center, dir, .722f, motion, 0);
-        actor({Role::Rider, -1}, outfits[1], at(avatar.center + dir * .03f, .082f),
-              avatar.yaw + 180, .195f, Clip::Pedal);
-        actor({Role::Player, household.selected}, household.selected, at(avatar.center - dir * .19f, .145f),
-              avatar.yaw + 180, .195f, Clip::Sit);
+        auto body = draws.size();
+        drawVehicle(21, avatar.center, dir, Rickshaw::Scale, motion, 0);
+        actor({Role::Rider, -1}, outfits[1], Rickshaw::mount(draws[body], Rickshaw::Saddle),
+              avatar.yaw + 180, Rickshaw::RiderScale, Clip::Pedal);
+        actor({Role::Player, household.selected}, household.selected, Rickshaw::mount(draws[body], Rickshaw::Bench),
+              avatar.yaw + 180, Rickshaw::RiderScale, Clip::Sit);
     }
     for (int j = 0; j < int(transport.buses.size()); ++j)
     {
@@ -1285,14 +1306,15 @@ void Scene::street()
                                          c.journey.direction(), TravelWay::Lane, dir);
             Driver motion;
             motion.rolling = riding ? c.journey.distance * Units : 0;
-            drawVehicle(21, bike, dir, .722f, motion, 0);
+            auto body = draws.size();
+            drawVehicle(21, bike, dir, Rickshaw::Scale, motion, 0);
             int driver = int(population.people.size()) * 2 + i;
-            actor({Role::Rider, driver}, outfits[i % 16], at(bike + dir * .03f, .082f),
-                  dir.yaw() + 180, .195f, riding ? Clip::Pedal : Clip::Sit, i);
+            actor({Role::Rider, driver}, outfits[i % 16], Rickshaw::mount(draws[body], Rickshaw::Saddle),
+                  dir.yaw() + 180, Rickshaw::RiderScale, riding ? Clip::Pedal : Clip::Sit, i);
             if (riding)
             {
-                actor({Role::Resident, i}, c.design, at(bike - dir * .19f, .145f),
-                      dir.yaw() + 180, .195f, Clip::Sit, i);
+                actor({Role::Resident, i}, c.design, Rickshaw::mount(draws[body], Rickshaw::Bench),
+                      dir.yaw() + 180, Rickshaw::RiderScale, Clip::Sit, i);
                 continue;
             }
         }

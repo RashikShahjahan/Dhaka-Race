@@ -1,5 +1,6 @@
 #include "DhakaMode.h"
 #include "Stage.h"
+#include "Rickshaw.h"
 #include "Soundscape.h"
 #include "UnrealClient.h"
 #include "AssetCompilingManager.h"
@@ -32,6 +33,13 @@
 #include "Misc/FileHelper.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/Paths.h"
+
+static constexpr int32 DistrictFrames = 110;
+// The last five road views show the tail panels, brake lights and indicators.
+// End on the water with one real launch from the river timetable.
+static constexpr int32 FleetViews[] = {21, 36, 43, 37, 38, 39, 40, 41, 42, 30, 31, 32, 33, 34, 35,
+                                      21, 36, 43, 38, 30, 23};
+static constexpr int32 FleetEnd = 120 + 20 * std::size(FleetViews);
 
 int32 UDhakaSoundscapeWave::OnGeneratePCMAudio(TArray<uint8>& OutAudio, int32 NumSamples)
 {
@@ -128,7 +136,8 @@ bool FDhakaStage::Start()
     std::filesystem::create_directories(TCHAR_TO_UTF8(*Saves), DirectoryError);
     if (DirectoryError)
         UE_LOG(LogTemp, Warning, TEXT("Could not create save folder %s"), *Saves);
-    TrafficPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaTrafficSmoke"));
+    FleetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaFleetSmoke"));
+    TrafficPreview = FleetPreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaTrafficSmoke"));
     CharacterPreview = TrafficPreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaCharacterSmoke"));
     MotionPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaMotion"));
     LightingPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaLightingSmoke"));
@@ -662,7 +671,8 @@ void FDhakaStage::Tick(float Dt)
                 Game.notices.news.clear();
                 UI.waypoint = Door.point;
                 UI.waypointName = Door.title;
-                Avatar.zoom = .56f;
+                // Stay in front of the tree on the opposite pavement in Old Dhaka.
+                Avatar.zoom = Frame >= 106 ? .56f : .66f;
                 Avatar.armLength = 100;
                 Game.scene.seconds = 7.f - Door.id % 11;
                 UE_LOG(LogTemp, Display, TEXT("Local guide %s at %d, busy %d"), UTF8_TO_TCHAR(District), Minute,
@@ -1116,7 +1126,7 @@ void FDhakaStage::Tick(float Dt)
                 Key(7);
             if (Frame == 305)
                 Game.quit = true;
-            for (int Shot : {23, 53, 116, 141, 175, 206, 218, 267, 302})
+            for (int Shot : {23, 53, 116, 141, 163, 175, 206, 218, 237, 267, 286, 302})
                 if (Frame == Shot)
                 {
                     UE_LOG(LogTemp, Display, TEXT("Transport %d drive=%d speed=%.2f hire=%.1f bus=%d cash=%d"),
@@ -1296,26 +1306,50 @@ void FDhakaStage::Tick(float Dt)
         }
         else if (DistrictPreview)
         {
-            constexpr const char* Stops[] = {"Old Dhaka", "Gulshan", "Mirpur", "Dhanmondi", "Sadarghat"};
+            constexpr const char* Stops[] = {"Old Dhaka", "Gulshan", "Mirpur", "Dhanmondi", "Sadarghat",
+                                             "Banasree", "Hatirjheel"};
             const int32 Frame = SmokeFrame++;
-            const int32 Stop = Frame / 80;
+            const int32 Stop = Frame / DistrictFrames;
+            const int32 Step = Frame % DistrictFrames;
+            Input.Dt = 1.f / 30;
             if (Stop >= UE_ARRAY_COUNT(Stops))
                 Game.quit = true;
-            else if (Frame % 80 == 0)
+            else if (Step == 0)
             {
-                for (int I = 0; I < int(Game.city.places.size()); ++I)
-                    if (Game.city.places[I].name == Stops[Stop])
-                        Game.explore(I);
+                const auto& Places = Game.city.places;
+                auto Found = std::find_if(Places.begin(), Places.end(),
+                    [&](const Dhaka::Place& Place) { return Place.name == Stops[Stop]; });
+                if (Found == Places.end())
+                    throw std::runtime_error("Missing district preview location");
+                Game.explore(int(Found - Places.begin()));
                 Game.sim.speed = 0;
             }
-            else if (Frame % 80 == 50)
+            else if (Step == 50)
             {
-                Game.avatar.zoom = 1.12f;
-                Game.avatar.yaw += 32;
+                const auto& Name = Game.city.places[Game.avatar.dest].name;
+                Game.avatar.zoom = Name == "Hatirjheel" || Name == "Mirpur" ? .62f : 1.12f;
+                Game.avatar.yaw += Name == "Hatirjheel" ? -24 : 32;
             }
-            else if (Frame % 80 == 36 || Frame % 80 == 46 || Frame % 80 == 76)
+            else if (Step == 80)
+            {
+                // Use the street renderer's elevated view for the roofline.
+                // Aim down the water between the two banks at Hatirjheel.
+                Game.avatar.zoom = 3.6f;
+                if (Game.city.places[Game.avatar.dest].name == "Gulshan")
+                {
+                    Game.avatar.yaw -= 32;
+                    Game.avatar.zoom = 4.4f;
+                }
+                else if (Game.city.places[Game.avatar.dest].name == "Hatirjheel")
+                {
+                    Game.avatar.center = Game.avatar.center + Dhaka::V2{11, 3};
+                    Game.avatar.yaw = 16;
+                    Game.avatar.zoom = 5.4f;
+                }
+            }
+            else if (Step == 36 || Step == 46 || Step == 76 || Step == 106)
                 FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
-                    FString::Printf(TEXT("District-%d-%d.png"), Stop, Frame % 80), false, false);
+                    FString::Printf(TEXT("District-%d-%d.png"), Stop, Step), false, false);
         }
         else if (PhonePreview)
         {
@@ -1414,17 +1448,24 @@ void FDhakaStage::Tick(float Dt)
                     }
                 }
             }
-            if (TrafficPreview && SmokeFrame == 160)
+            if (FleetPreview && SmokeFrame == FleetEnd - 20)
+            {
+                Game.sim.clock = 540;
+                Game.sim.fraction = 0;
+                Game.avatar.center = ferryPosition(10, 540);
+                Game.avatar.yaw = -4;
+            }
+            if (TrafficPreview && SmokeFrame == (FleetPreview ? FleetEnd - 120 : 160))
                 Game.avatar.yaw -= 95; // cull the street from the rear camera too
-            if (TrafficPreview && SmokeFrame == 240)
+            if (TrafficPreview && SmokeFrame == (FleetPreview ? FleetEnd : 240))
                 Game.quit = true;
-            else if (SmokeFrame == 240)
+            if (!TrafficPreview && SmokeFrame == 240)
             {
                 V2 Direction = forward(Game.avatar.yaw - 135);
                 Game.avatar.startTransfer(Transfer::ExitRickshaw,
                                           Game.avatar.center - Direction.side() * .41f + Direction * .07f, Direction);
             }
-            if (SmokeFrame == 285)
+            if (!TrafficPreview && SmokeFrame == 285)
             {
                 Game.transport.buses.push_back({Game.population.corridorRoute(0)});
                 V2 Direction;
@@ -1432,13 +1473,13 @@ void FDhakaStage::Tick(float Dt)
                 Game.avatar.center = Stop + Direction.side() * .52f;
                 Game.avatar.startTransfer(Transfer::EnterBus, Stop, Direction);
             }
-            if (SmokeFrame == 330)
+            if (!TrafficPreview && SmokeFrame == 330)
             {
                 Game.avatar.inside = true;
                 Game.household.family[0].queue = {{Trip, 30, 0, Game.city.home, 6, false, true, true}};
                 Game.menus.open(Panel::Encounter);
             }
-            if (SmokeFrame == 362)
+            if (!TrafficPreview && SmokeFrame == 362)
             {
                 Game.household.family[0].queue.clear();
                 Game.menus.open(Panel::None);
@@ -1450,9 +1491,9 @@ void FDhakaStage::Tick(float Dt)
                 Game.avatar.room = {int(Shop - Game.city.sites.begin()), 0};
                 Game.avatar.room.pos = {-2.f, 2.35f};
             }
-            if (SmokeFrame == 405)
+            if (!TrafficPreview && SmokeFrame == 405)
                 Game.scene.animations[{Role::Clerk, 0}].sortingTime = 0;
-            if (SmokeFrame == 445)
+            if (!TrafficPreview && SmokeFrame == 445)
             {
                 Game.avatar.room.pos = {-.25f, -.84f};
                 Game.avatar.counterReach = true;
@@ -1461,12 +1502,12 @@ void FDhakaStage::Tick(float Dt)
                 Game.avatar.interactionPoint = {-.25f, -1.35f};
                 Game.avatar.gestureUntil = Game.scene.seconds + 1.45f;
             }
-            if (SmokeFrame == 465)
+            if (!TrafficPreview && SmokeFrame == 465)
             {
                 Game.avatar.room.table = -1;
                 Game.avatar.room.pos = {-2.f, 1.2f};
             }
-            if (SmokeFrame >= 485 && SmokeFrame <= 565 && (SmokeFrame - 485) % 20 == 0)
+            if (!TrafficPreview && SmokeFrame >= 485 && SmokeFrame <= 565 && (SmokeFrame - 485) % 20 == 0)
             {
                 constexpr const char* Shops[] = {"market", "home", "transit", "salon", "PHULBAGAN"};
                 const char* Kind = Shops[(SmokeFrame - 485) / 20];
@@ -1486,7 +1527,7 @@ void FDhakaStage::Tick(float Dt)
                     }
                 }
             }
-            if (SmokeFrame == 582)
+            if (!TrafficPreview && SmokeFrame == 582)
                 Game.quit = true;
             if (SmokeFrame >= (TrafficPreview ? 139 : 59) && SmokeFrame % 20 == 19)
                 FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
@@ -1707,7 +1748,8 @@ void FDhakaStage::Tick(float Dt)
                 Scene.drawBuilding(Lot, Game.city.buildings[Index - Game.city.sites.begin()], 0, 500, true);
             }
         }
-        else if (DistrictPreview && (SmokeFrame - 1) % 80 >= 25 && (SmokeFrame - 1) % 80 <= 36)
+        else if (DistrictPreview && (SmokeFrame - 1) % DistrictFrames >= 25 &&
+                 (SmokeFrame - 1) % DistrictFrames <= 36)
         {
             // Inspect the closest wall fitting in the actual street draw list.
             using namespace Dhaka;
@@ -1724,11 +1766,26 @@ void FDhakaStage::Tick(float Dt)
                     Best = Delta.length();
                 }
             }
-            if (Nearest)
+            // The closest condenser at Hatirjheel faces a narrow gap.
+            // Inspect the shop from the lane so the lens stays outside.
+            if (Game.city.places[Game.avatar.dest].name == "Hatirjheel")
+            {
+                Game.menus.labels.clear();
+                Game.scene.view(at(Game.avatar.center, .52f), Game.avatar.yaw + 19, -8, .48f, false);
+            }
+            else if (Nearest)
             {
                 Game.menus.labels.clear();
                 Game.scene.view(Nearest->Origin, Nearest->Z.flat().yaw() + 21, -9, .56f, false);
             }
+        }
+        if (DistrictPreview && !StreetPreview && !FacadePreview && FScreenshotRequest::IsScreenshotRequested())
+        {
+            const auto& C = Game.scene.camera;
+            UE_LOG(LogTemp, Display, TEXT("District %s frame %d minute %d rain %.3f traffic %d eye %.5f %.5f %.5f forward %.5f %.5f %.5f"),
+                   UTF8_TO_TCHAR(Game.city.places[Game.avatar.dest].name.c_str()), (SmokeFrame - 1) % DistrictFrames,
+                   Game.sim.clock, Game.sim.weather.rain, int32(Game.transport.traffic.size()),
+                   C.Position.X, C.Position.Y, C.Position.Z, C.Forward.X, C.Forward.Y, C.Forward.Z);
         }
         if (LineupPreview)
         {
@@ -1780,28 +1837,58 @@ void FDhakaStage::Tick(float Dt)
                                        Facing * -1, .87f, {}, 0);
             }
         }
-        if (CharacterPreview && SmokeFrame >= 120 && SmokeFrame < 240)
+        if (FleetPreview && SmokeFrame >= FleetEnd - 20)
         {
             using namespace Dhaka;
             Game.menus.labels.clear();
             std::erase_if(Game.scene.draws, [](const Draw& D)
             {
-                return D.character || D.Id == GroceryBag || D.Id == 21 || (D.Id >= 27 && D.Id <= 48) ||
-                       (D.Id >= 621 && D.Id <= 695) || (D.Id >= 903 && D.Id <= 906);
+                // Held props need the same actors as in Stage::DrawInstance.
+                return D.character || D.actorKey.first == Role::Shop || D.Id == GroceryBag ||
+                       (D.Id >= 27 && D.Id <= 29) || (D.Id >= 903 && D.Id <= 906);
+            });
+            Game.scene.view(at(Game.avatar.center, .63f), Game.avatar.yaw, 12, 1.69f, false);
+        }
+        else if (CharacterPreview && SmokeFrame >= 120 && SmokeFrame < (FleetPreview ? FleetEnd : 240))
+        {
+            using namespace Dhaka;
+            Game.menus.labels.clear();
+            std::erase_if(Game.scene.draws, [](const Draw& D)
+            {
+                return D.character || D.actorKey.first == Role::Shop || D.Id == GroceryBag ||
+                       D.Id == 21 || (D.Id >= 27 && D.Id <= 49) ||
+                       (D.Id >= 621 && D.Id <= 695) || (D.Id >= 903 && D.Id <= 908) || D.Id == ReverseLamp;
             });
             constexpr int Fleet[] = {TrafficMotorcycle, 30, 37, 36, TrafficMotorcycle, 30};
             constexpr int TransitFleet[] = {36, 30, 21, 36, 21, 30};
             bool Transit = TrafficPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaTransitSmoke"));
             int Index = (SmokeFrame - 120) / 20;
             Vehicle Car;
-            Car.model = TrafficPreview ? (Transit ? TransitFleet[Index] : Fleet[Index]) : 37 + Index;
+            Car.model = FleetPreview ? FleetViews[Index] :
+                        TrafficPreview ? (Transit ? TransitFleet[Index] : Fleet[Index]) : 37 + Index;
             Car.driver.rolling = SmokeFrame * .008f;
-            Car.driver.braking = TrafficPreview && Index >= 2;
+            if (FleetPreview)
+                Game.scene.seconds = .2f; // hold the visible half of the indicator cycle
+            bool Rear = FleetPreview ? Index >= 15 : TrafficPreview && Index >= 2 && !(Transit && Index == 4);
+            Car.driver.braking = Rear;
+            if (FleetPreview && Rear && Car.model == 38)
+                Car.driver.velocity = -1;
             Car.driver.indicator = TrafficPreview ? -1 : 0;
-            bool Rear = TrafficPreview && Index >= 2 && !(Transit && Index == 4);
-            Game.scene.drawVehicle(Car.model, Game.avatar.center, forward(Game.avatar.yaw - (Rear ? 40 : 135)),
-                                   Car.scale(), Car.driver, 9);
-            float Size = Car.bus() ? .68f : Transit ? .32f : Car.model == TrafficMotorcycle ? .29f : .446f;
+            auto Dir = forward(Game.avatar.yaw - (Rear ? 40 : 135));
+            bool Ride = FleetPreview && Car.model == 21 && !Rear;
+            auto Chassis = Game.scene.draws.size();
+            Game.scene.drawVehicle(Car.model, Game.avatar.center, Dir, Car.scale(), Car.driver, Ride ? 0 : 9);
+            if (Ride)
+            {
+                // Keep the animation graph running while street traffic is paused.
+                Game.scene.animationDt = Input.Dt;
+                Game.scene.actor({Role::Rider, -1}, 5, Rickshaw::mount(Game.scene.draws[Chassis], Rickshaw::Saddle),
+                                 Dir.yaw() + 180, Rickshaw::RiderScale, Clip::Pedal);
+                Game.scene.actor({Role::Clerk, -1}, 0, Rickshaw::mount(Game.scene.draws[Chassis], Rickshaw::Bench),
+                                 Dir.yaw() + 180, Rickshaw::RiderScale, Clip::Sit);
+            }
+            float Size = Car.bus() ? .68f : Car.model == 21 || Car.model == 36 ? .32f :
+                         Car.model == TrafficMotorcycle ? .29f : .446f;
             if (FParse::Param(FCommandLine::Get(), TEXT("DhakaDetailSmoke")))
                 Game.scene.view(at(Game.avatar.center, Car.bus() ? .403f : .232f),
                                 Game.avatar.yaw + 22, 7, Size*.56f, false);
@@ -1809,7 +1896,7 @@ void FDhakaStage::Tick(float Dt)
                 Game.scene.view(at(Game.avatar.center, Car.bus() ? .33f : .20f),
                                 Game.avatar.yaw, 14, Size, false);
         }
-        if (CharacterPreview && SmokeFrame >= 362)
+        if (CharacterPreview && !TrafficPreview && SmokeFrame >= 362)
         {
             using namespace Dhaka;
             Game.menus.labels.clear();

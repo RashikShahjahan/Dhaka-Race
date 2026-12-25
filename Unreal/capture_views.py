@@ -1,0 +1,73 @@
+"""Collect smoke-test views from an isolated Mac Development game."""
+from pathlib import Path
+import shutil
+import struct
+import subprocess
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parent
+CONTAINER = Path.home() / 'Library/Containers/com.YourCompany.DhakaLife/Data/Library/Application Support/Epic/DhakaLife'
+
+
+def capture(out, name, flags, shots, profile='High'):
+    print(name, flush=True)
+    with tempfile.TemporaryDirectory(dir=CONTAINER, prefix='views-') as userdir:
+        command = [str(ROOT / 'PlayPackaged.command'), f'-UserDir={userdir}', *flags, f'-DhakaProfile={profile}',
+                   '-ResX=1440', '-ResY=900', '-RenderOffscreen', '-unattended', '-nosound', '-NoVSync', '-stdout']
+        log = out / f'{name}.log'
+        # Mac Development builds can exit during AppKit startup. Keep
+        # evidence of failed launches and never retry a running scene.
+        for attempt in range(3):
+            try:
+                with log.open('w') as stream:
+                    subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT, check=True, timeout=300)
+                break
+            except subprocess.CalledProcessError as error:
+                if log.stat().st_size or attempt == 2:
+                    raise
+                print(f'{name} exited before logging ({error.returncode}), relaunching', flush=True)
+                log.rename(out / f'{name}-startup-{attempt+1}.log')
+                time.sleep(2)
+        text = log.read_text(errors='replace')
+        mode, scale = {'M4': ('on', 75), 'High': ('off', 100)}[profile]
+        if (f'Dhaka performance mode {mode}' not in text or
+                f'Dhaka display 1440x900, 3D scale {scale}%' not in text):
+            raise ValueError(f'Unexpected graphics profile in {log}')
+        checks = ('Dhaka loaded 58 skeletal designs', 'Dhaka ABP test:', 'Dhaka gestures:',
+                  'Dhaka body:', 'Dhaka expression:')
+        if 'LogTemp: Error:' in text or 'Failed to compile Material' in text or not all(c in text for c in checks):
+            raise ValueError(f'Check character and animation setup in {log}')
+        if '-DhakaPortraits' in flags or '-DhakaLineup' in flags or '-DhakaFitting' in flags:
+            if any(Path(userdir).rglob('*.sav')):
+                raise ValueError(f'Wardrobe run wrote a save. See {log}')
+        for shot in shots:
+            path = Path(userdir) / 'Saved' / f'{shot}.png'
+            with path.open('rb') as image:
+                header = image.read(24)
+            if header[:8] != b'\x89PNG\r\n\x1a\n' or struct.unpack('>II', header[16:24]) != (1440, 900):
+                raise ValueError(f'Unexpected screenshot for {shot}')
+            dest = out / f'{shot}.png'
+            dest.parent.mkdir(exist_ok=True)
+            shutil.move(path, dest)
+
+
+def gallery(out, groups, records, profile, title):
+    html = ['''<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dhaka Life · ''' + title + '''</title>
+<style>
+body{margin:3vw auto;width:94%;max-width:1600px;background:#fff3d9;color:#2b2941;font:16px system-ui}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:18px}
+figure{margin:0}img{width:100%;display:block;border-radius:10px}figcaption{padding:.5em 0}
+h2{margin-top:2em}a{color:#116354}small{display:block}
+</style>''', f'<h1>Dhaka Life · {title} · {profile}</h1>']
+    for heading, log, shots in groups:
+        cameras = f' · <a href="{log}.csv">Camera records</a>' if (out / f'{log}.csv').is_file() else ''
+        html.append(f'<h2>{heading}</h2><p><a href="{log}.log">Game log</a>{cameras}</p><section>')
+        for shot, caption in shots.items():
+            html.append(f'<figure><a href="{shot}.png"><img loading="lazy" alt="{caption}" '
+                        f'src="{shot}.png"></a><figcaption>{caption}'
+                        f'<small>{records.get(shot, "")}</small></figcaption></figure>')
+        html.append('</section>')
+    (out / 'index.html').write_text('\n'.join(html) + '</html>\n')

@@ -230,3 +230,102 @@ Across 13,046 frame records, the route, weather, crowd and traffic fields matche
 | High | Monsoon | 28.59 | 35.48 | 36.95 | 3 | 4,005 |
 
 The first High daylight and High monsoon launches quit before writing a game log. Both Mac crash reports show Unreal's `FLLMTracker::PopTag` during an AppKit transaction with `-ansimalloc` active. Both runs completed on the next launch. The table covers completed runs only. The intermittent startup crash remains open.
+
+## G4 architecture
+
+The Mac Development package ran offscreen on an Apple M4 with 16 GiB of memory at 1440 × 900 using Metal. M4 uses 75% render scale and High uses 100%. Both profiles used the shoulder replay. The city archive had SHA-256 `a424e7879ee08fb3e5615eb36855978c88153802b28bc82f814c31d8c166d0fd`.
+
+All 13,046 rows matched G3 outside the timing and memory columns, including movement, traffic, weather and camera. The [48 checkpoints](g3-checkpoints.csv) are unchanged. The [district gallery](art-direction.md#g4-in-the-game) uses separate runs with the same [camera records](g4-districts.csv) on both profiles.
+
+| Profile | Condition | Mean ms | Median ms | 95th ms | Drive 95th ms | Over 50 ms | Peak MiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4 | Daylight | 10.88 | 11.49 | 13.57 | 12.90 | 0 | 3,364 |
+| High | Daylight | 17.06 | 17.53 | 26.08 | 25.83 | 6 | 3,915 |
+| M4 | Sunset | 16.12 | 18.16 | 22.05 | 23.06 | 2 | 3,991 |
+| High | Sunset | 22.13 | 24.93 | 31.00 | 32.15 | 6 | 3,923 |
+| M4 | Night | 16.99 | 17.97 | 23.71 | 24.28 | 10 | 3,962 |
+| High | Night | 21.50 | 24.07 | 29.06 | 30.49 | 3 | 3,887 |
+| M4 | Monsoon | 13.93 | 13.82 | 23.08 | 23.61 | 1 | 3,330 |
+| High | Monsoon | 25.96 | 28.79 | 35.72 | 36.85 | 3 | 3,967 |
+| M4 | Monsoon repeat | 13.69 | 13.75 | 21.36 | 21.23 | 1 | 3,425 |
+| High | Monsoon repeat | 25.95 | 28.93 | 34.55 | 36.35 | 4 | 4,005 |
+
+All eight runs and the two immediate monsoon repeats met the route median, route and drive 95th percentile and memory limits. The highest memory reading left 91 MiB of headroom.
+
+The first eight runs had 31 intervals over 50 ms, up from six in the G3 sample. Eight occurred at the tea counter across seven runs, seven in the apartment, six at the corner, six getting into the car, two driving and one each at the gate and in the dining area. The longest was 158.71 ms at the counter on M4 at night (frame 427). Track the first few frames inside the tea house on the next pass. Comparing separate sessions does not isolate the cause.
+
+Both monsoon repeats also stalled at the counter on frame 426. Together they had five intervals over 50 ms. One early lighting check exited during Mac startup in `FLLMTracker::PopTag` and completed on relaunch. The final two galleries, all ten timed runs and three extra gameplay checks launched on the first attempt. The startup issue remains open.
+
+### Gameplay and simulation checks
+
+All 201 spawn points and 450 apartment entrances passed the native checks. The 300 guide doors passed from both sides. Both native Road 5 camera modes verified the Tk 20 purchase, remaining stock, wallet and parked sedan after reload in daylight, sunset, night and rain. The packaged night checkpoint labelled “handoff” shows a passerby in front of the shop, as it does in G3. Use daylight to inspect the saucer.
+
+Separate packaged replays covered the apartment door, street gate, stairs, lift, contact exchange, Tk 230 shared dinner, two groceries, pantry and cooking. These are staged visits. A continuous, unassisted full day across Banasree, Hatirjheel and Rampura remains a manual playtest.
+
+The native CPU benchmark excludes Unreal and GPU rendering. Each sample measures a simulation tick and scene submission. The spawn test moves to a different place before every tick.
+
+| Scene | Mean ms | 95th ms | 99th ms |
+| --- | ---: | ---: | ---: |
+| Street | 0.446 | 0.502 | 0.589 |
+| Map | 0.242 | 0.315 | 0.353 |
+| Apartment | 0.465 | 2.573 | 2.908 |
+| All spawns | 9.675 | 19.378 | 24.039 |
+| Dense traffic | 0.523 | 0.625 | 0.741 |
+| Fast forward | 1.695 | 4.579 | 4.950 |
+
+## G5 transport
+
+The [transport gallery](art-direction.md#g5-in-the-game) covers street vehicles, boarding and the Buriganga launch. Road 5 follows the same shoulder route as G4. The packaged Mac Development game ran offscreen on an Apple M4 with 16 GiB of memory using Metal at 1440 × 900. M4 renders the scene at 75% and High at 100%. The city archive had SHA-256 `36cc42fefa39a6a8b5c8671dc5267a2c14b7d067299c36dd1f270add3b9f7a5f`.
+
+### First pass
+
+Six of eight runs missed at least one [budget](#provisional-budgets-for-the-next-graphics-pass). **Bold values exceed a limit.** All route medians passed. High at night reached 4,098 MiB near the end of the route, 2 MiB over the limit. The [48 checkpoints](g3-checkpoints.csv) and all 13,046 frame records matched G4 outside the timing and memory columns.
+
+| Profile | Condition | Mean ms | Median ms | 95th ms | Drive 95th ms | Over 50 ms | Peak MiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4 | Daylight | 15.67 | 13.92 | **34.71** | 32.85 | 37 | 3,371 |
+| High | Daylight | 17.99 | 19.47 | 22.36 | 21.85 | 5 | 3,917 |
+| M4 | Sunset | 17.96 | 20.23 | 25.53 | 27.32 | 2 | 4,003 |
+| High | Sunset | 30.81 | 29.15 | **64.80** | **73.01** | 140 | 3,908 |
+| M4 | Night | 21.25 | 20.67 | **41.40** | **55.96** | 50 | 3,882 |
+| High | Night | 30.22 | 28.10 | **65.13** | **68.98** | 143 | **4,098** |
+| M4 | Monsoon | 19.04 | 18.42 | **34.81** | **38.46** | 6 | 3,451 |
+| High | Monsoon | 33.52 | 33.29 | **66.53** | **80.54** | 158 | 4,005 |
+
+There were 541 measured intervals over 50 ms, up from 31 in the G4 session. Of these, 181 occurred while driving, 124 at the corner, 92 on the walk home and 69 approaching or entering the car. Eight occurred at the counter, the same count as before. The longest was 352.28 ms at the corner on High at sunset, frame 705. The separate sessions do not isolate the cost of the new vehicles.
+
+### Sustained load
+
+A second pass began with the two monsoon runs, followed by daylight, sunset and night. All 13,046 frame records again matched G4 outside timing and memory. The second pass had 699 measured intervals over 50 ms.
+
+| Profile | Condition | Mean ms | Median ms | 95th ms | Drive 95th ms | Over 50 ms | Peak MiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4 | Monsoon | 19.55 | 18.13 | **36.04** | **35.29** | 19 | 3,346 |
+| High | Monsoon | 33.84 | 33.06 | **67.17** | **76.44** | 171 | 4,016 |
+| M4 | Daylight | 15.66 | 14.92 | 31.24 | 31.16 | 9 | 3,371 |
+| High | Daylight | 23.86 | 20.29 | **51.07** | 49.52 | 88 | 3,927 |
+| M4 | Sunset | 22.26 | 21.24 | **50.53** | **50.73** | 78 | 3,892 |
+| High | Sunset | 29.23 | 28.28 | **57.45** | **67.78** | 103 | **4,118** |
+| M4 | Night | 24.14 | 21.59 | **54.78** | **60.26** | 94 | 4,000 |
+| High | Night | 29.60 | 27.89 | **63.96** | **72.13** | 137 | **4,098** |
+
+Only M4 daylight met every limit on the second pass. Both profiles exceeded the driving limit at night and in monsoon rain on both passes. The highest memory reading was 4,118 MiB on High at sunset. All 16 timed runs and both final transport galleries launched on the first attempt. Earlier Mac startup crashes remain unresolved.
+
+The native benchmark measures simulation and scene submission without Unreal or GPU rendering. Its dense traffic 95th percentile rose from 0.625 ms to 0.706 ms. This separate workload cannot explain the packaged frame times on its own. Compare game thread, render thread and GPU time around the corner and drive in matched G4 and G5 packages. Use **Compare frame times along the route** in the [Road 5 report](../Unreal/README.md#road-5-graphics-baseline) to locate slow frames by section.
+
+| Native scene | Mean ms | 95th ms | 99th ms |
+| --- | ---: | ---: | ---: |
+| Street | 0.439 | 0.487 | 0.666 |
+| Map | 0.231 | 0.253 | 0.347 |
+| Apartment | 0.444 | 2.425 | 2.715 |
+| All spawns | 9.806 | 19.254 | 26.317 |
+| Dense traffic | 0.529 | 0.706 | 0.953 |
+| Fast forward | 1.687 | 4.571 | 5.138 |
+
+### Transport checks
+
+Both graphics profiles produced the same 12 gameplay records. Arif drove and parked the sedan, bargained a Tk 75 rickshaw quote down to Tk 63, left the ride early and paid Tk 10 to board a public bus. He stepped off with Tk 2,427 of the original Tk 2,500. The replay places him at the bus stop for the boarding test.
+
+A paused close-up initially showed the passenger standing through the hood. The animation graph now completes its transition for characters appearing already aboard. The packaged test checks pelvis and ankle positions against the bench and footboard. Native checks cover wheel contact and rotation, seats, brake and turn signals, and entry and exit from both sides of a full bus. Only the door beside the passenger moves.
+
+The city checks passed at 201 spawns, 450 apartment entrances and both approaches to all 300 Local guide doors. Both native camera modes verified the Tk 20 tea purchase, remaining stock, wallet and parked sedan after reload in all four conditions. The continuous [full-day playtest](../ROADMAP.md#first-playable-milestone) is still open.

@@ -171,7 +171,11 @@ Make Dhaka feel like a bustling miniature city. From across the street, the play
 
 ### Graphics development order
 
-**G3 is complete.** The [new cast](docs/art-direction.md#g3-in-the-game) uses original bodies, faces, hair and outfits on the shared skeleton. The [character gallery](Unreal/README.md#g3-characters) covers 58 designs, movement, seating and hand reach. All eight [Road 5 runs](docs/banasree.md#g3-characters) met the timing and memory targets. Two needed a relaunch on Mac. G4 covers architecture.
+**G5 transport is in the game. Performance remains open.** The [new fleet](docs/art-direction.md#g5-in-the-game) covers both rickshaws, six cars and vans, the motorcycle, six bus liveries and the river launch. The [transport replay](Unreal/README.md#g5-transport) checks the seated passenger, driving, fares and bus boarding. Six of the first eight [Road 5 runs](docs/banasree.md#g5-transport) and seven of eight repeats exceeded a timing limit. Profile Unreal and GPU time at the corner, on the drive and on the walk home before adding G6 weather effects.
+
+**G4 architecture is complete.** The [in-game views](docs/art-direction.md#g4-in-the-game) show rounded trim, brass grilles, laundry, rooftop tanks and bilingual signs. All 300 Local guide doors passed from both sides. The eight [Road 5 runs and two monsoon repeats](docs/banasree.md#g4-architecture) met timing and memory limits. Keep tracking stalls at the tea counter and intermittent Mac startup failures.
+
+**G3 is complete.** The [new cast](docs/art-direction.md#g3-in-the-game) uses original bodies, faces, hair and outfits on the shared skeleton. The [character gallery](Unreal/README.md#g3-characters) covers 58 designs, movement, seating and hand reach. All eight [Road 5 runs](docs/banasree.md#g3-characters) met the timing and memory targets. Two needed a relaunch on Mac.
 
 G1 brought shared swatches to buildings, shop canopies, vehicle paint, clothing and the HUD. G2 added softer shadows, warm fill light and matte finishes across the city. See the [daylight and rainy night captures](docs/art-direction.md#g2-in-the-game).
 

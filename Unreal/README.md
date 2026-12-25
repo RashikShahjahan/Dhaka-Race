@@ -208,7 +208,7 @@ python3 capture-g1.py
 
 The native check follows the same inputs in all four conditions with both the original cameras and the G2 shoulder camera. It checks Road 5 against the street graph, pays for tea, drives back, returns home and reloads a temporary save to check the wallet, stock and car. It does not time the GPU.
 
-The capture command runs eight separate processes, one at a time. It uses a fresh directory in the Mac app container for each process and copies the evidence to a new folder under `Saved/G1`. Open the generated `index.html` locally to compare matching views. The camera selector includes consecutive frames from the driver’s seat. Compare the generated `checkpoints.csv` with [the recorded route](../docs/g1-checkpoints.csv) before interpreting a performance change. A different camera or traffic count changes the workload. `summary.json` holds the hardware, route and drive statistics and checkpoint records. Each subfolder contains the lossless images, `game.log` and `frames.csv`. Use `python3 capture-g1.py --condition rain` for a paired wet-weather run. Adding `--profile M4` or `--profile High` restricts capture to one profile and skips the comparison page.
+The capture command runs eight separate processes, one at a time. It uses a fresh directory in the Mac app container for each process and copies the evidence to a new folder under `Saved/G1`. Open the generated `index.html` locally to compare matching views. The camera selector includes consecutive frames from the driver’s seat. Expand **Compare frame times along the route** to see each section’s median, 95th percentile, stall count and slowest frame. The frame number points to the same row in the raw log. Compare the generated `checkpoints.csv` with [the recorded route](../docs/g1-checkpoints.csv) before interpreting a performance change. A different camera or traffic count changes the workload. `summary.json` holds the hardware, route and drive statistics and checkpoint records. Each subfolder contains the lossless images, `game.log` and `frames.csv`. Use `python3 capture-g1.py --condition rain` for a paired wet-weather run. Adding `--profile M4` or `--profile High` restricts capture to one profile and skips the comparison page.
 
 The report marks individual measurements above the [provisional G1 budgets](../docs/banasree.md#provisional-budgets-for-the-next-graphics-pass). Check `budget_misses` in each `summary.json` entry for the exceeded limits. The drive has its own 95th percentile. A few stalls over 50 ms can still occur in a run that meets all limits.
 
@@ -225,6 +225,34 @@ In solo play, stop close to a busy tea counter or kitchen and face the exchange 
 To check an art change, keep a complete capture from the earlier build. Run `python3 capture-g1.py --shoulders --before Saved/G2/earlier` with the path to that folder. The viewer opens on the High close-up. Switch to M4 to see the same change at 75% resolution, or select **M4 vs High** to compare the new build's profiles. The report checks the earlier images, camera and simulation data before linking the original files. Keep both directories in their relative locations.
 
 For a quick wardrobe check, run `./PlayPackaged.command -DhakaPortraits -DhakaProfile=High -ResX=1440 -ResY=900 -RenderOffscreen -unattended -nosound`. The game takes eight stills in the flat and exits without loading or writing a household. Look for `Saved/Portrait-00-original.png` through `Saved/Portrait-03-teal.png` in the game's Mac container. Each pair shows the original outfit and the teal dye with cream trim. Add `-DhakaG1=night` to check the same looks under the kitchen lights. A repeat replaces the eight stills.
+
+### G5 transport
+
+From this directory, rebuild the game and run the transport checks.
+
+```sh
+./test-native.sh --traffic
+./build-mac.sh --package
+python3 capture-g5.py --profile High
+python3 capture-g5.py --profile M4
+```
+
+Open the printed `index.html` under `Saved/G5`. Each run uses temporary save directories and writes 21 fleet views and 12 playable views at 1440 × 900. The first group shows every road family, all six bus colours, rear lamps and a scheduled river launch. The second keeps the HUD visible while driving and parking, hiring a rickshaw and boarding and leaving a public bus. The script checks the display settings, animation setup, seated hip and ankle positions, vehicle speed, hired distance, fares and bus state in the game logs. Empty startup logs are kept for diagnosis.
+
+Use `./test-native.sh --g1` to replay the purchase, parking and reload with both cameras. Use the [shoulder replay](#shoulder-camera-playtest) for the timed route. See the [vehicle views](../docs/art-direction.md#g5-in-the-game) and [Road 5 results](../docs/banasree.md#g5-transport).
+
+### G4 architecture
+
+After running `./build-mac.sh --package`, capture the same 59 views on each profile from this directory.
+
+```sh
+python3 capture-g4.py --profile High
+python3 capture-g4.py --profile M4
+```
+
+Open each printed `index.html` under `Saved/G4`. The Mac game renders at 1440 × 900 in an isolated user directory. Each gallery includes 28 district views, all 16 ground floors, five Local guide views with the HUD and ten lighting checks. The district log and `District.csv` record the eye position and direction, time, rain and vehicle count. The script checks the graphics settings, image dimensions, animation setup and camera records. A launch that fails before writing a log gets up to two retries. Keep those empty startup logs when reporting failures.
+
+Compare the Bangla and English signs with the [Blender reference](../docs/art-direction.md#g4-architecture-preview). In the guide sequence, compare the phone stripes with the street canopy. Check that the lanterns go out when the kitchen closes. The native suite checks the cloth and trim on all eight profiles and approaches all 300 guide doors from both sides. Use the [Road 5 shoulder replay](#shoulder-camera-playtest) separately for timings.
 
 ### G3 characters
 
@@ -316,13 +344,13 @@ Run `./Play.command -DhakaSmoke -RenderOffscreen -unattended -nosound` for a ren
 
 ## Editing the city
 
-The [Blender library](../Tools/Blender/README.md) supplies 102 GLBs for transit, architecture, retail, café furniture, vegetation and shopkeepers. Its guide covers re-exporting mesh edits, swapping Bangla signs and rebuilding the two vendor assets.
+The [Blender library](../Tools/Blender/README.md) supplies 118 GLBs for transit, architecture, retail, café furniture, vegetation and shopkeepers. Its guide covers re-exporting mesh edits, swapping Bangla signs and rebuilding the two vendor assets.
 
 Edit [Data/City](Data/City) and start a new play session. Play.command, Play In Editor, the native test and both Mac build modes check the source files before loading or staging the city. To refresh just the archive, run `python3 bake.py` here. To update a packaged app, run `./build-mac.sh --package` again.
 
 [bake.py](bake.py) writes the little-endian, gzip-compressed DHK6 archive to `Content/Runtime/Dhaka.dhk`. The archive and its cache under `Intermediate/Dhaka` are generated locally. SHA-256 checks cover the inputs, baker code and output. Unchanged builds skip conversion. A failed bake stops launch or packaging and preserves the last complete archive.
 
-- [models.py](models.py) reads the street kit and ferry in [Data/City/Models](Data/City/Models), landmark GLBs selected by place style, and traffic models from [Vehicles.blend](../Tools/Blender/Vehicles.blend) and [Dhaka.blend](../Tools/Blender/Dhaka.blend). The taxi, sedan, van, SUV, delivery van and sport hatchback keep mesh IDs 37–42 and the existing collision dimensions. The moving motorcycle uses 43. Nearby vehicles use separate body and axle GLBs. The baker groups the same parts into a single mesh for distant views. It excludes obsolete traffic records from Studio.gz. Keep the existing filenames and use triangle meshes with local-space positions, normals, vertex colours and one embedded atlas for textured street models. Apply transforms before export. The extra variants in [scenery](../scenery) are reference assets. Edit street building geometry in [Buildings.blend](../Tools/Blender/Buildings.blend).
+- [models.py](models.py) reads the street kit in [Data/City/Models](Data/City/Models), landmark GLBs selected by place style, and road and river models from [Vehicles.blend](../Tools/Blender/Vehicles.blend) and [Dhaka.blend](../Tools/Blender/Dhaka.blend). The taxi, sedan, van, SUV, delivery van and sport hatchback keep mesh IDs 37–42 and the existing collision dimensions. The moving motorcycle uses 43. Nearby vehicles use separate body and axle GLBs. The baker groups the same parts into a single mesh for distant views. It excludes obsolete traffic records from Studio.gz. Keep the existing filenames and use triangle meshes with local-space positions, normals, vertex colours and one embedded atlas for textured street models. Apply transforms before export. The extra variants in [scenery](../scenery) are reference assets. Edit street building geometry in [Buildings.blend](../Tools/Blender/Buildings.blend).
 - [layout.cpp](layout.cpp) uses the street graph and polygons, building dimensions, district styles and density grid to rebuild terrain, map pixels, scenery, spawn points and resident seating. The baker compiles this helper with Clang. The Python scripts use the standard library.
 - The baker reuses `routines.bin` when its inputs match `routines.sha256`. Editing census or density data, district coordinates, road topology or venue routing fields triggers [population generation](../Tools/seed_city.py) in the local cache. A hand-edited `routines.bin` takes priority. Run `python3 ../Tools/seed_city.py` to replace the bundled sample and its signature intentionally.
 - [Data/Art/PolyHaven](Data/Art/PolyHaven) supplies the seating, potted plants, vases, crockery, crates and fruit in shop interiors. See the [model credits](../MODEL_CREDITS.md#poly-haven-shop-props) for sources and export settings. The character smoke test shows the seated customers in frame 479 and the market display in frame 499. Frames 519–579 show the lobby, travel agency, salon and florist.
@@ -371,7 +399,7 @@ The `old`, `gulshan`, `mirpur` and `dhanmondi` profiles also select street detai
 
 [Streets.blend](../Tools/Blender/Streets.blend) adds bicycles, shaded fruit carts, benches with planters, noticeboards with bins, building supplies, utility poles and cable spans. The city chooses street furniture by district after placing the original shops. Nearby utility spans preserve the two original anchor points and stretch only the cables. Run `./Play.command -DhakaStreetSmoke -RenderOffscreen -unattended -nosound` to inspect actual placements near the starting district. The preview hides nearby pedestrians for clarity and saves six views under `Saved/Street-*.png`.
 
-Run `./Play.command -DhakaDistrictSmoke -RenderOffscreen -unattended -nosound` to capture three views without the HUD for each of Old Dhaka, Gulshan, Mirpur, Dhanmondi and Sadarghat under `Saved/District-*.png`, in that order starting at zero. Frame 36 focuses on a nearby condenser if one faces the camera. Frames 46 and 76 show the street. [World.cpp](Source/DhakaLife/World.cpp) places the [Poly Haven wall fittings](../MODEL_CREDITS.md#poly-haven-building-details) only on nearby buildings at street zoom. Side shutters and service doors are decorative. Shop entrances remain on the front.
+Run `./Play.command -DhakaDistrictSmoke -RenderOffscreen -unattended -nosound` to capture four views without the HUD for each of Old Dhaka, Gulshan, Mirpur, Dhanmondi, Sadarghat, Banasree and Hatirjheel under `Saved/District-*.png`, in that order starting at zero. Frame 36 focuses on a nearby condenser if one faces the camera, or the lane at Hatirjheel. Frames 46 and 76 show the street. Frame 106 shows the roofline or the two banks at Hatirjheel. [World.cpp](Source/DhakaLife/World.cpp) places the [Poly Haven wall fittings](../MODEL_CREDITS.md#poly-haven-building-details) only on nearby buildings at street zoom. Side shutters and service doors are decorative. Shop entrances remain on the front.
 
 ### Lot editor
 
@@ -379,7 +407,7 @@ Run `python3 bake.py --inspect "Banani 11"` and open [editor.html](Intermediate/
 
 Choose **Download world.json** and review the changes before replacing `Data/City/world.json`. The download contains the whole configuration as of export. Re-export before each editing session to include intervening changes. Each inspection replaces the generated editor and [base lot inventory](Intermediate/Dhaka/lots.csv) and leaves the game archive untouched.
 
-For direct edits, add a `lots` object to a district. Use the exact hexadecimal lot ID as the key and an object such as `{"model": "office_0", "height": 1.1}` or `{"enabled": false}` as the value. A pinned lot is enabled by default, even if a retention rule would hide it. Remove the key to restore procedural choices. If a layout change invalidates an ID, remove it or use the new inventory to select a replacement. Invalid edits stop the bake and leave the last working archive in place.
+For direct edits, add a `lots` object to a district. Use the exact hexadecimal lot ID as the key and an object such as `{"model": "office_0", "height": 1.1}` or `{"enabled": false}` as the value. For buildings, `widthScale` from 0.6 to 1 narrows the generated frontage around its centre without changing depth or height. The Gandaria corner uses 0.62 to clear the path to the neighbouring Dhaka Hotel. A pinned lot is enabled by default, even if a retention rule would hide it. Remove the key to restore procedural choices. If a layout change invalidates an ID, remove it or use the new inventory to select a replacement. Invalid edits stop the bake and leave the last working archive in place.
 
 ### Free-form placements
 
@@ -448,7 +476,9 @@ Run `./Play.command -DhakaWeatherSmoke -RenderOffscreen -unattended -nosound` to
 
 ## Citywide traffic
 
-Cars and vans use curved wheel arches, sloped glass, door seams and Bangla plates. Nearby vehicles render the windshield and window panes in a separate translucent section with M_Glazing. This exposes the driver, dashboard, seats and fittings inside. Distant traffic retains the opaque, single-section material. Finish 247 marks upholstery. Buses and rickshaws share seated versions of the Studio characters.
+Cars and vans use curved wheel arches, sloped glass, door seams and Bangla plates. Nearby vehicles render the windshield and window panes in a separate translucent section with M_Glazing. This exposes the driver, dashboard, seats and fittings inside. Distant traffic retains the opaque, single-section material. Finish 247 marks upholstery. Ambient vehicles use [lightweight seated figures](../Tools/Blender/occupants.py). A hired cycle carries animated characters on the saddle and rear bench. Their positions follow the same chassis tilt as the wheels and footboard.
+
+The six bus colours share a stepwell on each side. On entry and exit only the panel beside the passenger slides back. The opposite door stays shut. Both glazed panels move with the body at close range. Distant buses include both doors in the combined mesh.
 
 At close range, each axle samples the surface under its tyres. The chassis follows the grade and sideways tilt. Motor vehicles dip when braking and lift slightly on acceleration. The wheels turn independently of this pitch, while lights and seated passengers follow the body. Distant vehicles use the combined mesh and a single height sample.
 
