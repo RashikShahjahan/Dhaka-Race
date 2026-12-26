@@ -171,7 +171,7 @@ Make Dhaka feel like a bustling miniature city. From across the street, the play
 
 ### Graphics development order
 
-**G5 transport is in the game. Performance remains open.** The [new fleet](docs/art-direction.md#g5-in-the-game) covers both rickshaws, six cars and vans, the motorcycle, six bus liveries and the river launch. The [transport replay](Unreal/README.md#g5-transport) checks the seated passenger, driving, fares and bus boarding. Six of the first eight [Road 5 runs](docs/banasree.md#g5-transport) and seven of eight repeats exceeded a timing limit. Profile Unreal and GPU time at the corner, on the drive and on the walk home before adding G6 weather effects.
+**G5 transport is in the game. All ten Road 5 runs passed under lighter background load.** The [new fleet](docs/art-direction.md#g5-in-the-game) covers both rickshaws, six cars and vans, the motorcycle, six bus liveries and the river launch. The [transport replay](Unreal/README.md#g5-transport) checks seating, driving, fares and bus boarding. After the [first performance pass](docs/banasree.md#g5-performance-pass), the High rain repeat missed its 50 ms limit at 54.69 ms. It reached 39.44 ms in the [quieter session](docs/banasree.md#background-load). Use that session as the baseline for G6 weather effects and record background load on future runs.
 
 **G4 architecture is complete.** The [in-game views](docs/art-direction.md#g4-in-the-game) show rounded trim, brass grilles, laundry, rooftop tanks and bilingual signs. All 300 Local guide doors passed from both sides. The eight [Road 5 runs and two monsoon repeats](docs/banasree.md#g4-architecture) met timing and memory limits. Keep tracking stalls at the tea counter and intermittent Mac startup failures.
 

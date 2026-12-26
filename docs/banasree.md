@@ -311,7 +311,7 @@ A second pass began with the two monsoon runs, followed by daylight, sunset and 
 
 Only M4 daylight met every limit on the second pass. Both profiles exceeded the driving limit at night and in monsoon rain on both passes. The highest memory reading was 4,118 MiB on High at sunset. All 16 timed runs and both final transport galleries launched on the first attempt. Earlier Mac startup crashes remain unresolved.
 
-The native benchmark measures simulation and scene submission without Unreal or GPU rendering. Its dense traffic 95th percentile rose from 0.625 ms to 0.706 ms. This separate workload cannot explain the packaged frame times on its own. Compare game thread, render thread and GPU time around the corner and drive in matched G4 and G5 packages. Use **Compare frame times along the route** in the [Road 5 report](../Unreal/README.md#road-5-graphics-baseline) to locate slow frames by section.
+The native benchmark measures simulation and scene submission without Unreal or GPU rendering. Its dense traffic 95th percentile rose from 0.625 ms to 0.706 ms. This separate workload cannot explain the packaged frame times on its own. See the [G5 performance pass](#g5-performance-pass) for measured game thread, render thread and GPU time.
 
 | Native scene | Mean ms | 95th ms | 99th ms |
 | --- | ---: | ---: | ---: |
@@ -329,3 +329,69 @@ Both graphics profiles produced the same 12 gameplay records. Arif drove and par
 A paused close-up initially showed the passenger standing through the hood. The animation graph now completes its transition for characters appearing already aboard. The packaged test checks pelvis and ankle positions against the bench and footboard. Native checks cover wheel contact and rotation, seats, brake and turn signals, and entry and exit from both sides of a full bus. Only the door beside the passenger moves.
 
 The city checks passed at 201 spawns, 450 apartment entrances and both approaches to all 300 Local guide doors. Both native camera modes verified the Tk 20 tea purchase, remaining stock, wallet and parked sedan after reload in all four conditions. The continuous [full-day playtest](../ROADMAP.md#first-playable-milestone) is still open.
+
+## G5 performance pass
+
+The original G5 package and the revised build used the same city archive, 1440 × 900 display and 16 GiB M4. G4 was available as frame logs only. The comparison below measures the G5 changes together.
+
+### Night driving
+
+On the original High night drive, Unreal reported a median of 7.15 ms on the game thread, 25.48 ms on the render thread and 25.59 ms on the GPU. Shadow depth was the largest GPU pass. Up to twelve street and shop lights now share a limit of two shadow maps on M4 and four on High. The shadows fade as the nearest lights change. The sun, vehicle beams, contact shadows and render scales are unchanged.
+
+The renderer also updates moving instances without rebuilding their scene proxies. It can release the packaged terrain texture’s 64 MiB upload buffer and prepares shared café props during the walk downstairs.
+
+These paired runs had profiling **off**. M4 ran the original package first and High ran the revised package first. All 3,164 frame records matched outside timing and memory.
+
+| Profile | Build | Route median ms | Route 95th ms | Drive 95th ms | Over 50 ms | Tea shop entry ms | Peak MiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4 | Original | 20.00 | 34.87 | 47.08 | 36 | 69.79 | 4,015 |
+| M4 | Revised | 15.93 | 22.20 | 26.11 | 7 | 11.85 | 3,799 |
+| High | Original | 27.53 | 33.87 | 36.66 | 8 | 74.78 | 3,928 |
+| High | Revised | 23.82 | 31.27 | 32.45 | 8 | 50.61 | 3,850 |
+
+### Revised Road 5 results
+
+The night pair above started the full eight-run test. All eight runs met the [budgets](#provisional-budgets-for-the-next-graphics-pass). All 13,046 frame records matched the original G5 route outside timing and memory, including all [48 checkpoints](g3-checkpoints.csv).
+
+| Profile | Condition | Median ms | 95th ms | Drive 95th ms | Over 50 ms | Peak MiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| M4 | Night | 15.93 | 22.20 | 26.11 | 7 | 3,799 |
+| High | Night | 23.82 | 31.27 | 32.45 | 8 | 3,850 |
+| M4 | Daylight | 14.19 | 17.56 | 16.31 | 1 | 3,324 |
+| High | Daylight | 19.84 | 25.03 | 22.99 | 7 | 3,844 |
+| M4 | Sunset | 16.72 | 23.68 | 25.87 | 4 | 3,791 |
+| High | Sunset | 24.67 | 32.87 | 36.02 | 15 | 3,866 |
+| M4 | Monsoon | 16.71 | 29.07 | 31.20 | 8 | 3,266 |
+| High | Monsoon | 32.17 | 41.63 | 41.47 | 17 | 3,945 |
+| M4 | Monsoon repeat | 14.59 | 23.96 | 27.00 | 5 | 3,255 |
+| High | Monsoon repeat | 31.04 | **54.69** | 49.96 | 135 | 4,015 |
+
+Of the 67 intervals over 50 ms in the first eight runs, 23 occurred while driving and 23 on the walk home. None occurred at the corner. The longest was 128.20 ms at frame 1341 on High in rain. The first tea-shop frame took 8.71–22.08 ms in seven runs and 50.61 ms on High at night.
+
+Both monsoon repeats matched the first pass outside timing and memory. M4 passed. High missed the 50 ms route limit. The walk home accounted for 97 of its 135 slow frames, including a 330.42 ms stall at frame 1648. Driving finished only 0.04 ms inside its limit. All ten runs stayed below 4,096 MiB.
+
+Both [transport galleries](../Unreal/README.md#g5-transport) passed the passenger seating check and reproduced the original twelve gameplay records, including fares and boarding. The native route still restored the parked car, wallet and tea stock in all four conditions with both cameras.
+
+### Profiling notes
+
+Use [`--gpu-stats`](../Unreal/README.md#road-5-graphics-baseline) for diagnosis. The following table shows median GPU time spent drawing shadow depth, in milliseconds. Each pair reads original → revised.
+
+| Profile | Corner | Drive | Walk home |
+| --- | ---: | ---: | ---: |
+| M4 night | 9.19 → 4.99 | 9.44 → 6.29 | 9.62 → 4.97 |
+| High night | 8.46 → 7.05 | 9.30 → 8.95 | 8.65 → 6.88 |
+
+Background load varied. With profiling on, the night drive’s wall-clock 95th percentile rose from 48.27 to 48.29 ms on M4 and from 62.53 to 67.25 ms on High. Even in the apartment with no traffic, median High GPU time rose from 11.90 to 17.52 ms. Use repeated runs for overall speed comparisons.
+
+High in rain also needs attention. On the revised drive the game thread took 26.46 ms, the render thread 36.54 ms and the GPU 36.69 ms at the median. The base pass and velocity pass together cost more than the shadows. Measure the mirrored wet-road view separately before adding weather effects.
+
+### Background load
+
+We ran the same revised package twice more with profiling off. Both sessions covered all eight Road 5 runs and both monsoon repeats. All 16,622 frame records matched outside timing and memory, including 15,972 timed frames per session. Other jobs continued running and their activity eased during the first High monsoon repeat.
+
+| Session | Mean background CPU | Runs within budget | Frames over 50 ms | High monsoon 95th ms | High repeat 95th ms | Peak MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Busy | 46.3% | 0/10 | 7,101 | 272.48 | 78.02 | 4,052 |
+| Quieter | 18.6% | 10/10 | 33 | 36.64 | 39.44 | 3,937 |
+
+Background CPU estimates exclude the game and monitoring commands. Each run contributes equally to the mean, expressed as a share of total CPU capacity. The results suggest that other work on the Mac contributed to slow frames. We did not isolate individual processes or measure competing GPU activity. The quieter session provides the baseline for future comparisons. Its M4 night run needed one retry after a Mac startup crash.

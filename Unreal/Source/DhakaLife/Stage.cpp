@@ -90,6 +90,13 @@ void FDhakaStage::ReadTexture(int32 Id)
         for (int32 Y = 0; Y < N; ++Y)
             FMemory::Memcpy(Pixels + Y * N * 4, Source.bytes.data() + (N - Y - 1) * N * 4, N * 4);
         Bulk.Unlock();
+#if !WITH_EDITOR
+        // The 4096² terrain map is uploaded once and never streamed or edited.
+        // Let the upload take ownership of its 64 MiB buffer. The simulation
+        // samples its own single-channel water mask.
+        if (Id == -2)
+            Bulk.SetBulkDataFlags(BULKDATA_AlwaysAllowDiscard);
+#endif
         Texture->AddressX = TA_Clamp;
         Texture->AddressY = TA_Clamp;
         Texture->SRGB = true;
@@ -240,12 +247,17 @@ void FDhakaStage::PrepareStreet()
             if (CityData.meshes.count(Id))
                 StreetMeshes.AddUnique(Id);
         };
+        // Both queues pop from the end. Give the street priority over the
+        // shared cafe props that would otherwise load together on entry.
+        for (int32 Id : {RoomLayout::Chair, RoomLayout::Cup, RoomLayout::Teapot, RoomLayout::Succulent,
+                         RoomLayout::Planter, RoomLayout::Foliage, RoomLayout::Jug, RoomLayout::TeaTable})
+            Queue(Id);
         // Shared vehicles, trees, street furniture and shop fittings.
         for (const auto& Entry : CityData.meshes)
         {
             const int32 Id = Entry.first;
             if ((Id >= 30 && Id <= 49) || Id == 907 || Id == 908 || (Id >= 621 && Id <= 695) || treeVariant(Id) ||
-                streetAddition(Id) || (Id >= Condenser && Id <= ServiceDoor) || Id == SetbackSlab)
+                streetAddition(Id) || (Id >= Condenser && Id <= ReverseLamp) || Id == SetbackSlab)
                 Queue(Id);
         }
         const auto Home = Game.household.profile.entrance;
@@ -708,7 +720,9 @@ void FDhakaStage::Consume()
                 }
             if (!Changed)
                 continue;
-            M.Instances->BatchUpdateInstancesTransforms(0, M.Transforms, false, true, true);
+            // UE tracks changed instances and updates their bounds. Recreating
+            // the whole scene proxy here would rebuild moving traffic every tick.
+            M.Instances->BatchUpdateInstancesTransforms(0, M.Transforms, false, false, true);
         }
         Swap(M.Previous, M.Transforms);
     }

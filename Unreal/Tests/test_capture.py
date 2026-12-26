@@ -1,7 +1,9 @@
 """Checks for the packaged replay report that do not require Unreal or a GPU."""
 import csv
+import json
 from pathlib import Path
 import runpy
+import struct
 import sys
 from tempfile import TemporaryDirectory
 import unittest
@@ -48,6 +50,70 @@ class CaptureTest(unittest.TestCase):
                 command = run.call_args.args[0]
                 self.assertEqual('-DhakaOriginals' in command, originals)
                 self.assertIn('-DhakaShoulders', command)
+                self.assertFalse(any(arg.startswith('-csv') for arg in command))
+
+    def test_gpu_stats_capture(self):
+        header = 'EVENTS,FrameTime,GameThreadTime,RenderThreadTime,GPUTime,GPU/ShadowDepths\n'
+        # Two startup rows, an oversized event, a missing sample and a short tail.
+        profile = header + 'x' * 150000 + ',300,0,0,0,0\n,200,0,0,0,0\n'
+        profile += ''.join(f',{i}.02,1,2,{i},0\n' if i != 5 else ',5.02,1,2,,0\n'
+                           for i in range(1, 24))
+        profile += header + '[HasHeaderRowAtEnd],1,[platform],Mac\n'
+
+        def replay(command, stdout, **options):
+            user = next(arg.split('=', 1)[1] for arg in command if arg.startswith('-UserDir='))
+            folder = Path(user) / 'Saved/G1'
+            folder.mkdir(parents=True)
+            profiler = folder.parent / 'Profiling/CSV'
+            profiler.mkdir(parents=True)
+            (profiler / 'Profile(123).csv').write_text(profile)
+            stdout.write(f'G1 hardware test\nG1 complete {condition}, tea Tk 20\n')
+            with (folder / 'frames.csv').open('w') as file:
+                file.write('frame,leg,shot,percent,performance,width,height,moving,rain,peak_bytes,ms\n')
+                for i in range(1, 25):
+                    shot = capture['SHOTS'][i - 1] if i <= len(capture['SHOTS']) else ''
+                    if shot:
+                        (folder / f'{shot}.png').write_bytes(
+                            b'\x89PNG\r\n\x1a\n' + bytes(8) + struct.pack('>II', 1440, 900))
+                    leg = 'corner' if i < 12 else 'drive' if i < 24 else 'done'
+                    file.write(f'{i},{leg},{shot},75.0,1,1440,900,1,1,1024,{i if i > 1 else ""}\n')
+
+        main = capture['main']
+        limit = csv.field_size_limit()
+        with TemporaryDirectory() as tmp, patch.object(Path, 'home', return_value=Path(tmp)), \
+                patch.dict(main.__globals__, ROOT=Path(tmp), map_reference=dict), \
+                patch('subprocess.run', side_effect=replay) as run, patch('builtins.print'):
+            for condition, frames in [('night', 1570), ('rain', 1775)]:
+                out = Path(tmp) / condition
+                with patch.object(sys, 'argv', ['capture-g1.py', '--profile', 'M4', '--condition', condition,
+                                                '--output', str(out), '--gpu-stats']):
+                    main()
+                command = run.call_args.args[0]
+                self.assertIn(f'-csvCaptureFrames={frames}', command)
+                self.assertIn('-csvGpuStats', command)
+                self.assertIn('-csvCompression=0', command)
+                self.assertEqual((out / f'M4-{condition}/engine.csv').read_text(), profile)
+                engine = json.loads((out / 'summary.json').read_text())[0]['engine']
+                self.assertEqual(engine['frame_offset'], 2)
+                self.assertEqual(engine['median_error_ms'], .02)
+                self.assertEqual(engine['legs']['corner']['samples'], 9)
+                self.assertEqual(engine['legs']['drive']['GPUTime'], dict(median_ms=17.5, p95_ms=23))
+                self.assertEqual(engine['legs']['drive']['GPU/ShadowDepths']['median_ms'], 0)
+                self.assertNotIn('done', engine['legs'])
+                self.assertEqual(csv.field_size_limit(), limit)
+
+    def test_engine_stats_reject_mismatched_profile(self):
+        rows = [dict(frame=str(i), leg='drive', ms='11') for i in range(1, 25)]
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'engine.csv'
+            for ms in (99, 11):  # mismatched intervals or multiple indistinguishable offsets
+                path.write_text('FrameTime,GameThreadTime,RenderThreadTime,GPUTime,GPU/ShadowDepths\n'
+                                + f'{ms},1,2,3,4\n' * 24)
+                with self.assertRaisesRegex(ValueError, 'Cannot align'):
+                    capture['engine_stats'](path, rows)
+            path.write_text('FrameTime\n11\n')
+            with self.assertRaisesRegex(ValueError, 'Missing Unreal'):
+                capture['engine_stats'](path, rows)
 
     def test_profile_budgets(self):
         check = capture['budget_misses']

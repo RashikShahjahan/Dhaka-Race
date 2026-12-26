@@ -46,6 +46,12 @@ details{margin-top:24px}summary{cursor:pointer}details img{margin:14px auto;widt
 <thead><tr><th>Section</th><th>Run</th><th>Samples</th><th>Median</th><th>95th percentile</th><th>Over 50 ms</th><th>Longest</th><th>Frame</th></tr></thead>
 <tbody id="legs"></tbody>
 </table></section></details>
+<details id="profiling" hidden><summary>Unreal CPU and GPU timings</summary>
+<p>Median / 95th percentile in milliseconds. Select a run to open the raw Unreal CSV. Threads overlap and GPU counters can lag the game frame. Shadow depth is part of GPU time. Profiling adds overhead.</p>
+<section><table>
+<thead><tr><th>Section</th><th>Run</th><th>Samples</th><th>Game thread</th><th>Render thread</th><th>GPU</th><th>Shadow depth</th></tr></thead>
+<tbody id="engine"></tbody>
+</table></section></details>
 <details><summary>View the 200 m route</summary><img src="road-5.svg" alt="Road 5 at Avenue 03, ending before Road 4/A">
 <p><a href="map.json">View source coordinates</a> · Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> under ODbL 1.0. The simulated restaurant uses a mapped restaurant point. Buildings, trading names, service and traffic are fictional.</p></details>
 <script>
@@ -101,8 +107,9 @@ function display(){
       }
     }
   }
-  const legs = get('legs');
+  const legs = get('legs'), engine = get('engine');
   legs.replaceChildren();
+  engine.replaceChildren();
   get('segments').hidden = !pair.every(row=>row.legs);
   const sections = {walk:'Walk to tea', leave:'Leave shop', corner:'Corner', board:'Get in car',
                     return:'Walk home', done:'Finish'};
@@ -114,8 +121,19 @@ function display(){
       for(const value of [sections[key] || labels[key] || key, names[i], part.samples, part.median_ms+' ms',
           part.p95_ms+' ms', part.stalls_over_50ms, part.max_ms+' ms', part.worst_frame])
         tr.insertCell().textContent = value;
+      const stats = row.engine?.legs[key];
+      if(!stats) continue;
+      const timing = engine.insertRow(), raw = document.createElement('a');
+      timing.insertCell().textContent = tr.cells[0].textContent;
+      raw.href = (row.folder || row.profile + '-' + row.condition) + '/engine.csv';
+      raw.textContent = names[i];
+      timing.insertCell().append(raw);
+      timing.insertCell().textContent = stats.samples;
+      for(const metric of ['GameThreadTime','RenderThreadTime','GPUTime','GPU/ShadowDepths'])
+        timing.insertCell().textContent = stats[metric].median_ms+' / '+stats[metric].p95_ms;
     }
   }
+  get('profiling').hidden = !engine.rows.length;
   const frame = current[0].views[view.selectedIndex];
   const t = Math.floor(frame.minute)%1440;
   const time = [Math.floor(t/60),t%60].map(n=>String(n).padStart(2,'0')).join(':');

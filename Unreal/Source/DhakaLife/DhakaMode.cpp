@@ -428,50 +428,39 @@ void FDhakaStage::ReadLights()
     // Keep faces visible at the restaurant tables as the daylight fades.
     const bool Dining = Game.avatar.room && (Game.actions.venue().kind == "hotel" || Game.actions.venue().kind == "tea");
     const float Strength = Game.avatar.room ? FMath::Lerp(.4f, Dining ? 8.f : 1.f, Night) : Night;
-    int32 IndoorCount = 0, OutdoorCount = 0;
-    for (const auto& [P, Range, Kind, Atlas, Fade] : Game.scene.lights)
+    // Scene::street sorts outdoor fixtures by distance, then appends any
+    // interior light. Fade shadows before two lights trade places in the pool.
+    const auto& Lights = Game.scene.lights;
+    const size_t Limit = Game.performanceMode ? 2 : 4;
+    const float Cutoff = Lights.size() > Limit && Lights[Limit].kind != Dhaka::Fixture::Interior
+                             ? (Lights[Limit].position.flat() - Game.avatar.center).length()
+                             : 12.f;
+    int32 IndoorCount = 0, OutdoorCount = 0, ShadowCount = 0;
+    auto Spot = [&](bool Shadows) -> USpotLightComponent*
+    {
+        auto& Pool = Shadows ? ShadowFixtures : StreetFixtures;
+        auto& Count = Shadows ? ShadowCount : OutdoorCount;
+        if (Count == Pool.Num())
+        {
+            auto* Cone = NewObject<USpotLightComponent>(WorldRoot);
+            Cone->SetMobility(EComponentMobility::Movable);
+            Cone->SetWorldRotation(FRotator(-90, 0, 0));
+            Cone->SetInnerConeAngle(52);
+            Cone->SetOuterConeAngle(79);
+            Cone->SetCastShadows(Shadows);
+            Cone->SetShadowBias(.32f);
+            Cone->ShadowResolutionScale = .5f;
+            Cone->RegisterComponent();
+            Pool.Add(Cone);
+        }
+        return Pool[Count++];
+    };
+    for (const auto& [P, Range, Kind, Atlas, Fade] : Lights)
     {
         if (Strength * Fade <= 0)
             continue;
         const bool Street = Kind == Dhaka::Fixture::Street;
         const bool Shop = Kind == Dhaka::Fixture::Shop;
-        UPointLightComponent* Light;
-        if (Street || Shop)
-        {
-            // A broad downward cone covers the pavement with one shadow map
-            // per fixture instead of the six faces of a point light.
-            if (OutdoorCount == StreetFixtures.Num())
-            {
-                auto* Spot = NewObject<USpotLightComponent>(WorldRoot);
-                Spot->SetMobility(EComponentMobility::Movable);
-                Spot->SetWorldRotation(FRotator(-90, 0, 0));
-                Spot->SetInnerConeAngle(52);
-                Spot->SetOuterConeAngle(79);
-                Spot->SetCastShadows(true);
-                Spot->SetShadowBias(.32f);
-                Spot->ShadowResolutionScale = .5f;
-                Spot->RegisterComponent();
-                StreetFixtures.Add(Spot);
-            }
-            Light = StreetFixtures[OutdoorCount++];
-        }
-        else
-        {
-            if (IndoorCount == Fixtures.Num())
-            {
-                auto* Point = NewObject<UPointLightComponent>(WorldRoot);
-                Point->SetMobility(EComponentMobility::Movable);
-                Point->SetCastShadows(false);
-                Point->RegisterComponent();
-                Fixtures.Add(Point);
-            }
-            Light = Fixtures[IndoorCount++];
-        }
-        Light->SetVisibility(true);
-        // Soft falloff approximates a broad shop fascia or diffused lantern
-        // without a hot spot on the wall or a sharp circle at the kerb.
-        Light->SetUseInverseSquaredFalloff(!Shop && !Street);
-        Light->SetLightFalloffExponent(Shop ? 3.8f : 4.f);
         FLinearColor Colour = Street ? FLinearColor(1, .81f, .59f) : FLinearColor(1, .68f, .43f);
         if (Dining)
             Colour = FLinearColor(1, .78f, .57f);
@@ -483,14 +472,45 @@ void FDhakaStage::ReadLights()
             if (const auto* Sign = SignColours.Find(Atlas))
                 Colour = FMath::Lerp(Colour, *Sign, .24f);
         }
-        Light->SetLightColor(Colour);
-        Light->SetSpecularScale(Shop ? .18f : Street ? .32f : .48f);
-        Light->SetSourceRadius(Street ? 18.f : Shop ? 22.f : 7.f);
-        Light->SetSoftSourceRadius(Shop ? 28.f : Street ? 20.f : 9.f);
-        Light->SetWorldLocation(FVector(P.Z, P.X, P.Y) * 100);
-        Light->SetAttenuationRadius(Range * 100);
-        Light->SetIntensity(Strength * Fade * (Street ? 2.05f : Shop ? 2.15f : 36.f * Range * Range));
+        auto Illuminate = [&](UPointLightComponent* Light, float Weight)
+        {
+            Light->SetVisibility(true);
+            Light->SetUseInverseSquaredFalloff(!Shop && !Street);
+            Light->SetLightFalloffExponent(Shop ? 3.8f : 4.f);
+            Light->SetLightColor(Colour);
+            Light->SetSpecularScale(Shop ? .18f : Street ? .32f : .48f);
+            Light->SetSourceRadius(Street ? 18.f : Shop ? 22.f : 7.f);
+            Light->SetSoftSourceRadius(Shop ? 28.f : Street ? 20.f : 9.f);
+            Light->SetWorldLocation(FVector(P.Z, P.X, P.Y) * 100);
+            Light->SetAttenuationRadius(Range * 100);
+            Light->SetIntensity(Strength * Fade * Weight * (Street ? 2.05f : Shop ? 2.15f : 36.f * Range * Range));
+        };
+        if (Street || Shop)
+        {
+            // Keep the same colour, reach and total power for all twelve
+            // fixtures. Only the narrow transition band needs two cones.
+            const float Distance = (P.flat() - Game.avatar.center).length();
+            const float Shadow = FMath::SmoothStep(0.f, .45f, Cutoff - Distance);
+            if (Shadow > 0)
+                Illuminate(Spot(true), Shadow);
+            if (Shadow < 1)
+                Illuminate(Spot(false), 1 - Shadow);
+        }
+        else
+        {
+            if (IndoorCount == Fixtures.Num())
+            {
+                auto* Point = NewObject<UPointLightComponent>(WorldRoot);
+                Point->SetMobility(EComponentMobility::Movable);
+                Point->SetCastShadows(false);
+                Point->RegisterComponent();
+                Fixtures.Add(Point);
+            }
+            Illuminate(Fixtures[IndoorCount++], 1);
+        }
     }
+    for (int32 I = ShadowCount; I < ShadowFixtures.Num(); ++I)
+        ShadowFixtures[I]->SetVisibility(false);
     for (int32 I = IndoorCount; I < Fixtures.Num(); ++I)
         Fixtures[I]->SetVisibility(false);
     for (int32 I = OutdoorCount; I < StreetFixtures.Num(); ++I)

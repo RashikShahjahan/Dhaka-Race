@@ -21,6 +21,7 @@ PROFILES = {'M4': ('75.0', '1'), 'High': ('100.0', '0')}
 BUDGETS = {'M4': (25, 33.33), 'High': (40, 50)}
 SHOTS = ('apartment', 'gate', 'handoff', 'counter', 'pavement', 'dining', 'driver', 'driver-next', 'drive')
 SHOULDER_SHOTS = ('portrait', 'apartment', 'door', 'stairs', *SHOTS[1:])
+ENGINE_TIMES = ('GameThreadTime', 'RenderThreadTime', 'GPUTime', 'GPU/ShadowDepths')
 
 
 def map_reference():
@@ -53,13 +54,18 @@ def map_reference():
                 road='Road 5', links=links, crossings=cross_links, restaurant=restaurants[0])
 
 
+def percentiles(times):
+    ordered = sorted(times)
+    return dict(median_ms=round(statistics.median(ordered), 2),
+                p95_ms=round(ordered[math.ceil(.95 * len(ordered)) - 1], 2))
+
+
 def stats(rows):
-    times = sorted(float(r['ms']) for r in rows if r['ms'])
+    times = [float(r['ms']) for r in rows if r['ms']]
     if not times or any(t <= 0 or not math.isfinite(t) for t in times):
         raise ValueError('Missing or invalid frame intervals')
-    return dict(samples=len(times), median_ms=round(statistics.median(times), 2),
-                p95_ms=round(times[math.ceil(.95 * len(times)) - 1], 2),
-                max_ms=round(times[-1], 2), stalls_over_50ms=sum(t > 50 for t in times))
+    return dict(samples=len(times), **percentiles(times),
+                max_ms=round(max(times), 2), stalls_over_50ms=sum(t > 50 for t in times))
 
 
 def leg_stats(rows):
@@ -70,6 +76,47 @@ def leg_stats(rows):
             sections.setdefault(row['leg'], []).append(row)
     return {leg: dict(stats(samples), worst_frame=int(max(samples, key=lambda r: float(r['ms']))['frame']))
             for leg, samples in sections.items()}
+
+
+def engine_stats(path, rows):
+    """Align Unreal's boot capture to measured replay frames using their wall-clock intervals."""
+    fields = ('FrameTime', *ENGINE_TIMES)
+    engine = {}
+    # The initial EVENTS field can exceed the standard CSV reader's 128 KiB limit.
+    previous = csv.field_size_limit(16 * 1024 * 1024)
+    try:
+        with path.open(encoding='utf-8-sig') as file:
+            reader = csv.DictReader(file)
+            if not set(fields).issubset(reader.fieldnames or []):
+                raise ValueError(f'Missing Unreal timing columns in {path}')
+            for frame, row in enumerate(reader, 1):
+                if row['FrameTime'] == 'FrameTime':  # repeated header, then metadata
+                    break
+                if all(row[key] for key in fields):
+                    sample = {key: float(row[key]) for key in fields}
+                    if all(math.isfinite(v) and v >= 0 for v in sample.values()):
+                        engine[frame] = sample
+    finally:
+        csv.field_size_limit(previous)
+
+    # Startup adds a few frames. The profiler stops just before the replay quits.
+    timed = [(int(r['frame']), r['leg'], float(r['ms'])) for r in rows if r['ms']]
+    candidates = []
+    for shift in range(-3, 6):
+        errors = [abs(engine[i + shift]['FrameTime'] - ms) for i, _, ms in timed if i + shift in engine]
+        if errors and len(errors) >= .9 * len(timed):
+            candidates.append((statistics.median(errors), shift))
+    error, offset = min(candidates, default=(math.inf, None))
+    if error > .5 or sum(score == error for score, _ in candidates) != 1:
+        raise ValueError(f'Cannot align Unreal frame times in {path} to the replay')
+    sections = {}
+    for frame, leg, _ in timed:
+        if frame + offset in engine:
+            sections.setdefault(leg, []).append(engine[frame + offset])
+    legs = {leg: dict(samples=len(samples),
+                      **{key: percentiles(s[key] for s in samples) for key in ENGINE_TIMES})
+            for leg, samples in sections.items()}
+    return dict(frame_offset=offset, median_error_ms=round(error, 4), legs=legs)
 
 
 def budget_misses(profile, route, drive, peak_bytes):
@@ -130,14 +177,17 @@ def summarize(folder, profile, condition, shoulders=False):
         raise ValueError('No moving traffic')
     peak = max(int(r['peak_bytes']) for r in rows)
     route_stats, drive_stats = stats(rows), stats(drive)
-    return dict(hardware=hardware.group(1), profile=profile, condition=condition,
-                originals='-DhakaOriginals' in log,
-                peak_mib=round(peak / 2**20), budget_misses=budget_misses(profile, route_stats, drive_stats, peak),
-                route=route_stats, drive=drive_stats, legs=leg_stats(rows), views=views,
-                baseline_changes=baseline_changes(views, condition) if shoulders else {})
+    result = dict(hardware=hardware.group(1), profile=profile, condition=condition,
+                  originals='-DhakaOriginals' in log,
+                  peak_mib=round(peak / 2**20), budget_misses=budget_misses(profile, route_stats, drive_stats, peak),
+                  route=route_stats, drive=drive_stats, legs=leg_stats(rows), views=views,
+                  baseline_changes=baseline_changes(views, condition) if shoulders else {})
+    if (folder / 'engine.csv').is_file():
+        result['engine'] = engine_stats(folder / 'engine.csv', rows)
+    return result
 
 
-def capture(folder, profile, condition, shoulders=False, originals=False):
+def capture(folder, profile, condition, shoulders=False, originals=False, gpu_stats=False):
     # The signed Mac game can only write inside its own app container.
     container = Path.home() / 'Library/Containers/com.YourCompany.DhakaLife/Data/Library/Application Support/Epic/DhakaLife'
     container.mkdir(parents=True, exist_ok=True)
@@ -150,12 +200,20 @@ def capture(folder, profile, condition, shoulders=False, originals=False):
             command.append('-DhakaShoulders')
         if originals:
             command.append('-DhakaOriginals')
+        if gpu_stats:
+            frames = 1775 if condition == 'rain' else 1570
+            command.extend(['-csvGpuStats', f'-csvCaptureFrames={frames}', '-csvCompression=0'])
         with (folder / 'game.log').open('w') as log:
             subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=300)
         source = Path(userdir) / 'Saved/G1'
         if not (source / 'frames.csv').is_file():
             raise RuntimeError(f'No frame data. Check {folder / "game.log"} and rebuild with --package.')
         shutil.copytree(source, folder, dirs_exist_ok=True)
+        if gpu_stats:
+            profiles = list((source.parent / 'Profiling/CSV').glob('Profile*.csv'))
+            if len(profiles) != 1:
+                raise RuntimeError(f'Expected one Unreal CSV profile. Check {folder / "game.log"}')
+            shutil.copyfile(profiles[0], folder / 'engine.csv')
 
 
 def report(out, results, before=None):
@@ -205,6 +263,7 @@ def main():
     parser.add_argument('--condition', choices=CONDITIONS)
     parser.add_argument('--shoulders', action='store_true', help='Use the playable shoulder camera and G2 checkpoints')
     parser.add_argument('--originals', action='store_true', help='Use the Studio heads in the same packaged build')
+    parser.add_argument('--gpu-stats', action='store_true', help='Save Unreal CPU and GPU timings by route section')
     args = parser.parse_args()
     if args.before and not args.before.is_dir():
         parser.error('--before must point to an existing capture directory')
@@ -220,7 +279,7 @@ def main():
         for profile in ([args.profile] if args.profile else PROFILES):
             folder = out / f'{profile}-{condition}'
             print(folder.name, flush=True)
-            capture(folder, profile, condition, args.shoulders, args.originals)
+            capture(folder, profile, condition, args.shoulders, args.originals, args.gpu_stats)
             result = summarize(folder, profile, condition, args.shoulders)
             if result['originals'] != args.originals:
                 raise ValueError('Unexpected character selection in game log')
