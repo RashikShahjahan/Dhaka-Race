@@ -52,6 +52,7 @@ sources = dict(
     Model=node(u.MaterialExpressionScalarParameter, 450, parameter_name='Model', default_value=1.),
     Night=node(u.MaterialExpressionScalarParameter, 630, parameter_name='Night', default_value=0.),
     Weather=node(u.MaterialExpressionVectorParameter, 710, parameter_name='Weather'),
+    Wind=node(u.MaterialExpressionVectorParameter, 1700, parameter_name='Wind'),
     EyeDir=node(u.MaterialExpressionCameraVectorWS, 820),
     FlowTime=node(u.MaterialExpressionScalarParameter, 980, parameter_name='FlowTime', default_value=0.),
     MirrorEnabled=node(u.MaterialExpressionScalarParameter, 1150, parameter_name='MirrorEnabled', default_value=0.),
@@ -105,23 +106,34 @@ for pin in outputs:
     connect(surface, name[3:], name)
 # Keep the shadow/depth pass independent of the surface noise and lighting.
 mask = shader(310, 'Atlas cutout', """
-    float coverage = Texture2DSample(Palette, PaletteSampler, float2(Coords.x,1-Coords.y)).a;
     if ((Model == 17 || Model == 18) && Coords.x < -2.5)
         return saturate(1.42*Texture2DSample(Leaves,LeavesSampler,float2(.5*(Coords.x+(Coords.x < -4.5 ? 7 : 4)),1-Coords.y)).a);
-    return Coords.x < -1 ? 1 : coverage;
+    if (Coords.x < -1) return 1;
+    return Texture2DSample(Palette, PaletteSampler, float2(Coords.x,1-Coords.y)).a;
 """, ['Coords', 'Palette', 'Model', 'Leaves'], types.CMOT_FLOAT1, [])
 connect(mask, 'OPACITY_MASK')
-sources['Wind'] = node(u.MaterialExpressionVectorParameter, 1700, parameter_name='Wind')
 sources['Time'] = sources['FlowTime']
 sources['Local'] = node(u.MaterialExpressionPreSkinnedPosition, 1830)
 sway = shader(650, 'Tree and awning wind', """
-    float phase = dot(PositionCM.xy, float2(.0069,.0043)) - Time*2.8;
-    float flutter = sin(phase)*.69 + .31*sin(phase*1.73+Local.z*.072);
     if (Model == 17 || Model == 18) {
-        float crown = smoothstep(48, Model == 18 ? 1130 : 860, Local.z);
-        return float3(Wind.xy, .06*Wind.z) * crown * (7 + 25*flutter);
+        // All planted sites start at world Z = 0. Bend in proportion to
+        // planted height so small and tall trees respond to the same gust.
+        float crown = smoothstep(42, Model == 18 ? 1100 : 790, Local.z);
+        float wave = dot(PositionCM.xy, float2(-.0024,.0031)) - Time*2.15;
+        float bend = max(PositionCM.z,0)*crown*(.027+.036*sin(wave));
+        float3 offset = float3(Wind.xy*bend,0);
+        if (Coords.x < -2.5) {
+            // Fronds grow horizontally through the palm tile. The other
+            // sprays grow vertically from the bottom of each half-tile.
+            float tip = Coords.x >= -4 && Coords.y < .5 ? Coords.x+4 : frac(Coords.y*2);
+            float flutter = sin(3.4*wave + .027*Local.z + .035*Local.y);
+            offset += float3(Wind.xy,Wind.z*.68)*smoothstep(.04,.96,tip)*flutter*2.4;
+        }
+        return offset;
     }
     // Bend the free hems and pin the fabric where it meets the storefront.
+    float phase = dot(PositionCM.xy, float2(.0069,.0043)) - Time*2.8;
+    float flutter = sin(phase)*.69 + .31*sin(phase*1.73+Local.z*.072);
     float canopy = 0;
     if (Model == 19) {
         float edge = smoothstep(19, 136, max(abs(Local.x), abs(Local.y)));

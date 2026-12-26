@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import runpy
 import struct
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
@@ -12,9 +13,50 @@ from unittest.mock import patch
 capture = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'capture-g1.py'))
 with patch.object(sys, 'path', [str(capture['ROOT']), *sys.path]):
     transport = runpy.run_path(str(capture['ROOT'] / 'capture-g5.py'))
+    streets = runpy.run_path(str(capture['ROOT'] / 'capture-g6.py'))
 
 
 class CaptureTest(unittest.TestCase):
+    def test_background_cpu(self):
+        load = capture['cpu_load']
+        # Ten seconds on four cores. The game consumes one core on average,
+        # the host is 60% busy and the user tick counter wraps.
+        start = ((2**32 - 100, 0, 0, 0), 120, 4)
+        end = ((100, 40, 160, 0), 130, 14)
+        self.assertEqual(load(start, end, 4), dict(cores=4, elapsed_s=10, host_busy_pct=60,
+                                                  game_pct=25, background_pct=35))
+        self.assertIsNone(load(None, end, 4))
+        self.assertIsNone(load(start, start, 4))
+
+    def test_timeout_keeps_cpu_sample(self):
+        replay = capture['capture']
+        samples = iter([((0, 0, 0, 0), 0, 0), ((600, 200, 200, 0), 300, 120)])
+        with TemporaryDirectory() as tmp, patch.object(Path, 'home', return_value=Path(tmp)), \
+                patch.dict(replay.__globals__, cpu_sample=lambda: next(samples)), \
+                patch('os.cpu_count', return_value=4), \
+                patch('subprocess.run', side_effect=subprocess.TimeoutExpired('game', 300)):
+            folder = Path(tmp) / 'night'
+            with self.assertRaises(subprocess.TimeoutExpired):
+                replay(folder, 'M4', 'night')
+            self.assertEqual(json.loads((folder / 'load.json').read_text())['background_pct'], 70)
+            self.assertFalse((folder / 'frames.csv').exists())
+
+    def test_weather_gallery(self):
+        with TemporaryDirectory() as tmp:
+            log = Path(tmp) / 'Weather.log'
+            frames = ('Dhaka Fair rain 0.00 puddles 0.00 fog 0.00 flash 0.00\n'
+                      'Dhaka Monsoon rain 0.97 puddles 1.00 fog 0.00 flash 0.00\n'
+                      'Dhaka Lightning rain 0.94 puddles 1.00 fog 0.00 flash 0.61\n'
+                      'Dhaka Fog rain 0.00 puddles 0.00 fog 0.97 flash 0.00\n')
+            log.write_text(frames)
+            self.assertIn('pools 1.00', streets['weather_records'](log)['Weather-Monsoon'])
+            for old, new in [('Fair', 'Missing'), ('Monsoon rain 0.97', 'Monsoon rain 0.00'),
+                             ('puddles 1.00', 'puddles 0.00'), ('flash 0.61', 'flash 0.00'),
+                             ('fog 0.97', 'fog 0.00')]:
+                log.write_text(frames.replace(old, new))
+                with self.assertRaises(ValueError):
+                    streets['weather_records'](log)
+
     def test_transport_gallery_checks_the_trip(self):
         with TemporaryDirectory() as tmp:
             log = Path(tmp) / 'Transport.log'

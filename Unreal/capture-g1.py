@@ -1,6 +1,7 @@
 """Run isolated Mac Development replays and keep the raw evidence beside a summary."""
 import argparse
 import csv
+import ctypes
 import json
 import math
 import os
@@ -10,7 +11,9 @@ import shutil
 import statistics
 import struct
 import subprocess
+import sys
 import tempfile
+import time
 from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parent
@@ -22,6 +25,36 @@ BUDGETS = {'M4': (25, 33.33), 'High': (40, 50)}
 SHOTS = ('apartment', 'gate', 'handoff', 'counter', 'pavement', 'dining', 'driver', 'driver-next', 'drive')
 SHOULDER_SHOTS = ('portrait', 'apartment', 'door', 'stairs', *SHOTS[1:])
 ENGINE_TIMES = ('GameThreadTime', 'RenderThreadTime', 'GPUTime', 'GPU/ShadowDepths')
+
+
+def cpu_sample():
+    """Two samples around the whole Mac game process, no per-frame polling."""
+    if sys.platform != 'darwin':
+        return None
+    mach = ctypes.CDLL('/usr/lib/libSystem.B.dylib')
+    host = mach.mach_host_self()
+    ticks = (ctypes.c_uint32 * 4)()
+    count = ctypes.c_uint32(len(ticks))
+    # HOST_CPU_LOAD_INFO returns user, system, idle and nice ticks.
+    status = mach.host_statistics(host, 3, ticks, ctypes.byref(count))
+    mach.mach_port_deallocate(ctypes.c_uint32.in_dll(mach, 'mach_task_self_'), host)
+    if status or count.value != len(ticks):
+        return None
+    usage = os.times()
+    return tuple(ticks), time.monotonic(), usage.children_user + usage.children_system
+
+
+def cpu_load(start, end, cores):
+    if not start or not end or not cores:
+        return None
+    elapsed = end[1] - start[1]
+    ticks = [(b - a) % 2**32 for a, b in zip(start[0], end[0])]
+    if elapsed <= 0 or not sum(ticks):
+        return None
+    busy = 100 * (1 - ticks[2] / sum(ticks))
+    game = 100 * (end[2] - start[2]) / (elapsed * cores)
+    return dict(cores=cores, elapsed_s=round(elapsed, 3), host_busy_pct=round(busy, 2),
+                game_pct=round(game, 2), background_pct=round(max(0, busy - game), 2))
 
 
 def map_reference():
@@ -184,6 +217,8 @@ def summarize(folder, profile, condition, shoulders=False):
                   baseline_changes=baseline_changes(views, condition) if shoulders else {})
     if (folder / 'engine.csv').is_file():
         result['engine'] = engine_stats(folder / 'engine.csv', rows)
+    if (folder / 'load.json').is_file():
+        result['load'] = json.loads((folder / 'load.json').read_text())
     return result
 
 
@@ -204,7 +239,14 @@ def capture(folder, profile, condition, shoulders=False, originals=False, gpu_st
             frames = 1775 if condition == 'rain' else 1570
             command.extend(['-csvGpuStats', f'-csvCaptureFrames={frames}', '-csvCompression=0'])
         with (folder / 'game.log').open('w') as log:
-            subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=300)
+            start = cpu_sample()
+            try:
+                subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=300)
+            finally:
+                # A timeout can leave no frame log to explain a slow run.
+                load = cpu_load(start, cpu_sample(), os.cpu_count())
+                if load:
+                    (folder / 'load.json').write_text(json.dumps(load, indent=2) + '\n')
         source = Path(userdir) / 'Saved/G1'
         if not (source / 'frames.csv').is_file():
             raise RuntimeError(f'No frame data. Check {folder / "game.log"} and rebuild with --package.')
@@ -284,6 +326,8 @@ def main():
             if result['originals'] != args.originals:
                 raise ValueError('Unexpected character selection in game log')
             print(result['route'], result['peak_mib'], 'MiB', flush=True)
+            if 'load' in result:
+                print('Estimated background CPU', result['load']['background_pct'], '%', flush=True)
             if result['budget_misses']:
                 print('Exceeded G1 limits', result['budget_misses'], flush=True)
             if result['baseline_changes']:

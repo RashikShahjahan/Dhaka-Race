@@ -37,10 +37,10 @@ details{margin-top:24px}summary{cursor:pointer}details img{margin:14px auto;widt
 <h2>Packaged game</h2>
 <p id="hardware"></p>
 <section><table>
-<thead><tr><th>Frame log</th><th>Median</th><th>95th percentile</th><th>Drive 95th</th><th>Over 50 ms</th><th>Peak memory</th></tr></thead>
+<thead><tr><th>Frame log</th><th>Median</th><th>95th percentile</th><th>Drive 95th</th><th>Over 50 ms</th><th>Peak memory</th><th>Background CPU</th></tr></thead>
 <tbody></tbody>
 </table></section>
-<p>Drag the slider to compare the same frame. Open a profile link for its full image. Frame times exclude warmup and screenshot readback. Peak memory is the process footprint sampled by Unreal.</p>
+<p>Drag the slider to compare the same frame. Open a profile link for its full image. Frame times exclude warmup and screenshot readback. Peak memory is the process footprint sampled by Unreal. Background CPU estimates the share of total CPU capacity used outside the game from launch through exit.</p>
 <details id="segments"><summary>Compare frame times along the route</summary>
 <section><table>
 <thead><tr><th>Section</th><th>Run</th><th>Samples</th><th>Median</th><th>95th percentile</th><th>Over 50 ms</th><th>Longest</th><th>Frame</th></tr></thead>
@@ -95,7 +95,8 @@ function display(){
     link.textContent = label;
     tr.insertCell().append(link);
     for(const [metric,value] of [['median',row.route.median_ms+' ms'],['route_p95',row.route.p95_ms+' ms'],
-        ['drive_p95',row.drive.p95_ms+' ms'],['stalls',row.route.stalls_over_50ms],['memory',row.peak_mib+' MiB']]){
+        ['drive_p95',row.drive.p95_ms+' ms'],['stalls',row.route.stalls_over_50ms],['memory',row.peak_mib+' MiB'],
+        ['background',row.load ? row.load.background_pct+'%' : '—']]){
       const cell = tr.insertCell();
       cell.textContent = value;
       const limit = row.budget_misses[metric];

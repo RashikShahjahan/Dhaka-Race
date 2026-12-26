@@ -245,7 +245,7 @@ void FDhakaStage::DrawWeather()
     if (W.rain >= .045f)
     {
         using namespace Dhaka;
-        const FLinearColor RainColor(.49f, .64f, .77f, 1);
+        const FLinearColor RainColor(.56f, .73f, .83f, 1);
         const auto Near = Game.scene.camera.Position.flat() + Game.scene.camera.Forward.flat().unit() * 3.4f;
         const int32 X = FMath::FloorToInt(Near.X / 5), Y = FMath::FloorToInt(Near.Y / 5);
         const int32 Drops = FMath::CeilToInt(W.rain * (Game.performanceMode ? 67 : 173));
@@ -268,25 +268,40 @@ void FDhakaStage::DrawWeather()
                         float Height = (1 - Phase / .83f) * 4.5f;
                         if (Height < .8f && Covered(Game, Ground))
                             continue;
-                        auto Foot = Axis(at(Ground - Air * Height, Height));
-                        const float Length = .19f + .23f * WeatherRandom(Seed + 15);
-                        auto Tail = Axis(at(Ground - Air * (Height + Length), Height + Length));
+                        // Ease the endpoint onto the actual raised tile. Only
+                        // the last part of the fall needs a street query.
+                        float Floor = Height < .32f ? Game.city.streetHeight(Ground) *
+                                                      (1 - FMath::SmoothStep(0.f, .32f, Height)) : 0.f;
+                        auto Foot = Axis(at(Ground - Air * Height, Floor + Height));
+                        const float Length = .13f + .16f * WeatherRandom(Seed + 15);
+                        auto Tail = Axis(at(Ground - Air * (Height + Length), Floor + Height + Length));
                         FLinearColor Tint = RainColor;
-                        Tint.A = (.14f + .25f * W.rain) * FMath::SmoothStep(.36f, .9f, Depth);
-                        Line(Foot, Tail, .15f + .09f * WeatherRandom(Seed + 23), Tint, FLinearColor::Transparent);
+                        Tint.A = (.17f + .30f * W.rain) * FMath::SmoothStep(.36f, .9f, Depth);
+                        Line(Foot, Tail, .20f + .10f * WeatherRandom(Seed + 23), Tint, FLinearColor::Transparent);
                     }
                     else if (K % 2 == 0 && Depth < 8 && !Covered(Game, Ground))
                     {
-                        const float Splash = (Phase - .83f) / .17f;
-                        float Floor = Game.city.streetHeight(Ground) + .008f;
-                        FVector Start = Axis(at(Ground, Floor)), Lateral = Axis(at(Game.scene.right, 0)) * .01;
-                        FLinearColor Tint = RainColor;
-                        Tint.A = (.38f + .5f * W.rain) * (1 - Splash) * FMath::SmoothStep(.36f, .9f, Depth);
-                        float Radius = .9f + 4.3f * Splash;
-                        FVector Rise(0, 0, 1.4f + 9.f * Splash * (1 - Splash));
+                        // Two droplets break away from the impact, spreading
+                        // farther in a flooded gutter than on a dry crown.
+                        const Street* Tile;
+                        float Floor = Game.city.streetHeight(Ground, &Tile);
+                        float Pool = Tile ? FMath::SmoothStep(0.f, 12.f, Tile->waterDepth(Ground, W)) : 0.f;
+                        float T = (Phase - .83f) / .17f;
+                        float Size = (.67f + .33f * WeatherRandom(Seed + 14)) * (1.f + .54f * Pool);
+                        auto Across = forward(180 * WeatherRandom(Seed + 21));
+                        float Alpha = (.54f + .39f * W.rain) * (1 - T*T) * FMath::SmoothStep(.36f, .9f, Depth);
+                        FLinearColor Tint(.73f, .90f, .96f, Alpha);
                         for (int32 Side : {-1, 1})
-                            Line(Start + Lateral * Side, Start + Lateral * (Side * Radius) + Rise,
-                                 .49f, Tint, FLinearColor::Transparent);
+                        {
+                            V2 Drift = (Across * (.047f * Side) + Air * .018f) * Size;
+                            float Rise = (.015f + .014f * WeatherRandom(Seed + 24 + Side)) * Size;
+                            auto Drop = [&](float Age)
+                            {
+                                return Axis(at(Ground + Drift * Age, Floor + .003f + 4 * Rise * Age * (1 - Age)));
+                            };
+                            Line(Drop(T), Drop(FMath::Max(0.f, T - .27f)), .52f * Size, Tint,
+                                 FLinearColor::Transparent);
+                        }
                     }
                 }
     }

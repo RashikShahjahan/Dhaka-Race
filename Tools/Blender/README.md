@@ -53,6 +53,8 @@ build/blender/bin/python Tools/Blender/district.py Sadarghat --count 24
 
 [Streets.blend](Streets.blend) contains seven original meshes. The bicycle, fruit cart, bench and planter, noticeboard and bin, and building supplies face Blender −Y. Keep their depths below 1.34 units to fit the pavement. The utility poles use linked copies at the endpoints of a six-unit span. Keep the cable ends at Y ±3. The game scales the span along Y to match the street. The shopfront atlas supplies the Bangla prints at runtime.
 
+The G6 kit uses the city palette on rounded wooden slats, the fruit cart's scalloped umbrella, the enamel bin and the bicycle frame. Keep each prop within its existing bounds. The game uses those bounds to find space on the pavement. [The placement test](../../Unreal/Tests/test_pavement.py) checks the footprint and poster cells after an export.
+
 Use `build/blender/bin/python Tools/Blender/streets.py --from-blend` from the repository root to export mesh edits. Running the script without that flag rebuilds the library from source and replaces its masters.
 
 ## Vehicles, street furniture and people
@@ -75,7 +77,7 @@ Open [Dhaka.blend](Dhaka.blend) for the two rickshaws, the façade modules, tea 
 | ShopBay, TradeSign, ChaCart | Mixed and Old Dhaka shops and pavement tea carts. Tea carts are decorative. |
 | TeaTable | Tea houses and restaurants, alongside Poly Haven chairs, cups and teapots. |
 | Vendor0, Vendor1 | Shop staff on the pavement and behind café counters, using ABP_Person. |
-| Palm0–2, RainTree0–2 | Near, medium and far views of procedural tree sites. The original tree bounds still drive layout. |
+| Palm, RainTree, Mango, MastTree, Krishnachura, FanPalm, Coconut | Suffixes 0, 1 and 2 select near, medium and far geometry. The original tree bounds still drive layout. |
 
 ## Unreal previews
 
@@ -138,6 +140,8 @@ python3 Unreal/bake.py
 ```
 
 [canopy.py](canopy.py) draws the leaf atlas and places branches and foliage at three distances. Finish 79 uses U from −4 to −3. This maps to the left half of Canopy.tga, with rain trees above and palm leaflets below. [botany.py](botany.py) also uses U from −6 to −5 for four tiles in the right half of the atlas. They hold mango and mast tree leaves, fan palm blades and flower clusters. Bark keeps U = −2.
+
+The rounded parts of a G6 crown are closed meshes with finish 80 and U = −2. They keep their silhouette when the small leaf sprays fade in the distance. [Exterior.py](../../Unreal/Exterior.py) anchors each finish 79 spray at the bottom of its half-height tile, except for the two feather palms, where the fronds grow from left to right. Inset both ends of the UVs to keep the free tips inside the tile. Run `python3 Unreal/Tests/test_canopy.py` to check the wind anchors, closed volumes and normalized trunk footprints. The [street gallery](../../Unreal/README.md#g6-streets-and-weather) shows both groups in daylight and monsoon wind.
 
 [fleet.py](fleet.py) fits the six car and van bodies to their existing dimensions. [cabin.py](cabin.py) builds seats, steering wheels, consoles, mirrors, belts and trim. [streetscape.py](../../Unreal/streetscape.py) fits out bus and CNG interiors at bake time. [occupants.py](occupants.py) builds seated figures with eye-level origins and the working lights. [coaches.py](coaches.py) builds buses and the motorcycle. [launch.py](launch.py) builds the double-deck passenger boat.
 

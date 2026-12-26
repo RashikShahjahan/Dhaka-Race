@@ -1,39 +1,13 @@
 """Inspect the packaged building kit, district streets, lighting and Local guide."""
 import argparse
-import csv
-import math
 from pathlib import Path
-import re
 import tempfile
 
-from capture_views import CONTAINER, ROOT, capture, gallery
+from capture_views import CONTAINER, DISTRICTS, ROOT, VIEWS, capture, district_records, gallery
 
 
-DISTRICTS = ('Old Dhaka', 'Gulshan', 'Mirpur', 'Dhanmondi', 'Sadarghat', 'Banasree', 'Hatirjheel')
-VIEWS = {36: 'Close-up', 46: 'Street', 76: 'Across the road', 106: 'Roofline'}
 GUIDE = {21: 'Local guide', 46: 'Banasree', 86: 'Rampura', 126: 'Old Dhaka',
          166: 'Old Dhaka after closing'}
-
-
-def district_records(log):
-    rows = {}
-    cameras = []
-    pattern = (r'District (.+?) frame (\d+) minute (\d+) rain ([\d.]+) traffic (\d+) '
-               r'eye ([-\d. ]+) forward ([-\d. ]+)')
-    for name, frame, minute, rain, traffic, eye, direction in re.findall(pattern, log.read_text(errors='replace')):
-        point = [float(v) for v in (eye + ' ' + direction).split()]
-        if len(point) != 6 or not math.isclose(math.hypot(*point[3:]), 1, abs_tol=.0001):
-            raise ValueError(f'Invalid camera for {name} in {log}')
-        key = f'District-{DISTRICTS.index(name)}-{frame}'
-        if key in rows:
-            raise ValueError(f'Duplicate camera for {name} frame {frame}')
-        cameras.append([name, frame, minute, rain, traffic, *point])
-        rows[key] = f'{int(minute)//60:02d}:{int(minute)%60:02d} · rain {rain} · {traffic} vehicles'
-    with log.with_suffix('.csv').open('w', newline='') as stream:
-        writer = csv.writer(stream, lineterminator='\n')
-        writer.writerow('district frame minute rain traffic x y z fx fy fz'.split())
-        writer.writerows(cameras)
-    return rows
 
 
 def main():

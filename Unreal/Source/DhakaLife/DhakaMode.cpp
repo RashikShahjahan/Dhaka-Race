@@ -35,6 +35,9 @@
 #include "Misc/Paths.h"
 
 static constexpr int32 DistrictFrames = 110;
+static constexpr int32 StreetViews[] = {Dhaka::FruitCart, Dhaka::Bicycle, Dhaka::BenchPot, Dhaka::NoticeBin,
+                                        Dhaka::Bricks, 22};
+static constexpr int32 TreeStart = 40 * std::size(StreetViews);
 // The last five road views show the tail panels, brake lights and indicators.
 // End on the water with one real launch from the river timetable.
 static constexpr int32 FleetViews[] = {21, 36, 43, 37, 38, 39, 40, 41, 42, 30, 31, 32, 33, 34, 35,
@@ -1279,13 +1282,24 @@ void FDhakaStage::Tick(float Dt)
         else if (StreetPreview)
         {
             using namespace Dhaka;
-            constexpr int Models[] = {FruitCart, Bicycle, BenchPot, NoticeBin, Bricks, 22};
             const int32 Frame = SmokeFrame++;
             int32 Index = Frame / 40;
             if (Frame == 10)
                 FAssetCompilingManager::Get().FinishAllCompilation();
-            if (Index >= UE_ARRAY_COUNT(Models))
+            if (Frame >= TreeStart + 160)
                 Game.quit = true;
+            else if (Frame >= TreeStart)
+            {
+                // Hold time of day and camera still while sampling the same
+                // wind field one second apart, first in sun, then in rain.
+                if (Frame == TreeStart)
+                    Game.explore(Game.city.home);
+                Game.sim.clock = Frame < TreeStart + 80 ? 480 : 67149;
+                Game.scene.seconds = (Frame - TreeStart) % 40 / 30.f;
+                if (Frame % 40 == 7 || Frame % 40 == 37)
+                    FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
+                        FString::Printf(TEXT("Planting-%03d.png"), Frame - TreeStart), false, false);
+            }
             else if (Frame % 40 == 0)
             {
                 Game.sim.speed = 0;
@@ -1294,7 +1308,7 @@ void FDhakaStage::Tick(float Dt)
                 for (int I = 0; I < int(Game.city.sites.size()); ++I)
                 {
                     const auto& S = Game.city.sites[I];
-                    if (S.model != Models[Index])
+                    if (S.model != StreetViews[Index])
                         continue;
                     float Distance = (S.point - Game.city.places[Game.city.home].spawn).length();
                     if (Distance < Best)
@@ -1312,7 +1326,7 @@ void FDhakaStage::Tick(float Dt)
             }
             else if (Frame % 40 == 37 && PreviewSite >= 0)
                 FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
-                    FString::Printf(TEXT("Street-%d.png"), Models[Index]), false, false);
+                    FString::Printf(TEXT("Street-%d.png"), StreetViews[Index]), false, false);
         }
         else if (FacadePreview)
         {
@@ -1727,7 +1741,30 @@ void FDhakaStage::Tick(float Dt)
             PhotoPath.Reset();
         }
         Game.tick(Input);
-        if (StreetPreview && PreviewSite >= 0 && !Game.quit)
+        if (StreetPreview && SmokeFrame > TreeStart && !Game.quit)
+        {
+            // A small nursery on the terrain plane. Only these inspection
+            // views replace the street draw list. Site selection stays intact.
+            using namespace Dhaka;
+            auto& Scene = Game.scene;
+            std::erase_if(Scene.draws, [](const Draw& D) { return D.Id != 26; });
+            // Consume recycles the last street's skeletal components when
+            // their animation keys leave the scene.
+            Scene.animations.clear();
+            Scene.lights.clear();
+            bool Palms = (SmokeFrame - 1 - TreeStart) / 40 % 2;
+            constexpr int Broadleaf[] = {17, FirstTree, FirstTree + 3, FirstTree + 6};
+            constexpr int Palm[] = {18, FirstTree + 9, FirstTree + 12};
+            V2 Centre = Game.avatar.center;
+            int Count = Palms ? UE_ARRAY_COUNT(Palm) : UE_ARRAY_COUNT(Broadleaf);
+            for (int I = 0; I < Count; ++I)
+            {
+                V2 Spot = Centre + V2{(I - .5f * (Count - 1)) * 2.f, 0};
+                Scene.draw(Palms ? Palm[I] : Broadleaf[I], at(Spot, TerrainHeight), 0, {.19f, .19f, .19f});
+            }
+            Scene.view(at(Centre, Palms ? 1.2f : .95f), 0, 10, Palms ? 2.05f : 2.75f, false);
+        }
+        else if (StreetPreview && PreviewSite >= 0 && !Game.quit)
         {
             using namespace Dhaka;
             const auto& S = Game.city.sites[PreviewSite];
@@ -1768,7 +1805,18 @@ void FDhakaStage::Tick(float Dt)
                 Scene.drawBuilding(Lot, Game.city.buildings[Index - Game.city.sites.begin()], 0, 500, true);
             }
         }
-        else if (DistrictPreview && (SmokeFrame - 1) % DistrictFrames >= 25 &&
+        else if (DistrictPreview && !StreetPreview && !Game.quit && (SmokeFrame - 1) % DistrictFrames >= 80 &&
+                 Game.city.places[Game.avatar.dest].name == "Hatirjheel")
+        {
+            // The roofline camera orbits a point in the lake. Don't draw
+            // the camera's stand-in as a pedestrian standing on the water.
+            Game.scene.animations.erase({Dhaka::Role::Player, Game.household.selected});
+            std::erase_if(Game.scene.draws, [](const Dhaka::Draw& D)
+            {
+                return D.character && D.actorKey.first == Dhaka::Role::Player;
+            });
+        }
+        else if (DistrictPreview && !StreetPreview && (SmokeFrame - 1) % DistrictFrames >= 25 &&
                  (SmokeFrame - 1) % DistrictFrames <= 36)
         {
             // Inspect the closest wall fitting in the actual street draw list.

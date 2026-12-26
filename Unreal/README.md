@@ -228,6 +228,22 @@ To check an art change, keep a complete capture from the earlier build. Run `pyt
 
 For a quick wardrobe check, run `./PlayPackaged.command -DhakaPortraits -DhakaProfile=High -ResX=1440 -ResY=900 -RenderOffscreen -unattended -nosound`. The game takes eight stills in the flat and exits without loading or writing a household. Look for `Saved/Portrait-00-original.png` through `Saved/Portrait-03-teal.png` in the game's Mac container. Each pair shows the original outfit and the teal dye with cream trim. Add `-DhakaG1=night` to check the same looks under the kitchen lights. A repeat replaces the eight stills.
 
+### G6 streets and weather
+
+See the [G6 screenshots](../docs/art-direction.md#g6-in-the-game) and [Road 5 results](../docs/banasree.md#g6-streets-and-weather). To repeat the visual checks from this directory, rebuild the Mac game and capture the same 46 views on each graphics profile.
+
+```sh
+./build-mac.sh --package
+python3 capture-g6.py --profile High
+python3 capture-g6.py --profile M4
+```
+
+Open the printed `index.html` under `Saved/G6`. Each run uses isolated game directories. The first six shots show the pavement kit at actual street sites. The next eight isolate the seven tree species on the terrain plane. Compare each pair one second apart for movement at the crown and frond tips. The weather sequence checks fair skies, monsoon rain, lightning and fog with the HUD visible. The 28 district views include the Gulshan and Old Dhaka pavements and the banks of Hatirjheel. Compare `District.csv` with the [G4 camera records](../docs/g4-districts.csv).
+
+The [road material](Road.ush) uses street width and the drainage seed from the same road mesh as before. A wet film darkens the paving. Shallow pools have light rims and rings when it rains. The darker flood colour follows [the simulation's depth calculation](Source/DhakaLife/Weather.cpp), including the rise at a kerb. Paint and kerbs retain contrast through standing water. [WeatherRender.cpp](Source/DhakaLife/WeatherRender.cpp) samples the surface at impact and spreads the droplets farther in deeper water. The effect shares the existing rain and tyre spray budget.
+
+For timings, run `python3 capture-g1.py --shoulders` followed by `python3 capture-g1.py --shoulders --condition rain`. The Mac replay now records estimated background CPU in each run's `load.json`, the summary and the comparison page. It samples host CPU ticks at launch and exit and subtracts the game's CPU time as a share of all cores. Compare runs under similar load. This estimate covers startup as well as the drive and cannot measure competing GPU work.
+
 ### G5 transport
 
 From this directory, rebuild the game and run the transport checks.
@@ -397,9 +413,9 @@ The world seed, district name, lot position and orientation drive the choices in
 
 The `old`, `gulshan`, `mirpur` and `dhanmondi` profiles also select street details at load time. Old Dhaka has arcaded galleries, utility wires, hanging signs and laundry. Gulshan has taller facades with metal sun fins and broad canopies. Mirpur has exposed concrete frames, brick infill and unfinished rooftops. Dhanmondi has brick piers, planted terraces and broadleaf trees.
 
-[streetscape.py](streetscape.py) builds the meshes. Run `swift Tools/shopfronts.swift` at the repository root to regenerate the Bangla signs and posters. [Streetscape.cpp](Source/DhakaLife/Streetscape.cpp) checks the outer pavement for space for carts, parked bikes and building supplies after loading the baked lots. These additional props are outside the lot editor. Fruit stalls use the existing shop interaction. Tea carts and umbrella fruit carts are scenery. The chipped tiles, worn kerbs and cast-iron drains are material effects on the existing walkable surface.
+[streetscape.py](streetscape.py) builds the meshes. Run `swift Tools/shopfronts.swift` at the repository root to regenerate the Bangla signs and posters. [Streetscape.cpp](Source/DhakaLife/Streetscape.cpp) checks the outer pavement for space for carts, parked bikes and building supplies after loading the baked lots. These additional props are outside the lot editor. Fruit stalls use the existing shop interaction. Tea carts and umbrella fruit carts are scenery. The rounded paving slabs, painted kerbs and cast-iron drains are material effects on the existing walkable surface.
 
-[Streets.blend](../Tools/Blender/Streets.blend) adds bicycles, shaded fruit carts, benches with planters, noticeboards with bins, building supplies, utility poles and cable spans. The city chooses street furniture by district after placing the original shops. Nearby utility spans preserve the two original anchor points and stretch only the cables. Run `./Play.command -DhakaStreetSmoke -RenderOffscreen -unattended -nosound` to inspect actual placements near the starting district. The preview hides nearby pedestrians for clarity and saves six views under `Saved/Street-*.png`.
+[Streets.blend](../Tools/Blender/Streets.blend) adds bicycles, shaded fruit carts, benches with planters, noticeboards with bins, building supplies, utility poles and cable spans. The city chooses street furniture by district after placing the original shops. Nearby utility spans preserve the two original anchor points and stretch only the cables. Run `./Play.command -DhakaStreetSmoke -RenderOffscreen -unattended -nosound` to inspect actual placements near the starting district. The preview hides nearby pedestrians for clarity and saves six views under `Saved/Street-*.png`, followed by eight [tree and wind views](#g6-streets-and-weather) under `Saved/Planting-*.png`.
 
 Run `./Play.command -DhakaDistrictSmoke -RenderOffscreen -unattended -nosound` to capture four views without the HUD for each of Old Dhaka, Gulshan, Mirpur, Dhanmondi, Sadarghat, Banasree and Hatirjheel under `Saved/District-*.png`, in that order starting at zero. Frame 36 focuses on a nearby condenser if one faces the camera, or the lane at Hatirjheel. Frames 46 and 76 show the street. Frame 106 shows the roofline or the two banks at Hatirjheel. [World.cpp](Source/DhakaLife/World.cpp) places the [Poly Haven wall fittings](../MODEL_CREDITS.md#poly-haven-building-details) only on nearby buildings at street zoom. Side shutters and service doors are decorative. Shop entrances remain on the front.
 

@@ -2,7 +2,7 @@
 
 ![Tea stall concept with a scalloped canopy, a flowered cup and a painted rickshaw](tea-stall-concept.png)
 
-*Concept art for [the graphics roadmap](../ROADMAP.md#graphics-roadmap). G1 established the palette and shop canopies. G2 brought in softer light and painted surfaces. G3 changed character shapes. G4 and G5 carried the rounded edges and painted details into buildings and transport.*
+*Concept art for [the graphics roadmap](../ROADMAP.md#graphics-roadmap). G1 established the palette and shop canopies. G2 brought in softer light and painted surfaces. G3 changed character shapes. G4 and G5 carried the rounded edges and painted details into buildings and transport. G6 extends them to the street and waterfront.*
 
 ## What the player should notice
 
@@ -25,6 +25,8 @@ From the other side of the road, the canopy should tell you where to get tea. At
 | Vehicles | [LIVERIES](../Unreal/models.py) | Body paint uses finish 245. Keep glazing, wheels, lamps and upholstery separate. |
 | Clothing | [Resident fabrics](../Unreal/bake.py) and [wardrobe dyes](../Unreal/Source/DhakaLife/Animation.cpp) | Keep the saved dye indices and the original outfit option. |
 | Canopies and guide | [Street profiles](../Unreal/Source/DhakaLife/Streetscape.cpp) | The street and phone use the same cloth and stripe pair. |
+| Trees and street furniture | [Crowns](../Tools/Blender/canopy.py), [species](../Tools/Blender/botany.py) and [pavement kit](../Tools/Blender/streets.py) | Keep trunk footprints, prop bounds, poster cells and cable anchors fixed. |
+| Streets and water | [Road.ush](../Unreal/Road.ush) and [Exterior.ush](../Unreal/Exterior.ush) | Keep the painted crossing on the walking route and the flood tint tied to water depth. |
 | HUD and phone | [Canvas](../Unreal/Source/DhakaLife/HudCanvas.h) and [phone](../Unreal/Source/DhakaLife/Phone.cpp) | Keep text, icons and labels legible alongside colour cues. |
 
 ## Shapes and surfaces for the next passes
@@ -32,6 +34,22 @@ From the other side of the road, the canopy should tell you where to get tea. At
 - Use small bevels on corners that catch light. Give awnings, planters and vehicle roofs bigger curves that read from the pavement. Keep building footprints, wheel axles and seat anchors fixed.
 - Aim for matte plaster and broad folds in cloth. Reserve sharp highlights for eyes, glass, glazed cups, brass and rainwater. Keep a soft contact shadow under shoes, wheels and table legs.
 - Fit the new body to the existing standing height. Check an outfit in profile, sitting, reaching and climbing stairs. At the handoff, both faces and the saucer should fit between the player’s shoulder and the sign.
+
+## G6 in the game
+
+Look for the hanging fruit on the mango, the narrow tiers of the mast tree and the wide orange-red crown of the krishnachura. The larger shapes sway together. Leaf tips and the ends of palm fronds move faster. The bench and fruit cart share a painted flower, and the scallops on the cart's umbrella echo the shop awnings.
+
+| Broadleaf trees | Palms |
+| --- | --- |
+| [![Rain tree, mango, mast tree and flowering krishnachura](g6-trees.jpg)](g6-trees.jpg) | [![Feather palm, fan palm and coconut palm](g6-palms.jpg)](g6-palms.jpg) |
+| **Fruit cart** | **Bench and planter** |
+| [![Painted fruit cart under a scalloped umbrella](g6-cart.jpg)](g6-cart.jpg) | [![Rounded bench slats and a potted plant](g6-bench.jpg)](g6-bench.jpg) |
+| **Gulshan** | **Hatirjheel** |
+| [![Painted kerbs and a zebra crossing on a divided avenue](g6-crossing.jpg)](g6-crossing.jpg) | [![Open water and both banks at Hatirjheel](g6-water.jpg)](g6-water.jpg) |
+| **Sadarghat in daylight** | **The same street in a downpour** |
+| [![Crowds on warm paving slabs beside a dry road](g6-fair.jpg)](g6-fair.jpg) | [![Umbrellas and rain rings on the flooded street](g6-monsoon.jpg)](g6-monsoon.jpg) |
+
+The [packaged gallery](../Unreal/README.md#g6-streets-and-weather) isolates the trees for the first pair. The rest show the actual streets on High at 1440 × 900. In rain, follow the pale edges of a pool towards the darker water in the gutter. The rings die away when the shower stops, even if the street takes longer to drain. On the M4 profile, look for the same waterline without the mirrored buildings.
 
 ## G5 in the game
 

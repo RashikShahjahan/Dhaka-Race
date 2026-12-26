@@ -395,3 +395,11 @@ We ran the same revised package twice more with profiling off. Both sessions cov
 | Quieter | 18.6% | 10/10 | 33 | 36.64 | 39.44 | 3,937 |
 
 Background CPU estimates exclude the game and monitoring commands. Each run contributes equally to the mean, expressed as a share of total CPU capacity. The results suggest that other work on the Mac contributed to slow frames. We did not isolate individual processes or measure competing GPU activity. The quieter session provides the baseline for future comparisons. Its M4 night run needed one retry after a Mac startup crash.
+
+## G6 streets and weather
+
+The [packaged galleries](../Unreal/README.md#g6-streets-and-weather) captured 46 views each on M4 and High at 1440 × 900. Both reproduced all 28 [district records](g4-districts.csv), including the camera, time, rain and vehicle count. At Sadarghat the monsoon sample reached 0.97 rain and 1.00 puddles on both profiles. The [street views](art-direction.md#g6-in-the-game) show the dry road and flooded gutters with the HUD visible.
+
+The native Road 5 route passed in daylight, at sunset, at night and in heavy rain with both cameras. All eight runs restored the parked sedan and the Tk 20 tea purchase. The city checks covered 201 spawns, 450 apartment entrances and both approaches to all 300 Local guide doors. Across the spawns the renderer selected 10,879,404 street scenery triangles out of 44,976,282 at full detail.
+
+**Packaged performance remains unverified.** Two M4 night attempts exceeded the replay's 300-second timeout. On the retry, the game used 3.38% of total CPU capacity and other activity used an estimated 61.96%. Neither run produced a complete frame log. The [G5 quieter session](#background-load) remains the comparison point for all eight runs and both monsoon repeats. The native checks do not measure Metal frame times or packaged peak memory.

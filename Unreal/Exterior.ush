@@ -1,5 +1,25 @@
-// Model follows the base street IDs in models.py. All detail levels use the
-// same world-space grain so changing geometry never moves the finish.
+// Model follows the base street IDs in models.py.
+if (Model == 17 || Model == 18) {
+    // Rounded crowns and their leaf sprays share the same wash. Skip the
+    // wall noise on the whole tree, including the shadowed underside.
+    OutROUGHNESS = .82-.18*Weather.g;
+    OutNORMAL = float3(0,0,1);
+    OutMETALLIC = 0;
+    OutEMISSIVE_COLOR = 0;
+    bool leaves = Coords.x < -2.5;
+    if (!leaves && round(Finish*255) != 80)
+        return Tint.rgb*(.91-.1*Weather.g);
+    float3 foliage = pow(saturate(Tint.rgb),1.28)*lerp(.77,.94,BuildingSeed)*(1-.095*Weather.g);
+    if (leaves) {
+        float2 tile = float2(.5*(Coords.x+(Coords.x < -4.5 ? 7 : 4)),1-Coords.y);
+        float3 spray = Texture2DSample(Leaves,LeavesSampler,tile).rgb;
+        bool flower = Coords.x < -4.5 && Tint.r > .76 && Tint.g < .31;
+        foliage *= lerp(float3(1,1,1),spray,.31)*(flower ? float3(1.4,.8,.72) : float3(.83,1,.79));
+    }
+    OutEMISSIVE_COLOR = foliage*.075*(1-Night);
+    return foliage;
+}
+// All detail levels use the same world-space grain.
 float3 pos = PositionCM * .01;
 float3 texel = Texture2DSample(Palette,PaletteSampler,float2(Coords.x,1-Coords.y)).rgb;
 // The static mesh already carries linear vertex colours. Keep midtones
@@ -35,48 +55,32 @@ if (Model == 26) {
     land *= 1-.18*Weather.g;
     if (water < .001) return land;
 
-    // Two travelling wave fields. The normal and the reflected image follow
-    // the same slopes, with the short wavelengths filtered in the distance.
-    float2 wind = float2(.67,.74);
-    float2 crossWind = float2(-.92,.39);
-    float drift = sqrt(saturate(Texture2DSampleLevel(NoiseMap,NoiseMapSampler,
-                        pos.xy*.49-FlowTime*float2(.036,.061),1).g));
-    float swell = dot(pos.xy,wind)*15.7 + 4*patch.g + 2.2*drift - FlowTime*2.45;
-    float chop = dot(pos.xy,crossWind)*42 + 3*fine.g + 2*drift - FlowTime*4.32;
-    float2 slope = wind*(.049*cos(swell)+.019*cos(2.3*swell))
-                 + crossWind*(.043*cos(chop)*detail+.023*cos(chop*.38))
-                 + float2(.012,.021)*sin(pos.x*91+pos.y*31+6*drift-FlowTime*6.7)*detail;
-    slope *= 1-smoothstep(.03,.29,footprint);
+    // Broad bands of lagoon colour, with short glints on selected crests.
+    // The distant water keeps the wash as the crests shrink below a pixel.
+    float2 across = float2(.96,.28);
+    float2 along = float2(-.28,.96);
+    float u = dot(pos.xy,across), v = dot(pos.xy,along);
+    float phase = u*7.4 + 1.3*sin(u*2.35+v*.75-FlowTime*.64) + patch.g - FlowTime*1.45;
+    float swell = sin(phase);
+    float chop = sin(v*6.7 + 2.8*sin(3.1*u-1.45*v) - FlowTime*2.1);
+    float visible = 1-smoothstep(.035,.19,footprint);
+    float2 slope = (across*swell + along*chop*.45)*(.022+.025*Wind.z)*visible;
     float3 n = normalize(float3(slope,1));
     float facing = saturate(abs(dot(n,EyeDir)));
     float fresnel = .032 + .90*pow(1-facing,5);
     float shore = 4*water*(1-water);
-    float3 river = lerp(float3(.04,.214,.236),float3(.135,.34,.269),shore);
-    river *= 1+.14*stain+.065*sin(swell)+.02*sin(chop)*detail;
+    float wash = smoothstep(.31,.77,patch.g+.065*visible*swell);
+    float3 river = lerp(float3(.035,.174,.224),float3(.074,.285,.268),wash);
+    float glint = smoothstep(.92,.995,swell)*smoothstep(.49,.91,chop)*smoothstep(.36,.73,patch.g)*visible;
+    river = lerp(river,float3(.61,.89,.79),.50*shore+.36*glint);
     float2 reflectedUV = float2(ScreenUV.x,1-ScreenUV.y) + slope*float2(.115,.28);
     float3 reflected = Texture2DSampleLevel(MirrorMap,MirrorMapSampler,saturate(reflectedUV),0).rgb;
     float2 border = min(reflectedUV,1-reflectedUV);
     float blend = MirrorEnabled*smoothstep(0,.035,min(border.x,border.y));
     OutEMISSIVE_COLOR = water*blend*min(reflected,4)*fresnel*float3(.75,.91,.93);
     OutNORMAL = normalize(lerp(OutNORMAL,n,water));
-    OutROUGHNESS = lerp(.89,.135+.06*shore+.03*stain,water);
-    float damp = shore*saturate(.86+.64*stain+.3*grain);
-    return lerp(lerp(land,float3(.109,.081,.049),damp),river*(1-.64*fresnel),water);
-}
-
-if (Model == 17 || Model == 18) {
-    if (Coords.x < -2.5) {
-        float3 spray = Texture2DSample(Leaves,LeavesSampler,float2(.5*(Coords.x+(Coords.x < -4.5 ? 7 : 4)),1-Coords.y)).rgb;
-        bool blossom = Coords.x < -4.5 && Tint.r > .76 && Tint.g < .31;
-        // Let the green pigment show through the dark parts of the leaf atlas.
-        float3 pigment = blossom ? float3(1.34,.86,.69) : float3(.75,.91,.69);
-        float3 green = Tint.rgb*lerp(float3(1,1,1),spray,.48)*pigment;
-        green *= lerp(.85,1.13,BuildingSeed)*(1+.13*stain-.09*Weather.g);
-        OutROUGHNESS = .79-.19*Weather.g;
-        OutEMISSIVE_COLOR = green*(.12+.09*saturate(-EyeDir.z))*(1-Night);
-        return green;
-    }
-    return Tint.rgb*(.86+.24*stain-.1*Weather.g);
+    OutROUGHNESS = lerp(OutROUGHNESS,.24+.09*shore,water);
+    return lerp(land,river*(1-.52*fresnel),water);
 }
 
 // Finish codes on the added fittings are shared with facades.py.
