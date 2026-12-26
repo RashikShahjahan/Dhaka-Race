@@ -2,6 +2,7 @@
 #include "Stage.h"
 #include "AnimationPreview.h"
 #include "InteriorPreview.h"
+#include "InterfaceArt.h"
 #include "Rickshaw.h"
 #include "Soundscape.h"
 #include "UnrealClient.h"
@@ -176,6 +177,10 @@ bool FDhakaStage::Start()
                    SmokeFrame >= 0 ? "" : TCHAR_TO_UTF8(*(Saves / (FParse::Param(FCommandLine::Get(), TEXT("solo"))
                                                            ? TEXT("Solo.sav") : TEXT("Native.sav")))),
                    FParse::Param(FCommandLine::Get(), TEXT("home")));
+        TArray<uint8> Atlas;
+        if (!FFileHelper::LoadFileToArray(Atlas, *(Runtime / TEXT("Interface.png"))) || Atlas.IsEmpty())
+            throw std::runtime_error("Missing Interface.png. Run prepare.py.");
+        Game.city.images[Dhaka::Ui::InterfaceAtlas].bytes.assign(Atlas.GetData(), Atlas.GetData() + Atlas.Num());
         UE_LOG(LogTemp, Display, TEXT("Dhaka native simulation loaded %d residents including %d named profiles"),
                Game.city.censusPopulation + Game.city.fringePopulation, int32(Game.population.people.size()));
         if (ReplayCondition.IsEmpty() && SmokeFrame >= 0)
@@ -1257,10 +1262,20 @@ void FDhakaStage::Tick(float Dt)
                 Game.menus.setup.finish(Game);
             if (SmokeFrame == 131)
                 Game.toggleHome();
+            const bool Interface = FParse::Param(FCommandLine::Get(), TEXT("DhakaG9"));
+            if (Interface && SmokeFrame == 161)
+                Game.menus.open(Dhaka::Panel::Settings);
+            if (Interface && SmokeFrame == 191)
+            {
+                Game.menus.open(Dhaka::Panel::None);
+                Game.menus.waypoint = Game.avatar.center;
+                Game.menus.waypointName = Game.city.places[Game.city.home].name;
+                Game.cityView();
+            }
             if (SmokeFrame % 30 == 9 && SmokeFrame > 10)
                 FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
                     FString::Printf(TEXT("Creator-%03d.png"), SmokeFrame), false, false);
-            if (SmokeFrame == 165)
+            if (SmokeFrame == (Interface ? 225 : 165))
                 Game.quit = true;
         }
         else if (LightingPreview)

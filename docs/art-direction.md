@@ -2,7 +2,7 @@
 
 ![Tea stall concept with a scalloped canopy, a flowered cup and a painted rickshaw](tea-stall-concept.png)
 
-*Concept art for [the graphics roadmap](../ROADMAP.md#graphics-roadmap). G1 established the palette and shop canopies. G2 brought in softer light and painted surfaces. G3 changed character shapes. G4 and G5 carried the rounded edges and painted details into buildings and transport. G6 extended them to the street and waterfront. G7 brought them indoors, down to the flower on a teacup. In G8, watch that cup change hands.*
+*Concept art for [the graphics roadmap](../ROADMAP.md#graphics-roadmap). G1 established the palette and shop canopies. G2 brought in softer light and painted surfaces. G3 changed character shapes. G4 and G5 carried the rounded edges and painted details into buildings and transport. G6 extended them to the street and waterfront. G7 brought them indoors, down to the flower on a teacup. In G8, watch that cup change hands. In G9, look for the flower again on the phone and bag.*
 
 ## What the player should notice
 
@@ -36,6 +36,24 @@ From the other side of the road, the canopy should tell you where to get tea. At
 - Use small bevels on corners that catch light. Give awnings, planters and vehicle roofs bigger curves that read from the pavement. Keep building footprints, wheel axles and seat anchors fixed.
 - Aim for matte plaster and broad folds in cloth. Reserve sharp highlights for eyes, glass, glazed cups, brass and rainwater. Keep a soft contact shadow under shoes, wheels and table legs.
 - Fit the new body to the existing standing height. Check an outfit in profile, sitting, reaching and climbing stairs. At the handoff, both faces and the saucer should fit between the player’s shoulder and the sign.
+
+## G9 in the game
+
+A flower marks the start of character creation. Follow the three steps to choose clothes and a home. The wardrobe swatches use the same colours as the character. The gold marker points to your chosen neighbourhood, then marks destinations on the city map and minimap.
+
+| Choosing a look | Finding a home |
+| --- | --- |
+| [![Wardrobe with clothing and hair colour swatches](g9-look.jpg)](g9-look.jpg) | [![Banasree selected on the Dhaka map, with rent and building details](g9-home.jpg)](g9-home.jpg) |
+| **Street controls** | **City map** |
+| [![Entrance prompt, school run, time and cash at the home gate](g9-street.jpg)](g9-street.jpg) | [![Gold destination pin and district names on the city map](g9-city.jpg)](g9-city.jpg) |
+| **Phone** | **Local guide** |
+| [![Maya’s phone with nine illustrated app buttons](g9-phone.jpg)](g9-phone.jpg) | [![Shital Tea House and Hotel Neelima with live prices and stock](g9-guide.jpg)](g9-guide.jpg) |
+| **At the counter** | **Back in the bag** |
+| [![Natun Bazaar grocery list with prices, stock and purchase options](g9-counter.jpg)](g9-counter.jpg) | [![Rice and chicken in the bag below the phone, wallet and apartment keys](g9-bag.jpg)](g9-bag.jpg) |
+
+The [packaged replay](../Unreal/README.md#g9-interface) shows the interface at 1440 × 900. The phone launcher uses the two-person household. The apartment, street, guide and shopping scenes use a new solo character. The app headings, camera bar, Dhaka map, settings, bag and in-game wardrobe pair English with Bangla. Search, names, buttons and transaction details still use English.
+
+The [icon sheet](../Unreal/Data/Art/Interface.png) uses a dark outline so a cup or key stays legible at a small size. [AppKit](../Tools/interface.swift) shapes each Bangla label once. The shared [Canvas controls](../Unreal/Source/DhakaLife/HudCanvas.h) scale the artwork and click targets together.
 
 ## G8 in the game
 

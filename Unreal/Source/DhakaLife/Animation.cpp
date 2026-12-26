@@ -282,13 +282,18 @@ void Scene::expression(Animation& state, const Performance& act, float energy, f
     state.headPitch += (pitch - state.headPitch) * head;
 }
 
+int Scene::fabricColour(int dye)
+{
+    constexpr int cloth[] = {0, Palette::Peacock, Palette::Rose, Palette::Saffron, Palette::Indigo, Palette::Jade};
+    return cloth[dye];
+}
+
 void Scene::wardrobeColours(int member, Tint& fabric, Tint& edge) const
 {
     if (household.looks[member].dye)
     {
-        constexpr int cloth[] = {0, Palette::Peacock, Palette::Rose, Palette::Saffron, Palette::Indigo, Palette::Jade};
         constexpr int trim[] = {0, Palette::Butter, Palette::Peach, Palette::Plum, Palette::Sky, Palette::Mango};
-        fabric = rgb(cloth[household.looks[member].dye]);
+        fabric = rgb(fabricColour(household.looks[member].dye));
         edge = rgb(trim[household.looks[member].dye]);
     }
     else if (household.outfit[member] >= 0)

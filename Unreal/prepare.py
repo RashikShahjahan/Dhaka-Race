@@ -15,7 +15,7 @@ resources = data / 'Media'
 runtime = root / 'Content' / 'Runtime'
 bake()
 bake_soundscape()
-for path in (root.parent / 'MODEL_CREDITS.md', resources / 'Lettering.png',
+for path in (root.parent / 'MODEL_CREDITS.md', resources / 'Lettering.png', data / 'Art/Interface.png',
              root.parent / 'ATTRIBUTION.txt'):
     target = runtime / path.name
     if not target.exists() or path.stat().st_mtime_ns != target.stat().st_mtime_ns:

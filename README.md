@@ -10,7 +10,7 @@ Open [DhakaLife.app](Unreal/Saved/StagedBuilds/Mac/DhakaLife.app) after packagin
 
 A fresh game opens the [character creator](Unreal/README.md#play-on-mac). The current build uses **DhakaNative10** and starts fresh if it finds an older save. Run `./Unreal/Play.command -solo` to use a separate save.
 
-Press **P** or click **Phone** for the [nine phone apps](Unreal/README.md#phone). Click the minimap to search for a destination and pin it. The gold dot points toward your pin, and the distance below the map updates as you walk.
+Press **P** or click **Phone** for the [nine phone apps](Unreal/README.md#phone). Click the minimap to search for a destination and pin it. The gold pin marks your destination, and the distance below the map updates as you walk.
 
 Walk with WASD, hold **Control** to jog or **Shift** to sprint. Drag to turn and scroll to zoom. Press **C** to cycle shoulder views on foot and **V** to change outfits and hair colour. Tap **E** at an open shop to enter. Walk to the counter, a table or a display and tap **E** again. Return to the entrance mat to leave. Press **I** for the shared bag and **K** for the [household budget](Unreal/Economy.md). Press **M** to find a place, **L** to follow residents, **B** to run a bus line or **N** to go home. **Space** pauses the game.
 
@@ -30,7 +30,7 @@ Open **P → Calendar → City events** in solo play for [neighbourhood gatherin
 
 Open **P → Calendar → City services** to [track disruptions](Unreal/README.md#city-services) in solo play. Check the lift and water tank, pin a flooded road and see when a restaurant expects its next delivery. On tournament Saturdays, **City events** lets you watch or play cricket.
 
-[Phone](docs/phone.png) · [Apartments, shops and food](docs/art-direction.md#g7-in-the-game) · [City map](docs/citywide.png) · [Resident](docs/resident.png) · [Night street](docs/night.png) · [Banani avenue](docs/banani.png) · [Ramna from above](docs/ramna.png)
+[Creator, HUD and phone](docs/art-direction.md#g9-in-the-game) · [Apartments, shops and food](docs/art-direction.md#g7-in-the-game) · [City map](docs/g9-city.jpg) · [Resident](docs/resident.png) · [Night street](docs/night.png) · [Banani avenue](docs/banani.png) · [Ramna from above](docs/ramna.png)
 
 ## Build and verify
 

@@ -1,4 +1,5 @@
 #include "HudCanvas.h"
+#include "Cast.h"
 
 namespace Dhaka
 {
@@ -68,7 +69,7 @@ static void drawItinerary(Canvas map, const City& city, const Route& route)
     V2 mid = (low + high) * .5f;
     float span = std::max({high.X - low.X, high.Y - low.Y, 100.f}) * 1.2f;
     auto project = [&](int id) { return V2{160, 160} + (city.nodes[id] - mid) * (320 / span); };
-    map.rect({-10, -10, 340, 386}, paper, 255, 14);
+    map.sheet({-12, -12, 344, 390});
     map.image({0, 0, 320, 320}, -2, {.46f + (mid.X - span / 2) / 32000,
               .565f - (mid.Y + span / 2) / 32000, span / 32000, span / 32000});
     V2 start = project(route.nodes.front()), last = start;
@@ -79,9 +80,19 @@ static void drawItinerary(Canvas map, const City& city, const Route& route)
         last = next;
     }
     map.rect({start.X - 8, start.Y - 8, 16, 16}, ink, 255, 8);
-    map.rect({last.X - 9, last.Y - 9, 18, 18}, ink, 255, 9);
-    map.rect({last.X - 6, last.Y - 6, 12, 12}, gold, 255, 6);
+    map.pin(last, 32);
     map.label({0, 327, 320, 36}, "Gold pin   /   " + to_string(int(route.length())) + " m by road", 17, ink, true);
+}
+
+static Icon itemIcon(const Item& item)
+{
+    if (item.category == "drink") return Icon::Tea;
+    if (item.category == "meal" || item.category == "snack") return Icon::Meal;
+    if (item.category == "apparel") return Icon::Shirt;
+    if (item.category == "books") return Icon::Book;
+    if (item.category == "flowers") return Icon::Flower;
+    if (item.category == "food" || item.ingredient()) return Icon::Groceries;
+    return Icon::Gift;
 }
 
 void GameUI::hud()
@@ -112,8 +123,16 @@ void GameUI::hud()
     if (panel == Panel::Wardrobe)
     {
         const float x = w - 403, y = (h - 450) * .5f;
-        rect({x - 24, y - 22, 397, 494}, paper, 250, 18);
-        label({x, y, 345, 36}, "Wardrobe", 27);
+        canvas.sheet({x - 24, y - 22, 397, 494});
+        canvas.heading({x, y - 3, 235, 42}, "Wardrobe", Icon::Shirt, 27);
+        if (setup.step == CharacterSetup::Appearance)
+        {
+            label({x + 284, y, 60, 36}, "2 / 3", 17, teal, true);
+            rect({x, y + 393, 348, 5}, 0xe9d9b9);
+            rect({x, y + 393, 232, 5}, Palette::Jade);
+        }
+        else
+            canvas.bangla(x + 348, y + 4, Icon::Shirt);
         if (game.household.solo())
             label({x, y + 52, 348, 44}, game.household.playerName(), 22, teal);
         else
@@ -132,16 +151,23 @@ void GameUI::hud()
         });
         label({x, y + 172, 340, 32}, "Clothing colours", 18);
         constexpr const char* dyes[] = {"Original", "Lagoon", "Rose", "Saffron", "Indigo", "Jade"};
+        auto swatch = [&](Box b, const char* name, int colour, int& choice, int i)
+        {
+            canvas.button(b, name, [&choice, i]() { choice = i; }, choice == i, colour ? 18 : 0);
+            if (colour)
+            {
+                rect({b.X + 7, b.Y + 10, 17, 17}, ink);
+                rect({b.X + 8, b.Y + 11, 15, 15}, colour);
+            }
+        };
         for (int i = 0; i < 6; ++i)
-            button({x + 119.f * (i % 3), y + 208 + 46.f * (i / 3), 110, 39},
+            swatch({x + 119.f * (i % 3), y + 208 + 46.f * (i / 3), 110, 39},
                    !i && game.household.outfit[game.household.selected] >= 0 ? "Textile" : dyes[i],
-                   [this, i]() { game.household.looks[game.household.selected].dye = i; }, look.dye == i);
+                   Scene::fabricColour(i), look.dye, i);
         label({x, y + 306, 340, 32}, "Hair colour", 18);
         constexpr const char* hair[] = {"Natural", "Black", "Copper", "Silver"};
         for (int i = 0; i < 4; ++i)
-            button(
-                {x + 89.f * i, y + 343, 81, 39}, hair[i],
-                [this, i]() { game.household.looks[game.household.selected].hair = i; }, look.hair == i);
+            swatch({x + 89.f * i, y + 343, 81, 39}, hair[i], Cast::HairDyes[i], look.hair, i);
         if (setup.step == CharacterSetup::Appearance)
         {
             button({x, y + 407, 110, 43}, "Back", [this]() { setup.step = CharacterSetup::Identity; });
@@ -169,6 +195,12 @@ void GameUI::hud()
             point(game.population.people[id].pos, 3, ink);
         if (game.avatar.zoom > 28)
         {
+            vector<Box> occupied;
+            if (!waypointName.empty())
+            {
+                V2 tip = game.scene.project(at(waypoint)) * (1 / ui);
+                occupied.push_back({tip.X - 18, tip.Y - 36, 36, 36});
+            }
             for (auto& place : game.city.places)
             {
                 if (place.kind != "district" ||
@@ -180,8 +212,18 @@ void GameUI::hud()
                 auto pos = game.scene.project(at(place.point * Units)) * (1 / ui);
                 if (pos.X < 68 || pos.X > w - 68 || pos.Y < 100 || pos.Y > h - 140)
                     continue;
-                rect({pos.X - 55, pos.Y - 13, 110, 26}, ink, 235);
-                label({pos.X - 51, pos.Y - 13, 102, 26}, place.name, 14, paper, true);
+                float half = std::clamp(5.f * place.name.size() + 10, 41.f, 91.f);
+                Box b{pos.X - half, pos.Y - 15, 2 * half, 30};
+                if (b.X < 8 || b.X + b.W > w - 8 ||
+                    std::any_of(occupied.begin(), occupied.end(), [b](Box other)
+                    {
+                        return b.X < other.X + other.W + 4 && b.X + b.W + 4 > other.X &&
+                               b.Y < other.Y + other.H + 4 && b.Y + b.H + 4 > other.Y;
+                    }))
+                    continue;
+                occupied.push_back(b);
+                rect(b, ink, 240, 15);
+                label({b.X + 6, b.Y, b.W - 12, b.H}, place.name, 16, paper, true);
             }
         }
         if (game.transport.firstStop >= 0)
@@ -217,8 +259,7 @@ void GameUI::hud()
         route(game.transport.preview, 0xc24e35);
         if (!waypointName.empty())
         {
-            point(waypoint, 18, ink);
-            point(waypoint, 12, gold);
+            canvas.pin(game.scene.project(at(waypoint)) * (1 / ui), 36);
         }
     }
     auto& r = game.household.family[game.household.selected];
@@ -245,8 +286,15 @@ void GameUI::hud()
         const float height = 220 + 54.f * (actionRows + int(essentials));
         const float left = w - 490, top = (h - height) * .5f;
         rect({0, 0, w, h}, ink, 70, 0);
-        rect({left - 20, top, 470, height}, paper, 255, 18);
-        label({left, top + 16, 336, 36}, game.actions.menu.target.title, 23);
+        canvas.sheet({left - 20, top, 470, height});
+        auto target = game.actions.menu.target.kind;
+        Icon art = panel == Panel::Bag ? Icon::Bag : target == Target::Home ? Icon::Home :
+                   target == Target::Table || (game.avatar.inside && game.household.solo()) ? Icon::Meal :
+                   target == Target::Resident || target == Target::Walker ? Icon::Contacts :
+                   target == Target::Bus || target == Target::Rickshaw ? Icon::Bus : Icon::Market;
+        canvas.heading({left, top + 13, 336, 40}, game.actions.menu.target.title, art, 23);
+        if (panel == Panel::Bag)
+            canvas.bangla(left + 343, top + 19, Icon::Bag);
         button({left + 350, top + 16, 80, 34}, "Close", [this]() { open(Panel::None); });
         label({left, top + 55, 430, 28}, game.actions.menu.detail, 16, teal);
         rect({left, top + 92, 430, 38}, mint);
@@ -257,11 +305,11 @@ void GameUI::hud()
         float row = top + 144;
         if (essentials)
         {
-            button({left, row, 112, 43}, "Phone", [this]() { open(Panel::Phone); });
-            button({left + 120, row, 112, 43}, "Wallet", [this]() { open(Panel::Budget); });
+            canvas.iconButton({left, row, 112, 43}, Icon::Phone, "Phone", [this]() { open(Panel::Phone); });
+            canvas.iconButton({left + 120, row, 112, 43}, Icon::Wallet, "Wallet", [this]() { open(Panel::Budget); });
             string address = game.city.places[game.city.home].name + " #" +
                              to_string(game.household.profile.building + 1);
-            button({left + 240, row, 190, 43}, "Keys / " + address, [this]() { game.toggleHome(); });
+            canvas.iconButton({left + 240, row, 190, 43}, Icon::Keys, "Keys / " + address, [this]() { game.toggleHome(); });
             row += 54;
         }
         for (int j = 0; j < int(actions.size()); ++j)
@@ -283,12 +331,15 @@ void GameUI::hud()
             if (c.verb == Verb::Eat || c.verb == Verb::Pack)
             {
                 int count = game.shops.remainingStock(game.actions.menu.target, c.index);
-                label({left, row, 188, 24}, c.label, 17);
-                label({left, row + 23, 190, 19}, "Tk " + to_string(c.price) + "    /    " +
+                // A purchase without a paired Eat action leaves more space for long product names.
+                float nameWidth = c.verb == Verb::Pack ? (c.minutes ? 205.f : 258.f) : 186.f;
+                canvas.icon(left, row + 4, 33, itemIcon(game.city.catalog[c.index]));
+                label({left + 37, row, nameWidth, 24}, c.label, 17);
+                label({left + 37, row + 23, nameWidth, 20}, "Tk " + to_string(c.price) + "    /    " +
                       to_string(count) + " left", 14, teal);
                 if (!count)
                 {
-                    label({left + 200, row, 230, 43}, "Sold out", 16, 0x9b4034, true);
+                    label({left + 230, row, 200, 43}, "Sold out", 16, 0x9b4034, true);
                     if (c.verb == Verb::Eat)
                         ++j;
                     row += 54;
@@ -300,12 +351,12 @@ void GameUI::hud()
                 bool drink = game.city.catalog[c.index].category == "drink";
                 bool meal = game.household.solo() && game.city.catalog[c.index].category == "meal";
                 if (meal)
-                    button({left + 200, row, 230, 43}, "Order or take away", run, true);
+                    button({left + 230, row, 200, 43}, "Order or take away", run, true);
                 else
                 {
-                    button({left + 200, row, 138, 43}, string(drink ? "Drink" : "Eat") + "   " +
+                    button({left + 230, row, 124, 43}, string(drink ? "Drink" : "Eat") + "   " +
                            to_string(c.minutes) + " min", run, true);
-                    button({left + 346, row, 84, 43}, "Pack", [this, j]() { game.actions.choose(j + 1); });
+                    button({left + 362, row, 68, 43}, "Pack", [this, j]() { game.actions.choose(j + 1); });
                 }
                 ++j;
             }
@@ -313,7 +364,10 @@ void GameUI::hud()
             {
                 if (c.verb == Verb::Pack)
                 {
-                    button({left + 200, row, 230, 43}, c.minutes ? "Take away   " + to_string(c.minutes) + " min" : "Buy", run, true);
+                    if (c.minutes)
+                        button({left + 250, row, 180, 43}, "Take away   " + to_string(c.minutes) + " min", run, true);
+                    else
+                        button({left + 304, row, 126, 43}, "Buy", run, true);
                     row += 54;
                     continue;
                 }
@@ -325,7 +379,11 @@ void GameUI::hud()
                     text = "Apply colours   /   " + text;
                 if (c.verb == Verb::Gift)
                     text = "Give " + text + " to " + names[1 - game.household.selected];
-                button({left, row, 430, 43}, text, run, j == 0);
+                if (c.verb == Verb::Use || c.verb == Verb::Wear || c.verb == Verb::Gift || c.verb == Verb::InspectItem)
+                    canvas.iconButton({left, row, 430, 43}, itemIcon(game.city.catalog[game.household.bag[c.index]]),
+                                      text, run);
+                else
+                    button({left, row, 430, 43}, text, run, j == 0);
             }
             row += 54;
         }
@@ -336,9 +394,10 @@ void GameUI::hud()
     }
     rect({0, 0, w, h}, ink, 117, 0);
     float x = (w - 568) * .5f, y = (h - 532) * .5f;
-    rect({x - 24, y - 23, 616, 578}, paper, 255, 20);
+    canvas.sheet({x - 24, y - 23, 616, 578});
     button({x + 496, y, 72, 37}, "Close", [this]() { open(Panel::None); });
-    label({x, y, 475, 40}, "Settings", 27);
+    canvas.heading({x, y, 210, 40}, "Settings", Icon::Settings, 27);
+    canvas.bangla(x + 314, y + 6, Icon::Settings);
     button({x, y + 64, 184, 52}, game.household.autonomy ? "Autonomy on" : "Autonomy off",
            [this]() { game.household.autonomy = !game.household.autonomy; });
     button({x + 192, y + 64, 184, 52}, game.music ? "Music on" : "Music off",
@@ -364,20 +423,20 @@ void GameUI::hud()
     button({x, y + 280, 276, 48}, "Full effects", [this]() { game.performanceMode = false; }, !game.performanceMode);
     button({x + 292, y + 280, 276, 48}, "Performance", [this]() { game.performanceMode = true; }, game.performanceMode);
     label({x, y + 332, 568, 32}, "Performance simplifies shadows, reflections and post-processing.", 16);
-    button({x, y + 376, 276, 52}, "Save household",
+    canvas.iconButton({x, y + 376, 276, 52}, Icon::Save, "Save household",
            [this]()
            {
                game.notices.news = game.save() ? "Household saved" : "Save failed";
                open(Panel::None);
            });
-    button({x + 292, y + 376, 276, 52}, "Save and quit",
+    canvas.iconButton({x + 292, y + 376, 276, 52}, Icon::Save, "Save and quit",
            [this]()
            {
                game.quit = game.save();
                if (!game.quit)
                    game.notices.news = "Save failed";
            });
-    button({x, y + 454, 276, 55}, "Wardrobe   V", [this]() { open(Panel::Wardrobe); });
+    canvas.iconButton({x, y + 454, 276, 55}, Icon::Shirt, "Wardrobe   V", [this]() { open(Panel::Wardrobe); });
     button({x + 292, y + 454, 276, 55}, "Resume", [this]() { open(Panel::None); }, true);
 }
 } // namespace Dhaka
@@ -387,8 +446,11 @@ namespace Dhaka
 void GameUI::minimap()
 {
     constexpr float span = 22, side = 134, scale = side / span;
-    Canvas map{*this, 22, game.scene.screen.Y / ui - side - 48};
-    map.rect({-5, -5, side + 10, side + 36}, ink, 235, 10);
+    const float extra = waypointName.empty() ? 0 : 22;
+    Canvas map{*this, 22, game.scene.screen.Y / ui - side - 48 - extra};
+    Box frame{-9, -9, side + 18, side + 44 + extra};
+    map.rect(frame, paper, 255, 17);
+    map.rect({-6, -6, side + 12, side + 38 + extra}, ink, 255, 14);
     map.image({0, 0, side, side}, -2, {.46f + (game.avatar.center.X - span / 2) / 2560,
               .565f - (game.avatar.center.Y + span / 2) / 2560, span / 2560, span / 2560});
     map.rect({0, 0, side, side}, 0x234643, 76, 0);
@@ -436,24 +498,29 @@ void GameUI::minimap()
     // A chevron keeps the camera heading legible at walking scale.
     for (float sideSign : {-1.f, 1.f})
         map.line(origin + f * 7, origin - f * 5 + f.side() * (sideSign * 5), 3, mint);
-    string caption;
     if (!waypointName.empty())
     {
         V2 delta = waypoint - game.avatar.center;
-        V2 p = origin + delta * std::min(scale, 60.f / std::max({.001f, std::abs(delta.X), std::abs(delta.Y)}));
-        if (delta.length() < 3 * Units)
-            caption = "Here   /   " + waypointName;
-        else
+        V2 p = origin + delta * std::min(scale, 54.f / std::max({.001f, std::abs(delta.X), std::abs(delta.Y)}));
+        // At a doorway the pin can cover the entire heading arrow. Keep the
+        // actual point and shrink to a dot as the two markers converge.
+        const float metres = delta.length() / Units;
+        if (metres >= 3)
         {
-            map.rect({p.X - 6, p.Y - 6, 12, 12}, ink);
-            map.rect({p.X - 4, p.Y - 4, 8, 8}, gold);
-            caption = to_string(int(delta.length() / Units)) + " m   " + waypointName;
+            if ((p - origin).length() > 31)
+                map.pin(p, 21);
+            else
+            {
+                map.rect({p.X - 4, p.Y - 4, 8, 8}, ink);
+                map.rect({p.X - 3, p.Y - 3, 6, 6}, gold);
+            }
         }
+        map.label({0, side + 2, side, 23}, waypointName, 15, paper, true);
+        map.label({0, side + 24, side, 23}, metres < 3 ? "Here" : to_string(int(metres)) + " m", 16, gold, true);
     }
     else
-        caption = game.city.areaName(game.avatar.center);
-    map.label({0, side, side, 29}, caption, 15, paper, true);
-    map.hit({-5, -5, side + 10, side + 36}, [this]() { open(Panel::Search); });
+        map.label({0, side, side, 29}, game.city.areaName(game.avatar.center), 15, paper, true);
+    map.hit(frame, [this]() { open(Panel::Search); });
 }
 
 void GameUI::exploration()
@@ -462,21 +529,23 @@ void GameUI::exploration()
     const float w = game.scene.screen.X / ui, h = game.scene.screen.Y / ui;
     const auto& r = game.household.family[game.household.selected];
     const string day = string(days[game.sim.clock / 1440 % 7]) + "  " + timeOf(game.sim.clock);
-    c.rect({16, 16, 220, 50}, ink, 225, 15);
-    c.image({21, 21, 40, 40}, -3 - game.household.selected);
-    c.label({68, 19, 76, 22}, game.household.playerName(), 16, paper);
-    c.label({68, 40, 81, 21}, "Tk " + to_string(game.household.budget.funds), 15, gold);
-    c.label({144, 19, 84, 22}, day, 15, paper, true);
-    c.hit({16, 16, 124, 50}, [this]() { open(Panel::Budget); });
-    c.hit({140, 16, 96, 50}, [this]() { game.sim.speed = game.sim.speed ? 0 : 1; });
+    c.rect({14, 12, 282, 56}, ink, 245, 25);
+    c.rect({18, 16, 48, 48}, Palette::Butter, 255, 24);
+    c.image({19, 17, 46, 46}, -3 - game.household.selected);
+    c.label({74, 16, 104, 22}, game.household.playerName(), 17, paper);
+    c.label({74, 39, 104, 22}, "Tk " + to_string(game.household.budget.funds), 16, gold);
+    c.icon(180, 17, 24, Icon::Clock);
+    c.label({206, 18, 78, 22}, day, 15, paper, true);
+    c.hit({14, 12, 164, 56}, [this]() { open(Panel::Budget); });
+    c.hit({178, 12, 118, 56}, [this]() { game.sim.speed = game.sim.speed ? 0 : 1; });
     int i = 0;
     float lowest = 25;
     string alert;
     for (float value : {r.food, r.energy, r.clean, r.social, r.joy})
     {
-        float x = 146.f + 16 * i;
-        c.rect({x, 48, 13, 5}, 0x466467);
-        c.rect({x, 48, .13f * value, 5}, value < 25 ? Palette::Coral : Palette::Lagoon);
+        float x = 183.f + 20 * i;
+        c.rect({x, 47, 16, 6}, 0x466467);
+        c.rect({x, 47, .16f * value, 6}, value < 25 ? Palette::Coral : Palette::Lagoon);
         if (value < lowest)
         {
             lowest = value;
@@ -531,12 +600,12 @@ void GameUI::exploration()
     }
     if (!game.avatar.inVehicle())
     {
-        c.rect({w - 143, h - 63, 125, 45}, ink, 238, 16);
-        c.rect({w - 127, h - 53, 16, 25}, mint, 255, 4);
-        c.rect({w - 125, h - 51, 12, 19}, ink, 255, 2);
-        c.label({w - 104, h - 63, 59, 45}, "Phone", 17, paper, true);
-        c.label({w - 49, h - 63, 26, 45}, "P", 17, gold, true);
-        c.hit({w - 143, h - 63, 125, 45}, [this]() { open(Panel::Phone); });
+        c.rect({w - 158, h - 67, 140, 49}, ink, 248, 20);
+        c.icon(w - 155, h - 63, 41, Icon::Phone);
+        c.label({w - 114, h - 67, 58, 49}, "Phone", 17, paper, true);
+        c.rect({w - 52, h - 56, 26, 27}, gold, 255, 9);
+        c.label({w - 52, h - 56, 26, 27}, "P", 17, ink, true);
+        c.hit({w - 158, h - 67, 140, 49}, [this]() { open(Panel::Phone); });
     }
     if (game.avatar.room)
     {
@@ -580,7 +649,7 @@ void GameUI::exploration()
         }
         if (game.avatar.planning)
         {
-            c.button({w - 265, h - 63, 112, 45}, "Cancel", [this]()
+            c.button({w - 280, h - 63, 112, 45}, "Cancel", [this]()
             {
                 game.avatar.planning = false;
                 game.transport.preview = {};
@@ -588,7 +657,7 @@ void GameUI::exploration()
                 game.notices.news.clear();
             });
             if (!game.transport.preview.nodes.empty())
-                c.button({w - 461, h - 63, 186, 45}, "Launch   Tk " + to_string(game.transport.launchFee()),
+                c.button({w - 476, h - 63, 186, 45}, "Launch   Tk " + to_string(game.transport.launchFee()),
                          [this]() { game.transport.launch(); }, true);
         }
         else if (game.avatar.tracked >= 0 || game.avatar.bus >= 0)
@@ -614,6 +683,8 @@ void GameUI::exploration()
         }
     }
     string status = noticeTime > 0 || game.avatar.planning ? game.notices.news : "";
+    if (game.avatar.previewing && game.avatar.zoom >= 10 && !game.avatar.planning)
+        status = "Double-click to pin and return   /   Scroll to zoom";
     if (game.avatar.room && !game.sim.openNow())
         status = game.sim.service() + "   /   Exit at mat";
     else if (game.avatar.room && game.avatar.room.table && status.empty())
@@ -652,8 +723,8 @@ void GameUI::exploration()
     if (!status.empty())
     {
         float y = h - (game.avatar.planning || game.actions.prompt.kind != Target::None ? 113 : 58);
-        c.rect({w * .5f - 173, y, 346, 36}, ink, 220);
-        c.label({w * .5f - 164, y, 328, 36}, status, 15, paper, true);
+        c.rect({w * .5f - 260, y, 520, 36}, ink, 235, 18);
+        c.label({w * .5f - 249, y, 498, 36}, status, 16, paper, true);
     }
 }
 } // namespace Dhaka

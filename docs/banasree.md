@@ -480,3 +480,24 @@ The first High night launch crashed before writing a game log. The Mac report sh
 **Three of the first eight runs and all six repeats met the [budgets](#provisional-budgets-for-the-next-graphics-pass).** All 14 stayed below 4,096 MiB. Both sunset runs, both night runs and M4 in rain exceeded the route and driving limits on the first pass. The longest stall was 1,353.70 ms while driving on M4 at night.
 
 We repeated sunset, night and rain on the same package after the Python tests finished. All 9,892 repeat records matched the first pass outside timing and memory. Background CPU fell from 40.69–59.67% on the five missed runs to 11.64–20.19% on their repeats. Other workloads varied, so the measurements cannot isolate the cost of animation. Seven intervals still exceeded 50 ms across the six repeats, including a 409.76 ms stall on the walk home at frame 1486 on High at night.
+
+## G9 interface
+
+The [interface replay](../Unreal/README.md#g9-interface) captured 32 views on each profile at 1440 × 900. All eight launches completed on the first attempt. The 408 × 694 pixel region starting at (977, 128) matched pixel for pixel between M4 and High on the launcher, the eight apps that open inside the phone and the Banasree guide. Camera uses a separate control bar. The region excludes the phone frame and the 3D background.
+
+At Natun Bazaar, check the rice at Tk 175 and chicken at Tk 210. The bag shows both items and Tk 1,785 remaining from the Tk 2,170 available after dinner. At the stove, both move to the pantry and morog polao becomes available. The native tests selected all 150 home pins, clicked all nine apps and restored tea and the parked sedan in all eight Road 5 runs with the original and shoulder cameras.
+
+The following [shoulder replays](../Unreal/README.md#shoulder-camera-playtest) hide the HUD. They check the rest of the game on the same 16 GiB M4. They cannot measure the cost of drawing a phone or menu.
+
+| Profile | Condition | Median ms | 95th ms | Drive 95th ms | Over 50 ms | Peak MiB | Background CPU |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4 | Daylight | 10.78 | 13.44 | 13.00 | 1 | 3,685 | 8.57% |
+| High | Daylight | 14.87 | 16.74 | 16.61 | 0 | 3,714 | 12.07% |
+| M4 | Sunset | 12.37 | 15.59 | 16.11 | 0 | 3,693 | 10.92% |
+| High | Sunset | 18.61 | 23.34 | 24.09 | 0 | 3,735 | 10.52% |
+| M4 | Night | 12.33 | 14.90 | 15.54 | 0 | 3,678 | 11.11% |
+| High | Night | 18.24 | 22.13 | 22.81 | 0 | 3,710 | 9.09% |
+| M4 | Monsoon | 10.87 | 16.38 | 17.52 | 0 | 3,625 | 4.36% |
+| High | Monsoon | 22.81 | 28.36 | 32.03 | 0 | 3,805 | 5.13% |
+
+**All eight runs met the [timing and memory budgets](#provisional-budgets-for-the-next-graphics-pass).** All 13,046 frame records matched G8 after excluding time per frame and peak memory. The only measured interval over 50 ms was 60.68 ms on frame 1564 of M4 daylight, after returning home. Peak memory on M4 daylight reached 3,685 MiB during the final frames, up from 3,151 MiB in G8. The sample through the return walk peaked at 3,166 MiB. Keep watching memory at the end of the replay and startup reliability under heavier load.

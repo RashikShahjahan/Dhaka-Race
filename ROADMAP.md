@@ -171,7 +171,9 @@ Make Dhaka feel like a bustling miniature city. From across the street, the play
 
 ### Graphics development order
 
-**G8 animation is in the game.** The [animation replay](Unreal/README.md#g8-animation) follows a softer walk down the apartment stairs, a shared grip on a saucer, a rickshaw ride and a conversation over dinner. Speakers glance away and listeners smile and nod before replying. Both profiles passed the [contact checks](docs/art-direction.md#g8-in-the-game). Five [Road 5 runs](docs/banasree.md#g8-animation) missed timing targets and passed on repeat under lighter load. Keep tracking Mac startup crashes and long stalls. The next art pass is **G9 interface**.
+**G9 interface is in the game.** The [gallery](docs/art-direction.md#g9-in-the-game) follows the creator through to the street, phone and grocery counter. Look for the gold map pin and the flowered teacup. The [interface replay](Unreal/README.md#g9-interface) captured 32 views per profile with the HUD visible. All eight [Road 5 runs](docs/banasree.md#g9-interface) met the timing and memory targets. The next art pass is **G10 citywide polish**.
+
+**G8 animation is in the game.** The [animation replay](Unreal/README.md#g8-animation) follows a softer walk down the apartment stairs, a shared grip on a saucer, a rickshaw ride and a conversation over dinner. Speakers glance away and listeners smile and nod before replying. Both profiles passed the [contact checks](docs/art-direction.md#g8-in-the-game). Five [Road 5 runs](docs/banasree.md#g8-animation) missed timing targets and passed on repeat under lighter load. Keep tracking Mac startup crashes and long stalls.
 
 **G7 brings the new look indoors.** The [gallery](docs/art-direction.md#g7-in-the-game) shows the apartment, shops, table service and plated dishes. A gold marker shows which object responds to E. The [packaged replay](Unreal/README.md#g7-interiors-and-food) passed on M4 and High, including a restaurant order and a grocery trip back to the stove. See the [Road 5 checks](docs/banasree.md#g7-interiors-and-food).
 

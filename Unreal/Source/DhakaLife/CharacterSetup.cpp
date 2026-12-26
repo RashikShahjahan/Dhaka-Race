@@ -107,10 +107,13 @@ void CharacterSetup::draw(Game& game)
     auto& p = h.profile;
     float width = game.scene.screen.X / ui.ui, top = (game.scene.screen.Y / ui.ui - 610) / 2;
     Canvas c{ui, width - 490, top};
-    c.rect({0, 0, 450, 610}, paper, 255, 22);
+    c.sheet({0, 0, 450, 610});
+    c.rect({30, 503, 390, 5}, 0xe9d9b9);
+    c.rect({30, 503, step == Identity ? 130.f : 390.f, 5}, Palette::Jade);
     if (step == Identity)
     {
-        c.label({30, 22, 390, 42}, "Create your character", 29);
+        c.heading({26, 20, 330, 44}, "Create your character", Icon::Flower, 27);
+        c.label({360, 23, 60, 38}, "1 / 3", 17, teal, true);
         c.label({30, 68, 390, 26}, "Select a field and type to replace its value.", 16, teal);
         const char* labels[] = {"Name", "Age (18–99)", "Residence", "Occupation", "Starting Tk"};
         const string* values[] = {&p.name, &age, &p.country, &p.occupation, &money};
@@ -118,8 +121,11 @@ void CharacterSetup::draw(Game& game)
         {
             float y = 110.f + 61 * i;
             c.label({30, y, 128, 46}, labels[i], 17);
-            c.button({165, y, 255, 46}, *values[i] + (field == i && !replace ? "|" : ""),
-                     [this, i]() { field = i; replace = true; }, field == i);
+            Box input{165, y, 255, 46};
+            c.rect(input, field == i ? teal : 0xe6d6b7);
+            c.rect({167, y + 2, 251, 42}, field == i ? mint : 0xfffdf6, 255, 10);
+            c.label({179, y, 227, 46}, *values[i] + (field == i && !replace ? "|" : ""), 18);
+            c.hit(input, [this, i]() { field = i; replace = true; });
         }
         c.label({30, 415, 126, 45}, "Gender", 17);
         for (int i : {0, 1})
@@ -129,13 +135,14 @@ void CharacterSetup::draw(Game& game)
         for (auto value : values)
             valid &= value->find_first_not_of(' ') != string::npos;
         if (valid)
-            c.button({30, 530, 390, 50}, "Choose appearance", [this]() { step = Appearance; field = -1; }, true);
+            c.iconButton({30, 530, 390, 50}, Icon::Shirt, "Choose appearance", [this]() { step = Appearance; field = -1; }, true);
         else
             c.label({30, 530, 390, 50}, "Complete all fields and check your age.", 17, teal, true);
         return;
     }
 
     Canvas map{ui, (width - 490 - 580) / 2, top + 15};
+    map.sheet({-12, -12, 604, 604});
     map.image({0, 0, 580, 580}, -1);
     auto select = [&p](int id) { p.district = id; p.building = 0; };
     const auto& places = game.city.places;
@@ -146,15 +153,18 @@ void CharacterSetup::draw(Game& game)
         map.rect({v.X - 4, v.Y - 4, 8, 8}, teal, 245, 4);
     }
     V2 pin = position(p.district);
-    map.rect({pin.X - 10, pin.Y - 10, 20, 20}, ink, 255, 10);
-    map.rect({pin.X - 7, pin.Y - 7, 14, 14}, gold, 255, 7);
+    map.rect({12, 12, 183, 38}, paper);
+    map.label({24, 12, 68, 38}, "Dhaka", 20);
+    map.bangla(196, 17, Icon::Pin);
+    map.pin(pin, 42);
     map.hit({0, 0, 580, 580}, [this, &game, map, position, select]()
     {
         V2 point = game.press * (1 / game.menus.ui) - V2{map.x, map.y};
         select(*std::min_element(districts.begin(), districts.end(), [&](int a, int b)
         { return (position(a) - point).length() < (position(b) - point).length(); }));
     });
-    c.label({30, 22, 390, 42}, "Choose your home", 29);
+    c.heading({26, 20, 330, 44}, "Choose your home", Icon::Home, 27);
+    c.label({360, 23, 60, 38}, "3 / 3", 17, teal, true);
     c.label({30, 76, 390, 30}, "Pick a point on the map or browse by name.", 16, teal);
     int index = int(std::find(districts.begin(), districts.end(), p.district) - districts.begin());
     int count = int(districts.size());
@@ -179,9 +189,9 @@ void CharacterSetup::draw(Game& game)
     c.label({30, 405, 390, 32}, details[p.apartment], 16, teal);
     c.label({30, 441, 390, 32}, "Rent incl. utilities   Tk " + to_string(Economy::rent(p.apartment)) +
             " per day   /   Due at midnight", 16);
-    c.label({30, 478, 390, 32}, "Starting cash   Tk " + money + "   /   Pantry   Tk " +
+    c.label({30, 472, 390, 28}, "Starting cash   Tk " + money + "   /   Pantry   Tk " +
             to_string(Economy::Pantry) + " daily", 16, teal);
     c.button({30, 530, 110, 50}, "Back", [this]() { step = Appearance; });
-    c.button({150, 530, 270, 50}, "Rent and move in", [this, &game]() { finish(game); }, true);
+    c.iconButton({150, 530, 270, 50}, Icon::Keys, "Rent and move in", [this, &game]() { finish(game); }, true);
 }
 } // namespace Dhaka

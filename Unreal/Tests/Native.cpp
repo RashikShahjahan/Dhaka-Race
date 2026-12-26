@@ -1,5 +1,6 @@
 #include "Life.h"
 #include "Palette.h"
+#include "InterfaceArt.h"
 #include "Pavement.h"
 #include "StreetContact.h"
 #include "RoomLayout.h"
@@ -2492,8 +2493,115 @@ static void validateInteriorViews(const string& data)
             assert(!d.Texture || g.city.images.count(d.Texture));
         }
         for (const auto& label : g.menus.labels)
-            assert(!label.Texture || g.city.images.count(label.Texture));
+            assert(!label.Texture || label.Texture == Ui::InterfaceAtlas || g.city.images.count(label.Texture));
     }
+}
+
+static void validateInterface(const string& data)
+{
+    Game g;
+    g.start(data);
+    auto& ui = g.menus;
+    ui.setup.begin(g);
+    constexpr Request sizes[] = {{1180, 700}, {1280, 720}, {1440, 900}, {2880, 1800}};
+    auto check = [&](Request frame, int minIcons, bool bilingual = false)
+    {
+        g.tick(frame);
+        auto fits = [&](Box b)
+        {
+            return b.X >= 0 && b.Y >= 0 && b.W > 0 && b.H > 0 &&
+                   b.X + b.W <= frame.Width + .01f && b.Y + b.H <= frame.Height + .01f;
+        };
+        for (auto& hit : ui.hits)
+            assert(fits(hit.box));
+        int icons = 0, captions = 0;
+        for (auto& label : ui.labels)
+        {
+            if (!label.caption.empty())
+                assert(fits(label.Area));
+            if (label.Texture != Ui::InterfaceAtlas)
+                continue;
+            assert(fits(label.Area));
+            auto uv = label.UV;
+            assert(uv.X >= 0 && uv.Y >= 0 && uv.X + uv.W <= 1.00001f && uv.Y + uv.H <= 1.00001f);
+            if (uv.W == 1.f / 6)
+            {
+                assert(uv.H == 1.f / 7 && uv.Y > .42f);
+                ++icons;
+            }
+            else
+            {
+                assert(uv.W == 1.f / 3 && uv.H == 1.f / 14 && uv.Y < .36f);
+                ++captions;
+            }
+        }
+        assert(icons >= minIcons && (!bilingual || captions == 1));
+    };
+    for (auto frame : sizes)
+    {
+        ui.setup.step = CharacterSetup::Identity;
+        check(frame, 2);
+        ui.setup.step = CharacterSetup::Appearance;
+        check(frame, 1);
+        ui.setup.step = CharacterSetup::Address;
+        check(frame, 3, true);
+    }
+    // A click at each painted point must move the tip of the home pin there.
+    const auto frame = sizes[3];
+    vector<V2> points;
+    for (const auto& dot : ui.labels)
+        if (dot.Area.W == 8 * ui.ui && dot.Area.H == 8 * ui.ui)
+            points.push_back({dot.Area.X + dot.Area.W / 2, dot.Area.Y + dot.Area.H / 2});
+    assert(points.size() == ui.setup.districts.size());
+    for (size_t i = 0; i < points.size(); ++i)
+    {
+        Request mouse = frame;
+        mouse.X = points[i].X;
+        mouse.Y = points[i].Y;
+        mouse.Kind = 2;
+        g.event(mouse);
+        mouse.Kind = 4;
+        g.event(mouse);
+        assert(g.household.profile.district == ui.setup.districts[i]);
+        check(frame, 3, true);
+        auto pin = std::find_if(ui.labels.begin(), ui.labels.end(), [](const Overlay& o)
+            { return o.Texture == Ui::InterfaceAtlas && o.UV.X == .5f && o.UV.H == 1.f / 7; });
+        assert(pin != ui.labels.end());
+        auto b = pin->Area;
+        assert(std::abs(b.X + b.W * .5f - mouse.X) < 1 && std::abs(b.Y + b.H * .94f - mouse.Y) < 1);
+    }
+    ui.setup.finish(g);
+    g.household.bag.assign(Household::Capacity, 0);
+    for (auto display : sizes)
+    {
+        g.actions.openBag();
+        check(display, 4 + Household::Capacity, true);
+        ui.open(Panel::Settings);
+        check(display, 4, true);
+        constexpr Panel grid[] = {Panel::Search, Panel::Messages, Panel::Budget, Panel::Lines, Panel::Careers,
+                                  Panel::Marketplace, Panel::Plans, Panel::Photo, Panel::Contacts};
+        for (int i = 0; i < int(std::size(grid)); ++i)
+        {
+            auto panel = grid[i];
+            ui.open(Panel::Phone);
+            check(display, 12);
+            // Click the artwork itself, independently of the English label.
+            auto tile = std::find_if(ui.labels.begin(), ui.labels.end(), [&](const Overlay& o)
+                { return o.Texture == Ui::InterfaceAtlas && o.Area.W >= 59 * ui.ui &&
+                         int(std::round(o.UV.X * 6)) == i % 6 && int(std::round(6 - o.UV.Y * 7)) == i / 6; });
+            assert(tile != ui.labels.end());
+            Request mouse = display;
+            mouse.X = tile->Area.X + tile->Area.W / 2;
+            mouse.Y = tile->Area.Y + tile->Area.H / 2;
+            mouse.Kind = 2;
+            g.event(mouse);
+            mouse.Kind = 4;
+            g.event(mouse);
+            assert(ui.panel == panel);
+            check(display, 1, true);
+        }
+    }
+    std::cout << "Interface passed, 150 home pins, hit areas, full bag and nine app icons at four resolutions" << std::endl;
 }
 
 static void validateCharacterSetup(const string& data, const string& file)
@@ -2851,6 +2959,7 @@ int main(int argc, char** argv)
     validateCarrom();
     checkApartment();
     validateInteriorViews(argv[1]);
+    validateInterface(argv[1]);
     validateStreetWeather();
     validateResidents();
     validateMannerisms();

@@ -11,88 +11,15 @@ struct App
 {
     Panel panel;
     const char* name;
-    int color;
+    Icon art;
 };
 constexpr App apps[] = {
-    {Panel::Search, "Maps", Palette::Lagoon},      {Panel::Messages, "Messages", Palette::Lime},
-    {Panel::Budget, "Wallet", Palette::Mango},     {Panel::Lines, "Transport", Palette::Sky},
-    {Panel::Careers, "Careers", Palette::Lilac},   {Panel::Marketplace, "Marketplace", Palette::Papaya},
-    {Panel::Plans, "Calendar", Palette::Butter},   {Panel::Photo, "Camera", Palette::Mint},
-    {Panel::Contacts, "Contacts", Palette::Blush}
+    {Panel::Search, "Maps", Icon::Map},      {Panel::Messages, "Messages", Icon::Messages},
+    {Panel::Budget, "Wallet", Icon::Wallet},  {Panel::Lines, "Transport", Icon::Bus},
+    {Panel::Careers, "Careers", Icon::Work},  {Panel::Marketplace, "Marketplace", Icon::Market},
+    {Panel::Plans, "Calendar", Icon::Calendar}, {Panel::Photo, "Camera", Icon::Camera},
+    {Panel::Contacts, "Contacts", Icon::Contacts}
 };
-
-void icon(Canvas c, const App& app)
-{
-    c.rect({0, 2, 60, 60}, shell, 120, 17);
-    c.rect({0, 0, 60, 60}, app.color, 255, 17);
-    auto solid = [&](Box b, float radius = 3) { c.rect(b, ink, 255, radius); };
-    auto cut = [&](Box b, float radius = 3) { c.rect(b, app.color, 255, radius); };
-    switch (app.panel)
-    {
-    case Panel::Search:
-        solid({17, 11, 26, 26}, 13);
-        c.line({20, 28}, {31, 46}, 6, ink);
-        c.line({40, 28}, {29, 46}, 6, ink);
-        solid({26, 33, 8, 10});
-        cut({24, 18, 12, 12}, 6);
-        break;
-    case Panel::Messages:
-        solid({12, 14, 36, 28}, 11);
-        c.line({27, 37}, {18, 46}, 6, ink);
-        for (float x : {20, 28, 36})
-            cut({x, 26, 4, 4});
-        break;
-    case Panel::Budget:
-        solid({12, 15, 36, 30}, 6);
-        cut({16, 19, 34, 4});
-        cut({33, 28, 16, 11}, 5);
-        solid({37, 31, 5, 5});
-        break;
-    case Panel::Lines:
-        solid({15, 11, 30, 33}, 6);
-        cut({19, 17, 22, 13});
-        for (float x : {19, 36})
-        {
-            cut({x, 34, 5, 5});
-            solid({x, 41, 5, 7});
-        }
-        break;
-    case Panel::Careers:
-        solid({21, 12, 18, 15}, 5);
-        cut({25, 16, 10, 7});
-        solid({12, 20, 36, 25}, 5);
-        cut({12, 30, 36, 3}, 0);
-        solid({25, 28, 10, 8});
-        break;
-    case Panel::Marketplace:
-        solid({20, 11, 20, 22}, 10);
-        cut({24, 15, 12, 13}, 6);
-        solid({14, 22, 32, 25}, 5);
-        for (float x : {20, 35})
-            cut({x, 26, 5, 5});
-        break;
-    case Panel::Plans:
-        solid({13, 16, 34, 31}, 5);
-        for (float x : {20, 35})
-            solid({x, 11, 5, 9});
-        cut({17, 24, 26, 19});
-        for (float y : {27, 35})
-            for (float x : {20, 28, 36})
-                solid({x, y, 4, 4}, 1);
-        break;
-    case Panel::Photo:
-        solid({12, 18, 36, 26}, 6);
-        solid({22, 13, 16, 9});
-        cut({21, 22, 18, 18}, 9);
-        solid({25, 26, 10, 10}, 5);
-        break;
-    case Panel::Contacts:
-        solid({21, 12, 18, 18}, 9);
-        solid({14, 33, 32, 13}, 7);
-        break;
-    default: break;
-    }
-}
 } // namespace
 
 void GameUI::listAcquaintances()
@@ -186,7 +113,7 @@ void GameUI::drawStall(float x, float y)
     {
         c.label({3, top, 332, 27}, std::move(text), 16, color);
     };
-    c.label({2, 48, 334, 38}, game.city.shopAt(stall.site, stall.sign).name, 24);
+    c.heading({0, 46, 338, 39}, game.city.shopAt(stall.site, stall.sign).name, Icon::Tea);
     line(86, "Available   Tk " + to_string(budget.available()) + "   /   Rent   Tk " +
          to_string(Economy::StallRent) + " daily");
     c.rect({0, 119, 338, 66}, ink);
@@ -313,10 +240,13 @@ void GameUI::drawPhone()
     {
         if (!photoRequested)
         {
-            screenUI.rect({w / 2 - 247, h - 67, 494, 49}, ink, 238, 16);
-            screenUI.label({w / 2 - 237, h - 67, 191, 49}, "Drag to turn   /   Scroll to zoom", 14, paper, true);
-            screenUI.button({w / 2 - 38, h - 61, 186, 37}, "Take photo   Space", [this]() { photoRequested = true; }, true);
-            screenUI.button({w / 2 + 155, h - 61, 82, 37}, "Back", go(Panel::Phone));
+            Canvas bar{*this, w / 2 - 310, h - 73};
+            bar.sheet({0, 0, 620, 55});
+            bar.bangla(107, 13, Icon::Camera);
+            bar.label({100, 0, 215, 55}, "Drag to turn   /   Scroll to zoom", 15, ink, true);
+            bar.iconButton({323, 7, 194, 41}, Icon::Camera, "Take photo   Space",
+                           [this]() { photoRequested = true; }, true);
+            bar.button({524, 7, 85, 41}, "Back", go(Panel::Phone));
         }
         return;
     }
@@ -327,19 +257,19 @@ void GameUI::drawPhone()
     if (!encounter)
         screenUI.hit({0, 0, c.x - 25, h}, go(Panel::None));
     c.rect({-29, 5, 396, 659}, shell, 105, 41);
-    c.rect({-25, 0, 388, 658}, Palette::Lagoon, 255, 38);
+    c.rect({-25, 0, 388, 658}, Palette::Mango, 255, 38);
     c.rect({-23, 2, 384, 654}, shell, 255, 37);
-    c.rect({-16, 9, 370, 640}, launcher ? ink : ivory, 255, 31);
+    c.rect({-16, 9, 370, 640}, launcher ? mint : ivory, 255, 31);
     c.rect({123, 17, 92, 21}, shell, 255, 11);
     c.rect({197, 23, 9, 9}, 0x23414e);
     c.label({9, 14, 111, 27}, string(days[game.sim.clock / 1440 % 7]) + "   " + timeOf(game.sim.clock), 15,
-            launcher ? mint : teal);
-    c.label({226, 14, 108, 27}, game.household.playerName(), 15, launcher ? mint : teal, true);
-    c.rect({111, 635, 116, 5}, launcher ? mint : ink);
+            teal);
+    c.label({226, 14, 108, 27}, game.household.playerName(), 15, teal, true);
+    c.rect({111, 635, 116, 5}, ink);
     if (!encounter)
     {
         c.hit({83, 624, 172, 24}, go(Panel::Phone));
-        c.label({263, 591, 75, 36}, "Close", 16, launcher ? paper : teal, true);
+        c.label({263, 591, 75, 36}, "Close", 16, teal, true);
         c.hit({263, 591, 75, 36}, go(Panel::None));
         if (!launcher)
         {
@@ -355,7 +285,22 @@ void GameUI::drawPhone()
     }
     auto& home = game.household;
     auto& r = home.family[home.selected];
-    auto title = [&](string text) { c.label({2, 47, 334, 40}, std::move(text), 27, ink); };
+    auto title = [&](string text)
+    {
+        for (auto& app : apps)
+            if (app.panel == panel)
+            {
+                c.heading({0, 46, 226, 39}, std::move(text), app.art);
+                c.bangla(344, 52, app.art);
+                return;
+            }
+        Icon art = panel == Panel::LocalGuide || panel == Panel::Businesses ? Icon::Map :
+                   panel == Panel::Dinner || panel == Panel::Delivery ? Icon::Meal :
+                   panel == Panel::Events || panel == Panel::Day ? Icon::Calendar :
+                   panel == Panel::Lease || panel == Panel::Decor || panel == Panel::Activities ? Icon::Home :
+                   panel == Panel::SideJobs ? Icon::Work : Icon::Contacts;
+        c.heading({0, 46, 338, 39}, std::move(text), art);
+    };
     auto info = [&](float y, string text, int color = teal, float size = 16)
     {
         c.label({3, y, 332, 29}, std::move(text), size, color);
@@ -419,7 +364,8 @@ void GameUI::drawPhone()
     case Panel::Phone:
     {
         constexpr const char* seasons[] = {"Pre-monsoon", "Monsoon", "Post-monsoon", "Winter"};
-        c.rect({0, 51, 338, 106}, 0x204b52, 255, 19);
+        c.rect({0, 51, 338, 106}, ink, 255, 19);
+        c.rect({10, 57, 56, 56}, Palette::Butter, 255, 28);
         c.image({11, 58, 54, 54}, -3 - game.household.selected);
         c.label({77, 57, 251, 28},
                 "Tk " + to_string(game.household.budget.funds) +
@@ -442,11 +388,13 @@ void GameUI::drawPhone()
         }
         for (int j = 0; j < int(std::size(apps)); ++j)
         {
-            float x = 55.f + 114 * (j % 3), y = 179.f + 104 * (j / 3);
+            float x = 55.f + 114 * (j % 3), y = 169.f + 106 * (j / 3);
             auto app = apps[j];
-            icon({*this, c.x + x - 30, c.y + y}, app);
-            c.label({x - 55, y + 62, 110, 26}, app.name, 16, paper, true);
-            c.hit({x - 54, y - 5, 108, 96}, [this, app]()
+            c.rect({x - 52, y + 3, 104, 95}, 0x8bc9b1, 255, 21);
+            c.rect({x - 52, y, 104, 95}, 0xfffcf1, 255, 21);
+            c.icon(x - 30, y + 6, 60, app.art);
+            c.label({x - 49, y + 64, 98, 26}, app.name, 16, ink, true);
+            c.hit({x - 52, y, 104, 95}, [this, app]()
             {
                 if (app.panel == Panel::Photo && !game.avatar.room && !game.avatar.inside && game.avatar.zoom >= 10)
                 {
@@ -457,11 +405,13 @@ void GameUI::drawPhone()
                 open(app.panel);
             });
         }
-        c.rect({0, 493, 338, 48}, 0x204b52, 255, 15);
+        c.rect({0, 493, 338, 48}, ink, 255, 15);
         for (int j = 0; j < 3; ++j)
         {
             Box b{j * 113.f, 493, 112, 48};
-            c.label(b,
+            constexpr Icon shortcuts[] = {Icon::Home, Icon::Bag, Icon::Settings};
+            c.icon(b.X + 5, b.Y + 8, 32, shortcuts[j]);
+            c.label({b.X + 38, b.Y, 72, b.H},
                     j == 0   ? (game.avatar.inside ? "Explore 3D" : "Home")
                     : j == 1 ? "Bag   " + to_string(game.household.bag.size())
                              : "Settings",
@@ -488,7 +438,7 @@ void GameUI::drawPhone()
                 !game.actions.menu.feedback.empty() ? game.actions.menu.feedback
                 : game.household.solo() ? game.household.profile.occupation + "   /   " + game.household.profile.country
                                         : "Tap portrait to switch player", 14,
-                mint);
+                teal);
         return;
     }
     case Panel::Search:
@@ -566,7 +516,7 @@ void GameUI::drawPhone()
             c.rect({12, y + 12, 314, 10}, profile.cloth, 255, 3);
             for (int j = 0; j < 9; ++j)
                 c.rect({25 + 35.f * j, y + 12, 8, 10}, profile.trim, 255, 0);
-            c.label({13, y + 29, 226, 29}, door.title, 18);
+            c.heading({10, y + 26, 229, 32}, door.title, tea ? Icon::Tea : Icon::Meal, 18);
             if (pick.busy)
                 c.label({240, y + 29, 85, 29}, "Busy now", 15, teal, true);
             string rush = tea ? "Morning tea   /   Afternoon from " + timeOf(profile.afternoonTea) :
@@ -576,7 +526,7 @@ void GameUI::drawPhone()
                     "   /   " + to_string(pick.count) + " left" : "Sold out now", 16, pick.count ? ink : rust);
             c.label({13, y + 113, 312, 25}, game.city.keeper(door.id, door.sign) + "   /   Near " +
                     game.city.areaName(door.point), 15, teal);
-            c.button({12, y + 146, 314, 41}, string(tea ? "Pin tea counter" : "Pin kitchen") + "   /   " +
+            c.iconButton({12, y + 146, 314, 41}, Icon::Pin, string(tea ? "Pin tea counter" : "Pin kitchen") + "   /   " +
                      to_string(int((door.point - origin).length() / Units)) + " m", pin(door.point, door.title), pick.busy);
         }
         info(550, "Look for the striped canopy at the pin.", ink, 15);

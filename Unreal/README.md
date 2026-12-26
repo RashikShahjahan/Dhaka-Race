@@ -10,7 +10,7 @@ After packaging, open `Saved/StagedBuilds/Mac/DhakaLife.app` to run the standalo
 
 A fresh game starts with one player. Click a field to replace its contents, use Shift for capitals and enter an age from 18 to 99. Country of residence and occupation are profile details. Starting money goes into your wallet. Choose a look, clothing colours and hair colour, then pick a neighbourhood on the map or browse alphabetically. Each address uses the pavement closest to a residential building. The three apartment types share a floor plan and have different furnishings.
 
-Choose **Move in** to start at home. Walk around the dining table with **WASD** and tap **E** at the wooden door beside the kitchen. Walk down the stairs or step onto the brass lift platform and tap **E** to ride. If the platform is on the other floor, tap **E** at the landing to call it first. Open the gate with **E** and walk through to the pavement. To return, look for **H** on the minimap and tap **E** at your address.
+Choose **Rent and move in** to start at home. Walk around the dining table with **WASD** and tap **E** at the wooden door beside the kitchen. Walk down the stairs or step onto the brass lift platform and tap **E** to ride. If the platform is on the other floor, tap **E** at the landing to call it first. Open the gate with **E** and walk through to the pavement. To return, look for **H** on the minimap and tap **E** at your address.
 
 Near the stove, bed, shower, sofa, desk or plants, tap **E** or click the gold marker over the furnishing. The prompt along the bottom still works when the object is outside the frame. **N** remains a shortcut to step outside at your address or return home from anywhere. Open the bag with **I** to use your phone, wallet or apartment keys. These stay with you and leave all six purchase slots free. Closing the game during setup leaves the save untouched.
 
@@ -56,7 +56,7 @@ Keep the [recording credits](Data/Bangla/CREDITS.txt) and [CC BY-SA 4.0 licence]
 
 Press **P** or click **Phone**. In a two-person save, tap the portrait to switch between Maya and Rafi. The phone also has controls for game speed, the apartment, the shared bag and settings. Choose **All apps** to return to the grid. Press **Escape** or click outside the phone to close it. During an outing, reply to the message to continue.
 
-The street minimap faces north. The chevron points in the direction of the camera. A gold dot marks your destination or points toward it at the map edge. Distances are straight-line estimates. Click the map to change or clear a pin. Pins last for the current session.
+The street minimap faces north. The chevron points in the direction of the camera. A gold pin marks your destination or points toward it at the map edge. Near the destination, the pin becomes a small dot. The distance appears below the name. Distances are straight-line estimates. Click the map to change or clear a pin. Pins last for the current session.
 
 | App | What you can do |
 | --- | --- |
@@ -228,6 +228,21 @@ To check an art change, keep a complete capture from the earlier build. Run `pyt
 
 For a quick wardrobe check, run `./PlayPackaged.command -DhakaPortraits -DhakaProfile=High -ResX=1440 -ResY=900 -RenderOffscreen -unattended -nosound`. The game takes eight stills in the flat and exits without loading or writing a household. Look for `Saved/Portrait-00-original.png` through `Saved/Portrait-03-teal.png` in the game's Mac container. Each pair shows the original outfit and the teal dye with cream trim. Add `-DhakaG1=night` to check the same looks under the kitchen lights. A repeat replaces the eight stills.
 
+### G9 interface
+
+Build and review the [interface gallery](../docs/art-direction.md#g9-in-the-game) from this directory.
+
+```sh
+./test-native.sh
+./build-mac.sh --package
+python3 capture-g9.py --profile M4
+python3 capture-g9.py --profile High
+```
+
+Open each printed `index.html` under `Saved/G9`. The four replays use isolated save directories and collect 32 views at 1440 × 900. Compare the home pin with the selected neighbourhood. Check the English and Bangla headings, the stock and price at the counter, and the time and cash on the street. Follow the two grocery purchases into the bag and back to the stove. These views keep the HUD visible. The [Road 5 replay](#road-5-graphics-baseline) hides it.
+
+The native suite checks the placement of all 150 home pins. It clicks the nine app icons, opens a full six-slot bag and checks hit areas and label bounds at 1180 × 700, 1280 × 720, 1440 × 900 and 2880 × 1800. To edit the art, run `swift Tools/interface.swift` from the repository root after updating [the drawing code](../Tools/interface.swift). Keep tile order aligned with [InterfaceArt.h](Source/DhakaLife/InterfaceArt.h). The generated [PNG](Data/Art/Interface.png) ships with the game through `prepare.py`.
+
 ### G8 animation
 
 From this directory, run `./build-mac.sh --package`, then `python3 capture-g8.py --profile M4` and `python3 capture-g8.py --profile High --motion`. Each run creates a gallery and game log under `Saved/G8`. The motion option also keeps 230 frames and makes an 11-second clip when FFmpeg with libx264 is installed. To watch live, run `./PlayPackaged.command -DhakaG8 -DhakaProfile=M4`. The replay uses a fresh game and exits without writing a save.
@@ -364,7 +379,7 @@ For a repeatable CPU comparison, run `./test-native.sh --benchmark` with the sam
 
 The second command stages offline data and builds the Mac editor module. [Materials.py](Materials.py) authors the environment and character materials. [RoadMaterial.py](RoadMaterial.py) builds the street material from [Road.ush](Road.ush) and generates the tileable noise lookup if missing. The last command also builds, cooks and stages the Mac Development game under `Saved/StagedBuilds`. It is a local development build without distribution signing or notarization.
 
-Run `./Play.command -DhakaPhoneSmoke -RenderOffscreen -unattended -nosound` to capture the street HUD, launcher and nine app screens in `Saved/Phone-00.png` through `Saved/Phone-10.png`. The test also takes a HUD-free photo through Camera.
+Run `./Play.command -DhakaPhoneSmoke -RenderOffscreen -unattended -nosound` to capture the street HUD, launcher and nine app screens plus the resident directory in `Saved/Phone-00.png` through `Saved/Phone-11.png`. The test also takes a HUD-free photo through Camera.
 
 Run `./Play.command -DhakaCreatorSmoke -RenderOffscreen -unattended -nosound` to capture the three setup screens, apartment and street in `Saved/Creator-*.png`.
 
