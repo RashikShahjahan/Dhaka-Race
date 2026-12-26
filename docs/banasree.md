@@ -436,3 +436,47 @@ Both profiles completed the four [packaged replays](../Unreal/README.md#shoulder
 **Ten of twelve runs met the [budgets](#provisional-budgets-for-the-next-graphics-pass).** Both initial daylight runs exceeded the 95th percentile limits for the route and the drive. M4 also exceeded the median and 4,096 MiB memory limits. The daylight repeats used the same package and matched the first runs frame for frame outside timing and memory. Both passed under lighter background load. These runs cannot isolate the effect of competing workloads.
 
 On High, the two monsoon runs measured 32.27 and 30.35 ms at the 95th percentile, compared with 36.64 and 39.44 ms in the quieter G5 session. The monsoon repeats ran immediately after the eight primary runs. The daylight repeats followed them.
+
+## G8 animation
+
+| Apartment stairs | Shital Tea House |
+| --- | --- |
+| [![Looking down the stairs towards the street gate](g8-shoulder-stairs.jpg)](g8-shoulder-stairs.jpg) | [![The player watches the tea seller and customer share the saucer](g8-shoulder-handoff.jpg)](g8-shoulder-handoff.jpg) |
+
+These are the regular shoulder views on High in daylight. The [animation gallery](art-direction.md#g8-in-the-game) uses a side view to show the feet and a close-up to show both hands. The [packaged replay](../Unreal/README.md#g8-animation) produced the same 15 shot records and 128 measurements on M4 and High. Neither run wrote a save.
+
+| Motion | What the game measured on each profile |
+| --- | --- |
+| Walk | The pelvis rose and fell 4.23 cm across 22 samples on the landing. |
+| Stairs | The distance from the planted sole to its tread target rounded to 0.000 cm in all 60 samples. |
+| Tea | Across six samples from 1.00 to 1.25 seconds, both palms faced up and the larger error at the saucer was 0.006 cm. |
+| Rickshaw | The passenger's pelvis stayed at 58.8 cm and the left ankle at 11.53 cm in local rig coordinates across 40 frames. |
+
+The native tests also checked climbing, descending, stopping, walking diagonally, boarding from either side and taking turns over dinner. The Road 5 route passed in all four conditions with both cameras. Each run spent Tk 20 on tea and restored the purchase and parked sedan from a new save. Both solo and household saves use `DhakaNative10`. The loader rejects versions 1–9, incomplete records and trailing data before changing the live household.
+
+### G8 Road 5 measurements
+
+Both profiles finished all four [shoulder replays](../Unreal/README.md#shoulder-camera-playtest) at 1440 × 900 on the 16 GiB Apple M4. All 48 [checkpoints](g3-checkpoints.csv) per profile matched G7. Across 13,046 frames, the only differences outside timing and memory were camera positions on three sunset frames per profile. At the corner the camera pulled in one frame earlier, at frame 569. The other two differences were at most 0.000015 scene units on frames 570 and 573.
+
+The first High night launch crashed before writing a game log. The Mac report showed `FLLMTracker::PopTag` on the main thread during AppKit startup, as in [G3](#g3-characters). The same package completed on relaunch. The table covers completed runs and uses the [original timing exclusions](#measurement-method).
+
+| Profile | Condition | Median ms | 95th ms | Drive 95th ms | Over 50 ms | Peak MiB | Background CPU |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4 | Daylight | 11.06 | 13.40 | 13.24 | 0 | 3,151 | 11.99% |
+| High | Daylight | 15.90 | 19.12 | 21.93 | 10 | 3,704 | 29.74% |
+| M4 | Sunset | 13.48 | 41.44 | 51.48 | 26 | 3,156 | 40.69% |
+| High | Sunset | 53.57 | 190.22 | 150.59 | 841 | 3,884 | 57.95% |
+| M4 | Night | 54.31 | 491.23 | 556.06 | 824 | 3,776 | 59.67% |
+| High | Night | 62.21 | 332.79 | 296.39 | 1,020 | 3,857 | 56.64% |
+| M4 | Monsoon | 45.40 | 340.38 | 489.89 | 776 | 3,648 | 56.15% |
+| High | Monsoon | 30.35 | 40.21 | 39.74 | 26 | 3,809 | 26.23% |
+| M4 | Sunset repeat | 14.44 | 19.47 | 19.40 | 1 | 3,145 | 20.19% |
+| High | Sunset repeat | 22.19 | 29.14 | 30.27 | 0 | 3,729 | 19.35% |
+| M4 | Night repeat | 14.40 | 18.13 | 18.73 | 0 | 3,145 | 11.64% |
+| High | Night repeat | 21.52 | 26.47 | 27.47 | 3 | 3,709 | 13.88% |
+| M4 | Monsoon repeat | 13.17 | 22.07 | 23.41 | 0 | 3,124 | 13.07% |
+| High | Monsoon repeat | 28.17 | 35.04 | 36.31 | 3 | 3,800 | 15.57% |
+
+**Three of the first eight runs and all six repeats met the [budgets](#provisional-budgets-for-the-next-graphics-pass).** All 14 stayed below 4,096 MiB. Both sunset runs, both night runs and M4 in rain exceeded the route and driving limits on the first pass. The longest stall was 1,353.70 ms while driving on M4 at night.
+
+We repeated sunset, night and rain on the same package after the Python tests finished. All 9,892 repeat records matched the first pass outside timing and memory. Background CPU fell from 40.69–59.67% on the five missed runs to 11.64–20.19% on their repeats. Other workloads varied, so the measurements cannot isolate the cost of animation. Seven intervals still exceeded 50 ms across the six repeats, including a 409.76 ms stall on the walk home at frame 1486 on High at night.

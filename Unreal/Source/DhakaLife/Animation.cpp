@@ -1,6 +1,8 @@
 #include "Life.h"
 #include "Palette.h"
 #include "Rickshaw.h"
+#include "Serving.h"
+#include "Stairs.h"
 
 namespace Dhaka
 {
@@ -134,40 +136,54 @@ void Scene::drawTransfer()
     bool cycle = t.phase == Transfer::EnterRickshaw || t.phase == Transfer::ExitRickshaw;
     bool entering = t.phase == Transfer::EnterRickshaw || t.phase == Transfer::EnterBus;
     float u = t.progress();
-    auto smooth = [](float x)
-    {
-        x = std::clamp(x, 0.f, 1.f);
-        return x * x * (3 - 2 * x);
-    };
     V2 out = t.dir.side() * t.side;
-    V2 door = t.vehicle + t.dir * (cycle ? Rickshaw::Bench.Z * Rickshaw::Scale : .22f);
+    const size_t body = draws.size();
+    if (cycle)
+    {
+        drawVehicle(21, t.vehicle, t.dir, Rickshaw::Scale, {}, 0);
+        Rickshaw::rider(*this, body, {Role::Rider, -1}, Rickshaw::HireDriver, Clip::Pedal);
+    }
+    // Step onto the open front of the footboard before sliding back to
+    // the cushion. The rear wheel and side rail sit alongside the bench.
+    V3 seat = cycle ? Rickshaw::mount(draws[body], Rickshaw::Bench)
+                    : at(t.vehicle + t.dir * .22f, city.streetHeight(t.vehicle) + .168f);
+    V2 door = cycle ? Rickshaw::mount(draws[body], {0, Rickshaw::Bench.Y, -.067f}).flat() : seat.flat();
     V2 sill = door + out * (cycle ? .146f : .25f);
     V2 approach = sill + out * .105f;
-    float step = smooth((u - .4f) / .49f);
-    V2 feet = t.pavement + (approach - t.pavement) * smooth(u / .43f);
-    feet = feet + (sill - approach - out * (cycle ? .144f : .065f)) * step;
+    float step = ease((u - .4f) / .49f);
+    V2 feet = t.pavement + (approach - t.pavement) * ease(u / .43f);
+    feet = feet + (sill - approach - out * (cycle ? .146f : .065f)) * step;
+    if (cycle)
+        feet = feet + (seat.flat() - door) * ease((u - .66f) / .23f);
     float floor = city.streetHeight(t.pavement) + .004f;
-    float seat = city.streetHeight(t.vehicle) + (cycle ? Rickshaw::Bench.Y * Rickshaw::Scale : .168f);
-    float height = floor + (seat - floor) * smooth((u - .48f) / .3f);
+    float height = floor + (seat.Y - floor) * ease((u - .48f) / .3f);
     float angle = out.yaw() + (entering ? 0 : 180);
     if ((approach - t.pavement).length() > .05f)
     {
         float travel = (t.pavement - approach).yaw() + (entering ? 0 : 180);
-        angle += std::remainder(travel - angle, 360.f) * (1 - smooth((u - .23f) / .23f));
+        angle += std::remainder(travel - angle, 360.f) * (1 - ease((u - .23f) / .23f));
     }
     if (cycle)
-        angle += std::remainder(t.dir.yaw() + 180 - angle, 360.f) * smooth((u - .66f) / .25f);
-    if (t.phase == Transfer::ExitRickshaw)
-        drawVehicle(21, t.vehicle, t.dir, .722f, {}, 0);
-    actor({Role::Player, household.selected}, household.selected, at(feet, height), angle, .195f,
-          cycle && u > .58f ? Clip::Sit : Clip::Walk);
+        angle += std::remainder(t.dir.yaw() + 180 - angle, 360.f) * ease((u - .66f) / .25f);
+    constexpr float scale = Rickshaw::RiderScale;
+    auto& passenger = actor({Role::Player, household.selected}, household.selected, at(feet, height), angle, scale,
+                            cycle && u > .58f ? Clip::Sit : Clip::Walk);
+    if (cycle)
+    {
+        // Take the weight on the tilted footboard as the passenger turns.
+        V3 up = unit(mix({0, Rickshaw::Scale, 0}, draws[body].Y, step));
+        V3 lateral = unit(cross(up, passenger.Z));
+        passenger.X = lateral * scale;
+        passenger.Y = up * scale;
+        passenger.Z = cross(lateral, up) * scale;
+    }
     auto& motion = animations.at({Role::Player, household.selected});
     motion.step = std::sin(step * 180 * Rad);
-    motion.reach = smooth((u - .27f) / .19f) * (1 - smooth((u - .69f) / .18f));
-    V2 rail = sill + t.dir * ((entering ? 1 : -1) * t.side * (cycle ? .05f : .105f));
-    V2 offset = (rail - feet) * (1 / .195f);
-    V2 facing = forward(motion.yaw);
-    motion.hand = {offset.dot(facing.side()), ((cycle ? .28f : .35f) - height) / .195f, offset.dot(facing)};
+    motion.reach = ease((u - .27f) / .19f) * (1 - ease((u - .69f) / .18f));
+    V3 rail = cycle ? Rickshaw::mount(draws[body], {.164f * t.side, .39f, -.092f})
+                    : at(sill + t.dir * ((entering ? 1 : -1) * t.side * .105f), .35f);
+    V3 offset = (rail - passenger.Origin) * (1 / (scale * scale));
+    motion.hand = {offset.dot(passenger.X), offset.dot(passenger.Y), offset.dot(passenger.Z)};
 }
 
 bool GameUI::phoneVisible() const
@@ -180,21 +196,49 @@ void Scene::expression(Animation& state, const Performance& act, float energy, f
 {
     float yaw = 0, pitch = 0;
     float look = 1;
-    if (act.conversation >= 0)
+    // Let the buyer start after the saucer has changed hands. Both turns
+    // finish before the next handoff, including the pause between them.
+    const float exchange = act.servingPlane ? handoffBeat(seconds, act.conversation) : 0;
+    if (act.servingPlane && exchange < 2.4f)
+    {
+        Serving::pose(state, exchange, act.replies, act.servingPlane, scale);
+        pitch = -.21f * state.reach;
+        if (!act.replies)
+            pitch -= .19f * ease(1 - std::abs(exchange - 1.93f) / .33f);
+        state.speech = 0;
+        const float thanks = ease((exchange - 1.15f) / .43f) * ease((2.4f - exchange) / .4f);
+        state.smile = std::min(1.f, .46f * state.smile + (act.replies ? .42f : .66f) * thanks);
+    }
+    else if (act.conversation >= 0)
     {
         // Both speakers use one clock, independent of their stride and of
         // when they entered view. Leave a little silence between turns.
-        float turn = std::fmod(seconds + (act.conversation % 79) * .1f, 4.8f);
+        float turn = act.servingPlane ? exchange - 2.4f : std::fmod(seconds + (act.conversation % 79) * .1f, 4.8f);
         bool speaking = (turn >= 2.4f) == act.replies;
         float beat = std::fmod(turn, 2.4f);
         float emphasis = ease(beat / .32f) * ease((2.2f - beat) / .46f);
-        state.speech = speaking ? emphasis * ease(.45f + .53f * std::sin(23 * time) + .28f * std::sin(37 * time)) : 0;
-        state.smile = std::clamp(state.smile + (speaking ? .14f : .33f) * emphasis, -.7f, 1.f);
-        if (!speaking)
-            pitch -= .13f * energy * ease(1 - std::abs(beat - 1.57f) / .31f);
+        // The speaker looks aside while thinking, then makes eye contact
+        // again. A listener's smile follows the phrase and leads their nod.
+        float glance = ease((beat - .18f) / .12f) * ease((.85f - beat) / .18f);
+        float response = ease((beat - (speaking ? .68f : 1.04f)) / .44f) * ease((2.25f - beat) / .53f);
+        float warmth = .13f * emphasis + (speaking ? .31f : .55f) * response;
+        state.smile = std::clamp(.46f * state.smile + energy * warmth, -.7f, 1.f);
+        if (speaking)
+        {
+            float syllable = 23 * beat + (act.replies ? 1.7f : 0);
+            state.speech = emphasis * ease(.45f + .53f * std::sin(syllable) + .28f * std::sin(37 * beat));
+            if (state.clip != Clip::Walk)
+                yaw = ((act.conversation % 2 == 0) == act.replies ? 1 : -1) * .25f * energy * glance;
+            pitch = -.14f * glance + .065f * response;
+        }
+        else
+        {
+            state.speech = 0;
+            pitch = -.19f * energy * ease(1 - std::abs(beat - 1.57f) / .31f);
+        }
         if (state.clip == Clip::Walk)
         {
-            look = emphasis * (speaking ? .7f : 1.f);
+            look = emphasis * (speaking ? .7f - .52f * glance : 1.f);
             if (speaking)
             {
                 state.reach = emphasis * std::min(1.f, energy);
@@ -205,28 +249,10 @@ void Scene::expression(Animation& state, const Performance& act, float energy, f
     if (act.lookAt.dot(act.lookAt) > .0001f)
     {
         float delta = std::remainder(act.lookAt.yaw() - state.yaw - 180, 360.f) * Rad;
-        yaw = std::clamp(delta, -.84f, .84f) * look;
-        // Brief breaks in eye contact and a soft return to the listener.
-        yaw += .12f * std::sin(1.9f * time) * ease((std::sin(2.3f * time) - .56f) * 2.3f);
-    }
-    if (act.handoff)
-    {
-        // The seller reaches first. The customer looks down, takes the
-        // order, then nods as both hands return to their resting positions.
-        float beat = handoffBeat(seconds, act.conversation);
-        float start = act.replies ? .12f : .40f;
-        float finish = act.replies ? 1.82f : 2.17f;
-        if (beat < 2.4f)
-        {
-            state.reach = ease((beat - start) / .55f) * ease((finish - beat) / .56f);
-            // Both palms must stay level throughout the weight transfer.
-            // The actors have different heights but share one serving plane.
-            state.hand = {.025f, .224f / scale, -.59f};
-            pitch = -.21f * state.reach;
-            if (!act.replies)
-                pitch -= .19f * ease(1 - std::abs(beat - 1.93f) / .33f);
-            state.speech = 0;
-        }
+        yaw += std::clamp(delta, -.84f, .84f) * look;
+        yaw = std::clamp(yaw, -.84f, .84f);
+        if (act.conversation < 0)
+            yaw += .12f * std::sin(1.9f * time) * ease((std::sin(2.3f * time) - .56f) * 2.3f);
     }
     state.wiping = act.gesture == Gesture::Wipe;
     if (act.gesture == Gesture::Phone)
@@ -280,8 +306,10 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
     uint32_t seed = (uint32_t(key.second) + 101u * uint32_t(key.first) + 1u) * 2654435761u;
     float offset = float(seed >> 16) / 65536.f;
     // The player can still walk or rotate while the city clock is stopped.
-    float dt = key.first == Role::Player && frameDt > 0 && menus.panel == Panel::None ? frameDt : animationDt;
     bool familyActor = key.first == Role::Family;
+    const bool atHome = familyActor && household.solo() && avatar.home.hall();
+    float dt = (key.first == Role::Player || atHome) && frameDt > 0 && menus.panel == Panel::None
+                   ? frameDt : animationDt;
     // A time-compressed route can cover many strides in one tick. Only
     // reset for a relocated player or a switch between rooms and the street.
     bool relocated = key.first == Role::Player || (key.first == Role::Resident && state.clip != clip);
@@ -308,7 +336,7 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
     state.origin = familyActor && state.duration > .2f ? mix(state.start, p, blend) : p;
     state.recline = state.startRecline + ((clip == Clip::Sleep ? 1.f : 0.f) - state.startRecline) * blend;
     // Riders must stay aligned with the rickshaw even on a tight corner.
-    bool mounted = clip == Clip::Pedal || (clip == Clip::Sit && !avatar.inside && !avatar.room && !avatar.transfer);
+    bool mounted = clip == Clip::Pedal || (clip == Clip::Sit && !avatar.inside && !avatar.room);
     float rotation = std::remainder(angle - state.yaw, 360.f) * (mounted ? 1.f : 1 - std::exp(-15 * dt));
     state.yaw += rotation;
     if (dt > 0)
@@ -327,6 +355,17 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
         float travel = clip == Clip::Walk ? stride + .65f * state.jog + .85f * state.sprint : 4.1f;
         float limit = who >= 0 && clip == Clip::Walk ? 2.1f * population.people[who].walkingPace() : 2.4f;
         state.phase = wrap(state.phase + std::min(distance / travel, limit * dt));
+    }
+    // Match the walk evaluator's blend time. Lock its arm swing to the
+    // alternating supports on the stairs, easing in over the landing.
+    state.walk = std::clamp(state.walk + (clip == Clip::Walk ? dt : -dt) / .16f, 0.f, 1.f);
+    state.stairs = atHome && (clip == Clip::Walk || clip == Clip::Idle) ? Stairs::weight(state.origin) : 0;
+    if (state.stairs && clip == Clip::Walk)
+    {
+        const float direction = forward(state.yaw).Y;
+        const float phase = Stairs::cycle(state.origin.Z) * (direction < 0 ? -1 : 1);
+        state.phase = wrap(state.phase + std::remainder(phase - state.phase, 1.f) *
+                           state.stairs * Stairs::alignment(direction));
     }
     float time = (key.first == Role::Outing || key.first == Role::Preview ? faceTime : seconds) *
                      (.94f + .12f * float(seed & 255) / 255) +
@@ -384,12 +423,11 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
     const bool free = (clip == Clip::Idle || clip == Clip::Walk) && !avatar.transfer && menus.panel != Panel::Wardrobe;
     state.carry = Carry::None;
     state.bag = player && !avatar.transfer && !household.bag.empty() && (free || clip == Clip::Order || clip == Clip::Wave);
-    float energy = 1;
+    float energy = who >= 0 ? population.people[who].expressiveness() : 1;
     state.lean = state.swing = 0;
     if (who >= 0 && (key.first == Role::Resident || key.first == Role::Walker))
     {
         const auto& person = population.people[who];
-        energy = person.expressiveness();
         if (clip == Clip::Walk || clip == Clip::Idle || clip == Clip::StandTalk || clip == Clip::Wave)
         {
             state.lean = (person.age >= 65 ? .125f : person.age < 18 ? .045f : .012f)
@@ -453,7 +491,7 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
     // Give the leads a short glance between longer holds at rest. Use
     // the same eye-leading head turn as conversations, on the face clock.
     if (isHousehold && model < 2 && clip == Clip::Idle && state.carry == Carry::None &&
-        !act.handoff && act.conversation < 0 && act.gesture == Gesture::None &&
+        !act.servingPlane && act.conversation < 0 && act.gesture == Gesture::None &&
         act.lookAt.dot(act.lookAt) <= .0001f && !avatar.transfer)
     {
         const float beat = std::fmod(t, 5.8f + offset);

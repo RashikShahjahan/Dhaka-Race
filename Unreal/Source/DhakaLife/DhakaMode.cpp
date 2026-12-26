@@ -1,5 +1,6 @@
 #include "DhakaMode.h"
 #include "Stage.h"
+#include "AnimationPreview.h"
 #include "InteriorPreview.h"
 #include "Rickshaw.h"
 #include "Soundscape.h"
@@ -153,6 +154,9 @@ bool FDhakaStage::Start()
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
+    AnimationPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaG8"));
+    if (AnimationPreview)
+        ReplayCondition = TEXT("day");
     FittingPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaFitting"));
     LineupPreview = FittingPreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaLineup"));
     PortraitPreview = LineupPreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaPortraits"));
@@ -612,7 +616,9 @@ void FDhakaStage::Tick(float Dt)
                 Replay.begin(Game, TCHAR_TO_UTF8(*ReplayCondition));
             if (++SmokeFrame == 10)
                 FAssetCompilingManager::Get().FinishAllCompilation();
-            if (LineupPreview)
+            if (AnimationPreview)
+                Dhaka::AnimationPreview::input(Game, Input, Replay, AnimationFrame);
+            else if (LineupPreview)
             {
                 Input.Dt = .05f;
                 Game.menus.open(Dhaka::Panel::Wardrobe);
@@ -1982,10 +1988,8 @@ void FDhakaStage::Tick(float Dt)
             {
                 // Keep the animation graph running while street traffic is paused.
                 Game.scene.animationDt = Input.Dt;
-                Game.scene.actor({Role::Rider, -1}, 5, Rickshaw::mount(Game.scene.draws[Chassis], Rickshaw::Saddle),
-                                 Dir.yaw() + 180, Rickshaw::RiderScale, Clip::Pedal);
-                Game.scene.actor({Role::Clerk, -1}, 0, Rickshaw::mount(Game.scene.draws[Chassis], Rickshaw::Bench),
-                                 Dir.yaw() + 180, Rickshaw::RiderScale, Clip::Sit);
+                Rickshaw::rider(Game.scene, Chassis, {Role::Rider, -1}, Rickshaw::HireDriver, Clip::Pedal);
+                Rickshaw::rider(Game.scene, Chassis, {Role::Clerk, -1}, 0, Clip::Sit);
             }
             float Size = Car.bus() ? .68f : Car.model == 21 || Car.model == 36 ? .32f :
                          Car.model == TrafficMotorcycle ? .29f : .446f;
@@ -2068,7 +2072,22 @@ void FDhakaStage::Tick(float Dt)
             }
         }
         ApplyDisplaySettings();
-        if (!ReplayCondition.IsEmpty() && !PortraitPreview)
+        if (AnimationPreview)
+        {
+            const char* Shot = Dhaka::AnimationPreview::compose(Game, Replay, AnimationFrame);
+            const bool Record = FParse::Param(FCommandLine::Get(), TEXT("DhakaG8Motion")) &&
+                                Dhaka::AnimationPreview::recording(Replay, AnimationFrame);
+            if (Record || Shot)
+            {
+                const FString File = Record ? FString::Printf(TEXT("Motion/Frame-%03d.png"), SmokeFrame)
+                                            : FString::Printf(TEXT("Animation-%s.png"), UTF8_TO_TCHAR(Shot));
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / File, false, false);
+            }
+            if (Shot)
+                UE_LOG(LogTemp, Display, TEXT("Dhaka G8 %s frame %d minute %d"), UTF8_TO_TCHAR(Shot),
+                       SmokeFrame, int(Game.scene.camera.Minute));
+        }
+        else if (!ReplayCondition.IsEmpty() && !PortraitPreview)
         {
             Replay.camera(Game);
             RecordStreetFrame(StartSeconds);

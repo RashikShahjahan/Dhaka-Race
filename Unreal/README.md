@@ -14,7 +14,7 @@ Choose **Move in** to start at home. Walk around the dining table with **WASD** 
 
 Near the stove, bed, shower, sofa, desk or plants, tap **E** or click the gold marker over the furnishing. The prompt along the bottom still works when the object is outside the frame. **N** remains a shortcut to step outside at your address or return home from anywhere. Open the bag with **I** to use your phone, wallet or apartment keys. These stay with you and leave all six purchase slots free. Closing the game during setup leaves the save untouched.
 
-Existing Maya and Rafi saves keep the two-person controls described below. To create or resume a separate character while keeping that save, run `./Play.command -solo` from this directory. This uses `Solo.sav` alongside `Native.sav`.
+This build reads and writes **DhakaNative10** only. An earlier save opens character creation. Moving in and saving replaces that file. For a separate character, run `./Play.command -solo` from this directory to use `Solo.sav` alongside `Native.sav`. The two-person controls below apply to the Maya and Rafi household playtest.
 
 - Walk with WASD or the arrows. Hold Control to jog or Shift to sprint. Drag or press Q and E to turn, including while standing still. Press **C** at street zoom to cycle between the right shoulder, left shoulder and centred views. In solo play this also works at home and inside shops. The chosen side follows you through the door. Press **F** indoors to restore the wide view.
 - Press V or choose **Wardrobe** in Settings. Browse 28 looks per player and select clothing and hair colours. The household save remembers each look. Applying a purchased textile selects its colours again.
@@ -30,7 +30,7 @@ Existing Maya and Rafi saves keep the two-person controls described below. To cr
 
 ### Getting around
 
-New and existing solo characters have a sedan and an independent public bus line near their chosen home. The first load of an older solo save adds both. Existing household lines keep their routes.
+Solo characters have a sedan and an independent public bus line near their chosen home.
 
 - **Drive and park.** Press **M → Pin destination** before setting off. Walk up to the car and press **F**. Hold **W** to accelerate, **A/D** to steer and **S** to brake or reverse. Release the pedals to coast to a stop. Press **F** to park and step onto the pavement. **M → Find my car** pins its position. Rain and fog reduce the top speed.
 - **Hire a rickshaw.** Press **B** on foot or tap **E** beside a parked driver. Pick a destination to preview the route. The gold dot marks the destination. Accept the quoted price or bargain for a lower fare and two extra minutes. The discount is smaller in rain. Payment comes out of the travel budget on confirmation. Watch the journey, use **2** or **3** to speed up time, or press **Esc** to get off early without a refund.
@@ -88,7 +88,7 @@ Choose a **3D resolution** to adjust the pixel count independently. The game use
 
 `Play.command` requests a 2880 × 1800 window, equivalent to 1440 × 900 points at 2×. Unreal picks a smaller size when needed. To choose an output size in pixels, use `./Play.command -ResX=2560 -ResY=1600`. Offscreen tests default to 1440 × 900 unless you specify a size.
 
-The native save is `SaveGames/Native.sav` under Unreal's project Saved directory. The game saves every 30 seconds and at normal exit. For editor game mode this is usually `Unreal/Saved/SaveGames/Native.sav`. Packaged games use the platform-specific Saved directory. The game reads DhakaNative1 through DhakaNative8 households and saves in DhakaNative9 format. Older introductions count as one conversation on the recorded day. Indoor visits, regular customers and daily purchases are matched by site position, model and sign. If a building disappears after a rebake, the player resumes outside. The player resumes on the pavement after saving aboard a bus. Named residents keep their place in the queue or on board, paid fares and recent journey history. Older saves keep the lines and earnings. Their anonymous passenger counts are discarded.
+The native save is `SaveGames/Native.sav` under Unreal's project Saved directory. The game saves every 30 seconds and at normal exit. For editor game mode this is usually `Unreal/Saved/SaveGames/Native.sav`. Packaged games use the platform-specific Saved directory. The loader validates the complete file before applying a solo or household save. Indoor visits, regular customers and daily purchases are matched by site position, model and sign. If a building disappears after a rebake, the player resumes outside. The player resumes on the pavement after saving aboard a bus. Named residents keep their place in the queue or on board, paid fares and recent journey history.
 
 ## Household economy
 
@@ -141,7 +141,7 @@ The on-screen buttons also work. **Esc** leaves a match. Finishing increases fun
 
 ## Work and rentals
 
-New solo characters rent their chosen apartment. The move-in screen shows daily rent including utilities. Standard costs Tk 668, Furnished Tk 768 and Premium Tk 868. Earlier saves keep the Tk 668 rate. The pantry costs another Tk 240 per day. Open **P → Marketplace → Apartment rental** to prepay three nights at a 10% discount. Only the pantry is due on those nights. Daily rent resumes automatically.
+New solo characters rent their chosen apartment. The move-in screen shows daily rent including utilities. Standard costs Tk 668, Furnished Tk 768 and Premium Tk 868. The pantry costs another Tk 240 per day. Open **P → Marketplace → Apartment rental** to prepay three nights at a 10% discount. Only the pantry is due on those nights. Daily rent resumes automatically.
 
 Open **P → Careers → Courier jobs and tea stalls** and pin a nearby tea shop. Press **E** to enter, walk straight to the counter and press **E** again. Check **Calendar → City events** for today’s hours.
 
@@ -228,13 +228,21 @@ To check an art change, keep a complete capture from the earlier build. Run `pyt
 
 For a quick wardrobe check, run `./PlayPackaged.command -DhakaPortraits -DhakaProfile=High -ResX=1440 -ResY=900 -RenderOffscreen -unattended -nosound`. The game takes eight stills in the flat and exits without loading or writing a household. Look for `Saved/Portrait-00-original.png` through `Saved/Portrait-03-teal.png` in the game's Mac container. Each pair shows the original outfit and the teal dye with cream trim. Add `-DhakaG1=night` to check the same looks under the kitchen lights. A repeat replaces the eight stills.
 
+### G8 animation
+
+From this directory, run `./build-mac.sh --package`, then `python3 capture-g8.py --profile M4` and `python3 capture-g8.py --profile High --motion`. Each run creates a gallery and game log under `Saved/G8`. The motion option also keeps 230 frames and makes an 11-second clip when FFmpeg with libx264 is installed. To watch live, run `./PlayPackaged.command -DhakaG8 -DhakaProfile=M4`. The replay uses a fresh game and exits without writing a save.
+
+The replay follows the Road 5 inputs from the apartment to Shital Tea House. An inspection camera cuts away the lift and near stair rail so both shoes are visible, then replaces the player for a close look at the exchange. Watch the heel clear each step and the seller turn a palm up under the flowered saucer. The replay then places the player on a hired cycle crossing the junction and at the left table for dinner. Watch who speaks first, when the listener smiles and how the pair swap roles.
+
+The [gallery](../docs/art-direction.md#g8-in-the-game) shows six frames from the replay. The [log](../docs/banasree.md#g8-animation) measures the pelvis through a level stride, checks each planted shoe against the drawn tread, compares both hands with the serving position and checks the seated pose for 40 frames. The native tests also cover ascent, diagonal steps, the lift, boarding from either side and both turns of the dinner conversation.
+
 ### G7 interiors and food
 
 The [apartment](Source/DhakaLife/Apartment.h) and [11 shop layouts](Source/DhakaLife/Interiors.cpp) share rounded edges, painted flowers and the city palette. Each room is built on first use. The three apartment palettes and four upgrades still select the same 48 furnishing combinations. The stage keeps each room’s vertices and triangles for shoulder camera collision after uploading its artwork.
 
 The [Blender guide](../Tools/Blender/README.md#food-and-tableware) covers the tea set, groceries and dishes. [Food.cpp](Source/DhakaLife/Food.cpp) matches them to the existing catalogue and recipes. Watch the display change as a dish sells out, compare the two plates after splitting dinner, then stand up to clear your place. At home, stored rice and milk appear on the kitchen counter. Start cooking to see the dish there.
 
-Saving while seated with an order adds an optional `SERVING1` record with the product key. This keeps the plate separate from later takeaway purchases. Older saves still load. They can reconstruct a shared dinner from the guest’s order. A seat with no recorded dish starts with a cup.
+Saving while seated stores the product key with the room and table. This keeps the plate separate from later takeaway purchases. A seat with no recorded dish starts with a cup.
 
 To repeat the [visual review](../docs/art-direction.md#g7-in-the-game), run these commands from this directory.
 
@@ -598,9 +606,9 @@ Open `Content/Dhaka/People/ABP_Person` in the Animation Blueprint editor. The pl
 
 Residents wave when greeted, scan both directions at a crossing, lean towards shop displays and reach towards shopkeepers. The smoke test samples the four clips through the Blueprint and logs hand positions and head movement under `Dhaka gestures`.
 
-[Animation.cpp](Source/DhakaLife/Animation.cpp) tracks phase, facing and position per character. ActivityTime runs over a six-second loop. StrideTime runs over a one-second loop driven by distance travelled. During fast travel, the playback limit follows the walker’s pace and stays at 2.4 cycles per second for the player. [People.cpp](Source/DhakaLife/People.cpp) supplies these inputs to each visible character’s Blueprint and reuses skeletal mesh components as people leave view. The book follows the evaluated hand bones.
+[Animation.cpp](Source/DhakaLife/Animation.cpp) tracks phase, facing and position per character. ActivityTime runs over a six-second loop. In a conversation the pair share a turn clock, so the listener can glance back, smile and nod before speaking. The [tea handoff](Source/DhakaLife/Serving.h) reserves time for both palms to meet before the cup changes hands. StrideTime runs over a one-second loop driven by distance travelled. During fast travel, the playback limit follows the walker’s pace and stays at 2.4 cycles per second for the player. [People.cpp](Source/DhakaLife/People.cpp) supplies these inputs to each visible character’s Blueprint and reuses skeletal mesh components as people leave view. The book follows the evaluated hand bones.
 
-**Dhaka Terrain Foot IK** runs after blending. [People.cpp](Source/DhakaLife/People.cpp) traces each ankle against surfaces that block Visibility. It uses the street triangles under each foot as a fallback outdoors and the local floor for interiors. New steps and ramps need collision that blocks Visibility. Traces reach 26 cm above and below the base at full character scale. [DhakaAnim.cpp](Source/DhakaLife/DhakaAnim.cpp) adjusts the pelvis, solves both legs and tilts planted feet to the surface normals. Sleeping and pedalling bypass the solver. Select the node to tune Strength and Ankle Height. Both smoke and motion modes log `Dhaka ABP test` with the ankle heights on a tilted step, surface alignment and stride displacement.
+**Dhaka Terrain Foot IK** runs after blending. [People.cpp](Source/DhakaLife/People.cpp) traces each ankle against surfaces that block Visibility. It uses the street triangles under each foot as a fallback outdoors and the local floor for interiors. The solo [apartment stairs](Source/DhakaLife/Stairs.h) use the same 18 tread positions for rendering and ankle targets. The camera and player still travel on the original ramp. Other steps and ramps need collision that blocks Visibility. Traces reach 26 cm above and below the base at full character scale. [DhakaAnim.cpp](Source/DhakaLife/DhakaAnim.cpp) adjusts the pelvis, solves both legs and tilts planted feet to the surface normals. Sleeping and pedalling bypass the solver. Select the node to tune Strength and Ankle Height. Both smoke and motion modes log `Dhaka ABP test` with the ankle heights on a tilted step, surface alignment and stride displacement.
 
 The [DhakaRig commandlet](Source/DhakaRig/DhakaRig.cpp) builds the meshes, sequences and Blueprint from the Studio and Blender data in the city archive. The two vendor meshes use designs 56 and 57 outside the household wardrobe. [Studio.h](Source/DhakaRig/Studio.h) contains the offline pose sampler. To regenerate the assets, close the editor, move the entire `Content/Dhaka/People` directory outside `Content` as a backup and run `./build-mac.sh`. A normal build preserves edited assets and reports missing files in a partial set. Regeneration creates a fresh graph, so keep any custom edits you want to reapply.
 

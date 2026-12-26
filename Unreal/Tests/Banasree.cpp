@@ -2,6 +2,7 @@
 #include "Pavement.h"
 #include "Proportions.h"
 #include "RoomLayout.h"
+#include "Serving.h"
 #include <cassert>
 #include <iostream>
 
@@ -111,6 +112,33 @@ static void checkCounterView(const Game& game, int site)
     assert((eye.flat() - game.avatar.center).dot(scene.right) * game.avatar.shoulder > .08f);
 }
 
+static void checkSaucer(const Game& game, int site, bool shoulders)
+{
+    const auto& scene = game.scene;
+    const auto& draws = scene.draws;
+    auto cup = std::find_if(draws.begin(), draws.end(), [=](const Draw& d)
+    { return d.Id == RoomLayout::Cup && d.actorKey == ActorKey{Role::Shop, 2 * site}; });
+    assert(cup != draws.end() && cup->Origin.Y > PavingHeight);
+    for (int side : {0, 1})
+    {
+        ActorKey key{Role::Shop, 2 * site + side};
+        auto person = std::find_if(draws.begin(), draws.end(), [=](const Draw& d)
+        { return d.character && d.actorKey == key; });
+        assert(person != draws.end());
+        const auto& motion = scene.animations.at(key);
+        assert(motion.reach > .999f);
+        // Compare the two wrist targets in world space, including the
+        // actor's own scale and the offset to the centre of the saucer.
+        const auto& hand = motion.hand;
+        V3 contact = person->Origin + person->X * (hand.X - Serving::Side) +
+                     person->Y * (hand.Y + Serving::Thickness) + person->Z * (hand.Z - Serving::Palm);
+        V3 miss = contact - cup->Origin;
+        assert(miss.dot(miss) < .0002f * .0002f);
+    }
+    if (shoulders)
+        checkSightline(game, cup->Origin + V3{0, .02f, 0});
+}
+
 static void checkShoulderSwap(const string& data)
 {
     Game game;
@@ -166,7 +194,7 @@ static void replay(const string& data, const string& save, const string& conditi
     const int item = c.suppliers[c.home].drink;
     const int cash = game.household.budget.funds;
     const int stock = game.shops.remainingStock(tea, item);
-    int shots = 0;
+    int shots = 0, contacts = 0;
     V3 lastEye{};
     Request input{1440, 900};
     while (!game.quit)
@@ -174,6 +202,15 @@ static void replay(const string& data, const string& save, const string& conditi
         run.input(game, input);
         game.tick(input);
         run.camera(game);
+        if (condition == "day" && run.leg == StreetReplay::Handoff && run.elapsed > 0)
+        {
+            const float beat = handoffBeat(game.scene.seconds, tea.id);
+            if (beat >= Serving::Meet && beat <= Serving::Release)
+            {
+                checkSaucer(game, tea.id, shoulders);
+                ++contacts;
+            }
+        }
         if (shoulders && condition == "day" && run.leg == StreetReplay::Handoff && run.elapsed >= 12)
         {
             checkCounterView(game, tea.id);
@@ -217,29 +254,6 @@ static void replay(const string& data, const string& save, const string& conditi
                 if (shot == "portrait")
                     assert(game.scene.camera.Position.Y < 2 && a.indoorArm > 1 && a.indoorArm < 1.3f);
             }
-            if (string(run.shot) == "handoff" && condition == "day")
-            {
-                assert(std::any_of(game.scene.draws.begin(), game.scene.draws.end(), [&](const Draw& d)
-                { return d.Id == RoomLayout::Cup && d.actorKey == ActorKey{Role::Shop, tea.id * 2}; }));
-                float hands[2]{};
-                for (int side : {0, 1})
-                {
-                    ActorKey key{Role::Shop, tea.id * 2 + side};
-                    const auto& motion = game.scene.animations.at(key);
-                    assert(motion.reach > .99f);
-                    for (const auto& draw : game.scene.draws)
-                        if (draw.character && draw.actorKey == key)
-                            hands[side] = draw.Origin.Y + draw.Y.Y * motion.hand.Y;
-                    assert(hands[side] > PavingHeight);
-                }
-                assert(std::abs(hands[0] - hands[1]) < .001f);
-                if (shoulders)
-                {
-                    // The line to the shared saucer must clear the player's head
-                    // even when somebody has just crossed behind the camera.
-                    checkSightline(game, at(tea.point, hands[0] + .02f));
-                }
-            }
             if (string(run.shot) == "driver")
             {
                 assert(game.avatar.driving && !game.transport.traffic.empty());
@@ -247,6 +261,7 @@ static void replay(const string& data, const string& save, const string& conditi
             }
         }
     }
+    assert(condition != "day" || contacts >= 6);
     assert(shots == (shoulders ? 12 : 9) && game.avatar.inside && run.paid == c.catalog[item].price);
     auto parked = game.transport.sedan.pos;
     assert((parked - Banasree::street(135, -2)).length() < Units);

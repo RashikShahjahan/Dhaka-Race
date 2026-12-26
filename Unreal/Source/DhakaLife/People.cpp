@@ -1,6 +1,7 @@
 #include "Stage.h"
 #include "DhakaAnim.h"
 #include "Cast.h"
+#include "Stairs.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/BoxComponent.h"
 #include "Engine/World.h"
@@ -122,9 +123,25 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     Body = {};
     Body.GeneratedCast = GeneratedCast;
     Body.Phase = Motion.phase;
-    Body.Jog = Motion.jog;
-    Body.Sprint = Motion.sprint;
-    Body.Pivot = Motion.pivot;
+    if (Motion.clip != Clip::Sit && Motion.clip != Clip::Pedal)
+    {
+        Body.Jog = Motion.jog;
+        Body.Sprint = Motion.sprint;
+        Body.Pivot = Motion.pivot;
+        Body.Walk = Motion.walk;
+        Body.Stairs = Motion.stairs;
+    }
+    if (Body.Stairs > 0)
+    {
+        for (int Side = 0; Side < 2; ++Side)
+        {
+            const auto Foot = Stairs::foot(Motion.origin, Motion.yaw, Motion.walk, Side);
+            Body.Sole[Side] = Transform.InverseTransformPosition(
+                100 * FVector(Foot.sole.Z, Foot.sole.X, Foot.sole.Y));
+            // The sole is centred 4.7 cm in front of the ankle joint.
+            Body.Sole[Side].X += 4.7;
+        }
+    }
     Body.TurnPhase = Motion.turnPhase;
     Body.Blink = Motion.blink;
     Body.Lean = Motion.lean;
@@ -160,7 +177,8 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     {
         Body.Grip[1] = Motion.reach;
         Body.Wiping = Motion.wiping;
-        Body.Wrist[1] = 1.45;
+        Body.PalmUp = ActorRole == Role::Shop && Motion.clip == Clip::StandTalk;
+        Body.Wrist[1] = Body.PalmUp ? UE_DOUBLE_PI * .5 : 1.45;
         Body.Target[1] = FVector(Motion.hand.Z, Motion.hand.X, Motion.hand.Y) * 100;
         if (GeneratedCast && Body.Wiping)
             Body.Target[1] += FVector(-7, 0, 6);
@@ -176,7 +194,10 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
             {
                 Body.Target[Side] = PreviousBody.Target[Side];
                 if (Side == 1)
+                {
                     Body.Wiping = PreviousBody.Wiping;
+                    Body.PalmUp = PreviousBody.PalmUp;
+                }
                 Body.Wrist[Side] = PreviousBody.Wrist[Side];
             }
             Body.Grip[Side] = FMath::Lerp(PreviousBody.Grip[Side], Body.Grip[Side], Weight);
@@ -196,32 +217,38 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     {
         // The cycle passenger's local floor is the footboard. Projecting
         // through it onto the asphalt would also drag the hips off the seat.
-        const bool LocalFloor = (Game.avatar.transfer && D.actorKey.first == Role::Player) ||
+        const bool LocalFloor = Body.Stairs > 0 || (Game.avatar.transfer && D.actorKey.first == Role::Player) ||
                                 (Street && Motion.clip == Clip::Sit);
         const double Scale = Transform.GetScale3D().Z;
         const double Base = Transform.GetLocation().Z;
         const bool Reset =
-            Fresh || !WasGrounded || FVector::Dist(Previous.GetLocation(), Transform.GetLocation()) > 60 * Scale;
+            Changed || !WasGrounded || FVector::Dist(Previous.GetLocation(), Transform.GetLocation()) > 60 * Scale;
         const double Alpha = Reset ? 1 : 1 - FMath::Exp(-28. * Game.scene.animationDt);
         for (int Side = 0; Side < 2; ++Side)
         {
+            // An explicit floor moves and banks with the component. Never
+            // filter the old road height into a seat or a stair target.
+            auto& Contact = Anim->Contacts[Side];
+            if (LocalFloor)
+            {
+                Contact = {};
+                continue;
+            }
             // Project the last evaluated ankle through the new component transform.
             const FVector Foot = Mesh->GetSocketLocation(Side ? TEXT("foot_r") : TEXT("foot_l"));
             double Floor =
-                Street && !LocalFloor ? 100 * Game.city.streetHeight({float(Foot.Y / 100), float(-Foot.X / 100)}) : Base;
+                Street ? 100 * Game.city.streetHeight({float(Foot.Y / 100), float(-Foot.X / 100)}) : Base;
             FVector Normal = FVector::UpVector;
             FVector Origin(Foot.X, Foot.Y, Base);
             FHitResult Hit;
             const FVector Offset(0, 0, Scale * 26);
-            if (!LocalFloor &&
-                WorldRoot->GetWorld()->LineTraceSingleByChannel(Hit, Origin + Offset, Origin - Offset,
+            if (WorldRoot->GetWorld()->LineTraceSingleByChannel(Hit, Origin + Offset, Origin - Offset,
                                                                 ECC_Visibility) &&
                 Hit.ImpactNormal.Z > .68 && (!Street || Hit.ImpactPoint.Z >= Floor))
             {
                 Floor = Hit.ImpactPoint.Z;
                 Normal = Hit.ImpactNormal;
             }
-            auto& Contact = Anim->Contacts[Side];
             // Filter in world space. Stepping onto a curb moves the component
             // immediately, while the trailing foot can still be on the road.
             const double OldFloor = Previous.GetLocation().Z + Contact.Height * Previous.GetScale3D().Z;
@@ -232,7 +259,8 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     }
     // Drive once from simulation time, before reading hand sockets for props.
     float Delta =
-        D.actorKey.first == Role::Player && Game.scene.frameDt > 0 ? Game.scene.frameDt : Game.scene.animationDt;
+        (ActorRole == Role::Player || (ActorRole == Role::Family && Game.household.solo() && Game.avatar.home.hall())) &&
+        Game.scene.frameDt > 0 ? Game.scene.frameDt : Game.scene.animationDt;
     // A rider can appear already aboard, including while the clock is
     // paused. Complete the graph's .38 s blend before the first draw so
     // a recycled standing pose cannot intersect the canopy. Keep the
@@ -242,7 +270,32 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
         Delta = .4f;
     Mesh->TickAnimation(Delta, false);
     Mesh->RefreshBoneTransforms();
-    if (FleetPreview && SmokeFrame == 139 && Motion.clip == Clip::Sit)
+    if (AnimationPreview && ActorRole == Role::Family && Motion.clip == Clip::Walk)
+    {
+        if (Body.Stairs == 1)
+        {
+            for (int Side = 0; Side < 2; ++Side)
+            {
+                const auto Foot = Stairs::foot(Motion.origin, Motion.yaw, Motion.walk, Side);
+                if (!Foot.planted)
+                    continue;
+                const auto Ankle = Mesh->GetSocketTransform(Side ? TEXT("foot_r") : TEXT("foot_l"));
+                const FVector Actual = Ankle.TransformPosition(FVector(-4.7, 0, -8.9));
+                const FVector Wanted = FVector(Foot.sole.Z, Foot.sole.X, Foot.sole.Y) * 100;
+                const double Miss = FVector::Dist(Actual, Wanted);
+                UE_LOG(LogTemp, Display, TEXT("Dhaka tread: foot %d, centre %.2f cm, miss %.3f cm"), Side, Actual.X, Miss);
+                if (!(Miss < .5))
+                    UE_LOG(LogTemp, Error, TEXT("Dhaka stair contact check failed"));
+            }
+        }
+        else if (Replay.elapsed >= 148 && Replay.elapsed < 170)
+        {
+            const double Hip = Mesh->GetSocketTransform(TEXT("pelvis"), RTS_Component).GetLocation().Z;
+            UE_LOG(LogTemp, Display, TEXT("Dhaka walk: pelvis %.2f cm"), Hip);
+        }
+    }
+    if (((FleetPreview && SmokeFrame == 139) || (AnimationPreview && ActorRole == Role::Player && Street)) &&
+        Motion.clip == Clip::Sit)
     {
         const double Hip = Mesh->GetSocketTransform(TEXT("pelvis"), RTS_Component).GetLocation().Z;
         const FVector Foot = Mesh->GetSocketTransform(TEXT("foot_l"), RTS_Component).GetLocation();

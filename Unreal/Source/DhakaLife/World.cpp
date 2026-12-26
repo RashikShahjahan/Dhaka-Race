@@ -1,9 +1,11 @@
 #include "Life.h"
 #include "Apartment.h"
+#include "Stairs.h"
 #include "Palette.h"
 #include "RoomLayout.h"
 #include "Food.h"
 #include "Rickshaw.h"
+#include "Serving.h"
 #include "Pavement.h"
 
 namespace Dhaka
@@ -819,6 +821,7 @@ void Scene::street()
                 return false;
         return role != Role::Walker || city.streetHeight(pos) == PavingHeight;
     };
+    auto actorScale = [](int seed) { return .195f * (.931f + .009f * (weatherSeed(seed) % 16)); };
     auto extra = [&](ActorKey key, int seed, V2 pos, float angle, Clip clip, float height,
                      int profile = -1, Performance act = {})
     {
@@ -832,14 +835,13 @@ void Scene::street()
             actions.offer(Target::Walker, key.second, pos);
         const bool vendor = key.first == Role::Shop && key.second % 2 == 0;
         // Keep a walker's build independent of their outfit and ground contact.
-        const unsigned shape = weatherSeed(seed);
-        const float scale = key.first == Role::Rider ? Rickshaw::RiderScale : .195f * (.931f + .009f * (shape % 16));
+        const float scale = actorScale(seed);
         auto& person = actor(key, vendor ? FirstVendor + seed % 2 : outfits[seed % 16],
                              at(pos, height), angle, scale, clip,
                              profile < 0 ? seed % int(population.people.size()) : profile, act);
         if (key.first == Role::Walker)
         {
-            const float build = .89f + .014f * ((shape >> 8) % 16);
+            const float build = .89f + .014f * ((weatherSeed(seed) >> 8) % 16);
             person.X = person.X * build;
             person.Z = person.Z * build;
         }
@@ -888,12 +890,17 @@ void Scene::street()
                 {
                     V2 side = forward(s.yaw).side();
                     V2 door = city.guideDoor(*busy).point;
+                    // Position each actor from the same point on the serving.
+                    // Even the shortest seller can keep a bend in the elbow.
+                    const int seed = s.shopSeed();
+                    const float sellerGap = (Serving::Reach + Serving::Palm) * actorScale(seed);
+                    const float buyerGap = (Serving::Reach + Serving::Palm) * actorScale(seed + 7);
                     // Keep both pairs of shoes clear of the paving edge.
                     for (float offset : {0.f, .045f, .09f})
                     {
                         V2 middle = door - forward(s.yaw) * offset;
                         bool paved = true;
-                        for (float lateral : {-.13f, .13f})
+                        for (float lateral : {-sellerGap, buyerGap})
                             for (float z : {-.04f, .04f})
                                 paved &= city.streetHeight(middle + side * lateral + forward(s.yaw) * z) == PavingHeight;
                         if (paved)
@@ -902,7 +909,10 @@ void Scene::street()
                             break;
                         }
                     }
-                    V2 seller = door - side * .13f, buyer = door + side * .13f;
+                    V2 seller = door - side * sellerGap, buyer = door + side * buyerGap;
+                    const float sellerBase = city.streetHeight(seller) + .004f;
+                    const float buyerBase = city.streetHeight(buyer) + .004f;
+                    const float plane = (sellerBase + buyerBase) * .5f + .247f;
                     bool pair = roomFor(Role::Shop, seller) && roomFor(Role::Shop, buyer) &&
                                 occupied.size() + 2 <= crowdLimit;
                     // Frame an actual exchange, including the paving adjustment.
@@ -918,17 +928,16 @@ void Scene::street()
                     {
                         V2 spot = vendor ? seller : buyer;
                         Performance act{side * (vendor ? 1.f : -1.f), j, vendor};
-                        act.handoff = pair;
-                        extra({Role::Shop, 2 * j + !vendor}, s.shopSeed() + (vendor ? 0 : 7), spot,
+                        act.servingPlane = plane;
+                        extra({Role::Shop, 2 * j + !vendor}, seed + (vendor ? 0 : 7), spot,
                               s.yaw + (vendor ? -90 : 90), pair ? Clip::StandTalk : Clip::Idle,
-                              city.streetHeight(spot) + .004f, -1, pair ? act : Performance{});
+                              vendor ? sellerBase : buyerBase, -1, pair ? act : Performance{});
                     }
-                    float beat = handoffBeat(seconds, j);
-                    if (pair && beat > .12f && beat < 2.17f)
+                    float size = Serving::visible(handoffBeat(seconds, j));
+                    if (pair && size > 0)
                     {
-                        float scale = std::min({1.f, (beat - .12f) * 5, (2.17f - beat) * 5}) *
-                                      (busy->tea ? .33f : .195f);
-                        draw(busy->tea ? RoomLayout::Cup : FoodBox, at(door), s.yaw,
+                        float scale = size * (busy->tea ? .33f : .195f);
+                        draw(busy->tea ? RoomLayout::Cup : FoodBox, at(door, plane), s.yaw,
                              {scale, scale, scale}).actorKey = {Role::Shop, 2 * j};
                     }
                 }
@@ -1010,7 +1019,12 @@ void Scene::street()
                         draw(22, at(s.point), s.yaw, {1, 1, s.d / 6});
                 }
                 else if (s.model == 21)
-                    drawVehicle(21, s.point, forward(s.yaw), .722f, {}, 0);
+                {
+                    // The boarding pass draws this particular cycle with its riders.
+                    if (avatar.transfer.phase != Transfer::EnterRickshaw ||
+                        (s.point - avatar.transfer.vehicle).length() > .001f)
+                        drawVehicle(21, s.point, forward(s.yaw), Rickshaw::Scale, {}, 0);
+                }
                 else
                 {
                     float depth = (at(s.point, s.h * .5f) - camera.Position).dot(camera.Forward);
@@ -1096,8 +1110,14 @@ void Scene::street()
             drawVehicle(car.model, car.pos, car.dir, car.scale(), car.driver, car.model == 21 ? 1 : car.riders);
             if (car.model == 21)
             {
-                auto saddle = Rickshaw::mount(draws[body], Rickshaw::Saddle);
-                extra({Role::Rider, car.route}, car.route, saddle.flat(), car.dir.yaw() + 180, Clip::Pedal, saddle.Y);
+                V2 saddle = Rickshaw::mount(draws[body], Rickshaw::Saddle).flat();
+                if (roomFor(Role::Rider, saddle))
+                {
+                    occupied.push_back(saddle);
+                    personAt(saddle, .074f);
+                    Rickshaw::rider(*this, body, {Role::Rider, car.route}, outfits[car.route % 16], Clip::Pedal,
+                                    car.route % int(population.people.size()));
+                }
             }
         }
     }
@@ -1242,10 +1262,8 @@ void Scene::street()
         V2 dir = forward(avatar.yaw);
         auto body = draws.size();
         drawVehicle(21, avatar.center, dir, Rickshaw::Scale, motion, 0);
-        actor({Role::Rider, -1}, outfits[1], Rickshaw::mount(draws[body], Rickshaw::Saddle),
-              avatar.yaw + 180, Rickshaw::RiderScale, Clip::Pedal);
-        actor({Role::Player, household.selected}, household.selected, Rickshaw::mount(draws[body], Rickshaw::Bench),
-              avatar.yaw + 180, Rickshaw::RiderScale, Clip::Sit);
+        Rickshaw::rider(*this, body, {Role::Rider, -1}, Rickshaw::HireDriver, Clip::Pedal);
+        Rickshaw::rider(*this, body, {Role::Player, household.selected}, household.selected, Clip::Sit);
     }
     for (int j = 0; j < int(transport.buses.size()); ++j)
     {
@@ -1287,12 +1305,11 @@ void Scene::street()
             auto body = draws.size();
             drawVehicle(21, bike, dir, Rickshaw::Scale, motion, 0);
             int driver = int(population.people.size()) * 2 + i;
-            actor({Role::Rider, driver}, outfits[i % 16], Rickshaw::mount(draws[body], Rickshaw::Saddle),
-                  dir.yaw() + 180, Rickshaw::RiderScale, riding ? Clip::Pedal : Clip::Sit, i);
+            // Pedal advances with travel, holding the driver's pose during a fare negotiation.
+            Rickshaw::rider(*this, body, {Role::Rider, driver}, outfits[i % 16], Clip::Pedal, i);
             if (riding)
             {
-                actor({Role::Resident, i}, c.design, Rickshaw::mount(draws[body], Rickshaw::Bench),
-                      dir.yaw() + 180, Rickshaw::RiderScale, Clip::Sit, i);
+                Rickshaw::rider(*this, body, {Role::Resident, i}, c.design, Clip::Sit, i);
                 continue;
             }
         }
@@ -1553,10 +1570,10 @@ void Scene::drawHall()
     block(plaster, -.95f, -.18f, 3.9f, 4.2f, .18f, 4.1f);
     block(jade, -.95f, -3.18f, 13, 4.2f, .18f, 2.2f);
     block(plaster, 1.2f, -3.18f, 10, 2.05f, .18f, 3);
-    for (int i = 0; i < 18; ++i)
+    for (int i = 0; i < Stairs::Count; ++i)
     {
-        float z = 8 + i * (5.f / 18), y = -(i + 1) / 6.f;
-        block(plaster, -.95f, y - .18f, z, 2, .18f, 5.f / 18);
+        float z = Stairs::edge(i), y = Stairs::height(i);
+        block(plaster, -.95f, y - .18f, z, 2, .18f, Stairs::Depth);
         block(jade, -.95f, y, z, 2, .012f, .04f);
         for (float x : {-.86f, 1.f})
             block(iron, x, y, z, .05f, 1.08f, .05f);

@@ -4,7 +4,7 @@ Dhaka Life is an open-ended, offline life simulator. Create one character, choos
 
 **Next milestone — a cute, handcrafted Dhaka across all 150 neighbourhoods.** Start with a shared palette, rounded shapes and expressive characters. Each [graphics phase](#graphics-development-order) changes a whole part of the game citywide. Use Banasree, Old Dhaka, Gulshan and Hatirjheel to check the results.
 
-Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation, controls and existing saves, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
+Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation and controls, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
 
 ## Starting a new game
 
@@ -16,7 +16,7 @@ Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features 
 
 The editable default is a 30-year-old man who lives in Canada, works as a professional and is visiting Dhaka. His apartment is in Banasree. Choosing Banasree sets a starting address. It implies no childhood history, family ties or personal connection to the area.
 
-There is no storyline, mandatory mission, return deadline or prescribed ending. **World configuration and save management are deferred.** Leave the existing save behaviour alone for now.
+There is no storyline, mandatory mission, return deadline or prescribed ending. **World configuration and save management are deferred.** The current build reads and writes DhakaNative10. Start fresh after upgrading from an earlier format.
 
 ## First playable milestone
 
@@ -136,7 +136,7 @@ Keep the street network, population, traffic, weather, spatial audio, procedural
 
 | Current system | Planned change |
 | --- | --- |
-| New games have one configurable player. Older saves retain Maya and Rafi. | Connect the chosen address to a walkable building interior. |
+| New games have one configurable player. The household playtest uses Maya and Rafi. | Connect the chosen address to a walkable building interior. |
 | Household activity queues and a separate apartment view | Direct actions in furnished rooms connected to the street. |
 | Residents and players share storefront stock. A noon supplier serves one restaurant per district. | Expand deliveries to more shops and products. |
 | Resident wages follow scheduled shifts | Track attendance and apply the job's pay rules to actual work. |
@@ -171,7 +171,9 @@ Make Dhaka feel like a bustling miniature city. From across the street, the play
 
 ### Graphics development order
 
-**G7 brings the new look indoors.** The [gallery](docs/art-direction.md#g7-in-the-game) shows the apartment, shops, table service and plated dishes. A gold marker shows which object responds to E. The [packaged replay](Unreal/README.md#g7-interiors-and-food) passed on M4 and High, including a restaurant order and a grocery trip back to the stove. See the [Road 5 checks](docs/banasree.md#g7-interiors-and-food). The next art pass is **G8 animation**.
+**G8 animation is in the game.** The [animation replay](Unreal/README.md#g8-animation) follows a softer walk down the apartment stairs, a shared grip on a saucer, a rickshaw ride and a conversation over dinner. Speakers glance away and listeners smile and nod before replying. Both profiles passed the [contact checks](docs/art-direction.md#g8-in-the-game). Five [Road 5 runs](docs/banasree.md#g8-animation) missed timing targets and passed on repeat under lighter load. Keep tracking Mac startup crashes and long stalls. The next art pass is **G9 interface**.
+
+**G7 brings the new look indoors.** The [gallery](docs/art-direction.md#g7-in-the-game) shows the apartment, shops, table service and plated dishes. A gold marker shows which object responds to E. The [packaged replay](Unreal/README.md#g7-interiors-and-food) passed on M4 and High, including a restaurant order and a grocery trip back to the stove. See the [Road 5 checks](docs/banasree.md#g7-interiors-and-food).
 
 **G6 brings the new look to streets and weather.** The [street gallery](docs/art-direction.md#g6-in-the-game) shows seven tree species, rounded pavement furniture, painted crossings and the water at Hatirjheel. Tree crowns sway in the wind and leaf tips flutter. Rain collects along gutters, with rings on shallow pools and stronger splashes in deep water. Both profiles passed the [visual checks](Unreal/README.md#g6-streets-and-weather). The [Road 5 performance check](docs/banasree.md#g6-streets-and-weather) remains open after two timeouts.
 
@@ -196,7 +198,7 @@ Work through shared assets, generators and materials. When the rickshaw changes,
 | G7 | Interiors and food | Carry the same shapes and colours into apartments, restaurants and shops. Make furniture inviting, food recognizable and usable objects easy to spot and reach. |
 | G8 | Animation | Give walks a gentle bounce and conversations expressive glances and smiles. Keep feet planted on stairs, hands on the saucer and passengers aligned with seats. |
 | G9 | Interface | Redesign the creator, HUD, phone apps, maps, inventory and menus with illustrated icons and rounded panels. Check Bangla and English labels, prices, map pins and input prompts at play size. |
-| G10 | Citywide polish | Review all 150 neighbourhoods for missing assets, repetition and abrupt changes in detail. Refine local variations, fix clipping and verify performance and save compatibility. |
+| G10 | Citywide polish | Review all 150 neighbourhoods for missing assets, repetition and abrupt changes in detail. Refine local variations, fix clipping and verify performance and save round trips. |
 
 ### Producing the artwork
 
@@ -211,5 +213,5 @@ Keep the [Road 5 baseline](docs/banasree.md), [shoulder replay](Unreal/README.md
 
 1. **Compare neighbourhoods.** Reuse the 200-metre Banasree route for the apartment, tea handoff and drive. Add repeatable views of dense shopfronts in Old Dhaka, an avenue in Gulshan and the waterfront at Hatirjheel. Record camera, time, weather and traffic so each change can be compared with the previous build.
 2. **Check the whole city.** Run the [native checks](Unreal/README.md#citywide-rendering) across all 201 spawn points. Check both Local guide entrances in every neighbourhood. Walk and drive through the sample areas, watching for blocked paths, missing artwork, sudden changes in detail and camera clipping. Inspect the HUD in normal play as the Road 5 replay hides it.
-3. **Play through a day.** Complete the [full-day playtest](#first-playable-milestone), including a rainy trip. Check the tea price and stock, exchange numbers, park, return home and reload. Verify the wallet, contact, groceries and parked vehicle. Open existing solo and household saves too.
+3. **Play through a day.** Complete the [full-day playtest](#first-playable-milestone), including a rainy trip. Check the tea price and stock, exchange numbers, park, return home and reload. Verify the wallet, contact, groceries and parked vehicle. Test new solo and household saves through a full reload.
 4. **Measure the packaged game.** Run the [Road 5 replay](Unreal/README.md#road-5-graphics-baseline) on M4 and High in daylight, sunset, night and monsoon rain. Compare median and 95th-percentile frame times, driving, stalls and peak memory against the [recorded budgets](docs/banasree.md#provisional-budgets-for-the-next-graphics-pass). Repeat under sustained load to check the [earlier Mac crashes](docs/banasree.md#mac-rendering-retest).

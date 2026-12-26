@@ -668,6 +668,7 @@ struct Animation
     V3 target{}, origin{}, start{};
     float yaw = 0, phase = 0, elapsed = 0, duration = 0, recline = 0, startRecline = 0;
     float jog = 0, sprint = 0, pivot = 0, turnPhase = 0, step = 0, reach = 0;
+    float walk = 0, stairs = 0;
     float blink = 0, smile = 0, speech = 0;
     float lean = 0, swing = 0, headYaw = 0, headPitch = 0, eyeSide = 0, eyeUp = 0;
     float sortingTime = 0;

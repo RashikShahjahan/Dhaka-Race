@@ -66,9 +66,11 @@ def capture(out, name, flags, shots, profile='High'):
                   'Dhaka body:', 'Dhaka expression:')
         if 'LogTemp: Error:' in text or 'Failed to compile Material' in text or not all(c in text for c in checks):
             raise ValueError(f'Check character and animation setup in {log}')
-        if '-DhakaPortraits' in flags or '-DhakaLineup' in flags or '-DhakaFitting' in flags:
+        if any(flag in flags for flag in ('-DhakaPortraits', '-DhakaLineup', '-DhakaFitting', '-DhakaG8')):
             if any(Path(userdir).rglob('*.sav')):
-                raise ValueError(f'Wardrobe run wrote a save. See {log}')
+                raise ValueError(f'Character preview wrote a save. See {log}')
+        if '-DhakaG8Motion' in flags:
+            shots = [f'Motion/{path.stem}' for path in sorted((Path(userdir) / 'Saved/Motion').glob('Frame-*.png'))]
         for shot in shots:
             path = Path(userdir) / 'Saved' / f'{shot}.png'
             with path.open('rb') as image:
@@ -90,6 +92,8 @@ section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px
 figure{margin:0}img{width:100%;display:block;border-radius:10px}figcaption{padding:.5em 0}
 h2{margin-top:2em}a{color:#116354}small{display:block}
 </style>''', f'<h1>Dhaka Life · {title} · {profile}</h1>']
+    if (out / 'motion.mp4').is_file():
+        html.append('<video controls playsinline preload="metadata" style="width:100%" src="motion.mp4"></video>')
     for heading, log, shots in groups:
         cameras = f' · <a href="{log}.csv">Camera records</a>' if (out / f'{log}.csv').is_file() else ''
         html.append(f'<h2>{heading}</h2><p><a href="{log}.log">Game log</a>{cameras}</p><section>')

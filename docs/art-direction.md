@@ -2,7 +2,7 @@
 
 ![Tea stall concept with a scalloped canopy, a flowered cup and a painted rickshaw](tea-stall-concept.png)
 
-*Concept art for [the graphics roadmap](../ROADMAP.md#graphics-roadmap). G1 established the palette and shop canopies. G2 brought in softer light and painted surfaces. G3 changed character shapes. G4 and G5 carried the rounded edges and painted details into buildings and transport. G6 extended them to the street and waterfront. G7 brings them indoors, down to the flower on a teacup.*
+*Concept art for [the graphics roadmap](../ROADMAP.md#graphics-roadmap). G1 established the palette and shop canopies. G2 brought in softer light and painted surfaces. G3 changed character shapes. G4 and G5 carried the rounded edges and painted details into buildings and transport. G6 extended them to the street and waterfront. G7 brought them indoors, down to the flower on a teacup. In G8, watch that cup change hands.*
 
 ## What the player should notice
 
@@ -36,6 +36,22 @@ From the other side of the road, the canopy should tell you where to get tea. At
 - Use small bevels on corners that catch light. Give awnings, planters and vehicle roofs bigger curves that read from the pavement. Keep building footprints, wheel axles and seat anchors fixed.
 - Aim for matte plaster and broad folds in cloth. Reserve sharp highlights for eyes, glass, glazed cups, brass and rainwater. Keep a soft contact shadow under shoes, wheels and table legs.
 - Fit the new body to the existing standing height. Check an outfit in profile, sitting, reaching and climbing stairs. At the handoff, both faces and the saucer should fit between the player’s shoulder and the sign.
+
+## G8 in the game
+
+Watch the shoulders lift as one foot passes the other on the landing. On the stairs, the leading foot takes the weight while the heel behind it clears the next step. The same movement runs in reverse on the way home.
+
+| Crossing the landing | Down the stairs |
+| --- | --- |
+| [![The player in mid-stride with the kitchen behind him](g8-walk.jpg)](g8-walk.jpg) | [![One shoe planted on a stair as the other lifts clear](g8-stairs.jpg)](g8-stairs.jpg) |
+| **Sharing the weight** | **Taking the tea** |
+| [![Both palms together under the flowered saucer](g8-saucer.jpg)](g8-saucer.jpg) | [![The seller draws her hand away as the customer takes the cup](g8-tea.jpg)](g8-tea.jpg) |
+| **Riding through the junction** | **A reply over dinner** |
+| [![The passenger sits on the rear bench with his shoes on the footboard](g8-passenger.jpg)](g8-passenger.jpg) | [![The guest in green replies across the table](g8-dinner.jpg)](g8-dinner.jpg) |
+
+At Shital Tea House, the seller waits until the buyer has a palm under the saucer before letting go. On the rickshaw, the passenger leans with the bench through a turn. At dinner, the speaker glances away and back. The listener smiles and nods. The pair trade roles when the guest answers.
+
+These are 1440 × 900 stills from the [packaged High replay](../Unreal/README.md#g8-animation). Its inspection camera cuts away the lift and near rail on the stairs and takes the player's place for the tea exchange. The ride and dinner are staged. See the [motion measurements](banasree.md#g8-animation) for both profiles.
 
 ## G7 in the game
 
@@ -123,7 +139,7 @@ The entrance check caught a corner where an approach to Dhaka Hotel from one sid
 
 ## G3 in the game
 
-G3 uses [original character models](../Unreal/Source/DhakaLife/Cast.h) for all 56 wardrobe slots and both vendors. The game still reads the saved look, fabric and hair numbers. Selecting an older save shows the new interpretation of that outfit. The phone and HUD [portraits](../Unreal/Source/DhakaLife/CastPortrait.h) use the same head, collar and dyes as the player.
+G3 uses [original character models](../Unreal/Source/DhakaLife/Cast.h) for all 56 wardrobe slots and both vendors. The game saves the look, fabric and hair numbers for each outfit. The phone and HUD [portraits](../Unreal/Source/DhakaLife/CastPortrait.h) use the same head, collar and dyes as the player.
 
 | Maya | Rafi |
 | --- | --- |

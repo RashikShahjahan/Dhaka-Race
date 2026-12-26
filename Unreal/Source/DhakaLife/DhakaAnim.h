@@ -17,7 +17,10 @@ struct FDhakaBody
     bool GeneratedCast = false;
     float Lean = 0, Swing = 0, HeadYaw = 0, HeadPitch = 0, EyeSide = 0, EyeUp = 0;
     float Jog = 0, Sprint = 0, Phase = 0, Pivot = 0, TurnPhase = 0, Step = 0, Blink = 0, Phone = 0;
+    float Walk = 0, Stairs = 0;
+    FVector Sole[2]{};
     double Grip[2]{}, Wrist[2]{};
+    bool PalmUp = false;
     FVector Target[2]{};
     bool Wiping = false, Waving = false, Seated = false;
 };

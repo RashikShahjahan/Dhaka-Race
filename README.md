@@ -8,7 +8,7 @@ Create a character, choose a home in one of 150 neighbourhoods and explore Dhaka
 
 Open [DhakaLife.app](Unreal/Saved/StagedBuilds/Mac/DhakaLife.app) after packaging, or run [Play.command](Unreal/Play.command) with Unreal Engine installed. See the [Unreal guide](Unreal/README.md) for prerequisites, controls, saves and testing.
 
-A fresh game opens the [character creator](Unreal/README.md#play-on-mac). Existing Maya and Rafi saves continue as before. Run `./Unreal/Play.command -solo` to try the creator in a separate save.
+A fresh game opens the [character creator](Unreal/README.md#play-on-mac). The current build uses **DhakaNative10** and starts fresh if it finds an older save. Run `./Unreal/Play.command -solo` to use a separate save.
 
 Press **P** or click **Phone** for the [nine phone apps](Unreal/README.md#phone). Click the minimap to search for a destination and pin it. The gold dot points toward your pin, and the distance below the map updates as you walk.
 
@@ -42,7 +42,7 @@ python3 Tools/check_data.py
 ./Unreal/build-mac.sh --package
 ```
 
-The [character animation guide](Unreal/README.md#character-animation) covers the shared Animation Blueprint, terrain-aware foot IK and how to record a walking and reading preview.
+The [animation replay](Unreal/README.md#g8-animation) follows a walk downstairs, a tea handoff, a rickshaw ride and a conversation over dinner. See the [character animation guide](Unreal/README.md#character-animation) for the shared Animation Blueprint and terrain-aware foot placement.
 
 ### How the population works
 

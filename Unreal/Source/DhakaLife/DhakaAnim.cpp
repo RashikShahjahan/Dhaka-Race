@@ -57,8 +57,28 @@ void FAnimNode_DhakaFeet::Evaluate_AnyThread(FPoseContext& Output)
     const double Turn = FMath::Abs(Body.Pivot);
     const double Wave = FMath::Sin(2 * UE_DOUBLE_PI * Body.Phase);
     const double Bounce = Wave * Wave;
+    const double Walk = Body.Walk * (1 - Run);
+    const double Stair = Body.Stairs * Strength;
     auto& Hips = Output.Pose[Index(0)];
     auto Pelvis = Hips.GetTranslation();
+    // Soften the baked 7.1 cm bounce to 4.3 cm. Ease into the passing
+    // pose over the support foot and let the shoulders follow slightly later.
+    const double StartHeight = Pelvis.Z;
+    Pelvis.Z -= 2.8 * (1 - Bounce) * Walk;
+    if (Stair > 0)
+    {
+        double Height = FMath::Lerp(87., 74. - 3. * Bounce, double(Body.Walk));
+        for (int Side = 0; Side < 2; ++Side)
+        {
+            // Leave a little knee bend even when the downhill heel lands.
+            const FVector& Sole = Body.Sole[Side];
+            const double Across = Sole.Y - Pelvis.Y - (Side ? 9.3 : -9.3);
+            const double Drop = FMath::Sqrt(FMath::Max(0., 82. * 82. - Sole.X * Sole.X - Across * Across));
+            Height = FMath::Min(Height, Sole.Z + AnkleHeight + Drop);
+        }
+        Pelvis.Z = FMath::Lerp(Pelvis.Z, Height, Stair);
+    }
+    const double HipShift = Pelvis.Z - StartHeight;
     Pelvis.Z = FMath::Lerp(Pelvis.Z, 84. + (7 + Fast * 3) * Bounce, Run) - Body.Step * 5;
     Pelvis.Y += 2.6 * Body.Pivot * FMath::Cos(2 * UE_DOUBLE_PI * Body.TurnPhase);
     Hips.SetTranslation(Pelvis);
@@ -68,6 +88,12 @@ void FAnimNode_DhakaFeet::Evaluate_AnyThread(FPoseContext& Output)
         Local.SetRotation((FQuat(Axis, Angle) * Local.GetRotation()).GetNormalized());
     };
     Rotate(1, FVector::RightVector, -.13 * Run - .16 * Fast - .18 * Body.Step);
+    if (Walk > 0)
+    {
+        const double Roll = .034 * Walk * FMath::Cos(2 * UE_DOUBLE_PI * Body.Phase - .38);
+        Rotate(1, FVector::ForwardVector, Roll);
+        Rotate(2, FVector::ForwardVector, -.72 * Roll);
+    }
     Rotate(2, FVector::RightVector, .07 * Run + .09 * Fast - .23 * Body.Phone);
     Rotate(1, FVector::UpVector, .12 * Body.Pivot);
     Rotate(2, FVector::UpVector, .23 * Body.Pivot);
@@ -122,7 +148,12 @@ void FAnimNode_DhakaFeet::Evaluate_AnyThread(FPoseContext& Output)
             Wrist = FQuat::Slerp(Wrist, FQuat(FVector::RightVector, 1.5), Lap);
             FVector Pole = Greeting > .001 ? B.GetLocation() : A.GetLocation() + FVector(54, Sign * 34, -74);
             AnimationCore::SolveTwoBoneIK(A, B, C, Pole, Goal, false, 1., 1.);
-            C.SetRotation(FQuat::Slerp(Wrist, FQuat(FVector::RightVector, Body.Wrist[Side]), Grip));
+            FQuat Hold(FVector::RightVector, Body.Wrist[Side]);
+            // Extend the fingers horizontally, then roll the thumb away
+            // from the base of the dish. Local -Y now faces straight up.
+            if (Side == 1 && Body.PalmUp)
+                Hold = FQuat(FVector::ForwardVector, -.5 * UE_DOUBLE_PI) * Hold;
+            C.SetRotation(FQuat::Slerp(Wrist, Hold, Grip));
             Pose.SetComponentSpaceTransform(Upper, A);
             Pose.SetComponentSpaceTransform(Elbow, B);
             Pose.SetComponentSpaceTransform(Hand, C);
@@ -135,6 +166,7 @@ void FAnimNode_DhakaFeet::Evaluate_AnyThread(FPoseContext& Output)
         auto B = Pose.GetComponentSpaceTransform(Shin);
         auto C = Pose.GetComponentSpaceTransform(Foot);
         FVector Target = C.GetTranslation();
+        Target.Z -= HipShift;
         const double Sign = Side ? 1 : -1;
         double t = FMath::Frac(double(Body.Phase) + .5 * Side);
         const double Support = .32 - .09 * Fast;
@@ -159,7 +191,12 @@ void FAnimNode_DhakaFeet::Evaluate_AnyThread(FPoseContext& Output)
         const FVector Pole = A.GetTranslation() + FVector(-100, Side ? 4 : -4, 0);
         const FQuat Tilt = FQuat::FindBetweenNormals(FVector::UpVector, Contacts[Side].Normal);
         const FQuat Toe = FQuat::Slerp(C.GetRotation(), FQuat(FVector::RightVector, -.8 * lift), Run);
-        const FQuat Shoe = FQuat::Slerp(FQuat::Identity, Tilt, Plant * Strength) * Toe;
+        FQuat Shoe = FQuat::Slerp(FQuat::Identity, Tilt, Plant * Strength) * Toe;
+        if (Stair > 0)
+        {
+            Target = FMath::Lerp(Target, Body.Sole[Side] + FVector(0, 0, AnkleHeight), Stair);
+            Shoe = FQuat::Slerp(Shoe, FQuat::Identity, Stair);
+        }
         if (FVector::DistSquared(Target, C.GetLocation()) > .0001)
             AnimationCore::SolveTwoBoneIK(A, B, C, Pole, Target, false, 1., 1.);
         C.SetRotation(Shoe);

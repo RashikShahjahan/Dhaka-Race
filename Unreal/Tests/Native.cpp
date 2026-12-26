@@ -404,6 +404,53 @@ static void validateIdleGaze()
     }
 }
 
+static void validateDinnerExpressions()
+{
+    Game g;
+    g.city.stores[1].push_back({"Restaurant", "hotel", 0, {}});
+    g.city.sites.push_back({{}, 0, 1, 1, 1, 1});
+    g.household.profile.district = 0;
+    g.avatar.room = {0, 0};
+    g.avatar.room.table = -1;
+    g.sim.clock = 1140;
+    g.population.people.resize(1);
+    g.population.people[0].age = 30;
+    g.population.dinner = {0, 0, 0, 1130, 1130, 1150};
+    auto& scene = g.scene;
+    scene.screen = {1280, 720};
+    scene.animationDt = 1.f / 60;
+    const ActorKey pair[] = {{Role::Player, g.household.selected}, {Role::Customer, 0}};
+    for (int turn : {0, 1})
+    {
+        float rest = 0, voice = 0;
+        for (int frame = 0; frame < 144; ++frame)
+        {
+            scene.seconds = scene.faceTime = (144 * turn + frame) / 60.f;
+            scene.draws.clear();
+            scene.drawRoom();
+            const auto& speaker = scene.animations.at(pair[turn]);
+            const auto& listener = scene.animations.at(pair[1 - turn]);
+            assert(speaker.clip == Clip::Sit && listener.clip == Clip::Sit && !speaker.reach && !listener.reach);
+            assert(listener.speech == 0 && (frame < 133 || speaker.speech == 0));
+            voice = std::max(voice, speaker.speech);
+            if (!frame)
+                rest = listener.smile;
+            if (frame == 18) // Eyes lead the head into the glance.
+                assert(std::abs(speaker.eyeSide) > .05f && std::abs(speaker.headYaw) < .16f);
+            if (frame == 36)
+                assert(std::abs(speaker.headYaw) > .1f && speaker.headPitch < -.08f);
+            if (frame == 99) // Eye contact is back by the answering nod.
+                assert(std::abs(speaker.headYaw) < .01f && listener.smile > rest + .25f && listener.headPitch < -.05f);
+        }
+        assert(voice > .8f);
+    }
+    g.avatar.room.table = 1;
+    scene.seconds = .35f;
+    scene.drawRoom();
+    for (auto key : pair)
+        assert(!scene.animations.at(key).speech);
+}
+
 static void validateCharacterControls()
 {
     Game g;
@@ -1106,22 +1153,17 @@ static void validateContinuity(Game& g)
     std::ofstream(g.saves.saveFile) << data.substr(0, start + header.size()) << "0 101 0 0 0 -1 -1 -1 0\nEND";
     ++g.household.budget.funds;
     assert(!g.restore() && g.household.budget.funds == cash - 17 && g.shops.customers.at(key).teaDay == 5);
-    for (int version : {4, 5})
+    assert(data.starts_with("DhakaNative10 "));
+    auto reject = [&](const string& contents)
     {
-        std::ofstream old(g.saves.saveFile);
-        old << "DhakaNative" << version << " 1920 999 32 0 0 0 0 1 1 0 0 0\n"
-               "50 50 50 50 50 0 0 0 0 0 0 0 0 0 0 0 0 0\n"
-               "50 50 50 50 50 0 0 0 0 0 0 0 0 0 0 0 0 0\n0 100 0 - - 1 0 12 1 0 0 0 ";
-        for (size_t i = 0; i < g.household.budget.statements.size() * size_t(Account::Stall); ++i)
-            old << "0 ";
-        if (version == 5)
-            old << "3 1 1 0 0 0 ";
-        old << "END";
-        old.close();
-        assert(g.restore() && g.shops.customers.empty() && g.population.met.size() == 1);
-        assert(g.population.met.at({0, 12}).last == 1 && g.population.met.at({0, 12}).days == 1);
-        assert(g.household.looks[0].design == (version == 5 ? 3 : 0));
-    }
+        std::ofstream(g.saves.saveFile) << contents;
+        assert(!g.restore() && g.household.budget.funds == cash - 17 && g.shops.customers.at(key).teaDay == 5);
+        assert(g.population.met.at({0, id}).days == 3);
+    };
+    for (int version = 1; version < 10; ++version)
+        reject("DhakaNative" + to_string(version) + data.substr(data.find(' ')));
+    reject(data.substr(0, data.rfind("END")));
+    reject(data + "unexpected");
 }
 
 static void validatePopulation(Game& g)
@@ -1642,14 +1684,17 @@ static void validateWork(Game& g)
     assert(g.save());
     std::ifstream input(g.saves.saveFile);
     string data((std::istreambuf_iterator<char>(input)), {});
-    size_t start = data.find("WORK1 ");
+    size_t start = data.find("WORK 2 ");
     assert(start != string::npos);
-    std::ofstream(g.saves.saveFile) << data.substr(0, start) << "WORK1 668 4 0 0 0 END";
+    std::ofstream(g.saves.saveFile) << string(data).replace(start, 7, "WORK 4 ");
     assert(!g.restore() && stall.stock == 30 && h.prepaid == 2);
     std::ofstream(g.saves.saveFile) << data.substr(0, start) << "END";
-    assert(g.restore() && h.rent == Economy::Housing && !h.prepaid && h.stall.site < 0 && !h.deliveries);
+    assert(!g.restore() && h.rent == Economy::rent(2) && h.prepaid == 2 && h.deliveries == 1);
+    click("End stall lease");
+    click("End lease and give up supplies");
+    assert(stall.site < 0 && g.save());
     ui.open(Panel::None);
-    std::cout << "Solo lease, courier, tea sales, wages, midnight and legacy save passed" << std::endl;
+    std::cout << "Solo lease, courier, tea sales, wages, midnight and work saves passed" << std::endl;
 }
 
 static void validateSocial(Game& g)
@@ -1916,12 +1961,12 @@ static void validateSports(Game& g)
     assert(pop.met.at(contact).games == 1);
     std::ifstream input(g.saves.saveFile);
     string data((std::istreambuf_iterator<char>(input)), {});
-    size_t sports = data.find("SPORTS1 ");
+    size_t sports = data.find("SPORTS ");
     assert(sports != string::npos);
-    std::ofstream(g.saves.saveFile) << data.substr(0, sports) << "SPORTS1 1 2 0 0 0 0 0 END";
+    std::ofstream(g.saves.saveFile) << data.substr(0, sports) << "SPORTS 1 2 0 0 0 0 " << data.substr(data.find("SERVICES "));
     assert(!g.restore() && h.sports[0].played == 2);
     std::ofstream(g.saves.saveFile) << data.substr(0, sports) << "END";
-    assert(g.restore() && !h.sports[0].played && !pop.met.at(contact).games);
+    assert(!g.restore() && h.sports[0].played == 2 && pop.met.at(contact).games == 1);
     std::cout << "Solo club, contact invitation, cricket, carrom, badminton and sports saves passed" << std::endl;
 }
 
@@ -2385,12 +2430,13 @@ static void validateInfrastructure(const string& data, const string& file)
     assert(g.save() && g.restore() && rice() == 4);
     std::ifstream saved(file);
     string text((std::istreambuf_iterator<char>(saved)), {});
-    auto section = text.find("SERVICES1 ");
+    auto section = text.find("SERVICES ");
     assert(section != string::npos);
-    std::ofstream(file) << text.substr(0, section) << "SERVICES1 -1 0 END";
-    assert(!g.restore() && rice() == 4 && h.water > 0);
+    water = h.water;
+    std::ofstream(file) << text.substr(0, section) << "SERVICES -1 0 END";
+    assert(!g.restore() && rice() == 4 && h.water == water);
     std::ofstream(file) << text.substr(0, section) << "END";
-    assert(g.restore() && h.water == Household::Tank);
+    assert(!g.restore() && h.water == water);
     assert(std::remove(file.c_str()) == 0);
 
     // Independent Saturday snapshot at the host club.
@@ -2817,6 +2863,17 @@ int main(int argc, char** argv)
     validateLocalGuide(argv[1]);
     validateInfrastructure(argv[1], string(argv[2]) + ".solo");
     g.start(argv[1], argv[2], false, false);
+    // Reuse the initial household and its real morning journeys for independent playtests.
+    assert(g.save());
+    std::ifstream snapshot(argv[2]);
+    const string morning((std::istreambuf_iterator<char>(snapshot)), {});
+    snapshot.close();
+    auto freshHousehold = [&]()
+    {
+        std::ofstream(argv[2]) << morning;
+        assert(g.restore() && !g.household.solo() && g.sim.clock == 480 && g.population.met.empty());
+        g.household.budget.funds = 999;
+    };
     validatePopulation(g);
     validateClimate(g);
     assert(g.sim.clock == 480 && g.population.people.size() == 12614 && g.population.totals[Travel] == 2770);
@@ -2879,6 +2936,7 @@ int main(int argc, char** argv)
         std::cout << "Pavement model " << model << " placements " << propCounts[model - TeaCart] << "\n";
     }
     validateIdleGaze();
+    validateDinnerExpressions();
     validateCharacterControls();
     validateAnimation(g);
     validateWaterView(g);
@@ -3877,12 +3935,8 @@ int main(int argc, char** argv)
     key(6);
     assert(!g.avatar.room && g.menus.panel == Panel::Interact && !g.actions.menu.actions.empty());
     key(7);
-    // A pre-budget household keeps its money but starts with a blank statement.
-    std::ofstream(argv[2]) << "DhakaNative3 480 999 32 0 0 0 0 1 1 0 0 0\n"
-                             "50 50 50 50 50 0 0 0 0 0 0 0 0 0 0 0 0 0\n"
-                             "50 50 50 50 50 0 0 0 0 0 0 0 0 0 0 0 0 0\n0 100 1 milk-tea - - 0 0 0 END";
-    assert(g.restore() && g.household.budget.funds == 999 && g.household.budget.savings == 100 &&
-           !g.household.budget.overdue && !g.household.budget.statements[0].net());
+    freshHousehold();
+    g.household.budget.savings = 100;
     g.household.autonomy = false;
     g.toggleHome();
     validate();
@@ -3944,17 +3998,7 @@ int main(int argc, char** argv)
         change += day.net();
     assert(g.household.budget.funds == opening + change && g.household.budget.funds > 0 &&
            g.household.budget.funds < 3 * Economy::DailyBills);
-    std::ofstream(argv[2]) << "DhakaNative2 480 999 32 0 0 0 0 1 1 0 0 0\n"
-                             "50 50 50 50 50 0 0 0 0 0 0 0 0 0 0 0 0 0\n"
-                             "50 50 50 50 50 0 0 0 0 0 0 0 0 0 0 0 0 0\n0 100 1 milk-tea - - 0 END";
-    assert(g.restore() && !g.avatar.room && g.shops.sold.empty() && g.household.budget.savings == 100 &&
-           g.household.bag == vector<int>{tea});
-    // A version-one household has no bag, meetings, wardrobe or savings section.
-    std::ofstream(argv[2]) << "DhakaNative1 480 999 32 0 0 0 0 1 1 0 0 0\n"
-                             "50 50 50 50 50 0 0 0 0 0 0 0 0 0 0 0 0 0\n"
-                             "50 50 50 50 50 0 0 0 0 0 0 0 0 0 0 0 0 0\n0 END";
-    assert(g.restore() && g.household.budget.funds == 999 && g.household.budget.savings == 0 &&
-           g.population.met.empty() && g.household.bag.empty());
+    freshHousehold();
     g.explore(g.city.home);
     key(17);
     click("Transport");
@@ -3966,7 +4010,7 @@ int main(int argc, char** argv)
            g.household.budget.statements.front().amounts[size_t(Account::Travel)] == -booking.price);
     validateContinuity(g);
     validateJourneySave(argv[2]);
-    std::ofstream(argv[2]) << "DhakaNative1 999999";
+    std::ofstream(argv[2]) << "DhakaNative10 0 999999";
     assert(!g.restore());
     std::cout
         << "Passed city, input, phone, animation, route, household, economy, weekly schedules, interactions and save checks\n";

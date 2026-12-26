@@ -91,7 +91,7 @@ struct Performance
     bool replies = false, groceries = false;
     Gesture gesture = Gesture::None;
     float progress = 0;
-    bool handoff = false;
+    float servingPlane = 0; // world height of the shared saucer or parcel
 };
 
 struct Scene

@@ -15,9 +15,42 @@ with patch.object(sys, 'path', [str(capture['ROOT']), *sys.path]):
     transport = runpy.run_path(str(capture['ROOT'] / 'capture-g5.py'))
     streets = runpy.run_path(str(capture['ROOT'] / 'capture-g6.py'))
     interiors = runpy.run_path(str(capture['ROOT'] / 'capture-g7.py'))
+    animation = runpy.run_path(str(capture['ROOT'] / 'capture-g8.py'))
 
 
 class CaptureTest(unittest.TestCase):
+    def test_animation_contacts(self):
+        with TemporaryDirectory() as tmp:
+            log = Path(tmp) / 'Animation.log'
+            shots = [name for scene in animation['SCENES'].values() for name in scene]
+            indices = [156, 160, 204, 207, 211, 391, 401, 412, 431, 440, 451, 483, 503, 531, 551]
+            frames = ''.join(f'Dhaka G8 {name} frame {n} minute 480\n' for name, n in zip(shots, indices))
+            frames += 'Dhaka walk: pelvis 84.3 cm\nDhaka walk: pelvis 88.6 cm\n' * 10
+            frames += ''.join(f'Dhaka tread: foot {i // 6 % 2}, centre {800 + i // 6 * 55} cm, miss 0.01 cm\n'
+                              for i in range(60))
+            frames += ''.join(f'Dhaka saucer: beat {beat/100}, miss 0.02 cm, up 1.0000\n'
+                              for beat in range(95, 126, 5))
+            frames += 'Dhaka cycle seat: pelvis 60.3 cm, ankle X=-35\n' * 40
+            log.write_text(frames)
+            self.assertEqual(len(animation['animation_records'](log)), 15)
+            movie = log.parent / 'Motion'
+            movie.mkdir()
+            for n in [*range(150, 174), *range(203, 229), *range(380, 460), *range(469, 569)]:
+                (movie / f'Frame-{n:03d}.png').write_text(str(n))
+            with patch('shutil.which', return_value=None):
+                animation['animation_records'](log, motion=True)
+                self.assertEqual((log.parent / 'Animation-Saucer.png').read_text(), '401')
+                (movie / 'Frame-400.png').rename(movie / 'Frame-460.png')
+                with self.assertRaisesRegex(ValueError, '230'):
+                    animation['animation_records'](log, motion=True)
+            for before, after in [('G8 Plant', 'G8 Lift'), ('84.3 cm', '87 cm'), ('800 cm', '803 cm'),
+                                  ('miss 0.01', 'miss 1.1'), ('up 1.0000', 'up 0.9000'),
+                                  ('beat 1.25', 'beat 1.20'), ('60.3 cm', '54 cm')]:
+                with self.subTest(before=before):
+                    log.write_text(frames.replace(before, after, 1 if before in ('800 cm', '60.3 cm') else -1))
+                    with self.assertRaises(ValueError):
+                        animation['animation_records'](log)
+
     def test_room_gallery(self):
         with TemporaryDirectory() as tmp:
             log = Path(tmp) / 'Interior.log'

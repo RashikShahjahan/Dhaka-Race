@@ -403,8 +403,8 @@ struct Character
                 loft(x, 0, {Gold, Metal}, {{4.14f, y - .58f, 4.8f}, {4.68f, y, 5.04f}, {4.25f, y + .58f, 4.8f}},
                      bend, 14);
             }
-        // The wrist is at 71.4 cm. The palm centre is the -7 cm socket
-        // offset used by the saucer. Four fingertips curl towards the thumb.
+        // The wrist is at 71.4 cm. Serving.h measures the saucer grip
+        // from this joint. Four fingertips curl towards the thumb.
         oval({x, 66, -1.4f}, {3.27f, 6.8f, 4.72f}, skin, hand, 14, 10);
         for (int i = 0; i < 4; ++i)
         {

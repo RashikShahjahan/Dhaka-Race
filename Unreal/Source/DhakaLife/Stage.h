@@ -153,6 +153,8 @@ class FDhakaStage
     void RecordStreetFrame(double Start);
     bool CharacterPreview = false, TrafficPreview = false, FleetPreview = false;
     bool MotionPreview = false;
+    bool AnimationPreview = false;
+    int32 AnimationFrame = 0;
     bool StreetPreview = false;
     int32 PreviewSite = -1;
     bool FacadePreview = false;

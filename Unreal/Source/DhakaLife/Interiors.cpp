@@ -482,16 +482,38 @@ void Scene::drawRoom()
     V2 pos = avatar.room.pos;
     bool serving = std::abs(pos.X) < 2.7f && pos.Y < .22f;
     bool acting = !avatar.walking && seconds < avatar.gestureUntil;
+    int patron = -1;
+    Performance diner, guest;
+    if (cafe && sim.openNow())
+    {
+        patron = population.customer(avatar.room.site, avatar.room.sign);
+        bool reserved = population.dinner.at(avatar.room.site, avatar.room.sign);
+        avatar.room.patron = reserved ? -1 : patron;
+        // A greeting may happen from the aisle. Once seated, keep talking
+        // across the left table without swapping out either seated pose.
+        bool seated = avatar.room.table == -1;
+        bool greeting = !avatar.room.table && acting && avatar.gesture == Clip::Wave && pos.X < 0;
+        if (patron >= 0 && (seated || greeting))
+        {
+            auto memory = population.met.find({household.selected, patron});
+            if (reserved || (memory != population.met.end() && memory->second.days))
+            {
+                V2 chair{-islandX, -islandZ - seatOffset};
+                V2 across = chair - (seated ? V2{-islandX, -islandZ + seatOffset} : pos);
+                diner = {across, patron};
+                guest = {across * -1, patron, true};
+            }
+        }
+    }
     if (avatar.room.table)
         actor({Role::Player, household.selected}, household.selected, {avatar.room.table * islandX, 0, islandZ - seatOffset},
-              180, 1, Clip::Sit);
+              180, 1, Clip::Sit, -1, diner);
     else
         actor({Role::Player, household.selected}, household.selected, at(pos),
               (acting ? avatar.gestureYaw : avatar.heading) + 180, 1,
               avatar.walking ? Clip::Walk
               : acting       ? avatar.gesture
-                             : Clip::Idle);
-    int patron = -1;
+                             : Clip::Idle, -1, diner);
     if (sim.openNow())
     {
         int seed = city.sites[avatar.room.site].shopSeed();
@@ -562,11 +584,9 @@ void Scene::drawRoom()
         }
         if (cafe)
         {
-            patron = population.customer(avatar.room.site, avatar.room.sign);
-            avatar.room.patron = population.dinner.at(avatar.room.site, avatar.room.sign) ? -1 : patron;
             if (patron >= 0)
                 actor({Role::Customer, patron}, population.people[patron].design,
-                      {-islandX, 0, islandZ + seatOffset}, 0, 1, Clip::Sit, patron);
+                      {-islandX, 0, islandZ + seatOffset}, 0, 1, Clip::Sit, patron, guest);
             else if (!population.dinner.at(avatar.room.site, avatar.room.sign))
                 actor({Role::Customer, 0}, 17 + seed % 8, {-islandX, 0, islandZ + seatOffset}, 0, 1, Clip::Sit);
         }

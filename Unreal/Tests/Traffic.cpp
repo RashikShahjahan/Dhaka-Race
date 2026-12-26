@@ -1,8 +1,71 @@
 #include "Life.h"
+#include "Rickshaw.h"
 #include <cassert>
 #include <iostream>
 
 using namespace Dhaka;
+
+static void seatingTests(Game& g, V2 kerb)
+{
+    auto& scene = g.scene;
+    auto& draws = scene.draws;
+    scene.frameDt = scene.animationDt = 1.f / 30;
+    for (int i : {0, 1})
+    {
+        auto& wheels = g.city.meshes[axleMesh(21, i)];
+        wheels.size = {i ? .031f : .40f, .206f, .206f};
+        wheels.pivot.Z = i ? .322f : -.201f;
+    }
+    auto near = [](V3 p, V3 q) { return (p - q).dot(p - q) < 1e-8f; };
+    auto checkSeat = [&](const Draw& person, V3 seat)
+    {
+        const auto& chassis = draws.front();
+        assert(near(person.Origin, Rickshaw::mount(chassis, seat)));
+        const float k = Rickshaw::RiderScale / Rickshaw::Scale;
+        assert(near(person.X, chassis.X * -k) && near(person.Y, chassis.Y * k) && near(person.Z, chassis.Z * -k));
+    };
+    ActorKey player{Role::Player, g.household.selected};
+    // Turn ninety degrees in a single frame, first astride a kerb, then climbing it.
+    for (V2 dir : {V2{1, 0}, V2{0, 1}, V2{-1, 0}, V2{0, -1}})
+    {
+        draws.clear();
+        scene.drawVehicle(21, kerb, dir, Rickshaw::Scale, {}, 0);
+        assert(std::abs(dir.X ? draws[0].X.Y : draws[0].Z.Y) > .001f);
+        checkSeat(Rickshaw::rider(scene, 0, {Role::Rider, -1}, Rickshaw::HireDriver, Clip::Pedal), Rickshaw::Saddle);
+        checkSeat(Rickshaw::rider(scene, 0, player, g.household.selected, Clip::Sit), Rickshaw::Bench);
+    }
+    // Both boarding directions share the same grab rail and final seated pose.
+    for (auto phase : {Transfer::EnterRickshaw, Transfer::ExitRickshaw})
+        for (float side : {-1.f, 1.f})
+        {
+            g.avatar.center = kerb + V2{0, .41f * side};
+            g.avatar.startTransfer(phase, kerb, {1, 0});
+            for (int frame = 0; frame <= 40; ++frame)
+            {
+                g.avatar.transfer.elapsed = 1.35f * frame / 40;
+                draws.clear();
+                scene.drawTransfer();
+                const auto& passenger = draws.back();
+                const auto& motion = scene.animations.at(player);
+                assert(draws.front().Id == 621 && passenger.actorKey == player);
+                checkSeat(draws[3], Rickshaw::Saddle);
+                if (motion.reach > .99f)
+                {
+                    V3 hand = passenger.Origin + passenger.X * motion.hand.X +
+                              passenger.Y * motion.hand.Y + passenger.Z * motion.hand.Z;
+                    assert(near(hand, Rickshaw::mount(draws.front(), {.164f * side, .39f, -.092f})));
+                }
+                if (g.avatar.transfer.progress() > .92f)
+                {
+                    assert(motion.clip == Clip::Sit);
+                    checkSeat(passenger, Rickshaw::Bench);
+                }
+                if (g.avatar.transfer.progress() < .001f)
+                    assert(motion.clip == Clip::Walk && (passenger.Origin.flat() - g.avatar.center).length() < .0001f);
+            }
+        }
+    g.avatar.transfer = {};
+}
 
 static void streetTests()
 {
@@ -65,6 +128,7 @@ static void streetTests()
             assert(std::abs(tread.Y - city.streetHeight(tread.flat())) < .0005f);
         }
     }
+    seatingTests(g, kerb);
     g.avatar.center = {30, 30};
     for (int model : {TrafficMotorcycle, 21})
     {

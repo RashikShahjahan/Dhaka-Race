@@ -3,6 +3,7 @@
 #include "StreetContact.h"
 #include "RHITypes.h"
 #include "RoomLayout.h"
+#include "Serving.h"
 #include "Food.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "DhakaMode.h"
@@ -332,18 +333,28 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
     }
     if (D.actorKey.first == Dhaka::Role::Shop && (D.Id == Dhaka::RoomLayout::Cup || D.Id == Dhaka::FoodBox))
     {
-        // Keep the serving upright as the weight passes between right hands.
-        auto* Seller = People.at(D.actorKey).Mesh;
-        auto* Buyer = People.at({Dhaka::Role::Shop, D.actorKey.second + 1}).Mesh;
-        float Beat = Dhaka::handoffBeat(Game.scene.seconds, D.actorKey.second / 2);
-        // The hand bone starts at the wrist. Support the base on the fleshy
-        // part of the palm, following the fingers as each arm extends.
-        auto Palm = [](USkeletalMeshComponent* Person)
+        using namespace Dhaka::Serving;
+        const int Site = D.actorKey.second / 2;
+        const float Beat = Dhaka::handoffBeat(Game.scene.seconds, Site);
+        // Both wrists have a fixed grip on opposite halves of the serving.
+        // Transfer ownership only while the two socket offsets coincide.
+        const auto Seller = People.at(D.actorKey).Mesh->GetSocketTransform(TEXT("hand_r"));
+        const auto Buyer = People.at({Dhaka::Role::Shop, D.actorKey.second + 1}).Mesh->GetSocketTransform(TEXT("hand_r"));
+        const FVector Grip = FVector(Side, -Thickness, -Palm) * 100;
+        const FVector Offer = Seller.TransformPosition(Grip), Take = Buyer.TransformPosition(Grip);
+        if (AnimationPreview && Replay.leg == Dhaka::StreetReplay::Handoff && Replay.elapsed > 0 && !AnimationFrame &&
+            D.Id == Dhaka::RoomLayout::Cup && Site == Game.city.guideDoor({Game.city.home, true}).id &&
+            Beat >= Meet && Beat <= Release)
         {
-            return Person->GetSocketTransform(TEXT("hand_r")).TransformPosition(FVector(0, 0, -7));
-        };
-        FVector Hand = FMath::Lerp(Palm(Seller), Palm(Buyer), FMath::SmoothStep(.97f, 1.25f, Beat));
-        Transform.SetTranslation(Hand + FVector(0, 0, .45));
+            const FVector Centre = Transform.GetLocation();
+            const double Miss = FMath::Max(FVector::Dist(Offer, Centre) / Seller.GetScale3D().Z,
+                                           FVector::Dist(Take, Centre) / Buyer.GetScale3D().Z);
+            const double Level = FMath::Min(-Seller.GetUnitAxis(EAxis::Y).Z, -Buyer.GetUnitAxis(EAxis::Y).Z);
+            UE_LOG(LogTemp, Display, TEXT("Dhaka saucer: beat %.3f, miss %.3f cm, up %.4f"), Beat, Miss, Level);
+            if (!(Miss < .5 && Level > .999))
+                UE_LOG(LogTemp, Error, TEXT("Dhaka saucer contact check failed"));
+        }
+        Transform.SetTranslation(FMath::Lerp(Offer, Take, FMath::SmoothStep(Meet, Release, Beat)));
     }
     if (D.Id == 27)
     {
