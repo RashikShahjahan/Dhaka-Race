@@ -25,6 +25,7 @@ void Player::walkRoom(const Request& input)
     if (step.length() < .00001f)
         return;
     room.table = 0;
+    room.serving = -1;
     V2 before = room.pos;
 
     auto clear = [](V2 pos)

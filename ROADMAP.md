@@ -171,7 +171,9 @@ Make Dhaka feel like a bustling miniature city. From across the street, the play
 
 ### Graphics development order
 
-**G6 brings the new look to streets and weather.** The [street gallery](docs/art-direction.md#g6-in-the-game) shows seven tree species, rounded pavement furniture, painted crossings and the water at Hatirjheel. Tree crowns sway in the wind and leaf tips flutter. Rain collects along gutters, with rings on shallow pools and stronger splashes in deep water. Both profiles passed the [visual checks](Unreal/README.md#g6-streets-and-weather). The [Road 5 performance check](docs/banasree.md#g6-streets-and-weather) remains open after two timeouts. The next art pass is **G7 interiors and food**.
+**G7 brings the new look indoors.** The [gallery](docs/art-direction.md#g7-in-the-game) shows the apartment, shops, table service and plated dishes. A gold marker shows which object responds to E. The [packaged replay](Unreal/README.md#g7-interiors-and-food) passed on M4 and High, including a restaurant order and a grocery trip back to the stove. See the [Road 5 checks](docs/banasree.md#g7-interiors-and-food). The next art pass is **G8 animation**.
+
+**G6 brings the new look to streets and weather.** The [street gallery](docs/art-direction.md#g6-in-the-game) shows seven tree species, rounded pavement furniture, painted crossings and the water at Hatirjheel. Tree crowns sway in the wind and leaf tips flutter. Rain collects along gutters, with rings on shallow pools and stronger splashes in deep water. Both profiles passed the [visual checks](Unreal/README.md#g6-streets-and-weather). The [Road 5 performance check](docs/banasree.md#g6-streets-and-weather) remains open after two timeouts.
 
 **G5 transport is in the game.** The [fleet](docs/art-direction.md#g5-in-the-game) covers both rickshaws, six cars and vans, the motorcycle, six bus liveries and the river launch. The [transport replay](Unreal/README.md#g5-transport) checks seating, driving, fares and bus boarding. All ten runs passed in the [quieter session](docs/banasree.md#background-load), the baseline for G6.
 

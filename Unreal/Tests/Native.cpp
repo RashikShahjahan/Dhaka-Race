@@ -3,6 +3,9 @@
 #include "Pavement.h"
 #include "StreetContact.h"
 #include "RoomLayout.h"
+#include "Food.h"
+#include "CheckApartment.h"
+#include "InteriorPreview.h"
 #include "Rickshaw.h"
 #include "../Source/DhakaRig/Studio.h"
 #include "../Source/DhakaRig/Leads.h"
@@ -132,7 +135,7 @@ static void validateWallFittings()
     scene.drawWallFittings(lot, shell, Streetscape::Mixed, 0);
     assert(scene.draws.size() == 5);
     const auto& pot = scene.draws[1];
-    assert(pot.Id == RoomLayout::Teapot && pot.Texture == RoomLayout::Cup);
+    assert(pot.Id == RoomLayout::Teapot && !pot.Texture);
     assert(std::abs(pot.Origin.Y - 2.002f) < .001f && pot.Origin.Z < -8);
     assert(pot.Y.Y == 2.25f); // height limited by counter depth
 
@@ -1321,6 +1324,23 @@ static void validateJourneySave(const string& save)
     assert(rider.journey.line == -1 && rider.journey.result.missed);
 }
 
+static int servings(Game& g, int id, float y)
+{
+    g.scene.drawWorld();
+    return std::count_if(g.scene.draws.begin(), g.scene.draws.end(), [&](const Draw& d)
+                         { return d.Id == id && std::abs(d.Origin.Y - y) < .001f; });
+}
+
+static int playerPlate(Game& g)
+{
+    g.scene.drawWorld();
+    for (const auto& d : g.scene.draws)
+        if (d.Origin.Z < RoomLayout::islandZ && d.Origin.Y == RoomLayout::tableTop &&
+            d.Id >= Food::EggRice && d.Id <= Food::Bakarkhani)
+            return d.Id;
+    return 0;
+}
+
 static void validateKitchen(Game& g)
 {
     auto& h = g.household;
@@ -1365,12 +1385,31 @@ static void validateKitchen(Game& g)
     funds -= g.city.catalog[meal].price;
     assert(g.avatar.room.table == -1 && member.food > 75 && g.sim.clock == start + 20);
     assert(h.budget.funds == funds && g.shops.remainingStock(a.prompt, meal) == 4);
+    assert(g.avatar.room.serving == meal && servings(g, Food::Kacchi, RoomLayout::tableTop) >= 1);
+    assert(servings(g, Food::Kacchi, RoomLayout::counterTop) == 1);
+    auto& sold = g.shops.sold.at({g.avatar.room.site, g.avatar.room.sign, meal});
+    sold = 5;
+    assert(!servings(g, Food::Kacchi, RoomLayout::counterTop));
+    assert(servings(g, Food::Kacchi, RoomLayout::tableTop) == 1);
+    sold = 1;
+    // A later purchase at the same shop must not change the saved plate.
+    auto& room = g.avatar.room;
+    auto key = std::array{h.selected, room.site, room.sign};
+    for (int item : g.city.shopAt(room.site, room.sign).stock)
+        if (item != meal)
+            g.shops.customers.at(key).product = item;
+    assert(g.shops.customers.at(key).product != meal);
+    assert(g.save() && g.restore() && room.serving == meal && playerPlate(g) == Food::Kacchi);
+    room.serving = -1;
+    assert(g.save() && g.restore() && room.serving == -1 && !playerPlate(g));
     int takeaway = visit("tehari", Target::Store);
     float food = member.food;
     choose(Verb::Pack, takeaway);
     funds -= g.city.catalog[takeaway].price;
     assert(g.sim.clock == start + 30 && member.food < food && !g.avatar.room.table);
     assert(h.bag == vector<int>{takeaway} && h.budget.funds == funds);
+    g.avatar.room.pos = {0, -.8f};
+    assert(g.avatar.room.takeaway && servings(g, FoodBox, RoomLayout::counterTop) == 1);
     a.openBag();
     choose(Verb::Use, 0);
     assert(h.bag.empty() && member.food > food - 1);
@@ -1394,6 +1433,7 @@ static void validateKitchen(Game& g)
     assert(!member.current() && !a.menu.feedback.empty());
     choose(Verb::StoreFood, -1);
     assert(h.bag.empty() && h.pantry.size() == 3 && h.canPrepare(0) && h.canPrepare(1));
+    assert(servings(g, Food::RiceSack, .94f) == 1 && servings(g, Food::MilkCarton, .94f) == 1);
     choose(Verb::Prepare, 0);
     assert(member.current() && !h.canPrepare(1));
     h.cancel(h.selected, 0);
@@ -1407,6 +1447,7 @@ static void validateKitchen(Game& g)
     h.pantry.clear();
     assert(g.restore() && h.pantry.size() == 3 && !h.canPrepare(1));
     assert(member.current() && member.current()->elapsed == 1);
+    assert(servings(g, Food::MorogPolao, .94f) == 1 && !servings(g, Food::RiceSack, .94f));
     a.openKitchen(true);
     choose(Verb::Retrieve, 0);
     assert(h.bag.empty() && h.pantry.size() == 3 && a.menu.feedback == "Reserved for cooking");
@@ -1415,6 +1456,7 @@ static void validateKitchen(Game& g)
         g.minute(true);
     assert(!member.current());
     assert(h.pantry.size() == 1 && member.cooking == cooking + 1 && member.food > 70);
+    assert(!servings(g, Food::MorogPolao, .94f) && servings(g, Food::MilkCarton, .94f) == 1);
     assert(h.budget.funds == funds);
     a.openKitchen();
     assert(std::any_of(a.menu.actions.begin(), a.menu.actions.end(), [](const Choice& c)
@@ -1675,7 +1717,7 @@ static void validateSocial(Game& g)
     int arrival = g.sim.clock;
     table();
     click("Wait for dinner");
-    assert(g.sim.clock == pop.dinner.arrival && pop.people[id].activity == Visiting);
+    assert(g.sim.clock == pop.dinner.arrival && pop.people[id].activity == Visiting && room.serving < 0);
     table();
     assert(a.menu.actions.front().verb == Verb::Talk && a.menu.actions.front().index == id);
     int funds = h.budget.funds, affinity = pop.met.at(key).affinity;
@@ -1711,9 +1753,11 @@ static void validateSocial(Game& g)
     pop.receipt = {};
     assert(g.restore() && pop.receipt.player == arrival && pop.receipt.guest == id);
     assert(pop.receipt.paid == price * 2 && pop.receipt.meal == meal && pop.met.at(key).dinners == 1);
+    assert(servings(g, Food::model(g.city.catalog.at(meal).id), RoomLayout::tableTop) == 2);
     for (int i = 0; i < 6; ++i)
         g.minute();
     assert(pop.dinner.guest < 0 && pop.receipt.guest == id);
+    assert(playerPlate(g) == Food::model(g.city.catalog.at(meal).id));
 }
 
 static void validateCarrom()
@@ -2381,6 +2425,31 @@ static void validateInfrastructure(const string& data, const string& file)
               << arrival << " min, lift, tank, reload and tournament" << std::endl;
 }
 
+// Exercise the renderer's lookups on the first frame of each room. A prop
+// must be available even if no earlier room needed that mesh or texture.
+static void validateInteriorViews(const string& data)
+{
+    Game g;
+    g.start(data);
+    g.menus.setup.begin(g);
+    for (const auto& view : InteriorPreview::views)
+    {
+        InteriorPreview::enter(g, view);
+        g.tick({1440, 900});
+        InteriorPreview::compose(g, view);
+        for (const auto& d : g.scene.draws)
+        {
+            if (d.character)
+                assert(g.scene.animations.count(d.actorKey));
+            else
+                assert(!g.city.meshes.at(d.Id).tris.empty());
+            assert(!d.Texture || g.city.images.count(d.Texture));
+        }
+        for (const auto& label : g.menus.labels)
+            assert(!label.Texture || g.city.images.count(label.Texture));
+    }
+}
+
 static void validateCharacterSetup(const string& data, const string& file)
 {
     Game g;
@@ -2518,6 +2587,19 @@ static void validateCharacterSetup(const string& data, const string& file)
     stride(0, -1, 26);
     assert(a.inside && !home.hall());
     stride(-1, 0, 39);
+    // The gold marker over the hob and the keyboard offer open the same kitchen.
+    restored.tick(frame);
+    auto marker = restored.scene.project(restored.actions.prompt.marker);
+    marker.Y -= 22 * restored.menus.ui;
+    assert(restored.actions.prompt.id == Cook);
+    assert(std::any_of(restored.menus.hits.begin(), restored.menus.hits.end(),
+                       [&](const Hit& hit) { return hit.box.contains(marker); }));
+    Request mouse{1180, 700, 4};
+    mouse.X = marker.X;
+    mouse.Y = marker.Y;
+    restored.event(mouse);
+    assert(restored.menus.panel == Panel::Interact);
+    restored.menus.open(Panel::None);
     tap("Cook at stove");
     assert(restored.menus.panel == Panel::Interact);
     restored.actions.choose(int(restored.actions.menu.actions.size()) - 1);
@@ -2721,6 +2803,8 @@ int main(int argc, char** argv)
         return 0;
     }
     validateCarrom();
+    checkApartment();
+    validateInteriorViews(argv[1]);
     validateStreetWeather();
     validateResidents();
     validateMannerisms();
@@ -3732,9 +3816,18 @@ int main(int argc, char** argv)
             if (venue.kind == "tea" || venue.kind == "hotel")
             {
                 assert(instances(RoomLayout::Jug, RoomLayout::Jug) == 1);
-                assert(instances(RoomLayout::Chair, RoomLayout::Chair) == 4);
-                assert(instances(RoomLayout::Teapot, RoomLayout::Cup) == 1);
-                assert(instances(RoomLayout::Cup, RoomLayout::Cup) == (venue.stock.empty() ? 7 : 8));
+                assert(instances(RoomLayout::Chair, 0) == 4);
+                assert(instances(RoomLayout::TeaTable, 0) == 2);
+                assert(instances(RoomLayout::Teapot, 0) == 1);
+                assert(instances(RoomLayout::Cup, 0) + instances(Food::Borhani, 0) == (venue.stock.empty() ? 4 : 5));
+                for (int k : venue.stock)
+                {
+                    const auto& item = g.city.catalog[k];
+                    const int dish = Food::model(item.id);
+                    assert(dish && g.city.meshes.count(dish));
+                    if (item.category == "meal" || item.category == "snack")
+                        assert(instances(dish, 0) >= 1);
+                }
                 for (const Draw& draw : g.scene.draws)
                     if (draw.Id == RoomLayout::Chair)
                         assert((draw.Origin.Z - RoomLayout::islandZ) * draw.Z.Z > 0);
@@ -3743,7 +3836,7 @@ int main(int argc, char** argv)
             {
                 int seat = venue.kind == "home" ? RoomLayout::Sofa
                          : venue.kind == "transit" ? RoomLayout::Bench : RoomLayout::Settee;
-                assert(instances(seat, seat) == 2);
+                assert(instances(seat, 0) == 2);
             }
             if (venue.kind == "market")
             {

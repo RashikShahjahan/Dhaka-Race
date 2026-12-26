@@ -216,12 +216,12 @@ def cached_stage(work, name, inputs, generate):
 
 
 def studio_assets(path):
-    """Exclude retired vehicle records before appending Studio meshes and animation."""
+    """Keep the remaining Studio meshes and animation. Homes now build on demand."""
     result = io.BytesIO()
     with gzip.open(path) as source, gzip.GzipFile(fileobj=result, mode='wb', compresslevel=3, mtime=0) as out:
         while model := number(source):
             name = read(source, number(source))
-            keep = model not in TRAFFIC
+            keep = model not in TRAFFIC and not 500 <= model < 548
             if keep:
                 out.write(struct.pack('<I', model) + block(name))
             for stride in STRIDES:

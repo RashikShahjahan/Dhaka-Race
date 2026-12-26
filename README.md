@@ -16,7 +16,7 @@ Walk with WASD, hold **Control** to jog or **Shift** to sprint. Drag to turn and
 
 In solo play, press **F** beside your sedan to drive. Use **WASD** to drive, stop and press **F** again to park. Press **M** to find your car or pin a destination. Press **B** to bargain for a rickshaw or find the public bus. See [Getting around](Unreal/README.md#getting-around) for details.
 
-Find restaurants and groceries through **P → Marketplace → Find local shops**. Order at a table or bring ingredients home and press **E** by the stove to [stock the pantry and cook](Unreal/README.md#food-and-cooking).
+Find restaurants and groceries through **P → Marketplace → Find local shops**. Inside, click the gold marker or press **E** to order at a table, browse groceries or use the stove. Bring ingredients home to [stock the pantry and cook](Unreal/README.md#food-and-cooking).
 
 In solo play, press **M**, choose a neighbourhood and open **[Local guide](Unreal/README.md#local-guide)**. Pin a tea counter or kitchen and look for a striped canopy in the colours shown on the phone. The guide shows prices, stock and busy hours for all 150 neighbourhoods.
 
@@ -30,7 +30,7 @@ Open **P → Calendar → City events** in solo play for [neighbourhood gatherin
 
 Open **P → Calendar → City services** to [track disruptions](Unreal/README.md#city-services) in solo play. Check the lift and water tank, pin a flooded road and see when a restaurant expects its next delivery. On tournament Saturdays, **City events** lets you watch or play cricket.
 
-[Phone](docs/phone.png) · [Apartment](docs/flat.png) · [City map](docs/citywide.png) · [Resident](docs/resident.png) · [Night street](docs/night.png) · [Banani avenue](docs/banani.png) · [Ramna from above](docs/ramna.png)
+[Phone](docs/phone.png) · [Apartments, shops and food](docs/art-direction.md#g7-in-the-game) · [City map](docs/citywide.png) · [Resident](docs/resident.png) · [Night street](docs/night.png) · [Banani avenue](docs/banani.png) · [Ramna from above](docs/ramna.png)
 
 ## Build and verify
 

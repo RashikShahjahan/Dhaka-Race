@@ -158,6 +158,7 @@ class FDhakaStage
     bool FacadePreview = false;
     bool DistrictPreview = false;
     bool PhonePreview = false;
+    bool RoomPreview = false;
     bool CreatorPreview = false;
     bool WeatherPreview = false, LightingPreview = false;
     double SampleStart = 0;

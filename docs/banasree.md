@@ -403,3 +403,36 @@ The [packaged galleries](../Unreal/README.md#g6-streets-and-weather) captured 46
 The native Road 5 route passed in daylight, at sunset, at night and in heavy rain with both cameras. All eight runs restored the parked sedan and the Tk 20 tea purchase. The city checks covered 201 spawns, 450 apartment entrances and both approaches to all 300 Local guide doors. Across the spawns the renderer selected 10,879,404 street scenery triangles out of 44,976,282 at full detail.
 
 **Packaged performance remains unverified.** Two M4 night attempts exceeded the replay's 300-second timeout. On the retry, the game used 3.38% of total CPU capacity and other activity used an estimated 61.96%. Neither run produced a complete frame log. The [G5 quieter session](#background-load) remains the comparison point for all eight runs and both monsoon repeats. The native checks do not measure Metal frame times or packaged peak memory.
+
+## G7 interiors and food
+
+The [packaged galleries](../Unreal/README.md#g7-interiors-and-food) produced 32 frames per profile at 1440 × 900. All 24 room and tabletop camera records matched between M4 and High. The other eight frames follow the same restaurant order, grocery purchases, pantry and cooking actions. The [screenshots](art-direction.md#g7-in-the-game) include the game HUD and the seated view.
+
+The native route passed all four conditions with both cameras. All eight runs paid Tk 20 for tea and restored the purchase and parked sedan. Separate checks covered the 48 furnishing combinations, walking routes to all six home activities, 450 apartment entrances, 600 approaches to Local guide doors and 201 street spawns.
+
+| Road 5 handoff | Inside the same tea house |
+| --- | --- |
+| [![Seller and customer holding the flowered saucer on the pavement](g7-handoff.jpg)](g7-handoff.jpg) | [![The clerk reaches across the indoor counter to serve the player](g7-counter.jpg)](g7-counter.jpg) |
+
+### G7 Road 5 measurements
+
+Both profiles completed the four [packaged replays](../Unreal/README.md#shoulder-camera-playtest) on the 16 GiB Apple M4. Outside timing and memory, all 13,046 frame records matched the [quieter G5 session](#background-load), including the [48 checkpoints](g3-checkpoints.csv). The table uses the [same timing exclusions](#measurement-method) and shows background CPU as a percentage of the whole machine, excluding the game.
+
+| Profile | Condition | Median ms | 95th ms | Drive 95th ms | Over 50 ms | Peak MiB | Background CPU |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4 | Daylight | 31.35 | 96.99 | 72.97 | 254 | 4,177 | 48.18% |
+| High | Daylight | 25.56 | 58.76 | 61.16 | 140 | 3,747 | 29.42% |
+| M4 | Sunset | 14.17 | 23.71 | 18.40 | 13 | 3,138 | 9.41% |
+| High | Sunset | 20.73 | 26.22 | 27.08 | 0 | 3,716 | 4.02% |
+| M4 | Night | 13.44 | 16.50 | 17.12 | 0 | 3,139 | 3.17% |
+| High | Night | 20.38 | 24.82 | 25.66 | 0 | 3,696 | 3.73% |
+| M4 | Monsoon | 12.70 | 17.70 | 19.81 | 0 | 3,126 | 2.59% |
+| High | Monsoon | 26.34 | 32.27 | 34.34 | 0 | 3,793 | 8.55% |
+| M4 | Monsoon repeat | 12.29 | 17.53 | 20.90 | 0 | 3,123 | 2.11% |
+| High | Monsoon repeat | 25.25 | 30.35 | 31.52 | 1 | 3,795 | 2.73% |
+| M4 | Daylight repeat | 11.48 | 13.43 | 12.79 | 0 | 3,140 | 6.50% |
+| High | Daylight repeat | 16.37 | 18.46 | 17.81 | 0 | 3,698 | 2.40% |
+
+**Ten of twelve runs met the [budgets](#provisional-budgets-for-the-next-graphics-pass).** Both initial daylight runs exceeded the 95th percentile limits for the route and the drive. M4 also exceeded the median and 4,096 MiB memory limits. The daylight repeats used the same package and matched the first runs frame for frame outside timing and memory. Both passed under lighter background load. These runs cannot isolate the effect of competing workloads.
+
+On High, the two monsoon runs measured 32.27 and 30.35 ms at the 95th percentile, compared with 36.64 and 39.44 ms in the quieter G5 session. The monsoon repeats ran immediately after the eight primary runs. The daylight repeats followed them.

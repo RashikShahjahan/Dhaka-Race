@@ -1,6 +1,8 @@
 #include "Life.h"
+#include "Apartment.h"
 #include "Palette.h"
 #include "RoomLayout.h"
+#include "Food.h"
 #include "Rickshaw.h"
 #include "Pavement.h"
 
@@ -175,32 +177,17 @@ void Scene::apartment()
     }
     // Keep the river diorama's near bank beyond the ground-floor gate.
     draw(24, household.solo() ? V3{0, -4, 13} : V3{});
-    int flat = 500 + 16 * household.palette + (household.upgrades & 3) + ((household.upgrades & 24) >> 1);
-    if (household.solo() && std::find(openedFlats.begin(), openedFlats.end(), flat) == openedFlats.end())
+    const int flat = Apartment::model(household.palette, household.upgrades);
+    if (std::find(openedFlats.begin(), openedFlats.end(), flat) == openedFlats.end())
     {
-        // The studio export bakes the closed door into each furnishing variant.
-        auto& mesh = city.meshes.at(flat);
-        auto& indices = mesh.tris;
-        size_t out = 0;
-        for (size_t i = 0; i < indices.size(); i += 3)
-        {
-            // The wall, skirting and cap span the full width behind the
-            // decorative door. Replace these continuous faces with two jambs.
-            bool leaf = true, wall = true;
-            for (size_t j = i; j < i + 3; ++j)
-            {
-                auto v = mesh.verts[indices[j]];
-                wall &= std::abs(v.X) > 5.9f && v.Z > 3.77f && v.Z < 4.14f && v.Y >= -.01f;
-                leaf &= v.X > -.55f && v.X < .88f && v.Z > 3.48f && v.Z < 4.1f && v.Y > -.1f;
-            }
-            if (!leaf && !wall)
-                for (size_t j = i; j < i + 3; ++j)
-                    indices[out++] = indices[j];
-        }
-        indices.resize(out);
+        // Replace the closed Studio mesh too when loading an earlier DHK6 archive.
+        Mesh home;
+        Apartment::Furnishings(home, household.palette).build(household.upgrades);
+        city.meshes.insert_or_assign(flat, std::move(home));
         openedFlats.push_back(flat);
     }
     draw(flat, {});
+    Food::atHome(*this);
     draw(23, {std::sin(seconds * .025f) * 25, -1, -17}, 0, {.32f, .32f, .32f});
     constexpr V3 spots[] = {{-3.32f, .03f, 2.58f}, {3.42f, 1.145f, 1.5f}, {-5.05f, .18f, .4f},
                             {-3, .02f, -2.66f},    {4.57f, .02f, -.86f},  {-1.61f, 0, .42f},
@@ -262,9 +249,9 @@ void Scene::apartment()
     }
     view(target, avatar.homeYaw, pitch, avatar.homeZoom, false);
     lights = {{{-3, 2, 2}, 5}, {{3, 2, -1}, 5}, {{0, 2, .5f}, 4}};
+    drawHall();
     if (household.solo())
     {
-        drawHall();
         if (avatar.shoulder && (!household.family[household.selected].current() || avatar.home.hall()))
             interiorCamera(flat, avatar.home.pos, avatar.homeYaw, avatar.homeZoom);
         if (household.blackout())
@@ -939,15 +926,6 @@ void Scene::street()
                     float beat = handoffBeat(seconds, j);
                     if (pair && beat > .12f && beat < 2.17f)
                     {
-                        if (!busy->tea && !city.meshes.count(FoodBox))
-                        {
-                            Mesh box;
-                            box.size = {.25f, .10f, .18f};
-                            appendBox(box, {-.12f, 0, -.085f}, .24f, .08f, .17f, 0xf9e2bd);
-                            appendBox(box, {-.125f, .08f, -.09f}, .25f, .02f, .18f, 0xfafff1);
-                            appendBox(box, {-.035f, .101f, -.09f}, .07f, .002f, .18f, 0x11846d);
-                            city.meshes.emplace(FoodBox, std::move(box));
-                        }
                         float scale = std::min({1.f, (beat - .12f) * 5, (2.17f - beat) * 5}) *
                                       (busy->tea ? .33f : .195f);
                         draw(busy->tea ? RoomLayout::Cup : FoodBox, at(door), s.yaw,
@@ -1458,9 +1436,7 @@ void Scene::drawWallFittings(const Site& site, Draw shell, Streetscape style, un
             auto display = [&](int id, float x, float turn, float scale)
             {
                 float k = propScale * scale;
-                auto& part = draw(id, position(x, 1.001f, z), site.yaw + turn, {k, k, k});
-                if (id == Teapot)
-                    part.Texture = Cup;
+                draw(id, position(x, 1.001f, z), site.yaw + turn, {k, k, k});
             };
             if (model == 6)
             {
@@ -1518,7 +1494,7 @@ void Scene::drawHall()
     // Shared unit blocks use the same vertex-colour material as traffic signals.
     constexpr int plaster = 991, jade = 992, brass = 993, iron = 994, wood = 995;
     constexpr int colors[] = {Palette::Cream, Palette::Bottle, Palette::Mango, Palette::Ink, Palette::Chai};
-    auto block = [&](int id, float x, float y, float z, float width, float height, float depth)
+    auto block = [&](int id, float x, float y, float z, float width, float height, float depth) -> Draw&
     {
         if (!city.meshes.count(id))
         {
@@ -1527,11 +1503,17 @@ void Scene::drawHall()
             appendBox(mesh, {}, 1, 1, 1, colors[id - plaster]);
             city.meshes.emplace(id, std::move(mesh));
         }
-        draw(id, {x, y, z}, 0, {width, height, depth});
+        return draw(id, {x, y, z}, 0, {width, height, depth});
     };
-    // Cut away the near wall when looking across it at the player.
+    auto detail = [&](int id, V3 origin, auto build)
+    {
+        if (!city.meshes.count(id))
+            (Apartment::Trim(city.meshes[id]).*build)();
+        draw(id, origin);
+    };
+    // The cutaway wall and door also close the back of the household diorama.
     bool shoulder = avatar.shoulder && (!household.family[household.selected].current() || h.hall());
-    bool across = !shoulder && (camera.Position.Z - 4) * (h.pos.Z - 4) < 0;
+    bool across = household.solo() && !shoulder && (camera.Position.Z - 4) * (h.pos.Z - 4) < 0;
     if (!across)
     {
         for (float x : {-6.13f, .77f})
@@ -1541,17 +1523,20 @@ void Scene::drawHall()
             block(wood, x, 0, 3.8f, width, .23f, .11f);
         }
         block(plaster, -.43f, 2.3f, 3.91f, 1.2f, .44f, .18f);
-        block(plaster, -6.17f, 2.74f, 3.88f, 12.34f, .08f, .24f);
+        block(wood, -6.17f, 2.74f, 3.88f, 12.34f, .08f, .24f);
+        detail(Apartment::Windows, {}, &Apartment::Trim::windows);
     }
     if (!across || std::abs(h.pos.Z - 4) < .5f)
     {
-        float door = h.door ? -1.64f : -.43f;
+        float door = household.solo() && h.door ? -1.64f : -.43f;
         block(wood, door, 0, 3.9f, 1.2f, 2.3f, .17f);
-        block(brass, door + .98f, 1, 3.74f, .09f, .18f, .41f);
+        detail(Apartment::Door, {door, 0, 3.9f}, &Apartment::Trim::door);
         for (float x : {-.53f, .77f})
             block(iron, x, 0, 3.7f, .1f, 2.4f, .45f);
         block(iron, -.53f, 2.3f, 3.7f, 1.4f, .1f, .45f);
     }
+    if (!household.solo())
+        return;
     // Ground the cutaway on a paved forecourt with a kerb beyond the gate.
     block(iron, -15, -3.65f, -8, 30, .26f, 30);
     block(plaster, -15, -3.39f, -8, 30, .36f, 25);
@@ -1565,7 +1550,6 @@ void Scene::drawHall()
         block(i % 2 ? plaster : iron, 2.f * i, -3.25f, 17, 2, .22f, .23f);
         block(plaster, 2.f * i, -3.39f, 19, 1, .02f, .1f);
     }
-    block(jade, -.6f, .005f, 3.08f, 1.45f, .015f, .6f);
     block(plaster, -.95f, -.18f, 3.9f, 4.2f, .18f, 4.1f);
     block(jade, -.95f, -3.18f, 13, 4.2f, .18f, 2.2f);
     block(plaster, 1.2f, -3.18f, 10, 2.05f, .18f, 3);
@@ -1579,14 +1563,13 @@ void Scene::drawHall()
     }
     for (float x : {-.86f, 1.f})
     {
-        auto& rail = draw(brass, {x, .88f, 8});
-        rail.X = {.065f, 0, 0};
+        auto& rail = block(brass, x, .88f, 8, .065f, .06f, 5);
         rail.Y = {0, .06f, .036f};
         rail.Z = {0, -3, 5};
     }
     // Open-sided lift with opposite exits on the two landings.
     block(iron, 1.2f, h.lift - .16f, 8, 2.05f, .16f, 2);
-    block(brass, 1.3f, h.lift, 8.1f, 1.85f, .01f, 1.8f);
+    detail(Apartment::Lift, {0, h.lift, 0}, &Apartment::Trim::lift);
     for (float x : {1.2f, 3.15f})
     {
         for (float z : {8.f, 9.9f})
@@ -1606,6 +1589,7 @@ void Scene::drawHall()
         float gate = h.gate ? 1.1f : -.9f;
         for (int i = 0; i <= 12; ++i)
             block(iron, gate + i * .15f, -3, 14.89f, .055f, 2.1f, .08f);
+        detail(Apartment::Gate, {gate, -3, 14.89f}, &Apartment::Trim::gate);
         for (float y : {-2.9f, -1.95f, -1.f})
             block(jade, gate, y, 14.86f, 1.9f, .1f, .13f);
     }

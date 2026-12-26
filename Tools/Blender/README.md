@@ -57,6 +57,22 @@ The G6 kit uses the city palette on rounded wooden slats, the fruit cart's scall
 
 Use `build/blender/bin/python Tools/Blender/streets.py --from-blend` from the repository root to export mesh edits. Running the script without that flag rebuilds the library from source and replaces its masters.
 
+## Food and tableware
+
+[Food.blend](Food.blend) holds 23 original models. The first row shows egg fried rice, morog polao, beef chui jhal, kacchi, tehari and rezala polao. The remaining rows include breakfast dishes, sweets, drinks, pantry goods and a takeaway box. Look for the flower from the rickshaws on both sides of the cup and teapot.
+
+Keep each origin on the table. The clerk reaches for the cup handle on Blender +Y. On the street, the same saucer sits on the seller’s palm. The takeaway box fits a 25 × 18 cm footprint. Plates fit inside a 36 cm circle, leaving space for the drinks. Use the `Paint` layer and `_finish` values 245 for glazed ceramics, 75 for brass and 255 for matte surfaces.
+
+After editing a mesh in Blender, run these commands from the repository root.
+
+```sh
+build/blender/bin/python Tools/Blender/food.py --from-blend
+python3 -m unittest Unreal.Tests.test_bake.BakeTest.test_servings Unreal.Tests.test_bake.BakeTest.test_shop_props
+python3 Unreal/bake.py
+```
+
+Running [food.py](food.py) without `--from-blend` regenerates the library and GLBs from the millimetre dimensions in the script. Keep the order of `SERVINGS` in [models.py](../../Unreal/models.py) aligned with the mesh IDs in [Food.h](../../Unreal/Source/DhakaLife/Food.h). [Food.cpp](../../Unreal/Source/DhakaLife/Food.cpp) matches a catalogue item to its serving by the saved product key.
+
 ## Vehicles, street furniture and people
 
 Open [Vehicles.blend](Vehicles.blend) in Blender 4.5 to edit the six cars and vans, motorcycle, six bus liveries, occupants, signal lights and river launch. Road vehicles face Blender +Y. Keep their origins at road level and both axles in body coordinates. The launch faces +X and spans 42 by 10 units at the original waterline. The five linked copies of the first bus’s wheels are for display. Cars and buses share [Transit.png](../../Unreal/Data/Art/Transit.png) for printed details. The bus signs use finishes 16 and 17. After changing lamp positions, update `Scene::drawVehicle` in [World.cpp](../../Unreal/Source/DhakaLife/World.cpp).
@@ -75,11 +91,28 @@ Open [Dhaka.blend](Dhaka.blend) for the two rickshaws, the façade modules, tea 
 | Launch | Passenger launch on the Buriganga. Mesh 23 keeps the original river routes. |
 | GalleryBay, SunScreen, BrickScreen | Old Dhaka galleries, Gulshan sun shades and Dhanmondi verandas. These dress the first storey of modular buildings. |
 | ShopBay, TradeSign, ChaCart | Mixed and Old Dhaka shops and pavement tea carts. Tea carts are decorative. |
-| TeaTable | Tea houses and restaurants, alongside Poly Haven chairs, cups and teapots. |
+| TeaTable, CafeChair | Flowered tables and piped chairs in tea houses and restaurants. |
+| Sofa, Settee, TravelBench | Lobby sofa with loose cushions, two-seat bank and salon settee, three-seat travel agency bench. |
 | Vendor0, Vendor1 | Shop staff on the pavement and behind café counters, using ABP_Person. |
 | Palm, RainTree, Mango, MastTree, Krishnachura, FanPalm, Coconut | Suffixes 0, 1 and 2 select near, medium and far geometry. The original tree bounds still drive layout. |
 
+## G7 seating
+
+The five pieces in [furniture.py](furniture.py) share the painted flower from the cycle rickshaw and use the [city swatches](../../Unreal/Source/DhakaLife/Swatches.inl). In Dhaka.blend, keep each pivot at floor level and the front facing Blender −Y. The café chair sits 1.01 m from the table centre. The game scales its 45.5 cm seat height by 1.12 to fit the seated pose. Keep the tabletop at 83 cm and the painted rim outside the two place settings.
+
+Use the [library export](#export-edits) after editing Dhaka.blend directly. To regenerate just these five masters from Python and overwrite their GLBs, run the following commands from the repository root. The test checks floor contact, seat height, table clearance and walking space around the waiting room furniture.
+
+```sh
+build/blender/bin/python Tools/Blender/refine.py --furniture
+python3 Unreal/Tests/test_furniture.py
+python3 Unreal/bake.py
+```
+
+The [shop layouts](../../Unreal/Source/DhakaLife/Interiors.cpp) and [apartments](../../Unreal/Source/DhakaLife/Apartment.h) use a shared [C++ kit](../../Unreal/Source/DhakaLife/InteriorKit.h) for fitted furniture, windows, lights and counters.
+
 ## Unreal previews
+
+For the [G7 gallery](../../docs/art-direction.md#g7-in-the-game), follow the [packaged interior checks](../../Unreal/README.md#g7-interiors-and-food). Compare the chair backs and dishes from the aisle and the seated camera. Check the teacup again at the street handoff.
 
 [View the G5 fleet in the packaged Mac app](../../docs/art-direction.md#g5-in-the-game)
 
@@ -116,7 +149,7 @@ ue="${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}"
     "$PWD/Unreal/DhakaLife.uproject" -run=DhakaRig -Vendors -unattended -nop4 -nosound -NullRHI
 ```
 
-To recreate Dhaka.blend only, run `build/blender/bin/python Tools/Blender/export.py` **without** `--from-blend`. This replaces that scene and its GLBs, including manual edits. Vehicles.blend is a separate source file. The generator uses [market.py](market.py), [rickshaws.py](rickshaws.py), and the first two dressed meshes in Studio.gz.
+To recreate Dhaka.blend only, run `build/blender/bin/python Tools/Blender/export.py` **without** `--from-blend`. This replaces that scene and its GLBs, including manual edits. Vehicles.blend is a separate source file. The generator uses [market.py](market.py), [rickshaws.py](rickshaws.py), [furniture.py](furniture.py) and the first two dressed meshes in Studio.gz.
 
 ## Check the result
 

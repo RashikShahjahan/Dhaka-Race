@@ -22,7 +22,7 @@ esac
 python3 bake.py
 if [[ "$test_source" == Tests/Native.cpp ]]; then python3 lead_models.py; fi
 "${compiler[@]}" "${simulation[@]}" \
-    "$src"/{Banasree,Game,CharacterSetup,Persistence,Animation,World,FollowCamera,Controls,Interactions,Interiors,Interface,Phone,Match,Recreation,Soundscape,SoundMix}.cpp \
+    "$src"/{Banasree,Game,CharacterSetup,Persistence,Animation,World,FollowCamera,Controls,Interactions,Interiors,Food,Interface,Phone,Match,Recreation,Soundscape,SoundMix}.cpp \
     "$test_source" -lz -o "$work/test"
 if [[ "${1:-}" == "--population" ]]; then
     "$work/test" Content/Runtime/Dhaka.dhk --population

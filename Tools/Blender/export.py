@@ -160,7 +160,9 @@ def main():
     export('ShopBay',market.shop(),(0,3,0))
     export('TradeSign',market.signboard(),(0,2.826,2.69))
     export('ChaCart',market.cart(),(0,0,0))
-    export('TeaTable',market.table(),(2.5,0,0))
+    import furniture
+    for name, model, position in furniture.pieces():
+        export(name,model,position)
     for i,body in enumerate(people()):
         export('Vendor'+str(i),(body,market.apron(i)),(2.1+i,2,0),person=True)
     for level in range(3):

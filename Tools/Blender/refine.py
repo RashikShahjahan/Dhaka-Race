@@ -5,7 +5,7 @@ from export import HERE, build_mesh, write_glb
 import market
 
 
-def rebuild(library, replacements):
+def rebuild(library, replacements, positions=None):
     path = HERE/library
     bpy.ops.wm.open_mainfile(filepath=str(path))
     bpy.context.preferences.filepaths.save_version = 0
@@ -18,7 +18,10 @@ def rebuild(library, replacements):
             old.name = name
             old.location = (-6+5*(index%3),17+5*(index//3),0)
             old.scale = (.43,)*3
-            if name == 'Launch':
+            if positions:
+                old.location = positions[name]
+                old.scale = (1,)*3
+            elif name == 'Launch':
                 old.location = (0,8,0)
                 old.scale = (.23,)*3
             bpy.context.view_layer.update()
@@ -49,3 +52,9 @@ if __name__ == '__main__':
     if '--fleet' in sys.argv:
         import fleet
         rebuild('Vehicles.blend', fleet.masters())
+
+    if '--furniture' in sys.argv:
+        import furniture
+        pieces = list(furniture.pieces())
+        rebuild('Dhaka.blend', ((name,[model.arrays()]) for name,model,_ in pieces),
+                {name:pos for name,_,pos in pieces})

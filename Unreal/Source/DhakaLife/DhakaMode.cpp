@@ -1,5 +1,6 @@
 #include "DhakaMode.h"
 #include "Stage.h"
+#include "InteriorPreview.h"
 #include "Rickshaw.h"
 #include "Soundscape.h"
 #include "UnrealClient.h"
@@ -145,7 +146,8 @@ bool FDhakaStage::Start()
     MotionPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaMotion"));
     LightingPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaLightingSmoke"));
     WeatherPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaWeatherSmoke"));
-    CreatorPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaCreatorSmoke"));
+    RoomPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaInteriorSmoke"));
+    CreatorPreview = RoomPreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaCreatorSmoke"));
     PhonePreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaPhoneSmoke"));
     FacadePreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaFacadeSmoke"));
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
@@ -380,7 +382,8 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
         ((Game.avatar.inside && !Game.household.blackout() &&
           (!Game.household.family[Game.household.selected].current() || Game.avatar.home.hall())) ||
          (Game.avatar.room && !Game.avatar.room.table));
-    const bool Window = IndoorShoulder || Game.menus.panel == Dhaka::Panel::Wardrobe;
+    const bool Window = IndoorShoulder || (Game.avatar.room && Game.avatar.room.table) ||
+                        Game.menus.panel == Dhaka::Panel::Wardrobe;
     // The street occlusion radius spans most of a face in the flat.
     // Preserve some contact under the chin without blackening the eye sockets.
     const bool CloseView = Window || CastingPreview ||
@@ -651,6 +654,22 @@ void FDhakaStage::Tick(float Dt)
             }
             else
                 Replay.input(Game, Input);
+        }
+        else if (RoomPreview)
+        {
+            using namespace Dhaka::InteriorPreview;
+            const int Frame = SmokeFrame++;
+            const int Index = Frame / Frames;
+            Input.Dt = .05f;
+            if (Frame == 10)
+                FAssetCompilingManager::Get().FinishAllCompilation();
+            if (Index >= UE_ARRAY_COUNT(views))
+                Game.quit = true;
+            else if (Frame % Frames == 0)
+                enter(Game, views[Index]);
+            else if (Frame % Frames == Frames - 3)
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
+                    FString::Printf(TEXT("Interior-%s.png"), UTF8_TO_TCHAR(views[Index].name)), false, false);
         }
         else if (CreatorPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaLocalGuide")))
         {
@@ -1741,6 +1760,19 @@ void FDhakaStage::Tick(float Dt)
             PhotoPath.Reset();
         }
         Game.tick(Input);
+        if (RoomPreview && !Game.quit)
+        {
+            using namespace Dhaka::InteriorPreview;
+            const auto& Shot = views[(SmokeFrame - 1) / Frames];
+            compose(Game, Shot);
+            if (FScreenshotRequest::IsScreenshotRequested())
+            {
+                const auto& V = Game.scene.camera;
+                UE_LOG(LogTemp, Display, TEXT("Interior %s minute %d prompt %d seat %d eye %.4f %.4f %.4f"),
+                       UTF8_TO_TCHAR(Shot.name), int(V.Minute), int(Game.actions.prompt.kind), Game.avatar.room.table,
+                       V.Position.X, V.Position.Y, V.Position.Z);
+            }
+        }
         if (StreetPreview && SmokeFrame > TreeStart && !Game.quit)
         {
             // A small nursery on the terrain plane. Only these inspection
@@ -2047,7 +2079,7 @@ void FDhakaStage::Tick(float Dt)
     {
         UE_LOG(LogTemp, Error, TEXT("Dhaka frame failed %s"), UTF8_TO_TCHAR(Error.what()));
         Failed = true;
-        if (!ReplayCondition.IsEmpty())
+        if (RoomPreview || !ReplayCondition.IsEmpty())
             UKismetSystemLibrary::QuitGame(&Owner, &Owner, EQuitPreference::Quit, false);
     }
 }

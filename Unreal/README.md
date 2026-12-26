@@ -12,7 +12,7 @@ A fresh game starts with one player. Click a field to replace its contents, use 
 
 Choose **Move in** to start at home. Walk around the dining table with **WASD** and tap **E** at the wooden door beside the kitchen. Walk down the stairs or step onto the brass lift platform and tap **E** to ride. If the platform is on the other floor, tap **E** at the landing to call it first. Open the gate with **E** and walk through to the pavement. To return, look for **H** on the minimap and tap **E** at your address.
 
-Tap **E** near the stove, bed, shower, sofa, desk or plants to start the corresponding activity. **N** remains a shortcut to step outside at your address or return home from anywhere. Open the bag with **I** to use your phone, wallet or apartment keys. These stay with you and leave all six purchase slots free. Closing the game during setup leaves the save untouched.
+Near the stove, bed, shower, sofa, desk or plants, tap **E** or click the gold marker over the furnishing. The prompt along the bottom still works when the object is outside the frame. **N** remains a shortcut to step outside at your address or return home from anywhere. Open the bag with **I** to use your phone, wallet or apartment keys. These stay with you and leave all six purchase slots free. Closing the game during setup leaves the save untouched.
 
 Existing Maya and Rafi saves keep the two-person controls described below. To create or resume a separate character while keeping that save, run `./Play.command -solo` from this directory. This uses `Solo.sav` alongside `Native.sav`.
 
@@ -220,13 +220,33 @@ For a visible replay, use `./PlayPackaged.command -DhakaG1=day -DhakaProfile=M4`
 
 Run `python3 capture-g1.py --shoulders` for the same route under `Saved/G2`. Add `--condition day` for a shorter comparison. For a visible run use `./PlayPackaged.command -DhakaG1=day -DhakaProfile=M4 -DhakaShoulders`. The replay selects the right shoulder at home and the left on leaving the tea shop. It keeps the playable view during the outdoor handoff and adds a close-up of the player, the apartment doorway and the stairs. The driving views are unchanged. For the nine shared shots, `baseline_changes` in `summary.json` lists differences from G1 in timing, weather, traffic, character count and display geometry. It checks camera position and orientation on the drive only.
 
-[FollowCamera.cpp](Source/DhakaLife/FollowCamera.cpp) checks the path from the player's upper body to the lens. Indoors it checks the apartment or shop mesh and the blocks used to draw the hall. Outdoors it checks the street footprints, vehicles and nearby characters. A blocked camera moves in immediately and eases back when there is room. At very short distances the player model drops out of view. Sitting at a restaurant table and starting an apartment activity use the wider scene cameras.
+[FollowCamera.cpp](Source/DhakaLife/FollowCamera.cpp) checks the path from the player's upper body to the lens. Indoors it checks the apartment or shop mesh and the blocks used to draw the hall. Outdoors it checks the street footprints, vehicles and nearby characters. A blocked camera moves in immediately and eases back when there is room. At very short distances the player model drops out of view. Sitting at a restaurant table moves the camera to the aisle so you can see both place settings. Starting an apartment activity uses the wider room camera.
 
 In solo play, stop close to a busy tea counter or kitchen and face the exchange at street zoom. On a landscape display the camera moves beside your chosen shoulder and turns inward to frame both people. Press **C** to check the opposite side. Walk away or turn around to restore the usual framing. The camera leaves your movement direction and interaction target alone.
 
 To check an art change, keep a complete capture from the earlier build. Run `python3 capture-g1.py --shoulders --before Saved/G2/earlier` with the path to that folder. The viewer opens on the High close-up. Switch to M4 to see the same change at 75% resolution, or select **M4 vs High** to compare the new build's profiles. The report checks the earlier images, camera and simulation data before linking the original files. Keep both directories in their relative locations.
 
 For a quick wardrobe check, run `./PlayPackaged.command -DhakaPortraits -DhakaProfile=High -ResX=1440 -ResY=900 -RenderOffscreen -unattended -nosound`. The game takes eight stills in the flat and exits without loading or writing a household. Look for `Saved/Portrait-00-original.png` through `Saved/Portrait-03-teal.png` in the game's Mac container. Each pair shows the original outfit and the teal dye with cream trim. Add `-DhakaG1=night` to check the same looks under the kitchen lights. A repeat replaces the eight stills.
+
+### G7 interiors and food
+
+The [apartment](Source/DhakaLife/Apartment.h) and [11 shop layouts](Source/DhakaLife/Interiors.cpp) share rounded edges, painted flowers and the city palette. Each room is built on first use. The three apartment palettes and four upgrades still select the same 48 furnishing combinations. The stage keeps each room’s vertices and triangles for shoulder camera collision after uploading its artwork.
+
+The [Blender guide](../Tools/Blender/README.md#food-and-tableware) covers the tea set, groceries and dishes. [Food.cpp](Source/DhakaLife/Food.cpp) matches them to the existing catalogue and recipes. Watch the display change as a dish sells out, compare the two plates after splitting dinner, then stand up to clear your place. At home, stored rice and milk appear on the kitchen counter. Start cooking to see the dish there.
+
+Saving while seated with an order adds an optional `SERVING1` record with the product key. This keeps the plate separate from later takeaway purchases. Older saves still load. They can reconstruct a shared dinner from the guest’s order. A seat with no recorded dish starts with a cup.
+
+To repeat the [visual review](../docs/art-direction.md#g7-in-the-game), run these commands from this directory.
+
+```sh
+./test-native.sh
+./test-native.sh --g1
+./build-mac.sh --package
+python3 capture-g7.py --profile High
+python3 capture-g7.py --profile M4
+```
+
+Each gallery under `Saved/G7` has 21 room views, three tabletop studies and eight frames from the food playtest. The room sequence stages the same visits at 09:15 and 19:00. It checks the camera records, stove, counter and market prompts and the left seat at dinner. The tabletop studies arrange the dishes for comparison. The food playtest uses the order, shopping and pantry menus. All captures use temporary save directories.
 
 ### G6 streets and weather
 

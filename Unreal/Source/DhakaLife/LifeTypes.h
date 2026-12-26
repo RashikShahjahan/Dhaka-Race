@@ -195,6 +195,7 @@ struct Prompt
     V2 point{};
     float score = 1e6f;
     string title;
+    V3 marker{}; // Optional point on the object, in interior metres.
 };
 enum class Verb { Eat, Pack, Use, Wear, Gift, Greet, Exchange, Talk, WaitDinner, Treat, Split, Directions, Schedule, Quote, Ride, Board, Deposit, Withdraw,
                   Shift, Haircut, Rest, Profile, Share, AcceptTea, Kitchen, StoreFood, Retrieve, Prepare, Serve, InspectItem, Discard, BackToBag,
@@ -212,6 +213,8 @@ struct VisitRoom
     float zoom = 3.1f, angle = 0;
     int patron = -2;
     int table = 0; // -1 or +1 while seated, 0 while standing
+    int serving = -1; // Visual only. A later takeaway mustn't replace the plate.
+    bool takeaway = false;
     explicit operator bool() const { return site >= 0; }
 };
 struct StreetMenu

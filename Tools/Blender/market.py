@@ -89,26 +89,6 @@ def signboard():
     return b
 
 
-def table():
-    b = StreetKit()
-    lathe(b,0,0,[(0,.36,IRON),(.034,.38,IRON),(.055,.375,BRASS),(.09,.21,IRON),
-                 (.13,.14,IRON),(.16,.135,BRASS),(.2,.094,WOOD),(.28,.062,WOOD),
-                 (.51,.055,WOOD),(.55,.078,BRASS),(.6,.09,WOOD),(.71,.18,WOOD),
-                 (.735,.43,WOOD),(.765,.643,WOOD),(.79,.66,BRASS),(.818,.66,WOOD),
-                 (.83,.645,0xb97546)],48)
-    # Concentric inlays sit just above the lacquered top.
-    for r in (.29,.545,.6):
-        for i in range(48):
-            b.panel([(d*cos(j*tau/48),.8306,d*sin(j*tau/48))
-                     for d,j in ((r,i),(r,i+1),(r+.009,i+1),(r+.009,i))],BRASS)
-    for i in range(16):
-        a = tau*i/16
-        for s in (-1,1):
-            b.panel([(d*cos(a+s*w),.8308,d*sin(a+s*w))
-                     for d,w in ((.31,0),(.415,.122),(.54,0),(.415,.067))], MILK if s>0 else WOOD)
-    return b
-
-
 def cart():
     b = StreetKit()
     b.box(0,.584,0,2.22,.7,.81,TEAL)

@@ -550,7 +550,8 @@ Prompt Game::homePrompt() const
 {
     if (!household.solo() || menus.panel != Panel::None)
         return {};
-    auto offer = [](int action, string title) { return Prompt{Target::Home, action, -1, {}, 0, title}; };
+    auto offer = [](int action, string title, V3 marker = {})
+    { return Prompt{Target::Home, action, -1, {}, 0, title, marker}; };
     if (!avatar.inside)
     {
         if (avatar.onFoot() && (avatar.center - household.profile.entrance).length() < .42f)
@@ -562,24 +563,29 @@ Prompt Game::homePrompt() const
     const auto& h = avatar.home;
     float x = h.pos.X, z = h.pos.Z;
     if (std::abs(z - h.threshold) < 1.55f && std::abs(x - .17f) < 1 && std::abs(z - h.threshold) >= .35f)
-        return offer(Door, h.door ? "Close apartment door" : "Open apartment door");
+        return offer(Door, h.door ? "Close apartment door" : "Open apartment door", {.17f, 2.3f, 3.81f});
     if (z > 13.45f && z < 14.68f && std::abs(x) < 1.2f)
-        return offer(Gate, h.gate ? "Close street gate" : "Open street gate");
+        return offer(Gate, h.gate ? "Close street gate" : "Open street gate", {0, -.78f, 14.9f});
+    const V3 lift{2.25f, h.pos.Y + 1.4f, 9};
     if (!household.liftOn() && x > 1.45f && z > 6.6f && z < 11.4f && !h.moving())
-        return offer(LiftOff, "Power cut   /   Use stairs");
+        return offer(LiftOff, "Power cut   /   Use stairs", lift);
     if (h.riding() && !h.moving())
-        return offer(RideLift, h.lift == 0 ? "Lift to ground floor" : "Lift to apartment");
+        return offer(RideLift, h.lift == 0 ? "Lift to ground floor" : "Lift to apartment", lift);
     if (x > 1.45f && z > 6.6f && z < 11.4f && !h.moving() && h.lift != h.pos.Y)
-        return offer(CallLift, "Call lift");
+        return offer(CallLift, "Call lift", lift);
     if (h.hall())
         return {};
-    struct Station { float x, z; Task task; const char* title; };
-    constexpr Station stations[] = {{-3, 3.42f, Cook, "Cook at stove"}, {3.5f, 2, Sleep, "Sleep in bed"},
-        {-5.27f, .28f, Shower, "Take shower"}, {-3.1f, -2.49f, Read, "Read on sofa"},
-        {5.34f, -.87f, Work, "Work at desk"}, {3.56f, -3.54f, Garden, "Tend plants"}};
+    struct Station { float x, z; Task task; const char* title; V3 marker; };
+    constexpr Station stations[] = {
+        {-3, 3.42f, Cook, "Cook at stove", {-3.32f, 1.2f, 3.3f}},
+        {3.5f, 2, Sleep, "Sleep in bed", {3.42f, 1.28f, 2.2f}},
+        {-5.27f, .28f, Shower, "Take shower", {-5.62f, 2.2f, .39f}},
+        {-3.1f, -2.49f, Read, "Read on sofa", {-3, 1.21f, -2.4f}},
+        {5.34f, -.87f, Work, "Work at desk", {5.34f, 1.62f, -.87f}},
+        {3.56f, -3.54f, Garden, "Tend plants", {3.56f, 1.13f, -3.54f}}};
     for (auto s : stations)
         if ((V2{x, z} - V2{s.x, s.z}).length() < 1.65f)
-            return offer(s.task, s.title);
+            return offer(s.task, s.title, s.marker);
     return {};
 }
 

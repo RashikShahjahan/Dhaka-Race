@@ -127,7 +127,7 @@ def glb(path, extra=None, *, prop=None, workshop=False, person=False):
         if len(doc['images']) != 1:
             raise ValueError('Expected one embedded atlas per textured model')
         image = bytes(view(doc['images'][0]['bufferView']))
-    finish = 75 if prop == 'brass' else 245 if prop in ('chair', 'crate', 'cup', 'teapot', 'porcelain', 'jug') else 255
+    finish = 75 if prop == 'brass' else 245 if prop in ('crate', 'porcelain', 'jug') else 255
     for layer, mesh in enumerate(layers):
         for part in mesh['primitives']:
             if part.get('mode', 4) != 4:
@@ -309,35 +309,35 @@ def traffic_parts(data):
         yield model, name, whole
 
 
+# One vertex-painted mesh per serving, with the origin on the table or palm.
+SERVINGS = ('EggRice', 'MorogPolao', 'ChuiJhal', 'Kacchi', 'Tehari', 'RezalaPolao',
+            'Omelette', 'Paratha', 'Singara', 'Firni', 'Naru', 'Bakarkhani',
+            'Payesh', 'MilkToast', 'Lassi', 'Borhani', 'RiceSack', 'MilkCarton', 'BiscuitTin', 'DalRice')
+
+
+def food_props(folder):
+    for slot, name in [*enumerate(SERVINGS, 560), (955, 'FoodBox')]:
+        yield slot, name, glb(folder / (name + '.glb'), workshop=True)
+
+
 def shop_props(folder):
-    # IDs match RoomLayout.h. The two tea meshes share the cup's atlas.
-    yield 923, 'chair', glb(folder / 'plastic_monobloc_chair_01.glb', prop='chair')
+    # IDs match RoomLayout.h. Painted props use the same pivots as their predecessors.
+    def painted(name):
+        return glb(folder.parent / 'Blender' / (name + '.glb'), workshop=True)
+
+    yield 923, 'chair', painted('CafeChair')
     yield 924, 'crate', glb(folder / 'plastic_crate_01.glb', prop='crate')
-    tea = folder / 'tea_set_01.glb'
-    cup = glb(tea, prop='cup')
-    # Milk tea just inside the cup rim. Negative U bypasses the porcelain atlas.
-    xyz, normals, colors, uv, _, indices, _, _ = cup
-    first = len(xyz) // 12
-    for i in range(24):
-        angle = i * math.tau / 24
-        xyz.extend(struct.pack('<3f', .0475 * math.cos(angle), .061, .0475 * math.sin(angle)))
-        normals.extend(struct.pack('<3f', 0, 1, 0))
-        colors.extend(bytes.fromhex('a35b29f5'))
-        uv.extend(struct.pack('<2f', -2, 0))
-        if i >= 2:
-            indices.extend(struct.pack('<3I', first, first + i, first + i - 1))
-    yield 925, 'cup', cup
-    pot = glb(tea, prop='teapot')
-    yield 926, 'teapot', (*pot[:6], b'', pot[7])
+    yield 925, 'cup', painted('TeaCup')
+    yield 926, 'teapot', painted('Teapot')
     yield 927, 'apple', glb(folder / 'food_apple_01.glb', prop='apple')
     yield 928, 'lemon', glb(folder / 'lemon.glb', prop='lemon')
     yield 929, 'lime', glb(folder / 'food_lime_01.glb', prop='lime')
     yield 930, 'succulent', glb(folder / 'potted_plant_04.glb', prop='succulent')
     yield 931, 'planter', glb(folder / 'potted_plant_02.glb', prop='planter')
     yield 932, 'foliage', glb(folder / 'potted_plant_02_leaves.glb', prop='foliage')
-    yield 933, 'settee', glb(folder / 'sofa_02.glb', prop='settee')
-    yield 934, 'sofa', glb(folder / 'sofa_03.glb', prop='sofa')
-    yield 935, 'bench', glb(folder / 'painted_wooden_sofa.glb', prop='bench')
+    yield 933, 'settee', painted('Settee')
+    yield 934, 'sofa', painted('Sofa')
+    yield 935, 'bench', painted('TravelBench')
     yield 936, 'jug', glb(folder / 'jug_01.glb', prop='jug')
     yield 937, 'brass', glb(folder / 'brass_vase_02.glb', prop='brass')
     yield 938, 'porcelain', glb(folder / 'ceramic_vase_01.glb', prop='porcelain')
@@ -431,6 +431,8 @@ def models(data, places):
     for part in buildings.modules(building_part):
         append(*part)
     for part in traffic_parts(data):
+        append(*part)
+    for part in food_props(folder):
         append(*part)
     for slot, name in ((939, 'TeaTable'), (106, 'Vendor0'), (107, 'Vendor1')):
         append(slot, name, glb(folder/(name+'.glb'), workshop=True, person=slot in (106,107)))

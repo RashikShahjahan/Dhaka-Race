@@ -17,7 +17,7 @@ import world
 from bake import appearance, bake, digest, FABRICS, TRIM
 from palette import paint, repaint
 import buildings
-from models import SPECIES, STREET, glb, shop_props, street_lods, street_modules, traffic_parts
+from models import SPECIES, STREET, food_props, glb, shop_props, street_lods, street_modules, traffic_parts
 
 
 class BakeTest(unittest.TestCase):
@@ -104,9 +104,44 @@ class BakeTest(unittest.TestCase):
                     self.assertTrue(.2 < low < .34)  # rooted inside the companion pot
                 else:
                     self.assertAlmostEqual(low, 0, delta=.001)
-                self.assertEqual(bool(image), name != 'teapot')
-                self.assertTrue(all(0 <= v <= 1 and (0 <= u <= 1 or (name == 'cup' and u == -2))
+                painted = model in (923, 925, 926, 933, 934, 935)
+                self.assertEqual(bool(image), not painted)
+                self.assertTrue(all(0 <= v <= 1 and (u == -2 if painted else 0 <= u <= 1)
                                     for u, v in struct.iter_unpack('<2f', uv)))
+                if name in ('cup', 'teapot'):
+                    # The saucer balances on the palm. Turning the cup 90° brings
+                    # the handle on +Z to the clerk's fingers on the right.
+                    x, y, z = zip(*struct.iter_unpack('<3f', xyz))
+                    bounds = (.074, .071, -.074, .080) if name == 'cup' else (.083, .164, -.139, .129)
+                    for actual, expected in zip((max(x), max(y), min(z), max(z)), bounds):
+                        self.assertAlmostEqual(actual, expected, delta=.001)
+                    self.assertIn(paint.Hibiscus.to_bytes(3, 'big') + bytes([245]), tint)
+                    self.assertIn(paint.Mango.to_bytes(3, 'big') + bytes([75]), tint)
+
+    def test_servings(self):
+        servings = list(food_props(ROOT / 'Data/Art/Blender'))
+        self.assertEqual([slot for slot, _, _ in servings], [*range(560, 580), 955])
+        for slot, name, mesh in servings:
+            with self.subTest(name=name):
+                xyz, _, tint, uv, _, faces, image, _ = mesh
+                x, y, z = zip(*struct.iter_unpack('<3f', xyz))
+                self.assertEqual(min(y), 0)
+                self.assertFalse(image)
+                self.assertTrue(all(u == -2 for u, v in struct.iter_unpack('<2f', uv)))
+                self.assertTrue(set(tint[3::4]) <= {75, 245, 255})
+                self.assertLess(len(faces)//12, 4000)
+                if slot == 955:  # Same handoff and clearance as the original parcel.
+                    self.assertAlmostEqual(max(x)-min(x), .25, delta=.001)
+                    self.assertAlmostEqual(max(z)-min(z), .18, delta=.001)
+                    self.assertAlmostEqual(max(y), .102, delta=.002)
+                elif 576 <= slot <= 578:  # Separate packs on the stove or counter.
+                    self.assertLessEqual(max(map(abs, x)), .091)
+                    self.assertLessEqual(max(map(abs, z)), .071)
+                else:
+                    # Two places per table, room for drinks at the sides.
+                    radius = max((a*a+b*b)**.5 for a,b in zip(x,z))
+                    self.assertLess(radius, .063 if slot in (574, 575) else .18)
+                    self.assertGreater(radius, .05 if slot in (574, 575) else .14)
 
     def test_traffic_meshes(self):
         meshes = {slot: mesh for slot, _, mesh in traffic_parts(ROOT / 'Data')}

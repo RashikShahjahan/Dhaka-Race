@@ -191,6 +191,10 @@ bool SaveStore::save(const Game& game) const
             if (h.supply[i].diverted)
                 put(i, h.supply[i].diverted, h.supply[i].lastBuyer);
     }
+    // The last shop purchase can be a takeaway or from an earlier visit.
+    const auto& room = game.avatar.room;
+    if (room && room.table && room.serving >= 0)
+        put("SERVING1", game.city.catalog[room.serving].id);
     put("END");
     out.close();
     return out.good() && std::rename(tmp.c_str(), saveFile.c_str()) == 0;
@@ -777,6 +781,13 @@ bool SaveStore::restore(Game& game) const
         if (!(in >> version))
             return false;
     }
+    if (version == "SERVING1")
+    {
+        if (!visit.table || !readItem(visit.serving) || !game.city.catalog[visit.serving].edible() || !(in >> version))
+            return false;
+    }
+    else if (visit && visit.table == -1 && dinner.at(visit.site, visit.sign))
+        visit.serving = dinner.meal; // A shared dinner in an older save.
     if (unpaid > (t / 1440) * (rent + Economy::Pantry))
         return false;
     // Check all reservations before committing any of the loaded state.

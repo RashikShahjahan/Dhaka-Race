@@ -2,7 +2,7 @@
 
 ![Tea stall concept with a scalloped canopy, a flowered cup and a painted rickshaw](tea-stall-concept.png)
 
-*Concept art for [the graphics roadmap](../ROADMAP.md#graphics-roadmap). G1 established the palette and shop canopies. G2 brought in softer light and painted surfaces. G3 changed character shapes. G4 and G5 carried the rounded edges and painted details into buildings and transport. G6 extends them to the street and waterfront.*
+*Concept art for [the graphics roadmap](../ROADMAP.md#graphics-roadmap). G1 established the palette and shop canopies. G2 brought in softer light and painted surfaces. G3 changed character shapes. G4 and G5 carried the rounded edges and painted details into buildings and transport. G6 extended them to the street and waterfront. G7 brings them indoors, down to the flower on a teacup.*
 
 ## What the player should notice
 
@@ -21,12 +21,14 @@ From the other side of the road, the canopy should tell you where to get tea. At
 
 | Asset | Where to edit | What stays fixed |
 | --- | --- | --- |
-| Apartments and shops | [FINISHES](../Unreal/buildings.py) and [ground-floor paint](../Unreal/models.py) | Blender source swatches, window coordinates, sign artwork and doorway positions |
+| Apartment and shop exteriors | [FINISHES](../Unreal/buildings.py) and [ground-floor paint](../Unreal/models.py) | Blender source swatches, window coordinates, sign artwork and doorway positions |
 | Vehicles | [LIVERIES](../Unreal/models.py) | Body paint uses finish 245. Keep glazing, wheels, lamps and upholstery separate. |
 | Clothing | [Resident fabrics](../Unreal/bake.py) and [wardrobe dyes](../Unreal/Source/DhakaLife/Animation.cpp) | Keep the saved dye indices and the original outfit option. |
 | Canopies and guide | [Street profiles](../Unreal/Source/DhakaLife/Streetscape.cpp) | The street and phone use the same cloth and stripe pair. |
 | Trees and street furniture | [Crowns](../Tools/Blender/canopy.py), [species](../Tools/Blender/botany.py) and [pavement kit](../Tools/Blender/streets.py) | Keep trunk footprints, prop bounds, poster cells and cable anchors fixed. |
 | Streets and water | [Road.ush](../Unreal/Road.ush) and [Exterior.ush](../Unreal/Exterior.ush) | Keep the painted crossing on the walking route and the flood tint tied to water depth. |
+| Interiors | [Apartments](../Unreal/Source/DhakaLife/Apartment.h), [shop fittings](../Unreal/Source/DhakaLife/Interiors.cpp) and [seating](../Tools/Blender/furniture.py) | Keep aisles open and align seat heights, work surfaces and interaction markers with the character poses. |
+| Food and tableware | [Blender masters](../Tools/Blender/README.md#food-and-tableware) and [servings](../Unreal/Source/DhakaLife/Food.cpp) | Keep the cup and box balanced on the palm. Match dishes to catalogue keys and counter displays to stock. |
 | HUD and phone | [Canvas](../Unreal/Source/DhakaLife/HudCanvas.h) and [phone](../Unreal/Source/DhakaLife/Phone.cpp) | Keep text, icons and labels legible alongside colour cues. |
 
 ## Shapes and surfaces for the next passes
@@ -34,6 +36,26 @@ From the other side of the road, the canopy should tell you where to get tea. At
 - Use small bevels on corners that catch light. Give awnings, planters and vehicle roofs bigger curves that read from the pavement. Keep building footprints, wheel axles and seat anchors fixed.
 - Aim for matte plaster and broad folds in cloth. Reserve sharp highlights for eyes, glass, glazed cups, brass and rainwater. Keep a soft contact shadow under shoes, wheels and table legs.
 - Fit the new body to the existing standing height. Check an outfit in profile, sitting, reaching and climbing stairs. At the handoff, both faces and the saucer should fit between the player’s shoulder and the sign.
+
+## G7 in the game
+
+Follow the painted flowers from the kitchen fridge to the sofa cushions, then look for them again on the tea counter and saucer. Walk up to the stove or a display. The gold marker points to the object you can use, and the prompt at the bottom tells you what **E** will do. You can click either one.
+
+| Apartment | Rose upholstery |
+| --- | --- |
+| [![Cutaway flat with a green kitchen, a round dining table and a patterned bedspread](g7-flat.jpg)](g7-flat.jpg) | [![Rose sofa with flower cushions and a woven rug](g7-sofa.jpg)](g7-sofa.jpg) |
+| **Stove prompt** | **Groceries** |
+| [![Gold marker over the hob and Cook at stove prompt](g7-kitchen.jpg)](g7-kitchen.jpg) | [![Biscuit tin, rice sack and milk carton on the market counter](g7-groceries.jpg)](g7-groceries.jpg) |
+| **Shital Tea House** | **Tea and snacks** |
+| [![Green tea house with two round tables and a clear central aisle](g7-tea.jpg)](g7-tea.jpg) | [![Flowered teapot, shingara and stacked parathas on painted plates](g7-crockery.jpg)](g7-crockery.jpg) |
+| **Padma Textiles** | **Bakul Chhaya** |
+| [![Stacks of brightly folded fabric on the shop floor](g7-textiles.jpg)](g7-textiles.jpg) | [![Padded mint sofas and rows of cubbyholes in the lobby](g7-lobby.jpg)](g7-lobby.jpg) |
+| **Kacchi for one** | **A shared dinner** |
+| [![The seated view after ordering kacchi at Hotel Neelima](g7-service.jpg)](g7-service.jpg) | [![Two diners with matching plates at the left table in the evening](g7-dinner.jpg)](g7-dinner.jpg) |
+| **Rice dishes** | **Breakfast and sweets** |
+| [![Egg fried rice, morog polao, chui jhal, kacchi, tehari and rezala polao](g7-mains.jpg)](g7-mains.jpg) | [![Omelette, paratha, shingara, firni, naru and bakarkhani](g7-snacks.jpg)](g7-snacks.jpg) |
+
+These are 1440 × 900 captures from the [packaged High gallery](../Unreal/README.md#g7-interiors-and-food). The views with the HUD use the play cameras. The morning order comes from the food playtest. The evening visit stages a shared order at the same table. The last two views group dishes for comparison. Look for the drumstick on the morog polao and the whole potato on the kacchi.
 
 ## G6 in the game
 

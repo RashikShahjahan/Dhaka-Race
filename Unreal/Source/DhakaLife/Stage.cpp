@@ -3,6 +3,7 @@
 #include "StreetContact.h"
 #include "RHITypes.h"
 #include "RoomLayout.h"
+#include "Food.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "DhakaMode.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -139,11 +140,17 @@ void FDhakaStage::ReadGeometry(int32 Id)
     // UV1 holds the strip dimensions on roads.
     for (auto V : Source.roadSize)
         M.AB.Add(UVOf(V));
-    // The simulation only uses size and pivot once the stage owns the geometry.
+    // The indoor camera sweeps the fitted walls and cupboards on every frame,
+    // including return visits long after the rendering buffers were uploaded.
     // Evicted road tiles regenerate from street profiles.
     Dhaka::Mesh Bounds;
     Bounds.size = Source.size;
     Bounds.pivot = Source.pivot;
+    if (Dhaka::RoomLayout::shell(Id))
+    {
+        Bounds.verts = std::move(Source.verts);
+        Bounds.tris = std::move(Source.tris);
+    }
     Source = std::move(Bounds);
     if (Id == 26)
     {
@@ -173,6 +180,7 @@ void FDhakaStage::ReadGeometry(int32 Id)
     if (!Dhaka::buildingModule(Id) && !Dhaka::streetAddition(Id) && Dhaka::streetModel(Id) > 23 && (Id < 30 || Id > 49) &&
         (Id < 621 || Id > 695) && (Id < 900 || Id > 908) && (Id < 991 || Id > 998) &&
         (Id < Dhaka::RoomLayout::Chair || Id > Dhaka::RoomLayout::TeaTable) &&
+        (Id < Dhaka::Food::First || Id > Dhaka::Food::Last) &&
         (Id < Dhaka::Condenser || Id > Dhaka::FoodBox))
         return;
     FMeshDescription Description;

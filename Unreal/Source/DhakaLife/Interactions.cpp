@@ -697,7 +697,10 @@ void Interactions::choose(int action)
     case Verb::Split:
     case Verb::Serve:
         if (t.kind == Target::Table)
+        {
             game.avatar.room.table = t.point.X < 0 ? -1 : 1;
+            game.avatar.room.serving = k;
+        }
         game.household.eat(game.household.selected, k);
         if (shared)
         {
@@ -913,6 +916,7 @@ void Interactions::choose(int action)
     game.avatar.gestureYaw = (t.point - (game.avatar.room ? game.avatar.room.pos : game.avatar.center)).yaw();
     game.avatar.interactionPoint = t.point;
     game.avatar.counterReach = game.avatar.room && t.kind == Target::Store && clip == Clip::Order;
+    game.avatar.room.takeaway = game.avatar.counterReach && c.verb == Verb::Pack && c.minutes > 0;
     if (game.avatar.counterReach)
         game.avatar.interactionPoint = {game.avatar.room.pos.X, -1.35f};
     game.avatar.gestureUntil = game.avatar.transfer ? 0 : game.scene.seconds + 1.45f;

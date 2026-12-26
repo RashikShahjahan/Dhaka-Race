@@ -14,9 +14,28 @@ capture = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'capture-g1.p
 with patch.object(sys, 'path', [str(capture['ROOT']), *sys.path]):
     transport = runpy.run_path(str(capture['ROOT'] / 'capture-g5.py'))
     streets = runpy.run_path(str(capture['ROOT'] / 'capture-g6.py'))
+    interiors = runpy.run_path(str(capture['ROOT'] / 'capture-g7.py'))
 
 
 class CaptureTest(unittest.TestCase):
+    def test_room_gallery(self):
+        with TemporaryDirectory() as tmp:
+            log = Path(tmp) / 'Interior.log'
+            prompts = {'Kitchen': 8, 'Dinner': 2, 'Counter': 1, 'Bazaar': 1}
+            frames = ''.join(
+                f'Interior {name} minute {1140 if name in ("Bed", "Dinner") else 555} '
+                f'prompt {prompts.get(name, 0)} seat {-1 if name == "Dinner" else 0} eye 0.5 1.5 -3.2\n'
+                for name in [*interiors['ROOMS'], *interiors['PLATES']])
+            log.write_text(frames)
+            records = interiors['room_records'](log)
+            self.assertEqual(len(records), 24)
+            self.assertIn('19:00', records['Interior-Dinner'])
+            for before, after in [('Flowers', 'Missing'), ('prompt 8', 'prompt 0'), ('1140', '555'),
+                                  ('seat -1', 'seat 0'), ('eye 0.5 1.5', 'eye 0.5 -1.5')]:
+                log.write_text(frames.replace(before, after))
+                with self.assertRaises(ValueError):
+                    interiors['room_records'](log)
+
     def test_background_cpu(self):
         load = capture['cpu_load']
         # Ten seconds on four cores. The game consumes one core on average,

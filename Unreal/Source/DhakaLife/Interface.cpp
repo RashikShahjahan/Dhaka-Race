@@ -622,6 +622,23 @@ void GameUI::exploration()
         status.clear();
     if (game.actions.prompt.kind != Target::None)
     {
+        // Pin the same action to the furniture or counter. Keep it clear of
+        // the status bars and leave the fixed E prompt available off camera.
+        V3 marker = game.actions.prompt.marker;
+        if (marker.dot(marker) > 0)
+        {
+            V2 p = game.scene.project(marker) * (1 / ui);
+            if (p.X > 22 && p.X < w - 22 && p.Y > 108 && p.Y < h - 118)
+            {
+                float y = p.Y - 22 - 2 * std::sin(game.scene.seconds * 3);
+                c.line({p.X, y}, {p.X, y + 18}, 5, ink);
+                c.rect({p.X - 15, y - 15, 30, 30}, ink, 255, 15);
+                c.rect({p.X - 12, y - 12, 24, 24}, gold, 255, 12);
+                c.line({p.X - 6, y - 2}, {p.X, y + 4}, 3, ink);
+                c.line({p.X + 6, y - 2}, {p.X, y + 4}, 3, ink);
+                c.hit({p.X - 20, y - 20, 40, 40}, [this]() { game.actions.interact(); });
+            }
+        }
         float x = w * .5f - 144;
         c.rect({x, h - 69, 288, 48}, ink, 242, 14);
         c.rect({x + 8, h - 61, 34, 32}, gold);
