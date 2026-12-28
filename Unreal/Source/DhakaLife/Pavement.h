@@ -3,6 +3,9 @@
 
 namespace Dhaka
 {
+bool clearPad(const City& city, const Site& pad, int support = -1);
+void addPad(City& city, Site pad);
+
 constexpr float WalkingOffset = .32f;
 
 // Bridges and raised pavements can cross a water texel. Bare terrain

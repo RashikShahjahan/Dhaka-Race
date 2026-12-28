@@ -590,6 +590,23 @@ Each run under `Saved/G15` contains `playtest.html`, a labelled `index.html` and
 
 The [street kit](streetscape.py) adds planted brick walls, cloth racks, clipped hedges and wave railings in slots 556–559. The fitter adds them after parking, preserving all earlier site indices. It tests the pavement, door and counter approaches, vehicle bays and walking strip. On divided roads only the full-width outer edge qualifies. Lake rails require open water beyond the pavement. Run `./test-native.sh` for citywide coverage, `./test-native.sh --g1` for walking and driving in the four areas and `./test-native.sh --g10` for the full-day trips.
 
+### G16 infrastructure and skyline
+
+Look up along Begum Rokeya Sharani or Kazi Nazrul Islam Avenue between 06:00 and 22:00. Four-car trains run in both directions, pause at each end and reverse. The timetable is fictional. The metro, flyovers and footbridges are scenery. Keep using the existing streets and transit controls. Gates at the level crossings stay raised.
+
+Run the [clearance test](Tests/Skyline.cpp) and reproduce the [skyline views](../docs/banasree.md#g16-infrastructure-and-skyline) from this directory.
+
+```sh
+./test-native.sh --g16
+./build-mac.sh --package
+python3 capture-g16.py
+python3 capture-g16.py --profile M4
+```
+
+Each gallery in `Saved/G16` has eleven views in daylight and the same eleven in monsoon rain. The last four use a free camera just above sedan eye height. The CSV files record time, rain, traffic and lens pose. For an editor preview, run `./Play.command -DhakaG16 -DhakaProfile=High -RenderOffscreen -unattended -nosound`.
+
+[Skyline.cpp](Source/DhakaLife/Skyline.cpp) follows selected chains of named street links. Recheck the link ranges if the road graph changes. The fitter places piers, stairs, gates and arch bases after the G15 objects and shares their footprints with walkers and the camera. The crossbeams and decks have separate bounds so drivers can pass underneath. [skyline.py](skyline.py) generates slots 460–471 and marks eligible roofs within 25 map metres of a mosque in `venues.json`. Bit 6 of the crown byte selects a minaret. Bits 4–5 still set the upper floor setback.
+
 ### Lot editor
 
 Run `python3 bake.py --inspect "Banani 11"` and open [editor.html](Intermediate/Dhaka/editor.html) locally. Select the stall in **Find placed object** to see the bundled placement. You can substitute any district name from `places.json`. Drag to pan, scroll to zoom and select a lot. You can hide or restore it, choose another model in the same category or set a building height multiplier. The map shows footprints and override outlines. The game renders the selected models and heights after baking.

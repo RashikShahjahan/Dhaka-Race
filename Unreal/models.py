@@ -6,6 +6,7 @@ import struct
 
 import buildings
 import shopfronts
+import skyline
 from palette import paint as P, repaint
 from streetscape import additions, bus_door, cycle_lap, transit_cabin
 
@@ -430,6 +431,8 @@ def models(data, places):
             asset = name+str(level)
             append(882+kind*3+level, asset, glb(folder/(asset+'.glb'), workshop=True))
     for part in buildings.modules(building_part):
+        append(*part)
+    for part in skyline.modules():
         append(*part)
     for part in traffic_parts(data):
         append(*part)

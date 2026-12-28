@@ -3527,7 +3527,7 @@ int main(int argc, char** argv)
                 assert(deck.Id == plan.roofDetail(level) && !g.city.meshes.at(deck.Id).tris.empty());
                 bool frame = plan.course == BuildingPlan::Construction;
                 assert(!frame || plan.crown == 6);
-                float width = plan.floors < 4 ? 1.f : 1.f - .1f * (plan.crown >> 4);
+                float width = plan.floors < 4 ? 1.f : 1.f - .1f * plan.setback();
                 assert(std::abs(deck.X.flat().length() * 15 - width * s.w) < .0001f);
                 for (int i = 0; i < plan.floors; ++i)
                     assert(!g.city.meshes.at(plan.row(level, i)).tris.empty());
@@ -3567,7 +3567,7 @@ int main(int argc, char** argv)
     validateNeighbourhoods(g);
     int propCounts[NoticeBin - TeaCart + 1]{};
     for (const auto& s : g.city.sites)
-        if (streetAddition(s.model) && !pavementSurface(s.model) && !neighbourhoodProp(s.model) && !tradeWindow(s.model))
+        if (streetAddition(s.model) && !skylineBase(s.model) && !pavementSurface(s.model) && !neighbourhoodProp(s.model) && !tradeWindow(s.model))
         {
             assert(s.solid() && ((s.model >= TeaCart && s.model <= Bricks) ||
                                  (s.model >= Bicycle && s.model <= NoticeBin)));

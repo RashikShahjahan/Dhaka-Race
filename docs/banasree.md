@@ -855,3 +855,56 @@ Compared with [G14](#g14-packaged-performance), the route 95th percentile rose b
 All 96 checkpoints matched G14 outside timing and memory. Of 13,046 frame records, 48 differed only in camera position on the walk home. Each profile had eight changed daylight frames, five at night and eleven in rain. In a separate native daylight comparison, removing the planted wall on Road 5 changed the passing walkers and restored the earlier camera positions on frames 1484–1491. The player followed the same path.
 
 With three extra CPU workers, both High monsoon repeats met the budgets and matched the standard run outside timing and memory. Each had one pause above 50 ms. The first took 56.52 ms at the counter on frame 499 and the second took 82.35 ms on the walk at frame 307. The cause remains open. The two route 95th percentiles were 24.81 and 22.78 ms, driving 95th percentiles were 26.49 and 22.71 ms and peak memory was 3,840 and 3,850 MiB. To repeat, add `--profile High --condition rain --cpu-workers 3` and choose a new output folder.
+
+## G16 infrastructure and skyline
+
+The [packaged replay](../Unreal/capture-g16.py) follows the metro above Agargaon and Farmgate, then drops to street level. The two trains on each section move with the game clock. Watch the red and green stripes pass behind a column, or pause and zoom out under the viaduct to check the camera.
+
+| Agargaon in daylight | Farmgate in the monsoon |
+| --- | --- |
+| [![Four-car metro train on Begum Rokeya Sharani](g16-01.jpg)](g16-01.jpg) | [![Green cab and parallel rails above Kazi Nazrul Islam Avenue](g16-02.jpg)](g16-02.jpg) |
+
+| Mohakhali flyover | Uttara footbridge | Malibag rail crossing |
+| --- | --- | --- |
+| [![Concrete girders over the junction](g16-03.jpg)](g16-03.jpg) | [![Covered footbridge over Sonargaon Janapath](g16-04.jpg)](g16-04.jpg) | [![Rails and an open gate beside Atish Depankar Road](g16-05.jpg)](g16-05.jpg) |
+
+| Bangshal | Hatirjheel |
+| --- | --- |
+| [![A minaret above the shop roofs](g16-06.jpg)](g16-06.jpg) | [![Coral arches and hangers beside the water](g16-07.jpg)](g16-07.jpg) |
+
+The game places 190 metro spans on three sections of two avenues and 148 flyover spans at Mohakhali, Tejgaon, Khilgaon and Jatrabari–Gulistan. They share 220 kerbside piers. Three footbridges have stairs on both sides. Two level crossings have raised gates. The water mask and bridge links determined where 40 arches could fit beside the pavement. The city bake found 502 low roofs close enough to mapped mosques for a minaret. These are approximate placements on generated buildings.
+
+### G16 driving views
+
+The free cameras below sit just above the right-hand driver’s eye height. The [native test](../Unreal/Tests/Skyline.cpp) drove the sedan both ways under a viaduct, a flyover and a footbridge, across the rails and over the water. It used the Road 5 windshield camera to sample the next 50 map metres from the right-hand seat and checked the line back to the chase camera against the new meshes’ bounds. The 20 daylight and monsoon passes and six more passes at wider zoom cleared the structures. The test isolates clearance by removing ambient road traffic. The packaged views keep traffic in place.
+
+| Under the metro | Kurmitola Road |
+| --- | --- |
+| [![Wet lanes beneath the viaduct](g16-08.jpg)](g16-08.jpg) | [![The covered footbridge leaves both carriageways clear](g16-09.jpg)](g16-09.jpg) |
+| **Rail Gate Road, Tongi** | **Modhubag Bridge** |
+| [![Open gates beside a shop-lined street](g16-10.jpg)](g16-10.jpg) | [![View between the arches through monsoon rain](g16-11.jpg)](g16-11.jpg) |
+
+M4 and High produced 44 views at 1440 × 900. Each profile used the same eleven cameras at 07:11 and again in rain at 15:09. Camera records, weather and traffic counts matched between profiles. The separate HUD check covered the apartment and street.
+
+An early placement put a footbridge across the Mohakhali flyover. Another support narrowed the walking line beside a display. The fitter now checks for nearby raised roads and reserves the approaches to existing frontages. The citywide suite passed all 201 spawns, 450 apartment entrances and 600 Local guide approaches. The four sample neighbourhoods passed the walking and driving tests in both conditions. Both full-day trips reloaded at home at 06:00.
+
+### G16 packaged performance
+
+All eight Road 5 runs met the [timing and memory budgets](#provisional-budgets-for-the-next-graphics-pass). The Mac Development package ran at 1440 × 900 on a 16 GiB Apple M4 with isolated saves, HUD, audio and VSync off. These timings cover the standard Road 5 route. The skyline drives above test clearance separately.
+
+| Profile | Condition | Median ms | Route 95th ms | Drive 95th ms | Over 50 ms | Peak MiB | Background CPU |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4 | Daylight | 8.51 | 10.00 | 9.90 | 0 | 3,808 | 7.24% |
+| High | Daylight | 12.43 | 14.40 | 13.83 | 0 | 3,800 | 5.98% |
+| M4 | Sunset | 9.91 | 11.78 | 12.17 | 0 | 3,752 | 6.55% |
+| High | Sunset | 15.59 | 18.07 | 19.08 | 0 | 3,813 | 4.57% |
+| M4 | Night | 9.74 | 11.42 | 11.94 | 0 | 3,750 | 6.43% |
+| High | Night | 15.67 | 17.84 | 18.64 | 0 | 3,797 | 4.94% |
+| M4 | Monsoon | 8.71 | 12.32 | 10.74 | 0 | 3,795 | 4.34% |
+| High | Monsoon | 18.67 | 21.55 | 22.09 | 0 | 3,871 | 5.94% |
+
+All 96 checkpoints and 13,046 frame records matched [G15](#g15-packaged-performance) outside timing and memory. The longest of 12,526 measured intervals was 47.07 ms on High at night. The largest increase in route 95th percentile was 1.72 ms on M4 in the monsoon. Peak memory stayed at least 225 MiB below the 4 GiB budget.
+
+With three extra CPU workers, High monsoon repeated the same camera and simulation records at 34.31% estimated background CPU. The route 95th percentile was 28.80 ms and the driving 95th was 30.32 ms. Peak memory was 3,864 MiB. The longest interval was 46.53 ms. This run met the budgets, though the pauses seen under load in G15 remain unexplained.
+
+To compare against a local G15 capture, run `python3 capture-g1.py --shoulders --before Saved/G15/citywide --output Saved/G16/citywide` from the Unreal directory. For the loaded repeat use `python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G16/loaded`. Choose fresh output folders for subsequent runs.

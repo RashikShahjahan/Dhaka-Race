@@ -247,6 +247,15 @@ constexpr int Frontage = 960, TeaCart = 980, ParkedBike = 981, Bricks = 982, Tan
 constexpr int Bicycle = 985, BenchPot = 986, FruitCart = 987, NoticeBin = 988, UtilityPole = 989, CableSpan = 990;
 constexpr int DrainCovers = 552, GarageRamp = 553, Transformer = 554, SchoolBoard = 555;
 constexpr int CourtyardPots = 556, ClothRack = 557, AvenueHedge = 558, LakeRail = 559;
+// skyline.py uses the same order. Only the ground fixtures occupy a site.
+constexpr float DeckHeight = 2.26f;
+enum SkylineModel
+{
+    MetroDeck = 460, FlyoverDeck, ViaductPier, PierCap, MetroCab, MetroCoach,
+    Footbridge, BridgeStairs, RailCrossing, RailGate, LakeArch, Minaret
+};
+inline bool skylineBase(int id) { return id == ViaductPier || id == BridgeStairs || id == RailGate || id == LakeArch; }
+inline bool skylineModel(int id) { return id >= MetroDeck && id <= Minaret; }
 // Inset trade windows and paired counter displays in shopfronts.py.
 constexpr int FirstShopWindow = 420, FirstCounter = 452, LastCounter = FirstCounter + 6;
 inline bool tradeWindow(int id) { return id >= FirstShopWindow && id < FirstCounter; }
@@ -254,7 +263,7 @@ inline bool neighbourhoodProp(int id) { return id >= CourtyardPots && id <= Lake
 inline bool pavementSurface(int id) { return id == DrainCovers || id == GarageRamp; }
 inline bool streetAddition(int id)
 {
-    return (id >= Frontage && id <= CableSpan) || (id >= FirstShopWindow && id <= LastCounter) ||
+    return skylineModel(id) || (id >= Frontage && id <= CableSpan) || (id >= FirstShopWindow && id <= LastCounter) ||
            neighbourhoodProp(id) || pavementSurface(id) || id == Transformer || id == SchoolBoard;
 }
 
@@ -264,6 +273,8 @@ struct BuildingPlan
     static constexpr uint8_t Construction = 40, Weathered = 41, Planted = 42;
     Streetscape frontage;
     uint8_t course, crown, floors;
+    bool minaret() const { return (crown & 64) != 0; }
+    int setback() const { return (crown >> 4) & 3; }
     int roof() const { return 861 + (crown & 15); }
     int row(int level, int floor = 0) const
     {
@@ -295,7 +306,7 @@ inline bool buildingModule(int id)
 struct Site
 {
     bool parkedCar() const { return model == 38 || model == 40 || model == 42; }
-    bool solid() const { return model <= 16 || model == 19 || model == 21 || parkedCar() ||
+    bool solid() const { return model <= 16 || model == 19 || model == 21 || skylineBase(model) || parkedCar() ||
                                 (model >= TeaCart && model <= NoticeBin) || neighbourhoodProp(model) || tradeWindow(model); }
     V2 point;
     float yaw, w, h, d;
@@ -364,10 +375,17 @@ struct SignalPost
     int node;
     V2 point, approach;
 };
+struct Overpass
+{
+    int model;
+    V3 origin;
+    float yaw, length;
+};
 struct Block
 {
     vector<SignalPost> signals;
     vector<int> sites, edges, corridors, ownedEdges, ramps;
+    vector<Overpass> spans;
     vector<Block*> roadOwners;
     int road = 0;
     uint64_t lastDraw = 0;

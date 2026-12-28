@@ -15,6 +15,8 @@ with patch.object(sys, 'path', [str(capture['ROOT']), *sys.path]):
     transport = runpy.run_path(str(capture['ROOT'] / 'capture-g5.py'))
     streets = runpy.run_path(str(capture['ROOT'] / 'capture-g6.py'))
     interiors = runpy.run_path(str(capture['ROOT'] / 'capture-g7.py'))
+    from capture_views import district_records, verify_cameras
+    skyline = runpy.run_path(str(capture['ROOT'] / 'capture-g16.py'))
     identity = runpy.run_path(str(capture['ROOT'] / 'capture-g15.py'))
     guide = runpy.run_path(str(capture['ROOT'] / 'capture-g10.py'))
     animation = runpy.run_path(str(capture['ROOT'] / 'capture-g8.py'))
@@ -38,7 +40,7 @@ class CaptureTest(unittest.TestCase):
     def test_neighbourhood_views(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
-            read = identity['district_records']
+            read = district_records
             shots = identity['SHOTS']
             self.assertEqual(len(shots), 8)
             for condition, clock, rain in [('day', 431, 0), ('rain', 67149, 1)]:
@@ -49,7 +51,7 @@ class CaptureTest(unittest.TestCase):
                          f'eye {i} 0.6 2 forward 1 0 0\n' for i, name in enumerate(shots.values(), 1)]
                 log.write_text(''.join(lines))
                 self.assertEqual(read(log, shots).keys(), shots.keys())
-            identity['verify_cameras'](root)
+            verify_cameras(root)
             for bad in ['', lines[0]*2, ''.join(lines).replace('Gulshan', 'Banasree'),
                         ''.join(lines).replace('traffic 70', 'traffic 0')]:
                 log.write_text(bad)
@@ -59,7 +61,19 @@ class CaptureTest(unittest.TestCase):
                 log.write_text(''.join(lines).replace(before, after))
                 read(log, shots)
                 with self.assertRaises(ValueError):
-                    identity['verify_cameras'](root)
+                    verify_cameras(root)
+
+    def test_skyline_views(self):
+        shots = skyline['SHOTS']
+        self.assertEqual(len(shots), 11)
+        with TemporaryDirectory() as tmp:
+            log = Path(tmp) / 'day.log'
+            log.write_text(''.join(f'District {name} frame {i} minute 431 rain 0.000 traffic 12 '
+                                   f'eye {i} 0.29 2 forward 1 0 0\n'
+                                   for i, name in enumerate(shots.values(), 1)))
+            self.assertEqual(district_records(log, shots, 'G16').keys(), shots.keys())
+            with self.assertRaises(ValueError):
+                district_records(log, shots, 'G15')
 
     def test_guide_records(self):
         with TemporaryDirectory() as tmp:

@@ -68,9 +68,11 @@ bool clearVerge(const City& city, const Site& prop, int bx, int by)
     return true;
 }
 
+} // namespace
+
 // Check the actual bases, including poles whose span is indexed in a
 // neighbouring tile. Keep the fitted counters and their viewing lanes free.
-bool clearPad(const City& city, const Site& pad, int support = -1)
+bool clearPad(const City& city, const Site& pad, int support)
 {
     V2 f = forward(pad.yaw);
     float radius = .5f * (pad.w + pad.d);
@@ -121,6 +123,11 @@ bool clearPad(const City& city, const Site& pad, int support = -1)
                 if ((s.model <= 16 || s.model == 19) &&
                     overlaps(s.point - axis * (.5f * s.d + .2f), axis, .5f * s.w + .09f, .2f))
                     return false;
+                // At a crossing the new support can approach an existing
+                // frontage at right angles. Preserve its full walking lane.
+                if (skylineBase(pad.model) && (neighbourhoodProp(s.model) || tradeWindow(s.model)) &&
+                    overlaps(s.point - axis * (.59f - WalkingOffset), axis, .5f * s.w + .16f, .08f))
+                    return false;
                 if (auto it = city.localStops.find(j); it != city.localStops.end())
                     for (const auto& stop : it->second)
                         if (overlaps(stop.handoff - axis * .45f, axis, .48f, .65f))
@@ -150,6 +157,8 @@ void addPad(City& city, Site pad)
     }
 }
 
+namespace
+{
 void fitRamp(City& city, V2 kerb, V2 out)
 {
     constexpr float run = .11f, width = .48f;
@@ -789,6 +798,7 @@ void City::dressStreets(const std::map<string, int>& signs)
     for (float x : {32.f, 66.f, 82.f, 125.f})
         fitPavement(*this, Banasree::street(x, -4.5f), Banasree::axis(1).side() * -1, CourtyardPots, .17f);
     fitNeighbourhoods(*this);
+    fitSkyline();
     siteDetail.resize(sites.size());
 
     // A block shares a planting mix. Use the tree position, never the

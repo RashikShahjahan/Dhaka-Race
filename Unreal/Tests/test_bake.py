@@ -248,6 +248,34 @@ class BakeTest(unittest.TestCase):
             self.assertAlmostEqual(max(y), 2*radius)
             self.assertAlmostEqual((min(z)+max(z))/2, hub)
 
+    def test_skyline(self):
+        import skyline
+        parts = list(skyline.modules())
+        self.assertEqual([slot for slot, _, _ in parts], list(range(460, 472)))
+        for slot, name, mesh in parts:
+            with self.subTest(name=name):
+                xyz, normals, tint, uv, _, faces, _, _ = mesh
+                x, y, z = zip(*struct.iter_unpack('<3f', xyz))
+                self.assertEqual((len(normals), len(tint), len(uv)), (len(x)*12, len(x)*4, len(x)*8))
+                self.assertTrue(all(i < len(x) for i, in struct.iter_unpack('<I', faces)))
+                self.assertTrue(all(u == -2 for u, v in struct.iter_unpack('<2f', uv)))
+                if slot in (460, 461, 463, 466, 468):
+                    self.assertAlmostEqual(max(z)-min(z), 1, delta=.001)
+                if slot in (464, 465):
+                    self.assertLess(max(x)-min(x), .61)  # opposing track centres
+                    self.assertLess(max(z)-min(z), 2.09)
+                    self.assertAlmostEqual(min(y), 0, delta=.001)
+
+    def test_mosque_roofs(self):
+        from skyline import mosque_roofs
+        plans = bytearray([0, 2, 48, 3, 0, 40, 6, 2, 0, 3, 19, 4, 0, 3, 19, 1])
+        sites = [(0, 0, 0, 2, 3, 2, 17)] + [(x, 0, 0, 2, 3, 2, 1) for x in (-2, -1, -.5, 8)]
+        pins = [dict(x=-1, z=0, category='Mosque'), dict(x=8, z=0, category='School')]
+        original = plans.copy()
+        mosque_roofs(pins, sites, plans, 1)
+        original[2] |= 64
+        self.assertEqual(plans, original)
+
     def test_streetscape(self):
         from streetscape import additions
         modules = street_modules(ROOT/'Data/Art/Blender')
@@ -743,7 +771,7 @@ class BakeTest(unittest.TestCase):
             # Verify the game sees the changed fields, not merely different compressed bytes.
             src = ROOT / 'Source/DhakaLife'
             probe = project / 'probe'
-            modules = ('City', 'Culture', 'Infrastructure', 'Streetscape', 'Navigation', 'Traffic', 'Commutes',
+            modules = ('City', 'Culture', 'Infrastructure', 'Streetscape', 'Skyline', 'Navigation', 'Traffic', 'Commutes',
                        'Population', 'Commerce', 'Household', 'Social', 'Weather')
             sources = [src / (name + '.cpp') for name in modules]
             subprocess.run(['clang++', '-std=c++20', '-I', src, *sources, '-x', 'c++', '-', '-lz',

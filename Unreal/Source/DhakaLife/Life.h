@@ -139,6 +139,7 @@ struct Scene
     vector<int> openedFlats{};
     void drawTransfer();
     void followCamera();
+    void clearOverhead(V3 anchor);
     void clearCrowd();
     void interiorCamera(int shell, V3 feet, float yaw, float zoom);
     void drawSignals();

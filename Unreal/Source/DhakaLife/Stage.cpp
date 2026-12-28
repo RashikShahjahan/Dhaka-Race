@@ -551,7 +551,7 @@ void FDhakaStage::UpdateStreetContact()
             Field->stamp(Trunk, {1, 0}, Radius, Radius, .61f);
         }
         else if (D.Id == 19 || D.Id == ParkedBike || D.Id == Bricks || D.Id == TeaCart ||
-                 (D.Id >= Bicycle && D.Id <= NoticeBin) || neighbourhoodProp(D.Id) ||
+                 (D.Id >= Bicycle && D.Id <= NoticeBin) || neighbourhoodProp(D.Id) || skylineBase(D.Id) ||
                  (tradeWindow(D.Id) && FMath::IsNearlyEqual(D.Origin.Y, PavingHeight)))
         {
             const auto& M = Game.city.meshes.at(D.Id);

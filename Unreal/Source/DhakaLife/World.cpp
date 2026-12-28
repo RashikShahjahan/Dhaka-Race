@@ -753,6 +753,8 @@ void Scene::street()
         followCamera();
     else
         avatar.armLength = 100;
+    if (!wide && camera.Position.Y > 1.79f && !avatar.onFoot())
+        clearOverhead(at(avatar.center, avatar.bus >= 0 || followingBus ? .58f : .33f));
     auto& land = draw(26, at({102.4f, 166.4f}, TerrainHeight), 0, {1280, 1, 1280});
     land.Ground = 1;
     land.Texture = avatar.zoom > 28 ? -1 : -2;
@@ -821,6 +823,39 @@ void Scene::street()
             float k = std::min({.195f, 8 / size.X, 7 / size.Z});
             if (!blocked(p, size.X * k, size.Z * k, 0))
                 site(200 + i, p, 0, {size.X * k, size.Y * .195f, size.Z * k});
+        }
+    // Train spacing is measured along the guideway. Sample both bogies
+    // so each car turns independently through a bend. The game clock
+    // freezes and restores the service without extra save state.
+    if (!wide && sim.clock % 1440 >= 360 && sim.clock % 1440 < 1320)
+        for (const auto& route : city.viaducts)
+        {
+            auto position = [&](float metres)
+            {
+                auto it = std::upper_bound(route.cumulative.begin(), route.cumulative.end(), metres);
+                int k = std::clamp(int(it - route.cumulative.begin()), 1, int(route.nodes.size()) - 1);
+                V2 a = city.nodes[route.nodes[k-1]], b = city.nodes[route.nodes[k]];
+                return (a + (b-a).unit() * (metres - route.cumulative[k-1])) * Units;
+            };
+            // Stagger trains on opposite tracks, with a short dwell and
+            // a reversal at each terminus. Both ends carry a driving cab.
+            constexpr float spacing = 2.08f / Units, end = spacing * 2;
+            float run = route.length() - 2 * end;
+            for (int side : {-1, 1})
+            {
+                float phase = std::fmod((sim.clock % 1440 + sim.fraction) * 216 + (side > 0 ? run : 0), 2*run + 144);
+                float lead = end + std::clamp(std::min(phase, 2*run + 72 - phase), 0.f, run);
+                if (!visible(position(lead), 6))
+                    continue;
+                for (int car = 0; car < 4; ++car)
+                {
+                    float distance = lead + (car-1.5f)*spacing;
+                    V2 dir = (position(distance+8.5f) - position(distance-8.5f)).unit();
+                    V2 pos = position(distance) + dir.side() * (.305f * side);
+                    draw(car == 0 || car == 3 ? MetroCab : MetroCoach, at(pos, DeckHeight + .282f),
+                         dir.yaw() + (car == 0 ? 180 : 0)).Texture = Frontage;
+                }
+            }
         }
     const auto calendar = sim.today();
     const bool serving = sim.openNow();
@@ -893,6 +928,10 @@ void Scene::street()
             if (!wide && !followingIndoors)
                 for (const auto& post : b.signals)
                     obstacles.push_back({post.point, post.approach, .04f, .04f});
+            if (!wide)
+                for (const auto& part : b.spans)
+                    if (visible(part.origin.flat(), part.length * .5f + .8f))
+                        draw(part.model, part.origin, part.yaw, {1, 1, part.length}).Texture = Frontage;
             for (Block* owner : b.roadOwners)
                 if (owner->lastDraw != roadFrame)
                 {
@@ -1015,7 +1054,7 @@ void Scene::street()
                     continue;
                 if (avatar.onFoot() && menus.panel == Panel::None)
                     actions.offerSite(j);
-                if (streetAddition(s.model) && (s.point - avatar.center).length() > 12)
+                if (streetAddition(s.model) && !skylineBase(s.model) && (s.point - avatar.center).length() > 12)
                     continue;
                 if (s.model == 22)
                 {
@@ -1405,10 +1444,10 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
     for (int i = 0; i < plan.floors; ++i)
     {
         float y = base + 3.2f * i;
-        if (plan.floors >= 4 && i == plan.floors * 3 / 4 && plan.crown >= 16)
+        if (plan.floors >= 4 && i == plan.floors * 3 / 4 && plan.setback())
         {
             part(SetbackSlab, y - .01f, 1);
-            width -= .10f * (plan.crown >> 4);
+            width -= .10f * plan.setback();
         }
         part(plan.row(level, i), y, width);
     }
@@ -1422,6 +1461,12 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
     part(plan.roof() + (level == 2 ? 10 : 0), deck, width);
     if (int id = plan.roofDetail(level))
         part(id, deck + .22f, width);
+    if (plan.minaret())
+    {
+        V2 f = forward(s.yaw);
+        V2 corner = s.point + f.side() * (.31f * s.w) - f * (.31f * s.d);
+        draw(Minaret, at(corner, deck * unit), s.yaw).Texture = Frontage;
+    }
     if (pixels < 95 || s.w <= 1 || s.d <= 1)
         return;
     unsigned seed = weatherSeed(s.shopSeed());
@@ -1454,7 +1499,7 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
     }
     // Frame roofs have a clear deck for the unfinished storey. Keep tanks
     // on the front half, clear of the rear stair head and sawtooth monitors.
-    if (plan.roofDetail(level))
+    if (plan.minaret() || plan.roofDetail(level))
         return;
     int roof = plan.crown & 15;
     bool frame = roof == 6 && (seed >> 3) % 3 != 0;

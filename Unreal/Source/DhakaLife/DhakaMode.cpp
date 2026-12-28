@@ -115,8 +115,24 @@ static constexpr FStreetView IdentityViews[] = {
     {TEXT("Hatirjheel"), 1189.354f, 3944.557f, 0.455f, -116, 4, .8f, true},
     {TEXT("Hatirjheel"), 1293.169f, 3754.926f, 0.558f, -97, 6, .8f, true},
 };
+// The last four sightlines start at sedan eye height over the asphalt.
+// Use a free lens without a car body for these inspections.
+static constexpr FStreetView SkylineViews[] = {
+    {TEXT("Agargaon"), -1816, 3112, 2.45f, 126, 10, 2.28f, true},
+    {TEXT("Farmgate"), -731, 5387, 2.64f, 175, 6, 1.7f, true},
+    {TEXT("Mohakhali"), -152, 2256, 1.48f, -146, -5, 1.9f, true},
+    {TEXT("Uttara"), -2682.65f, -8267.5f, 1.38f, 103, -6, 1.78f, true},
+    {TEXT("Malibag"), 1382.61f, 5563.62f, .29f, 124, 13, 1.39f, true},
+    {TEXT("Bangshal"), 672, 9460, 3.1f, -33, -16, 2.44f, true},
+    {TEXT("Hatirjheel"), 934, 4329, .61f, -13, 9, 2.42f, true},
+    {TEXT("Rokeya"), -2308.5f, 1455, .29f, 158.54f, 0, 1.45f, true},
+    {TEXT("Kurmitola"), -798.49f, 856.21f, .29f, 9.98f, 0, 2.66f, true},
+    {TEXT("Tongi"), 777.75f, -10049.03f, .28f, 7.43f, 0, 1.29f, true},
+    {TEXT("Modhubag"), 933.5f, 4329, .29f, -60.33f, 0, 1.68f, true},
+};
 static TConstArrayView<FStreetView> StreetPassViews(int32 Pass)
 {
+    if (Pass == 16) return SkylineViews;
     if (Pass == 15) return IdentityViews;
     if (Pass == 14) return TrafficViews;
     if (Pass == 13) return ShopViews;
@@ -260,7 +276,8 @@ bool FDhakaStage::Start()
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
-    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG15")) ? 15 :
+    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG16")) ? 16 :
+                 FParse::Param(FCommandLine::Get(), TEXT("DhakaG15")) ? 15 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG14")) ? 14 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG13")) ? 13 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG12")) ? 12 :
@@ -828,7 +845,7 @@ void FDhakaStage::Tick(float Dt)
                                                   : Dhaka::Banasree::street(View.X, 0);
                     Game.avatar.yaw = View.Map ? View.Turn : Dhaka::Banasree::axis(View.X).yaw() + View.Turn;
                     Game.avatar.zoom = View.Size;
-                    if (StreetPass == 14 || StreetPass == 15)
+                    if (StreetPass >= 14)
                     {
                         Game.transport.traffic.clear();
                         Game.transport.refreshIn = 0;
@@ -2371,11 +2388,11 @@ void FDhakaStage::Tick(float Dt)
             if (SmokeFrame % BuildingFrames == 0)
             {
                 FString File = FString::Printf(TEXT("G%d-%s.png"), StreetPass, View.Name);
-                if (StreetPass == 15)
+                if (StreetPass >= 15)
                 {
                     const auto& C = Game.scene.camera;
                     const int32 Number = SmokeFrame / BuildingFrames;
-                    File = FString::Printf(TEXT("G15-%02d.png"), Number);
+                    File = FString::Printf(TEXT("G%d-%02d.png"), StreetPass, Number);
                     UE_LOG(LogTemp, Display, TEXT("District %s frame %d minute %d rain %.3f traffic %d eye %.5f %.5f %.5f forward %.5f %.5f %.5f"),
                            View.Name, Number, Game.sim.clock, Game.sim.weather.rain, int32(Game.transport.traffic.size()),
                            C.Position.X, C.Position.Y, C.Position.Z, C.Forward.X, C.Forward.Y, C.Forward.Z);

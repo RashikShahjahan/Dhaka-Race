@@ -5,7 +5,7 @@ export DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer
 work=$(mktemp -d)
 trap 'rm -f "$work/test" "$work/test.sav" "$work/test.sav.tmp" "$work/preview.pcm"; rmdir "$work"' EXIT
 src=Source/DhakaLife
-simulation=("$src"/{City,Culture,Infrastructure,Streetscape,Navigation,Traffic,Commutes,Player,Population,Commerce,Household,Residents,Social,Weather}.cpp)
+simulation=("$src"/{City,Culture,Infrastructure,Streetscape,Skyline,Navigation,Traffic,Commutes,Player,Population,Commerce,Household,Residents,Social,Weather}.cpp)
 compiler=(xcrun clang++ -std=c++20 -O2 -Wall -Wextra -Werror -I"$src")
 case "${1:-}" in
     --systems)
@@ -15,10 +15,11 @@ case "${1:-}" in
     ""|--population) test_source=Tests/Native.cpp ;;
     --traffic) test_source=Tests/Traffic.cpp ;;
     --g1) test_source=Tests/Banasree.cpp ;;
+    --g16) test_source=Tests/Skyline.cpp ;;
     --g10) test_source=Tests/Day.cpp ;;
     --benchmark) test_source=Tests/Benchmark.cpp ;;
     --audio) test_source=Tests/Soundscape.cpp; python3 soundscape.py ;;
-    *) echo "Usage: $0 [--systems|--g1|--g10|--traffic|--benchmark|--audio|--population]" >&2; exit 2 ;;
+    *) echo "Usage: $0 [--systems|--g1|--g10|--g16|--traffic|--benchmark|--audio|--population]" >&2; exit 2 ;;
 esac
 python3 bake.py
 if [[ "$test_source" == Tests/Native.cpp ]]; then python3 lead_models.py; fi

@@ -14,6 +14,7 @@ import sys
 import tempfile
 
 import world
+import skyline
 from palette import SWATCHES, paint as P
 from models import STREET, STRIDES, TRAFFIC, block, models, number, read, text
 
@@ -253,7 +254,7 @@ def build(data, work, output, inspect=None):
     landmarks = [(i, p['style']) for i, p in enumerate(places) if p['kind'] == 'landmark']
     sources = [data / 'Art/Details.gz', data / 'Art/Transit.png', data / 'Art/Shopfronts.png',
                data / 'Art/Trades.json', ROOT / 'shopfronts.py',
-               ROOT / 'streetscape.py', ROOT / 'buildings.py', ROOT / 'rooftops.py', ROOT / 'palette.py', SWATCHES]
+               ROOT / 'skyline.py', ROOT / 'streetscape.py', ROOT / 'buildings.py', ROOT / 'rooftops.py', ROOT / 'palette.py', SWATCHES]
     sources.extend(sorted((city / 'Models').glob('*.glb')))
     sources.extend(sorted((data / 'Art/PolyHaven').glob('*.glb')))
     sources.extend(sorted((data / 'Art/Blender').glob('*.glb')))
@@ -306,6 +307,7 @@ def build(data, work, output, inspect=None):
 
     code.append((ROOT / 'world.py').read_bytes())
     sites, summary, architecture = world.scenery(layout, rules, sizes, cached, spawn_points)
+    skyline.mosque_roofs(table(city, 'venues')['venues'], world.SITE.iter_unpack(sites), architecture, world.UNITS)
     (work / 'districts.json').write_text(json.dumps(summary, indent=2, ensure_ascii=False) + '\n')
 
     # gzread transparently continues into the second gzip member. Studio.gz holds
@@ -344,7 +346,7 @@ def digest(path):
 
 def fingerprint(data):
     city = data / 'City'
-    files = [ROOT / name for name in ('bake.py', 'world.py', 'models.py', 'buildings.py', 'streetscape.py', 'shopfronts.py', 'layout.cpp', 'Source/DhakaLife/LifeTypes.h')]
+    files = [ROOT / name for name in ('bake.py', 'world.py', 'models.py', 'buildings.py', 'streetscape.py', 'skyline.py', 'shopfronts.py', 'layout.cpp', 'Source/DhakaLife/LifeTypes.h')]
     files.extend((ROOT / 'palette.py', ROOT / 'rooftops.py', SWATCHES))
     files.extend(city / name for name in ('dhaka.bin', 'routines.sha256', 'census.json',
                                           'places.json', 'world.json', 'contacts.json',

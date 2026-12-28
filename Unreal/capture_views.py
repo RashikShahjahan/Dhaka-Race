@@ -1,4 +1,5 @@
 """Collect smoke-test views from an isolated Mac Development game."""
+import argparse
 import csv
 import math
 from pathlib import Path
@@ -17,7 +18,7 @@ DISTRICTS = ('Old Dhaka', 'Gulshan', 'Mirpur', 'Dhanmondi', 'Sadarghat', 'Banasr
 VIEWS = {36: 'Close-up', 46: 'Street', 76: 'Across the road', 106: 'Roofline'}
 
 
-def district_records(log, identity=None):
+def district_records(log, identity=None, series='G15'):
     rows = {}
     cameras = []
     pattern = (r'District (.+?) frame (\d+) minute (\d+) rain ([\d.]+) traffic (\d+) '
@@ -29,7 +30,7 @@ def district_records(log, identity=None):
         if identity is None:
             key = f'District-{DISTRICTS.index(name)}-{frame}'
         else:
-            key = f'G15-{int(frame):02d}'
+            key = f'{series}-{int(frame):02d}'
             if identity.get(key) != name or not int(traffic):
                 raise ValueError(f'Unexpected neighbourhood or empty traffic for {key} in {log}')
         if key in rows:
@@ -74,7 +75,7 @@ def capture(out, name, flags, shots, profile='High'):
                   'Dhaka body:', 'Dhaka expression:')
         if 'LogTemp: Error:' in text or 'Failed to compile Material' in text or not all(c in text for c in checks):
             raise ValueError(f'Check character and animation setup in {log}')
-        if any(flag in flags for flag in ('-DhakaPortraits', '-DhakaLineup', '-DhakaFitting', '-DhakaG8', '-DhakaG14', '-DhakaG15')):
+        if any(flag in flags for flag in ('-DhakaPortraits', '-DhakaLineup', '-DhakaFitting', '-DhakaG8', '-DhakaG14', '-DhakaG15', '-DhakaG16')):
             if any(Path(userdir).rglob('*.sav')):
                 raise ValueError(f'Preview wrote a save. See {log}')
         if '-DhakaG8Motion' in flags:
@@ -111,3 +112,40 @@ h2{margin-top:2em}a{color:#116354}small{display:block}
                         f'<small>{records.get(shot, "")}</small></figcaption></figure>')
         html.append('</section>')
     (out / 'index.html').write_text('\n'.join(html) + '</html>\n')
+
+
+def verify_cameras(out):
+    poses = {}
+    for condition, minute, rain in [('day', 431, 0), ('rain', 67149, 1)]:
+        with (out / condition / f'{condition}.csv').open() as stream:
+            for row in csv.DictReader(stream):
+                key = row['frame']
+                pose = tuple(row[k] for k in ('x', 'y', 'z', 'fx', 'fy', 'fz'))
+                if (int(row['minute']) != minute or float(row['rain']) != rain or
+                        poses.setdefault(key, pose) != pose):
+                    raise ValueError(f'Unexpected weather, time or camera for {condition} view {key}')
+
+
+def street_gallery(series, heading, shots, description):
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument('--profile', choices=('M4', 'High'), default='High')
+    parser.add_argument('--output', type=Path, help='New directory for screenshots and camera records')
+    args = parser.parse_args()
+    CONTAINER.mkdir(parents=True, exist_ok=True)
+    base = ROOT / 'Saved' / series
+    base.mkdir(parents=True, exist_ok=True)
+    out = args.output or Path(tempfile.mkdtemp(dir=base, prefix=args.profile+'-'))
+    if args.output:
+        out.mkdir(parents=True)
+    print(out.resolve(), flush=True)
+    groups, records = [], {}
+    for condition, title in [('day', 'Daylight'), ('rain', 'Monsoon')]:
+        folder = out / condition
+        folder.mkdir()
+        capture(folder, condition, [f'-Dhaka{series}', f'-DhakaG1={condition}'], shots, args.profile)
+        rows = district_records(folder / f'{condition}.log', shots, series)
+        records.update({f'{condition}/{shot}': row for shot, row in rows.items()})
+        groups.append((title, f'{condition}/{condition}', {f'{condition}/{s}': c for s, c in shots.items()}))
+    verify_cameras(out)
+    gallery(out, groups, records, args.profile, heading)
+    return out

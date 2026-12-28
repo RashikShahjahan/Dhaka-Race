@@ -33,6 +33,20 @@ struct Boom
             fraction = near;
     }
 
+    void overhead(const City& city, const Block& tile)
+    {
+        if (anchor.Y + ray.Y < 1.79f)
+            return;
+        for (const auto& part : tile.spans)
+        {
+            if (part.model == RailCrossing)
+                continue;
+            const auto& mesh = city.meshes.at(part.model);
+            box(part.origin.flat(), forward(part.yaw), {mesh.size.X, mesh.size.Y, part.length},
+                part.origin.Y + mesh.pivot.Y);
+        }
+    }
+
     void block(V3 corner, V3 size)
     {
         box((corner + size * .5f).flat(), {0, -1}, size, corner.Y);
@@ -62,6 +76,21 @@ struct Boom
         return anchor + ray * (arm / length);
     }
 };
+}
+
+// The standard driving camera already fits below the piers. When
+// zooming out, stop the lens just below any span crossing its sightline.
+void Scene::clearOverhead(V3 anchor)
+{
+    Boom boom{anchor, camera.Position - anchor, .06f};
+    for (int x = -1; x <= 1; ++x)
+        for (int y = -1; y <= 1; ++y)
+        {
+            auto it = city.blocks.find({int(std::floor(anchor.X / 16)) + x, int(std::floor(-anchor.Z / 16)) + y});
+            if (it == city.blocks.end()) continue;
+            boom.overhead(city, it->second);
+        }
+    camera.Position = anchor + boom.ray * boom.fraction;
 }
 
 void Scene::interiorCamera(int shell, V3 feet, float yaw, float zoom)
@@ -142,6 +171,7 @@ void Scene::followCamera()
                 {int(std::floor(avatar.center.X / 16)) + x, int(std::floor(avatar.center.Y / 16)) + y});
             if (it == city.blocks.end())
                 continue;
+            boom.overhead(city, it->second);
             for (int j : it->second.sites)
             {
                 auto& s = city.sites[j];

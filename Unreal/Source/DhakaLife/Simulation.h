@@ -165,6 +165,8 @@ struct City
     vector<vector<int>> graph{};
     vector<float> junctionWidth{};
     vector<Street> streets{};
+    vector<Route> viaducts{};
+    void fitSkyline();
     vector<vector<int>> arms{}; // street indices parallel to graph neighbours
     vector<Place> places{};
     vector<Item> catalog{};
