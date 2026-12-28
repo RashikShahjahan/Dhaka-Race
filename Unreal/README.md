@@ -539,6 +539,19 @@ The [baker](streetscape.py) adds a tied service bundle to the existing cable spa
 
 Run `./test-native.sh` to check coverage, ramp heights, passing space, apartments and shop access. Run `./test-native.sh --g1` to check the Road 5 placements, the gate approach and both shoulders at the tea handoff in daylight and rain. The [packaged replay](#shoulder-camera-playtest) measures the route separately.
 
+### G13 shops and Bangla lettering
+
+Run the [shop preview](../docs/banasree.md#g13-shops-and-bangla-lettering) after rebuilding with `./build-mac.sh`. The ten views include the Local guide tea counter on Road 5, two Old Dhaka shop pairs, a tin-roofed tong near Hatirjheel and a pharmacy and coaching centre in Gulshan. Copy `Saved/G13-*.png` between runs to keep both sets.
+
+```sh
+./Play.command -DhakaG13 -DhakaProfile=High -RenderOffscreen -unattended -nosound
+./Play.command -DhakaG13 -DhakaProfile=High -DhakaG1=rain -RenderOffscreen -unattended -nosound
+```
+
+[World.cpp](Source/DhakaLife/World.cpp) fits one of 32 shop windows beside an office entrance or on selected apartment buildings. The position of the lot determines the trade and which side of the lobby it occupies. These displays are scenery. The seven retail ground floors keep their original bilingual signs, stock and interactions. Their counter panels sit below the ledge. The guide stripe continues over the front edge of each scallop so you can count the stripes from the pavement.
+
+Edit the names, taglines and paint in [Trades.json](Data/Art/Trades.json) and their displays in [shopfronts.py](shopfronts.py). Keep row order stable to preserve the shop at each address. The baker uses IDs 420–451 for the windows and 452–458 for the counter pairs. From the repository root, run `swift Tools/shopfronts.swift` to render the lettering on macOS, then `python3 Unreal/bake.py`. Run `python3 -m unittest Unreal.Tests.test_shopfronts` to check the prints and mesh bounds and `./Unreal/test-native.sh` for placement, access and canopy colours.
+
 ### Lot editor
 
 Run `python3 bake.py --inspect "Banani 11"` and open [editor.html](Intermediate/Dhaka/editor.html) locally. Select the stall in **Find placed object** to see the bundled placement. You can substitute any district name from `places.json`. Drag to pan, scroll to zoom and select a lot. You can hide or restore it, choose another model in the same category or set a building height multiplier. The map shows footprints and override outlines. The game renders the selected models and heights after baking.

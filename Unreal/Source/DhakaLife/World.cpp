@@ -347,28 +347,34 @@ Mesh stripedCanopy(const StreetProfile& profile)
             n.Z -= .23f * n.Y;
             n = n * (1 / std::sqrt(n.dot(n)));
         }
-        // One scallop per stripe. Match the stitched edges on the Blender
-        // storefronts, keeping the lowest point above the original hem.
-        constexpr int steps = 8;
-        for (int i = 0; i <= steps; ++i)
+        // Carry the phone's stripe down each scallop so a pedestrian can
+        // count the stripes from below the roof. Split the edges at the
+        // colour changes to prevent the trim bleeding into the cloth.
+        auto scallop = [&](float left, float right, int steps, int colour)
         {
-            float t = float(i) / steps;
-            float u = x + t * bay;
-            float y = -.024f - .029f * (4 * t * (1 - t));
-            int k = int(mesh.verts.size());
-            for (auto v : {V3{u, .012f, -.361f}, V3{u, y, -.366f},
-                           V3{u, y, -.366f}, V3{u, y - .008f, -.369f}})
+            for (int i = 0; i <= steps; ++i)
             {
-                mesh.verts.push_back(v);
-                mesh.normals.push_back({0, 0, -1});
-                mesh.uv.push_back({-2, 0});
+                float t = left + (right - left) * i / steps;
+                float u = x + t * bay;
+                float y = -.024f - .029f * (4 * t * (1 - t));
+                int k = int(mesh.verts.size());
+                for (auto v : {V3{u, .012f, -.361f}, V3{u, y, -.366f},
+                               V3{u, y, -.366f}, V3{u, y - .008f, -.369f}})
+                {
+                    mesh.verts.push_back(v);
+                    mesh.normals.push_back({0, 0, -1});
+                    mesh.uv.push_back({-2, 0});
+                }
+                for (int tint : {colour, colour, Palette::Mango, Palette::Mango})
+                    mesh.colors.push_back(rgb(tint));
+                if (i)
+                    for (int a : {k - 4, k - 2})
+                        mesh.tris.insert(mesh.tris.end(), {a, a + 4, a + 1, a + 1, a + 4, a + 5});
             }
-            for (int colour : {profile.cloth, profile.cloth, Palette::Mango, Palette::Mango})
-                mesh.colors.push_back(rgb(colour));
-            if (i)
-                for (int a : {k - 4, k - 2})
-                    mesh.tris.insert(mesh.tris.end(), {a, a + 4, a + 1, a + 1, a + 4, a + 5});
-        }
+        };
+        scallop(0, .37f, 3, profile.cloth);
+        scallop(.37f, .63f, 2, profile.trim);
+        scallop(.63f, 1, 3, profile.cloth);
     }
     for (float x : {-.47f, .46f})
         appendBox(mesh, {x, -.018f, -.35f}, .01f, .02f, .35f, 0x5d4434);
@@ -1386,6 +1392,21 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
         return;
     unsigned seed = weatherSeed(s.shopSeed());
     auto style = plan.frontage;
+    // The retail counters keep their address and bilingual fascia. Office
+    // and residential wings take a separate window opposite the notice post.
+    // Fit the projection inside the lot, leaving the central lobby clear.
+    if (s.model <= 7 && level != 2)
+        draw(FirstCounter + s.model - 1, groundFloor.Origin, s.yaw, scale).Texture = Frontage;
+    else if (s.model >= 8 && s.model <= 13 && (s.model <= 10 || seed % 3 == 0))
+    {
+        const float x = seed % 2 ? 4.96f : -4.96f;
+        const int window = FirstShopWindow + (seed >> 8) % (FirstCounter - FirstShopWindow);
+        // Clear the office louvres or the shallower apartment screens.
+        // The front edge of the tin sheet is .62 units from its back wall.
+        const float recess = s.model <= 10 ? .36f : .73f;
+        const auto origin = groundFloor.Origin + groundFloor.X * x - groundFloor.Z * (7.5f - recess);
+        draw(window, origin, s.yaw, {scale.X, unit, scale.Z * (recess / .63f)}).Texture = Frontage;
+    }
     if (fittings)
         drawWallFittings(s, groundFloor, style, seed, plan.floors);
     V2 f = forward(s.yaw);

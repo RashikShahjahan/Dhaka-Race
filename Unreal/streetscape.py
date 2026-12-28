@@ -253,11 +253,6 @@ def frontage(style, variant, modules):
         box(0, 6.48, -.51, 14.83, .21, 2.32, 0xF1DABD)
     else:
         kit.washing(sign*3.5, rng)
-    if style in (0, 1):
-        # Awning and sign have separate pivots. Vary the print independently.
-        x = -sign*4.63
-        kit.module(modules['ShopBay'], x, 0, -.11)
-        kit.module(modules['TradeSign'], x, 2.69, -.284, 12+variant)
     if style not in (2, 4):
         # Layered paper on a narrow notice board at the end of the row.
         x = sign*6.81

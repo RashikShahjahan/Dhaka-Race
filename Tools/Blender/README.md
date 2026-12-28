@@ -90,7 +90,7 @@ Open [Dhaka.blend](Dhaka.blend) for the two rickshaws, the façade modules, tea 
 | Driver, Passenger, Rider, BrakeLight, Indicator | Seated occupants and active lamp overlays. |
 | Launch | Passenger launch on the Buriganga. Mesh 23 keeps the original river routes. |
 | GalleryBay, SunScreen, BrickScreen | Old Dhaka galleries, Gulshan sun shades and Dhanmondi verandas. These dress the first storey of modular buildings. |
-| ShopBay, TradeSign, ChaCart | Mixed and Old Dhaka shops and pavement tea carts. Tea carts are decorative. |
+| ShopBay, TradeSign, ChaCart | The pavement tea cart uses TradeSign. ShopBay remains in the library as a reference for the [G13 windows](../../Unreal/shopfronts.py). |
 | TeaTable, CafeChair | Flowered tables and piped chairs in tea houses and restaurants. |
 | Sofa, Settee, TravelBench | Lobby sofa with loose cushions, two-seat bank and salon settee, three-seat travel agency bench. |
 | Vendor0, Vendor1 | Shop staff on the pavement and behind café counters, using ABP_Person. |
@@ -139,7 +139,7 @@ build/blender/bin/python Tools/Blender/export.py --from-blend   # Dhaka.blend
 python3 Unreal/bake.py
 ```
 
-Keep each mesh name, local origin, vertex colour layer `Paint`, point attribute `_finish` and first UV layer. The game uses finish numbers for materials. Negative U bypasses the atlas. The white print faces receive their Bangla artwork from [Shopfronts.png](../../Unreal/Data/Art/Shopfronts.png) in Unreal. Change the zero-based `print_index` in [streetscape.py](../../Unreal/streetscape.py) to select another of the 16 cells, counted left to right from the bottom. The sign does not change the shop's identity or inventory.
+Keep each mesh name, local origin, vertex colour layer `Paint`, point attribute `_finish` and first UV layer. The game uses finish numbers for materials. Negative U bypasses the atlas. The white print faces receive their Bangla artwork from [Shopfronts.png](../../Unreal/Data/Art/Shopfronts.png) in Unreal. The 64 cells run left to right in four columns, starting at the bottom. The original 16 prints retain their zero-based `print_index` in [streetscape.py](../../Unreal/streetscape.py). Leave their UVs unchanged in Blender. [The baker](../../Unreal/shopfronts.py) divides the printed V coordinates by four to fit the taller atlas. Cells 16–31 hold counter panels and notices. Cells 32–63 follow [Trades.json](../../Unreal/Data/Art/Trades.json). The sign does not change the shop's identity or inventory.
 
 For vendor edits, retain the rest pose, joint names and parenting, four weights per vertex and dye masks. Close the editor and back up any hand-edited vendor assets first. After baking, run the command below to replace just SK_Person_56 and SK_Person_57. It uses the editor module built by `Unreal/build-mac.sh`.
 

@@ -723,3 +723,41 @@ After adjusting the separate scaffold preview camera, the final package repeated
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Three workers | 21.81 | 35.26 | 34.67 | 17 | 3,786 | 41.81% |
 | No added load | 18.39 | 20.82 | 21.09 | 0 | 3,783 | 6.80% |
+
+## G13 shops and Bangla lettering
+
+On Road 5, look above **শীতল চা ঘর** for the green canopy with nine cream stripes. Each stripe continues down the scalloped edge, so you can match it to the Local guide from below. The signs for milk tea and singara sit on the counters on either side of the entrance.
+
+The [shop preview](../Unreal/README.md#g13-shops-and-bangla-lettering) follows ten fixed views in the Mac editor at 1440 × 900 on High. Eight appear below. The same camera positions show how passing umbrellas can briefly hide the tea canopy or pharmacy sign.
+
+| Location | Daylight | Monsoon |
+| --- | --- | --- |
+| Banasree, Shital Tea House | [![Nine stripes over the tea house](g13-guide.jpg)](g13-guide.jpg) | [![Umbrellas by the tea counter](g13-guide-rain.jpg)](g13-guide-rain.jpg) |
+| Old Dhaka, jeweller and sweet shop | [![Jewellery stands and sweet jars](g13-olddhaka.jpg)](g13-olddhaka.jpg) | [![Counter signs below the gallery](g13-olddhaka-rain.jpg)](g13-olddhaka-rain.jpg) |
+| Hatirjheel, মামার টং | [![Biscuit jars under a corrugated roof](g13-tong.jpg)](g13-tong.jpg) | [![Tin roof and layered notices](g13-tong-rain.jpg)](g13-tong-rain.jpg) |
+| Gulshan, সেবা ফার্মেসি | [![Medicine shelves with a lit cross](g13-pharmacy.jpg)](g13-pharmacy.jpg) | [![Umbrellas in front of the pharmacy](g13-pharmacy-rain.jpg)](g13-pharmacy-rain.jpg) |
+| Gulshan, আলো কোচিং | [![Enrolment notice on the board](g13-coaching.jpg)](g13-coaching.jpg) | [![Coaching centre beside the lobby grille](g13-coaching-rain.jpg)](g13-coaching-rain.jpg) |
+| Motijheel, চাকা ঘর | [![Bicycle display under a tin awning](g13-cycles.jpg)](g13-cycles.jpg) | [![Repair shop on a wet pavement](g13-cycles-rain.jpg)](g13-cycles-rain.jpg) |
+| Banani, শিউলি ফুলঘর | [![Flowerpots and a pink valance](g13-flowers.jpg)](g13-flowers.jpg) | [![Notices on the florist’s shutter](g13-flowers-rain.jpg)](g13-flowers-rain.jpg) |
+| Gulshan, রঙিন তাঁত | [![Saris above the patterned counter](g13-sari.jpg)](g13-sari.jpg) | [![Cloth under a green valance](g13-sari-rain.jpg)](g13-sari-rain.jpg) |
+
+The [native survey](../Unreal/Tests/Native.cpp) found **17,964 inset shop windows** across 32 designs and **170,612 retail fronts** with paired counter displays. The windows are fictional street scenery. They fit inside the building footprint beside the main lobby. The existing shops retain their names, stock, customers and entrance points.
+
+The survey checked 450 apartment entrances, 600 Local guide approaches and 201 spawn points. The [Road 5 replay](../Unreal/Tests/Banasree.cpp) passed both cameras in daylight, sunset, night and monsoon rain, including the Tk 20 tea purchase, parking and reload. In the [full-day test](../Unreal/Tests/Day.cpp), the drive to Hatirjheel took 30 game minutes in dry weather and 41 in rain. Both trips ended with a successful reload at 06:00.
+
+### G13 packaged performance
+
+The Mac Development package ran the [shoulder replay](../Unreal/README.md#shoulder-camera-playtest) at 1440 × 900 on a 16 GiB Apple M4. Each launch used an isolated save with the HUD, audio and VSync off. All eight runs met the [timing and memory budgets](#provisional-budgets-for-the-next-graphics-pass). M4 sunset peaked at 4,038 MiB, leaving 58 MiB of headroom.
+
+| Profile | Condition | Median ms | Route 95th ms | Drive 95th ms | Over 50 ms | Peak MiB | Background CPU |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4 | Daylight | 8.70 | 10.51 | 9.77 | 1 | 3,740 | 12.49% |
+| High | Daylight | 12.91 | 14.82 | 14.30 | 0 | 3,798 | 6.04% |
+| M4 | Sunset | 10.21 | 12.42 | 12.93 | 0 | 4,038 | 6.43% |
+| High | Sunset | 16.65 | 19.73 | 20.86 | 0 | 3,811 | 5.45% |
+| M4 | Night | 10.53 | 12.71 | 12.49 | 0 | 3,750 | 8.11% |
+| High | Night | 17.13 | 19.57 | 20.39 | 0 | 3,795 | 11.23% |
+| M4 | Monsoon | 9.37 | 13.81 | 14.89 | 0 | 4,027 | 5.17% |
+| High | Monsoon | 19.97 | 23.07 | 23.69 | 0 | 3,864 | 7.12% |
+
+All 96 camera checkpoints and all 13,046 frame records matched G12 outside timing and memory. One of the 12,526 measured intervals exceeded 50 ms. It took 170.60 ms at the apartment gate on frame 269 of M4 daylight. All 3,224 driving intervals stayed below 50 ms. A fresh M4 daylight run peaked at 4,029 MiB and its longest interval was 31.00 ms. The cause of the first pause remains open.

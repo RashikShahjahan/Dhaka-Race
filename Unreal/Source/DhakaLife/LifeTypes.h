@@ -246,8 +246,14 @@ constexpr int FirstVendor = 56, DesignCount = FirstVendor + 2;
 constexpr int Frontage = 960, TeaCart = 980, ParkedBike = 981, Bricks = 982, Tank = 983, Extension = 984;
 constexpr int Bicycle = 985, BenchPot = 986, FruitCart = 987, NoticeBin = 988, UtilityPole = 989, CableSpan = 990;
 constexpr int DrainCovers = 552, GarageRamp = 553, Transformer = 554;
+// Inset trade windows and paired counter displays in shopfronts.py.
+constexpr int FirstShopWindow = 420, FirstCounter = 452, LastCounter = FirstCounter + 6;
 inline bool pavementSurface(int id) { return id == DrainCovers || id == GarageRamp; }
-inline bool streetAddition(int id) { return (id >= Frontage && id <= CableSpan) || pavementSurface(id) || id == Transformer; }
+inline bool streetAddition(int id)
+{
+    return (id >= Frontage && id <= CableSpan) || (id >= FirstShopWindow && id <= LastCounter) ||
+           pavementSurface(id) || id == Transformer;
+}
 
 // Shared with buildings.py. The site and save-game records stay unchanged.
 struct BuildingPlan

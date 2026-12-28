@@ -165,7 +165,7 @@ class FDhakaStage
     bool StreetPreview = false;
     int32 PreviewSite = -1;
     bool FacadePreview = false;
-    bool BuildingPreview = false, PavementPreview = false;
+    int32 StreetPass = 0;
     bool DistrictPreview = false;
     bool PhonePreview = false;
     bool RoomPreview = false;

@@ -1,0 +1,72 @@
+"""Check the baked signs, including the earlier Blender atlas coordinates."""
+import json
+from pathlib import Path
+import struct
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+ART = ROOT / 'Data/Art'
+sys.path.insert(0, str(ROOT))
+from models import street_modules
+from shopfronts import atlas_uv, shops, FIRST_SHOP, FIRST_COUNTER
+from streetscape import additions
+
+
+class ShopfrontTest(unittest.TestCase):
+    def prints(self, arrays):
+        xyz, normals, colours, uv, _, indices, _, _ = atlas_uv(arrays)
+        n = len(xyz) // 12
+        self.assertEqual((len(normals), len(colours), len(uv)), (12*n, 4*n, 8*n))
+        self.assertTrue(all(abs(sum(a*a for a in v)-1) < .001 for v in struct.iter_unpack('<3f', normals)))
+        cells = []
+        for tag, (u, v) in zip(colours[3::4], struct.iter_unpack('<ff', uv)):
+            self.assertEqual(u >= 0, tag == 77)
+            if u >= 0:
+                self.assertTrue(0 < u < 1 and 0 < v < 1)
+                cells.append(int(u*4) + 4*int(v*16))
+            else:
+                cells.append(-1)
+        for tri in struct.iter_unpack('<3I', indices):
+            self.assertEqual(len({cells[i] for i in tri}), 1)
+        return {c for c in cells if c >= 0}
+
+    def test_original_cells(self):
+        png = (ART / 'Shopfronts.png').read_bytes()
+        self.assertEqual(struct.unpack_from('>II', png, 16), (2048, 3072))
+        displayed = set()
+        for _, name, arrays in additions(b'paint', street_modules(ART / 'Blender')):
+            with self.subTest(name=name):
+                cells = self.prints(arrays)
+                self.assertTrue(all(c < 16 for c in cells))
+                displayed.update(cells)
+        self.assertTrue({0, 1, 5, 8, 9, 10, 11, 12, 13, 14, 15} <= displayed)
+
+    def test_shop_displays(self):
+        trades = ART / 'Trades.json'
+        titles = {title for _, title, _, _ in json.loads(trades.read_text())}
+        self.assertEqual(len(titles), 32)
+        self.assertTrue(all(any('অ' <= letter <= 'হ' for letter in title) for title in titles))
+        shapes = set()
+        counters = set()
+        for model, name, arrays in shops(trades):
+            with self.subTest(name=name):
+                cells = self.prints(arrays)
+                points = list(struct.iter_unpack('<3f', arrays[0]))
+                if model < FIRST_COUNTER:
+                    self.assertEqual({c for c in cells if c >= 32}, {32 + model - FIRST_SHOP})
+                    self.assertTrue({30, 31} & cells)
+                    self.assertTrue(all(abs(x) < 1.78 and 0 <= y < 3.5 and z >= -.63 for x, y, z in points))
+                    shapes.add(bytes(arrays[0]))
+                else:
+                    first = 16 + 2*(model - FIRST_COUNTER)
+                    self.assertEqual({c for c in cells if c >= 16}, {first, first+1})
+                    # Keep the doorway, sign band and the ceramic props clear.
+                    self.assertTrue(all(3.3 < abs(x) < 6.7 and .25 < y < 2.2 for x, y, z in points))
+                    counters.add(model)
+        self.assertEqual(len(shapes), 32)
+        self.assertEqual(counters, set(range(FIRST_COUNTER, FIRST_COUNTER+7)))
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -5,6 +5,7 @@ import math
 import struct
 
 import buildings
+import shopfronts
 from palette import paint as P, repaint
 from streetscape import additions, bus_door, cycle_lap, transit_cabin
 
@@ -438,7 +439,9 @@ def models(data, places):
         append(slot, name, glb(folder/(name+'.glb'), workshop=True, person=slot in (106,107)))
     modules = street_modules(folder)
     for model, name, arrays in additions((data / 'Art/Shopfronts.png').read_bytes(), modules):
-        append(model, name, arrays)
+        append(model, name, shopfronts.atlas_uv(arrays))
+    for model, name, arrays in shopfronts.shops(data / 'Art/Trades.json'):
+        append(model, name, shopfronts.atlas_uv(arrays))
     for props in (shop_props, facade_props):
         for part in props(data / 'Art/PolyHaven'):
             append(*part)

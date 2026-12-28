@@ -88,9 +88,9 @@ float tag = round(Finish*255);
 if (tag == 77) {
     // Keep printed strokes clean at shop and map distances.
     float3 ink = base*(1+.035*stain-.07*Weather.g);
-    // Only the top row contains the projecting trade boards. Paper notices
-    // share the same atlas but catch light from the shop fixtures instead.
-    if (Coords.y > .75 && pos.z > .32)
+    // Projecting boards (row 3) and shop fascias (rows 8-15) glow.
+    // Paper notices and counter panels only catch the shop fixtures.
+    if (((Coords.y > 3./16 && Coords.y < 4./16) || Coords.y > .5) && pos.z > .32)
         OutEMISSIVE_COLOR = Night*ink*(.36+.44*smoothstep(.20,.71,base.g));
     return ink;
 }

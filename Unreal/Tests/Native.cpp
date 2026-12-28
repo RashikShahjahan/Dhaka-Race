@@ -117,6 +117,56 @@ static void validateCast(int design)
     }
 }
 
+static void validateShopfronts(Game& g)
+{
+    auto& scene = g.scene;
+    std::array<int, LastCounter - FirstShopWindow + 1> counts{};
+    int windows = 0, counters = 0;
+    for (size_t j = 0; j < g.city.sites.size(); ++j)
+    {
+        const auto& lot = g.city.sites[j];
+        if (lot.model > 16)
+            continue;
+        // Inspect the actual draws, including rotated, edited and setback lots.
+        scene.draws.clear();
+        scene.drawBuilding(lot, g.city.buildings[j], 0, 500, false);
+        bool found = false;
+        for (const auto& d : scene.draws)
+        {
+            if (d.Id < FirstShopWindow || d.Id > LastCounter)
+                continue;
+            assert(!found && streetAddition(d.Id) && d.Texture == Frontage);
+            found = true;
+            ++counts[d.Id - FirstShopWindow];
+            const auto& mesh = g.city.meshes.at(d.Id);
+            assert(!mesh.tris.empty() && mesh.uv.size() == mesh.verts.size());
+            if (d.Id < FirstCounter)
+            {
+                ++windows;
+                assert(lot.model >= 8 && lot.model <= 13);
+                // Including the projected tin lip, stay behind the pavement
+                // edge and outside the central lobby and its sign.
+                V2 f = forward(lot.yaw);
+                V2 offset = d.Origin.flat() - lot.point;
+                assert(std::abs(offset.dot(f.side())) - .5f * mesh.size.X * d.X.flat().length() > .21f * lot.w);
+                float z = mesh.pivot.Z - .5f * mesh.size.Z;
+                assert(offset.dot(f) + z * d.Z.flat().length() >= -.5f * lot.d - .0002f);
+            }
+            else
+            {
+                ++counters;
+                assert(lot.model <= 7 && d.Id == FirstCounter + lot.model - 1);
+                assert((d.Origin.flat() - lot.point).length() < .001f);
+            }
+        }
+        if (lot.model <= 7 && g.city.buildings[j].course != BuildingPlan::Construction && lot.w > 1 && lot.d > 1)
+            assert(found);
+    }
+    scene.draws.clear();
+    assert(std::all_of(counts.begin(), counts.end(), [](int n) { return n > 0; }));
+    std::cout << "G13 " << windows << " shop windows and " << counters << " paired counter displays" << std::endl;
+}
+
 static void validateWallFittings()
 {
     Game g;
@@ -2349,6 +2399,22 @@ static void validateLocalGuide(const string& data)
                     { return (c.R << 16 | c.G << 8 | c.B) == swatch; }));
                 for (int index : canopy.tris)
                     assert(size_t(index) < canopy.verts.size());
+                // Below the rail, each scallop repeats the phone stripe
+                // from 37% to 63% of its bay, even on the smallest stop.
+                vector<float> visibleTrim;
+                for (size_t i = 0; i < canopy.verts.size(); ++i)
+                {
+                    auto v = canopy.verts[i];
+                    auto c = canopy.colors[i];
+                    if (v.Y < 0 && (c.R << 16 | c.G << 8 | c.B) == profile.trim)
+                        visibleTrim.push_back((v.X + .5f) * profile.stripes);
+                }
+                assert(int(visibleTrim.size()) == 3 * profile.stripes);
+                for (int j = 0; j < profile.stripes; ++j)
+                {
+                    assert(std::abs(visibleTrim[j*3] - j - .37f) < .0001f);
+                    assert(std::abs(visibleTrim[j*3+2] - j - .63f) < .0001f);
+                }
             }
             assert(scene.lights.size() <= 12);
             assert(std::any_of(scene.draws.begin(), scene.draws.end(), [&](const Draw& draw)
@@ -3400,6 +3466,7 @@ int main(int argc, char** argv)
     std::cout << "G11 fitted roofs, " << frames << " frames, " << plaster << " weathered, " << gardens << " gardens" << std::endl;
     validateRoads(g);
     validateWallFittings();
+    validateShopfronts(g);
     assert(g.city.siteDetail.size() == g.city.sites.size());
     // All elevations share the same storey sockets and roof height at
     // every detail level. Use a rotated lot with an upper setback.

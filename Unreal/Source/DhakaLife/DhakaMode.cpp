@@ -83,6 +83,24 @@ static constexpr FStreetView BuildingViews[] = {
     {TEXT("Hatirjheel"), 969.0f, 3400.1f, 5.22f, 173, 26, 2.65f, true},
     {TEXT("Keraniganj"), -1724.03f, 11441.74f, 2.02f, 230, 13, 1.73f, true},
 };
+static constexpr FStreetView ShopViews[] = {
+    {TEXT("Guide"), 3185.147f, 4270.113f, .49f, 188, -4, .61f, true},
+    {TEXT("Florist"), 3139.361f, 4216.237f, .38f, 99, -3, .47f, true},
+    {TEXT("OldDhaka"), 585.817f, 9587.833f, .38f, 350, -3, .54f, true},
+    {TEXT("Textiles"), 523.238f, 9658.729f, .37f, 184, 1, .53f, true},
+    {TEXT("Tong"), 1508.801f, 3639.667f, .41f, 107, 9, .40f, true},
+    {TEXT("Pharmacy"), 1564.314f, 720.57f, .36f, -9, -3, .41f, true},
+    {TEXT("Coaching"), 1368.106f, 711.669f, .36f, 349, -3, .41f, true},
+    {TEXT("Cycles"), 2272.128f, 7892.223f, .36f, 12, -3, .39f, true},
+    {TEXT("Flowers"), 577.426f, 1254.037f, .36f, 23, -3, .41f, true},
+    {TEXT("Sari"), 1904.593f, 1089.746f, .36f, 255, -3, .41f, true},
+};
+static TConstArrayView<FStreetView> StreetPassViews(int32 Pass)
+{
+    if (Pass == 13) return ShopViews;
+    if (Pass == 12) return PavementViews;
+    return BuildingViews;
+}
 static constexpr int32 BuildingFrames = 36;
 static constexpr int32 StreetViews[] = {Dhaka::FruitCart, Dhaka::Bicycle, Dhaka::BenchPot, Dhaka::NoticeBin,
                                         Dhaka::Bricks, 22};
@@ -220,9 +238,10 @@ bool FDhakaStage::Start()
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
-    PavementPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaG12"));
-    BuildingPreview = PavementPreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaG11"));
-    if (BuildingPreview && ReplayCondition.IsEmpty())
+    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG13")) ? 13 :
+                 FParse::Param(FCommandLine::Get(), TEXT("DhakaG12")) ? 12 :
+                 FParse::Param(FCommandLine::Get(), TEXT("DhakaG11")) ? 11 : 0;
+    if (StreetPass && ReplayCondition.IsEmpty())
         ReplayCondition = TEXT("day");
     AnimationPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaG8"));
     if (AnimationPreview)
@@ -770,17 +789,17 @@ void FDhakaStage::Tick(float Dt)
                 Replay.begin(Game, TCHAR_TO_UTF8(*ReplayCondition));
             if (++SmokeFrame == 10)
                 FAssetCompilingManager::Get().FinishAllCompilation();
-            if (BuildingPreview)
+            if (StreetPass)
             {
                 const int32 Index = (SmokeFrame - 1) / BuildingFrames;
-                if (Index >= (PavementPreview ? UE_ARRAY_COUNT(PavementViews) : UE_ARRAY_COUNT(BuildingViews)))
+                if (Index >= StreetPassViews(StreetPass).Num())
                     Game.quit = true;
                 else if ((SmokeFrame - 1) % BuildingFrames == 0)
                 {
-                    const auto& View = (PavementPreview ? PavementViews : BuildingViews)[Index];
+                    const auto& View = StreetPassViews(StreetPass)[Index];
                     Game.explore(Game.city.home);
                     // Step behind the lens for close inspections of low fixtures.
-                    float StandOff = PavementPreview ? View.Size * 2.5f : .45f;
+                    float StandOff = StreetPass >= 12 ? View.Size * 2.5f : .45f;
                     Game.avatar.center = View.Map ? View.Target() - Dhaka::forward(View.Turn) * StandOff
                                                   : Dhaka::Banasree::street(View.X, 0);
                     Game.avatar.yaw = View.Map ? View.Turn : Dhaka::Banasree::axis(View.X).yaw() + View.Turn;
@@ -2304,14 +2323,14 @@ void FDhakaStage::Tick(float Dt)
             }
         }
         ApplyDisplaySettings();
-        if (BuildingPreview && !Game.quit)
+        if (StreetPass && !Game.quit)
         {
-            const auto& View = (PavementPreview ? PavementViews : BuildingViews)[(SmokeFrame - 1) / BuildingFrames];
+            const auto& View = StreetPassViews(StreetPass)[(SmokeFrame - 1) / BuildingFrames];
             Game.scene.view(Dhaka::at(View.Target(), View.Height),
                             Game.avatar.yaw, View.Pitch, View.Size, false);
             if (SmokeFrame % BuildingFrames == 0)
                 FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
-                    FString::Printf(TEXT("%s-%s.png"), PavementPreview ? TEXT("G12") : TEXT("G11"), View.Name), false, false);
+                    FString::Printf(TEXT("G%d-%s.png"), StreetPass, View.Name), false, false);
         }
         else if (AnimationPreview)
         {
@@ -2328,7 +2347,7 @@ void FDhakaStage::Tick(float Dt)
                 UE_LOG(LogTemp, Display, TEXT("Dhaka G8 %s frame %d minute %d"), UTF8_TO_TCHAR(Shot),
                        SmokeFrame, int(Game.scene.camera.Minute));
         }
-        else if (!ReplayCondition.IsEmpty() && !PortraitPreview && !BuildingPreview)
+        else if (!ReplayCondition.IsEmpty() && !PortraitPreview && !StreetPass)
         {
             Replay.camera(Game);
             RecordStreetFrame(StartSeconds);
