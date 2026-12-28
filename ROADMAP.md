@@ -2,7 +2,7 @@
 
 Dhaka Life is an open-ended, offline life simulator. Create one character, choose a home in Dhaka and decide how to spend the day. The city keeps moving while you sleep, work, visit friends or spend an afternoon driving around.
 
-**G11 is in progress on [Banasree Road 5](docs/banasree.md#g11-building-pilot).** G1–G10 established the artwork, camera and citywide checks. [G11–G18](#graphics-development-order) focus on what makes a street recognizable as Dhaka. Use Banasree, Old Dhaka, Gulshan and Hatirjheel as reference areas.
+**G11 buildings are [in place across Dhaka](docs/banasree.md#g11-citywide-buildings). G12 pavements and utilities are next.** G1–G10 established the artwork, camera and citywide checks. [G11–G18](#graphics-development-order) focus on what makes a street recognizable as Dhaka. Use Banasree, Old Dhaka, Gulshan and Hatirjheel as reference areas.
 
 Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation and controls, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
 
@@ -171,7 +171,13 @@ Make Dhaka feel like a bustling miniature city. From across the street, the play
 
 ### Graphics development order
 
-**The [G11 pilot](docs/banasree.md#g11-building-pilot) changes nine lots along the 200-metre Road 5 walk and drive.** Brick infill and rain damage now vary by floor. A blue sheet covers the construction deck, washing hangs beside rooftop plants and a satellite dish overlooks the home gate. All eight [packaged Mac replays](docs/banasree.md#g11-packaged-performance) met the M4 and High budgets. High in monsoon rain left 295 MiB of memory headroom on this route.
+**Start G12 on Road 5.** Fit drain covers and a garage ramp near the home gate, then inspect cable bundles and building supplies by the scaffold. Keep the walking line clear between the gate and tea counter. Check both shoulders in the dry and in rain before extending the [street placement rules](Unreal/Source/DhakaLife/Streetscape.cpp) to other districts. Use the [same obstacle footprints](Unreal/Source/DhakaLife/Pavement.h) for the player, camera and pedestrians.
+
+**The [G11 citywide pass](docs/banasree.md#g11-citywide-buildings) brings fitted roofs to 25,847 buildings.** Look for weathered plaster in Old Dhaka, planted terraces in Gulshan and unfinished brickwork in Keraniganj. Three new painted grille patterns face the back lanes. All 450 starting addresses and 600 Local guide approaches passed the native checks.
+
+**All eight [packaged Road 5 runs](docs/banasree.md#road-5-after-the-citywide-rollout) met the timing and memory budgets after the rollout.** No measured interval exceeded 50 ms. The first M4 night launch crashed in Unreal’s memory tracker during Mac startup. It passed on relaunch.
+
+**The [G11 pilot](docs/banasree.md#g11-building-pilot) changed nine lots along the 200-metre Road 5 walk and drive.** Brick infill and rain damage now vary by floor. A blue sheet covers the construction deck, washing hangs beside rooftop plants and a satellite dish overlooks the home gate. All eight [packaged Mac replays](docs/banasree.md#g11-packaged-performance) met the M4 and High budgets. High in monsoon rain left 295 MiB of memory headroom on this route.
 
 **G10 citywide checks are complete.** The [street pass](docs/art-direction.md#g10-in-the-game) varies planting and awning stripes across eight neighbourhood profiles. The [citywide replay](Unreal/README.md#g10-citywide-polish) covers all 300 Local guide counters and repeats the 150 tea views on the other shoulder. Both shoulders now show the handoff at Armanitola and Postogola. Native checks passed for 201 spawns, 600 shop approaches and fresh solo and household reloads.
 

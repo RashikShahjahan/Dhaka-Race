@@ -2,27 +2,32 @@
   "seed": 1712,
   "profiles": {
     "old": {
+      "facadeMix": {"construction": 0.01, "weathered": 0.15, "garden": 0.02},
       "buildings": ["old_0", "old_1", "old_2", "old_3", "suburb_0"],
       "height": [0.83, 1.08],
       "footprint": [0.87, 0.96],
       "palms": 0.10
     },
     "suburb": {
+      "facadeMix": {"construction": 0.04, "weathered": 0.09, "garden": 0.08},
       "buildings": ["suburb_0", "suburb_1", "suburb_2", "old_1"],
       "height": [0.85, 1.08],
       "palms": 0.24
     },
     "office": {
+      "facadeMix": {"construction": 0.01, "weathered": 0.04, "garden": 0.03},
       "buildings": ["office_0", "office_1", "office_2", "suburb_1"],
       "height": [0.92, 1.30],
       "palms": 0.12
     },
     "luxury": {
+      "facadeMix": {"construction": 0.01, "weathered": 0.02, "garden": 0.14},
       "buildings": ["luxury_0", "luxury_1", "luxury_2", "suburb_2"],
       "height": [0.96, 1.21],
       "palms": 0.34
     },
     "gulshan": {
+      "facadeMix": {"construction": 0.01, "weathered": 0.01, "garden": 0.13},
       "buildings": ["luxury_0", "luxury_1", "luxury_2", "suburb_2"],
       "height": [1.08, 1.36],
       "footprint": [0.94, 0.70],
@@ -30,6 +35,7 @@
       "keep": {"wires": 0.12, "stalls": 0.36}
     },
     "dhanmondi": {
+      "facadeMix": {"construction": 0.01, "weathered": 0.04, "garden": 0.16},
       "buildings": ["luxury_0", "luxury_1", "luxury_2", "suburb_2"],
       "height": [0.83, 1.03],
       "footprint": [0.80, 0.74],
@@ -37,12 +43,14 @@
       "keep": {"wires": 0.42}
     },
     "mirpur": {
+      "facadeMix": {"construction": 0.09, "weathered": 0.10, "garden": 0.04},
       "buildings": ["office_0", "office_1", "office_2", "suburb_1"],
       "height": [0.74, 1.04],
       "footprint": [0.77, 0.81],
       "palms": 0.14
     },
     "mill": {
+      "facadeMix": {"construction": 0.08, "weathered": 0.08, "garden": 0.01},
       "buildings": ["mill_0", "mill_1", "mill_2", "old_2"],
       "height": [0.88, 1.09],
       "palms": 0.08
@@ -50,6 +58,7 @@
   },
   "districts": {
     "Banasree": {
+      "facadeMix": {},
       "lots": {
         "8e162b9e6a844018": {"height": 1.72, "facade": "weathered"},
         "727cbbb553219601": {"height": 1.32},

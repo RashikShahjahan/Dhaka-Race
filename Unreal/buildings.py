@@ -50,6 +50,7 @@ ROOFS = (861, 871)
 SPECIAL_ROWS = {40: ('construction', (897, 580, 583)), 41: ('weathered', (956, 586, 589))}
 PLANTED = 42  # Four Garden bay/paint combinations with rooftop equipment.
 FACADES = ('construction', 'weathered', 'garden')
+OPTIONS = ('standard', *FACADES)
 GROUND = {'old': (-7.5, 3.6), 'suburb': (-6.7, 3.65), 'office': (-6.7, 4.75),
           'luxury': (-6.45, 3.65), 'mill': (-6.9, 4.2)}
 
@@ -76,6 +77,34 @@ def district(name, rule):
                 recess=1+c%3, crown=15+d%45)
 
 
+def facade_counts(plans):
+    rows = plans[1::4]
+    standard = sum(row < 40 for row in rows)
+    frames, plaster = rows.count(40), rows.count(41)
+    return dict(standard=standard, construction=frames, weathered=plaster,
+                garden=len(rows)-standard-frames-plaster)
+
+
+def generated_facade(mix, key, model, floors):
+    # One independent draw per parcel. An unsuitable choice falls back to
+    # the district's normal architecture, never to another special facade.
+    roll = int.from_bytes(hashlib.blake2s(key + b'facade', digest_size=4).digest(), 'little') / 2**32
+    residential = model <= 7 or 11 <= model <= 13
+    if roll < mix.get('construction', 0):
+        # Keep every candidate in CharacterSetup::begin and the tea and
+        # florist counter displays. Three courses finish at the open deck.
+        if floors <= 3 and not (residential and floors >= 2) and model not in (1, 5, 6):
+            return 'construction'
+    elif residential:
+        roll -= mix.get('construction', 0)
+        if roll < mix.get('weathered', 0):
+            if floors <= 6:
+                return 'weathered'
+        elif roll < mix.get('weathered', 0) + mix.get('garden', 0) and floors >= 2:
+            return 'garden'
+    return None
+
+
 def plans(name, rule, sites):
     """One four-byte record per building in site order, including manual lots."""
     spec = district(name, rule)
@@ -84,6 +113,7 @@ def plans(name, rule, sites):
     prefix = struct.pack('<I', rule['seed']) + name.encode()
     primary, secondary = (list(FAMILIES).index(spec[k]) for k in ('primary', 'secondary'))
     facades = {lot: edit['facade'] for lot, edit in rule.get('lots', {}).items() if 'facade' in edit}
+    mix = rule.get('facadeMix')
     result = bytearray()
     for x, z, yaw, width, height, depth, model in sites:
         if model > 16:
@@ -102,18 +132,21 @@ def plans(name, rule, sites):
         # The deep Old Dhaka gallery would obscure the wharf awnings.
         overlay = 0 if profile == 'old' and family != 0 else front
         row = family*4+rhythm
+        facade = None
         if facades:
             # Match world.generate's stable parcel ID even after thinning.
             facade = facades.get(hashlib.blake2b(pose + b'buildings', digest_size=8).hexdigest())
-            if facade == 'construction':
-                # Vertical scaffolds meet at every slab. Leave the deck clear
-                # for the exposed columns and rebar of the extension.
-                row, roof, setback, overlay = 40, list(FAMILIES).index('Frame'), 0, 0
-            elif facade == 'weathered':
-                row, roof, overlay = 41, list(FAMILIES).index('Courtyard'), 0
-            elif facade == 'garden':
-                roof = list(FAMILIES).index('Garden')
-                row, overlay = PLANTED+rhythm, 0
+        if facade is None and mix:
+            facade = generated_facade(mix, key, model, floors)
+        if facade == 'construction':
+            # Vertical scaffolds meet at every slab. Leave the deck clear
+            # for the exposed columns and rebar of the extension.
+            row, roof, setback, overlay = 40, list(FAMILIES).index('Frame'), 0, 0
+        elif facade == 'weathered':
+            row, roof, overlay = 41, list(FAMILIES).index('Courtyard'), 0
+        elif facade == 'garden':
+            roof = list(FAMILIES).index('Garden')
+            row, overlay = PLANTED+rhythm, 0
         result.extend((overlay, row, roof+16*setback, floors))
     return result
 
@@ -295,7 +328,39 @@ def weathered_row(parts, level, variant):
     kit.module(assemble(parts, course('Courtyard', 0), level, paint))
     for side in range(4):
         weathering(kit, side, variant, level)
+    # Courtyard has diamond grilles on the front. The two side walls take
+    # shutters at runtime, leaving the rear windows for painted ironwork.
+    if level == 0:
+        for bay in range(4):
+            rear_grille(kit, (bay-1.5)*3.75, (variant+bay//2) % 3)
     return kit.arrays()
+
+
+def rear_grille(kit, x, pattern):
+    """Three welded designs between the sill and lintel of a Return bay."""
+    iron = (0x354B47, 71)
+    enamel = ((0xD3AC68, 0xACC3A4, 0xDB9258)[pattern], 71)
+    for y in (.85, 1.26, 1.98, 2.40):
+        kit.box(x, y, 7.69, 2.17, .045, .055, iron)
+    for j in range(5):
+        left = x+(j-2)*.51
+        kit.box(left, 1.63, 7.71, .044, 1.73, .045, iron)
+        if j == 4:
+            break
+        # Folded flat bar, with alternating diagonals, rectangular steps
+        # or a row of touching oval rings. The central band stays open.
+        if pattern == 0:
+            low, high = (1.26, 1.98) if j % 2 else (1.98, 1.26)
+            kit.tube((left, low, 7.73), (left+.51, high, 7.73), .033, enamel, 4)
+        elif pattern == 1:
+            for sign in (-1, 1):
+                kit.box(left+.255+.137*sign, 1.63, 7.73, .045, .72, .04, enamel)
+                kit.box(left+.255, 1.63+.20*sign, 7.73, .28, .045, .04, enamel)
+        else:
+            def oval(inset):
+                return [(left+.255+(.255-inset)*math.cos(i*math.tau/12),
+                         1.62+(.36-inset)*math.sin(i*math.tau/12), 7.73) for i in range(13)]
+            kit.strip(oval(.052), oval(0), [enamel]*12)
 
 
 def weathering(kit, side, variant, level):

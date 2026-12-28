@@ -597,7 +597,7 @@ The lower storeys have more complete walls. On the top floor, individual bricks 
 | [![Laundry beside terracotta pots](g11-laundry.jpg)](g11-laundry.jpg) | [![Looking west past the scaffold toward the junction](g11-west.jpg)](g11-west.jpg) |
 | [![Work site in monsoon rain](g11-rain.jpg)](g11-rain.jpg) | [![Damp marks under the windows in rain](g11-plaster-rain.jpg)](g11-plaster-rain.jpg) |
 
-The [lot overrides](../Unreal/Data/City/world.json) change nine buildings. Two have weathered plaster, three use the existing Garden balconies, one is under construction and three keep their generated facades at different heights. All 2,633 Banasree sites retain their positions and footprints. The other 149 districts have unchanged site and building hashes.
+The [lot overrides](../Unreal/Data/City/world.json) change nine buildings. Two have weathered plaster, three use the existing Garden balconies, one is under construction and three keep their generated facades at different heights. All 2,633 Banasree sites retain their positions and footprints. During the pilot the other 149 districts kept their site and building hashes. The [citywide pass](#g11-citywide-buildings) later changed their upper floors.
 
 The first height pass changed which apartments were eligible for character creation. Keeping the two nearby low buildings at their original heights preserves the three starter addresses. The [native replay](../Unreal/Tests/Banasree.cpp) now checks the first gate at 52.86 m east of the junction and 8.5 m north of the road centreline. It checks that the drive submits both new upper-floor meshes and that the six fitted roofs stay at the correct height at all three levels of detail.
 
@@ -625,3 +625,43 @@ All 13,046 frame records matched the G10 runs without added load except for fram
 The only interval above 50 ms occurred in the apartment on M4 daylight. Frame 143 took 67.10 ms. A separate repeat measured 10.51 ms at that frame and 19.03 ms at worst. The repeat also passed, with an 8.74 ms median, 10.55 ms route 95th percentile, 10.11 ms driving 95th percentile and 3,690 MiB peak memory. The table retains the first run.
 
 To repeat the check, run `./build-mac.sh --package` and then `python3 capture-g1.py --shoulders` from `Unreal`. The capture script prints the folder containing the comparison page, summary and frame logs.
+
+## G11 citywide buildings
+
+The [district mix](../Unreal/README.md#modular-buildings) now assigns unfinished frames, weathered plaster and planted balconies outside Banasree. The eight profiles favour different features. In Old Dhaka, 15 of 86 buildings have weathered plaster. In Gulshan, 81 of 611 have a planted terrace with a water tank and dish. Keraniganj has 105 unfinished frames. These are fictional choices for the game.
+
+The [building preview](../Unreal/README.md#g11-road-5-building-preview) visits the following four locations after Road 5. These Mac editor captures use High at 1440 × 900.
+
+| Location | Daylight | Monsoon |
+| --- | --- | --- |
+| Old Dhaka · painted rings, rectangles and zigzags on the rear grilles | [![Painted ironwork on cracked plaster](g11-olddhaka.jpg)](g11-olddhaka.jpg) | [![Rear grilles in the rain](g11-olddhaka-rain.jpg)](g11-olddhaka-rain.jpg) |
+| Gulshan · narrower upper floors above the planted balconies | [![Gulshan tower with a stepped terrace](g11-gulshan.jpg)](g11-gulshan.jpg) | [![Balconies under monsoon skies](g11-gulshan-rain.jpg)](g11-gulshan-rain.jpg) |
+| Hatirjheel · a terrace overlooking the lake | [![A water tank and dish against the lake](g11-hatirjheel.jpg)](g11-hatirjheel.jpg) | [![Rain over the two banks](g11-hatirjheel-rain.jpg)](g11-hatirjheel-rain.jpg) |
+| Keraniganj · bamboo scaffolding over a working shop | [![Exposed frame between two finished buildings](g11-keraniganj.jpg)](g11-keraniganj.jpg) | [![Scaffold above a wet street](g11-keraniganj-rain.jpg)](g11-keraniganj-rain.jpg) |
+
+### Citywide checks
+
+Of 247,546 baked buildings, **25,847 have fitted roofs**. The baker counted 16,138 weathered facades, 7,059 planted terraces and 2,650 unfinished frames, including the six fitted roofs on Road 5. The runtime adds the Road 5 restaurant separately.
+
+Compared with the pilot, 149 districts changed building plans. Banasree retained its hand-picked lots. All 150 site hashes matched, covering 506,174 sites. Every floor count and all 109,126 eligible residential sites matched too. The native suite checked the three levels of detail, 450 apartment entrances, 600 shop approaches and all 201 spawn points.
+
+Both Road 5 cameras passed in daylight, sunset, night and rain. The dry and rainy full-day trips returned to the same Banasree gate and reloaded at 06:00. The trip to Hatirjheel took 30 game minutes in dry weather and 41 in rain.
+
+### Road 5 after the citywide rollout
+
+The Mac Development package repeated the [eight pilot runs](#g11-packaged-performance) on the same 16 GiB Apple M4 at 1440 × 900 with no added workload. The benchmark measures the original route in Banasree. The four new district views above are visual checks and have no timing data.
+
+The first M4 night launch stopped after 0.44 seconds with an empty game log. The Mac crash report showed Unreal’s `FLLMTracker::PopTag` during an AppKit transaction, as in [G3](#g3-characters). The same build passed on relaunch. The table uses completed runs. The intermittent Mac startup crash remains open.
+
+| Profile | Condition | Median ms | Route 95th ms | Drive 95th ms | Over 50 ms | Peak MiB | Background CPU |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4 | Daylight | 8.59 | 9.31 | 9.02 | 0 | 3,694 | 9.87% |
+| High | Daylight | 12.10 | 13.38 | 12.98 | 0 | 3,728 | 2.35% |
+| M4 | Sunset | 9.61 | 10.94 | 11.41 | 0 | 3,692 | 2.25% |
+| High | Sunset | 15.20 | 17.36 | 18.08 | 0 | 3,745 | 2.16% |
+| M4 | Night | 9.47 | 10.66 | 10.89 | 0 | 3,689 | 9.31% |
+| High | Night | 14.93 | 16.76 | 17.26 | 0 | 3,721 | 3.40% |
+| M4 | Monsoon | 8.36 | 9.28 | 9.09 | 0 | 3,721 | 1.95% |
+| High | Monsoon | 17.03 | 19.72 | 19.94 | 0 | 3,797 | 9.57% |
+
+**All eight completed runs met the [budgets](#provisional-budgets-for-the-next-graphics-pass).** High in monsoon rain recorded the highest driving 95th percentile at 19.94 ms and the highest peak memory at 3,797 MiB. None of the 12,526 measured intervals exceeded 50 ms, including 3,224 while driving. All 13,046 frame records matched the pilot except for frame time and peak memory.

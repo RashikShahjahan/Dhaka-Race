@@ -485,6 +485,56 @@ class BakeTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'building facade'):
                 world.generate('A', dict(rule, lots={rows[i][0]: dict(facade=style)}), parcels, sizes)
 
+    def test_facade_mix(self):
+        for bad in ([], {'typo': .5}, {'garden': True}, {'construction': -.1},
+                    {'garden': .4, 'weathered': .61}, {'weathered': float('nan')}):
+            with self.assertRaisesRegex(ValueError, 'facadeMix'):
+                world.validate({'facadeMix': bad}, 'A')
+        config = dict(seed=7, profiles={'suburb': dict(buildings=['suburb_0'], facadeMix={'garden': 1})},
+                      districts={'B': dict(facadeMix={})})
+        rules = world.settings(config, [dict(name=n, kind='district', style='suburb') for n in 'AB'])
+        self.assertEqual(rules['A']['facadeMix'], {'garden': 1})
+        self.assertEqual(rules['B']['facadeMix'], {})
+        # Test every shop ID with one, three and seven upper floors.
+        sites = [(16*f+model, 2, 3, 1.8, .195*(6+3.22*f), 1.7, model)
+                 for f in (1, 3, 7) for model in range(1, 17)]
+        rule = rules['B']
+        original = buildings.plans('B', rule, sites)
+        for facade in buildings.FACADES:
+            settings = dict(rule, facadeMix={facade: 1})
+            plans = buildings.plans('B', settings, sites)
+            self.assertEqual(plans[3::4], original[3::4])
+            self.assertEqual(plans[4:], buildings.plans('B', settings, sites[1:]))
+            for i, site in enumerate(sites):
+                model = site[-1]
+                home = model <= 7 or 11 <= model <= 13
+                _, row, crown, floors = plans[i*4:i*4+4]
+                if facade == 'construction' and (model in (2, 3, 4, 7, 11, 12, 13) and floors == 1
+                                                  or not home and floors <= 3):
+                    self.assertEqual((row, crown), (40, 6))
+                elif facade == 'weathered' and home and floors <= 6:
+                    self.assertEqual((row, crown & 15), (41, 1))
+                elif facade == 'garden' and home and floors >= 2:
+                    self.assertEqual((row, crown & 15), (buildings.PLANTED+original[i*4+1]%4, 5))
+                else:
+                    self.assertEqual(plans[i*4:i*4+4], original[i*4:i*4+4])
+            if facade == 'garden':
+                self.assertEqual(buildings.facade_counts(plans),
+                                 dict(standard=28, garden=20, weathered=0, construction=0))
+
+    def test_facade_override(self):
+        sizes = [(1, 3, 1)] * 21
+        parcels = b''.join(world.SITE.pack(x, 2, 3, 1, 3, 1, 5) for x in range(3))
+        rows = []
+        rule = dict(seed=7, profile='suburb', height=[1, 1], keep={}, palms=0, buildings=['suburb_0'])
+        sites = world.generate('A', rule, parcels, sizes, rows)
+        edits = {rows[0][0]: {'facade': 'standard'}, rows[1][0]: {'facade': 'construction'}}
+        settings = dict(rule, facadeMix={'weathered': 1}, lots=edits)
+        self.assertEqual(world.generate('A', settings, parcels, sizes), sites)
+        plans = buildings.plans('A', settings, world.SITE.iter_unpack(sites))
+        self.assertEqual(plans[:4], buildings.plans('A', rule, world.SITE.iter_unpack(sites))[:4])
+        self.assertEqual(list(plans[5::4]), [40, 41])
+
     def test_street_lods(self):
         # Small trim at a UV seam belongs to the main wall. Two isolated
         # details of different widths should disappear one level at a time.

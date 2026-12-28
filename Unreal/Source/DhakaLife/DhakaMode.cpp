@@ -42,13 +42,20 @@
 #include "Misc/Paths.h"
 
 static constexpr int32 DistrictFrames = 110;
-// Map metres along and across Road 5, then scene height and camera settings.
+// Road 5 uses distances along and across the street and a relative turn.
+// Other districts use map metres east and south and an absolute yaw.
 // Keep these inspections separate from the timed G1 walk and drive.
 static constexpr struct
 {
     const TCHAR* Name;
-    float Along, Across, Height, Turn, Pitch, Size;
-} RoadFiveViews[] = {
+    float X, Z, Height, Turn, Pitch, Size;
+    bool Map = false;
+
+    Dhaka::V2 Target() const
+    {
+        return Map ? Dhaka::V2{X, Z} * Dhaka::Units : Dhaka::Banasree::street(X, Z);
+    }
+} BuildingViews[] = {
     {TEXT("Frame"), 114, -20, 2.18f, -30, 23, 2.28f},
     {TEXT("Bamboo"), 114, -16, 2.87f, -102, 16, .82f},
     {TEXT("Plaster"), -45, -12, 1.58f, -63, 5, .74f},
@@ -57,8 +64,12 @@ static constexpr struct
     {TEXT("Deck"), 114, -25, 3.54f, -139, 37, 1.46f},
     {TEXT("Terrace"), 53, -22, 3.82f, -58, 32, 1.42f},
     {TEXT("Laundry"), -45, -22, 2.74f, -34, 28, 1.54f},
+    {TEXT("OldDhaka"), 480.96f, 9382.27f, 3.28f, 276, 8, .68f, true},
+    {TEXT("Gulshan"), 1723.1f, 1009.56f, 5.3f, 151, 14, 2.14f, true},
+    {TEXT("Hatirjheel"), 969.0f, 3400.1f, 5.22f, 173, 26, 2.65f, true},
+    {TEXT("Keraniganj"), -1724.03f, 11441.74f, 2.02f, 230, 13, 1.73f, true},
 };
-static constexpr int32 RoadFiveFrames = 36;
+static constexpr int32 BuildingFrames = 36;
 static constexpr int32 StreetViews[] = {Dhaka::FruitCart, Dhaka::Bicycle, Dhaka::BenchPot, Dhaka::NoticeBin,
                                         Dhaka::Bricks, 22};
 static constexpr int32 TreeStart = 40 * std::size(StreetViews);
@@ -195,8 +206,8 @@ bool FDhakaStage::Start()
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
-    RoadFivePreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaG11"));
-    if (RoadFivePreview && ReplayCondition.IsEmpty())
+    BuildingPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaG11"));
+    if (BuildingPreview && ReplayCondition.IsEmpty())
         ReplayCondition = TEXT("day");
     AnimationPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaG8"));
     if (AnimationPreview)
@@ -744,17 +755,18 @@ void FDhakaStage::Tick(float Dt)
                 Replay.begin(Game, TCHAR_TO_UTF8(*ReplayCondition));
             if (++SmokeFrame == 10)
                 FAssetCompilingManager::Get().FinishAllCompilation();
-            if (RoadFivePreview)
+            if (BuildingPreview)
             {
-                const int32 Index = (SmokeFrame - 1) / RoadFiveFrames;
-                if (Index >= UE_ARRAY_COUNT(RoadFiveViews))
+                const int32 Index = (SmokeFrame - 1) / BuildingFrames;
+                if (Index >= UE_ARRAY_COUNT(BuildingViews))
                     Game.quit = true;
-                else if ((SmokeFrame - 1) % RoadFiveFrames == 0)
+                else if ((SmokeFrame - 1) % BuildingFrames == 0)
                 {
-                    const auto& View = RoadFiveViews[Index];
+                    const auto& View = BuildingViews[Index];
                     Game.explore(Game.city.home);
-                    Game.avatar.center = Dhaka::Banasree::street(View.Along, 0);
-                    Game.avatar.yaw = Dhaka::Banasree::axis(View.Along).yaw() + View.Turn;
+                    Game.avatar.center = View.Map ? View.Target() - Dhaka::forward(View.Turn) * .45f
+                                                  : Dhaka::Banasree::street(View.X, 0);
+                    Game.avatar.yaw = View.Map ? View.Turn : Dhaka::Banasree::axis(View.X).yaw() + View.Turn;
                     Game.avatar.zoom = View.Size;
                 }
                 Input.Dt = .05f;
@@ -2275,12 +2287,12 @@ void FDhakaStage::Tick(float Dt)
             }
         }
         ApplyDisplaySettings();
-        if (RoadFivePreview && !Game.quit)
+        if (BuildingPreview && !Game.quit)
         {
-            const auto& View = RoadFiveViews[(SmokeFrame - 1) / RoadFiveFrames];
-            Game.scene.view(Dhaka::at(Dhaka::Banasree::street(View.Along, View.Across), View.Height),
+            const auto& View = BuildingViews[(SmokeFrame - 1) / BuildingFrames];
+            Game.scene.view(Dhaka::at(View.Target(), View.Height),
                             Game.avatar.yaw, View.Pitch, View.Size, false);
-            if (SmokeFrame % RoadFiveFrames == 0)
+            if (SmokeFrame % BuildingFrames == 0)
                 FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
                     FString::Printf(TEXT("G11-%s.png"), View.Name), false, false);
         }
@@ -2299,7 +2311,7 @@ void FDhakaStage::Tick(float Dt)
                 UE_LOG(LogTemp, Display, TEXT("Dhaka G8 %s frame %d minute %d"), UTF8_TO_TCHAR(Shot),
                        SmokeFrame, int(Game.scene.camera.Minute));
         }
-        else if (!ReplayCondition.IsEmpty() && !PortraitPreview && !RoadFivePreview)
+        else if (!ReplayCondition.IsEmpty() && !PortraitPreview && !BuildingPreview)
         {
             Replay.camera(Game);
             RecordStreetFrame(StartSeconds);

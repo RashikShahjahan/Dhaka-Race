@@ -2878,6 +2878,7 @@ static void validateCharacterSetup(const string& data, const string& file)
     for (int district : setup.districts)
         for (int site : setup.homes[district])
         {
+            assert(g.city.buildings[site].course != BuildingPlan::Construction);
             V2 entrance = g.transport.nearestSidewalk(g.city.sites[site].point);
             assert(g.city.streetHeight(entrance) == PavingHeight);
             assert((g.transport.walk(entrance, {}) - entrance).length() < .001f);
@@ -2888,6 +2889,7 @@ static void validateCharacterSetup(const string& data, const string& file)
             g.transport.buses.clear();
             ++buildings;
         }
+    assert(buildings == 3 * int(setup.districts.size()));
     std::cout << buildings << " apartment entrances in " << setup.districts.size() << " districts" << std::endl;
     Request frame{1180, 700};
     frame.Dt = .2f;
@@ -3280,7 +3282,7 @@ int main(int argc, char** argv)
     // Check every planted lot and every storey kit, including models
     // outside the camera frusta of all 201 standard spawn views.
     assert(g.city.treeKind.size() == g.city.sites.size());
-    int planted = 0, buildings = 0;
+    int planted = 0, buildings = 0, frames = 0, plaster = 0, gardens = 0;
     for (size_t j = 0; j < g.city.sites.size(); ++j)
     {
         const auto& s = g.city.sites[j];
@@ -3298,12 +3300,31 @@ int main(int argc, char** argv)
         {
             ++buildings;
             auto plan = g.city.buildings[j];
+            frames += plan.course == BuildingPlan::Construction;
+            plaster += plan.course == BuildingPlan::Weathered;
+            gardens += plan.course >= BuildingPlan::Planted;
             for (int level = 0; level < 3; ++level)
+            {
                 for (int id : {s.model + (level ? 600 + 100 * level : 0), plan.row(level), plan.roof() + (level == 2 ? 10 : 0)})
                     assert(!g.city.meshes.at(id).tris.empty());
+                if (!plan.roofDetail(level))
+                    continue;
+                g.scene.draws.clear();
+                g.scene.drawBuilding(s, plan, level, 80, false);
+                const auto& deck = g.scene.draws.back();
+                assert(deck.Id == plan.roofDetail(level) && !g.city.meshes.at(deck.Id).tris.empty());
+                bool frame = plan.course == BuildingPlan::Construction;
+                assert(!frame || plan.crown == 6);
+                float width = plan.floors < 4 ? 1.f : 1.f - .1f * (plan.crown >> 4);
+                assert(std::abs(deck.X.flat().length() * 15 - width * s.w) < .0001f);
+                for (int i = 0; i < plan.floors; ++i)
+                    assert(!g.city.meshes.at(plan.row(level, i)).tris.empty());
+            }
         }
     }
     std::cout << "G10 three detail levels, " << planted << " trees, " << buildings << " buildings" << std::endl;
+    assert(frames > 1 && plaster > 2 && gardens > 3);
+    std::cout << "G11 fitted roofs, " << frames << " frames, " << plaster << " weathered, " << gardens << " gardens" << std::endl;
     validateRoads(g);
     validateWallFittings();
     assert(g.city.siteDetail.size() == g.city.sites.size());

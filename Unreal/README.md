@@ -498,7 +498,13 @@ Edit a profile to change every district that uses it. Districts inherit their pr
 
 [Buildings.blend](../Tools/Blender/Buildings.blend) supplies 40 editable parts. [The Blender guide](../Tools/Blender/README.md#modular-buildings) shows the ten styles and export steps. Each district has a dominant family and a secondary family. The district name sets their proportions, preferred bay spacing and palette, upper setback and roof mix. These are artistic interpretations of the neighbourhoods.
 
-To change those families, set `"architecture": ["Wharf", "Gallery"]` on a profile or district in [world.json](Data/City/world.json). Sadarghat uses this pair. Pick from Gallery, Courtyard, Commercial, Terrace, Fin, Garden, Frame, Works, Wharf and Arcade. The profile defaults and swatches are in [buildings.py](buildings.py). Use the same family twice to keep a single style. The `buildings` list still controls the ground-floor shop IDs and baseline heights.
+To change those families, set `"architecture": ["Wharf", "Gallery"]` on a profile or district in [world.json](Data/City/world.json). Sadarghat uses this pair. Pick from Gallery, Courtyard, Commercial, Terrace, Fin, Garden, Frame, Works, Wharf and Arcade. The profile defaults and swatches are in [buildings.py](buildings.py). To keep a single style, use the same family twice and set `"facadeMix": {}`. The `buildings` list still controls the ground-floor shop IDs and baseline heights.
+
+Set `"facadeMix": {"construction": 0.04, "weathered": 0.09, "garden": 0.08}` to use the suburban mix. Each rate is a probability from 0 to 1. Their sum must be at most 1. District settings replace the entire profile mix. A lot gets one draw. If the chosen facade doesn't fit, the lot keeps its usual architecture. Check `facades` in the district report for the actual counts.
+
+- Automatic construction stops at three upper floors and skips potential starter homes, tea counters and florists.
+- Weathering applies to residential buildings with up to six upper floors. Planted balconies need at least two residential upper floors.
+- An explicit [lot choice](#lot-editor) takes priority. Banasree uses only the Road 5 pins so the benchmark keeps its original building plans.
 
 The world seed, district name, lot position and orientation drive the choices independently per building. The [district report](Intermediate/Dhaka/districts.json) records the style settings and separate hashes for lots and architecture. The baker stores four bytes per building after the site array in DHK6. [World.cpp](Source/DhakaLife/World.cpp) fits the chosen floor count, setback and roof to the lot height. It instances shared floor rows with three levels of detail and roof meshes with two. All distances share the same sockets. The original building triangles are excluded from the runtime archive. Landmarks retain their own models.
 
@@ -514,9 +520,9 @@ Run `./Play.command -DhakaDistrictSmoke -RenderOffscreen -unattended -nosound` t
 
 ### G11 Road 5 building preview
 
-After rebuilding the Mac editor module with `./build-mac.sh`, run `./Play.command -DhakaG11 -DhakaProfile=High -RenderOffscreen -unattended -nosound`. Look in `Saved/G11-*.png` for the frame, bamboo scaffold, plaster, planted balconies, westward skyline and three [roof views](../docs/banasree.md#g11-building-pilot). Add `-DhakaG1=rain` for the same eight angles in the monsoon. Each run replaces the eight images. These views are separate from the [timed replay](#road-5-graphics-baseline).
+After rebuilding the Mac editor module with `./build-mac.sh`, run `./Play.command -DhakaG11 -DhakaProfile=High -RenderOffscreen -unattended -nosound`. Look in `Saved/G11-*.png` for the [eight Road 5 views](../docs/banasree.md#g11-building-pilot) and [four more views](../docs/banasree.md#g11-citywide-buildings) in Old Dhaka, Gulshan, Hatirjheel and Keraniganj. Add `-DhakaG1=rain` for the same angles in the monsoon. Each run replaces all twelve images. These views are separate from the [timed replay](#road-5-graphics-baseline).
 
-[buildings.py](buildings.py) cycles through three upper-floor layouts on pinned construction and weathered lots. [rooftops.py](rooftops.py) fits the open deck to the frame and mounts equipment on the finished roofs. The baker and [BuildingPlan](Source/DhakaLife/LifeTypes.h) share mesh IDs 580–597 for the extra rows and roof details. The existing Garden rows remain available citywide. Only the pinned garden lots receive the satellite dish and tank.
+[buildings.py](buildings.py) cycles through three upper-floor layouts on construction and weathered lots. [rooftops.py](rooftops.py) fits the open deck to the frame and mounts equipment on the finished roofs. The baker and [BuildingPlan](Source/DhakaLife/LifeTypes.h) share mesh IDs 580–597 for the extra rows and roof details. The garden facade adds a satellite dish and tank to the existing Garden rows.
 
 ### Lot editor
 
@@ -526,7 +532,7 @@ Choose **Download world.json** and review the changes before replacing `Data/Cit
 
 For direct edits, add a `lots` object to a district. Use the exact hexadecimal lot ID as the key and an object such as `{"model": "office_0", "height": 1.1}` or `{"enabled": false}` as the value. For buildings, `widthScale` from 0.6 to 1 narrows the generated frontage around its centre without changing depth or height. The Gandaria corner uses 0.62 to clear the path to the neighbouring Dhaka Hotel. A pinned lot is enabled by default, even if a retention rule would hide it. Remove the key to restore procedural choices. If a layout change invalidates an ID, remove it or use the new inventory to select a replacement. Invalid edits stop the bake and leave the last working archive in place.
 
-Use **Upper floors** on a building lot to set `facade` to `weathered`, `construction` or `garden`. These options preserve the ground-floor model and address. Construction sites have an open frame, straight scaffold and unfinished roof, and are excluded from starting homes. Raising a finished building to two or more upper floors can change the three closest eligible homes. Run `./test-native.sh --g1` after editing Banasree to check the default gate and walk back from Road 4/A.
+Use **Upper floors** on a building lot to set `facade` to `weathered`, `construction` or `garden`. Choose `standard` to bypass the district mix or **Generated** to restore it. These options preserve the ground-floor model and address. Manually choosing construction removes the building from the starting homes. Raising a finished building to two or more upper floors can change the three closest eligible homes. Run `./test-native.sh --g1` after editing Banasree to check the default gate and walk back from Road 4/A.
 
 ### Free-form placements
 

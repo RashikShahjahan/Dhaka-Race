@@ -16,7 +16,7 @@ GROUP = ['buildings'] * 16 + ['trees', 'trees', 'stalls', 'lamps', 'rickshaws', 
 UNITS = .08
 LIMITS = {'x': [-14720, 17279.99], 'z': [-13920, 18079.99], 'yaw': [-360, 360],
           'width': [.1, 100], 'depth': [.1, 100], 'height': [.1, 250]}
-RULES = {'architecture', 'buildings', 'height', 'palms', 'keep', 'footprint'}
+RULES = {'architecture', 'buildings', 'height', 'palms', 'keep', 'footprint', 'facadeMix'}
 DEFAULTS = {'height': [1, 1], 'palms': 1/6, 'keep': {}}
 
 
@@ -40,6 +40,12 @@ def bounded(value, low, high, label):
 
 
 def validate(rule, label):
+    mix = rule.get('facadeMix', {})
+    fields(mix, set(buildings.FACADES), label + ' facadeMix')
+    for facade, rate in mix.items():
+        bounded(rate, 0, 1, label + ' facadeMix ' + facade)
+    if math.fsum(mix.values()) > 1:
+        raise ValueError(f'{label}: facadeMix rates must sum to at most 1')
     if 'architecture' in rule:
         pair = rule['architecture']
         if (not isinstance(pair, list) or len(pair) != 2 or
@@ -196,8 +202,8 @@ def generate(name, rule, parcels, sizes, rows=None):
             edit = edits.pop(lot)
             label = f'{name} lot {lot}'
             fields(edit, {'enabled', 'model', 'height', 'widthScale', 'facade'}, label)
-            if 'facade' in edit and (model > 16 or edit['facade'] not in buildings.FACADES):
-                raise ValueError(f'{label}: expected a building facade from {buildings.FACADES}')
+            if 'facade' in edit and (model > 16 or edit['facade'] not in buildings.OPTIONS):
+                raise ValueError(f'{label}: expected a building facade from {buildings.OPTIONS}')
             enabled = edit.get('enabled', True)
             if type(enabled) is not bool:
                 raise ValueError(f'{label}: expected a boolean for enabled')
@@ -253,7 +259,7 @@ def scenery(layout, rules, sizes, cached, spawns):
         data = cached(f'district-{i}', [key, sizes, parcels], make)
         plans = buildings.plans(name, rule, SITE.iter_unpack(data))
         architecture.extend(plans)
-        summary[name] = dict(architecture=buildings.district(name, rule),
+        summary[name] = dict(architecture=buildings.district(name, rule), facades=buildings.facade_counts(plans),
                              buildings_sha256=hashlib.sha256(plans).hexdigest(), profile=rule['profile'],
                              lots=len(parcels) // SITE.size, sites=len(data) // SITE.size,
                              placements=len(manual) // SITE.size, sha256=hashlib.sha256(data).hexdigest())
@@ -295,7 +301,7 @@ def export(work, district, config, rules, layout, sizes, nodes, edges, spawns, p
             roads.append([round(x), round(z), round(u), round(v), flags & 7])
     anchors = [[p['name'], p['x'], p['z']] for p in places if p['kind'] == 'district']
     data = dict(anchors=anchors, config=config, district=district, lots=rows, roads=roads, models=MODELS,
-                facades=buildings.FACADES,
+                facades=buildings.OPTIONS,
                 defaults=model_dimensions(dimensions), limits=LIMITS, spawns=spawns,
                 groups=GROUP, bounds=[left, top, right, bottom])
     template = Path(__file__).with_name('world.html').read_text()
