@@ -512,7 +512,7 @@ The world seed, district name, lot position and orientation drive the choices in
 
 The `old`, `gulshan`, `mirpur` and `dhanmondi` profiles also select street details at load time. Old Dhaka has arcaded galleries, utility wires, hanging signs and laundry. Gulshan has taller facades with metal sun fins and broad canopies. Mirpur has exposed concrete frames, brick infill and unfinished rooftops. Dhanmondi has brick piers, planted terraces and broadleaf trees.
 
-[streetscape.py](streetscape.py) builds the meshes. Run `swift Tools/shopfronts.swift` at the repository root to regenerate the Bangla signs and posters. [Streetscape.cpp](Source/DhakaLife/Streetscape.cpp) checks the outer pavement for space for carts, parked bikes and building supplies after loading the baked lots. These additional props are outside the lot editor. Fruit stalls use the existing shop interaction. Tea carts and umbrella fruit carts are scenery. The rounded paving slabs, painted kerbs and cast-iron drains are material effects on the existing walkable surface.
+[streetscape.py](streetscape.py) builds the meshes. Run `swift Tools/shopfronts.swift` at the repository root to regenerate the Bangla signs and posters. [Streetscape.cpp](Source/DhakaLife/Streetscape.cpp) checks the outer pavement for space for carts, parked bikes and building supplies after loading the baked lots. These additional props are outside the lot editor. Fruit stalls use the existing shop interaction. Tea carts and umbrella fruit carts are scenery. The road material draws the paving joints, kerb paint and recessed grilles. Some of those grilles now sit under a row of [concrete lids](#g12-pavements-and-utilities).
 
 [Streets.blend](../Tools/Blender/Streets.blend) adds bicycles, shaded fruit carts, benches with planters, noticeboards with bins, building supplies, utility poles and cable spans. The city chooses street furniture by district after placing the original shops. Nearby utility spans preserve the two original anchor points and stretch only the cables. Run `./Play.command -DhakaStreetSmoke -RenderOffscreen -unattended -nosound` to inspect actual placements near the starting district. The preview hides nearby pedestrians for clarity and saves six views under `Saved/Street-*.png`, followed by eight [tree and wind views](#g6-streets-and-weather) under `Saved/Planting-*.png`.
 
@@ -523,6 +523,21 @@ Run `./Play.command -DhakaDistrictSmoke -RenderOffscreen -unattended -nosound` t
 After rebuilding the Mac editor module with `./build-mac.sh`, run `./Play.command -DhakaG11 -DhakaProfile=High -RenderOffscreen -unattended -nosound`. Look in `Saved/G11-*.png` for the [eight Road 5 views](../docs/banasree.md#g11-building-pilot) and [four more views](../docs/banasree.md#g11-citywide-buildings) in Old Dhaka, Gulshan, Hatirjheel and Keraniganj. Add `-DhakaG1=rain` for the same angles in the monsoon. Each run replaces all twelve images. These views are separate from the [timed replay](#road-5-graphics-baseline).
 
 [buildings.py](buildings.py) cycles through three upper-floor layouts on construction and weathered lots. [rooftops.py](rooftops.py) fits the open deck to the frame and mounts equipment on the finished roofs. The baker and [BuildingPlan](Source/DhakaLife/LifeTypes.h) share mesh IDs 580–597 for the extra rows and roof details. The garden facade adds a satellite dish and tank to the existing Garden rows.
+
+### G12 pavements and utilities
+
+Run the [street preview](../docs/banasree.md#g12-pavements-and-utilities) from this directory after rebuilding with `./build-mac.sh`. Each run writes seven Road 5 views and four district views to `Saved/G12-*.png`. Copy the daylight set before running the rain command. The tree canopy obscures the lower floors in the scaffold overview. Use `G12-Supplies.png` for the pavement beneath it.
+
+```sh
+./Play.command -DhakaG12 -DhakaProfile=High -RenderOffscreen -unattended -nosound
+./Play.command -DhakaG12 -DhakaProfile=High -DhakaG1=rain -RenderOffscreen -unattended -nosound
+```
+
+The [baker](streetscape.py) adds a tied service bundle to the existing cable span. Only the wires stretch between pole sockets. The transformer rack mounts beyond one end. Its tank stops the shoulder camera while [walkers](Source/DhakaLife/Pavement.h) can pass underneath.
+
+[Street placement](Source/DhakaLife/Streetscape.cpp) runs after the shop counters have their final positions. It checks both sides of tile boundaries, keeps the walking strip clear beside new carts and deliveries, and fits ramps to the rise from asphalt to kerb. [Ground queries](Source/DhakaLife/Navigation.cpp) use the same incline as the mesh. The uneven drain lids are shallow enough to step across and keep the pavement's walking height.
+
+Run `./test-native.sh` to check coverage, ramp heights, passing space, apartments and shop access. Run `./test-native.sh --g1` to check the Road 5 placements, the gate approach and both shoulders at the tea handoff in daylight and rain. The [packaged replay](#shoulder-camera-playtest) measures the route separately.
 
 ### Lot editor
 

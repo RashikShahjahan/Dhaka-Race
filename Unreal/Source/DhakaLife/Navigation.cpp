@@ -4,7 +4,6 @@
 namespace Dhaka
 {
 constexpr float Pavement = .738f;
-constexpr float WalkingOffset = .32f;
 static float asphaltHeight(float width) { return .022f + .017f * width; }
 
 // Divided avenues can have separate centre lines less than one road width
@@ -326,6 +325,17 @@ float City::streetHeight(V2 p, const Street** surface) const
         if (surface)
             *surface = &s;
     }
+    // Keep the same underlying link for weather and routes. The concrete
+    // wedge runs from the gutter up to the existing vertical kerb face.
+    if (isAsphalt(height))
+        for (int j : it->second.ramps)
+        {
+            const auto& ramp = sites[j];
+            V2 f = forward(ramp.yaw), v = p - ramp.point;
+            float t = .5f + v.dot(f) / ramp.d;
+            if (t >= 0 && t <= 1 && std::abs(v.dot(f.side())) <= ramp.w * .5f)
+                return height + ramp.h * t;
+        }
     return height;
 }
 

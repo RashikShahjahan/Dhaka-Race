@@ -974,7 +974,8 @@ void Scene::street()
                     continue;
                 if (wide && s.model > 18)
                     continue;
-                if (s.model != 21 && blocked(s.point, s.w, s.d, s.yaw) && (!avatar.onFoot() || avatar.armLength < .09f))
+                if (s.model != 21 && !pavementSurface(s.model) && (!avatar.onFoot() || avatar.armLength < .09f) &&
+                    blocked(s.point, s.w, s.d, s.yaw))
                     continue;
                 if (avatar.onFoot() && menus.panel == Panel::None)
                     actions.offerSite(j);
@@ -990,6 +991,9 @@ void Scene::street()
                     {
                         for (float end : {-.5f, .5f})
                             draw(UtilityPole, at(s.point + axis * (end * s.d), PavingHeight), s.yaw,
+                                 {.18f, .18f, .18f}).Texture = Frontage;
+                        if (city.transformers.count(j))
+                            draw(Transformer, at(s.point + axis * (.5f*s.d), PavingHeight), s.yaw,
                                  {.18f, .18f, .18f}).Texture = Frontage;
                         draw(CableSpan, at(s.point, PavingHeight), s.yaw, {.18f, .18f, s.d / 6}).Texture = Frontage;
                     }
@@ -1049,7 +1053,7 @@ void Scene::street()
                     if (streetAddition(s.model))
                     {
                         draws.back().Texture = Frontage;
-                        draws.back().Origin.Y += PavingHeight;
+                        draws.back().Origin.Y += s.model == GarageRamp ? PavingHeight - s.h : PavingHeight;
                     }
                 }
             }

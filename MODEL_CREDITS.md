@@ -15,7 +15,7 @@ The original GLBs are bundled in `Unreal/Data/Art/Mint`. Dhaka Life fits each he
 
 ## Blender street and café models
 
-[Streets.blend](Tools/Blender/Streets.blend) contains seven original pavement and utility meshes. Their posters and shop signs reuse the Bangla artwork from [shopfronts.swift](Tools/shopfronts.swift).
+[Streets.blend](Tools/Blender/Streets.blend) contains seven original pavement and utility meshes. Their posters and shop signs reuse the Bangla artwork from [shopfronts.swift](Tools/shopfronts.swift). The [street mesh generator](Unreal/streetscape.py) adds original precast drain covers, grooved kerb ramps, twisted service cables and pole-mounted transformers.
 
 [Buildings.blend](Tools/Blender/Buildings.blend) contains 40 original building modules and ten linked example assemblies. The ground floors reuse the shop artwork from the 16 street models in Data/City/Models. [The Blender guide](Tools/Blender/README.md) describes the source geometry and exports.
 

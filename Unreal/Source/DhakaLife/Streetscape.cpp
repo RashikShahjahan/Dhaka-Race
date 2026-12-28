@@ -67,8 +67,252 @@ bool clearVerge(const City& city, const Site& prop, int bx, int by)
             return false;
     return true;
 }
-// Fit once, after all the street props have been placed. Slide the entire
-// exchange along the bay so both hands continue to meet at the same point.
+
+// Check the actual bases, including poles whose span is indexed in a
+// neighbouring tile. Keep the fitted counters and their viewing lanes free.
+bool clearPad(const City& city, const Site& pad, int support = -1)
+{
+    V2 f = forward(pad.yaw);
+    float radius = .5f * (pad.w + pad.d);
+    auto overlaps = [&](V2 p, V2 axis, float w, float d)
+    {
+        V2 delta = p - pad.point;
+        for (auto n : {f, f.side(), axis, axis.side()})
+        {
+            float a = .5f * (pad.w * std::abs(n.dot(f.side())) + pad.d * std::abs(n.dot(f)));
+            float b = w * std::abs(n.dot(axis.side())) + d * std::abs(n.dot(axis));
+            if (std::abs(delta.dot(n)) > a + b + .025f)
+                return false;
+        }
+        return true;
+    };
+    int bx = int(std::floor(pad.point.X / 16)), by = int(std::floor(pad.point.Y / 16));
+    for (int x = bx - 1; x <= bx + 1; ++x)
+        for (int y = by - 1; y <= by + 1; ++y)
+        {
+            auto block = city.blocks.find({x, y});
+            if (block == city.blocks.end())
+                continue;
+            for (const auto& post : block->second.signals)
+                if (overlaps(post.point, post.approach, .04f, .04f))
+                    return false;
+            for (int j : block->second.sites)
+            {
+                if (j == support)
+                    continue;
+                const auto& s = city.sites[j];
+                V2 delta = s.point - pad.point;
+                float reach = radius + .5f * (s.w + s.d) + 1.4f;
+                if (delta.dot(delta) > reach * reach)
+                    continue;
+                bool hit = false;
+                streetFootprints(city, s, [&](V2 p, V2 a, float w, float d)
+                {
+                    hit |= overlaps(p, a, w, d);
+                });
+                if (hit || (pavementSurface(s.model) && overlaps(s.point, forward(s.yaw), s.w * .5f, s.d * .5f)))
+                    return false;
+                if (pad.model == Transformer && (s.model == 17 || s.model == 18) &&
+                    delta.length() < .5f * std::max(s.w, s.d) + radius)
+                    return false;
+                if (!pad.solid())
+                    continue;
+                V2 axis = forward(s.yaw);
+                if ((s.model <= 16 || s.model == 19) &&
+                    overlaps(s.point - axis * (.5f * s.d + .2f), axis, .5f * s.w + .09f, .2f))
+                    return false;
+                if (auto it = city.localStops.find(j); it != city.localStops.end())
+                    for (const auto& stop : it->second)
+                        if (overlaps(stop.handoff - axis * .45f, axis, .48f, .65f))
+                            return false;
+            }
+        }
+    if (pad.solid())
+        for (const auto& place : city.places)
+            if ((place.spawn - pad.point).length() < radius + .15f)
+                return false;
+    return true;
+}
+
+void addPad(City& city, Site pad)
+{
+    int j = int(city.sites.size());
+    city.sites.push_back(pad);
+    auto tile = [](float x) { return int(std::floor(x / 16)); };
+    city.blocks.at({tile(pad.point.X), tile(pad.point.Y)}).sites.push_back(j);
+    if (pad.model == GarageRamp)
+    {
+        // Height queries use just the containing tile, even at a seam.
+        float r = .5f * (pad.w + pad.d);
+        for (int x = tile(pad.point.X - r); x <= tile(pad.point.X + r); ++x)
+            for (int y = tile(pad.point.Y - r); y <= tile(pad.point.Y + r); ++y)
+                city.blocks.at({x, y}).ramps.push_back(j);
+    }
+}
+
+void fitRamp(City& city, V2 kerb, V2 out)
+{
+    constexpr float run = .11f, width = .48f;
+    float floor = city.streetHeight(kerb - out * run);
+    if (!isAsphalt(floor))
+        return;
+    for (float x : {-.5f, -.25f, 0.f, .25f, .5f})
+    {
+        V2 p = kerb + out.side() * (width * x);
+        if (city.streetHeight(p - out * run) != floor || city.streetHeight(p - out * .002f) != floor ||
+            city.streetHeight(p + out * .002f) != PavingHeight || city.streetHeight(p + out * WalkingOffset) != PavingHeight)
+            return;
+    }
+    Site ramp{kerb - out * (run * .5f), out.yaw(), width, PavingHeight - floor, run, GarageRamp};
+    Site access{kerb + out * .22f, out.yaw(), width, .36f, .44f, GarageRamp};
+    if (clearPad(city, ramp) && clearPad(city, access))
+        addPad(city, ramp);
+}
+
+bool fitPavement(City& city, V2 kerb, V2 out, int model)
+{
+    bool drain = model == DrainCovers;
+    V3 size = drain ? V3{.56f, .006f, .144f} : city.meshes.at(model).size * .18f;
+    V2 centre = kerb + out * (drain ? .128f : .59f);
+    Site pad{centre, out.yaw(), size.X, size.Y, size.Z, model};
+    for (float x : {-.5f, 0.f, .5f})
+    {
+        V2 p = centre + out.side() * (size.X * x);
+        for (float z : {-.5f, 0.f, .5f})
+            if (city.streetHeight(p + out * (size.Z * z)) != PavingHeight)
+                return false;
+    }
+    if (!drain)
+    {
+        // Reserve a continuous walking strip beside the entire load, with
+        // room to enter and leave on either end.
+        V2 lane = kerb + out * WalkingOffset;
+        for (float x : {-.5f, 0.f, .5f})
+            if (city.streetHeight(lane + out.side() * ((size.X + .22f) * x)) != PavingHeight)
+                return false;
+        if (!clearPad(city, {lane, out.yaw(), size.X + .22f, .36f, .16f, model}))
+            return false;
+    }
+    if (!clearPad(city, pad))
+        return false;
+    addPad(city, pad);
+    return true;
+}
+
+void fitFrontages(City& city)
+{
+    // Use existing spans. Keep racks off crossings and away from crowns,
+    // shop fronts and other fixtures. No extra post enters the walking line.
+    const int count = int(city.sites.size());
+    for (int j = 0; j < count; ++j)
+    {
+        const Site lot = city.sites[j];
+        if (lot.model > 16 && lot.model != 22)
+            continue;
+        uint32_t seed = lot.treeSeed();
+        if (lot.model == 22)
+        {
+            if (seed % 5 != 0)
+                continue;
+            V2 f = forward(lot.yaw), pole = lot.point + f * (.5f * lot.d);
+            Site rack{pole + f * .12f, lot.yaw, .24f, .65f, .26f, Transformer};
+            if (city.streetHeight(pole) == PavingHeight && city.streetHeight(pole + f * .25f) == PavingHeight &&
+                clearPad(city, rack, j))
+                city.transformers.insert(j);
+            continue;
+        }
+        auto plan = city.buildings[j];
+        bool work = plan.course == BuildingPlan::Construction;
+        bool home = (lot.model <= 7 || (lot.model >= 11 && lot.model <= 13)) && plan.floors >= 2;
+        if (!work && seed % 100 >= (home ? 17 : 9))
+            continue;
+
+        // Project onto a parallel kerb, accounting for either direction of
+        // the street and for construction visible from a second frontage.
+        auto& block = city.blocks.at({int(std::floor(lot.point.X / 16)), int(std::floor(lot.point.Y / 16))});
+        float best = 1.65f;
+        V2 normal{}, edge{};
+        int district = -1;
+        for (int i : block.edges)
+        {
+            const auto& s = city.streets[i / 3];
+            if (s.divided || (city.edges[i + 2] & 8) || city.districtByStreet[i / 3] < 0)
+                continue;
+            float t = (lot.point - s.start).dot(s.along);
+            if (t < s.setback[0] + .95f || t > s.length - s.setback[1] - .95f)
+                continue;
+            V2 n = s.along.side();
+            float side = (lot.point - s.start).dot(n);
+            if (side < 0)
+                n = n * -1;
+            float gap = std::abs(side) - s.width - .5f * lot.d;
+            float facing = n.dot(forward(lot.yaw));
+            if (gap < .55f || gap >= best || (work ? std::abs(facing) : facing) < .98f)
+                continue;
+            district = city.districtByStreet[i / 3];
+            edge = s.start + s.along * t + n * s.width;
+            normal = n;
+            best = gap;
+        }
+        if (district < 0)
+            continue;
+        const auto& mix = streetProfile(city.places[district]).pavement;
+        if (home && !work)
+            fitRamp(city, edge, normal);
+        else if (work || mix[(seed >> 8) % mix.size()] == FruitCart)
+        {
+            // Try the two outer bays, then the ends of the frontage.
+            V2 across = normal.side() * (seed & 1 ? 1 : -1);
+            for (float offset : {.32f, -.32f, .65f, -.65f})
+                if (fitPavement(city, edge + across * (lot.w * offset), normal, work ? Bricks : FruitCart))
+                    break;
+        }
+    }
+}
+
+void fitDrains(City& city)
+{
+    // Centre a run of lids over a grate already painted by Road.ush.
+    // Short links, junctions and divided carriageways keep the flat grilles.
+    for (int i = 0; i < int(city.streets.size()); ++i)
+    {
+        const auto& s = city.streets[i];
+        if (city.districtByStreet[i] < 0 || s.divided || (city.edges[3 * i + 2] & 8) || s.length < 2.6f)
+            continue;
+        for (int side : {-1, 1})
+        {
+            uint32_t seed = weatherSeed(0x6b315cabu + 2 * i + (side > 0));
+            float phase = .5f - s.basinSeed / 255.f - .39f * side;
+            for (float t = (phase - std::floor(phase)) * 3.37f; t < s.length - s.setback[1] - .65f; t += 3.37f)
+            {
+                seed = weatherSeed(seed);
+                if (t < s.setback[0] + .65f || seed % 100 >= 18)
+                    continue;
+                V2 n = s.along.side() * side;
+                fitPavement(city, s.start + s.along * t + n * s.width, n, DrainCovers);
+            }
+        }
+    }
+}
+
+void fitStreetEdges(City& city)
+{
+    V2 out = Banasree::axis(1).side() * -1;
+    auto kerb = [](float metres) { return Banasree::street(metres, -4.5f); };
+    fitRamp(city, kerb(52.86f), out);
+    for (float x : {46.f, 59.7f})
+        fitPavement(city, kerb(x), out, DrainCovers);
+    fitPavement(city, kerb(114), out, Bricks);
+    fitPavement(city, kerb(95), out, FruitCart);
+
+    // Append after the original props and guide counter fits so their
+    // site IDs, interactive positions and save records remain stable.
+    fitFrontages(city);
+    fitDrains(city);
+}
+
+// Fit before adding the final verge details. Slide the entire exchange
+// along the bay so both hands continue to meet at the same point.
 void fitCounter(const City& city, int site, Storefront& stop)
 {
     const Site& s = city.sites[site];
@@ -340,11 +584,15 @@ void City::dressStreets()
     place({Banasree::Restaurant * Units, Banasree::axis(-1).yaw() + 90, 13 * Units, 35 * Units, 8 * Units, 10});
     buildings.resize(sites.size());
     buildings.back() = {Streetscape::Mixed, 5, 1, 3};
-    place({Banasree::street(72, -7.55f), Banasree::axis(1).yaw(), .34f, 1.67f, 100 * Units, 22});
-    siteDetail.resize(sites.size());
+    // The western pole clears the tree canopy at the work site.
+    place({Banasree::street(72, -7.55f), Banasree::axis(1).yaw() + 180, .34f, 1.67f, 100 * Units, 22});
+    transformers.insert(int(sites.size()) - 1);
     for (auto& [site, stops] : localStops)
         for (auto& stop : stops)
             fitCounter(*this, site, stop);
+
+    fitStreetEdges(*this);
+    siteDetail.resize(sites.size());
 
     // A block shares a planting mix. Use the tree position, never the
     // draw order or detail level, to pick a species within that mix.

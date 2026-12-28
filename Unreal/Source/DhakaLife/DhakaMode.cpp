@@ -45,7 +45,7 @@ static constexpr int32 DistrictFrames = 110;
 // Road 5 uses distances along and across the street and a relative turn.
 // Other districts use map metres east and south and an absolute yaw.
 // Keep these inspections separate from the timed G1 walk and drive.
-static constexpr struct
+struct FStreetView
 {
     const TCHAR* Name;
     float X, Z, Height, Turn, Pitch, Size;
@@ -55,7 +55,21 @@ static constexpr struct
     {
         return Map ? Dhaka::V2{X, Z} * Dhaka::Units : Dhaka::Banasree::street(X, Z);
     }
-} BuildingViews[] = {
+};
+static constexpr FStreetView PavementViews[] = {
+    {TEXT("Gate"), 52.86f, -5, .12f, -64, 24, .68f},
+    {TEXT("Drain"), 46, -6.1f, .06f, -41, 32, .25f},
+    {TEXT("Fruit"), 95, -11.88f, .27f, -62, 14, .46f},
+    {TEXT("Supplies"), 114, -11.88f, .13f, -102, 29, .36f},
+    {TEXT("Transformer"), 22, -7.55f, .91f, -66, -8, .53f},
+    {TEXT("Span"), 57, -8, 1.03f, -132, -4, .66f},
+    {TEXT("Scaffold"), 114, -16, 1.35f, -32, 32, 1.9f},
+    {TEXT("OldDhaka"), 565.057f, 9516.625f, .91f, -10, -6, .63f, true},
+    {TEXT("Gulshan"), 1511.843f, 915.307f, .12f, 151, 27, .61f, true},
+    {TEXT("Hatirjheel"), 858.367f, 3563.061f, .08f, 90, 27, .56f, true},
+    {TEXT("Keraniganj"), -2284.958f, 12312.844f, .19f, -114, 21, .52f, true},
+};
+static constexpr FStreetView BuildingViews[] = {
     {TEXT("Frame"), 114, -20, 2.18f, -30, 23, 2.28f},
     {TEXT("Bamboo"), 114, -16, 2.87f, -102, 16, .82f},
     {TEXT("Plaster"), -45, -12, 1.58f, -63, 5, .74f},
@@ -206,7 +220,8 @@ bool FDhakaStage::Start()
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
-    BuildingPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaG11"));
+    PavementPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaG12"));
+    BuildingPreview = PavementPreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaG11"));
     if (BuildingPreview && ReplayCondition.IsEmpty())
         ReplayCondition = TEXT("day");
     AnimationPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaG8"));
@@ -758,13 +773,15 @@ void FDhakaStage::Tick(float Dt)
             if (BuildingPreview)
             {
                 const int32 Index = (SmokeFrame - 1) / BuildingFrames;
-                if (Index >= UE_ARRAY_COUNT(BuildingViews))
+                if (Index >= (PavementPreview ? UE_ARRAY_COUNT(PavementViews) : UE_ARRAY_COUNT(BuildingViews)))
                     Game.quit = true;
                 else if ((SmokeFrame - 1) % BuildingFrames == 0)
                 {
-                    const auto& View = BuildingViews[Index];
+                    const auto& View = (PavementPreview ? PavementViews : BuildingViews)[Index];
                     Game.explore(Game.city.home);
-                    Game.avatar.center = View.Map ? View.Target() - Dhaka::forward(View.Turn) * .45f
+                    // Step behind the lens for close inspections of low fixtures.
+                    float StandOff = PavementPreview ? View.Size * 2.5f : .45f;
+                    Game.avatar.center = View.Map ? View.Target() - Dhaka::forward(View.Turn) * StandOff
                                                   : Dhaka::Banasree::street(View.X, 0);
                     Game.avatar.yaw = View.Map ? View.Turn : Dhaka::Banasree::axis(View.X).yaw() + View.Turn;
                     Game.avatar.zoom = View.Size;
@@ -2289,12 +2306,12 @@ void FDhakaStage::Tick(float Dt)
         ApplyDisplaySettings();
         if (BuildingPreview && !Game.quit)
         {
-            const auto& View = BuildingViews[(SmokeFrame - 1) / BuildingFrames];
+            const auto& View = (PavementPreview ? PavementViews : BuildingViews)[(SmokeFrame - 1) / BuildingFrames];
             Game.scene.view(Dhaka::at(View.Target(), View.Height),
                             Game.avatar.yaw, View.Pitch, View.Size, false);
             if (SmokeFrame % BuildingFrames == 0)
                 FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
-                    FString::Printf(TEXT("G11-%s.png"), View.Name), false, false);
+                    FString::Printf(TEXT("%s-%s.png"), PavementPreview ? TEXT("G12") : TEXT("G11"), View.Name), false, false);
         }
         else if (AnimationPreview)
         {

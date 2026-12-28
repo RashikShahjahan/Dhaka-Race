@@ -265,7 +265,7 @@ class BakeTest(unittest.TestCase):
             self.assertEqual(len(print_uv), 4)
             self.assertTrue(all(.75*i < t < .75*i+.25 for pair in print_uv for t in pair))
         assets = list(additions(b'paint', modules))
-        self.assertEqual([m for m, _, _ in assets], list(range(960, 991)))
+        self.assertEqual([m for m, _, _ in assets], [*range(960, 991), 552, 553, 554])
         self.assertEqual([a[6] for _, _, a in assets if a[6]], [b'paint'])
         for model, name, arrays in assets:
             with self.subTest(name=name):
@@ -281,7 +281,22 @@ class BakeTest(unittest.TestCase):
                     self.assertLess((max(z)-min(z))*.18, .241)
                     if model in (982, 987, 988):
                         self.assertIn(77, tint[3::4])
+                if model == 552:
+                    x, y, z = zip(*struct.iter_unpack('<3f', xyz))
+                    self.assertEqual((min(x), max(x), min(z), max(z)), (-.5, .5, -.5, .5))
+                    self.assertGreaterEqual(len({round(h, 2) for h in y if h > .6}), 3)
+                if model == 553:
+                    # Navigation.cpp uses the same linear rise from -Z to +Z.
+                    for (x, y, z), (_, up, _) in zip(struct.iter_unpack('<3f', xyz), struct.iter_unpack('<3f', normals)):
+                        if up > 0:
+                            self.assertAlmostEqual(y, z+.5)
+                if model == 554:
+                    x, y, z = zip(*struct.iter_unpack('<3f', xyz))
+                    self.assertGreater(min(y)*.18, .48)
+                    self.assertLess(max(map(abs, x))*.18, .12)
+                    self.assertLess(max(z)*.18, .25)
                 if model == 990:
+                    self.assertGreater(len(xyz), len(modules['Lines'][0]))
                     _, y, z = zip(*struct.iter_unpack('<3f', xyz))
                     self.assertEqual((min(z), max(z)), (-3, 3))
                     self.assertGreater(min(y)*.18, .8)
@@ -292,7 +307,7 @@ class BakeTest(unittest.TestCase):
                     self.assertEqual(min(y), 0)
                     self.assertLessEqual(max(y), 3.4)
                     self.assertLessEqual(max(map(abs,x+z)), 1.34)
-                if model < 980:
+                if 960 <= model < 980:
                     limit = 7.61 if 972 <= model <= 975 else 7.51
                     self.assertTrue(all(abs(x) <= limit for x, y, z in struct.iter_unpack('<3f', xyz)))
         places = json.loads((ROOT / 'Data/City/places.json').read_text())['places']

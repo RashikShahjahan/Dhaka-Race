@@ -38,7 +38,7 @@ static void checkLot(const City& city, const Site& lot)
                 if (std::abs(axis.dot(p - lot.point)) > building + obstacle)
                     return;
             }
-            assert(false && "Road 5 restaurant overlaps a street obstacle");
+            assert(false && "Road 5 site overlaps a street obstacle");
         });
     }
 }
@@ -139,13 +139,13 @@ static void checkSaucer(const Game& game, int site, bool shoulders)
         checkSightline(game, cup->Origin + V3{0, .02f, 0});
 }
 
-static void checkShoulderSwap(const string& data)
+static void checkShoulderSwap(const string& data, const string& condition)
 {
     Game game;
     game.start(data);
     StreetReplay run;
     run.shoulders = true;
-    run.begin(game, "day");
+    run.begin(game, condition);
     Request input{1440, 900};
     while (run.leg != StreetReplay::Handoff || run.elapsed < 22)
     {
@@ -153,6 +153,7 @@ static void checkShoulderSwap(const string& data)
         game.tick(input);
     }
     const auto& tea = game.city.guideDoor({game.city.home, true});
+    checkCounterView(game, tea.id);
     const float yaw = game.avatar.yaw;
     game.event({1440, 900, 1, 18});
     for (int i = 0; i < 20; ++i) game.tick(input);
@@ -161,6 +162,39 @@ static void checkShoulderSwap(const string& data)
     game.avatar.yaw += 180;
     for (int i = 0; i < 20; ++i) game.tick(input);
     assert(game.scene.counterView == 0 && game.avatar.shoulder == -1);
+}
+
+static void checkPavement(Game& game)
+{
+    using namespace Banasree;
+    auto& c = game.city;
+    auto find = [&](int model, V2 point) -> const Site&
+    {
+        auto it = std::find_if(c.sites.begin(), c.sites.end(), [&](const Site& site)
+        {
+            return site.model == model && (site.point - point).length() < .001f;
+        });
+        assert(it != c.sites.end());
+        return *it;
+    };
+    V2 kerb = street(52.86f, -4.5f), out = axis(1).side() * -1;
+    find(GarageRamp, kerb - out * .055f);
+    for (float x : {46.f, 59.7f})
+        find(DrainCovers, street(x, -6.1f));
+    auto& span = find(22, street(72, -7.55f));
+    assert(c.transformers.count(int(&span - c.sites.data())));
+    for (auto ptr : {&find(FruitCart, street(95, -11.875f)), &find(Bricks, street(114, -11.875f))})
+    {
+        const Site& site = *ptr;
+        checkLot(c, site);
+        V2 lane = site.point - out * .27f;
+        V2 start = lane - axis(1) * .4f;
+        assert((game.transport.walk(start, axis(1) * .8f) - (start + axis(1) * .8f)).length() < .001f);
+        auto stop = game.transport.walk(lane, out * .27f);
+        assert(std::abs((stop - site.point).length() - (.5f * site.d + .071f)) < .001f);
+    }
+    V2 toe = kerb - out * .11f;
+    assert((game.transport.walk(toe, out * .43f) - game.household.profile.entrance).length() < .001f);
 }
 
 static void checkRoofSockets(Game& game)
@@ -212,7 +246,10 @@ static void replay(const string& data, const string& save, const string& conditi
     run.shoulders = shoulders;
     run.begin(game, condition);
     if (!shoulders && condition == "day")
+    {
         checkRoofSockets(game);
+        checkPavement(game);
+    }
     const auto& c = game.city;
     // Taller buildings can inadvertently displace the original starter flat.
     assert((game.household.profile.entrance - Banasree::street(52.86f, -8.5f)).length() < .01f);
@@ -241,6 +278,7 @@ static void replay(const string& data, const string& save, const string& conditi
     const int stock = game.shops.remainingStock(tea, item);
     int shots = 0, contacts = 0;
     bool sawFrame = false, sawPlaster = false;
+    bool ramp = false, covers = false, rack = false, wires = false;
     V3 lastEye{};
     Request input{1440, 900};
     while (!game.quit)
@@ -248,9 +286,15 @@ static void replay(const string& data, const string& save, const string& conditi
         run.input(game, input);
         game.tick(input);
         run.camera(game);
-        if (run.leg == StreetReplay::Drive)
+        if (run.leg == StreetReplay::Gate || run.leg == StreetReplay::Drive || run.leg == StreetReplay::Return)
             for (const auto& draw : game.scene.draws)
             {
+                ramp |= draw.Id == GarageRamp;
+                covers |= draw.Id == DrainCovers;
+                rack |= draw.Id == Transformer;
+                wires |= draw.Id == CableSpan;
+                if (run.leg != StreetReplay::Drive)
+                    continue;
                 constexpr BuildingPlan frame{Streetscape::Mixed, BuildingPlan::Construction, 6, 3};
                 constexpr BuildingPlan plaster{Streetscape::Mixed, BuildingPlan::Weathered, 1, 1};
                 sawFrame |= draw.Id >= frame.row(0) && draw.Id <= frame.row(2);
@@ -316,6 +360,7 @@ static void replay(const string& data, const string& save, const string& conditi
         }
     }
     assert(sawFrame && sawPlaster);
+    assert(ramp && covers && rack && wires);
     assert(condition != "day" || contacts >= 6);
     assert(shots == (shoulders ? 12 : 9) && game.avatar.inside && run.paid == c.catalog[item].price);
     auto parked = game.transport.sedan.pos;
@@ -389,7 +434,8 @@ int main(int argc, char** argv)
     for (bool shoulders : {false, true})
         for (const char* condition : {"day", "sunset", "night", "rain"})
             replay(argv[1], argv[2], condition, shoulders);
-    checkShoulderSwap(argv[1]);
+    checkShoulderSwap(argv[1], "day");
+    checkShoulderSwap(argv[1], "rain");
     for (bool rain : {false, true})
         checkDistricts(argv[1], rain);
 }

@@ -1,6 +1,7 @@
 #pragma once
 #include "Home.h"
 #include "Culture.h"
+#include <unordered_set>
 
 namespace Dhaka
 {
@@ -167,6 +168,7 @@ struct City
     struct StreetBase { V2 offset, half; };
     std::array<StreetBase, 4> streetBases{}; // normalised trunk and lamp bases for models 17, 18 and 20
     vector<uint8_t> siteDetail{};
+    std::unordered_set<int> transformers{}; // span sites with a rack on the positive end
     vector<int8_t> treeKind{}; // -1 keeps the planted base mesh
     vector<BuildingPlan> buildings{};
     vector<SupplyRoute> suppliers{};

@@ -147,7 +147,14 @@ void Scene::followCamera()
                 auto& s = city.sites[j];
                 streetFootprints(city, s, [&](V2 p, V2 axis, float w, float d)
                 {
-                    boom.box(p, axis, {2 * w, s.h, 2 * d});
+                    boom.box(p, axis, {2 * w, s.h, 2 * d}, streetAddition(s.model) ? PavingHeight : 0);
+                    // Only the lens can rise into the projecting transformer.
+                    if (s.model == 22 && city.transformers.count(j) && (p - s.point).dot(axis) > 0)
+                    {
+                        const auto& rack = city.meshes.at(Transformer);
+                        boom.box(p + axis * (.18f * rack.pivot.Z), axis, rack.size * .18f,
+                                 PavingHeight + .18f * rack.pivot.Y);
+                    }
                 });
                 // Mast trees have a narrow skirt of leaves almost down to
                 // eye level. Keep its lower tiers out of the lens while

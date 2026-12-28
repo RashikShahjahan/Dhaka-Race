@@ -245,7 +245,9 @@ constexpr int Condenser = 940, RustedCondenser = 941, WideShutter = 942, NarrowS
 constexpr int FirstVendor = 56, DesignCount = FirstVendor + 2;
 constexpr int Frontage = 960, TeaCart = 980, ParkedBike = 981, Bricks = 982, Tank = 983, Extension = 984;
 constexpr int Bicycle = 985, BenchPot = 986, FruitCart = 987, NoticeBin = 988, UtilityPole = 989, CableSpan = 990;
-inline bool streetAddition(int id) { return id >= Frontage && id <= CableSpan; }
+constexpr int DrainCovers = 552, GarageRamp = 553, Transformer = 554;
+inline bool pavementSurface(int id) { return id == DrainCovers || id == GarageRamp; }
+inline bool streetAddition(int id) { return (id >= Frontage && id <= CableSpan) || pavementSurface(id) || id == Transformer; }
 
 // Shared with buildings.py. The site and save-game records stay unchanged.
 struct BuildingPlan
@@ -283,7 +285,7 @@ inline bool buildingModule(int id)
 
 struct Site
 {
-    bool solid() const { return model <= 16 || model == 19 || model == 21 || streetAddition(model); }
+    bool solid() const { return model <= 16 || model == 19 || model == 21 || (model >= TeaCart && model <= NoticeBin); }
     V2 point;
     float yaw, w, h, d;
     int model;
@@ -349,7 +351,7 @@ struct SignalPost
 struct Block
 {
     vector<SignalPost> signals;
-    vector<int> sites, edges, corridors, ownedEdges;
+    vector<int> sites, edges, corridors, ownedEdges, ramps;
     vector<Block*> roadOwners;
     int road = 0;
     uint64_t lastDraw = 0;

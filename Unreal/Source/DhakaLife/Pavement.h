@@ -3,6 +3,8 @@
 
 namespace Dhaka
 {
+constexpr float WalkingOffset = .32f;
+
 // Bridges and raised pavements can cross a water texel. Bare terrain
 // there cannot support a walker, a shopkeeper or a customer.
 inline bool walkableGround(const City& city, V2 point)

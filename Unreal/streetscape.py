@@ -337,6 +337,105 @@ def motorbike():
     return kit
 
 
+def drain_covers():
+    """Three mismatched precast lids and a slotted iron replacement."""
+    b = StreetKit()
+    b.box(0, .07, 0, 1, .14, 1, 0x342E33)
+    for z in (-.46, .46):
+        b.box(0, .28, z, 1, .56, .08, 0x705B51)
+    for i, (h, colour) in enumerate(((.78, 0xBBAC94), (1, 0xCFBFA3), (.65, 0xA6947E))):
+        x = -.372 + .248*i
+        # Clip a different corner of each lid. Shallow bevel around the rim.
+        cut = .018 + .012*i
+        outline = [(-.119, -.405), (-.119, .405), (.119-cut, .405),
+                   (.119, .405-4*cut), (.119, -.405)]
+        rings = [[(x+u*r, y, z*r) for u, z in outline]
+                 for y, r in ((.13, 1), (h-.19, 1), (h, .94))]
+        b.strip(rings[0]+rings[0][:1], rings[1]+rings[1][:1], [0x817568]*5)
+        b.strip(rings[1]+rings[1][:1], rings[2]+rings[2][:1], [0xE1D0B6]*5)
+        b.panel(rings[2], colour)
+        for z in (-.263, .263):
+            b.box(x, h-.04, z, .053, .09, .061, 0x524844)
+    for i in range(7):
+        b.box(.265+.036*i, .46, 0, .019, .58, .85, 0x526162)
+    b.box(.373, .51, 0, .244, .55, .081, 0x758284)
+    return b
+
+
+def garage_ramp():
+    """Unit wedge. The street sets the run and actual kerb rise."""
+    b = StreetKit()
+    # The two concrete wheel tracks have inset traction grooves.
+    def point(x, t):
+        return (x, t, t-.5)
+    for lo, hi, colour in ((-.5, -.435, 0xE9CC98), (-.435, -.135, 0xAD9D8A),
+                           (-.135, .135, 0x8F8173), (.135, .435, 0xBAA997), (.435, .5, 0xE9CC98)):
+        count = 6 if hi-lo > .28 else 1
+        for i in range(count):
+            a, c = i/count, (i+1)/count
+            mid = c-.031 if count > 1 else c
+            b.panel([point(lo, a), point(lo, mid), point(hi, mid), point(hi, a)], colour)
+            if mid < c:
+                b.panel([point(lo, mid), point(lo, c), point(hi, c), point(hi, mid)], 0x665A54)
+    for x in (-.5, .5):
+        wall = [point(x, 0), (x, 0, .5), point(x, 1)]
+        b.panel(wall if x < 0 else wall[::-1], 0x786550)
+    return b
+
+
+def transformer():
+    """Finned tank on a braced rack beyond the last pole of a span."""
+    b = StreetKit()
+    for x in (-.14, .14):
+        b.box(x, 3.52, .61, .09, .11, 1.42, IRON)
+        b.tube((x, 2.78, 0), (x, 3.5, 1.18), .04, IRON)
+    for z in (.33, 1.1):
+        b.box(0, 3.62, z, 1.16, .095, .14, 0x687777)
+    b.box(0, 4.21, .74, .89, 1.1, .84, P.Peacock)
+    for y in (3.73, 4.78):
+        b.box(0, y, .74, 1.03, .085, .99, 0x375357)
+    for side in (-1, 1):
+        for i in range(7):
+            b.box(.49*side, 4.22, .409+i*.11, .19, .76, .051, 0x648E8A)
+        b.box(.59*side, 4.18, .74, .03, .32, .29, P.Mango)
+        # Enamel high-voltage plate.
+        for a, c in [((.77, 4.31), (.68, 4.18)), ((.68, 4.18), (.8, 4.18)), ((.8, 4.18), (.71, 4.06))]:
+            b.tube((.612*side, a[1], a[0]), (.612*side, c[1], c[0]), .019, P.Ink)
+    for i in (-1, 0, 1):
+        x = .31*i
+        b.tube((x, 4.8, .74), (x, 5.29, .74), .049, P.Chai, 8)
+        for j in range(3):
+            y = 4.87+j*.124
+            b.tube((x, y, .74), (x, y+.06, .74), .099, P.Butter, 8)
+        lead = [(x, 5.29, .74), (x, 5.61, .81), (x, 5.91, .66), (.42*i, 6.25, 0)]
+        for a, c in zip(lead, lead[1:]):
+            b.tube(a, c, .024, P.Ink)
+    return b
+
+
+def bundled_lines(lines):
+    # Lash a twisted service bundle to the lower rail. Keep the cross section
+    # independent of span length, including on the 100 m Road 5 run.
+    b = StreetKit()
+    b.module(lines)
+    for strand in range(3):
+        last = None
+        for i in range(25):
+            t = i/24
+            phase = tau*(2*t+strand/3)
+            x = .26+.044*cos(phase)
+            y = 6.06-4*t*(1-t)*1.45+.044*sin(phase)
+            z = 6*t-3
+            row = [(x+.041*cos(j*tau/5), y+.041*sin(j*tau/5), z) for j in range(6)]
+            if last:
+                b.strip(last, row, [0x24222C if strand else 0x44383B]*5)
+            if strand == 0 and i in (4, 8, 12, 16, 20):
+                b.tube((.26, y-.044*sin(phase), z-.016), (.26, y-.044*sin(phase), z+.016),
+                       .095, 0xA07147, 8)
+            last = row
+    return b
+
+
 def additions(atlas, modules):
     # IDs shared with Streetscape.cpp and World.cpp. All share one texture.
     for style in range(5):
@@ -354,8 +453,12 @@ def additions(atlas, modules):
     yield 982, 'Builders', modules['Builders']
     yield 983, 'cistern', roof(False).arrays()
     yield 984, 'extension', roof(True).arrays()
-    for i, name in enumerate(('Bicycle', 'BenchPot', 'FruitCart', 'NoticeBin', 'Pole', 'Lines'), 985):
+    for i, name in enumerate(('Bicycle', 'BenchPot', 'FruitCart', 'NoticeBin', 'Pole'), 985):
         yield i, name, modules[name]
+    yield 990, 'Lines', bundled_lines(modules['Lines']).arrays()
+    yield 552, 'DrainCovers', drain_covers().arrays()
+    yield 553, 'GarageRamp', garage_ramp().arrays()
+    yield 554, 'Transformer', transformer().arrays()
 
 
 def seated_legs(b, x, y, z, knees, floor, cloth):

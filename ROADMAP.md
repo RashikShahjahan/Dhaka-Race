@@ -2,7 +2,7 @@
 
 Dhaka Life is an open-ended, offline life simulator. Create one character, choose a home in Dhaka and decide how to spend the day. The city keeps moving while you sleep, work, visit friends or spend an afternoon driving around.
 
-**G11 buildings are [in place across Dhaka](docs/banasree.md#g11-citywide-buildings). G12 pavements and utilities are next.** G1–G10 established the artwork, camera and citywide checks. [G11–G18](#graphics-development-order) focus on what makes a street recognizable as Dhaka. Use Banasree, Old Dhaka, Gulshan and Hatirjheel as reference areas.
+**[G12 pavements and utilities](docs/banasree.md#g12-pavements-and-utilities) are in place across Dhaka. G13 shops and Bangla lettering are next.** G1–G10 established the artwork, camera and citywide checks. [G11–G18](#graphics-development-order) focus on what makes a street recognizable as Dhaka. Use Banasree, Old Dhaka, Gulshan and Hatirjheel as reference areas.
 
 Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation and controls, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
 
@@ -171,7 +171,9 @@ Make Dhaka feel like a bustling miniature city. From across the street, the play
 
 ### Graphics development order
 
-**Start G12 on Road 5.** Fit drain covers and a garage ramp near the home gate, then inspect cable bundles and building supplies by the scaffold. Keep the walking line clear between the gate and tea counter. Check both shoulders in the dry and in rain before extending the [street placement rules](Unreal/Source/DhakaLife/Streetscape.cpp) to other districts. Use the [same obstacle footprints](Unreal/Source/DhakaLife/Pavement.h) for the player, camera and pedestrians.
+**G12 brings uneven drain covers, garage ramps and pole-mounted transformers to [street level](docs/banasree.md#g12-pavements-and-utilities).** On Road 5, walk from the gate to the fruit cart and the delivery beside the scaffold. The [placement rules](Unreal/Source/DhakaLife/Streetscape.cpp) leave room for passing walkers and use the [same footprints](Unreal/Source/DhakaLife/Pavement.h) as the player and camera. Both shoulders passed the tea counter check in daylight and rain. All 450 apartment entrances and 600 shop approaches passed citywide.
+
+All eight [G12 Mac runs](docs/banasree.md#g12-packaged-performance) met the timing and memory budgets. High monsoon had six stalls over 50 ms on the return walk. They did not recur on a repeat without added load. Keep tracking stalls under load, particularly when driving.
 
 **The [G11 citywide pass](docs/banasree.md#g11-citywide-buildings) brings fitted roofs to 25,847 buildings.** Look for weathered plaster in Old Dhaka, planted terraces in Gulshan and unfinished brickwork in Keraniganj. Three new painted grille patterns face the back lanes. All 450 starting addresses and 600 Local guide approaches passed the native checks.
 

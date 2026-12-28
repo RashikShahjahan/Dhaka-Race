@@ -3191,6 +3191,79 @@ static void validateCharacterSetup(const string& data, const string& file)
     assert(std::remove(file.c_str()) == 0);
 }
 
+static void validatePavement(Game& g)
+{
+    auto& city = g.city;
+    int ramps = 0, covers = 0, carts = 0, stacks = 0;
+    std::unordered_set<int> districts;
+    for (int j : city.transformers)
+    {
+        const Site& span = city.sites.at(j);
+        assert(span.model == 22);
+        V2 pole = span.point + forward(span.yaw) * (.5f * span.d);
+        assert(city.streetHeight(pole) == PavingHeight);
+        districts.insert(city.nearestDistrict(pole));
+    }
+    assert(!city.meshes.at(Transformer).tris.empty());
+    for (const auto& site : city.sites)
+    {
+        if (pavementSurface(site.model))
+        {
+            districts.insert(city.nearestDistrict(site.point));
+            assert(!site.solid());
+            streetFootprints(city, site, [](V2, V2, float, float) { assert(false); });
+            V2 out = forward(site.yaw);
+            if (site.model == DrainCovers)
+            {
+                ++covers;
+                assert(site.h < .01f);
+                for (float x : {-.5f, 0.f, .5f})
+                    for (float z : {-.5f, .5f})
+                        assert(city.streetHeight(site.point + out.side() * (site.w * x) + out * (site.d * z)) == PavingHeight);
+                continue;
+            }
+            ++ramps;
+            // The whole slope must track the rendered wedge, even if the
+            // toe and the top of a wheel track fall in different tiles.
+            for (float x : {-.45f, 0.f, .45f})
+            {
+                V2 p = site.point + out.side() * (site.w * x);
+                for (float t : {-.49f, -.25f, 0.f, .25f, .49f})
+                {
+                    float h = city.streetHeight(p + out * (site.d * t));
+                    assert(isAsphalt(h) && std::abs(h - (PavingHeight - site.h * (.5f - t))) < .0001f);
+                }
+                assert(city.streetHeight(p + out * (site.d * .52f)) == PavingHeight);
+            }
+        }
+        // Contextual carts and deliveries follow the first fitted surface.
+        else if ((ramps || covers) && (site.model == FruitCart || site.model == Bricks))
+        {
+            carts += site.model == FruitCart;
+            stacks += site.model == Bricks;
+            V2 out = forward(site.yaw);
+            V2 lane = site.point - out * (.59f - WalkingOffset);
+            vector<PavementObstacle> obstacles;
+            streetFootprints(city, site, [&](V2 p, V2 f, float w, float d) { obstacles.push_back({p, f, w, d}); });
+            assert(obstacles.size() == 1);
+            V2 walker = lane;
+            assert(passOnPavement(city, obstacles, walker, out, 0) && (walker - lane).length() < .001f);
+            // The crowd also uses an outer lane .47 from the kerb.
+            // Its walkers must step around the load without leaving paving.
+            walker = lane + out * (.47f - WalkingOffset);
+            assert(passOnPavement(city, obstacles, walker, out, 0));
+            assert((site.point - walker).dot(out) > .5f * site.d + .071f);
+            V2 step = out.side() * (site.w * .5f + .11f);
+            assert((g.transport.walk(lane - step, step * 2) - (lane + step)).length() < .001f);
+        }
+    }
+    assert(ramps && covers && carts && stacks && !city.transformers.empty());
+    assert(districts.size() == 150 && !districts.count(-1));
+    std::cout << "G12 across " << districts.size() << " districts, " << covers << " drain runs, "
+              << ramps << " ramps, " << city.transformers.size() << " transformers, " << carts
+              << " additional carts and " << stacks << " deliveries" << std::endl;
+}
+
 int main(int argc, char** argv)
 {
     assert(argc == 3);
@@ -3350,9 +3423,10 @@ int main(int argc, char** argv)
     }
     g.scene.draws.clear();
     assert(g.city.images.count(Frontage));
+    validatePavement(g);
     int propCounts[NoticeBin - TeaCart + 1]{};
     for (const auto& s : g.city.sites)
-        if (streetAddition(s.model))
+        if (streetAddition(s.model) && !pavementSurface(s.model))
         {
             assert(s.solid() && ((s.model >= TeaCart && s.model <= Bricks) ||
                                  (s.model >= Bicycle && s.model <= NoticeBin)));

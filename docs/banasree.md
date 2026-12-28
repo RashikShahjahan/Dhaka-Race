@@ -665,3 +665,61 @@ The first M4 night launch stopped after 0.44 seconds with an empty game log. The
 | High | Monsoon | 17.03 | 19.72 | 19.94 | 0 | 3,797 | 9.57% |
 
 **All eight completed runs met the [budgets](#provisional-budgets-for-the-next-graphics-pass).** High in monsoon rain recorded the highest driving 95th percentile at 19.94 ms and the highest peak memory at 3,797 MiB. None of the 12,526 measured intervals exceeded 50 ms, including 3,224 while driving. All 13,046 frame records matched the pilot except for frame time and peak memory.
+
+## G12 pavements and utilities
+
+Walk out of the home gate on Road 5. Two rows of drain covers flank a grooved ramp at the kerb. Each row has three concrete lids set at slightly different heights and a slotted iron grate. Turn west to see the transformer. The first placement at the eastern pole disappeared into a tree crown, so the rack moved to the western end of the same 100 m span.
+
+| Road 5 | Daylight | Monsoon |
+| --- | --- | --- |
+| Ramp at the home gate | [![Grooved wheel tracks at the kerb](g12-gate.jpg)](g12-gate.jpg) | [![Water along the kerb by the ramp](g12-gate-rain.jpg)](g12-gate-rain.jpg) |
+| Precast lids and lifting slots | [![Uneven concrete slabs and an iron grille](g12-drain.jpg)](g12-drain.jpg) | [![Walking over the lids in rain](g12-drain-rain.jpg)](g12-drain-rain.jpg) |
+| Transformer at the western pole | [![Braced shelf, cooling fins and insulators](g12-transformer.jpg)](g12-transformer.jpg) | [![Transformer above umbrellas](g12-transformer-rain.jpg)](g12-transformer-rain.jpg) |
+| Tied service cables | [![Cable bundle below the high wires](g12-span.jpg)](g12-span.jpg) | [![Cables in front of the balconies](g12-span-rain.jpg)](g12-span-rain.jpg) |
+| Fruit cart 95 m east of Avenue 03 | [![Fruit under a striped umbrella](g12-fruit.jpg)](g12-fruit.jpg) | [![Passing the fruit cart in rain](g12-fruit-rain.jpg)](g12-fruit-rain.jpg) |
+| Delivery at the unfinished building | [![Bricks, bars and bags of cement](g12-supplies.jpg)](g12-supplies.jpg) | [![Pedestrians passing the delivery](g12-supplies-rain.jpg)](g12-supplies-rain.jpg) |
+
+### Street edges across Dhaka
+
+The [placement pass](../Unreal/Source/DhakaLife/Streetscape.cpp) fitted **22,883 rows of drain covers, 4,828 ramps and 6,071 transformers**. It found room for 81 more stacks of building supplies and eight more fruit carts, bringing the total to 6,065 fruit carts. These are fictional details. The shop addresses and utility pole positions stay the same.
+
+The [preview](../Unreal/README.md#g12-pavements-and-utilities) uses the High preset at 1440 × 900 in the Mac editor. Each pair uses the same viewpoint and the street's usual pedestrians. Umbrellas sometimes obscure a cart or ramp.
+
+| District | Daylight | Monsoon |
+| --- | --- | --- |
+| Old Dhaka | [![Transformer beside a row of shop signs](g12-olddhaka.jpg)](g12-olddhaka.jpg) | [![Old Dhaka pole and bundled wires in rain](g12-olddhaka-rain.jpg)](g12-olddhaka-rain.jpg) |
+| Gulshan | [![Ramp below a residential grille](g12-gulshan.jpg)](g12-gulshan.jpg) | [![Umbrellas at the kerb](g12-gulshan-rain.jpg)](g12-gulshan-rain.jpg) |
+| Hatirjheel | [![Covered drain opposite a bench](g12-hatirjheel.jpg)](g12-hatirjheel.jpg) | [![Water along the gutter by a bench](g12-hatirjheel-rain.jpg)](g12-hatirjheel-rain.jpg) |
+| Keraniganj | [![Building supplies at the edge of a lane](g12-keraniganj.jpg)](g12-keraniganj.jpg) | [![Walking beside the bricks in rain](g12-keraniganj-rain.jpg)](g12-keraniganj-rain.jpg) |
+
+[Native tests](../Unreal/Tests/Native.cpp) checked the height across every ramp and the paving beneath each row of lids. They checked 450 apartment entrances, 600 approaches to Local guide shops and all 201 spawn points. [Road 5](../Unreal/Tests/Banasree.cpp) passed both camera runs in all four conditions, including the Tk 20 tea purchase, parking and reload. The counter remained visible after switching shoulders in daylight and rain.
+
+The [full-day trips](../Unreal/Tests/Day.cpp) took 30 game minutes to drive to Hatirjheel in dry weather and 41 in the monsoon. Both returned home, slept and reloaded at 06:00.
+
+### G12 packaged performance
+
+The Mac Development package ran the [shoulder replay](../Unreal/README.md#shoulder-camera-playtest) at 1440 × 900 on a 16 GiB Apple M4. Each run used an isolated save. The HUD, sound and VSync were off. The M4 daylight run overlapped the end of the native tests. The other seven ran after those tests finished.
+
+| Profile | Condition | Median ms | Route 95th ms | Drive 95th ms | Over 50 ms | Peak MiB | Background CPU |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4 | Daylight | 8.59 | 9.71 | 9.23 | 0 | 3,749 | 20.15% |
+| High | Daylight | 12.20 | 13.52 | 13.05 | 0 | 3,727 | 3.49% |
+| M4 | Sunset | 9.70 | 11.09 | 11.41 | 0 | 3,688 | 2.20% |
+| High | Sunset | 15.31 | 17.49 | 18.08 | 0 | 3,744 | 2.15% |
+| M4 | Night | 9.57 | 10.72 | 11.34 | 0 | 3,678 | 5.54% |
+| High | Night | 15.40 | 17.31 | 17.75 | 0 | 3,722 | 4.27% |
+| M4 | Monsoon | 8.47 | 12.17 | 9.25 | 0 | 3,718 | 1.98% |
+| High | Monsoon | 17.74 | 23.09 | 22.93 | 6 | 3,805 | 8.53% |
+
+All eight runs met the [budgets](#provisional-budgets-for-the-next-graphics-pass). High monsoon peaked at 3,805 MiB, leaving 291 MiB of headroom. Six of the 12,526 measured intervals exceeded 50 ms, all on the walk home in High monsoon. The longest took 135.78 ms at frame 1612. All 3,224 driving intervals stayed below 50 ms.
+
+All 96 saved views matched the G11 camera and simulation checkpoints. Across all 13,046 frame records, the only differences outside timing and memory were camera positions on the return walk. Per profile, the camera moved differently in 31 daylight frames, 42 sunset frames and 60 monsoon frames. The night run matched throughout.
+
+A native daylight replay with the brick stack moved away reproduced the G11 camera position at frame 1423. With the stack in place, a pedestrian passed closer to the lens and the camera arm shortened from 0.635 to 0.419 world units. The player stayed at the same position.
+
+After adjusting the separate scaffold preview camera, the final package repeated High monsoon twice. Both runs reproduced all 1,788 recorded frames outside timing and memory. With three background compression workers, 17 intervals exceeded 50 ms, including six while driving. Without added load, the longest interval was 31.74 ms. Frame 1612 took 19.80 ms on that repeat. The cause of the first run's stalls remains open.
+
+| High monsoon repeat | Median ms | Route 95th ms | Drive 95th ms | Over 50 ms | Peak MiB | Background CPU |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Three workers | 21.81 | 35.26 | 34.67 | 17 | 3,786 | 41.81% |
+| No added load | 18.39 | 20.82 | 21.09 | 0 | 3,783 | 6.80% |
