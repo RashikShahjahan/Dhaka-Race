@@ -265,7 +265,7 @@ class BakeTest(unittest.TestCase):
             self.assertEqual(len(print_uv), 4)
             self.assertTrue(all(.75*i < t < .75*i+.25 for pair in print_uv for t in pair))
         assets = list(additions(b'paint', modules))
-        self.assertEqual([m for m, _, _ in assets], [*range(960, 991), 552, 553, 554])
+        self.assertEqual([m for m, _, _ in assets], [*range(960, 991), 552, 553, 554, 556, 557, 558, 559])
         self.assertEqual([a[6] for _, _, a in assets if a[6]], [b'paint'])
         for model, name, arrays in assets:
             with self.subTest(name=name):
@@ -275,7 +275,7 @@ class BakeTest(unittest.TestCase):
                 self.assertTrue(all(i < count for i, in struct.iter_unpack('<I', faces)))
                 self.assertTrue(all(abs(sum(v*v for v in n)-1) < .001
                                     for n in struct.iter_unpack('<3f', normals)))
-                if model in (982, 985, 986, 987, 988):
+                if model in (982, 985, 986, 987, 988, 556, 557, 558, 559):
                     _, y, z = zip(*struct.iter_unpack('<3f', xyz))
                     self.assertLess(abs(min(y)), .01)
                     self.assertLess((max(z)-min(z))*.18, .241)
@@ -475,6 +475,22 @@ class BakeTest(unittest.TestCase):
         for bad in (['Works'], ['Garden',42], 'Fin', ['Arcade','Anything']):
             with self.assertRaises(ValueError):
                 world.validate({'architecture':bad}, 'example')
+
+    def test_neighbourhood_blocks(self):
+        city = ROOT/'Data/City'
+        rules = world.settings(json.loads((city/'world.json').read_text()),
+                               json.loads((city/'places.json').read_text())['places'])
+        # Compare nearby facade pairs with the same parcels spread across
+        # independent blocks. Keep individual roofs and floor counts.
+        for name, expected in [('Banasree', 'Courtyard'), ('Old Dhaka', 'Gallery'),
+                               ('Gulshan', 'Fin'), ('Hatirjheel', 'Wharf')]:
+            rule = dict(rules[name], facadeMix={})
+            self.assertEqual(buildings.district(name, rule)['primary'], expected)
+            def pairs(gap):
+                sites = [(i*24+dx, 2, 3, 1.8, 5, 1.7, 1) for i in range(500) for dx in (0, gap)]
+                rows = buildings.plans(name, rule, sites)[1::4]
+                return sum(a//4 == b//4 for a,b in zip(rows[::2], rows[1::2]))
+            self.assertGreater(pairs(2), pairs(12)+25)
 
     def test_lot_facades(self):
         sizes = [(1, 3, 1)] * 21

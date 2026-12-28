@@ -131,6 +131,15 @@ constexpr int FirstCanopy = 945, ServingLantern = 953, ReverseLamp = 954, FoodBo
 
 inline float handoffBeat(float seconds, int site) { return std::fmod(seconds + site % 11, 7.f); }
 
+struct Neighbourhood
+{
+    std::array<int, 5> planting;
+    std::array<int, 6> trades;
+    int specialty, preferredTree, edge, kiosks;
+    float spacing;
+    int trade(unsigned seed) const { return seed % 4 ? trades[(seed / 4) % trades.size()] : specialty; }
+};
+
 struct LocalPick
 {
     int item, count;
@@ -180,7 +189,8 @@ struct City
     }
     string areaName(V2 point) const;
     void mapSuppliers();
-    void dressStreets();
+    vector<Neighbourhood> neighbourhoods{};
+    void dressStreets(const std::map<string, int>& signs);
     vector<uint8_t> water{};
     std::map<std::pair<int, int>, Block> blocks{};
     std::map<int, Mesh> meshes{};

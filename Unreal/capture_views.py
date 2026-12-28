@@ -17,7 +17,7 @@ DISTRICTS = ('Old Dhaka', 'Gulshan', 'Mirpur', 'Dhanmondi', 'Sadarghat', 'Banasr
 VIEWS = {36: 'Close-up', 46: 'Street', 76: 'Across the road', 106: 'Roofline'}
 
 
-def district_records(log):
+def district_records(log, identity=None):
     rows = {}
     cameras = []
     pattern = (r'District (.+?) frame (\d+) minute (\d+) rain ([\d.]+) traffic (\d+) '
@@ -26,11 +26,19 @@ def district_records(log):
         point = [float(v) for v in (eye + ' ' + direction).split()]
         if len(point) != 6 or not math.isclose(math.hypot(*point[3:]), 1, abs_tol=.0001):
             raise ValueError(f'Invalid camera for {name} in {log}')
-        key = f'District-{DISTRICTS.index(name)}-{frame}'
+        if identity is None:
+            key = f'District-{DISTRICTS.index(name)}-{frame}'
+        else:
+            key = f'G15-{int(frame):02d}'
+            if identity.get(key) != name or not int(traffic):
+                raise ValueError(f'Unexpected neighbourhood or empty traffic for {key} in {log}')
         if key in rows:
             raise ValueError(f'Duplicate camera for {name} frame {frame}')
         cameras.append([name, frame, minute, rain, traffic, *point])
-        rows[key] = f'{int(minute)//60:02d}:{int(minute)%60:02d} · rain {rain} · {traffic} vehicles'
+        minute = int(minute) % 1440
+        rows[key] = f'{minute//60:02d}:{minute%60:02d} · rain {rain} · {traffic} vehicles'
+    if identity is not None and rows.keys() != identity.keys():
+        raise ValueError(f'Incomplete neighbourhood capture in {log}')
     with log.with_suffix('.csv').open('w', newline='') as stream:
         writer = csv.writer(stream, lineterminator='\n')
         writer.writerow('district frame minute rain traffic x y z fx fy fz'.split())
@@ -66,7 +74,7 @@ def capture(out, name, flags, shots, profile='High'):
                   'Dhaka body:', 'Dhaka expression:')
         if 'LogTemp: Error:' in text or 'Failed to compile Material' in text or not all(c in text for c in checks):
             raise ValueError(f'Check character and animation setup in {log}')
-        if any(flag in flags for flag in ('-DhakaPortraits', '-DhakaLineup', '-DhakaFitting', '-DhakaG8', '-DhakaG14')):
+        if any(flag in flags for flag in ('-DhakaPortraits', '-DhakaLineup', '-DhakaFitting', '-DhakaG8', '-DhakaG14', '-DhakaG15')):
             if any(Path(userdir).rglob('*.sav')):
                 raise ValueError(f'Preview wrote a save. See {log}')
         if '-DhakaG8Motion' in flags:

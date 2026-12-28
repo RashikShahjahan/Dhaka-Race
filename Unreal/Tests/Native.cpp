@@ -122,9 +122,12 @@ static void validateShopfronts(Game& g)
     auto& scene = g.scene;
     std::array<int, LastCounter - FirstShopWindow + 1> counts{};
     int windows = 0, counters = 0;
+    std::unordered_set<int> localTrades;
     for (size_t j = 0; j < g.city.sites.size(); ++j)
     {
         const auto& lot = g.city.sites[j];
+        if (tradeWindow(lot.model))
+            localTrades.insert(g.city.nearestDistrict(lot.point));
         if (lot.model > 16)
             continue;
         // Inspect the actual draws, including rotated, edited and setback lots.
@@ -143,6 +146,13 @@ static void validateShopfronts(Game& g)
             if (d.Id < FirstCounter)
             {
                 ++windows;
+                auto seed = weatherSeed(lot.shopSeed());
+                if (!(seed & 0x80))
+                {
+                    int district = g.city.nearestDistrict(lot.point);
+                    assert(d.Id == g.city.neighbourhoods.at(district).trade(seed >> 8));
+                    localTrades.insert(district);
+                }
                 assert(lot.model >= 8 && lot.model <= 13);
                 // Including the projected tin lip, stay behind the pavement
                 // edge and outside the central lobby and its sign.
@@ -164,6 +174,8 @@ static void validateShopfronts(Game& g)
     }
     scene.draws.clear();
     assert(std::all_of(counts.begin(), counts.end(), [](int n) { return n > 0; }));
+    // A dense street may have no spare kiosk site. Include its lobby windows.
+    assert(localTrades.size() == 150 && !localTrades.count(-1));
     std::cout << "G13 " << windows << " shop windows and " << counters << " paired counter displays" << std::endl;
 }
 
@@ -3257,6 +3269,67 @@ static void validateCharacterSetup(const string& data, const string& file)
     assert(std::remove(file.c_str()) == 0);
 }
 
+static void validateNeighbourhoods(Game& g)
+{
+    const auto& city = g.city;
+    std::unordered_set<int> districts;
+    std::map<int, int> counts;
+    vector<int> localEdges(city.places.size());
+    for (const auto& site : city.sites)
+    {
+        if (!neighbourhoodProp(site.model) && !tradeWindow(site.model))
+            continue;
+        ++counts[site.model];
+        int district = city.nearestDistrict(site.point);
+        districts.insert(district);
+        localEdges[district] += site.model == city.neighbourhoods[district].edge;
+        assert(site.solid() && site.d <= .241f && !city.meshes.at(site.model).tris.empty());
+        V2 out = forward(site.yaw);
+        V2 lane = site.point - out * (.59f - WalkingOffset);
+        for (float x : {-.5f, 0.f, .5f})
+        {
+            V2 p = site.point + out.side() * (x * site.w);
+            for (float z : {-.5f, .5f})
+                assert(city.streetHeight(p + out * (z * site.d)) == PavingHeight);
+        }
+        V2 step = out.side() * (site.w * .5f + .11f);
+        // Repeated .055 strides accumulate up to .0011 rounding error
+        // at the far map boundary. Walk both ways along the full frontage.
+        for (float sign : {-1.f, 1.f})
+            assert((g.transport.walk(lane - step * sign, step * (2 * sign)) - (lane + step * sign)).length() < .002f);
+        if (site.model == LakeRail)
+        {
+            bool lake = false;
+            for (float gap : {1.f, 2.f, 3.f})
+                lake |= !walkableGround(city, site.point + out * (gap - .59f));
+            assert(lake);
+        }
+    }
+    assert(districts.size() == 150 && !districts.count(-1));
+    std::unordered_set<int> edges;
+    int kiosks = 0;
+    for (auto [model, count] : counts)
+        if (tradeWindow(model)) kiosks += count;
+    for (size_t i = 0; i < city.places.size(); ++i)
+    {
+        const auto& p = city.places[i];
+        if (p.kind != "district") continue;
+        const auto& area = city.neighbourhoods[i];
+        for (int model : area.trades)
+            assert(tradeWindow(model) && city.meshes.count(model));
+        assert(area.trade(0) == area.specialty);
+        if (p.name == "Banasree" || p.name == "Old Dhaka" || p.name == "Gulshan" || p.name == "Hatirjheel")
+        {
+            assert(neighbourhoodProp(area.edge) && localEdges[i] > 0);
+            edges.insert(area.edge);
+        }
+    }
+    assert(edges.size() == 4 && kiosks > 0);
+    std::cout << "G15 across " << districts.size() << " districts, " << kiosks << " kiosks, "
+              << counts[CourtyardPots] << " planted walls, " << counts[ClothRack] << " cloth racks, "
+              << counts[AvenueHedge] << " hedges, " << counts[LakeRail] << " lake rails" << std::endl;
+}
+
 static void validatePavement(Game& g)
 {
     auto& city = g.city;
@@ -3491,9 +3564,10 @@ int main(int argc, char** argv)
     g.scene.draws.clear();
     assert(g.city.images.count(Frontage));
     validatePavement(g);
+    validateNeighbourhoods(g);
     int propCounts[NoticeBin - TeaCart + 1]{};
     for (const auto& s : g.city.sites)
-        if (streetAddition(s.model) && !pavementSurface(s.model))
+        if (streetAddition(s.model) && !pavementSurface(s.model) && !neighbourhoodProp(s.model) && !tradeWindow(s.model))
         {
             assert(s.solid() && ((s.model >= TeaCart && s.model <= Bricks) ||
                                  (s.model >= Bicycle && s.model <= NoticeBin)));

@@ -431,6 +431,92 @@ def bundled_lines(lines):
     return b
 
 
+def courtyard_pots():
+    """A perforated red brick wall with clay pots and a fan of canna leaves."""
+    b = StreetKit()
+    b.box(0,.09,0,3.35,.18,.86,STONE)
+    for i in range(3):
+        for j in range(7-i%2):
+            b.box((j-3+.5*(i%2))*.47,.27+i*.19,0,.42,.18,.68,
+                  BRICK if (i+j)%3 else P.Chai)
+    b.box(0,.8,0,3.35,.12,.82,P.Butter)
+    for j,x in enumerate((-1.09,0,1.09)):
+        b.tube((x,.86,0),(x,1.21,0),.29,P.Chai,8)
+        b.tube((x,1.18,0),(x,1.3,0),.35,P.Coral,8)
+        b.tube((x,1.3,0),(x,1.32,0),.29,WOOD,8)
+        for i in range(7):
+            a = tau*i/7+j
+            ox,oz = .48*cos(a),.48*sin(a)
+            # Fold each blade along a lighter central ridge.
+            tip = (x+ox,1.62+.17*((i+j)%4),oz)
+            root = (x,1.31,0)
+            mid = (x+ox*.46,tip[1]-.03,oz*.46)
+            for s,colour in ((-1,P.Leaf),(1,P.Lime if i%3 else P.Jade)):
+                edge = (mid[0]-s*.29*oz,mid[1]-.12,mid[2]+s*.29*ox)
+                b.panel([root,edge,mid][::s],colour)
+                b.panel([mid,edge,tip][::s],colour)
+    return b
+
+
+def cloth_rack():
+    """Rolled cloth below striped saris hanging over a bamboo crossbar."""
+    b = StreetKit()
+    for x in (-1.32,1.32):
+        b.box(x,.08,0,.28,.16,1.02,WOOD)
+        b.tube((x,.14,0),(x,2.57,0),.062,P.Chai)
+        b.tube((x,2.29,0),(x,2.47,0),.083,P.Butter)
+    b.tube((-1.5,2.38,0),(1.5,2.38,0),.061,WOOD)
+    b.box(0,.33,0,2.76,.24,.86,P.Plum)
+    for j,colour in enumerate((P.Hibiscus,P.Mango,P.Peacock,P.Rose,P.Indigo)):
+        x = (j-2)*.49
+        for z in (-.24,.21):
+            b.tube((x,.47,z),(x,.98+.11*((j+int(z>0))%3),z),.193,colour,8)
+        for k in range(4):
+            def hem(i,t):
+                return (x+.108*(i-2),2.45-t*(1.42-.13*(j%3)),-.07-.06*(i%2)-t*.24)
+            for lo,hi,tint in ((0,.71,colour),(.71,.76,P.Butter),(.76,.85,P.Plum),
+                               (.85,.88,P.Butter),(.88,1,colour)):
+                b.panel([hem(k,hi),hem(k,lo),hem(k+1,lo),hem(k+1,hi)],tint)
+    return b
+
+
+def avenue_hedge():
+    """Long limestone planter and a row of clipped, rounded shrubs."""
+    b = StreetKit()
+    b.box(0,.085,0,4.44,.17,.85,P.Ink)
+    b.box(0,.41,0,4.62,.53,.96,P.Cream)
+    b.box(0,.69,0,4.7,.12,1.04,P.River)
+    b.box(0,.76,0,4.55,.04,.92,WOOD)
+    for i in range(5):
+        x = (i-2)*.88
+        for y,r in ((.77,.37),(1.08,.52),(1.37,.46),(1.52,.28),(1.57,.01)):
+            ring = [(x+r*cos(tau*k/8),y,r*sin(tau*k/8)) for k in range(9)]
+            if y > .77:
+                b.strip(prev,ring,[P.Leaf if y>1.37 else P.Bottle if (i+k)%3 else P.Jade for k in range(8)])
+            prev = ring
+    return b
+
+
+def lake_rail():
+    """Open wave panels between capped masonry posts keep the water visible."""
+    b = StreetKit()
+    for x in (-2.06,2.06):
+        b.box(x,.57,0,.33,1.14,.37,P.Cream)
+        b.box(x,.13,0,.46,.26,.52,P.Peacock)
+        b.box(x,1.15,0,.46,.13,.5,P.Saffron)
+        b.box(x,1.25,0,.38,.08,.41,P.Butter)
+    for y in (.23,1.05):
+        b.tube((-1.92,y,0),(1.92,y,0),.061,P.Peacock,8)
+    for i in range(4):
+        x = (i-1.5)*.94
+        b.box(x-.47,.64,0,.052,.82,.06,P.River)
+        for s in (-1,1):
+            arc = [(x+.94*(k/8-.5),.64+s*.33*sin(tau*k/16),0) for k in range(9)]
+            for a,c in zip(arc,arc[1:]):
+                b.tube(a,c,.036,P.Lagoon if s==1 else P.River)
+    return b
+
+
 def additions(atlas, modules):
     # IDs shared with Streetscape.cpp and World.cpp. All share one texture.
     for style in range(5):
@@ -454,6 +540,10 @@ def additions(atlas, modules):
     yield 552, 'DrainCovers', drain_covers().arrays()
     yield 553, 'GarageRamp', garage_ramp().arrays()
     yield 554, 'Transformer', transformer().arrays()
+    yield 556, 'CourtyardPots', courtyard_pots().arrays()
+    yield 557, 'ClothRack', cloth_rack().arrays()
+    yield 558, 'AvenueHedge', avenue_hedge().arrays()
+    yield 559, 'LakeRail', lake_rail().arrays()
 
 
 def seated_legs(b, x, y, z, knees, floor, cloth):

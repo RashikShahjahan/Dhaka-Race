@@ -121,6 +121,11 @@ def plans(name, rule, sites):
         pose = struct.pack('<3f', x, z, yaw)
         key = prefix + pose
         a, b, c, d, e, f = hashlib.blake2s(key, digest_size=6).digest()
+        # Adjacent lots often share a builder. Group two thirds by a
+        # roughly 90 m block, retaining the district mix and individual roofs.
+        if c < 170:
+            block = struct.pack('<ii', math.floor(x/7.2), math.floor(z/7.2))
+            a, b = hashlib.blake2s(prefix + block, digest_size=2).digest()
         family = secondary if a*100 < spec['mix']*256 else primary
         rhythm = spec['rhythm'] if b < 158 else c%4
         roof = secondary if d*100 < spec['crown']*256 else family

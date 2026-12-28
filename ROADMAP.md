@@ -2,7 +2,7 @@
 
 Dhaka Life is an open-ended, offline life simulator. Create one character, choose a home in Dhaka and decide how to spend the day. The city keeps moving while you sleep, work, visit friends or spend an afternoon driving around.
 
-**[G14 mixed traffic and parking](docs/banasree.md#g14-mixed-traffic-and-parking) is in the Mac build. G15 neighbourhood identity is next.** G1–G10 established the artwork, camera and citywide checks. [G11–G18](#graphics-development-order) focus on what makes a street recognizable as Dhaka. Use Banasree, Old Dhaka, Gulshan and Hatirjheel as reference areas.
+**[G15 neighbourhood identity](docs/banasree.md#g15-neighbourhood-identity) is in the Mac build. G16 infrastructure and skyline is next.** G1–G10 established the artwork, camera and citywide checks. [G11–G18](#graphics-development-order) focus on what makes a street recognizable as Dhaka. Use Banasree, Old Dhaka, Gulshan and Hatirjheel as reference areas.
 
 Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation and controls, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
 
@@ -170,6 +170,10 @@ Make Dhaka feel like a bustling miniature city. From across the street, the play
 *Tea stall concept art generated from the [current handoff](docs/g2-counter-day.png) and [Rafi’s portrait](docs/g2-panjabi-day.png). Use it as a guide to proportions, colour and mood. It shows the intended direction for the game.*
 
 ### Graphics development order
+
+**[G15](Unreal/README.md#g15-neighbourhood-identity) gives all 150 neighbourhoods local building patterns, trades, planting and pavement layouts.** Try the [HUD-free playtest](docs/g15.html) before reading the location captions. The eight views cover Banasree, Old Dhaka, Gulshan and Hatirjheel in daylight and monsoon rain. Player recognition still needs a human playtest.
+
+All eight [G15 Road 5 runs](docs/banasree.md#g15-packaged-performance) met the timing and memory budgets. All 96 checkpoints matched G14. Neither extra-load monsoon run exceeded the budgets, though each had one pause over 50 ms.
 
 **[G14](Unreal/README.md#g14-mixed-traffic-and-parking) adds 124 rickshaw stands and 105 pairs of parked cars.** In Uttara, watch a motorcycle draw alongside a sedan while a bus stops. In heavy rain it waits behind the car. In Gulshan, look for a yellow SCHOOL board at dismissal. The native tests cover pedestrian crossings, queue clearance and both full-day trips.
 

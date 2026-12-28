@@ -812,3 +812,46 @@ All 96 camera views matched [G13](#g13-packaged-performance) in position and ori
 One of 12,526 measured intervals exceeded 50 ms. Frame 106 inside the apartment took 75.26 ms on M4 daylight. All 3,224 driving intervals stayed below 50 ms. A fresh M4 daylight run peaked at 4,029 MiB and the longest interval was 25.85 ms. The cause of the pause remains open.
 
 With three extra CPU workers, High monsoon averaged 32.06% background CPU and peaked at 3,858 MiB. The route and drive 95th percentiles were 22.34 and 22.25 ms. The longest interval was 33.33 ms. Both repeats matched their original G14 frame records outside timing and memory.
+
+## G15 neighbourhood identity
+
+[Try the eight streets without the HUD](g15.html) before opening the comparison below. The playtest shuffles the pictures and withholds feedback until all eight answers are in. For a first attempt, record the total and which areas the player confused. Repeat attempts use the same images. The captures and scoring have been checked, but there are no human recognition results yet.
+
+<details>
+<summary>Show locations and street details</summary>
+
+| Neighbourhood | Daylight | Monsoon |
+| --- | --- | --- |
+| Banasree | [![Mango trees over Road 5 beside the tea house](g15-01.jpg)](g15-01.jpg) | [![Planted brick wall on the return past the apartments](g15-02.jpg)](g15-02.jpg) |
+| Old Dhaka | [![A spice kiosk in front of a row of galleries](g15-04.jpg)](g15-04.jpg) | [![A rickshaw between shop signs and overhead cables](g15-03.jpg)](g15-03.jpg) |
+| Gulshan | [![Glass towers and sun fins along the avenue](g15-05.jpg)](g15-05.jpg) | [![Clipped hedges on the outside of a divided street](g15-06.jpg)](g15-06.jpg) |
+| Hatirjheel | [![A view across the water through open railings](g15-08.jpg)](g15-08.jpg) | [![Wave panels following the lakeside bend](g15-07.jpg)](g15-07.jpg) |
+
+</details>
+
+The [packaged replay](../Unreal/capture-g15.py) took all eight pictures in both conditions on M4 and High at 1440 × 900. Camera positions, directions and traffic counts matched between profiles. The daylight clock was 07:11 and the rainy clock was 15:09. The separate HUD check showed the apartment controls, home gate, conversation and driving prompts.
+
+Across 150 neighbourhoods, the [native checks](../Unreal/Tests/Native.cpp) found 5,621 kiosks, 2,572 planted walls, 3,192 cloth racks, 1,850 hedge planters and 85 sections of lake railing. The first walk caught obstructions just beyond the ends of some displays. Reserving space for the player's collision radius cleared the approaches. Walks in both directions passed beside all 13,320 of these objects. The tests also covered 201 spawns, 450 apartment entrances and 600 Local guide approaches.
+
+The four sample areas passed walking and driving checks in dry weather and rain. The two full-day trips reached Hatirjheel in 30 and 41 game minutes respectively and reloaded at home at 06:00. The eight native Road 5 runs restored the parked sedan and Tk 20 tea purchase.
+
+### G15 packaged performance
+
+All eight Road 5 shoulder runs met the [timing and memory budgets](#provisional-budgets-for-the-next-graphics-pass). The Mac Development package ran at 1440 × 900 on a 16 GiB Apple M4 with isolated saves, HUD, audio and VSync off. Use `python3 capture-g1.py --shoulders --output Saved/G15/citywide` in the Unreal directory with a fresh output path.
+
+| Profile | Condition | Median ms | Route 95th ms | Drive 95th ms | Over 50 ms | Peak MiB | Background CPU |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4 | Daylight | 8.74 | 10.64 | 10.21 | 0 | 3,754 | 9.60% |
+| High | Daylight | 12.93 | 14.84 | 14.63 | 0 | 3,797 | 6.00% |
+| M4 | Sunset | 10.18 | 12.42 | 12.74 | 0 | 3,762 | 5.38% |
+| High | Sunset | 16.37 | 19.20 | 20.27 | 0 | 3,811 | 11.84% |
+| M4 | Night | 10.00 | 12.04 | 12.36 | 0 | 3,752 | 8.05% |
+| High | Night | 15.94 | 18.50 | 19.32 | 0 | 3,797 | 10.60% |
+| M4 | Monsoon | 8.49 | 10.60 | 10.21 | 0 | 4,038 | 6.03% |
+| High | Monsoon | 18.49 | 21.05 | 21.76 | 0 | 3,870 | 8.37% |
+
+Compared with [G14](#g14-packaged-performance), the route 95th percentile rose by 0.75–1.57 ms and the driving 95th by 0.95–1.91 ms. Background CPU varied between runs. The longest of 12,526 measured intervals was 32.58 ms. M4 monsoon left 58 MiB of memory headroom.
+
+All 96 checkpoints matched G14 outside timing and memory. Of 13,046 frame records, 48 differed only in camera position on the walk home. Each profile had eight changed daylight frames, five at night and eleven in rain. In a separate native daylight comparison, removing the planted wall on Road 5 changed the passing walkers and restored the earlier camera positions on frames 1484–1491. The player followed the same path.
+
+With three extra CPU workers, both High monsoon repeats met the budgets and matched the standard run outside timing and memory. Each had one pause above 50 ms. The first took 56.52 ms at the counter on frame 499 and the second took 82.35 ms on the walk at frame 307. The cause remains open. The two route 95th percentiles were 24.81 and 22.78 ms, driving 95th percentiles were 26.49 and 22.71 ms and peak memory was 3,840 and 3,850 MiB. To repeat, add `--profile High --condition rain --cpu-workers 3` and choose a new output folder.

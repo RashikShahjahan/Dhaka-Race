@@ -1434,7 +1434,10 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
     else if (s.model >= 8 && s.model <= 13 && (s.model <= 10 || seed % 3 == 0))
     {
         const float x = seed % 2 ? 4.96f : -4.96f;
-        const int window = FirstShopWindow + (seed >> 8) % (FirstCounter - FirstShopWindow);
+        // Split on a bit independent of the lobby side and the trade
+        // index. Half retain their citywide mix, including the G13 views.
+        const int window = (seed & 0x80) ? FirstShopWindow + (seed >> 8) % (FirstCounter - FirstShopWindow)
+                                         : city.neighbourhoods[city.nearestDistrict(s.point)].trade(seed >> 8);
         // Clear the office louvres or the shallower apartment screens.
         // The front edge of the tin sheet is .62 units from its back wall.
         const float recess = s.model <= 10 ? .36f : .73f;

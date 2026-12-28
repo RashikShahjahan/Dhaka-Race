@@ -105,8 +105,19 @@ static constexpr FStreetView TrafficViews[] = {
     {TEXT("Depart"), 23.4f, -7081.0f, .30f, 18, 34, 1.10f, true},
     {TEXT("School"), 1886.91f, 1572.31f, .25f, -63, 21, .52f, true},
 };
+static constexpr FStreetView IdentityViews[] = {
+    {TEXT("Banasree"), 3185.835f, 4253.419f, 0.762f, 108, -6, .8f, true},
+    {TEXT("Banasree"), 3190.737f, 4253.767f, 0.715f, 285, -4, .8f, true},
+    {TEXT("Old Dhaka"), 513.049f, 9645.325f, 0.702f, -86, -6, .8f, true},
+    {TEXT("Old Dhaka"), 550.676f, 9677.730f, 0.635f, -134, -4, .8f, true},
+    {TEXT("Gulshan"), 1598.032f, 935.999f, 0.738f, 163, -5, .8f, true},
+    {TEXT("Gulshan"), 1561.638f, 872.150f, 0.705f, 164, -4, .8f, true},
+    {TEXT("Hatirjheel"), 1189.354f, 3944.557f, 0.455f, -116, 4, .8f, true},
+    {TEXT("Hatirjheel"), 1293.169f, 3754.926f, 0.558f, -97, 6, .8f, true},
+};
 static TConstArrayView<FStreetView> StreetPassViews(int32 Pass)
 {
+    if (Pass == 15) return IdentityViews;
     if (Pass == 14) return TrafficViews;
     if (Pass == 13) return ShopViews;
     if (Pass == 12) return PavementViews;
@@ -249,7 +260,8 @@ bool FDhakaStage::Start()
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
-    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG14")) ? 14 :
+    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG15")) ? 15 :
+                 FParse::Param(FCommandLine::Get(), TEXT("DhakaG14")) ? 14 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG13")) ? 13 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG12")) ? 12 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG11")) ? 11 : 0;
@@ -816,10 +828,13 @@ void FDhakaStage::Tick(float Dt)
                                                   : Dhaka::Banasree::street(View.X, 0);
                     Game.avatar.yaw = View.Map ? View.Turn : Dhaka::Banasree::axis(View.X).yaw() + View.Turn;
                     Game.avatar.zoom = View.Size;
-                    if (StreetPass == 14)
+                    if (StreetPass == 14 || StreetPass == 15)
                     {
                         Game.transport.traffic.clear();
                         Game.transport.refreshIn = 0;
+                    }
+                    if (StreetPass == 14)
+                    {
                         if (Index >= 3 && Index <= 5)
                             Dhaka::TrafficPreview::queue(Game, Index == 3 ? 3 : Index == 4 ? 5 : 11);
                         if (Index == 6)
@@ -2354,8 +2369,19 @@ void FDhakaStage::Tick(float Dt)
             Game.scene.view(Dhaka::at(View.Target(), View.Height),
                             Game.avatar.yaw, View.Pitch, View.Size, false);
             if (SmokeFrame % BuildingFrames == 0)
-                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
-                    FString::Printf(TEXT("G%d-%s.png"), StreetPass, View.Name), false, false);
+            {
+                FString File = FString::Printf(TEXT("G%d-%s.png"), StreetPass, View.Name);
+                if (StreetPass == 15)
+                {
+                    const auto& C = Game.scene.camera;
+                    const int32 Number = SmokeFrame / BuildingFrames;
+                    File = FString::Printf(TEXT("G15-%02d.png"), Number);
+                    UE_LOG(LogTemp, Display, TEXT("District %s frame %d minute %d rain %.3f traffic %d eye %.5f %.5f %.5f forward %.5f %.5f %.5f"),
+                           View.Name, Number, Game.sim.clock, Game.sim.weather.rain, int32(Game.transport.traffic.size()),
+                           C.Position.X, C.Position.Y, C.Position.Z, C.Forward.X, C.Forward.Y, C.Forward.Z);
+                }
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / File, false, false);
+            }
         }
         else if (AnimationPreview)
         {

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dhaka Life · Which neighbourhood?</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:clamp(12px,2vw,24px);max-width:1150px;background:#f6f3eb;color:#153633;font:16px/1.4 system-ui,sans-serif}
+header,footer{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-top:4px solid #153633;padding-top:12px}
+small,strong{font-size:.83rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#92402d}
+h1{font:normal clamp(29px,4vw,46px)/1.03 Georgia,serif;letter-spacing:-.035em;margin:.28em 0 .38em}
+p{margin:.6em 0;font-size:.94rem}
+#photo{display:block;width:100%;height:auto;max-height:calc(100svh - 255px);min-height:200px;object-fit:contain;background:#142e2b}
+nav,#cards{display:grid;gap:12px;grid-template-columns:repeat(4,1fr);margin:15px 0}
+button{font:inherit;font-weight:600;border:1px solid #153633;border-radius:6px;color:inherit;background:transparent;padding:12px 8px;cursor:pointer}
+button:hover,button:focus-visible{color:white;background:#153633}
+button:focus-visible{outline:3px solid #e58b32;outline-offset:2px}
+button:disabled{opacity:.4;cursor:wait}
+footer{font-size:.9rem}
+#again{padding-inline:24px}
+figure{margin:0}figure img{display:block;width:100%}figcaption{font-size:.91rem;padding-top:.4em}b{display:block}span{color:#94432b}
+a{color:inherit}
+@media(max-width:700px){nav,#cards{grid-template-columns:repeat(2,1fr);gap:8px}#photo{min-height:0;max-height:none}}
+</style>
+<header><small>Dhaka Life &nbsp; / &nbsp; Street survey</small><strong id="progress" aria-live="polite"></strong></header>
+<main>
+<section id="test">
+<h1>Which neighbourhood is this?</h1>
+<img id="photo" width="1440" height="900" alt="Street view in Dhaka Life">
+<nav aria-label="Choose a neighbourhood"></nav>
+<footer>Pick a location for each street. You’ll see the answers after all eight views.</footer>
+</section>
+<section id="review" hidden>
+<h1 id="score" tabindex="-1"></h1>
+<p>Each caption gives the location. Select a picture to inspect the street.</p>
+<div id="cards"></div>
+<button id="again">Shuffle and try again</button>
+</section>
+</main>
+<script>
+const areas = ['Banasree', 'Old Dhaka', 'Gulshan', 'Hatirjheel'];
+const pictures = ['g15-01.jpg','g15-02.jpg','g15-03.jpg','g15-04.jpg',
+                  'g15-05.jpg','g15-06.jpg','g15-07.jpg','g15-08.jpg'];
+const get = id => document.getElementById(id);
+const choices = document.querySelector('nav');
+let deck, answers;
+function shuffle() {
+  deck = pictures.map((src, i) => ({src, area: areas[Math.floor(i / 2)]}));
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  answers = [];
+  get('review').hidden = true;
+  get('test').hidden = false;
+  next();
+}
+function next() {
+  if (answers.length === deck.length) return results();
+  get('progress').textContent = 'View ' + (answers.length + 1) + ' / ' + deck.length;
+  for (const button of choices.children) button.disabled = true;
+  get('photo').src = deck[answers.length].src;
+}
+get('photo').onload = () => {
+  for (const button of choices.children) button.disabled = false;
+};
+get('photo').onerror = () => { get('progress').textContent = 'Street image missing'; };
+for (const area of areas) {
+  const button = document.createElement('button');
+  button.textContent = area;
+  button.onclick = () => { answers.push(area); next(); };
+  choices.append(button);
+}
+function results() {
+  get('test').hidden = true;
+  get('review').hidden = false;
+  get('progress').textContent = 'Results';
+  get('cards').replaceChildren();
+  let total = 0;
+  deck.forEach(({src, area}, i) => {
+    const correct = answers[i] === area;
+    if (correct) total++;
+    const card = document.createElement('figure');
+    const link = document.createElement('a');
+    link.href = src;
+    const image = new Image();
+    image.src = src;
+    image.alt = area + ', view ' + (i + 1);
+    link.append(image);
+    const caption = document.createElement('figcaption');
+    const title = document.createElement('b');
+    title.textContent = (i + 1) + '. ' + area;
+    const mark = document.createElement(correct ? 'div' : 'span');
+    mark.textContent = correct ? 'Correct' : 'You chose ' + answers[i];
+    caption.append(title, mark);
+    card.append(link, caption);
+    get('cards').append(card);
+  });
+  get('score').textContent = 'You recognised ' + total + ' of ' + deck.length + ' streets';
+  get('score').focus();
+}
+get('again').onclick = shuffle;
+shuffle();
+</script>
+</html>

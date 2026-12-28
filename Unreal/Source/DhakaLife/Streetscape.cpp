@@ -169,10 +169,12 @@ void fitRamp(City& city, V2 kerb, V2 out)
         addPad(city, ramp);
 }
 
-bool fitPavement(City& city, V2 kerb, V2 out, int model)
+bool fitPavement(City& city, V2 kerb, V2 out, int model, float approach = .11f)
 {
     bool drain = model == DrainCovers;
     V3 size = drain ? V3{.56f, .006f, .144f} : city.meshes.at(model).size * .18f;
+    if (tradeWindow(model))
+        size.Z = std::min(.23f, size.Z);
     V2 centre = kerb + out * (drain ? .128f : .59f);
     Site pad{centre, out.yaw(), size.X, size.Y, size.Z, model};
     for (float x : {-.5f, 0.f, .5f})
@@ -190,13 +192,139 @@ bool fitPavement(City& city, V2 kerb, V2 out, int model)
         for (float x : {-.5f, 0.f, .5f})
             if (city.streetHeight(lane + out.side() * ((size.X + .22f) * x)) != PavingHeight)
                 return false;
-        if (!clearPad(city, {lane, out.yaw(), size.X + .22f, .36f, .16f, model}))
+        // G15 leaves .11 for the approach plus the player's .071
+        // collision radius. clearPad already adds .025 on each end.
+        if (!clearPad(city, {lane, out.yaw(), size.X + 2 * approach, .36f, .16f, model}))
             return false;
     }
     if (!clearPad(city, pad))
         return false;
     addPad(city, pad);
     return true;
+}
+
+// Scenery only. Resolve printed signs by their baked trade names so a
+// reordered atlas never turns a sari shop into a pharmacy.
+Neighbourhood neighbourhood(const Place& place, const std::map<string, int>& signs)
+{
+    using Trades = std::array<const char*, 6>;
+    const auto& profile = streetProfile(place);
+    uint32_t seed = 0;
+    for (unsigned char c : place.name)
+        seed = weatherSeed(seed ^ c);
+    Neighbourhood area{};
+    area.planting = profile.planting;
+    auto mix = [&](int edge, float spacing, int kiosks, Trades names)
+    {
+        area.edge = edge;
+        area.spacing = spacing;
+        area.kiosks = kiosks;
+        for (size_t i = 0; i < names.size(); ++i)
+            area.trades[i] = signs.at(names[i]);
+    };
+    if (place.name == "Hatirjheel")
+    {
+        area.planting = {10, 21, 37, 16, 29};
+        mix(LakeRail, .97f, 12, {"juice", "pitha", "fruit", "photo", "flowers", "tong"});
+    }
+    else if (place.name == "Banasree")
+    {
+        area.planting = {18, 80, 91, 23, 77};
+        mix(CourtyardPots, 2.75f, 25, {"grocery", "dairy", "coaching", "stationery", "nursery", "pharmacy"});
+    }
+    else if (place.style == "old")
+        mix(ClothRack, 1.24f, 52, {"sari", "tailor", "spices", "pots", "lanterns", "clock"});
+    else if (place.style == "gulshan")
+    {
+        area.planting = {13, 28, 89, 12, 87};
+        mix(AvenueHedge, 1.16f, 5, {"optician", "bakery", "cosmetics", "flowers", "pharmacy", "salon"});
+    }
+    else if (place.style == "office")
+        mix(AvenueHedge, 3.4f, 42, {"print", "mobile", "photo", "stationery", "optician", "books"});
+    else if (place.style == "mill")
+        mix(Bicycle, 3.6f, 62, {"hardware", "electric", "cycle", "paint", "radio", "tong"});
+    else if (place.style == "mirpur")
+        mix(Bicycle, 2.8f, 60, {"cycle", "shoes", "mobile", "bags", "coaching", "hardware"});
+    else if (place.style == "luxury")
+        mix(AvenueHedge, 2.6f, 18, {"bakery", "flowers", "salon", "sari", "cosmetics", "shoes"});
+    else if (place.style == "dhanmondi")
+        mix(CourtyardPots, 2.4f, 32, {"books", "flowers", "bakery", "photo", "coaching", "nursery"});
+    else
+        mix(CourtyardPots, 3.6f, 34, {"grocery", "tong", "pharmacy", "dairy", "fruit", "tailor"});
+
+    // Give each neighbourhood a recurring specialty, a preferred tree
+    // and a cadence even when it shares a profile with the next one.
+    area.specialty = area.trades[seed % area.trades.size()];
+    area.spacing *= .90f + .01f * ((seed >> 8) % 21);
+    area.preferredTree = (seed >> 16) % 4;
+    return area;
+}
+
+bool facesWater(const City& city, V2 kerb, V2 out)
+{
+    for (float gap : {1.f, 2.f, 3.f})
+    {
+        V2 p = kerb + out * gap;
+        if (!walkableGround(city, p))
+            return true;
+    }
+    return false;
+}
+
+void fitNeighbourhoods(City& city)
+{
+    for (size_t i = 0; i < city.streets.size(); ++i)
+    {
+        const auto& s = city.streets[i];
+        int district = city.districtByStreet[i];
+        if (district < 0 || s.length < 2.3f || (city.edges[3*i+2] & 8))
+            continue;
+        const auto& area = city.neighbourhoods[district];
+        unsigned seed = weatherSeed(i + 0x5713);
+        bool lake = area.edge == LakeRail;
+        bool avenue = area.edge == AvenueHedge && s.width >= .73f;
+        bool market = area.edge == ClothRack;
+        // Pair hedges on avenues, alternate sides on residential streets.
+        // Market displays collect in small groups on the same side.
+        if (!lake && !avenue && !market && seed % 3 != 0)
+            continue;
+        if (s.divided && !lake && !avenue)
+            continue;
+        for (int side : {-1, 1})
+        {
+            // Divided roads have a narrow shared median. Only use the
+            // full-width outer pavement, including on bends by the lake.
+            if (s.divided && (side < 0 ? std::min(s.widths[0].X, s.widths[1].X)
+                                       : std::min(s.widths[0].Y, s.widths[1].Y)) < s.width)
+                continue;
+            if (!lake && !avenue && side != (seed & 8 ? 1 : -1))
+                continue;
+            V2 out = s.along.side() * side;
+            float margin = std::max(1.08f, s.width + .63f);
+            float start = std::max(margin, s.setback[0] + .76f);
+            float end = s.length - std::max(margin, s.setback[1] + .76f);
+            int count = 1 + int(std::floor((end - start) / area.spacing));
+            for (int k = 0; k < count; ++k)
+            {
+                float t = (start + end + (2*k+1-count)*area.spacing) * .5f;
+                V2 kerb = s.start + s.along * t + out * s.width;
+                unsigned pick = weatherSeed(seed + k);
+                int model = area.edge;
+                if (lake && !facesWater(city, kerb, out))
+                {
+                    // Keep inland kiosks and seats well apart.
+                    if (k % 4 || (pick & 1)) continue;
+                    model = BenchPot;
+                }
+                if (!avenue && model != LakeRail && int(pick % 100) < area.kiosks)
+                    model = area.trade(pick >> 8);
+                // A busy bazaar can spill onto the opposite side when a
+                // shop door or pole interrupts the row.
+                if (!fitPavement(city, kerb, out, model, .17f) && market)
+                    fitPavement(city, kerb - out * (2 * s.width), out * -1, model, .17f);
+            }
+        }
+    }
 }
 
 // Leave the outer tyres on paving and reserve the inner part of the bay
@@ -558,8 +686,13 @@ string City::areaName(V2 point) const
     return name;
 }
 
-void City::dressStreets()
+void City::dressStreets(const std::map<string, int>& signs)
 {
+    neighbourhoods.resize(places.size());
+    for (size_t i = 0; i < places.size(); ++i)
+        if (places[i].kind == "district")
+            neighbourhoods[i] = neighbourhood(places[i], signs);
+
     // Append after all addressable lots. Keep the original indexes intact.
     for (int i = 0; i < int(streets.size()); ++i)
     {
@@ -652,6 +785,10 @@ void City::dressStreets()
 
     fitStreetEdges(*this);
     fitParking(*this);
+    // Potted brick walls flank the planted apartments on Road 5.
+    for (float x : {32.f, 66.f, 82.f, 125.f})
+        fitPavement(*this, Banasree::street(x, -4.5f), Banasree::axis(1).side() * -1, CourtyardPots, .17f);
+    fitNeighbourhoods(*this);
     siteDetail.resize(sites.size());
 
     // A block shares a planting mix. Use the tree position, never the
@@ -664,13 +801,20 @@ void City::dressStreets()
         int district = nearestDistrict({tile.first * 16.f + 8, tile.second * 16.f + 8});
         if (district < 0)
             continue;
-        const auto& mix = streetProfile(places[district]).planting;
+        const auto& area = neighbourhoods[district];
+        const auto& mix = area.planting;
         for (int j : block.sites)
         {
             const auto& s = sites[j];
             if (s.model != 17 && s.model != 18)
                 continue;
-            int pick = s.treeSeed() % 100;
+            auto seed = s.treeSeed();
+            if (s.model == 17 && (seed >> 8) % 5 == 0)
+            {
+                treeKind[j] = area.preferredTree - 1;
+                continue;
+            }
+            int pick = seed % 100;
             treeKind[j] = s.model == 17 ? (pick < mix[0] ? -1 : pick < mix[1] ? 0 : pick < mix[2] ? 1 : 2)
                                          : (pick < mix[3] ? -1 : pick < mix[4] ? 3 : 4);
         }

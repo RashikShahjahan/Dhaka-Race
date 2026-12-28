@@ -58,6 +58,7 @@
   },
   "districts": {
     "Banasree": {
+      "architecture": ["Courtyard", "Garden"],
       "facadeMix": {},
       "lots": {
         "8e162b9e6a844018": {"height": 1.72, "facade": "weathered"},
@@ -86,7 +87,9 @@
     "Motijheel": {"architecture": ["Commercial", "Arcade"]},
     "Tejgaon": {"architecture": ["Commercial", "Works"]},
     "Mohammadpur": {"architecture": ["Courtyard", "Garden"]},
-    "Gulshan": {"profile": "gulshan"},
+    "Old Dhaka": {"architecture": ["Gallery", "Arcade"]},
+    "Hatirjheel": {"architecture": ["Wharf", "Terrace"], "facadeMix": {"garden": 0.16}},
+    "Gulshan": {"profile": "gulshan", "architecture": ["Fin", "Commercial"]},
     "Gulshan 1": {"profile": "gulshan", "buildings": ["office_0", "office_1", "office_2", "suburb_1"]},
     "Dhanmondi": {"profile": "dhanmondi"},
     "Mirpur": {"profile": "mirpur"},

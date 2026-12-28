@@ -225,10 +225,13 @@ void City::loadData(const string& data, vector<Citizen>& people)
             r.bytes(img.bytes.data(), count * 4);
         }
     }
+    std::map<string, int> signs;
     while (int id = r.count(999))
     {
         auto& m = meshes[id];
-        r.text();
+        auto name = r.text();
+        if (tradeWindow(id))
+            require(signs.emplace(name, id).second);
         r.list(m.verts);
         r.list(m.normals);
         r.list(m.colors);
@@ -275,7 +278,7 @@ void City::loadData(const string& data, vector<Citizen>& people)
     r.bytes(bones.data(), sizeof(bones));
     require(r.num() == 0x31444e45);
     mapSuppliers();
-    dressStreets();
+    dressStreets(signs);
     for (auto& s : sites)
         require(meshes.count(s.model));
     for (auto& p : people)

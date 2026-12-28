@@ -246,13 +246,16 @@ constexpr int FirstVendor = 56, DesignCount = FirstVendor + 2;
 constexpr int Frontage = 960, TeaCart = 980, ParkedBike = 981, Bricks = 982, Tank = 983, Extension = 984;
 constexpr int Bicycle = 985, BenchPot = 986, FruitCart = 987, NoticeBin = 988, UtilityPole = 989, CableSpan = 990;
 constexpr int DrainCovers = 552, GarageRamp = 553, Transformer = 554, SchoolBoard = 555;
+constexpr int CourtyardPots = 556, ClothRack = 557, AvenueHedge = 558, LakeRail = 559;
 // Inset trade windows and paired counter displays in shopfronts.py.
 constexpr int FirstShopWindow = 420, FirstCounter = 452, LastCounter = FirstCounter + 6;
+inline bool tradeWindow(int id) { return id >= FirstShopWindow && id < FirstCounter; }
+inline bool neighbourhoodProp(int id) { return id >= CourtyardPots && id <= LakeRail; }
 inline bool pavementSurface(int id) { return id == DrainCovers || id == GarageRamp; }
 inline bool streetAddition(int id)
 {
     return (id >= Frontage && id <= CableSpan) || (id >= FirstShopWindow && id <= LastCounter) ||
-           pavementSurface(id) || id == Transformer || id == SchoolBoard;
+           neighbourhoodProp(id) || pavementSurface(id) || id == Transformer || id == SchoolBoard;
 }
 
 // Shared with buildings.py. The site and save-game records stay unchanged.
@@ -293,7 +296,7 @@ struct Site
 {
     bool parkedCar() const { return model == 38 || model == 40 || model == 42; }
     bool solid() const { return model <= 16 || model == 19 || model == 21 || parkedCar() ||
-                                (model >= TeaCart && model <= NoticeBin); }
+                                (model >= TeaCart && model <= NoticeBin) || neighbourhoodProp(model) || tradeWindow(model); }
     V2 point;
     float yaw, w, h, d;
     int model;

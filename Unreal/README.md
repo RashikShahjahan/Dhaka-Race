@@ -570,6 +570,26 @@ After `./build-mac.sh --package`, run `python3 capture-g14.py` for High and `pyt
 
 Run `python3 capture-g1.py --shoulders --output Saved/G14/citywide` in a fresh output directory to reproduce the [Road 5 comparison](../docs/banasree.md#g14-packaged-performance). Add `--profile High --condition rain --cpu-workers 3` and choose a different output directory for the loaded run.
 
+### G15 neighbourhood identity
+
+Open the [eight-view playtest](../docs/g15.html) locally before looking at the [labelled streets](../docs/banasree.md#g15-neighbourhood-identity). Choose a neighbourhood for each picture. Each location appears twice, once dry and once in rain. The order changes on every attempt. The result screen shows where the player placed each street and the correct answers. Scores stay in the browser tab.
+
+To refresh the views, run these commands from this directory.
+
+```sh
+./build-mac.sh --package
+python3 capture-g15.py
+python3 capture-g15.py --profile M4
+```
+
+Each run under `Saved/G15` contains `playtest.html`, a labelled `index.html` and two sets of eight full-size PNGs. The [capture script](capture-g15.py) checks the camera, time, rain, traffic and absence of saves. The CSV files give the simulation minute, rain intensity, active vehicle count and lens position and direction. To inspect the same cameras in the editor, use `./Play.command -DhakaG15 -DhakaProfile=High -RenderOffscreen -unattended -nosound`. Add `-DhakaG1=rain` for monsoon weather.
+
+[Buildings](buildings.py) share a choice of upper floors across roughly 90-metre blocks. About one lot in three draws independently. The two families come from [world.json](Data/City/world.json) or the district's default profile. Pinned facades still take precedence.
+
+[Streetscape.cpp](Source/DhakaLife/Streetscape.cpp) gives each district six trades, one of which appears more often. The district name also determines foliage and the spacing between displays. Half the office and apartment windows keep the citywide selection. The others use local trades, as do the freestanding kiosks. Keep trade identifiers in [Trades.json](Data/Art/Trades.json) in sync with the names in `neighbourhood()`. Kiosks are scenery. Existing shop doors still handle purchases and the Local guide.
+
+The [street kit](streetscape.py) adds planted brick walls, cloth racks, clipped hedges and wave railings in slots 556–559. The fitter adds them after parking, preserving all earlier site indices. It tests the pavement, door and counter approaches, vehicle bays and walking strip. On divided roads only the full-width outer edge qualifies. Lake rails require open water beyond the pavement. Run `./test-native.sh` for citywide coverage, `./test-native.sh --g1` for walking and driving in the four areas and `./test-native.sh --g10` for the full-day trips.
+
 ### Lot editor
 
 Run `python3 bake.py --inspect "Banani 11"` and open [editor.html](Intermediate/Dhaka/editor.html) locally. Select the stall in **Find placed object** to see the bundled placement. You can substitute any district name from `places.json`. Drag to pan, scroll to zoom and select a lot. You can hide or restore it, choose another model in the same category or set a building height multiplier. The map shows footprints and override outlines. The game renders the selected models and heights after baking.
