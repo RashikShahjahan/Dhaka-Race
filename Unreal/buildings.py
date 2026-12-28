@@ -1,9 +1,12 @@
 """Shared Blender kit layout and deterministic recipes for the city baker."""
 import hashlib
 import math
+import random
 import struct
 
+import rooftops
 from palette import paint as P
+from streetscape import StreetKit
 
 # Two bay counts followed by the original Blender wall and accent swatches.
 FAMILIES = {
@@ -42,8 +45,27 @@ FRONTS = ('mixed', 'old', 'gulshan', 'mirpur', 'dhanmondi')
 # One row per floor, shared by all buildings. Keep clear of street LOD ids.
 ROWS = (721, 761, 821)
 ROOFS = (861, 871)
+# Course byte and first of three mesh IDs, shared with BuildingPlan.
+# The regular row ranges end immediately before other occupied slots.
+SPECIAL_ROWS = {40: ('construction', (897, 580, 583)), 41: ('weathered', (956, 586, 589))}
+PLANTED = 42  # Four Garden bay/paint combinations with rooftop equipment.
+FACADES = ('construction', 'weathered', 'garden')
 GROUND = {'old': (-7.5, 3.6), 'suburb': (-6.7, 3.65), 'office': (-6.7, 4.75),
           'luxury': (-6.45, 3.65), 'mill': (-6.9, 4.2)}
+
+
+def row_id(course, level, floor=0):
+    if course in SPECIAL_ROWS:
+        return SPECIAL_ROWS[course][1][floor % 3] + level
+    if course >= PLANTED:
+        course = 4*list(FAMILIES).index('Garden') + course-PLANTED
+    return ROWS[level] + course
+
+
+def roof_detail(course, level):
+    if course < 40:
+        return 0
+    return 592 + 2*(min(course, PLANTED)-40) + (level == 2)
 
 
 def district(name, rule):
@@ -61,11 +83,13 @@ def plans(name, rule, sites):
     front = FRONTS.index(profile) if profile in FRONTS else 0
     prefix = struct.pack('<I', rule['seed']) + name.encode()
     primary, secondary = (list(FAMILIES).index(spec[k]) for k in ('primary', 'secondary'))
+    facades = {lot: edit['facade'] for lot, edit in rule.get('lots', {}).items() if 'facade' in edit}
     result = bytearray()
     for x, z, yaw, width, height, depth, model in sites:
         if model > 16:
             continue
-        key = prefix + struct.pack('<3f', x, z, yaw)
+        pose = struct.pack('<3f', x, z, yaw)
+        key = prefix + pose
         a, b, c, d, e, f = hashlib.blake2s(key, digest_size=6).digest()
         family = secondary if a*100 < spec['mix']*256 else primary
         rhythm = spec['rhythm'] if b < 158 else c%4
@@ -77,7 +101,20 @@ def plans(name, rule, sites):
         floors = max(1, min(32, round((height/.195 - 6)/3.22 + (f-128)/300)))
         # The deep Old Dhaka gallery would obscure the wharf awnings.
         overlay = 0 if profile == 'old' and family != 0 else front
-        result.extend((overlay, family*4+rhythm, roof+16*setback, floors))
+        row = family*4+rhythm
+        if facades:
+            # Match world.generate's stable parcel ID even after thinning.
+            facade = facades.get(hashlib.blake2b(pose + b'buildings', digest_size=8).hexdigest())
+            if facade == 'construction':
+                # Vertical scaffolds meet at every slab. Leave the deck clear
+                # for the exposed columns and rebar of the extension.
+                row, roof, setback, overlay = 40, list(FAMILIES).index('Frame'), 0, 0
+            elif facade == 'weathered':
+                row, roof, overlay = 41, list(FAMILIES).index('Courtyard'), 0
+            elif facade == 'garden':
+                roof = list(FAMILIES).index('Garden')
+                row, overlay = PLANTED+rhythm, 0
+        result.extend((overlay, row, roof+16*setback, floors))
     return result
 
 
@@ -162,6 +199,175 @@ def assemble(parts, placements, level, palette=None):
     return positions, normals, colors, uv, b'', triangles, b'', b''
 
 
+def infill(kit, level, variant, side, bay, steps):
+    """Lay a continuous base, then a broken, half-bonded edge between columns."""
+    span, offset = (4.14, (bay-1)*4.6) if side % 2 == 0 else (6.07, (bay-.5)*6.53)
+    depth = -6.53 if side % 2 == 0 else -6.9
+    rng = random.Random(variant*100+side*10+bay)
+    clays = (0x9F4930, 0xBF5936, 0xA9482F, 0xCD7148, 0x95432F, 0xAC5034)
+    colour = rng.choice(clays)
+    def block(left, right, bottom, top, tint, thickness=.32):
+        x, z = rotate(offset+(left+right)*.5, depth, side)
+        w, d = right-left, thickness
+        if side % 2:
+            w, d = d, w
+        kit.box(x, .19+(bottom+top)*.5, z, w, top-bottom, d, tint)
+
+    # Twenty bed joints fit between slab and lintel. Coarse views retain
+    # the same silhouette but merge adjacent bricks into a single strip.
+    rise = 2.71/20
+    unit = span/(12 if side % 2 == 0 else 18)
+    low = min(steps)
+    if low:
+        block(-span/2, span/2, 0, low*rise, (colour, 76))
+    for course in range(low, max(steps)):
+        start = -span/2
+        for i, height in enumerate(steps):
+            end = span/2 if i+1 == len(steps) else -span/2+unit*(3*(i+1)+.5*(course%2))
+            if height > course:
+                if level == 0:
+                    left = start
+                    while left < end-.001:
+                        right = min(end, left+unit*(.5 if course%2 and left == -span/2 else 1))
+                        block(left+.004, right-.004, course*rise, (course+1)*rise-.004,
+                              rng.choice(clays), rng.uniform(.306, .35))
+                        left = right
+                else:
+                    block(start, end, course*rise, (course+1)*rise, colour)
+            start = end
+
+
+def construction_row(level, variant):
+    """An open concrete frame with partly laid brickwork above a working shop."""
+    kit = StreetKit()
+    concrete = (0xACA192, 72)
+    kit.box(0, .095, 0, 15, .19, 15, concrete)
+    # Carry the roof extension's column grid down to the slab.
+    for z in (-6.53, 6.53):
+        for x in (-6.9, -2.3, 2.3, 6.9):
+            kit.box(x, 1.55, z, .46, 2.72, .46, concrete)
+        kit.box(0, 3.05, z, 14.32, .30, .52, concrete)
+    for side in (-1, 1):
+        x = side*6.9
+        kit.box(x, 3.05, 0, .46, .30, 12.54, concrete)
+        kit.box(x, 1.55, 0, .46, 2.72, .46, concrete)
+    # Read from outside, left to right. The lower storeys are more complete.
+    ends = (((20,)*4, (9, 7, 7, 8), (20,)*4),
+            ((17, 15, 12, 11), (20,)*4, (6, 5, 4, 4)),
+            ((8, 6, 4, 2), (1, 1, 2, 4), (11, 13, 16, 18)))
+    returns = (((20,)*6, (10, 8, 7, 7, 8, 10)),
+               ((5, 5, 4, 4, 5, 7), (20,)*6),
+               ((14, 14, 12, 10, 8, 6), (3, 1, 0, 0, 1, 2)))
+    for side in range(4):
+        panels = (returns if side % 2 else ends)[variant]
+        for bay, steps in enumerate(panels if side < 2 else reversed(panels)):
+            infill(kit, level, variant, side, bay, steps)
+    if level < 2:
+        # The shop can face the lane behind an avenue. Run the scaffold
+        # along both open elevations, including the one facing Road 5.
+        for side in (-1, 1):
+            scaffold(kit, side, level, variant)
+    return kit.arrays()
+
+
+def scaffold(kit, side, level, variant):
+    kit.box(0, .32, side*7.09, 14.7, .11, .66, 0x815335)
+    bamboo = 0xCF984E
+    for x in (-7.1, -3.55, 0, 3.55, 7.1):
+        kit.tube((x, 0, side*7.41), (x, 3.2, side*7.41), .066, bamboo)
+        if level == 0:
+            kit.tube((x, .23, side*7.5), (x, .23, side*6.36), .06, bamboo)
+            for y in (.23, 1.37):
+                kit.tube((x, y-.09, side*7.41), (x, y+.09, side*7.41), .085, 0x64432B)
+    for y in (.23, 1.37):
+        kit.tube((-7.4, y, side*7.32), (7.4, y, side*7.32), .065, bamboo)
+    for x in (-7.1, 0):
+        a, b = (3.14, .23) if variant == 1 else (.23, 3.14)
+        kit.tube((x, a, side*7.46), (x+3.55, b, side*7.46), .057, bamboo)
+
+
+def weathered_row(parts, level, variant):
+    """Faded plaster with damp fans beneath the grilles and return sills."""
+    kit = StreetKit()
+    paint = {src.to_bytes(3, 'big'): dst.to_bytes(3, 'big')
+             for src, dst in zip((*FAMILIES['Courtyard'][2:], 0xC8B79D, 0x6E665B),
+                                 (0xDAC396, 0x41685D, 0xDAC396, 0x41685D))}
+    kit.module(assemble(parts, course('Courtyard', 0), level, paint))
+    for side in range(4):
+        weathering(kit, side, variant, level)
+    return kit.arrays()
+
+
+def weathering(kit, side, variant, level):
+    """Streaks originate under projecting edges. Only solid wall takes chips."""
+    rng = random.Random(335+side+variant*4)
+    def patch(points, colour, depth=.014, tag=72):
+        panel = []
+        for x, y in points:
+            a, b = rotate(x, -7.5-depth, side)
+            panel.append((a, y, b))
+        kit.panel(panel, (colour, tag))
+
+    def runoff(left, y, width, length, depth):
+        # Narrow vertical tracks feather back to plaster at different heights.
+        n = 13 if level == 0 else 4
+        edge = y-length*rng.uniform(.3, .8)
+        for i in range(n):
+            x, step = left+i*width/n, width/n
+            end = y-length*rng.uniform(.32, 1)
+            patch([(x, edge), (x, y), (x+step, y), (x+step, end)],
+                  rng.choice((0x6E6949, 0x877954, 0xA59168)), depth)
+            for offset in (-16, -4):
+                kit.colours[offset:offset+3] = bytes.fromhex('CEBC94')
+            edge = end
+
+    # A broken band beneath the floor slab, clear of glazing and shade hoods.
+    for bay in range(4):
+        x = (bay-1.5)*3.75
+        runoff(x-1.875, 3.198, 3.75, .40, .012)
+        if level < 2:
+            sill = .51 if side == 0 else .71
+            runoff(x-1.16, sill, 2.32, sill-.19, .016)
+            if (bay+side+variant)%3 != 1:
+                # Delaminated render on a pier. A mortar-coloured rim
+                # separates the exposed brick from the painted surface.
+                sign = -1 if (variant+side+bay)%2 else 1
+                # A separate seed keeps the break in the same place when
+                # distant runoff strips merge. Use a fan for the jagged rim.
+                damage = random.Random(717+side*4+variant*16+bay)
+                cx, cy = x+sign*1.38, damage.uniform(.90, 2.00)
+                w, h = damage.uniform(.14, .23), damage.uniform(.20, .46)
+                outline = []
+                for j in range(16):
+                    angle = -math.tau*j/16
+                    r = damage.uniform(.48, 1.14)
+                    outline.append((w*r*math.cos(angle), h*r*math.sin(angle)))
+                for scale, depth, colour, tag in ((1.18,.022,0xA58E70,72), (.84,.032,0xA3583A,76)):
+                    rim = [(cx+dx*scale, cy+dy*scale) for dx,dy in outline]
+                    for a, b in zip(rim, rim[1:]+rim[:1]):
+                        patch([(cx, cy), a, b], colour, depth, tag)
+                if level == 0:
+                    # A hairline crack follows the pier down from the break.
+                    a, b = cx, cy-.1
+                    for j in range(5):
+                        end = cx+damage.uniform(-.12, .12)
+                        patch([(a-.012, b), (a+.012, b), (end+.01, b-.105),
+                               (end-.01, b-.105)], 0x877554, .019)
+                        a, b = end, b-.105
+        # A dark tide line against the course below. Keep the light slab visible.
+        if level == 0:
+            runoff(x-1.875, .158, 3.75, .147, .068)
+    if side in (0, 2) and level < 2:
+        # Continuous downpipe with socket collar and two wall straps.
+        runoff(-7.49, 3.19, .53, 2.95, .017)
+        runoff(-7.46, .65, .46, .46, .020)
+        x, z = rotate(-7.28, -7.78, side)
+        kit.tube((x, 0, z), (x, 3.2, z), .081, 0x676557, 8)
+        kit.tube((x, .36, z), (x, .56, z), .105, 0x868577, 8)
+        for y in (.64, 2.48):
+            kit.box(x, y, z+.13*(1-side), .21, .065, .48, (0x734D35, 71))
+
+
 def modules(load):
     parts = {name: load(name) for name in ['Slab', 'Return', 'Clerestory', 'Curtain']}
     yield 881, 'Setback', parts['Slab']
@@ -178,3 +384,12 @@ def modules(load):
             for level, start in enumerate(ROWS):
                 yield start+index*4+variant, family+str(variant), assemble(
                     parts, course(family, variant), level, paint)
+    for variant in range(3):
+        for level in range(3):
+            yield row_id(40, level, variant), 'Construction', construction_row(level, variant)
+            yield row_id(41, level, variant), 'Weathered', weathered_row(parts, level, variant)
+    for level in (0, 2):
+        far = level == 2
+        yield roof_detail(40, level), 'OpenDeck', rooftops.construction(far)
+        yield roof_detail(41, level), 'WashLine', rooftops.residential(False, far)
+        yield roof_detail(PLANTED, level), 'TerraceTank', rooftops.residential(True, far)

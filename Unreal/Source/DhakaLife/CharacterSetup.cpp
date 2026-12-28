@@ -16,7 +16,8 @@ void CharacterSetup::begin(Game& game)
     for (int i = 0; i < int(city.sites.size()); ++i)
     {
         const auto& site = city.sites[i];
-        if ((site.model > 7 && (site.model < 11 || site.model > 13)) || city.buildings[i].floors < 2)
+        if ((site.model > 7 && (site.model < 11 || site.model > 13)) || city.buildings[i].floors < 2 ||
+            city.buildings[i].course == BuildingPlan::Construction)
             continue;
         int nearest = -1;
         float best = 1e30f;

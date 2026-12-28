@@ -388,7 +388,31 @@ class BakeTest(unittest.TestCase):
                                                 bottom <= round(uv[i][1],4) <= top for i in tri)
                                             for left,right in bands))
         meshes = {i: mesh for i,_,mesh in buildings.modules(load)}
-        self.assertEqual(len(meshes), 141)
+        self.assertEqual(len(meshes), 141 + 18 + 6)
+        for variant, tag in ((40, 76), (41, 78)):
+            shapes = set()
+            for floor in range(3):
+                rows = [meshes[buildings.row_id(variant, level, floor)] for level in range(3)]
+                self.assertGreater(len(rows[0][5]), len(rows[1][5]))
+                self.assertGreater(len(rows[1][5]), len(rows[2][5]))
+                shapes.add(bytes(rows[0][0]))
+                for mesh in rows:
+                    y = bounds(mesh)[1]
+                    self.assertAlmostEqual(y[0], 0)
+                    self.assertAlmostEqual(y[1], 3.2, places=5)
+                    self.assertIn(tag, mesh[2][3::4])
+            self.assertEqual(len(shapes), 3)
+        for variant in (40, 41, buildings.PLANTED):
+            near, far = [meshes[buildings.roof_detail(variant, level)] for level in (0, 2)]
+            self.assertGreater(len(near[5]), len(far[5]))
+            for mesh in near, far:
+                x, y, z = bounds(mesh)
+                self.assertEqual(y[0], 0)
+                self.assertLessEqual(max(map(abs, x+z)), 7.57 if variant == 40 else 7.17)
+                if variant != 40:
+                    # Preserve the stair head and its front door on the right.
+                    for a, b, c in struct.iter_unpack('<3f', mesh[0]):
+                        self.assertFalse(-.08 < a < 5.78 and -1.4 < c < 5.42)
         for variant in range(40):
             rows = [meshes[start+variant] for start in buildings.ROWS]
             self.assertGreater(len(rows[0][5]), len(rows[1][5]))
@@ -436,6 +460,30 @@ class BakeTest(unittest.TestCase):
         for bad in (['Works'], ['Garden',42], 'Fin', ['Arcade','Anything']):
             with self.assertRaises(ValueError):
                 world.validate({'architecture':bad}, 'example')
+
+    def test_lot_facades(self):
+        sizes = [(1, 3, 1)] * 21
+        parcels = b''.join(world.SITE.pack(i, 2, 3, 1, 3, 1, model)
+                           for i, model in enumerate((5, 17, 6, 7, 5)))
+        rows = []
+        rule = dict(seed=7, profile='suburb', height=[1, 1], keep={}, palms=0, buildings=['suburb_0'])
+        base = world.generate('A', rule, parcels, sizes, rows)
+        edits = {rows[i][0]: dict(facade=style)
+                 for i, style in ((0, 'weathered'), (2, 'construction'), (3, 'garden'))}
+        pinned = dict(rule, lots=edits)
+        self.assertEqual(world.generate('A', pinned, parcels, sizes), base)
+        def plans(settings):
+            return list(struct.iter_unpack('4B', buildings.plans('A', settings, world.SITE.iter_unpack(base))))
+        original, changed = plans(rule), plans(pinned)
+        self.assertEqual(changed[0][1], 41)
+        self.assertEqual(changed[1][1:3], (40, 6))
+        self.assertGreaterEqual(changed[2][1], buildings.PLANTED)
+        self.assertEqual(buildings.row_id(changed[2][1], 0), buildings.ROWS[0]+20+original[2][1]%4)
+        self.assertEqual(changed[2][2] & 15, list(buildings.FAMILIES).index('Garden'))
+        self.assertEqual(changed[3], original[3])
+        for i, style in ((1, 'garden'), (2, 'typo')):
+            with self.assertRaisesRegex(ValueError, 'building facade'):
+                world.generate('A', dict(rule, lots={rows[i][0]: dict(facade=style)}), parcels, sizes)
 
     def test_street_lods(self):
         # Small trim at a UV seam belongs to the main wall. Two isolated

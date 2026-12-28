@@ -195,7 +195,9 @@ def generate(name, rule, parcels, sizes, rows=None):
         if lot in edits:
             edit = edits.pop(lot)
             label = f'{name} lot {lot}'
-            fields(edit, {'enabled', 'model', 'height', 'widthScale'}, label)
+            fields(edit, {'enabled', 'model', 'height', 'widthScale', 'facade'}, label)
+            if 'facade' in edit and (model > 16 or edit['facade'] not in buildings.FACADES):
+                raise ValueError(f'{label}: expected a building facade from {buildings.FACADES}')
             enabled = edit.get('enabled', True)
             if type(enabled) is not bool:
                 raise ValueError(f'{label}: expected a boolean for enabled')
@@ -293,6 +295,7 @@ def export(work, district, config, rules, layout, sizes, nodes, edges, spawns, p
             roads.append([round(x), round(z), round(u), round(v), flags & 7])
     anchors = [[p['name'], p['x'], p['z']] for p in places if p['kind'] == 'district']
     data = dict(anchors=anchors, config=config, district=district, lots=rows, roads=roads, models=MODELS,
+                facades=buildings.FACADES,
                 defaults=model_dimensions(dimensions), limits=LIMITS, spawns=spawns,
                 groups=GROUP, bounds=[left, top, right, bottom])
     template = Path(__file__).with_name('world.html').read_text()

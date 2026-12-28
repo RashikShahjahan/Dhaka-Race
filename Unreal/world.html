@@ -55,6 +55,7 @@ section{margin:12px 0;padding:10px 0}
 <label>Model<select id="model"></select></label>
 <label id="heightRow">Height multiplier<input type="number" min=".5" max="2" step="any" placeholder="Automatic" id="height"></label>
 <label id="widthRow">Width multiplier<input type="number" min=".6" max="1" step="any" placeholder="Automatic" id="widthScale"></label>
+<label id="facadeRow">Upper floors<select id="facade"></select></label>
 <button id="reset">Use generated settings</button>
 </div>
 <form id="placement" hidden>
@@ -74,7 +75,7 @@ section{margin:12px 0;padding:10px 0}
 <nav><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="fit">Fit</button></nav>
 </main>
 <script>
-const {config,district,lots,roads,models,groups,bounds,defaults,limits,spawns,anchors} = /*WORLD_DATA*/;
+const {config,district,lots,roads,models,groups,bounds,defaults,limits,spawns,anchors,facades} = /*WORLD_DATA*/;
 const colors = {buildings:'#587371',trees:'#80b46e',stalls:'#c87536',lamps:'#dca531',rickshaws:'#b85765',wires:'#8e80ae'};
 const $ = id => document.getElementById(id);
 const canvas = document.querySelector('canvas'), ctx = canvas.getContext('2d');
@@ -235,6 +236,9 @@ function select(lot) {
         $('height').value=edit?.height ?? '';
         $('widthRow').hidden=group!=='buildings';
         $('widthScale').value=edit?.widthScale ?? '';
+        $('facadeRow').hidden=group!=='buildings';
+        $('facade').replaceChildren(new Option('Generated',''),...facades.map(name=>new Option(name,name)));
+        $('facade').value=edit?.facade ?? '';
         $('enabled').checked=edit ? edit.enabled!==false : enabled;
     }
     draw();
@@ -245,6 +249,7 @@ function change() {
     if($('model').value) edit.model=$('model').value;
     if($('height').value) edit.height=$('height').valueAsNumber;
     if($('widthScale').value) edit.widthScale=$('widthScale').valueAsNumber;
+    if($('facade').value) edit.facade=$('facade').value;
     edits[selected[0]]=edit;draw();
 }
 $('fields').onchange=change;

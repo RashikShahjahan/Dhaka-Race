@@ -49,6 +49,19 @@
     }
   },
   "districts": {
+    "Banasree": {
+      "lots": {
+        "8e162b9e6a844018": {"height": 1.72, "facade": "weathered"},
+        "727cbbb553219601": {"height": 1.32},
+        "295cc8081a2f3b25": {"height": 1.36, "facade": "garden"},
+        "9507226ad9892017": {"height": 1.85},
+        "8aa4df2562cfbc44": {"height": 1.34},
+        "4f155ef189ce6e6f": {"height": 1.72, "facade": "garden"},
+        "d66b3e5a0a057606": {"facade": "weathered"},
+        "44398152b4444020": {"height": 1.83, "facade": "construction"},
+        "6c6817884c2c76ca": {"height": 1.97, "facade": "garden"}
+      }
+    },
     "Sadarghat": {"architecture": ["Wharf", "Gallery"]},
     "Babubazar": {"architecture": ["Wharf", "Works"]},
     "Keraniganj": {"architecture": ["Works", "Wharf"]},

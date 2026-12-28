@@ -42,6 +42,23 @@
 #include "Misc/Paths.h"
 
 static constexpr int32 DistrictFrames = 110;
+// Map metres along and across Road 5, then scene height and camera settings.
+// Keep these inspections separate from the timed G1 walk and drive.
+static constexpr struct
+{
+    const TCHAR* Name;
+    float Along, Across, Height, Turn, Pitch, Size;
+} RoadFiveViews[] = {
+    {TEXT("Frame"), 114, -20, 2.18f, -30, 23, 2.28f},
+    {TEXT("Bamboo"), 114, -16, 2.87f, -102, 16, .82f},
+    {TEXT("Plaster"), -45, -12, 1.58f, -63, 5, .74f},
+    {TEXT("Garden"), 53, -13, 1.94f, -70, 10, .81f},
+    {TEXT("West"), 75, 0, 1.35f, 180, 25, 3.45f},
+    {TEXT("Deck"), 114, -25, 3.54f, -139, 37, 1.46f},
+    {TEXT("Terrace"), 53, -22, 3.82f, -58, 32, 1.42f},
+    {TEXT("Laundry"), -45, -22, 2.74f, -34, 28, 1.54f},
+};
+static constexpr int32 RoadFiveFrames = 36;
 static constexpr int32 StreetViews[] = {Dhaka::FruitCart, Dhaka::Bicycle, Dhaka::BenchPot, Dhaka::NoticeBin,
                                         Dhaka::Bricks, 22};
 static constexpr int32 TreeStart = 40 * std::size(StreetViews);
@@ -178,6 +195,9 @@ bool FDhakaStage::Start()
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
+    RoadFivePreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaG11"));
+    if (RoadFivePreview && ReplayCondition.IsEmpty())
+        ReplayCondition = TEXT("day");
     AnimationPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaG8"));
     if (AnimationPreview)
         ReplayCondition = TEXT("day");
@@ -724,7 +744,22 @@ void FDhakaStage::Tick(float Dt)
                 Replay.begin(Game, TCHAR_TO_UTF8(*ReplayCondition));
             if (++SmokeFrame == 10)
                 FAssetCompilingManager::Get().FinishAllCompilation();
-            if (AnimationPreview)
+            if (RoadFivePreview)
+            {
+                const int32 Index = (SmokeFrame - 1) / RoadFiveFrames;
+                if (Index >= UE_ARRAY_COUNT(RoadFiveViews))
+                    Game.quit = true;
+                else if ((SmokeFrame - 1) % RoadFiveFrames == 0)
+                {
+                    const auto& View = RoadFiveViews[Index];
+                    Game.explore(Game.city.home);
+                    Game.avatar.center = Dhaka::Banasree::street(View.Along, 0);
+                    Game.avatar.yaw = Dhaka::Banasree::axis(View.Along).yaw() + View.Turn;
+                    Game.avatar.zoom = View.Size;
+                }
+                Input.Dt = .05f;
+            }
+            else if (AnimationPreview)
                 Dhaka::AnimationPreview::input(Game, Input, Replay, AnimationFrame);
             else if (LineupPreview)
             {
@@ -2240,7 +2275,16 @@ void FDhakaStage::Tick(float Dt)
             }
         }
         ApplyDisplaySettings();
-        if (AnimationPreview)
+        if (RoadFivePreview && !Game.quit)
+        {
+            const auto& View = RoadFiveViews[(SmokeFrame - 1) / RoadFiveFrames];
+            Game.scene.view(Dhaka::at(Dhaka::Banasree::street(View.Along, View.Across), View.Height),
+                            Game.avatar.yaw, View.Pitch, View.Size, false);
+            if (SmokeFrame % RoadFiveFrames == 0)
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
+                    FString::Printf(TEXT("G11-%s.png"), View.Name), false, false);
+        }
+        else if (AnimationPreview)
         {
             const char* Shot = Dhaka::AnimationPreview::compose(Game, Replay, AnimationFrame);
             const bool Record = FParse::Param(FCommandLine::Get(), TEXT("DhakaG8Motion")) &&
@@ -2255,7 +2299,7 @@ void FDhakaStage::Tick(float Dt)
                 UE_LOG(LogTemp, Display, TEXT("Dhaka G8 %s frame %d minute %d"), UTF8_TO_TCHAR(Shot),
                        SmokeFrame, int(Game.scene.camera.Minute));
         }
-        else if (!ReplayCondition.IsEmpty() && !PortraitPreview)
+        else if (!ReplayCondition.IsEmpty() && !PortraitPreview && !RoadFivePreview)
         {
             Replay.camera(Game);
             RecordStreetFrame(StartSeconds);

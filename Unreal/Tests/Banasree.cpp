@@ -163,6 +163,47 @@ static void checkShoulderSwap(const string& data)
     assert(game.scene.counterView == 0 && game.avatar.shoulder == -1);
 }
 
+static void checkRoofSockets(Game& game)
+{
+    auto& scene = game.scene;
+    int frames = 0, plaster = 0, gardens = 0;
+    for (size_t j = 0; j < game.city.buildings.size(); ++j)
+    {
+        const auto& s = game.city.sites[j];
+        const auto plan = game.city.buildings[j];
+        if (s.model > 16 || !plan.roofDetail(0) || (s.point - Banasree::Junction * Units).length() > 140*Units)
+            continue;
+        const bool frame = plan.course == BuildingPlan::Construction;
+        frames += frame;
+        plaster += plan.course == BuildingPlan::Weathered;
+        gardens += plan.course >= BuildingPlan::Planted;
+        float nearRoof = 0;
+        for (int level = 0; level < 3; ++level)
+        {
+            scene.draws.clear();
+            scene.drawBuilding(s, plan, level, 80, false);
+            const auto& deck = scene.draws.back();
+            assert(deck.Id == plan.roofDetail(level) && buildingModule(deck.Id));
+            assert(!game.city.meshes.at(deck.Id).tris.empty());
+            if (!level) nearRoof = deck.Origin.Y;
+            assert(std::abs(nearRoof - deck.Origin.Y) < .0001f);
+            const float base = game.city.meshes.at(s.model).size.Y;
+            const float attachment = base + 3.2f * plan.floors + (frame ? 0 : .22f);
+            assert(std::abs(deck.Origin.Y - attachment * deck.Y.Y) < .0001f);
+            for (int floor = 0; floor < plan.floors; ++floor)
+            {
+                int row = plan.row(level, floor);
+                assert(buildingModule(row) && !game.city.meshes.at(row).tris.empty());
+                assert(std::any_of(scene.draws.begin(), scene.draws.end(), [&](const Draw& d) {
+                    return d.Id == row && std::abs(d.Origin.Y - (base + 3.2f*floor)*deck.Y.Y) < .0001f;
+                }));
+            }
+        }
+    }
+    assert(frames == 1 && plaster == 2 && gardens == 3);
+    scene.draws.clear();
+}
+
 static void replay(const string& data, const string& save, const string& condition, bool shoulders)
 {
     Game game;
@@ -170,7 +211,11 @@ static void replay(const string& data, const string& save, const string& conditi
     StreetReplay run;
     run.shoulders = shoulders;
     run.begin(game, condition);
+    if (!shoulders && condition == "day")
+        checkRoofSockets(game);
     const auto& c = game.city;
+    // Taller buildings can inadvertently displace the original starter flat.
+    assert((game.household.profile.entrance - Banasree::street(52.86f, -8.5f)).length() < .01f);
     // Both legs must still follow Road 5 if the offline map is updated.
     for (int m = -65; m <= 135; ++m)
         assert(isAsphalt(c.streetHeight(Banasree::street(m, -2))));
@@ -195,6 +240,7 @@ static void replay(const string& data, const string& save, const string& conditi
     const int cash = game.household.budget.funds;
     const int stock = game.shops.remainingStock(tea, item);
     int shots = 0, contacts = 0;
+    bool sawFrame = false, sawPlaster = false;
     V3 lastEye{};
     Request input{1440, 900};
     while (!game.quit)
@@ -202,6 +248,14 @@ static void replay(const string& data, const string& save, const string& conditi
         run.input(game, input);
         game.tick(input);
         run.camera(game);
+        if (run.leg == StreetReplay::Drive)
+            for (const auto& draw : game.scene.draws)
+            {
+                constexpr BuildingPlan frame{Streetscape::Mixed, BuildingPlan::Construction, 6, 3};
+                constexpr BuildingPlan plaster{Streetscape::Mixed, BuildingPlan::Weathered, 1, 1};
+                sawFrame |= draw.Id >= frame.row(0) && draw.Id <= frame.row(2);
+                sawPlaster |= draw.Id >= plaster.row(0) && draw.Id <= plaster.row(2);
+            }
         if (condition == "day" && run.leg == StreetReplay::Handoff && run.elapsed > 0)
         {
             const float beat = handoffBeat(game.scene.seconds, tea.id);
@@ -261,6 +315,7 @@ static void replay(const string& data, const string& save, const string& conditi
             }
         }
     }
+    assert(sawFrame && sawPlaster);
     assert(condition != "day" || contacts >= 6);
     assert(shots == (shoulders ? 12 : 9) && game.avatar.inside && run.paid == c.catalog[item].price);
     auto parked = game.transport.sedan.pos;

@@ -44,7 +44,8 @@ def preview(name, limit):
         bpy.data.collections[family].hide_render = True
     group = collection(name)
     # Share the exact batched, recoloured GLB rows that the game instances.
-    needed = {buildings.ROWS[0]+plan[1] for site,plan in rows}
+    needed = {buildings.row_id(row, 0, i) for _,(_,row,_,count) in rows for i in range(count)}
+    needed.update(buildings.roof_detail(plan[1], 0) for _,plan in rows)
     floors = {}
     for index,label,mesh in buildings.modules(lambda n: glb(OUT/(n+'.glb'),workshop=True)):
         if index in needed:
@@ -55,7 +56,10 @@ def preview(name, limit):
     scene = bpy.context.scene
     bounds = []
     for (x,z,yaw,w,h,d,model),(_,row,crown,count) in rows:
-        family = list(buildings.FAMILIES)[row//4]
+        if row in buildings.SPECIAL_ROWS:
+            family = buildings.SPECIAL_ROWS[row][0]
+        else:
+            family = 'Garden' if row >= buildings.PLANTED else list(buildings.FAMILIES)[row//4]
         root = bpy.data.objects.new(family+' • '+STREET[model-1],None)
         group.objects.link(root)
         root['map_x'], root['map_z'] = x/world.UNITS, z/world.UNITS
@@ -81,8 +85,11 @@ def preview(name, limit):
             if count>=4 and i==count*3//4 and crown>=16:
                 attach(bpy.data.objects['Slab'].data,y-.01)
                 width -= .1*(crown>>4)
-            attach(floors[buildings.ROWS[0]+row],y,width)
-        attach(roof,deck,width)
+            attach(floors[buildings.row_id(row, 0, i)],y,width)
+        if row != 40:
+            attach(roof,deck,width)
+        if detail := buildings.roof_detail(row, 0):
+            attach(floors[detail],deck if row == 40 else deck+.22,width)
         radius = math.hypot(w,d)/.27
         for dx in (-radius,radius):
             for dy in (-radius,radius):

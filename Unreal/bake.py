@@ -252,7 +252,7 @@ def build(data, work, output, inspect=None):
     people, stops = residents(city, routines(city, work), districts, len(nodes) // 8)
     landmarks = [(i, p['style']) for i, p in enumerate(places) if p['kind'] == 'landmark']
     sources = [data / 'Art/Details.gz', data / 'Art/Transit.png', data / 'Art/Shopfronts.png',
-               ROOT / 'streetscape.py', ROOT / 'buildings.py', ROOT / 'palette.py', SWATCHES]
+               ROOT / 'streetscape.py', ROOT / 'buildings.py', ROOT / 'rooftops.py', ROOT / 'palette.py', SWATCHES]
     sources.extend(sorted((city / 'Models').glob('*.glb')))
     sources.extend(sorted((data / 'Art/PolyHaven').glob('*.glb')))
     sources.extend(sorted((data / 'Art/Blender').glob('*.glb')))
@@ -344,7 +344,7 @@ def digest(path):
 def fingerprint(data):
     city = data / 'City'
     files = [ROOT / name for name in ('bake.py', 'world.py', 'models.py', 'buildings.py', 'streetscape.py', 'layout.cpp', 'Source/DhakaLife/LifeTypes.h')]
-    files.extend((ROOT / 'palette.py', SWATCHES))
+    files.extend((ROOT / 'palette.py', ROOT / 'rooftops.py', SWATCHES))
     files.extend(city / name for name in ('dhaka.bin', 'routines.sha256', 'census.json',
                                           'places.json', 'world.json', 'contacts.json',
                                           'catalog.json', 'shops.json', 'stock.json', 'congestion.json', 'density.json', 'venues.json'))

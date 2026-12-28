@@ -2,7 +2,7 @@
 
 Dhaka Life is an open-ended, offline life simulator. Create one character, choose a home in Dhaka and decide how to spend the day. The city keeps moving while you sleep, work, visit friends or spend an afternoon driving around.
 
-**The graphics pass now covers all 150 neighbourhoods.** The [G10 checks](#graphics-development-order) cover the new artwork, camera, performance and save reloads. Use Banasree, Old Dhaka, Gulshan and Hatirjheel as reference areas for future changes.
+**G11 is in progress on [Banasree Road 5](docs/banasree.md#g11-building-pilot).** G1–G10 established the artwork, camera and citywide checks. [G11–G18](#graphics-development-order) focus on what makes a street recognizable as Dhaka. Use Banasree, Old Dhaka, Gulshan and Hatirjheel as reference areas.
 
 Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation and controls, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
 
@@ -171,6 +171,8 @@ Make Dhaka feel like a bustling miniature city. From across the street, the play
 
 ### Graphics development order
 
+**The [G11 pilot](docs/banasree.md#g11-building-pilot) changes nine lots along the 200-metre Road 5 walk and drive.** Brick infill and rain damage now vary by floor. A blue sheet covers the construction deck, washing hangs beside rooftop plants and a satellite dish overlooks the home gate. All eight [packaged Mac replays](docs/banasree.md#g11-packaged-performance) met the M4 and High budgets. High in monsoon rain left 295 MiB of memory headroom on this route.
+
 **G10 citywide checks are complete.** The [street pass](docs/art-direction.md#g10-in-the-game) varies planting and awning stripes across eight neighbourhood profiles. The [citywide replay](Unreal/README.md#g10-citywide-polish) covers all 300 Local guide counters and repeats the 150 tea views on the other shoulder. Both shoulders now show the handoff at Armanitola and Postogola. Native checks passed for 201 spawns, 600 shop approaches and fresh solo and household reloads.
 
 **The [ordinary day](docs/banasree.md#ordinary-day) passed in dry weather and monsoon rain.** Both native playthroughs returned to the original flat, slept and reloaded at 06:00 with the contact, receipt, groceries, wallet and parked sedan intact. The dinner app's nearest option for Rampura was about 1 km from the pin, closer to Moghbazar. A second character in Adabar declined dinner and kept the contact.
@@ -209,6 +211,14 @@ Work through shared assets, generators and materials. When the rickshaw changes,
 | G8 | Animation | Give walks a gentle bounce and conversations expressive glances and smiles. Keep feet planted on stairs, hands on the saucer and passengers aligned with seats. |
 | G9 | Interface | Redesign the creator, HUD, phone apps, maps, inventory and menus with illustrated icons and rounded panels. Check Bangla and English labels, prices, map pins and input prompts at play size. |
 | G10 | Citywide polish | Review all 150 neighbourhoods for missing assets, repetition and abrupt changes in detail. Refine local variations, fix clipping and verify performance and save round trips. |
+| G11 | Buildings and weathering | Vary heights, setbacks, grilles, roof tanks and planted balconies. Mix rain-streaked plaster with exposed brick, concrete columns, bamboo scaffolds and rebar. Start on Road 5. |
+| G12 | Pavements and utilities | Fit uneven drain covers, garage ramps, cable bundles, transformers, vendor carts and building supplies to the street edge. Check that walkers can pass and reach doors. |
+| G13 | Shops and Bangla lettering | Build 30–40 distinctive fronts, from a tin-roofed tong to a pharmacy or coaching centre. Layer hand-painted signs, notices and shutters while keeping the guide's canopy cue legible. |
+| G14 | Mixed traffic and parking | Stage rickshaw stands, school pickups, stopping buses, parked cars and motorcycles filtering through gaps. Check pedestrian crossings and whether queues clear. |
+| G15 | Neighbourhood identity | Give each area its own mix of buildings, trades, planting and street layouts. Test whether players can identify Banasree, Old Dhaka, Gulshan and Hatirjheel with the HUD hidden. |
+| G16 | Infrastructure and skyline | Place metro viaducts and trains, flyovers, footbridges, rail crossings, minarets and waterfront bridges along appropriate routes. Check sightlines and clearance from the driver's seat. |
+| G17 | Everyday street life | Show school uniforms, office commutes, gatekeepers, tea-stall adda, lane cricket and evening walks. Match clothing, groups and activity to the place and hour. |
+| G18 | Atmosphere and sound | Tune haze, shade, shop lighting, monsoon runoff, seasonal flowers, birds and street animals. Give markets, residential lanes and the waterfront distinct sounds across the day. |
 
 ### Producing the artwork
 

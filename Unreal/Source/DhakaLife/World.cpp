@@ -1366,9 +1366,18 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
             part(SetbackSlab, y - .01f, 1);
             width -= .10f * (plan.crown >> 4);
         }
-        part(plan.row(level), y, width);
+        part(plan.row(level, i), y, width);
+    }
+    // Keep the original roof socket for scaling. The open frame has its
+    // own slab, with no finished parapet or wall fittings on the scaffold.
+    if (plan.course == BuildingPlan::Construction)
+    {
+        part(plan.roofDetail(level), deck, width);
+        return;
     }
     part(plan.roof() + (level == 2 ? 10 : 0), deck, width);
+    if (int id = plan.roofDetail(level))
+        part(id, deck + .22f, width);
     if (pixels < 95 || s.w <= 1 || s.d <= 1)
         return;
     unsigned seed = weatherSeed(s.shopSeed());
@@ -1383,6 +1392,8 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
     }
     // Frame roofs have a clear deck for the unfinished storey. Keep tanks
     // on the front half, clear of the rear stair head and sawtooth monitors.
+    if (plan.roofDetail(level))
+        return;
     int roof = plan.crown & 15;
     bool frame = roof == 6 && (seed >> 3) % 3 != 0;
     if (frame || ((roof == 0 || roof == 1 || roof == 8 || roof == 9) && (seed >> 6) % 3 == 0))

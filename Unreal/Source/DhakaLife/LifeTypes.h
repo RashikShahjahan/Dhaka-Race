@@ -250,18 +250,36 @@ inline bool streetAddition(int id) { return id >= Frontage && id <= CableSpan; }
 // Shared with buildings.py. The site and save-game records stay unchanged.
 struct BuildingPlan
 {
+    static constexpr uint8_t Construction = 40, Weathered = 41, Planted = 42;
     Streetscape frontage;
     uint8_t course, crown, floors;
     int roof() const { return 861 + (crown & 15); }
-    int row(int level) const
+    int row(int level, int floor = 0) const
     {
+        if (course == Construction || course == Weathered)
+        {
+            // Three storeys per pattern. Keep the original first row IDs.
+            int variant = floor % 3;
+            if (!variant) return (course == Construction ? 897 : 956) + level;
+            return (course == Construction ? 580 : 586) + 3 * (variant - 1) + level;
+        }
         constexpr int first[] = {721, 761, 821};
-        return first[level] + course;
+        // Pinned garden lots share the four Garden rows but have a fitted roof.
+        return first[level] + (course >= Planted ? 20 + course - Planted : course);
+    }
+    int roofDetail(int level) const
+    {
+        if (course < Construction) return 0;
+        return (course == Construction ? 592 : course == Weathered ? 594 : 596) + (level == 2);
     }
 };
 static_assert(sizeof(BuildingPlan) == 4);
 constexpr int SetbackSlab = 881;
-inline bool buildingModule(int id) { return (id >= 721 && id <= 800) || (id >= 821 && id <= SetbackSlab); }
+inline bool buildingModule(int id)
+{
+    return (id >= 580 && id <= 597) || (id >= 721 && id <= 800) || (id >= 821 && id <= SetbackSlab) ||
+           (id >= 897 && id <= 899) || (id >= 956 && id <= 958);
+}
 
 struct Site
 {

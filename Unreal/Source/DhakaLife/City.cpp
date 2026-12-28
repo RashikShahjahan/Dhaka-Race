@@ -191,7 +191,7 @@ void City::loadData(const string& data, vector<Citizen>& people)
         {
             auto& b = buildings[i];
             b = r.get<BuildingPlan>();
-            require(b.frontage <= Streetscape::Dhanmondi && b.course < 40 && (b.crown & 15) < 10 &&
+            require(b.frontage <= Streetscape::Dhanmondi && b.course < BuildingPlan::Planted + 4 && (b.crown & 15) < 10 &&
                     b.crown < 64 && b.floors >= 1 && b.floors <= 32);
         }
     for (int id : {-1, -2, -3, -4})

@@ -578,3 +578,50 @@ The driver transition at frame 974 took 18.90, 18.98 and 21.59 ms after the chan
 The High animation replay passed 60 planted-foot samples, six shared grips and 40 seated frames. The gate, driver and overhead views still show the umbrella crowd and wet street. The handoff retains the close-up faces and cup position.
 
 A separate comparison against the original G10 gallery ran M4 and High back to back under the same three-worker load. Both completed without an interval over 50 ms. High measured 23.28 ms at the median, 32.20 ms at the 95th percentile and 46.21 ms at worst. M4 measured 10.58, 16.72 and 31.68 ms respectively. Both met the driving and memory limits.
+
+## G11 building pilot
+
+Look north just before Road 4/A. About 114 map metres east of Avenue 03, the exposed concrete frame rises through three partly bricked floors to an unfinished roof. The shop faces the next lane, so the bamboo scaffold runs along both elevations. These are fictional architectural choices for the game.
+
+The lower storeys have more complete walls. On the top floor, individual bricks step down to open gaps between the columns. The diagonal braces change direction at the middle slab. Farther west, water marks run down the wall below sills and along the drainpipe. Small cracks lead out from patches of missing plaster.
+
+| First G11 pass | Current view |
+| --- | --- |
+| [![Repeated brick panels](g11-initial-frame.jpg)](g11-initial-frame.jpg) | [![Stepped infill and an open work deck](g11-frame.jpg)](g11-frame.jpg) |
+| [![Faint stains below the window grilles](g11-initial-plaster.jpg)](g11-initial-plaster.jpg) | [![Weathered plaster, chipped edges and a drainpipe](g11-plaster.jpg)](g11-plaster.jpg) |
+
+| Street and roof details | |
+| --- | --- |
+| [![Bamboo braces and rough brick edges](g11-bamboo.jpg)](g11-bamboo.jpg) | [![Ladder, stacked bricks, tied reinforcement and blue shade](g11-deck.jpg)](g11-deck.jpg) |
+| [![Planted balconies above the home gate](g11-garden.jpg)](g11-garden.jpg) | [![Satellite dish and water tank on the garden terrace](g11-terrace.jpg)](g11-terrace.jpg) |
+| [![Laundry beside terracotta pots](g11-laundry.jpg)](g11-laundry.jpg) | [![Looking west past the scaffold toward the junction](g11-west.jpg)](g11-west.jpg) |
+| [![Work site in monsoon rain](g11-rain.jpg)](g11-rain.jpg) | [![Damp marks under the windows in rain](g11-plaster-rain.jpg)](g11-plaster-rain.jpg) |
+
+The [lot overrides](../Unreal/Data/City/world.json) change nine buildings. Two have weathered plaster, three use the existing Garden balconies, one is under construction and three keep their generated facades at different heights. All 2,633 Banasree sites retain their positions and footprints. The other 149 districts have unchanged site and building hashes.
+
+The first height pass changed which apartments were eligible for character creation. Keeping the two nearby low buildings at their original heights preserves the three starter addresses. The [native replay](../Unreal/Tests/Banasree.cpp) now checks the first gate at 52.86 m east of the junction and 8.5 m north of the road centreline. It checks that the drive submits both new upper-floor meshes and that the six fitted roofs stay at the correct height at all three levels of detail.
+
+Both native camera runs passed in daylight, sunset, night and rain, including the tea purchase, parking and reload. The [eight fixed views](../Unreal/README.md#g11-road-5-building-preview) were checked in daylight and rain using the High preset in the Mac editor at 1440 × 900.
+
+### G11 packaged performance
+
+The Mac Development build ran the [Road 5 shoulder replay](../Unreal/README.md#shoulder-camera-playtest) on a 16 GiB Apple M4 at 1440 × 900. M4 rendered at 75% scene resolution and High at 100%. Each launch used an isolated save directory with the HUD, sound and VSync off. The runs used no added CPU workload.
+
+**All eight runs met the [timing and memory budgets](#provisional-budgets-for-the-next-graphics-pass) on the first attempt.** High in monsoon rain had the highest driving 95th percentile at 21.22 ms against a 50 ms limit. It also used the most memory, leaving 295 MiB below the 4,096 MiB limit.
+
+| Profile | Condition | Median ms | Route 95th ms | Drive 95th ms | Over 50 ms | Peak MiB | Background CPU |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4 | Daylight | 8.46 | 10.38 | 10.09 | 1 | 3,746 | 12.14% |
+| High | Daylight | 12.67 | 14.68 | 14.38 | 0 | 3,725 | 5.77% |
+| M4 | Sunset | 10.00 | 12.11 | 12.61 | 0 | 3,689 | 5.98% |
+| High | Sunset | 15.97 | 18.60 | 19.52 | 0 | 3,740 | 5.08% |
+| M4 | Night | 9.73 | 11.70 | 11.95 | 0 | 3,682 | 6.88% |
+| High | Night | 15.70 | 17.91 | 18.45 | 0 | 3,721 | 5.30% |
+| M4 | Monsoon | 8.39 | 10.04 | 10.12 | 0 | 3,723 | 6.23% |
+| High | Monsoon | 18.14 | 20.70 | 21.22 | 0 | 3,801 | 5.61% |
+
+All 13,046 frame records matched the G10 runs without added load except for frame time and peak memory. Of 12,526 measured intervals, 3,224 were driving. None of the driving intervals exceeded 50 ms. Estimated background CPU averaged 6.62% across the eight runs.
+
+The only interval above 50 ms occurred in the apartment on M4 daylight. Frame 143 took 67.10 ms. A separate repeat measured 10.51 ms at that frame and 19.03 ms at worst. The repeat also passed, with an 8.74 ms median, 10.55 ms route 95th percentile, 10.11 ms driving 95th percentile and 3,690 MiB peak memory. The table retains the first run.
+
+To repeat the check, run `./build-mac.sh --package` and then `python3 capture-g1.py --shoulders` from `Unreal`. The capture script prints the folder containing the comparison page, summary and frame logs.

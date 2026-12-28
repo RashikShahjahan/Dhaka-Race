@@ -512,6 +512,12 @@ The `old`, `gulshan`, `mirpur` and `dhanmondi` profiles also select street detai
 
 Run `./Play.command -DhakaDistrictSmoke -RenderOffscreen -unattended -nosound` to capture four views without the HUD for each of Old Dhaka, Gulshan, Mirpur, Dhanmondi, Sadarghat, Banasree and Hatirjheel under `Saved/District-*.png`, in that order starting at zero. Frame 36 focuses on a nearby condenser if one faces the camera, or the lane at Hatirjheel. Frames 46 and 76 show the street. Frame 106 shows the roofline or the two banks at Hatirjheel. [World.cpp](Source/DhakaLife/World.cpp) places the [Poly Haven wall fittings](../MODEL_CREDITS.md#poly-haven-building-details) only on nearby buildings at street zoom. Side shutters and service doors are decorative. Shop entrances remain on the front.
 
+### G11 Road 5 building preview
+
+After rebuilding the Mac editor module with `./build-mac.sh`, run `./Play.command -DhakaG11 -DhakaProfile=High -RenderOffscreen -unattended -nosound`. Look in `Saved/G11-*.png` for the frame, bamboo scaffold, plaster, planted balconies, westward skyline and three [roof views](../docs/banasree.md#g11-building-pilot). Add `-DhakaG1=rain` for the same eight angles in the monsoon. Each run replaces the eight images. These views are separate from the [timed replay](#road-5-graphics-baseline).
+
+[buildings.py](buildings.py) cycles through three upper-floor layouts on pinned construction and weathered lots. [rooftops.py](rooftops.py) fits the open deck to the frame and mounts equipment on the finished roofs. The baker and [BuildingPlan](Source/DhakaLife/LifeTypes.h) share mesh IDs 580–597 for the extra rows and roof details. The existing Garden rows remain available citywide. Only the pinned garden lots receive the satellite dish and tank.
+
 ### Lot editor
 
 Run `python3 bake.py --inspect "Banani 11"` and open [editor.html](Intermediate/Dhaka/editor.html) locally. Select the stall in **Find placed object** to see the bundled placement. You can substitute any district name from `places.json`. Drag to pan, scroll to zoom and select a lot. You can hide or restore it, choose another model in the same category or set a building height multiplier. The map shows footprints and override outlines. The game renders the selected models and heights after baking.
@@ -519,6 +525,8 @@ Run `python3 bake.py --inspect "Banani 11"` and open [editor.html](Intermediate/
 Choose **Download world.json** and review the changes before replacing `Data/City/world.json`. The download contains the whole configuration as of export. Re-export before each editing session to include intervening changes. Each inspection replaces the generated editor and [base lot inventory](Intermediate/Dhaka/lots.csv) and leaves the game archive untouched.
 
 For direct edits, add a `lots` object to a district. Use the exact hexadecimal lot ID as the key and an object such as `{"model": "office_0", "height": 1.1}` or `{"enabled": false}` as the value. For buildings, `widthScale` from 0.6 to 1 narrows the generated frontage around its centre without changing depth or height. The Gandaria corner uses 0.62 to clear the path to the neighbouring Dhaka Hotel. A pinned lot is enabled by default, even if a retention rule would hide it. Remove the key to restore procedural choices. If a layout change invalidates an ID, remove it or use the new inventory to select a replacement. Invalid edits stop the bake and leave the last working archive in place.
+
+Use **Upper floors** on a building lot to set `facade` to `weathered`, `construction` or `garden`. These options preserve the ground-floor model and address. Construction sites have an open frame, straight scaffold and unfinished roof, and are excluded from starting homes. Raising a finished building to two or more upper floors can change the three closest eligible homes. Run `./test-native.sh --g1` after editing Banasree to check the default gate and walk back from Road 4/A.
 
 ### Free-form placements
 

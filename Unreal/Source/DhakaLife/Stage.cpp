@@ -295,7 +295,15 @@ void FDhakaStage::PrepareStreet()
                     Queue(700 + Id);
                     Queue(800 + Id);
                     for (int32 Level = 0; Level < 3; ++Level)
+                    {
                         Queue(Plan.row(Level));
+                        if (int32 Detail = Plan.roofDetail(Level))
+                        {
+                            Queue(Detail);
+                            for (int32 Floor = 1; Floor < Plan.floors && Floor < 3; ++Floor)
+                                Queue(Plan.row(Level, Floor));
+                        }
+                    }
                     Queue(Plan.roof());
                     Queue(Plan.roof() + 10);
                 }
