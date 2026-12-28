@@ -65,9 +65,9 @@ struct Surroundings
                     if (!serving)
                         continue;
                     auto stop = g.household.solo() && s.model <= 16 ? g.shops.busyStop(j, g.sim) : nullptr;
-                    if (stop)
+                    if (stop && stop->staffed)
                     {
-                        V2 door = g.city.guideDoor(*stop).point;
+                        V2 door = stop->handoff;
                         float distance = (door - ear).length();
                         if (distance < 6)
                         {

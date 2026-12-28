@@ -3,6 +3,15 @@
 
 namespace Dhaka
 {
+// Bridges and raised pavements can cross a water texel. Bare terrain
+// there cannot support a walker, a shopkeeper or a customer.
+inline bool walkableGround(const City& city, V2 point)
+{
+    int x = int((.46f + point.X / 2560) * 4096), y = int((.435f + point.Y / 2560) * 4096);
+    return x >= 0 && y >= 0 && x < 4096 && y < 4096 &&
+           (city.water[(4095 - y) * 4096 + x] <= 148 || city.streetHeight(point) != TerrainHeight);
+}
+
 // One set of footprints for the player, passing crowd and shoulder camera.
 // Poles support a span at the ends only. The middle remains walkable.
 template<class Visit>
@@ -29,6 +38,13 @@ struct PavementObstacle
 {
     V2 point, axis;
     float width, depth; // half extents
+};
+
+// Valid while traffic is stationary, for instance during one crowd draw.
+// Keep block and obstacle order identical to individual player walks.
+struct WalkCache
+{
+    std::map<std::pair<int, int>, vector<PavementObstacle>> blocks;
 };
 
 // Find a lateral gap on the same pavement. Ease out before an obstacle

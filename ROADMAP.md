@@ -2,7 +2,7 @@
 
 Dhaka Life is an open-ended, offline life simulator. Create one character, choose a home in Dhaka and decide how to spend the day. The city keeps moving while you sleep, work, visit friends or spend an afternoon driving around.
 
-**Next milestone — a cute, handcrafted Dhaka across all 150 neighbourhoods.** Start with a shared palette, rounded shapes and expressive characters. Each [graphics phase](#graphics-development-order) changes a whole part of the game citywide. Use Banasree, Old Dhaka, Gulshan and Hatirjheel to check the results.
+**The graphics pass now covers all 150 neighbourhoods.** The [G10 checks](#graphics-development-order) cover the new artwork, camera, performance and save reloads. Use Banasree, Old Dhaka, Gulshan and Hatirjheel as reference areas for future changes.
 
 Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation and controls, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
 
@@ -171,7 +171,15 @@ Make Dhaka feel like a bustling miniature city. From across the street, the play
 
 ### Graphics development order
 
-**G9 interface is in the game.** The [gallery](docs/art-direction.md#g9-in-the-game) follows the creator through to the street, phone and grocery counter. Look for the gold map pin and the flowered teacup. The [interface replay](Unreal/README.md#g9-interface) captured 32 views per profile with the HUD visible. All eight [Road 5 runs](docs/banasree.md#g9-interface) met the timing and memory targets. The next art pass is **G10 citywide polish**.
+**G10 citywide checks are complete.** The [street pass](docs/art-direction.md#g10-in-the-game) varies planting and awning stripes across eight neighbourhood profiles. The [citywide replay](Unreal/README.md#g10-citywide-polish) covers all 300 Local guide counters and repeats the 150 tea views on the other shoulder. Both shoulders now show the handoff at Armanitola and Postogola. Native checks passed for 201 spawns, 600 shop approaches and fresh solo and household reloads.
+
+**The [ordinary day](docs/banasree.md#ordinary-day) passed in dry weather and monsoon rain.** Both native playthroughs returned to the original flat, slept and reloaded at 06:00 with the contact, receipt, groceries, wallet and parked sedan intact. The dinner app's nearest option for Rampura was about 1 km from the pin, closer to Moghbazar. A second character in Adabar declined dinner and kept the contact.
+
+**All 16 [Road 5 runs](docs/banasree.md#packaged-performance) met the timing and memory budgets.** The Mac game launched on the first attempt each time. The loaded High monsoon run had 14 intervals over 50 ms.
+
+**[High monsoon performance improved under load](docs/banasree.md#high-monsoon-under-load).** In three fresh runs per build, median frame time fell from 24.55 to 18.24 ms. Distant characters use fewer triangles and pedestrians share collision checks when seeking shelter. All 1,650 driving intervals stayed below 50 ms after the changes. Three spikes remained at the gate, restaurant and on the walk home.
+
+**G9 interface is in the game.** The [gallery](docs/art-direction.md#g9-in-the-game) follows the creator through to the street, phone and grocery counter. Look for the gold map pin and the flowered teacup. The [interface replay](Unreal/README.md#g9-interface) captured 32 views per profile with the HUD visible. All eight [Road 5 runs](docs/banasree.md#g9-interface) met the timing and memory targets.
 
 **G8 animation is in the game.** The [animation replay](Unreal/README.md#g8-animation) follows a softer walk down the apartment stairs, a shared grip on a saucer, a rickshaw ride and a conversation over dinner. Speakers glance away and listeners smile and nod before replying. Both profiles passed the [contact checks](docs/art-direction.md#g8-in-the-game). Five [Road 5 runs](docs/banasree.md#g8-animation) missed timing targets and passed on repeat under lighter load. Keep tracking Mac startup crashes and long stalls.
 

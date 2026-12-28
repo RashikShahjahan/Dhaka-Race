@@ -15,9 +15,10 @@ case "${1:-}" in
     ""|--population) test_source=Tests/Native.cpp ;;
     --traffic) test_source=Tests/Traffic.cpp ;;
     --g1) test_source=Tests/Banasree.cpp ;;
+    --g10) test_source=Tests/Day.cpp ;;
     --benchmark) test_source=Tests/Benchmark.cpp ;;
     --audio) test_source=Tests/Soundscape.cpp; python3 soundscape.py ;;
-    *) echo "Usage: $0 [--systems|--g1|--traffic|--benchmark|--audio|--population]" >&2; exit 2 ;;
+    *) echo "Usage: $0 [--systems|--g1|--g10|--traffic|--benchmark|--audio|--population]" >&2; exit 2 ;;
 esac
 python3 bake.py
 if [[ "$test_source" == Tests/Native.cpp ]]; then python3 lead_models.py; fi
@@ -26,7 +27,7 @@ if [[ "$test_source" == Tests/Native.cpp ]]; then python3 lead_models.py; fi
     "$test_source" -lz -o "$work/test"
 if [[ "${1:-}" == "--population" ]]; then
     "$work/test" Content/Runtime/Dhaka.dhk --population
-elif [[ "$test_source" == Tests/Native.cpp || "$test_source" == Tests/Banasree.cpp ]]; then
+elif [[ "$test_source" == Tests/Native.cpp || "$test_source" == Tests/Banasree.cpp || "$test_source" == Tests/Day.cpp ]]; then
     "$work/test" Content/Runtime/Dhaka.dhk "$work/test.sav"
 elif [[ "$test_source" == Tests/Soundscape.cpp ]]; then
     mkdir -p Saved

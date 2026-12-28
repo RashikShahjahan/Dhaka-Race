@@ -24,7 +24,7 @@ From the other side of the road, the canopy should tell you where to get tea. At
 | Apartment and shop exteriors | [FINISHES](../Unreal/buildings.py) and [ground-floor paint](../Unreal/models.py) | Blender source swatches, window coordinates, sign artwork and doorway positions |
 | Vehicles | [LIVERIES](../Unreal/models.py) | Body paint uses finish 245. Keep glazing, wheels, lamps and upholstery separate. |
 | Clothing | [Resident fabrics](../Unreal/bake.py) and [wardrobe dyes](../Unreal/Source/DhakaLife/Animation.cpp) | Keep the saved dye indices and the original outfit option. |
-| Canopies and guide | [Street profiles](../Unreal/Source/DhakaLife/Streetscape.cpp) | The street and phone use the same cloth and stripe pair. |
+| Canopies and guide | [Street profiles](../Unreal/Source/DhakaLife/Streetscape.cpp) | Match the stripe counts and colours on the street and phone. |
 | Trees and street furniture | [Crowns](../Tools/Blender/canopy.py), [species](../Tools/Blender/botany.py) and [pavement kit](../Tools/Blender/streets.py) | Keep trunk footprints, prop bounds, poster cells and cable anchors fixed. |
 | Streets and water | [Road.ush](../Unreal/Road.ush) and [Exterior.ush](../Unreal/Exterior.ush) | Keep the painted crossing on the walking route and the flood tint tied to water depth. |
 | Interiors | [Apartments](../Unreal/Source/DhakaLife/Apartment.h), [shop fittings](../Unreal/Source/DhakaLife/Interiors.cpp) and [seating](../Tools/Blender/furniture.py) | Keep aisles open and align seat heights, work surfaces and interaction markers with the character poses. |
@@ -36,6 +36,29 @@ From the other side of the road, the canopy should tell you where to get tea. At
 - Use small bevels on corners that catch light. Give awnings, planters and vehicle roofs bigger curves that read from the pavement. Keep building footprints, wheel axles and seat anchors fixed.
 - Aim for matte plaster and broad folds in cloth. Reserve sharp highlights for eyes, glass, glazed cups, brass and rainwater. Keep a soft contact shadow under shoes, wheels and table legs.
 - Fit the new body to the existing standing height. Check an outfit in profile, sitting, reaching and climbing stairs. At the handoff, both faces and the saucer should fit between the player’s shoulder and the sign.
+
+## G10 in the game
+
+Look for five stripes in the mill districts, seven in Old Dhaka and eleven in Gulshan. The phone repeats the pattern on both Local guide cards. The cloth stays on the building as it switches to simpler meshes in the distance. The lanterns hang higher under low awnings.
+
+Each block uses the planting mix of its nearest district pin. Expect more mango trees in residential suburbs, more tall mast trees in office districts and more flowering krishnachura in Dhanmondi. The same tree keeps its shape, rotation and location as the player moves. These are art choices for the fictional city.
+
+The [counter replay](../Unreal/README.md#g10-citywide-polish) visits every recommended tea counter and kitchen. The seller, customer, serving and sound move together to a clear spot beside the door. A shop can stand outside the district that recommends it.
+
+| Banani 11 · 08:00 | Amulia · 08:00 |
+| --- | --- |
+| [![Two hands meet under a saucer at the tea counter](g10-banani-11.jpg)](g10-banani-11.jpg) | [![Both people stand on the dry bank beside the tea shop](g10-amulia.jpg)](g10-amulia.jpg) |
+| **Rayerbag · 13:30** | **Dakkhingaon · 13:30** |
+| [![A branch stays at the edge of the view as the seller passes a lunch box](g10-rayerbag.jpg)](g10-rayerbag.jpg) | [![The camera looks past a wall towards the kitchen handoff](g10-dakkhingaon.jpg)](g10-dakkhingaon.jpg) |
+
+These captures use High at 1440 × 900 on Mac. At Rayerbag, the camera pulls forward to clear the low leaves of a mast tree. At Dakkhingaon, the pair moved along the shopfront so the player can see past the corner.
+
+| Tea counter | Right shoulder | Left shoulder |
+| --- | --- | --- |
+| Armanitola | [![The trunk stays to the right of the cup](g10-armanitola-queue.jpg)](g10-armanitola-queue.jpg) | [![The two faces and saucer are visible past the corner](g10-armanitola-reverse.jpg)](g10-armanitola-reverse.jpg) |
+| Postogola | [![The seller and customer stand clear of the wall](g10-postogola-queue.jpg)](g10-postogola-queue.jpg) | [![The same exchange from across the customer's shoulder](g10-postogola-reverse.jpg)](g10-postogola-reverse.jpg) |
+
+Press **C** while standing still to compare the views. The shop pin and player's feet stay in place. When the player watches the exchange, pavement walkers leave room between the player and the counter. Passing vehicles can still cross the view.
 
 ## G9 in the game
 

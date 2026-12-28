@@ -104,7 +104,7 @@ void City::mapSuppliers()
         {
             int site = guideDoor(stop).id;
             if (site >= 0)
-                localStops[site].push_back(stop);
+                localStops[site].push_back({stop});
         }
     // A district's delivery van uses the nearest flood-prone approach to
     // its kitchen. Prefer low links over raised roads within a block.

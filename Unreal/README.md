@@ -214,19 +214,48 @@ The report marks individual measurements above the [provisional G1 budgets](../d
 
 To diagnose a slow section, run `python3 capture-g1.py --shoulders --condition night --gpu-stats` or substitute `rain`. Expand **Unreal CPU and GPU timings** in the report. Each run saves Unreal’s raw `engine.csv` and the per-section medians and 95th percentiles under `engine.legs` in `summary.json`. The script aligns the engine’s frame intervals with the replay, skips warmup and screenshot readback, and stops profiling just before exit so Unreal can finish writing. The counters overlap and GPU results can arrive several frames late. Compare sections across builds with the same flags. Rerun without `--gpu-stats` for the budget check.
 
+For the [loaded monsoon check](../docs/banasree.md#high-monsoon-under-load), run `python3 capture-g1.py --shoulders --condition rain --profile High --cpu-workers 3`. With `--gpu-stats`, the raw file also records `GameThread/DhakaConsume` and its nested timings for drawing people, changing outfits, loading geometry, weather and reflection capture. The reflection counter measures CPU submission time. Use the GPU pass timings to assess rendering cost.
+
 For a visible replay, use `./PlayPackaged.command -DhakaG1=day -DhakaProfile=M4`. Replace `day` with `sunset`, `night` or `rain`. The script controls the player, hides the HUD and quits on completion. Direct replays reuse the packaged game's `Saved/G1` folder. They never load or write a household. The camera at the tea handoff and the driver’s eye are inspection views available during the replay only.
 
 ### Shoulder camera playtest
 
 Run `python3 capture-g1.py --shoulders` for the same route under `Saved/G2`. Add `--condition day` for a shorter comparison. For a visible run use `./PlayPackaged.command -DhakaG1=day -DhakaProfile=M4 -DhakaShoulders`. The replay selects the right shoulder at home and the left on leaving the tea shop. It keeps the playable view during the outdoor handoff and adds a close-up of the player, the apartment doorway and the stairs. The driving views are unchanged. For the nine shared shots, `baseline_changes` in `summary.json` lists differences from G1 in timing, weather, traffic, character count and display geometry. It checks camera position and orientation on the drive only.
 
-[FollowCamera.cpp](Source/DhakaLife/FollowCamera.cpp) checks the path from the player's upper body to the lens. Indoors it checks the apartment or shop mesh and the blocks used to draw the hall. Outdoors it checks the street footprints, vehicles and nearby characters. A blocked camera moves in immediately and eases back when there is room. At very short distances the player model drops out of view. Sitting at a restaurant table moves the camera to the aisle so you can see both place settings. Starting an apartment activity uses the wider room camera.
+[FollowCamera.cpp](Source/DhakaLife/FollowCamera.cpp) checks the path from the player's upper body to the lens. Indoors it checks the apartment or shop mesh and the blocks used to draw the hall. Outdoors it checks the street footprints, vehicles, nearby characters and the Local guide awnings and lanterns. A blocked camera moves in immediately and eases back when there is room. At very short distances the player model drops out of view. Sitting at a restaurant table moves the camera to the aisle so you can see both place settings. Starting an apartment activity uses the wider room camera.
 
 In solo play, stop close to a busy tea counter or kitchen and face the exchange at street zoom. On a landscape display the camera moves beside your chosen shoulder and turns inward to frame both people. Press **C** to check the opposite side. Walk away or turn around to restore the usual framing. The camera leaves your movement direction and interaction target alone.
 
 To check an art change, keep a complete capture from the earlier build. Run `python3 capture-g1.py --shoulders --before Saved/G2/earlier` with the path to that folder. The viewer opens on the High close-up. Switch to M4 to see the same change at 75% resolution, or select **M4 vs High** to compare the new build's profiles. The report checks the earlier images, camera and simulation data before linking the original files. Keep both directories in their relative locations.
 
 For a quick wardrobe check, run `./PlayPackaged.command -DhakaPortraits -DhakaProfile=High -ResX=1440 -ResY=900 -RenderOffscreen -unattended -nosound`. The game takes eight stills in the flat and exits without loading or writing a household. Look for `Saved/Portrait-00-original.png` through `Saved/Portrait-03-teal.png` in the game's Mac container. Each pair shows the original outfit and the teal dye with cream trim. Add `-DhakaG1=night` to check the same looks under the kitchen lights. A repeat replaces the eight stills.
+
+### G10 citywide polish
+
+Run these checks from this directory. Let the native tests finish before timing Road 5.
+
+```sh
+./test-native.sh
+./test-native.sh --g1
+./test-native.sh --g10
+./build-mac.sh --package
+python3 capture-g10.py --profile M4
+python3 capture-g10.py --profile M4 --opposite
+python3 capture-g10.py --profile High
+python3 capture-g10.py --profile High --opposite
+python3 capture-g1.py --shoulders
+python3 capture-g1.py --shoulders --cpu-workers 3
+```
+
+Open the printed `index.html` under `Saved/G10`. The standard gallery visits all 150 tea counters at 08:00 and all 150 kitchens at 13:30 in separate game launches at 1440 × 900 with the HUD visible. The [camera](Source/DhakaLife/GuidePreview.h) backs away from the handoff using walking collision and tries a diagonal approach in narrow lanes. The pins still mark the doors. The gallery uses the district that recommended each shop, even when it stands across a boundary.
+
+The `--opposite` run repeats all 150 tea views from the other shoulder. Compare [Armanitola and Postogola](../docs/art-direction.md#g10-in-the-game) with the same shots in the standard gallery. Check both faces and the cup, compare stripes with the phone guide and look for low lanterns. The [camera records](../docs/g10-counters.csv) include time, rain, local traffic and number of shop characters drawn. The capture fails if either character is missing. A count of two alone cannot rule out an obstructed view.
+
+The native suite checks all three detail levels for every planted tree and building. It approaches each door from both sides, checks the canopy at a distance and projects both faces into the frame. It also reopens solo and household saves in fresh game instances. The `--g1` suite adds short walking and driving samples in Banasree, Old Dhaka, Gulshan and Hatirjheel in dry weather and monsoon rain. Each sample starts at the district pin or a nearby kerb. See the [Road 5 results](../docs/banasree.md#g10-citywide-polish) for the continuous 200-metre route.
+
+The [full-day test](Tests/Day.cpp) runs with `--g10`. It starts a separate character in Adabar, declines an invitation and checks the contact that evening. It then plays from 08:00 in Banasree to 06:00 the following morning on two dates, saving to a temporary file and loading it into a new game each time. It uses the native game loop, walking and driving controls, menu choices and the restaurant's wait action. Only the packaged captures exercise Metal. See the [trip log](../docs/banasree.md#ordinary-day).
+
+The last two commands generate separate reports under `Saved/G2`. The first measures Road 5 without added load. The second keeps three threads compressing the first 256 KiB of the local city archive in memory through all eight launches. The threads stop when the run finishes or fails. Check `background.json` for completed work per thread and each run's `load.json` for the estimated share of total CPU capacity used outside the game. Keep the first folder to compare with `--before`.
 
 ### G9 interface
 
@@ -320,6 +349,8 @@ Compare the Bangla and English signs with the [Blender reference](../docs/art-di
 The player, household, vendors, residents and pedestrians use original [character meshes](Source/DhakaLife/Cast.h). The 28 looks for each player and the two vendor slots keep their existing IDs. [Cast.ush](Cast.ush) paints the eyes, brows and expressions on the face. UV0 selects a material and pattern for each surface. The two fabric dyes and hair colour stay separate from skin, glasses and jewellery.
 
 Run `./build-mac.sh` before opening the project in the editor for the first time. The build runs the DhakaRig commandlet with `-Cast` to generate `SK_Cast_00` through `SK_Cast_57` in `Content/Dhaka/People`. Those files are disposable build outputs. Edit [Cast.h](Source/DhakaLife/Cast.h) for the shapes or [Proportions.h](Source/DhakaLife/Proportions.h) for joint offsets and rebuild. The commandlet needs the existing skeleton and `M_Cast`. It creates the meshes without reading a character model or face texture. The project retains the original wardrobe for comparisons.
+
+Each generated character has two levels of detail. The distant version samples the same curves less often and keeps the clothing seams, finger bindings, material and skeleton. [DhakaRig](Source/DhakaRig/DhakaRig.cpp) sets separate screen-size thresholds for moving away and coming closer. [People.cpp](Source/DhakaLife/People.cpp) updates the selected level before evaluating each pose because the game ticks the animation itself. Run `./test-native.sh` to check both levels for all 58 designs.
 
 To see the whole cast in 15 stills, run this from the Unreal directory. The first image shows the first four designs. The last shows both vendors. The preview exits without opening a household save.
 

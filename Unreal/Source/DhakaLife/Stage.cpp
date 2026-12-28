@@ -1,4 +1,5 @@
 #include "Stage.h"
+#include "ProfilingDebugging/CsvProfiler.h"
 #include "CastPortrait.h"
 #include "StreetContact.h"
 #include "RHITypes.h"
@@ -113,6 +114,7 @@ void FDhakaStage::ReadTexture(int32 Id)
 
 void FDhakaStage::ReadGeometry(int32 Id)
 {
+    CSV_SCOPED_TIMING_STAT_GLOBAL(DhakaReadGeometry);
     auto& Source = Game.city.meshes.at(Id);
     auto& M = Meshes.Add(Id);
     M.Points.Reserve(Source.verts.size());
@@ -259,13 +261,15 @@ void FDhakaStage::PrepareStreet()
         // Both queues pop from the end. Give the street priority over the
         // shared cafe props that would otherwise load together on entry.
         for (int32 Id : {RoomLayout::Chair, RoomLayout::Cup, RoomLayout::Teapot, RoomLayout::Succulent,
-                         RoomLayout::Planter, RoomLayout::Foliage, RoomLayout::Jug, RoomLayout::TeaTable})
+                         RoomLayout::Planter, RoomLayout::Foliage, RoomLayout::Jug, RoomLayout::CeramicVase,
+                         RoomLayout::TeaTable})
             Queue(Id);
         // Shared vehicles, trees, street furniture and shop fittings.
         for (const auto& Entry : CityData.meshes)
         {
             const int32 Id = Entry.first;
-            if ((Id >= 30 && Id <= 49) || Id == 907 || Id == 908 || (Id >= 621 && Id <= 695) || treeVariant(Id) ||
+            if ((Id >= 30 && Id <= 49) || (Id >= 903 && Id <= GroceryBag) || (Id >= 621 && Id <= 695) ||
+                treeVariant(Id) || (Id >= 717 && Id <= 720) || (Id >= 817 && Id <= 820) ||
                 streetAddition(Id) || (Id >= Condenser && Id <= ReverseLamp) || Id == SetbackSlab)
                 Queue(Id);
         }
@@ -296,6 +300,7 @@ void FDhakaStage::PrepareStreet()
                     Queue(Plan.roof() + 10);
                 }
             }
+        Queue(26);
         StreetTextures.Add(-2);
     }
     // Texture decoding and mesh creation each finish atomically on the game thread.
@@ -328,6 +333,7 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
     FTransform Transform(FRotationMatrix::MakeFromXZ(Forward, Up).ToQuat(), Axis(D.Origin) * 100, Scale);
     if (D.character)
     {
+        CSV_SCOPED_TIMING_STAT_GLOBAL(DhakaDrawPerson);
         DrawPerson(D, Transform);
         return;
     }
@@ -616,6 +622,7 @@ void FDhakaStage::UpdateHeadlights()
 
 void FDhakaStage::UpdateReflections()
 {
+    CSV_SCOPED_TIMING_STAT_GLOBAL(DhakaReflections);
     if (Game.avatar.inside || Game.avatar.room || Game.menus.panel == Dhaka::Panel::Wardrobe || Game.avatar.zoom > 28)
         return;
     auto* Terrain = CastChecked<UMaterialInstanceDynamic>(Materials.FindChecked(1026).Get());
@@ -681,6 +688,7 @@ void FDhakaStage::UpdateReflections()
 
 void FDhakaStage::Consume()
 {
+    CSV_SCOPED_TIMING_STAT_GLOBAL(DhakaConsume);
     PrepareStreet();
     for (auto It = People.begin(); It != People.end();)
     {
@@ -745,7 +753,10 @@ void FDhakaStage::Consume()
         }
         Swap(M.Previous, M.Transforms);
     }
-    DrawWeather();
+    {
+        CSV_SCOPED_TIMING_STAT_GLOBAL(DhakaWeather);
+        DrawWeather();
+    }
     UpdateReflections();
     Labels.Reset(int32(Game.menus.labels.size()));
     for (auto& D : Game.menus.labels)

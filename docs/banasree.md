@@ -501,3 +501,80 @@ The following [shoulder replays](../Unreal/README.md#shoulder-camera-playtest) h
 | High | Monsoon | 22.81 | 28.36 | 32.03 | 0 | 3,805 | 5.13% |
 
 **All eight runs met the [timing and memory budgets](#provisional-budgets-for-the-next-graphics-pass).** All 13,046 frame records matched G8 after excluding time per frame and peak memory. The only measured interval over 50 ms was 60.68 ms on frame 1564 of M4 daylight, after returning home. Peak memory on M4 daylight reached 3,685 MiB during the final frames, up from 3,151 MiB in G8. The sample through the return walk peaked at 3,166 MiB. Keep watching memory at the end of the replay and startup reliability under heavier load.
+
+## G10 citywide polish
+
+The native suite checked traffic and scenery at all 201 spawns and found meshes for all three detail levels at 175,677 tree sites and 247,547 buildings. All 600 approaches to the 300 Local guide entrances resolved the intended shop. Both people at every counter stood on level, walkable ground clear of fixed obstacles. Of those exchanges, 232 were on raised paving. At 69 entrances the lanterns needed less drop to clear the people underneath.
+
+The dry and rainy movement samples covered Banasree, Gulshan, Hatirjheel and Old Dhaka. Each started with a short walk from the district pin and a separate drive from a nearby kerb. On Road 5, native replays with both camera modes restored the Tk 20 purchase and parked car in all four conditions.
+
+A fresh game instance reopened the solo save after dinner and checked the restaurant, receipt, contact, pantry, wallet and car position. A separate household reload checked the bag, savings, contact and remaining shop stock.
+
+The [gallery](art-direction.md#g10-in-the-game) covers 300 counters and another 150 tea views from the opposite shoulder. Both graphics profiles matched on all [450 camera records](g10-counters.csv), including the minute, rain, traffic count and both shop characters. All six game launches completed on the first attempt. These shots have the HUD visible.
+
+At Armanitola (`Tea-054`) and Postogola (`Tea-061`), the native test checks the lines from each shoulder to both people and the cup against fixed obstacles and pavement walkers. Both faces and the handoff were clear in all eight packaged shots. Sightlines still depend on where the player stands. For example, a pole crosses the standard view at Gandaria (`Tea-013`) and Merul Badda (`Tea-103`). The opposite shoulder clears both. A passing rickshaw can temporarily hide the exchange at Chawkbazar.
+
+### Ordinary day
+
+The [native replay](../Unreal/Tests/Day.cpp) starts two new solo games. The first uses the default date and the second starts 58 days later during the monsoon. Both run continuously from 08:00 through the next morning. The player showers, changes to Jade, cooks breakfast, takes the lift, opens the gate and buys milk tea at the left table in Banasree. The purchase reduces stock by one. After exchanging numbers the player drives to Hatirjheel, receives a message on the way, parks and continues along the lake on foot.
+
+| Checkpoint | Dry | Monsoon |
+| --- | --- | --- |
+| Tea companion | Sajid Sarker | Shila Bose |
+| Sedan journey | 10:26–10:56, 30 min | 10:26–11:07, 41 min |
+| From the lake to Rampura | Rickshaw, Tk 95 | On foot, no direct ride offered |
+| Player at Hotel Neelima | 12:47 | 12:57 |
+| Guest at the left table | 18:35 | 18:00 |
+| Paid for two egg fried rice meals | Tk 230 | Tk 230 |
+| Rice and chicken stored at home | Tk 385 | Tk 385 |
+| Wallet after reloading at 06:00 | **Tk 862** | **Tk 957** |
+
+The player pins Rampura at 12:15 and books Hotel Neelima through Messages. The closest restaurant the game offers for that pin is about 1 km away, nearer the Moghbazar district centre. Both trips go through Rampura and cover the last stretch on foot. The player uses **Wait for dinner** at the table. The two dates have different guest schedules.
+
+Both runs started with Tk 2,500 and paid Tk 20 for tea and Tk 908 in overnight bills. The fare accounts for the Tk 95 difference. The player walked back to Banasree, bought groceries at Natun Bazaar, climbed the stairs to the same flat and emptied the bag into the pantry. Sleep ran from 23:00 to 06:00. A fresh game loaded the save and verified the address, outfit, wallet, ingredients, empty bag, parked sedan, exchanged number, relationship, dinner receipt, arrival times and next design practice.
+
+A separate character, Farah in Adabar, met Tithi Khan, chose **Not tonight**, returned to the home gate and reopened the contact that evening. No dinner or shared visit was recorded.
+
+### Packaged performance
+
+The [Road 5 shoulder replays](../Unreal/README.md#shoulder-camera-playtest) ran separately with the HUD hidden on the same 16 GiB M4 at 1440 × 900. M4 used 75% scene resolution and High used 100%. The first eight runs used no added workload. The next eight kept three compression threads active across launches. The [budgets](#provisional-budgets-for-the-next-graphics-pass) apply to the quieter session. The loaded session checks startup reliability and sensitivity to other CPU work.
+
+**All 16 runs met the timing and memory limits.** Every launch completed on the first attempt. Each pair below gives **no added load / three workers**. Estimated background CPU averaged 6.06% and 34.38% of the machine respectively. Each session had 13,046 frame records, including 12,526 timed intervals. All fields except frame time and peak memory matched G9 and each other.
+
+| Profile | Condition | Median ms | 95th ms | Drive 95th ms | Over 50 ms | Peak MiB | Background CPU |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4 | Daylight | 11.62 / 14.14 | 14.06 / 22.41 | 13.00 / 20.38 | 0 / 0 | 3,674 / 3,721 | 8.01% / 34.66% |
+| High | Daylight | 16.54 / 17.42 | 18.91 / 23.21 | 18.69 / 20.87 | 0 / 1 | 3,711 / 3,728 | 6.92% / 34.04% |
+| M4 | Sunset | 13.80 / 15.85 | 17.18 / 20.61 | 18.20 / 20.80 | 0 / 0 | 3,664 / 3,716 | 4.51% / 31.77% |
+| High | Sunset | 21.30 / 21.33 | 26.38 / 29.24 | 27.65 / 28.59 | 0 / 4 | 3,729 / 3,742 | 4.83% / 33.96% |
+| M4 | Night | 14.24 / 16.24 | 16.89 / 23.71 | 17.49 / 23.49 | 0 / 0 | 3,661 / 3,705 | 6.41% / 33.93% |
+| High | Night | 21.18 / 21.45 | 25.12 / 32.38 | 26.48 / 34.23 | 1 / 3 | 3,713 / 3,788 | 4.71% / 36.05% |
+| M4 | Monsoon | 12.96 / 16.60 | 20.25 / 28.09 | 22.83 / 30.05 | 0 / 0 | 3,625 / 3,637 | 7.38% / 35.72% |
+| High | Monsoon | 27.22 / 30.04 | 32.60 / 42.23 | 36.04 / 42.86 | 0 / 14 | 3,808 / 3,781 | 5.71% / 34.94% |
+
+One interval exceeded 50 ms without added load. Frame 614 at the corner on High at night took 50.98 ms and measured 26.16 ms on the loaded repeat. All 22 intervals above 50 ms under load were on High. Fourteen occurred in monsoon rain, including the longest interval of 69.80 ms on the walk to tea at frame 367. Peak memory across both sessions was 3,808 MiB.
+
+The earlier Mac startup failure did not recur in these 16 launches. This sample covers one machine and a controlled CPU workload. Keep checking startup and High monsoon stalls on future builds, especially with competing GPU work or the heavier load seen in G8.
+
+### High monsoon under load
+
+The [loaded replay](../Unreal/README.md#road-5-graphics-baseline) still uses High at 1440 × 900 and 100% scene resolution with three compression workers. It keeps the rain, umbrellas, puddles, mirrored street view, screen-space reflections and three shadow cascades.
+
+Two costs overlapped on Road 5. The outdoor crowd often included 113 animated people. Distant figures now use a second mesh generated from the same curves, averaging 2,920 triangles per design versus 24,635 up close. When the view turns into the driver’s seat, 91 people enter or change outfits in a single frame. The game reuses matching outfits first and avoids resetting the same animation twice. The queue for the walk downstairs now includes umbrellas, compact street meshes and the ceramic shop vase.
+
+The other cost came from [walking around puddles](../Unreal/Source/DhakaLife/Navigation.cpp) and [looking for shelter](../Unreal/Source/DhakaLife/Residents.cpp). A walk to an awning can take 23 substeps. Each substep ran two collision passes that rebuilt the same obstacles. Both passes now reuse the footprints for each block. Nearby background walkers share the lists during a single crowd draw. The next frame reads live traffic again. A native comparison matched all 154,194 character records byte for byte across the replay, including frame, design, actor identity, position and orientation.
+
+In separate runs with Unreal profiling enabled, median GPU time on the drive fell from 27.19 to 18.25 ms. The base pass fell from 6.75 to 3.27 ms, shadow depth from 6.68 to 4.44 ms and motion vectors from 4.18 to 1.88 ms. The rebuilt game recorded one 56.94 ms interval at frame 1774 as the CSV profiler stopped and wrote its file. The budget runs below use profiling off.
+
+Three fresh runs per build yielded 5,169 timed intervals per build. Every run reproduced all 1,788 G10 frame records outside timing and memory. The table pools the timed intervals from each set of three. Estimated background CPU averaged 36.55% before and 34.86% after.
+
+| High in monsoon rain | Median ms | 95th ms | Drive median ms | Drive 95th ms | Worst ms | Over 50 ms | Peak MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before | 24.55 | 29.76 | 27.62 | 30.14 | 85.35 | 5 | 3,898 |
+| After | 18.24 | 28.85 | 19.71 | 29.86 | 57.50 | 3 | 3,785 |
+
+The driver transition at frame 974 took 18.90, 18.98 and 21.59 ms after the changes. All 1,650 timed driving intervals stayed below 50 ms. The three remaining spikes were 53.02 ms at the street gate, 50.08 ms entering the restaurant and 57.50 ms on the return walk. The route's 95th percentile ranged from 19.86 to 31.17 ms across the three runs. The earlier G10 run with 14 stalls was slower than any of the fresh baselines, so the size of the gain depends on the session.
+
+The High animation replay passed 60 planted-foot samples, six shared grips and 40 seated frames. The gate, driver and overhead views still show the umbrella crowd and wet street. The handoff retains the close-up faces and cup position.
+
+A separate comparison against the original G10 gallery ran M4 and High back to back under the same three-worker load. Both completed without an interval over 50 ms. High measured 23.28 ms at the median, 32.20 ms at the 95th percentile and 46.21 ms at worst. M4 measured 10.58, 16.72 and 31.68 ms respectively. Both met the driving and memory limits.

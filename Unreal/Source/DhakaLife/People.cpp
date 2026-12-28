@@ -6,6 +6,7 @@
 #include "Components/BoxComponent.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "ProfilingDebugging/CsvProfiler.h"
 
 bool FDhakaStage::LoadPeople()
 {
@@ -54,7 +55,15 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     const auto& Motion = Game.scene.animations.at(D.actorKey);
     const bool Fresh = !Person.Mesh;
     if (Fresh && !SparePeople.IsEmpty())
-        Person = SparePeople.Pop();
+    {
+        // A camera reversal can replace the whole crowd in one frame. Reuse
+        // matching outfits first so the skinned render resources stay put.
+        int32 Index = SparePeople.IndexOfByPredicate([&](const FPerson& Spare) { return Spare.Design == D.Id; });
+        if (Index == INDEX_NONE)
+            Index = SparePeople.Num() - 1;
+        Person = SparePeople[Index];
+        SparePeople.RemoveAtSwap(Index, 1, EAllowShrinking::No);
+    }
     if (!Person.Mesh)
     {
         Person.Mesh = NewObject<USkeletalMeshComponent>(WorldRoot);
@@ -85,6 +94,7 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     const bool Changed = Fresh || Person.Design != D.Id;
     if (Changed)
     {
+        CSV_SCOPED_TIMING_STAT_GLOBAL(DhakaChangeOutfit);
         // Pool reuse must not carry over another walker's proportions or textile.
         const auto CrowdRole = D.actorKey.first;
         const bool Crowd = CrowdRole == Dhaka::Role::Walker || CrowdRole == Dhaka::Role::Resident ||
@@ -95,11 +105,15 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
             FLinearColor(Trait(0) - .5f, Trait(8) - .5f, Trait(16) - .5f, Trait(24)) :
             FLinearColor::Transparent);
         Person.Design = D.Id;
-        Mesh->SetSkeletalMesh((Lead ? Leads : Wardrobe)[D.Id - 50].Get());
+        auto* Outfit = (Lead ? Leads : Wardrobe)[D.Id - 50].Get();
+        const bool SameMesh = Mesh->GetSkeletalMeshAsset() == Outfit;
+        if (!SameMesh)
+            Mesh->SetSkeletalMesh(Outfit);
         Mesh->SetMaterial(0, Person.Material);
         if (Mesh->GetAnimClass() != PersonBlueprint.Get())
             Mesh->SetAnimInstanceClass(PersonBlueprint.Get());
-        else
+        else if (SameMesh)
+            // SetSkeletalMesh already resets the pose when the mesh changes.
             Mesh->InitAnim(true);
         Mesh->SetComponentTickEnabled(false);
         Mesh->SetVisibility(true);
@@ -268,6 +282,9 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     if (Street && NewAction && (Motion.clip == Clip::Pedal || Motion.clip == Clip::Sit) &&
         !(Game.avatar.transfer && ActorRole == Role::Player))
         Delta = .4f;
+    // Component ticking is disabled. Consume the renderer's screen-size
+    // selection here before refreshing the bones for the selected LOD.
+    Mesh->UpdateLODStatus();
     Mesh->TickAnimation(Delta, false);
     Mesh->RefreshBoneTransforms();
     if (AnimationPreview && ActorRole == Role::Family && Motion.clip == Clip::Walk)

@@ -5,7 +5,8 @@ cast_meshes_current() {
     local asset mesh
     for asset in "${cast[@]}"; do
         mesh="Content/Dhaka/People/$asset.uasset"
-        if [[ ! -s "$mesh" || Source/DhakaLife/Cast.h -nt "$mesh" || Source/DhakaLife/Proportions.h -nt "$mesh" ||
+        if [[ ! -s "$mesh" || Source/DhakaRig/DhakaRig.cpp -nt "$mesh" ||
+              Source/DhakaLife/Cast.h -nt "$mesh" || Source/DhakaLife/Proportions.h -nt "$mesh" ||
               Source/DhakaLife/Swatches.inl -nt "$mesh" || Source/DhakaLife/Palette.h -nt "$mesh" ]]; then
             return 1
         fi

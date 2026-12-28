@@ -331,12 +331,13 @@ Mesh stripedCanopy(const StreetProfile& profile)
 {
     Mesh mesh;
     mesh.size = {1, .16f, .37f};
-    for (int j = 0; j < 9; ++j)
+    const float bay = 1.f / profile.stripes;
+    for (int j = 0; j < profile.stripes; ++j)
     {
-        float x = -.5f + j / 9.f;
+        float x = -.5f + j * bay;
         int first = int(mesh.verts.size());
-        appendBox(mesh, {x, 0, -.36f}, 1.f / 9, .012f, .36f, profile.cloth);
-        appendBox(mesh, {x + .041f, .001f, -.361f}, .029f, .012f, .36f, profile.trim);
+        appendBox(mesh, {x, 0, -.36f}, bay, .012f, .36f, profile.cloth);
+        appendBox(mesh, {x + .37f * bay, .001f, -.361f}, .26f * bay, .012f, .36f, profile.trim);
         // Pitch the fabric and its normals about the front rail.
         for (int k = first; k < int(mesh.verts.size()); ++k)
         {
@@ -352,7 +353,7 @@ Mesh stripedCanopy(const StreetProfile& profile)
         for (int i = 0; i <= steps; ++i)
         {
             float t = float(i) / steps;
-            float u = x + t / 9;
+            float u = x + t * bay;
             float y = -.024f - .029f * (4 * t * (1 - t));
             int k = int(mesh.verts.size());
             for (auto v : {V3{u, .012f, -.361f}, V3{u, y, -.366f},
@@ -397,21 +398,12 @@ void drawCanopies(Scene& scene, int site)
         return;
     const auto& s = city.sites[site];
     V2 f = forward(s.yaw);
-    // Match the sign sockets in architecture.py at the actual storey scale.
-    // The retail hem clears the top trim. On offices the back of the cloth
-    // sits just below the higher nameplate, above the glass doors.
-    const auto& plan = city.buildings[site];
-    float base = city.meshes.at(s.model).size.Y;
-    float unit = s.h / (base + 3.2f * plan.floors + city.meshes.at(plan.roof()).size.Y);
-    bool split = city.stores[s.model].size() > 1;
-    float rail = s.model <= 7 ? (split ? 3.55f : base - .14f) * unit + .095f
-                              : (base - 1.23f) * unit - .095f;
-    float width = s.w * (split ? .31f : .75f);
     for (const auto& stop : stops->second)
     {
         const auto& profile = streetProfile(city.places[stop.district]);
         if (!city.meshes.count(profile.canopy))
             city.meshes.emplace(profile.canopy, stripedCanopy(profile));
+        const float width = stop.width, rail = stop.rail;
         V2 door = city.guideDoor(stop).point;
         scene.draw(profile.canopy, at(door + f * .18f, rail), s.yaw, {width, 1, 1});
         if (scene.actions.game.shops.localPick(stop, scene.sim).busy)
@@ -419,7 +411,8 @@ void drawCanopies(Scene& scene, int site)
             if (!city.meshes.count(ServingLantern))
                 city.meshes.emplace(ServingLantern, lantern());
             for (float side : {-.41f, .41f})
-                scene.draw(ServingLantern, at(door - f * .16f + f.side() * (side * width), rail), s.yaw);
+                scene.draw(ServingLantern, at(door - f * .16f + f.side() * (side * width), rail), s.yaw,
+                           {1, stop.lanternHeight() / .131f, 1});
         }
     }
 }
@@ -821,7 +814,6 @@ void Scene::street()
                 return false;
         return role != Role::Walker || city.streetHeight(pos) == PavingHeight;
     };
-    auto actorScale = [](int seed) { return .195f * (.931f + .009f * (weatherSeed(seed) % 16)); };
     auto extra = [&](ActorKey key, int seed, V2 pos, float angle, Clip clip, float height,
                      int profile = -1, Performance act = {})
     {
@@ -835,7 +827,7 @@ void Scene::street()
             actions.offer(Target::Walker, key.second, pos);
         const bool vendor = key.first == Role::Shop && key.second % 2 == 0;
         // Keep a walker's build independent of their outfit and ground contact.
-        const float scale = actorScale(seed);
+        const float scale = streetActorScale(seed);
         auto& person = actor(key, vendor ? FirstVendor + seed % 2 : outfits[seed % 16],
                              at(pos, height), angle, scale, clip,
                              profile < 0 ? seed % int(population.people.size()) : profile, act);
@@ -884,32 +876,13 @@ void Scene::street()
                     {
                         obstacles.push_back({p, axis, w, d});
                     });
-                const LocalStop* busy = household.solo() && !wide && serving && s.model <= 16
+                const Storefront* busy = household.solo() && !wide && serving && s.model <= 16
                     ? actions.game.shops.busyStop(j, sim) : nullptr;
-                if (busy && !followingIndoors && avatar.zoom <= 3 && (s.point - avatar.center).length() < 9.2f)
+                if (busy && busy->staffed && !followingIndoors && avatar.zoom <= 3 && (s.point - avatar.center).length() < 9.2f)
                 {
                     V2 side = forward(s.yaw).side();
-                    V2 door = city.guideDoor(*busy).point;
-                    // Position each actor from the same point on the serving.
-                    // Even the shortest seller can keep a bend in the elbow.
                     const int seed = s.shopSeed();
-                    const float sellerGap = (Serving::Reach + Serving::Palm) * actorScale(seed);
-                    const float buyerGap = (Serving::Reach + Serving::Palm) * actorScale(seed + 7);
-                    // Keep both pairs of shoes clear of the paving edge.
-                    for (float offset : {0.f, .045f, .09f})
-                    {
-                        V2 middle = door - forward(s.yaw) * offset;
-                        bool paved = true;
-                        for (float lateral : {-sellerGap, buyerGap})
-                            for (float z : {-.04f, .04f})
-                                paved &= city.streetHeight(middle + side * lateral + forward(s.yaw) * z) == PavingHeight;
-                        if (paved)
-                        {
-                            door = middle;
-                            break;
-                        }
-                    }
-                    V2 seller = door - side * sellerGap, buyer = door + side * buyerGap;
+                    V2 door = busy->handoff, seller = busy->seller, buyer = busy->buyer;
                     const float sellerBase = city.streetHeight(seller) + .004f;
                     const float buyerBase = city.streetHeight(buyer) + .004f;
                     const float plane = (sellerBase + buyerBase) * .5f + .247f;
@@ -923,6 +896,11 @@ void Scene::street()
                         float near = std::clamp((.60f - toDoor.length()) / .20f, 0.f, 1.f);
                         float facing = std::clamp((toDoor.unit().dot(forward(avatar.yaw)) - .85f) / .13f, 0.f, 1.f);
                         counterFocus = std::max(counterFocus, near * facing);
+                        // Route pavement walkers around the queue instead
+                        // of threading them between the player and the cup.
+                        if (near * facing > 0)
+                            obstacles.push_back({avatar.center + toDoor * .5f, toDoor.unit(),
+                                                 .19f, toDoor.length() * .5f});
                     }
                     for (bool vendor : {true, false})
                     {
@@ -941,7 +919,7 @@ void Scene::street()
                              {scale, scale, scale}).actorKey = {Role::Shop, 2 * j};
                     }
                 }
-                else if (!followingIndoors && serving && avatar.zoom <= 3 &&
+                else if (!busy && !followingIndoors && serving && avatar.zoom <= 3 &&
                     (s.point - avatar.center).length() < 9.2f && (s.model <= 7 || s.model == 19))
                 {
                     int seed = s.shopSeed();
@@ -1035,7 +1013,7 @@ void Scene::street()
                     {
                         drawBuilding(s, city.buildings[j], city.siteDetail[j], pixels,
                                      !wide && pixels >= 235 && (s.point - eye).length() < 14);
-                        if (household.solo() && !wide && pixels > 100 && (s.point - eye).length() < 14)
+                        if (household.solo() && !wide)
                             drawCanopies(*this, j);
                         if (s.model <= 7 && pixels > 100 && festival.contains(s.point))
                         {
@@ -1052,11 +1030,8 @@ void Scene::street()
                     {
                         // Keep the trunk at its planted site. Use a position hash
                         // independent of visibility, bake order and detail level.
-                        const auto seed = weatherSeed(int(std::round(32*s.point.X)) * 7919 +
-                                                      int(std::round(32*s.point.Y)));
-                        const unsigned mix = seed % 100;
-                        int kind = s.model == 17 ? (mix < 37 ? -1 : mix < 66 ? 0 : mix < 84 ? 1 : 2)
-                                                 : (mix < 35 ? -1 : mix < 68 ? 3 : 4);
+                        const auto seed = s.treeSeed();
+                        const int kind = city.treeKind[j];
                         const float yaw = s.yaw + float((seed >> 8) % 360);
                         const float breadth = .83f+.017f*((seed >> 17) % 11);
                         const float stature = .92f+.015f*((seed >> 22) % 11);
@@ -1140,6 +1115,7 @@ void Scene::street()
         };
         vector<Candidate> candidates;
         vector<V2> reserved;
+        WalkCache paths;
         for (const auto& w : walkers)
         {
             const Walker* companion = w.friendIndex < 0 ? nullptr : &walkers[w.friendIndex];
@@ -1179,13 +1155,13 @@ void Scene::street()
                 facing = s.along.side() * (rightSide ? 1 : -1);
                 clip = w.activity == Shopping ? Clip::Browse : Clip::Idle;
             }
-            point = transport.avoidPuddle(point, facing);
+            point = transport.avoidPuddle(point, facing, &paths);
             // Use the existing pause at the end of a walk for a round trip
             // under cover. The next leg still begins on the original path.
             if (along >= length && !companion && sim.weather.rain > .55f && dist < 9)
             {
                 V2 shelter;
-                if (transport.findShelter(point, shelter, reserved) && city.streetHeight(shelter) == PavingHeight)
+                if (transport.findShelter(point, shelter, reserved, &paths) && city.streetHeight(shelter) == PavingHeight)
                 {
                     reserved.push_back(shelter);
                     float phaseAtStop = (along - length) / pause;

@@ -514,8 +514,9 @@ void GameUI::drawPhone()
             float y = tea ? 129 : 340;
             c.rect({0, y, 338, 199}, pick.busy ? mint : 0xf9e6c4, 255, 14);
             c.rect({12, y + 12, 314, 10}, profile.cloth, 255, 3);
-            for (int j = 0; j < 9; ++j)
-                c.rect({25 + 35.f * j, y + 12, 8, 10}, profile.trim, 255, 0);
+            float bay = 314.f / profile.stripes;
+            for (int j = 0; j < profile.stripes; ++j)
+                c.rect({12 + bay * (j + .37f), y + 12, bay * .26f, 10}, profile.trim, 255, 0);
             c.heading({10, y + 26, 229, 32}, door.title, tea ? Icon::Tea : Icon::Meal, 18);
             if (pick.busy)
                 c.label({240, y + 29, 85, 29}, "Busy now", 15, teal, true);

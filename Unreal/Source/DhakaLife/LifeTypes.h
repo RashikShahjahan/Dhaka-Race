@@ -261,6 +261,10 @@ struct Site
     V2 point;
     float yaw, w, h, d;
     int model;
+    uint32_t treeSeed() const
+    {
+        return weatherSeed(int(std::round(32 * point.X)) * 7919 + int(std::round(32 * point.Y)));
+    }
     int shopSeed() const { return std::abs(int(std::round(point.X * 113 - point.Y * 153))); }
     bool awning() const { return model <= 7 || model == 19; }
     bool shelters(V2 p, V2 f) const

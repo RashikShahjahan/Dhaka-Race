@@ -65,11 +65,9 @@ void Save(UObject* Object)
         throw std::runtime_error("Saving rig asset failed");
 }
 
-USkeletalMesh* SaveOutfit(const Dhaka::Mesh& Src, const FString& Name, USkeleton* Rig, UMaterialInterface* Skin,
-                          bool HasUV = false)
+void DescribeOutfit(FMeshDescription& Desc, const Dhaka::Mesh& Src, const FReferenceSkeleton& Ref,
+                    FName Slot, bool HasUV)
 {
-    const auto& Ref = Rig->GetReferenceSkeleton();
-    FMeshDescription Desc;
     FSkeletalMeshAttributes Attr(Desc);
     Attr.Register();
     for (int I = 0; I < Ref.GetNum(); ++I)
@@ -82,7 +80,6 @@ USkeletalMesh* SaveOutfit(const Dhaka::Mesh& Src, const FString& Name, USkeleton
     FMeshDescriptionBuilder Builder;
     Builder.SetMeshDescription(&Desc);
     Builder.SetNumUVLayers(HasUV ? 2 : 1);
-    const FName Slot(TEXT("Wardrobe"));
     auto Group = Builder.AppendPolygonGroup(Slot);
     auto Weights = Attr.GetVertexSkinWeights();
     TArray<FVertexInstanceID> Corners;
@@ -117,6 +114,17 @@ USkeletalMesh* SaveOutfit(const Dhaka::Mesh& Src, const FString& Name, USkeleton
             Swap(B, C);
         Builder.AppendTriangle(Corners[A], Corners[B], Corners[C], Group);
     }
+}
+
+USkeletalMesh* SaveOutfit(const Dhaka::Mesh& Src, const FString& Name, USkeleton* Rig, UMaterialInterface* Skin,
+                          bool HasUV = false, const Dhaka::Mesh* Distant = nullptr)
+{
+    const auto& Ref = Rig->GetReferenceSkeleton();
+    const FName Slot(TEXT("Wardrobe"));
+    FMeshDescription Full, Far;
+    DescribeOutfit(Full, Src, Ref, Slot, HasUV);
+    if (Distant)
+        DescribeOutfit(Far, *Distant, Ref, Slot, HasUV);
     auto* Mesh = Asset<USkeletalMesh>(Name);
     Mesh->SetSkeleton(Rig);
     Mesh->SetHasVertexColors(true);
@@ -124,10 +132,18 @@ USkeletalMesh* SaveOutfit(const Dhaka::Mesh& Src, const FString& Name, USkeleton
     FSkeletalMaterial Material(Skin, Slot, Slot);
     Settings.Materials = MakeArrayView(&Material, 1);
     Settings.bRecomputeTangents = false;
-    const FMeshDescription* Lod = &Desc;
+    const FMeshDescription* Lods[] = {&Full, &Far};
+    const int32 Count = Distant ? 2 : 1;
     if (!FStaticToSkeletalMeshConverter::InitializeSkeletalMeshFromMeshDescriptions(
-        Mesh, MakeArrayView(&Lod, 1), Ref, Settings))
+        Mesh, MakeArrayView(Lods, Count), Ref, Settings) || Mesh->GetLODNum() != Count)
         throw std::runtime_error("Skeletal mesh build failed");
+    if (Distant)
+    {
+        // Screen size includes the expanded bounds used for animated limbs.
+        auto* Info = Mesh->GetLODInfo(1);
+        Info->ScreenSize.Default = .42f;
+        Info->LODHysteresis = .05f;
+    }
     Save(Mesh);
     return Mesh;
 }
@@ -274,7 +290,10 @@ int32 UDhakaRigCommandlet::Main(const FString& Params)
             if (!Rig || Rig->GetReferenceSkeleton().GetNum() != 17 || !Skin)
                 throw std::runtime_error("Missing shared skeleton or cast material");
             for (int I = 0; I < Dhaka::DesignCount; ++I)
-                SaveOutfit(Dhaka::Cast::build(I), FString::Printf(TEXT("SK_Cast_%02d"), I), Rig, Skin);
+            {
+                const auto Distant = Dhaka::Cast::build(I, true);
+                SaveOutfit(Dhaka::Cast::build(I), FString::Printf(TEXT("SK_Cast_%02d"), I), Rig, Skin, false, &Distant);
+            }
             UE_LOG(LogTemp, Display, TEXT("Generated %d original characters"), Dhaka::DesignCount);
             return 0;
         }

@@ -330,13 +330,54 @@ float City::streetHeight(V2 p, const Street** surface) const
 }
 
 // Substep the footprint so a slow frame cannot carry the walker through a shop.
-V2 Transport::walk(V2 start, V2 delta) const
+V2 Transport::walk(V2 start, V2 delta, WalkCache* cache) const
 {
     int steps = std::max(1, int(std::ceil(delta.length() / .055f)));
+    const V2 stride = delta * (1.f / steps);
+    // A walk to shelter can take 23 substeps with two collision passes
+    // each. Build the same ordered list once per neighbourhood.
+    WalkCache local;
+    auto& blocks = (cache ? *cache : local).blocks;
     V2 p = start;
     for (int step = 0; step < steps; ++step)
     {
-        V2 trial = p + delta * (1.f / steps);
+        int blockX = int(std::floor(p.X / 16)), blockY = int(std::floor(p.Y / 16));
+        auto [entry, fresh] = blocks.try_emplace(std::pair{blockX, blockY});
+        auto& obstacles = entry->second;
+        if (fresh)
+        {
+            obstacles.reserve(traffic.size() + buses.size());
+            auto collect = [&](V2 origin, V2 f, float halfWidth, float halfDepth)
+            {
+                obstacles.push_back({origin, f, halfWidth, halfDepth});
+            };
+            for (int x = -1; x <= 1; ++x)
+                for (int y = -1; y <= 1; ++y)
+                {
+                    auto it = city.blocks.find({blockX + x, blockY + y});
+                    if (it == city.blocks.end())
+                        continue;
+                    for (const auto& post : it->second.signals)
+                        collect(post.point, post.approach, .04f, .04f);
+                    for (int j : it->second.sites)
+                        streetFootprints(city, city.sites[j], collect);
+                }
+            // Use live positions, including traffic outside the camera frustum.
+            for (const auto& car : traffic)
+            {
+                auto size = city.meshes.at(car.model).size * (.5f * car.scale());
+                collect(car.pos, car.dir, size.X, size.Z);
+            }
+            if (sedan.model && !avatar.driving)
+                collect(sedan.pos, sedan.dir, .16f, .39f);
+            for (const auto& service : buses)
+            {
+                V2 dir;
+                V2 pos = city.busPosition(service, dir);
+                collect(pos, dir, .303f, .844f);
+            }
+        }
+        V2 trial = p + stride;
         auto resolve = [&](V2 origin, V2 f, float halfWidth, float halfDepth)
         {
             V2 d = trial - origin;
@@ -359,37 +400,9 @@ V2 Transport::walk(V2 start, V2 delta) const
                 trial = trial + (side > end ? a * (skin - side) : b * (skin - end));
         };
         for (int pass = 0; pass < 2; ++pass)
-        {
-            for (int x = -1; x <= 1; ++x)
-                for (int y = -1; y <= 1; ++y)
-                {
-                    auto it = city.blocks.find({int(std::floor(p.X / 16)) + x, int(std::floor(p.Y / 16)) + y});
-                    if (it == city.blocks.end())
-                        continue;
-                    for (const auto& post : it->second.signals)
-                        resolve(post.point, post.approach, .04f, .04f);
-                    for (int j : it->second.sites)
-                        streetFootprints(city, city.sites[j], resolve);
-                }
-            // Use live positions, including traffic outside the camera frustum.
-            for (const auto& car : traffic)
-            {
-                auto size = city.meshes.at(car.model).size * (.5f * car.scale());
-                resolve(car.pos, car.dir, size.X, size.Z);
-            }
-            if (sedan.model && !avatar.driving)
-                resolve(sedan.pos, sedan.dir, .16f, .39f);
-            for (const auto& service : buses)
-            {
-                V2 dir;
-                V2 pos = city.busPosition(service, dir);
-                resolve(pos, dir, .303f, .844f);
-            }
-        }
-        int tx = int((.46f + trial.X / 2560) * 4096), ty = int((.435f + trial.Y / 2560) * 4096);
-        if (tx < 0 || ty < 0 || tx >= 4096 || ty >= 4096)
-            break;
-        if (city.water[(4095 - ty) * 4096 + tx] > 148 && city.streetHeight(trial) == TerrainHeight)
+            for (const auto& o : obstacles)
+                resolve(o.point, o.axis, o.width, o.depth);
+        if (!walkableGround(city, trial))
             break;
         p = trial;
     }
@@ -398,7 +411,7 @@ V2 Transport::walk(V2 start, V2 delta) const
 
 // Keep the detour relative to the scheduled path so it naturally rejoins
 // after the pool. Never step out into traffic or through a shop to stay dry.
-V2 Transport::avoidPuddle(V2 feet, V2 dir) const
+V2 Transport::avoidPuddle(V2 feet, V2 dir, WalkCache* cache) const
 {
     if (sim.weather.puddles <= 0)
         return feet;
@@ -415,7 +428,7 @@ V2 Transport::avoidPuddle(V2 feet, V2 dir) const
         return feet;
     V2 target = feet + side * offset;
     if (city.streetHeight(target) != PavingHeight || city.waterDepth(target, sim.weather) > depth ||
-        (walk(feet, side * offset) - target).length() > .01f)
+        (walk(feet, side * offset, cache) - target).length() > .01f)
         return feet;
     return target;
 }

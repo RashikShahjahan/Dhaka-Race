@@ -149,6 +149,29 @@ void Scene::followCamera()
                 {
                     boom.box(p, axis, {2 * w, s.h, 2 * d});
                 });
+                // Mast trees have a narrow skirt of leaves almost down to
+                // eye level. Keep its lower tiers out of the lens while
+                // retaining the original trunk footprint for pedestrians.
+                if (s.model == 17 && !city.treeKind.empty() && city.treeKind[j] == 1)
+                    boom.box(s.point, forward(s.yaw), {.35f * s.w, .87f * s.h, .35f * s.d}, .13f * s.h);
+                // A shoulder turn can put the lens under the projecting
+                // cloth before the boom ever reaches the shop wall.
+                if (household.solo() && s.model <= 16 && (s.point - avatar.center).length() < s.w + s.d + 6)
+                {
+                    auto guide = city.localStops.find(j);
+                    if (guide == city.localStops.end())
+                        continue;
+                    V2 f = forward(s.yaw);
+                    for (const auto& stop : guide->second)
+                    {
+                        V2 door = city.guideDoor(stop).point;
+                        boom.box(door, f, {stop.width, .16f, .38f}, stop.rail - .062f);
+                        if (actions.game.shops.localPick(stop, sim).busy)
+                            for (float edge : {-.41f, .41f})
+                                boom.box(door - f * .16f + f.side() * (edge * stop.width), f,
+                                         {.057f, stop.lanternHeight(), .057f}, stop.rail - stop.lanternHeight());
+                    }
+                }
             }
             for (auto& post : it->second.signals)
                 boom.box(post.point, post.approach, {.1f, .95f, .1f});

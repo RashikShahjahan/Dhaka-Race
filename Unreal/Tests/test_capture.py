@@ -15,10 +15,39 @@ with patch.object(sys, 'path', [str(capture['ROOT']), *sys.path]):
     transport = runpy.run_path(str(capture['ROOT'] / 'capture-g5.py'))
     streets = runpy.run_path(str(capture['ROOT'] / 'capture-g6.py'))
     interiors = runpy.run_path(str(capture['ROOT'] / 'capture-g7.py'))
+    guide = runpy.run_path(str(capture['ROOT'] / 'capture-g10.py'))
     animation = runpy.run_path(str(capture['ROOT'] / 'capture-g8.py'))
 
 
 class CaptureTest(unittest.TestCase):
+    def test_background_work_stops_on_capture_failure(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            city = root / 'city'
+            with capture['background_work'](0, city, root):
+                self.assertFalse((root / 'background.json').exists())
+            city.write_bytes(b'x' * 300000)
+            with self.assertRaisesRegex(RuntimeError, 'launch failed'):
+                with capture['background_work'](2, city, root):
+                    raise RuntimeError('launch failed')
+            report = json.loads((root / 'background.json').read_text())
+            self.assertEqual(report['block_bytes'], 256 * 1024)
+            self.assertEqual(len(report['compressions']), 2)
+
+    def test_guide_records(self):
+        with TemporaryDirectory() as tmp:
+            log = Path(tmp) / 'Tea.log'
+            line = 'G10 Old Dhaka minute 480 actors 2 rain 0.000 traffic 55 eye -12 0.6 5 forward 1 0 0\n'
+            log.write_text(line)
+            read = guide['service_records']
+            self.assertIn('2/2 at counter', read(log, ['Old Dhaka'], 480)['Tea-000'])
+            self.assertIn('Tea-000,Old Dhaka,480,2', log.with_suffix('.csv').read_text())
+            for bad in ['', line * 2, line.replace('480', '810'), line.replace('1 0 0', '0 0 0'),
+                        line.replace('actors 2', 'actors 1')]:
+                log.write_text(bad)
+                with self.assertRaises(ValueError):
+                    read(log, ['Old Dhaka'], 480)
+
     def test_animation_contacts(self):
         with TemporaryDirectory() as tmp:
             log = Path(tmp) / 'Animation.log'

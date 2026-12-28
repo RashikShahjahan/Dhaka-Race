@@ -67,11 +67,12 @@ inline V3 curve(const vector<V3>& keys, float t)
 struct Character
 {
     Mesh mesh;
-    bool man, vendor;
+    bool man, vendor, distant;
     int look;
     Paint skin, hair, fabric, edging;
 
-    explicit Character(int id) : man(id % 2), vendor(id >= FirstVendor), look(id / 2)
+    explicit Character(int id, bool farAway = false)
+        : man(id % 2), vendor(id >= FirstVendor), distant(farAway), look(id / 2)
     {
         constexpr int tones[] = {0xc47a50, 0xa85a3b, 0xe39965, 0x914b36, 0xb66746, 0xce8056, 0x85432f};
         constexpr int colours[] = {Hibiscus, Peacock, Plum,  River,  Saffron, Jade, Rose,
@@ -146,7 +147,7 @@ struct Character
     void oval(V3 centre, V3 radii, Paint paint, int joint, int sides = 12, int rows = 8)
     {
         patch(
-            sides, rows, paint,
+            distant ? std::max(4, sides / 3) : sides, distant ? std::max(3, rows / 3) : rows, paint,
             [&](float u, float v)
             {
                 float a = Circle * u, b = 180 * Rad * (v - .5f), r = std::cos(b);
@@ -161,6 +162,13 @@ struct Character
     void loft(float x, float z, Paint paint, const vector<V3>& rings, Weights weights, int sides = 18,
               int subdivisions = 2)
     {
+        // Retain every authored ring at joints and seams. Even side counts
+        // keep the centre of the hem bound to both thighs at either LOD.
+        if (distant)
+        {
+            sides = std::max(6, 2 * (sides / 5));
+            subdivisions = 1;
+        }
         patch(
             sides, subdivisions * (int(rings.size()) - 1), paint,
             [&](float u, float t)
@@ -176,7 +184,7 @@ struct Character
                 V3 guide = {0, 0, 1}, int sides = 10)
     {
         patch(
-            sides, 4 * (int(path.size()) - 1), paint,
+            distant ? 4 : sides, (distant ? 1 : 4) * (int(path.size()) - 1), paint,
             [&](float u, float t)
             {
                 V3 centre = curve(path, t);
@@ -213,7 +221,7 @@ struct Character
         int features = (man ? 1 : 0) | (man && (!look || (look % 3 == 2 && look % 4 != 2)) ? 2 : 0) |
                        (!man && (vendor || look % 2 == 0) ? 4 : 0);
         patch(
-            64, 40, {skin.colour, Face, features},
+            distant ? 20 : 64, distant ? 10 : 40, {skin.colour, Face, features},
             [&](float u, float t)
             {
                 V3 r = curve(profile, t);
@@ -272,7 +280,7 @@ struct Character
         float flip = look % 2 ? -1.f : 1.f;
         // Cap with a curved hairline, dipping behind the ears into the nape.
         patch(
-            44, 18, hair,
+            distant ? 16 : 44, distant ? 6 : 18, hair,
             [&](float u, float t)
             {
                 float a = Circle * u;
@@ -493,7 +501,7 @@ struct Character
         auto panel = [&](Paint paint, auto edges, float depth)
         {
             patch(
-                20, (vendor ? 5 : 8) * subdivisions, paint,
+                distant ? 8 : 20, (vendor ? 5 : 8) * (distant ? 1 : subdivisions), paint,
                 [&](float u, float t)
                 {
                     V3 r = curve(shape, vendor ? t * .625f : t);
@@ -564,9 +572,9 @@ struct Character
     }
 };
 
-inline Mesh build(int design)
+inline Mesh build(int design, bool distant = false)
 {
-    Character person(design);
+    Character person(design, distant);
     person.head();
     person.clothes();
     for (int side : {0, 1})

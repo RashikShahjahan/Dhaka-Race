@@ -7,6 +7,7 @@
 #include "Food.h"
 #include "CheckApartment.h"
 #include "InteriorPreview.h"
+#include "GuidePreview.h"
 #include "Rickshaw.h"
 #include "../Source/DhakaRig/Studio.h"
 #include "../Source/DhakaRig/Leads.h"
@@ -19,9 +20,8 @@
 
 using namespace Dhaka;
 
-static void validateCast(int design)
+static void validateCast(int design, const Mesh& model)
 {
-    const auto model = Cast::build(design);
     const auto count = model.verts.size();
     assert(count && model.weights.size() == count && model.normals.size() == count);
     assert(model.colors.size() == count && model.dye.size() == count);
@@ -92,6 +92,16 @@ static void validateCast(int design)
     assert(floor >= -.2f && floor < .5f && crown > 171 && crown < 183);
     float heads = crown / (crown - chin);
     assert(heads > 3.7f && heads < 4.4f);
+}
+
+static void validateCast(int design)
+{
+    const auto full = Cast::build(design);
+    const auto distant = Cast::build(design, true);
+    validateCast(design, full);
+    validateCast(design, distant);
+    assert(distant.tris.size() * 4 < full.tris.size());
+    assert(distant.verts.size() * 4 < full.verts.size());
     if (design < FirstVendor)
     {
         Look look{design / 2, 0, 0};
@@ -347,6 +357,25 @@ static void validateJunction()
     g.city.blocks[{-1, 0}].sites.push_back(0);
     assert(g.transport.walk(start, {2, 0}).X < -4.59f);
     assert(g.transport.walk({-4, .91f}, {0, .4f}).Y > 1.3f);
+
+    // A long walk leaves the initial 3x3 block neighbourhood. The new
+    // block's wall must stop it, and moving the wall must free the next walk.
+    Game path;
+    path.city.water.assign(4096 * 4096, 0);
+    path.city.sites.push_back({{33, 2}, 0, 1, 1, 1, 1});
+    path.city.blocks[{2, 0}].sites.push_back(0);
+    auto walkToWall = [&] { return path.transport.walk({15, 2}, {20, 0}).X; };
+    assert(std::abs(walkToWall() - 32.429f) < .001f);
+    WalkCache crowd;
+    for (float x : {15.f, 16.2f, 30.f, 32.2f})
+    {
+        V2 from{x, 2}, toWall{35 - x, 0};
+        auto expected = path.transport.walk(from, toWall);
+        assert((path.transport.walk(from, toWall, &crowd) - expected).length() == 0);
+    }
+    assert(crowd.blocks.size() == 3);
+    path.city.sites[0].point.Y = 5;
+    assert(std::abs(walkToWall() - 35) < .001f);
 }
 
 static void validateDividedRoad()
@@ -2141,6 +2170,81 @@ static void validateCulture(Game& g)
               << ", detours " << detours << "/12, Ramadan dinner " << dinner << std::endl;
 }
 
+// Use the same shoulder, traffic and clock as the packaged photo pass.
+// Submitting two actors alone doesn't prove that either face is on screen.
+static void validateGuideViews(const string& data, bool tea, bool opposite = false)
+{
+    Game g;
+    g.start(data);
+    g.menus.setup.begin(g);
+    g.menus.setup.finish(g);
+    g.toggleHome();
+    while (!tea && g.sim.clock < 810)
+        g.minute();
+    g.population.updatePeople();
+    g.sim.speed = 0;
+    Request frame{1440, 900};
+    frame.Dt = .05f;
+    int views = 0;
+    for (int i = 0; i < int(g.city.places.size()); ++i)
+    {
+        if (g.city.places[i].kind != "district")
+            continue;
+        auto& door = g.city.guideDoor({i, tea});
+        auto* stop = g.shops.busyStop(door.id, g.sim);
+        assert(stop && stop->district == i && stop->tea == tea && stop->staffed);
+        frameCounter(g, *stop, opposite);
+        for (int n = 0; n < 10; ++n)
+            g.tick(frame);
+        V2 p = g.avatar.center;
+        assert(walkableGround(g.city, p) && (g.transport.walk(p, {}) - p).length() < .001f);
+        int actors = 0;
+        for (const auto& d : g.scene.draws)
+            if (d.character && d.actorKey.first == Role::Shop && d.actorKey.second / 2 == door.id)
+            {
+                V2 face = g.scene.project(d.Origin + d.Y * 1.51f);
+                assert(face.X > 0 && face.X < frame.Width && face.Y > 0 && face.Y < frame.Height);
+                ++actors;
+            }
+        assert(actors == 2);
+        const auto& name = g.city.places[i].name;
+        if (tea && (name == "Armanitola" || name == "Postogola"))
+        {
+            // A projected face can still be behind a tree or a wall. Check
+            // the view from the actual lens, including the cup between them.
+            const auto eye = g.scene.camera.Position.flat();
+            assert((eye - p).dot(g.scene.right) * g.avatar.shoulder > .08f);
+            for (V2 subject : {stop->seller, stop->handoff, stop->buyer})
+            {
+                auto ray = subject - eye;
+                for (const auto& s : g.city.sites)
+                {
+                    if ((s.point - eye).length() > 5 || s.h < .24f)
+                        continue;
+                    streetFootprints(g.city, s, [&](V2 centre, V2 axis, float w, float depth)
+                    {
+                        for (int sample = 0; sample <= 100; ++sample)
+                        {
+                            auto d = eye + ray * (.01f * sample) - centre;
+                            assert(std::abs(d.dot(axis.side())) > w + .025f ||
+                                   std::abs(d.dot(axis)) > depth + .025f);
+                        }
+                    });
+                }
+                for (const auto& d : g.scene.draws)
+                    if (d.character && d.actorKey.first == Role::Walker)
+                    {
+                        V2 offset = d.Origin.flat() - eye;
+                        float t = std::clamp(offset.dot(ray) / ray.dot(ray), 0.f, 1.f);
+                        assert((offset - ray * t).length() > .05f);
+                    }
+            }
+        }
+        ++views;
+    }
+    assert(views == 150);
+}
+
 static void validateLocalGuide(const string& data)
 {
     Game g;
@@ -2170,7 +2274,10 @@ static void validateLocalGuide(const string& data)
     assert((ui.waypoint - route.kitchen.point).length() < .001f && a.inside);
     ui.waypointName.clear();
     g.toggleHome();
-    int stops = 0;
+    int stops = 0, paved = 0, lowRails = 0;
+    // Test against the fixed obstacles only. A bus or a passing car is not
+    // part of the footprint of a shop.
+    Transport emptyStreet{g.city, g.sim, g.population, a, g.household.budget, g.notices};
     std::array<int, ServingLantern - FirstCanopy> styles{};
     auto visit = [&](const Prompt& door)
     {
@@ -2187,6 +2294,35 @@ static void validateLocalGuide(const string& data)
             const auto& door = g.city.guideDoor(stop);
             assert(door.id == site);
             ++styles[profile.canopy - FirstCanopy];
+            const auto& lot = g.city.sites[site];
+            V2 axis = forward(lot.yaw);
+            assert(stop.staffed && walkableGround(g.city, stop.handoff));
+            assert(stop.lanternHeight() > 0 && stop.rail - stop.lanternHeight() >= .4599f);
+            assert(std::abs((stop.handoff - door.point).dot(axis.side())) <= stop.width * .5f);
+            float floor = g.city.streetHeight(stop.handoff);
+            paved += floor == PavingHeight;
+            for (V2 foot : {stop.seller, stop.buyer})
+            {
+                assert((emptyStreet.walk(foot, {}) - foot).length() < .001f);
+                for (float z : {-.04f, 0.f, .04f})
+                {
+                    assert(walkableGround(g.city, foot + axis * z));
+                    assert(g.city.streetHeight(foot + axis * z) == floor);
+                }
+            }
+            if (stop.lanternHeight() < .131f)
+            {
+                // Look away from a low canopy. The boom must retract before
+                // reaching either the fabric or the hanging light.
+                ++lowRails;
+                a.center = door.point - axis * .78f;
+                a.yaw = lot.yaw + 180;
+                a.armLength = 100;
+                a.zoom = .56f;
+                scene.followCamera();
+                V3 eye = scene.camera.Position;
+                assert(eye.Y < stop.rail - .062f || (eye.flat() - door.point).dot(axis) < -.19f);
+            }
             for (int minute : {480, profile.lunch, profile.afternoonTea, profile.supper, 1410})
             {
                 g.sim.clock = minute;
@@ -2216,6 +2352,16 @@ static void validateLocalGuide(const string& data)
             }));
             assert(std::any_of(scene.draws.begin(), scene.draws.end(), [&](const Draw& draw)
             { return draw.Id == ServingLantern && (draw.Origin.flat() - door.point).length() < 3; }));
+            // The stripes used to disappear at the 14-unit cutoff, even
+            // though the underlying shop and street were still on screen.
+            a.center = door.point - axis * 15;
+            a.armLength = 100;
+            scene.drawWorld();
+            assert(std::any_of(scene.draws.begin(), scene.draws.end(), [&](const Draw& d)
+            {
+                return d.Id == profile.canopy && (d.Origin.flat() - door.point).length() < .19f &&
+                       std::abs(d.X.flat().length() - stop.width) < .001f && d.Origin.Y == stop.rail;
+            }));
             // Approach from each side with street collision enabled. Resolve
             // the live prompt so a neighbouring sign cannot pass for this door.
             V2 facing = forward(a.yaw);
@@ -2235,6 +2381,8 @@ static void validateLocalGuide(const string& data)
             }
             ++stops;
         }
+    assert(paved > 200 && lowRails > 0);
+    std::cout << "G10 handoffs on level ground, " << paved << " paved, " << lowRails << " low rails" << std::endl;
     assert(stops == 300 && std::all_of(styles.begin(), styles.end(), [](int count) { return count > 0; }));
     g.sim.clock = 480;
     visit(tea);
@@ -2905,7 +3053,24 @@ static void validateCharacterSetup(const string& data, const string& file)
     restored.toggleHome();
     assert((restored.avatar.center - p.entrance).length() < .001f);
     validateKitchen(restored);
+    assert(restored.avatar.inside);
+    restored.toggleHome(); // Leave the apartment before entering the tea shop.
     validateSocial(restored);
+    // Re-open the same address and restaurant in a freshly loaded city.
+    // Rebuilding the planting and counter layout must not renumber a lot.
+    assert(restored.save());
+    {
+        Game next;
+        next.start(data, file);
+        const auto& receipt = restored.population.receipt;
+        assert(next.household.solo() && next.sim.clock == restored.sim.clock);
+        assert(next.household.budget.funds == restored.household.budget.funds);
+        assert(next.household.pantry == restored.household.pantry && !next.household.pantry.empty());
+        assert(next.avatar.room.site == restored.avatar.room.site && next.avatar.room.sign == restored.avatar.room.sign);
+        assert(next.population.receipt.guest == receipt.guest && next.population.receipt.paid == receipt.paid);
+        assert(next.population.met.at({next.household.selected, receipt.guest}).dinners == 1);
+        assert((next.transport.sedan.pos - parked).length() < .001f);
+    }
     validateWork(restored);
     validateSports(restored);
     validateCulture(restored);
@@ -2970,6 +3135,9 @@ int main(int argc, char** argv)
     Game g;
     validateCharacterSetup(argv[1], string(argv[2]) + ".solo");
     validateLocalGuide(argv[1]);
+    for (bool tea : {true, false})
+        validateGuideViews(argv[1], tea);
+    validateGuideViews(argv[1], true, true);
     validateInfrastructure(argv[1], string(argv[2]) + ".solo");
     g.start(argv[1], argv[2], false, false);
     // Reuse the initial household and its real morning journeys for independent playtests.
@@ -2996,6 +3164,33 @@ int main(int argc, char** argv)
         assert(std::isfinite(site.point.dot(site.point)) && std::isfinite(site.yaw));
         assert(std::isfinite(site.w + site.h + site.d));
     }
+    // Check every planted lot and every storey kit, including models
+    // outside the camera frusta of all 201 standard spawn views.
+    assert(g.city.treeKind.size() == g.city.sites.size());
+    int planted = 0, buildings = 0;
+    for (size_t j = 0; j < g.city.sites.size(); ++j)
+    {
+        const auto& s = g.city.sites[j];
+        if (s.model == 17 || s.model == 18)
+        {
+            ++planted;
+            int kind = g.city.treeKind[j];
+            for (int level = 0; level < 3; ++level)
+            {
+                int id = kind < 0 ? s.model + (level ? 600 + 100 * level : 0) : FirstTree + 3 * kind + level;
+                assert(streetModel(id) == s.model && !g.city.meshes.at(id).tris.empty());
+            }
+        }
+        if (s.model <= 16)
+        {
+            ++buildings;
+            auto plan = g.city.buildings[j];
+            for (int level = 0; level < 3; ++level)
+                for (int id : {s.model + (level ? 600 + 100 * level : 0), plan.row(level), plan.roof() + (level == 2 ? 10 : 0)})
+                    assert(!g.city.meshes.at(id).tris.empty());
+        }
+    }
+    std::cout << "G10 three detail levels, " << planted << " trees, " << buildings << " buildings" << std::endl;
     validateRoads(g);
     validateWallFittings();
     assert(g.city.siteDetail.size() == g.city.sites.size());
@@ -3817,6 +4012,14 @@ int main(int argc, char** argv)
     assert(g.actions.menu.feedback.find(" m ") != string::npos);
     key(7);
     assert(g.save());
+    {
+        Game next;
+        next.start(argv[1], argv[2]);
+        assert(!next.household.solo() && next.menus.setup.step == CharacterSetup::Off);
+        assert(next.household.budget.savings == 100 && next.household.bag == vector<int>{tea});
+        assert(next.population.met.at({0, 0}).last == 0 && next.sim.clock == g.sim.clock);
+        assert(next.shops.remainingStock(shop, tea) == g.shops.remainingStock(shop, tea));
+    }
     g.household.bag.clear();
     g.population.met.clear();
     g.household.budget.savings = 0;

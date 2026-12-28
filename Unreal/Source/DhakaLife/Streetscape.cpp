@@ -1,5 +1,7 @@
 #include "Banasree.h"
 #include "Palette.h"
+#include "Pavement.h"
+#include "Serving.h"
 
 namespace Dhaka
 {
@@ -65,25 +67,127 @@ bool clearVerge(const City& city, const Site& prop, int bx, int by)
             return false;
     return true;
 }
+// Fit once, after all the street props have been placed. Slide the entire
+// exchange along the bay so both hands continue to meet at the same point.
+void fitCounter(const City& city, int site, Storefront& stop)
+{
+    const Site& s = city.sites[site];
+    const auto& plan = city.buildings[site];
+    const float base = city.meshes.at(s.model).size.Y;
+    const float unit = s.h / (base + 3.2f * plan.floors + city.meshes.at(plan.roof()).size.Y);
+    const bool split = city.stores[s.model].size() > 1;
+    stop.width = s.w * (split ? .31f : .75f);
+    stop.rail = s.model <= 7 ? (split ? 3.55f : base - .14f) * unit + .095f
+                             : (base - 1.23f) * unit - .095f;
+
+    V2 door = city.guideDoor(stop).point, f = forward(s.yaw);
+    const float reach = Serving::Reach + Serving::Palm;
+    const float left = reach * streetActorScale(s.shopSeed());
+    const float right = reach * streetActorScale(s.shopSeed() + 7);
+    vector<PavementObstacle> nearby;
+    auto collect = [&](V2 p, V2 axis, float w, float d)
+    {
+        if ((p - door).length() < w + d + 2.f)
+            nearby.push_back({p, axis, w, d});
+    };
+    int bx = int(std::floor(door.X / 16)), by = int(std::floor(door.Y / 16));
+    for (int x = bx - 1; x <= bx + 1; ++x)
+        for (int y = by - 1; y <= by + 1; ++y)
+            if (auto it = city.blocks.find({x, y}); it != city.blocks.end())
+            {
+                for (const auto& post : it->second.signals)
+                    collect(post.point, post.approach, .04f, .04f);
+                for (int j : it->second.sites)
+                    streetFootprints(city, city.sites[j], collect);
+            }
+    auto clear = [&](V2 p, float radius = .075f)
+    {
+        for (const auto& o : nearby)
+        {
+            V2 v = p - o.point;
+            float x = std::max(0.f, std::abs(v.dot(o.axis.side())) - o.width);
+            float z = std::max(0.f, std::abs(v.dot(o.axis)) - o.depth);
+            if (x*x + z*z < radius * radius)
+                return false;
+        }
+        return true;
+    };
+    // Prefer the paved strip, then a level forecourt. Keep the pair close
+    // to the sign and on the same side of any kerb.
+    float best = 6;
+    for (int i = 0; i <= 16 && .04f * i < best; ++i)
+        for (int sign : {-1, 1})
+            for (float out : {0.f, .045f, .09f, -.04f, -.08f, .135f, .18f})
+            {
+                float shift = sign * i * .04f;
+                float cost = std::abs(shift) + std::abs(out);
+                if ((!i && sign > 0) || cost >= best || std::abs(shift) > stop.width * .5f)
+                    continue;
+                V2 mid = door + f.side() * shift - f * out;
+                V2 seller = mid - f.side() * left, buyer = mid + f.side() * right;
+                if (!clear(seller) || !clear(buyer) || !walkableGround(city, mid))
+                    continue;
+                float floor = city.streetHeight(mid);
+                if (floor != PavingHeight)
+                    cost += isAsphalt(floor) ? 2 : 1;
+                auto level = [&](V2 foot)
+                {
+                    for (float z : {-.04f, 0.f, .04f})
+                        if (city.streetHeight(foot + f * z) != floor || !walkableGround(city, foot + f * z))
+                            return false;
+                    return true;
+                };
+                // In narrow passages a clear doorstep can still face a
+                // blank wall. Prefer a bay with room to approach the cup.
+                for (float distance : {.12f, .24f, .36f, .48f})
+                    if (!clear(mid - f * distance))
+                    {
+                        cost += 2;
+                        break;
+                    }
+                // Leave a viewing lane behind the customer. A trunk beside
+                // the player or a projecting corner can cut across one
+                // shoulder even when the walk straight to the shop is clear.
+                for (float distance : {.54f, .68f, .82f, .96f})
+                {
+                    V2 p = mid - f * distance;
+                    V2 side = f.side() * (distance * .32f);
+                    if (!clear(p, .12f) || !clear(p + side, .12f) || !clear(p - side, .12f) ||
+                        !clear(p + side * .5f, .12f) || !clear(p - side * .5f, .12f))
+                    {
+                        cost += .65f;
+                        break;
+                    }
+                }
+                if (cost < best && level(seller) && level(buyer))
+                {
+                    best = cost;
+                    stop.staffed = true;
+                    stop.handoff = mid;
+                    stop.seller = seller;
+                    stop.buyer = buyer;
+                }
+            }
+}
 } // namespace
 
 // Fictional local rush hours. Each row also colours the shop and its map key.
 static constexpr StreetProfile profiles[] = {
-    {"suburb",    Palette::Bottle,   Palette::Butter, 720,  945, 1155, FirstCanopy + 0,
+    {"suburb",    Palette::Bottle,   Palette::Butter, 720,  945, 1155, FirstCanopy + 0, 9, {32, 73, 85, 29, 56},
      {Bicycle, BenchPot, FruitCart, NoticeBin, Bicycle, FruitCart}},
-    {"old",       Palette::Hibiscus, Palette::Cream,  750,  990, 1200, FirstCanopy + 1,
+    {"old",       Palette::Hibiscus, Palette::Cream,  750,  990, 1200, FirstCanopy + 1, 7, {26, 57, 86, 31, 76},
      {FruitCart, Bicycle, FruitCart, NoticeBin, FruitCart, Bicycle}},
-    {"office",    Palette::Indigo,   Palette::Sky,    735,  975, 1110, FirstCanopy + 2,
+    {"office",    Palette::Indigo,   Palette::Sky,    735,  975, 1110, FirstCanopy + 2, 11, {28, 43, 84, 50, 82},
      {NoticeBin, BenchPot, Bicycle, NoticeBin, Bicycle, NoticeBin}},
-    {"luxury",    Palette::Plum,     Palette::Peach,  780, 1020, 1170, FirstCanopy + 3,
+    {"luxury",    Palette::Plum,     Palette::Peach,  780, 1020, 1170, FirstCanopy + 3, 7, {27, 48, 69, 38, 58},
      {BenchPot, NoticeBin, BenchPot, Bicycle, BenchPot, BenchPot}},
-    {"gulshan",   Palette::River,    Palette::Papaya, 780, 1005, 1185, FirstCanopy + 4,
+    {"gulshan",   Palette::River,    Palette::Papaya, 780, 1005, 1185, FirstCanopy + 4, 11, {34, 45, 78, 52, 84},
      {BenchPot, NoticeBin, Bicycle, BenchPot, NoticeBin, BenchPot}},
-    {"dhanmondi", Palette::Leaf,     Palette::Cream,  765,  960, 1170, FirstCanopy + 5,
+    {"dhanmondi", Palette::Leaf,     Palette::Cream,  765,  960, 1170, FirstCanopy + 5, 9, {42, 60, 70, 33, 60},
      {BenchPot, Bicycle, BenchPot, NoticeBin, FruitCart, BenchPot}},
-    {"mirpur",    Palette::Rose,     Palette::Butter, 720,  960, 1140, FirstCanopy + 6,
+    {"mirpur",    Palette::Rose,     Palette::Butter, 720,  960, 1140, FirstCanopy + 6, 9, {35, 56, 76, 30, 75},
      {NoticeBin, FruitCart, Bicycle, Bicycle, Bricks, Bricks}},
-    {"mill",      Palette::Chai,     Palette::Mint,   690,  930, 1110, FirstCanopy + 7,
+    {"mill",      Palette::Chai,     Palette::Mint,   690,  930, 1110, FirstCanopy + 7, 5, {40, 64, 90, 31, 72},
      {Bicycle, Bricks, NoticeBin, Bricks, Bicycle, Bricks}}
 };
 static_assert(FirstCanopy + std::size(profiles) == ServingLantern);
@@ -125,7 +229,7 @@ LocalPick Shops::localPick(LocalStop stop, const SimulationClock& sim) const
     return {item, count, sim.openNow() && count > 0 && mealTime != stop.tea};
 }
 
-const LocalStop* Shops::busyStop(int site, const SimulationClock& sim) const
+const Storefront* Shops::busyStop(int site, const SimulationClock& sim) const
 {
     auto found = city.localStops.find(site);
     if (found != city.localStops.end())
@@ -238,5 +342,30 @@ void City::dressStreets()
     buildings.back() = {Streetscape::Mixed, 5, 1, 3};
     place({Banasree::street(72, -7.55f), Banasree::axis(1).yaw(), .34f, 1.67f, 100 * Units, 22});
     siteDetail.resize(sites.size());
+    for (auto& [site, stops] : localStops)
+        for (auto& stop : stops)
+            fitCounter(*this, site, stop);
+
+    // A block shares a planting mix. Use the tree position, never the
+    // draw order or detail level, to pick a species within that mix.
+    treeKind.assign(sites.size(), -1);
+    for (const auto& [tile, block] : blocks)
+    {
+        if (block.sites.empty())
+            continue;
+        int district = nearestDistrict({tile.first * 16.f + 8, tile.second * 16.f + 8});
+        if (district < 0)
+            continue;
+        const auto& mix = streetProfile(places[district]).planting;
+        for (int j : block.sites)
+        {
+            const auto& s = sites[j];
+            if (s.model != 17 && s.model != 18)
+                continue;
+            int pick = s.treeSeed() % 100;
+            treeKind[j] = s.model == 17 ? (pick < mix[0] ? -1 : pick < mix[1] ? 0 : pick < mix[2] ? 1 : 2)
+                                         : (pick < mix[3] ? -1 : pick < mix[4] ? 3 : 4);
+        }
+    }
 }
 } // namespace Dhaka

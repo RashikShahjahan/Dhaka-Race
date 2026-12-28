@@ -1,5 +1,7 @@
 """Run isolated Mac Development replays and keep the raw evidence beside a summary."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 import csv
 import ctypes
 import json
@@ -13,8 +15,10 @@ import struct
 import subprocess
 import sys
 import tempfile
+from threading import Event
 import time
 from urllib.parse import quote
+import zlib
 
 ROOT = Path(__file__).resolve().parent
 CONDITIONS = ('day', 'sunset', 'night', 'rain')
@@ -296,6 +300,37 @@ def report(out, results, before=None):
     shutil.copyfile(ROOT.parent / 'docs/banasree-road-5.svg', out / 'road-5.svg')
 
 
+@contextmanager
+def background_work(workers, archive, output):
+    """Keep a fixed amount of competing CPU work across game launches."""
+    if not workers:
+        yield
+        return
+    with archive.open('rb') as stream:
+        block = stream.read(256 * 1024)
+    if not block:
+        raise ValueError(f'Empty city archive: {archive}')
+    stop = Event()
+
+    def compress():
+        count = 0
+        while not stop.is_set():
+            zlib.compress(block)
+            count += 1
+        return count
+
+    # zlib releases the GIL. Threads keep this work out of the child
+    # process usage that cpu_sample attributes to the game.
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        jobs = [pool.submit(compress) for _ in range(workers)]
+        try:
+            yield
+        finally:
+            stop.set()
+            stats = dict(block_bytes=len(block), compressions=[job.result() for job in jobs])
+            (output / 'background.json').write_text(json.dumps(stats, indent=2) + '\n')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, help='New directory for this run')
@@ -306,6 +341,8 @@ def main():
     parser.add_argument('--shoulders', action='store_true', help='Use the playable shoulder camera and G2 checkpoints')
     parser.add_argument('--originals', action='store_true', help='Use the Studio heads in the same packaged build')
     parser.add_argument('--gpu-stats', action='store_true', help='Save Unreal CPU and GPU timings by route section')
+    parser.add_argument('--cpu-workers', type=int, choices=range(4), default=0,
+                        help='Run up to three background compression threads during the replay')
     args = parser.parse_args()
     if args.before and not args.before.is_dir():
         parser.error('--before must point to an existing capture directory')
@@ -316,6 +353,11 @@ def main():
         out.mkdir(parents=True)
     print(out.resolve(), flush=True)
     (out / 'map.json').write_text(json.dumps(map_reference(), ensure_ascii=False, indent=2) + '\n')
+    with background_work(args.cpu_workers, ROOT / 'Content/Runtime/Dhaka.dhk', out):
+        run_replays(args, out)
+
+
+def run_replays(args, out):
     results = []
     for condition in ([args.condition] if args.condition else CONDITIONS):
         for profile in ([args.profile] if args.profile else PROFILES):

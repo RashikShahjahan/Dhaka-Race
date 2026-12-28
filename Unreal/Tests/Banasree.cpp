@@ -279,6 +279,55 @@ static void replay(const string& data, const string& save, const string& conditi
               << ", parked sedan and purchase restored" << std::endl;
 }
 
+// Short movement samples in the four reference areas complement the
+// continuous Road 5 replay. Start each leg at the pin or its nearest kerb.
+static void checkDistricts(const string& data, bool rain)
+{
+    Game g;
+    g.start(data);
+    StreetReplay replay;
+    replay.begin(g, rain ? "rain" : "day");
+    g.sim.speed = 1;
+    Request input{1440, 900};
+    input.Dt = .05f;
+    input.Vertical = 1;
+    auto advance = [&](int frames)
+    {
+        V2 from = g.avatar.center;
+        for (int n = 0; n < frames; ++n)
+        {
+            g.tick(input);
+            const auto& camera = g.scene.camera;
+            assert(std::isfinite(camera.Position.dot(camera.Position)));
+            for (const auto& d : g.scene.draws)
+                assert(g.city.meshes.count(d.Id) && (!d.Texture || g.city.images.count(d.Texture)));
+        }
+        assert((g.sim.weather.rain > .7f) == rain);
+        return (g.avatar.center - from).length() / Units;
+    };
+    int sampled = 0;
+    for (int i = 0; i < int(g.city.places.size()); ++i)
+    {
+        const auto& place = g.city.places[i];
+        if (place.name != "Banasree" && place.name != "Gulshan" && place.name != "Old Dhaka" && place.name != "Hatirjheel")
+            continue;
+        g.explore(i);
+        g.avatar.shoulder = 1;
+        float walked = advance(100);
+        g.explore(i);
+        g.transport.sedan = {};
+        g.transport.initTransport(place.spawn);
+        g.event({1440, 900, 1, 8});
+        assert(g.avatar.driving);
+        float drove = advance(75);
+        assert(walked > 5 && drove > 5);
+        std::cout << place.name << (rain ? " rain" : " day") << ", walked " << walked << " m, drove "
+                  << drove << " m" << std::endl;
+        ++sampled;
+    }
+    assert(sampled == 4);
+}
+
 int main(int argc, char** argv)
 {
     assert(argc == 3);
@@ -286,4 +335,6 @@ int main(int argc, char** argv)
         for (const char* condition : {"day", "sunset", "night", "rain"})
             replay(argv[1], argv[2], condition, shoulders);
     checkShoulderSwap(argv[1]);
+    for (bool rain : {false, true})
+        checkDistricts(argv[1], rain);
 }

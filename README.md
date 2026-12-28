@@ -18,7 +18,7 @@ In solo play, press **F** beside your sedan to drive. Use **WASD** to drive, sto
 
 Find restaurants and groceries through **P → Marketplace → Find local shops**. Inside, click the gold marker or press **E** to order at a table, browse groceries or use the stove. Bring ingredients home to [stock the pantry and cook](Unreal/README.md#food-and-cooking).
 
-In solo play, press **M**, choose a neighbourhood and open **[Local guide](Unreal/README.md#local-guide)**. Pin a tea counter or kitchen and look for a striped canopy in the colours shown on the phone. The guide shows prices, stock and busy hours for all 150 neighbourhoods.
+In solo play, press **M**, choose a neighbourhood and open **[Local guide](Unreal/README.md#local-guide)**. Pin a tea counter or kitchen and match the canopy to the stripe count and colours shown on the phone. The guide shows prices, stock and busy hours for all 150 neighbourhoods.
 
 In solo play, approach the left table at a tea shop, press **E** and introduce yourself to a named customer. Talk again to exchange numbers. Open **P → Messages → Acquaintances** and choose their name to [plan dinner](Unreal/README.md#dinner-with-a-resident).
 
@@ -30,7 +30,7 @@ Open **P → Calendar → City events** in solo play for [neighbourhood gatherin
 
 Open **P → Calendar → City services** to [track disruptions](Unreal/README.md#city-services) in solo play. Check the lift and water tank, pin a flooded road and see when a restaurant expects its next delivery. On tournament Saturdays, **City events** lets you watch or play cricket.
 
-[Creator, HUD and phone](docs/art-direction.md#g9-in-the-game) · [Apartments, shops and food](docs/art-direction.md#g7-in-the-game) · [City map](docs/g9-city.jpg) · [Resident](docs/resident.png) · [Night street](docs/night.png) · [Banani avenue](docs/banani.png) · [Ramna from above](docs/ramna.png)
+[Neighbourhood counters](docs/art-direction.md#g10-in-the-game) · [Creator, HUD and phone](docs/art-direction.md#g9-in-the-game) · [Apartments, shops and food](docs/art-direction.md#g7-in-the-game) · [City map](docs/g9-city.jpg) · [Resident](docs/resident.png) · [Night street](docs/night.png) · [Banani avenue](docs/banani.png) · [Ramna from above](docs/ramna.png)
 
 ## Build and verify
 

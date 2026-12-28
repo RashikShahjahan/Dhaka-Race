@@ -2,6 +2,7 @@
 #include "Stage.h"
 #include "AnimationPreview.h"
 #include "InteriorPreview.h"
+#include "GuidePreview.h"
 #include "InterfaceArt.h"
 #include "Rickshaw.h"
 #include "Soundscape.h"
@@ -149,7 +150,8 @@ bool FDhakaStage::Start()
     LightingPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaLightingSmoke"));
     WeatherPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaWeatherSmoke"));
     RoomPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaInteriorSmoke"));
-    CreatorPreview = RoomPreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaCreatorSmoke"));
+    CreatorPreview = RoomPreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaG10")) ||
+                     FParse::Param(FCommandLine::Get(), TEXT("DhakaCreatorSmoke"));
     PhonePreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaPhoneSmoke"));
     FacadePreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaFacadeSmoke"));
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
@@ -681,6 +683,47 @@ void FDhakaStage::Tick(float Dt)
             else if (Frame % Frames == Frames - 3)
                 FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
                     FString::Printf(TEXT("Interior-%s.png"), UTF8_TO_TCHAR(views[Index].name)), false, false);
+        }
+        else if (CreatorPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaG10")))
+        {
+            using namespace Dhaka;
+            // One pass per service, in archive order. Hold time and the
+            // animation beat fixed across all 150 streets on both profiles.
+            const bool Tea = !FParse::Param(FCommandLine::Get(), TEXT("DhakaKitchens"));
+            constexpr int Frames = 12;
+            int Index = SmokeFrame / Frames;
+            int Frame = SmokeFrame++ % Frames;
+            Input.Dt = .05f;
+            if (SmokeFrame == 1)
+            {
+                Game.menus.setup.finish(Game);
+                Game.toggleHome();
+                if (!Tea)
+                    while (Game.sim.clock < 810)
+                        Game.minute();
+                Game.population.updatePeople();
+                Game.sim.speed = 0;
+                Game.notices.news.clear();
+            }
+            if (SmokeFrame == 8)
+                FAssetCompilingManager::Get().FinishAllCompilation();
+            int District = 0;
+            for (int Skip = Index; District < int(Game.city.places.size()); ++District)
+                if (Game.city.places[District].kind == "district" && Skip-- == 0)
+                    break;
+            if (District == int(Game.city.places.size()))
+                Game.quit = true;
+            else if (Frame == 0)
+            {
+                const auto& Door = Game.city.guideDoor({District, Tea});
+                const auto* Stop = Game.shops.busyStop(Door.id, Game.sim);
+                if (!Stop || !Stop->staffed || Stop->district != District || Stop->tea != Tea)
+                    throw std::runtime_error("Missing G10 service at " + Game.city.places[District].name);
+                frameCounter(Game, *Stop, FParse::Param(FCommandLine::Get(), TEXT("DhakaOpposite")));
+            }
+            else if (Frame == Frames - 3)
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
+                    FString::Printf(TEXT("%s-%03d.png"), Tea ? TEXT("Tea") : TEXT("Kitchen"), Index), false, false);
         }
         else if (CreatorPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaLocalGuide")))
         {
@@ -1781,6 +1824,21 @@ void FDhakaStage::Tick(float Dt)
             PhotoPath.Reset();
         }
         Game.tick(Input);
+        if (CreatorPreview && FScreenshotRequest::IsScreenshotRequested() &&
+            FParse::Param(FCommandLine::Get(), TEXT("DhakaG10")))
+        {
+            using namespace Dhaka;
+            const auto& Place = Game.city.places[Game.avatar.dest];
+            const auto& C = Game.scene.camera;
+            const auto& Door = Game.city.guideDoor({Game.avatar.dest, Game.sim.clock == 480});
+            int Actors = 0;
+            for (const auto& D : Game.scene.draws)
+                if (D.character && D.actorKey.first == Role::Shop && D.actorKey.second / 2 == Door.id)
+                    ++Actors;
+            UE_LOG(LogTemp, Display, TEXT("G10 %s minute %d actors %d rain %.3f traffic %d eye %.4f %.4f %.4f forward %.4f %.4f %.4f"),
+                   UTF8_TO_TCHAR(Place.name.c_str()), Game.sim.clock, Actors, Game.sim.weather.rain, int(Game.transport.traffic.size()),
+                   C.Position.X, C.Position.Y, C.Position.Z, C.Forward.X, C.Forward.Y, C.Forward.Z);
+        }
         if (RoomPreview && !Game.quit)
         {
             using namespace Dhaka::InteriorPreview;

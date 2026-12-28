@@ -260,7 +260,7 @@ void walkTogether(Population& group)
 }
 } // namespace
 
-bool Transport::findShelter(V2 feet, V2& shelter, const vector<V2>& reserved) const
+bool Transport::findShelter(V2 feet, V2& shelter, const vector<V2>& reserved, WalkCache* cache) const
 {
     float best = 1.25f;
     int x = int(std::floor(feet.X / 16)), y = int(std::floor(feet.Y / 16));
@@ -298,7 +298,7 @@ bool Transport::findShelter(V2 feet, V2& shelter, const vector<V2>& reserved) co
                     });
                     if (taken || std::any_of(reserved.begin(), reserved.end(), [&](V2 point)
                                              { return (point - covered).length() < .3f; }) ||
-                        (walk(feet, delta) - covered).length() > .045f)
+                        (walk(feet, delta, cache) - covered).length() > .045f)
                         continue;
                     bool throughRoad = false;
                     for (float t : {.25f, .5f, .75f})

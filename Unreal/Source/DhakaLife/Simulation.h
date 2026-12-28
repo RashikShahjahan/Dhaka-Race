@@ -100,11 +100,27 @@ struct LocalStop
     bool tea;
 };
 
+// Only the physical shop has fittings. Map queries still use the district
+// and kind alone, and keep the original door as their navigation target.
+struct Storefront : LocalStop
+{
+    V2 handoff{}, seller{}, buyer{};
+    float width = 0, rail = 0;
+    bool staffed = false;
+    // Leave space above a tall customer on raised paving at low lintels.
+    float lanternHeight() const { return std::clamp(rail - .46f, 0.f, .131f); }
+};
+inline float streetActorScale(int seed) { return .195f * (.931f + .009f * (weatherSeed(seed) % 16)); }
+
 struct StreetProfile
 {
     const char* style;
     int cloth, trim, lunch, afternoonTea, supper;
     int canopy;
+    int stripes;
+    // Cumulative percentages for rain tree, mango, mast (then krishnachura)
+    // and feather palm, fan palm (then coconut).
+    std::array<int, 5> planting;
     std::array<int, 6> pavement;
 };
 const StreetProfile& streetProfile(const Place& place);
@@ -149,10 +165,11 @@ struct City
     struct StreetBase { V2 offset, half; };
     std::array<StreetBase, 4> streetBases{}; // normalised trunk and lamp bases for models 17, 18 and 20
     vector<uint8_t> siteDetail{};
+    vector<int8_t> treeKind{}; // -1 keeps the planted base mesh
     vector<BuildingPlan> buildings{};
     vector<SupplyRoute> suppliers{};
     vector<Prompt> guideTea{};
-    std::unordered_map<int, vector<LocalStop>> localStops{};
+    std::unordered_map<int, vector<Storefront>> localStops{};
     const Prompt& guideDoor(LocalStop stop) const
     {
         return stop.tea ? guideTea[stop.district] : suppliers[stop.district].kitchen;
@@ -217,7 +234,7 @@ struct Shops
     bool recordPurchase(int member, const Prompt& target, int item, int day);
     int remainingStock(const Prompt& target, int item) const;
     LocalPick localPick(LocalStop stop, const SimulationClock& sim) const;
-    const LocalStop* busyStop(int site, const SimulationClock& sim) const;
+    const Storefront* busyStop(int site, const SimulationClock& sim) const;
 };
 
 // Reservations are computed from the live queues, never stored a second time.
@@ -335,6 +352,7 @@ struct Household
     bool buyUpgrade(int index);
 };
 
+struct WalkCache;
 struct Transport;
 struct Population
 {
@@ -435,9 +453,9 @@ struct Transport
     vector<int> cycles{};
     bool launch();
     void retire();
-    V2 walk(V2 start, V2 delta) const;
-    V2 avoidPuddle(V2 feet, V2 dir) const;
-    bool findShelter(V2 feet, V2& shelter, const vector<V2>& reserved = {}) const;
+    V2 walk(V2 start, V2 delta, WalkCache* cache = nullptr) const;
+    V2 avoidPuddle(V2 feet, V2 dir, WalkCache* cache = nullptr) const;
+    bool findShelter(V2 feet, V2& shelter, const vector<V2>& reserved = {}, WalkCache* cache = nullptr) const;
     V2 nearestSidewalk(V2 p) const;
 };
 
