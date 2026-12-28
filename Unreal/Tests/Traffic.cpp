@@ -1,5 +1,7 @@
 #include "Life.h"
+#include "Pavement.h"
 #include "Rickshaw.h"
+#include "TrafficPreview.h"
 #include <cassert>
 #include <iostream>
 
@@ -192,6 +194,58 @@ static void streetTests()
     step(150);
     assert(bus.distance > request && bus.driver.pickup > bus.distance);
 
+    // The same request must move down the road if the door would
+    // open onto parked vehicles. The other kerb remains available.
+    auto& link = city.streets[0];
+    link.firstParked = 0;
+    V2 row = link.start + link.along * (request * Units + .22f) - link.along.side() * .9f;
+    city.sites = {{row, 90, .34f, .4f, .76f, 38}, {row + link.along, 90, .34f, .4f, .76f, 38}};
+    for (int side : {-1, 1})
+    {
+        link.parkingSide = side;
+        traffic = {vehicle(30, 5)};
+        step(1);
+        float pickup = traffic.front().driver.pickup;
+        assert(side < 0 ? pickup > request + 12 : pickup == request);
+    }
+    link.parkingSide = 0;
+    link.firstParked = -1;
+    city.sites.clear();
+
+    // A pedestrian at the crossing must retain priority even after a
+    // full signal cycle. Walk out of the lane before releasing the queue.
+    auto& walker = g.population.people.front();
+    for (Weather weather : {Weather{}, weatherAt(67149)})
+    {
+        g.sim.weather = weather;
+        traffic = {vehicle(30, 350), vehicle(TrafficMotorcycle, 325)};
+        walker.pos = {-city.streets[0].setback[1] - .25f, -.475f};
+        g.population.nearby[0].task = Behaviour::Cross;
+        for (int i = 0; i < 400; ++i)
+        {
+            step(1);
+            for (const auto& v : traffic)
+                assert(v.pos.X + city.meshes.at(v.model).size.Z * .5f * v.scale() < walker.pos.X);
+        }
+        assert(traffic.front().driver.brake == Brake::Pedestrian);
+        while (walker.pos.Y < roadWidth(4) + .12f)
+        {
+            walker.pos.Y += .02f;
+            step(1, 8);
+            for (const auto& v : traffic)
+            {
+                auto size = city.meshes.at(v.model).size * (.5f * v.scale());
+                V2 d = walker.pos - v.pos;
+                assert(std::abs(d.dot(v.dir)) > size.Z + .09f || std::abs(d.dot(v.dir.side())) > size.X + .09f);
+            }
+        }
+        g.population.nearby.clear();
+        step(320, 8);
+        for (const auto& v : traffic)
+            assert(v.distance > 444);
+    }
+    g.sim.weather = {};
+
     // Empty intermediate stops are skipped. A request only counts in the
     // passenger's direction, and the selected exit becomes a required stop.
     traffic.clear();
@@ -228,6 +282,168 @@ static void streetTests()
     traffic.front().driver = {};
     step(1);
     assert(traffic.front().driver.aggression != aggression && traffic.front().driver.patience != patience);
+}
+
+static void sharedLinkTest()
+{
+    Game g;
+    auto& c = g.city;
+    c.nodes = {{-100, 0}, {0, 0}, {15, 0}, {115, 0}, {0, 100}, {15, -100}};
+    c.edges = {0, 1, 3, 1, 2, 3, 2, 3, 3, 1, 4, 2, 2, 5, 2};
+    c.buildStreets();
+    c.prepareTraffic();
+    c.meshes[37].size = {.39f, .365f, .85f};
+    g.avatar.center = {30, 30};
+    g.population.people.resize(1);
+    auto& road = g.population.people[0].primary;
+    road = c.path(0, 3);
+    // The two junction aprons overlap. Each vehicle has already entered
+    // its own box and is past the opposing box's stop line.
+    auto& traffic = g.transport.traffic;
+    for (int sign : {1, -1})
+    {
+        Vehicle v{0, 37, sign, sign > 0 ? 102.f : 113.f};
+        v.pos = c.followStreet(road, v.distance, sign, TravelWay::Lane, v.dir);
+        int node = sign > 0 ? 1 : 2;
+        v.driver.junction = node;
+        v.driver.movement = {node - sign, node + sign};
+        traffic.push_back(v);
+    }
+    for (int i = 0; i < 480; ++i)
+    {
+        g.transport.trafficStep(.125f, i * .125f, true);
+        assert((traffic[0].pos - traffic[1].pos).length() > .34f);
+        if (i == 319)
+            assert(traffic[0].distance == 102 && traffic[1].distance == 113);
+    }
+    assert(traffic[0].distance > 115 && traffic[1].distance < 100);
+}
+
+static void parkingTests(Game& g)
+{
+    auto& city = g.city;
+    int stands = 0, bays = 0;
+    for (const auto& s : city.streets)
+    {
+        if (s.firstParked < 0)
+            continue;
+        int edge = 3 * int(&s - city.streets.data());
+        assert(!s.divided && !(city.edges[edge+2] & 8));
+        auto route = city.path(city.edges[edge], city.edges[edge+1]);
+        assert(route.nodes.size() == 2);
+        V2 out = s.along.side() * s.parkingSide;
+        const auto& first = city.sites[s.firstParked];
+        const auto& second = city.sites[s.firstParked + 1];
+        assert((second.point - first.point).length() > (first.d + second.d) * .5f);
+        first.parkedCar() ? ++bays : ++stands;
+        V2 mid = (first.point + second.point) * .5f;
+        V2 pavement = s.start + s.along * (mid - s.start).dot(s.along) + out * (s.width + WalkingOffset);
+        V2 half = s.along * (first.parkedCar() ? 1.f : .8f);
+        V2 end = g.transport.walk(pavement - half, half * 2);
+        assert((end - (pavement + half)).length() < .005f);
+        for (int index : {s.firstParked, s.firstParked + 1})
+        {
+            const auto& site = city.sites[index];
+            assert(site.solid() && (site.parkedCar() || site.model == 21));
+            float along = (site.point - s.start).dot(s.along);
+            assert(std::min(along, s.length - along) > 1.7f + site.d * .5f);
+            V2 dir;
+            V2 lane = city.followStreet(route, along / Units, -s.parkingSide, TravelWay::Lane, dir);
+            assert(dir.dot(forward(site.yaw)) > .999f);
+            assert((site.point - lane).dot(out) > .5f * (site.w + city.meshes.at(30).size.X) + .02f);
+            V2 feet = s.start + s.along * along + out * (s.width + WalkingOffset);
+            assert(city.streetHeight(feet) == PavingHeight);
+            assert((g.transport.walk(feet, out * -.4f) - site.point).dot(out) > site.w * .5f);
+            if (site.model == 21)
+            {
+                g.avatar.center = feet;
+                g.avatar.yaw = (site.point - feet).yaw();
+                g.actions.prompt = {};
+                g.actions.offerSite(index);
+                assert(g.actions.prompt.kind == Target::Rickshaw && g.actions.prompt.id == index);
+            }
+        }
+        auto& car = g.transport.sedan;
+        car = Vehicle{0, 38};
+        car.dir = forward(first.yaw);
+        car.pos = first.point - car.dir * 1.25f - out * .1f;
+        Request input;
+        input.Vertical = 1;
+        input.Dt = .2f;
+        for (int j = 0; j < 12; ++j)
+            g.transport.drive(input);
+        float gap = (first.point - car.pos).dot(car.dir);
+        assert(gap < 1 && gap > first.d * .5f + .38f);
+    }
+    assert(stands && bays);
+    std::cout << stands << " rickshaw stands and " << bays << " parking bays checked\n";
+}
+
+static void pickupTests(Game& g)
+{
+    auto& t = g.transport;
+    auto& traffic = t.traffic;
+    g.avatar.center = {40, 40};
+    g.sim.weather = weatherAt(431);
+    TrafficPreview::queue(g, 5);
+    assert(traffic.front().driver.dwell > 1.5f);
+    assert(std::abs(traffic[1].distance - traffic[2].distance) < 4);
+    assert(std::abs(traffic.back().driver.shift) > .28f);
+    auto& draws = g.scene.draws;
+    draws.clear();
+    g.scene.drawVehicle(30, g.avatar.center, {1, 0}, 1, traffic.front().driver, 8, true);
+    for (int id : {907, 908})
+        assert(std::count_if(draws.begin(), draws.end(), [&](const Draw& d) { return d.Id == id; }) == 1);
+    for (const auto& d : draws)
+        if (d.Id == 907 || d.Id == 908)
+            assert(std::abs(d.Origin.X - g.avatar.center.X + (d.Id == 907 ? .224f : 0)) < .001f);
+    TrafficPreview::queue(g, 20);
+    for (const auto& car : traffic)
+        assert(car.distance > 2674.46f && car.driver.velocity > 1);
+
+    // Low visibility disables filtering. The bike queues behind the sedan
+    // and both must still clear the bus stop under monsoon braking.
+    g.sim.weather = weatherAt(67149);
+    assert(g.sim.weather.trafficFactor() <= .77f);
+    TrafficPreview::queue(g, 5);
+    assert(traffic.front().driver.dwell > 0);
+    assert(traffic[2].driver.shift == 0 && traffic[2].distance < traffic[1].distance);
+    TrafficPreview::queue(g, 30);
+    for (const auto& car : traffic)
+        assert(car.distance > 2674.46f);
+    g.sim.weather = weatherAt(431);
+
+    // A real pupil's dismissal in Gulshan. Enter during the approach,
+    // then watch the same van complete the pickup and move on.
+    auto& pupil = g.population.people.at(150);
+    auto& day = pupil.first;
+    assert(day.purpose == School);
+    g.avatar.center = g.city.nodes[pupil.primary.nodes.back()] * Units;
+    g.sim.clock = day.end() - day.travel - 1;
+    g.sim.fraction = .92f;
+    traffic.clear();
+    t.refreshIn = 0;
+    t.syncTraffic();
+    std::erase_if(traffic, [](const Vehicle& v) { return v.route != 300; });
+    assert(traffic.size() == 1);
+    auto& van = traffic.front();
+    assert(van.driver.schoolRun && van.model == 39 && !van.riders);
+    float stop = van.driver.pickup;
+    assert(stop > van.distance && stop >= pupil.primary.length() - 80);
+    t.advanceTraffic(12);
+    assert(van.distance == stop && van.driver.braking && van.driver.dwell > 0 && van.riders == 2);
+    draws.clear();
+    g.scene.drawVehicle(39, van.pos, van.dir, van.scale(), van.driver, van.riders);
+    for (int id : {SchoolBoard, 45, 46})
+        assert(std::count_if(draws.begin(), draws.end(), [&](const Draw& d) { return d.Id == id; }) == 1);
+    t.advanceTraffic(van.driver.dwell + 2);
+    assert(van.distance > stop && van.driver.pickup < 0);
+    traffic.clear();
+    day = {};
+    t.refreshIn = 0;
+    t.syncTraffic();
+    for (const auto& v : traffic)
+        assert(v.route != 300 || !v.driver.schoolRun);
 }
 
 static void drawTests(const char* data)
@@ -340,12 +556,16 @@ static void drawTests(const char* data)
             }
             g.avatar.center = stop;
         }
+    g.avatar.transfer = {};
+    parkingTests(g);
+    pickupTests(g);
 }
 
 int main(int argc, char** argv)
 {
     assert(argc == 2);
     streetTests();
+    sharedLinkTest();
     drawTests(argv[1]);
     std::cout << "Traffic behaviour and vehicle draw checks passed\n";
 }

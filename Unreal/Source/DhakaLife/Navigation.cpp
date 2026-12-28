@@ -496,8 +496,9 @@ struct Leg
         {
             // One inferred left-hand lane in each direction. The painted
             // centre line moves with the two kerbs on asymmetric streets.
+            int direction = reversed ? -sign : sign;
             offset = (widths.Y - widths.X) * .5f -
-                     (reversed ? -sign : sign) * (widths.X + widths.Y) * .25f;
+                     direction * ((widths.X + widths.Y) * .25f - street.parkingWidth(direction) * .5f);
         }
         else
         {
@@ -647,6 +648,34 @@ V2 City::busPosition(const Bus& service, V2& dir) const
 
 namespace Dhaka
 {
+// Each block indexes complete road verges, even if the bay straddles a tile.
+static bool overlapsParking(const City& city, V2 pos, V2 dir)
+{
+    auto block = city.blocks.find({int(std::floor(pos.X / 16)), int(std::floor(pos.Y / 16))});
+    if (block == city.blocks.end())
+        return false;
+    for (int edge : block->second.edges)
+    {
+        int first = city.streets[edge / 3].firstParked;
+        if (first < 0)
+            continue;
+        for (int j : {first, first + 1})
+        {
+            const auto& site = city.sites[j];
+            V2 d = pos - site.point, f = forward(site.yaw);
+            auto separate = [&](V2 axis)
+            {
+                float car = .175f * std::abs(axis.dot(dir.side())) + .39f * std::abs(axis.dot(dir));
+                float parked = .5f * (site.w * std::abs(axis.dot(f.side())) + site.d * std::abs(axis.dot(f)));
+                return std::abs(axis.dot(d)) > car + parked + .015f;
+            };
+            if (!separate(f) && !separate(f.side()) && !separate(dir) && !separate(dir.side()))
+                return true;
+        }
+    }
+    return false;
+}
+
 void Transport::initTransport(V2 entrance)
 {
     // Park parallel to the closest kerb, facing with left-hand traffic.
@@ -667,7 +696,7 @@ void Transport::initTransport(V2 entrance)
                 float offset = sign > 0 ? .2f - widths.X : widths.Y - .2f;
                 V2 pos = axis + s.along.side() * offset;
                 float score = (pos - entrance).length();
-                if (score < best && isAsphalt(city.streetHeight(pos)))
+                if (score < best && isAsphalt(city.streetHeight(pos)) && !overlapsParking(city, pos, s.along))
                 {
                     sedan.model = 38;
                     sedan.pos = pos;
@@ -722,7 +751,8 @@ void Transport::drive(const Request& input)
         V2 dir = forward(sedan.dir.yaw() + input.Horizontal * step * 88);
         V2 next = sedan.pos + dir * step;
         V2 nose = next + dir * (step > 0 ? .32f : -.32f);
-        bool clear = isAsphalt(city.streetHeight(next)) && isAsphalt(city.streetHeight(nose));
+        bool clear = isAsphalt(city.streetHeight(next)) && isAsphalt(city.streetHeight(nose)) &&
+                     !overlapsParking(city, next, dir);
         auto blocked = [&](V2 pos, V2 f, float width, float length)
         {
             V2 delta = nose - pos;

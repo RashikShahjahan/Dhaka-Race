@@ -2,7 +2,7 @@
 
 Dhaka Life is an open-ended, offline life simulator. Create one character, choose a home in Dhaka and decide how to spend the day. The city keeps moving while you sleep, work, visit friends or spend an afternoon driving around.
 
-**[G13 shops and Bangla lettering](docs/banasree.md#g13-shops-and-bangla-lettering) are in the Mac build. G14 mixed traffic and parking is next.** G1–G10 established the artwork, camera and citywide checks. [G11–G18](#graphics-development-order) focus on what makes a street recognizable as Dhaka. Use Banasree, Old Dhaka, Gulshan and Hatirjheel as reference areas.
+**[G14 mixed traffic and parking](docs/banasree.md#g14-mixed-traffic-and-parking) is in the Mac build. G15 neighbourhood identity is next.** G1–G10 established the artwork, camera and citywide checks. [G11–G18](#graphics-development-order) focus on what makes a street recognizable as Dhaka. Use Banasree, Old Dhaka, Gulshan and Hatirjheel as reference areas.
 
 Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation and controls, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
 
@@ -170,6 +170,10 @@ Make Dhaka feel like a bustling miniature city. From across the street, the play
 *Tea stall concept art generated from the [current handoff](docs/g2-counter-day.png) and [Rafi’s portrait](docs/g2-panjabi-day.png). Use it as a guide to proportions, colour and mood. It shows the intended direction for the game.*
 
 ### Graphics development order
+
+**[G14](Unreal/README.md#g14-mixed-traffic-and-parking) adds 124 rickshaw stands and 105 pairs of parked cars.** In Uttara, watch a motorcycle draw alongside a sedan while a bus stops. In heavy rain it waits behind the car. In Gulshan, look for a yellow SCHOOL board at dismissal. The native tests cover pedestrian crossings, queue clearance and both full-day trips.
+
+All eight [G14 Road 5 runs](docs/banasree.md#g14-packaged-performance) met the M4 and High budgets. Only traffic counts changed from G13 outside timing and memory. One 75 ms indoor pause on M4 daylight did not recur on repeat. High monsoon stayed within budget with three extra CPU workers.
 
 **[G13 adds 32 shop windows](docs/banasree.md#g13-shops-and-bangla-lettering)** including a tin-roofed tong, a pharmacy and a coaching centre. Look for enamel signs, overlapping notices and shutter slats. The seven retail ground floors have new Bangla counter panels. All eight Local guide canopies carry the phone stripe down the front edge. The [preview](Unreal/README.md#g13-shops-and-bangla-lettering) covers ten views in daylight and rain.
 

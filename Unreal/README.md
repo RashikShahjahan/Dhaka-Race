@@ -552,6 +552,24 @@ Run the [shop preview](../docs/banasree.md#g13-shops-and-bangla-lettering) after
 
 Edit the names, taglines and paint in [Trades.json](Data/Art/Trades.json) and their displays in [shopfronts.py](shopfronts.py). Keep row order stable to preserve the shop at each address. The baker uses IDs 420–451 for the windows and 452–458 for the counter pairs. From the repository root, run `swift Tools/shopfronts.swift` to render the lettering on macOS, then `python3 Unreal/bake.py`. Run `python3 -m unittest Unreal.Tests.test_shopfronts` to check the prints and mesh bounds and `./Unreal/test-native.sh` for placement, access and canopy colours.
 
+### G14 mixed traffic and parking
+
+Run the [seven daylight views](../docs/banasree.md#g14-mixed-traffic-and-parking) from this directory. The editor writes `Saved/G14-*.png`. The native test checks each fitted bay, school pickup timing, bus doors, filtering, zebra crossings and opposing queues at adjacent junctions.
+
+```sh
+./test-native.sh --traffic
+./build-mac.sh
+./Play.command -DhakaG14 -DhakaProfile=High -RenderOffscreen -unattended -nosound
+```
+
+[Streetscape.cpp](Source/DhakaLife/Streetscape.cpp) fits two vehicles at a time on wide undivided roads. Each pair leaves a clear walking strip and reserves part of the near lane. Walk up to either rickshaw to hire it. The parked cars use the existing fleet models with seated drivers. Only your own sedan responds to the driving controls.
+
+The [Uttara sequence](Source/DhakaLife/TrafficPreview.h) starts the same three drivers on one corridor and advances the traffic simulation by 3, 5 and 11 seconds. Look for the left bus door opening, a motorcycle beside the sedan and the queue moving again. The Gulshan shot uses a pupil's scheduled dismissal. School vans are background traffic and leave the resident's own trip and fare unchanged.
+
+After `./build-mac.sh --package`, run `python3 capture-g14.py` for High and `python3 capture-g14.py --profile M4` for M4. Each run writes a gallery under `Saved/G14` and checks that the previews leave no save. Compare the motorcycle at five seconds in daylight and monsoon rain. The school view advances to dismissal, when the weather may have cleared.
+
+Run `python3 capture-g1.py --shoulders --output Saved/G14/citywide` in a fresh output directory to reproduce the [Road 5 comparison](../docs/banasree.md#g14-packaged-performance). Add `--profile High --condition rain --cpu-workers 3` and choose a different output directory for the loaded run.
+
 ### Lot editor
 
 Run `python3 bake.py --inspect "Banani 11"` and open [editor.html](Intermediate/Dhaka/editor.html) locally. Select the stall in **Find placed object** to see the bundled placement. You can substitute any district name from `places.json`. Drag to pan, scroll to zoom and select a lot. You can hide or restore it, choose another model in the same category or set a building height multiplier. The map shows footprints and override outlines. The game renders the selected models and heights after baking.

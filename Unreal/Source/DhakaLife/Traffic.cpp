@@ -90,7 +90,26 @@ float roadsidePickup(const City& city, const Agent& a, unsigned seed)
             }
         }
         if (clear)
-            return target;
+        {
+            int k = int(std::lower_bound(arc.begin() + 1, arc.end(), target) - arc.begin());
+            int id = streetId(city, a.route.nodes[k-1], a.route.nodes[k]);
+            int direction = city.edges[3*id] == a.route.nodes[k-1] ? a.sign : -a.sign;
+            const auto& street = city.streets[id];
+            if (!street.parkingWidth(direction))
+                return target;
+            // The sliding door is .22 ahead of the centre. Only skip
+            // requests whose boarding path actually meets the parked row.
+            V2 f;
+            V2 door = city.followStreet(a.route, target, a.sign, TravelWay::Lane, f) + f * .22f;
+            for (int j : {street.firstParked, street.firstParked + 1})
+            {
+                const auto& site = city.sites[j];
+                if (std::abs((door - site.point).dot(street.along)) < .5f * site.d + .18f)
+                    clear = false;
+            }
+            if (clear)
+                return target;
+        }
         target += a.sign * 12;
     }
     return a.sign > 0 ? a.route.length() : 0;
@@ -99,6 +118,55 @@ float roadsidePickup(const City& city, const Agent& a, unsigned seed)
 unsigned stopSeed(const Agent& a)
 {
     return weatherSeed(a.identity() ^ int(a.distance * 4) ^ (a.sign * 7919));
+}
+
+// A pupil's scheduled dismissal supplies an ambient van on the same
+// corridor. Keep the actual pupil's journey, fares and inventory independent.
+constexpr float SchoolDwell = 32;
+void collectPupils(Vehicle& van, float remaining)
+{
+    auto& d = van.driver;
+    d.velocity = d.waiting = d.conflict = 0;
+    d.pickup = -1;
+    d.dwell = remaining;
+    d.brake = Brake::Stop;
+    d.braking = true;
+    d.indicator = -1;
+    van.riders = 2;
+}
+
+// Sample the approaching or waiting van only when promoting distant
+// traffic. After that the normal queue, braking and signal rules take over.
+void schoolVan(const City& city, const Citizen& pupil, float minute, Vehicle& v)
+{
+    const auto& visit = pupil.first;
+    if (visit.purpose != School || pupil.primary.category != "School")
+        return;
+    float elapsed = 60 * (minute - (visit.end() - visit.travel));
+    if (elapsed < -180 || elapsed >= SchoolDwell)
+        return;
+    const auto& road = pupil.primary;
+    for (int k = int(road.nodes.size()) - 1; k > 0; --k)
+    {
+        int id = streetId(city, road.nodes[k-1], road.nodes[k]);
+        const auto& s = city.streets[id];
+        // Stay on a straight, unoccupied kerb within 80 m of the school.
+        float stop = road.cumulative[k] - 2.f / Units;
+        if (road.length() - stop > 80)
+            break;
+        if (s.length < 4 || s.divided || s.parkingSide || (city.edges[id*3+2] & 8))
+            continue;
+        float distance = stop + std::min(0.f, elapsed) * 3;
+        if (distance <= 0)
+            return;
+        v = Vehicle{v.route, 39, 1, distance};
+        v.driver.schoolRun = true;
+        v.driver.pickup = stop;
+        v.driver.velocity = 3;
+        if (elapsed >= 0)
+            collectPupils(v, SchoolDwell - elapsed);
+        return;
+    }
 }
 
 // Intermediate household stops are by request. Pick the nearest exit or
@@ -368,13 +436,16 @@ void Transport::syncTraffic()
         float phase = std::fmod((sim.clock % 1440 + sim.fraction) * cruise * 60 + seed % 4096, 2 * route.length());
         int sign = phase < route.length() ? 1 : -1;
         Vehicle v{id, model, sign, sign > 0 ? phase : 2 * route.length() - phase};
-        v.pos = city.followStreet(route, v.distance, sign, TravelWay::Lane, v.dir);
+        v.driver.velocity = cruise * .55f;
+        if (id % 2 == 0)
+            schoolVan(city, population.people[id / 2], sim.clock % 1440 + sim.fraction, v);
+        v.pos = city.followStreet(route, v.distance, v.sign, TravelWay::Lane, v.dir);
         if (v.bus())
             v.riders = 6 + seed % 30;
         float range = (v.pos - avatar.center).length();
         if (range > 48 || (!entering && range < 32) || range < 1.15f)
             continue;
-        v.driver.velocity = cruise * .55f * sim.weather.trafficFactor();
+        v.driver.velocity *= sim.weather.trafficFactor();
         arriving.emplace_back(range, v);
     }
     std::sort(arriving.begin(), arriving.end(), [](const auto& a, const auto& b)
@@ -529,8 +600,9 @@ void Transport::trafficStep(float dt, float time, bool local)
         a.street = streetId(city, route.nodes[k - 1], route.nodes[k]);
         const auto& s = city.streets[a.street];
         // Left-hand lanes occupy one half of the actual kerb-to-kerb width.
-        a.laneRoom = std::max(0.f, .25f * std::min(s.widths[0].X + s.widths[0].Y,
-                                                   s.widths[1].X + s.widths[1].Y) - a.halfWidth - .015f);
+        int direction = route.nodes[k - 1] == city.edges[3*a.street] ? a.sign : -a.sign;
+        float lane = .25f * std::min(s.widths[0].X + s.widths[0].Y, s.widths[1].X + s.widths[1].Y);
+        a.laneRoom = std::max(0.f, lane - .5f * s.parkingWidth(direction) - a.halfWidth - .015f);
         a.cruise *= .92f + .16f * driver.aggression;
         a.cruise = std::min(a.cruise, s.width < .45f ? 3.5f : s.width < .7f ? 5.f : 8.f);
         a.cruise /= congestion(city, a.street, sim.clock) * city.crowdDelay(a.street, events);
@@ -540,8 +612,9 @@ void Transport::trafficStep(float dt, float time, bool local)
         {
             if (driver.pickup < 0)
                 driver.pickup = a.service ? requestedStop(*a.service, population) : roadsidePickup(city, a, stopSeed(a));
-            a.restrictTo((driver.pickup - a.distance) * a.sign * Units, Brake::Stop);
         }
+        if (driver.pickup >= 0)
+            a.restrictTo((driver.pickup - a.distance) * a.sign * Units, Brake::Stop);
         if (driver.junction >= 0)
         {
             int node = driver.junction;
@@ -609,6 +682,18 @@ void Transport::trafficStep(float dt, float time, bool local)
             // Cars in the same stream may follow at normal headway. A
             // different turn or crossing approach must wait for the tail.
             a.admitted = a.movement == (owner.driver.junction == a.next ? owner.driver.movement : owner.movement);
+            // On a link shorter than the two junction aprons, opposite
+            // streams can each own one box while already past the next
+            // stop line. After a full signal cycle of standstill let straight
+            // traffic clear the link in its own lane if each is waiting
+            // for the other's box. Keep normal yield rules before the line.
+            if (!a.admitted && a.stop < -.01f && !a.turn && a.driver.junction >= 0 &&
+                owner.next == a.driver.junction && owner.stop < -.01f && owner.driver.brake == Brake::Junction &&
+                a.driver.brake == Brake::Junction && a.dir.dot(owner.dir) < -.8f &&
+                a.driver.waiting >= 40 && owner.driver.waiting >= 40 &&
+                owner.driver.junction == a.next && owner.driver.movement.second == a.driver.junction &&
+                a.driver.movement.second == a.next)
+                a.admitted = true;
             if (!a.admitted)
                 a.restrictTo(a.stop, Brake::Junction);
         }
@@ -737,7 +822,7 @@ void Transport::trafficStep(float dt, float time, bool local)
             driver.dwell = std::max(0.f, driver.dwell - dt);
             driver.brake = Brake::Stop;
             driver.braking = true;
-            driver.indicator = a.bus() ? (driver.dwell < 1.5f ? 1 : -1) : 0;
+            driver.indicator = a.bus() || driver.schoolRun ? (driver.dwell < 1.5f ? 1 : -1) : 0;
             continue;
         }
         float acceleration = (a.bus() ? 1.1f : a.motorcycle() ? 2.5f : 1.8f) * grip *
@@ -758,7 +843,7 @@ void Transport::trafficStep(float dt, float time, bool local)
             driver.indicator = a.turn;
         if (!a.turn && std::abs(a.lateral - driver.shift) > .035f)
             driver.indicator = a.lateral > driver.shift ? 1 : -1;
-        if (a.bus() && a.reason == Brake::Stop && clearance < 26)
+        if ((a.bus() || (driver.schoolRun && driver.pickup > 0)) && a.reason == Brake::Stop && clearance < 26)
             driver.indicator = -1;
         driver.brake = safe <= a.cruise || driver.velocity < .1f ? a.reason
                        : pace < .88f || a.depth > 3 ? Brake::Weather : Brake::None;
@@ -775,7 +860,7 @@ void Transport::trafficStep(float dt, float time, bool local)
             driver.movement = a.movement;
         }
         a.distance = std::clamp(a.distance + a.sign * travel, 0.f, a.route.length());
-        if (a.bus() && driver.pickup > 0 && driver.pickup < a.route.length() &&
+        if (driver.pickup > 0 && driver.pickup < a.route.length() &&
             std::abs(a.distance - driver.pickup) < .001f)
         {
             if (a.service)
@@ -784,6 +869,8 @@ void Transport::trafficStep(float dt, float time, bool local)
                 const auto& arc = a.route.cumulative;
                 stopAt(*a.service, int(std::lower_bound(arc.begin(), arc.end(), a.distance) - arc.begin()));
             }
+            else if (driver.schoolRun)
+                collectPupils(*a.car, SchoolDwell);
             else
                 roadsidePause(a);
         }
@@ -799,7 +886,11 @@ void Transport::trafficStep(float dt, float time, bool local)
             else
             {
                 a.sign *= -1;
+                bool returning = driver.schoolRun && a.sign < 0;
+                if (driver.schoolRun && !returning)
+                    a.car->riders = 0;
                 driver = {};
+                driver.schoolRun = returning;
                 driver.dwell = 2;
             }
         }

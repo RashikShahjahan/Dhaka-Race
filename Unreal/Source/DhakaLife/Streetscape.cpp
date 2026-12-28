@@ -199,6 +199,65 @@ bool fitPavement(City& city, V2 kerb, V2 out, int model)
     return true;
 }
 
+// Leave the outer tyres on paving and reserve the inner part of the bay
+// in the traffic lane. Both vehicles must fit before either becomes a site.
+void fitParking(City& city)
+{
+    for (int i = 0; i < int(city.streets.size()); ++i)
+    {
+        auto& s = city.streets[i];
+        if (s.width < .94f || s.divided || s.length < 5.6f || (city.edges[3*i+2] & 8))
+            continue;
+        unsigned seed = weatherSeed(i + 14000);
+        if (seed % 4 == 0)
+            continue;
+        bool stand = seed & 4;
+        constexpr int cars[] = {38, 40, 42};
+        int first = (seed >> 4) % 3;
+        int side = seed & 8 ? 1 : -1;
+        for (int attempt = 0; attempt < 4; ++attempt, side = -side)
+        {
+            float along = 2.8f + (s.length - 5.6f) * ((seed >> 16) / 65535.f);
+            seed = weatherSeed(seed);
+            V2 out = s.along.side() * side, facing = s.along * -side;
+            V2 kerb = s.start + s.along * along + out * s.width;
+            Site pair[2];
+            bool clear = true;
+            for (int k : {0, 1})
+            {
+                int model = stand ? 21 : cars[(first + k) % 3];
+                const auto& mesh = city.meshes.at(model);
+                float scale = Vehicle::scaleFor(model);
+                V3 size = mesh.size * scale;
+                // The cycle's front wheel extends further than its rear.
+                size.Z += 2 * std::abs(mesh.pivot.Z) * scale;
+                float offset = .12f - .5f * size.X;
+                V2 point = kerb + facing * ((2*k - 1) * (stand ? .41f : .51f));
+                pair[k] = {point + out * offset, facing.yaw(), size.X, size.Y, size.Z, model};
+                clear &= size.X - .12f < Street::BayWidth && clearPad(city, pair[k]);
+            }
+            float span = stand ? 1.7f : 2.1f;
+            if (!clear || !clearPad(city, {kerb + out * WalkingOffset, facing.yaw(), .2f, .4f, span, 21}))
+                continue;
+            for (int j = -4; j <= 4; ++j)
+            {
+                V2 p = kerb + facing * (span * j / 8);
+                const Street* surface = nullptr;
+                clear &= isAsphalt(city.streetHeight(p - out * .09f, &surface)) && surface == &s &&
+                         city.streetHeight(p + out * .04f) == PavingHeight &&
+                         city.streetHeight(p + out * WalkingOffset) == PavingHeight;
+            }
+            if (!clear)
+                continue;
+            s.firstParked = int(city.sites.size());
+            s.parkingSide = side;
+            for (auto& site : pair)
+                addPad(city, site);
+            break;
+        }
+    }
+}
+
 void fitFrontages(City& city)
 {
     // Use existing spans. Keep racks off crossings and away from crowns,
@@ -592,6 +651,7 @@ void City::dressStreets()
             fitCounter(*this, site, stop);
 
     fitStreetEdges(*this);
+    fitParking(*this);
     siteDetail.resize(sites.size());
 
     // A block shares a planting mix. Use the tree position, never the

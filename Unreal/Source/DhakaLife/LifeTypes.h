@@ -245,14 +245,14 @@ constexpr int Condenser = 940, RustedCondenser = 941, WideShutter = 942, NarrowS
 constexpr int FirstVendor = 56, DesignCount = FirstVendor + 2;
 constexpr int Frontage = 960, TeaCart = 980, ParkedBike = 981, Bricks = 982, Tank = 983, Extension = 984;
 constexpr int Bicycle = 985, BenchPot = 986, FruitCart = 987, NoticeBin = 988, UtilityPole = 989, CableSpan = 990;
-constexpr int DrainCovers = 552, GarageRamp = 553, Transformer = 554;
+constexpr int DrainCovers = 552, GarageRamp = 553, Transformer = 554, SchoolBoard = 555;
 // Inset trade windows and paired counter displays in shopfronts.py.
 constexpr int FirstShopWindow = 420, FirstCounter = 452, LastCounter = FirstCounter + 6;
 inline bool pavementSurface(int id) { return id == DrainCovers || id == GarageRamp; }
 inline bool streetAddition(int id)
 {
     return (id >= Frontage && id <= CableSpan) || (id >= FirstShopWindow && id <= LastCounter) ||
-           pavementSurface(id) || id == Transformer;
+           pavementSurface(id) || id == Transformer || id == SchoolBoard;
 }
 
 // Shared with buildings.py. The site and save-game records stay unchanged.
@@ -291,7 +291,9 @@ inline bool buildingModule(int id)
 
 struct Site
 {
-    bool solid() const { return model <= 16 || model == 19 || model == 21 || (model >= TeaCart && model <= NoticeBin); }
+    bool parkedCar() const { return model == 38 || model == 40 || model == 42; }
+    bool solid() const { return model <= 16 || model == 19 || model == 21 || parkedCar() ||
+                                (model >= TeaCart && model <= NoticeBin); }
     V2 point;
     float yaw, w, h, d;
     int model;
@@ -343,6 +345,11 @@ struct Street
     float length, width, slope[2], setback[2];
     bool divided;
     uint8_t basinSeed = 0;
+    // Two consecutive sites share a bay on one side of the link.
+    int8_t parkingSide = 0;
+    int firstParked = -1;
+    static constexpr float BayWidth = .26f;
+    float parkingWidth(int direction) const { return parkingSide == -direction ? BayWidth : 0.f; }
     float waterDepth(V2 point, const Weather& weather) const; // centimetres
     V2 deliveryLane() const { return (start + end) * .5f + along.side() * (width * .72f); }
     bool flooded(const Weather& w) const { return waterDepth(deliveryLane(), w) >= 12; }
@@ -516,6 +523,7 @@ struct Driver
     float rolling = 0, conflict = 0, pickup = -1;
     int indicator = 0; // -1 left, +1 right
     bool braking = false;
+    bool schoolRun = false;
     float acceleration = 0; // filtered longitudinal acceleration for suspension pitch (m/s²)
     bool wantsHorn() const { return conflict > 0 && conflict >= patience; }
 };
@@ -527,7 +535,8 @@ struct Vehicle
     Driver driver{};
     int riders = 0;
     bool bus() const { return model >= 30 && model <= 35; }
-    float scale() const { return model == 21 ? .722f : bus() ? 1.f : .87f; }
+    static float scaleFor(int id) { return id == 21 ? .722f : id >= 30 && id <= 35 ? 1.f : .87f; }
+    float scale() const { return scaleFor(model); }
 };
 enum class Behaviour { Walk, Check, Yield, Cross, Greet, Converse, Browse, Order, SeekShelter, Shelter, LeaveShelter };
 struct ResidentState

@@ -761,3 +761,54 @@ The Mac Development package ran the [shoulder replay](../Unreal/README.md#should
 | High | Monsoon | 19.97 | 23.07 | 23.69 | 0 | 3,864 | 7.12% |
 
 All 96 camera checkpoints and all 13,046 frame records matched G12 outside timing and memory. One of the 12,526 measured intervals exceeded 50 ms. It took 170.60 ms at the apartment gate on frame 269 of M4 daylight. All 3,224 driving intervals stayed below 50 ms. A fresh M4 daylight run peaked at 4,029 MiB and its longest interval was 31.00 ms. The cause of the first pause remains open.
+
+## G14 mixed traffic and parking
+
+The [daylight preview](../Unreal/README.md#g14-mixed-traffic-and-parking) runs in the Mac editor on High at 1440 × 900. The generator fitted 124 stands with two hireable rickshaws each and 105 bays with two parked cars each. It checks both vehicle footprints and the walking strip beside them. On these streets, passing traffic keeps clear of the parked row even when the camera faces away.
+
+| Banasree | Lalbagh | Gulshan |
+| --- | --- | --- |
+| [![Cars waiting along the kerb](g14-banasree.jpg)](g14-banasree.jpg) | [![A pair of hireable rickshaws](g14-lalbagh.jpg)](g14-lalbagh.jpg) | [![Two pupils in a school van at dismissal](g14-school.jpg)](g14-school.jpg) |
+
+The Gulshan van follows a school route at the end of the pupil's scheduled stay. The driver stops for 32 simulated seconds and signals before leaving with two passengers. The sign and passengers are scenery. The resident keeps their own travel plan.
+
+### Uttara queue
+
+[Two rickshaws wait across the road](g14-stand.jpg) from the bus stop. The [controlled replay](../Unreal/Source/DhakaLife/TrafficPreview.h) starts a bus, a sedan and a motorcycle on the same corridor. The bus receives a stop request. The other drivers choose their own speed and position.
+
+| 3 seconds | 5 seconds | 11 seconds |
+| --- | --- | --- |
+| [![The left bus door slides open](g14-boarding.jpg)](g14-boarding.jpg) | [![A motorcycle filters past the sedan](g14-filter.jpg)](g14-filter.jpg) | [![The bus pulls away beside the stand](g14-depart.jpg)](g14-depart.jpg) |
+
+At 20 seconds all three drivers had passed the stop and were moving faster than 1 m/s. In the [packaged monsoon replay](g14-filter-rain.jpg), the rider waits behind the sedan at five seconds. All three vehicles pass the stop within 30 seconds in rain.
+
+The [native traffic tests](../Unreal/Tests/Traffic.cpp) walk the pavement beside all 229 pairs of vehicles. In both dry weather and rain, a bus and motorcycle yield for 50 simulated seconds at a zebra crossing and clear the junction once the walker leaves. A separate check puts a parking bay beside the bus door and verifies that the driver moves the stop farther along the road.
+
+### Access and replay checks
+
+On the rainy walk from Hatirjheel, two opposing drivers held adjacent junctions and each waited for the other to move. The junctions were so close that both drivers had already passed the next stop line. After 40 simulated seconds of mutual waiting, straight traffic can now clear that short link in its own lane. Turning traffic still yields.
+
+Both [full-day trips](../Unreal/Tests/Day.cpp) returned home and reloaded at 06:00. The drive to Hatirjheel took 30 game minutes in dry weather and 41 in rain. All eight native Road 5 runs restored the parked sedan and Tk 20 tea purchase. The city checks covered 201 spawns, 450 apartment entrances and 600 Local guide approaches.
+
+The packaged apartment and street HUD showed the movement, home and driving prompts. The [G14 gallery](../Unreal/capture-g14.py) captured seven views on each profile in both daylight and monsoon runs. The separate 28-view district survey had two blocked cameras. Foliage fills the Mirpur close-up at frame 36, and a wall and planter obscure Banasree at frame 76. Use frame 46 for the street in both districts.
+
+### G14 packaged performance
+
+All eight [Road 5 shoulder replays](../Unreal/README.md#shoulder-camera-playtest) met the [timing and memory budgets](#provisional-budgets-for-the-next-graphics-pass). The Mac Development package ran at 1440 × 900 on a 16 GiB Apple M4 with isolated saves, HUD, audio and VSync off. M4 night peaked at 4,026 MiB, leaving 70 MiB of headroom.
+
+| Profile | Condition | Median ms | Route 95th ms | Drive 95th ms | Over 50 ms | Peak MiB | Background CPU |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4 | Daylight | 8.65 | 9.64 | 9.15 | 1 | 3,805 | 13.36% |
+| High | Daylight | 12.50 | 14.09 | 13.68 | 0 | 3,798 | 11.71% |
+| M4 | Sunset | 9.98 | 11.39 | 11.79 | 0 | 3,756 | 11.34% |
+| High | Sunset | 15.62 | 17.90 | 18.56 | 0 | 3,809 | 11.59% |
+| M4 | Night | 9.63 | 10.79 | 10.96 | 0 | 4,026 | 7.63% |
+| High | Night | 15.29 | 16.93 | 17.41 | 0 | 3,794 | 3.07% |
+| M4 | Monsoon | 8.39 | 9.40 | 9.20 | 0 | 3,785 | 3.33% |
+| High | Monsoon | 17.15 | 19.79 | 20.02 | 0 | 3,875 | 2.19% |
+
+All 96 camera views matched [G13](#g13-packaged-performance) in position and orientation. Across 13,046 frame records, the only differences outside timing and memory were vehicle counts and how many vehicles were moving. Eight night checkpoints changed their moving count, four on each profile. Route and driving 95th percentiles fell in all eight runs, though traffic and background CPU load also varied.
+
+One of 12,526 measured intervals exceeded 50 ms. Frame 106 inside the apartment took 75.26 ms on M4 daylight. All 3,224 driving intervals stayed below 50 ms. A fresh M4 daylight run peaked at 4,029 MiB and the longest interval was 25.85 ms. The cause of the pause remains open.
+
+With three extra CPU workers, High monsoon averaged 32.06% background CPU and peaked at 3,858 MiB. The route and drive 95th percentiles were 22.34 and 22.25 ms. The longest interval was 33.33 ms. Both repeats matched their original G14 frame records outside timing and memory.

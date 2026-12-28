@@ -290,6 +290,24 @@ void appendBox(Mesh& mesh, V3 p, float w, float h, float depth, int color)
     face(p + y, x, z, {0, 1, 0}, rgb(color));
 }
 
+Mesh schoolBoard()
+{
+    Mesh m;
+    m.size = {.26f, .08f, .03f};
+    appendBox(m, {-.13f, 0, -.012f}, .26f, .08f, .024f, Palette::Ink);
+    appendBox(m, {-.125f, .005f, -.014f}, .25f, .07f, .028f, Palette::Mango);
+    // SCHOOL, readable from both ends of the van.
+    constexpr const char* letters[] = {"111100111001111", "111100100100111", "101101111101101",
+                                       "111101101101111", "111101101101111", "100100100100111"};
+    for (int side : {-1, 1})
+        for (int j = 0; j < 6; ++j)
+            for (int i = 0; i < 15; ++i)
+                if (letters[j][i] == '1')
+                    appendBox(m, {side * (11 - 4*j - i%3) * .01f - .005f, .015f + (4 - i/3) * .01f,
+                                  side > 0 ? .014f : -.015f}, .01f, .01f, .001f, Palette::Ink);
+    return m;
+}
+
 // A sagging cord mounted to the two ends of the shop canopy. Reuse one
 // instanced mesh per palette and stretch it to the actual frontage width.
 Mesh garland(int style)
@@ -456,7 +474,8 @@ Mesh signalHead(int lit)
 }
 } // namespace
 
-void Scene::drawVehicle(int model, V2 point, V2 dir, float scale, const Driver& driver, int riders)
+void Scene::drawVehicle(int model, V2 point, V2 dir, float scale, const Driver& driver, int riders,
+                        bool roadsideStop)
 {
     bool bus = model >= 30 && model <= 35;
     V3 origin = at(point, std::max(.025f, city.streetHeight(point)));
@@ -526,17 +545,20 @@ void Scene::drawVehicle(int model, V2 point, V2 dir, float scale, const Driver& 
     };
     constexpr V3 full{1, 1, 1};
 
-    // Doors ride the suspension like the seats. Only slide the leaf on
-    // the boarding side of the stopped service, before the first step.
+    // Ambient buses use the left kerb. A player's transfer controls the
+    // actual boarding side on a playable service.
     if (bus)
     {
         const auto& t = avatar.transfer;
         bool boarding = (t.phase == Transfer::EnterBus || t.phase == Transfer::ExitBus) &&
                         (point - t.vehicle).length() < .001f;
         float u = boarding ? std::clamp((t.progress() - .05f) / .31f, 0.f, 1.f) : 0;
+        if (roadsideStop)
+            u = std::clamp((driver.dwell - .75f) / .75f, 0.f, 1.f);
         float slide = -.224f * u * u * (3 - 2 * u);
-        mounted(907, {0, 0, t.side < 0 ? slide : 0}, full);
-        mounted(908, {0, 0, t.side > 0 ? slide : 0}, full);
+        bool left = roadsideStop || t.side < 0;
+        mounted(907, {0, 0, left ? slide : 0}, full);
+        mounted(908, {0, 0, left ? 0 : slide}, full);
 
         // Match the six rows in transit_cabin, leaving the stepwell clear.
         constexpr float rows[] = {.444f, .006f, -.154f, -.314f, -.474f, -.634f};
@@ -548,6 +570,14 @@ void Scene::drawVehicle(int model, V2 point, V2 dir, float scale, const Driver& 
             mounted(45 + (seed >> 8) % 2, {i % 2 ? -.15f : .15f, eye, rows[i / 2]},
                     full, int((seed >> 12) % 17) - 8);
         }
+    }
+    else if (model == 39 && driver.schoolRun)
+    {
+        if (!city.meshes.count(SchoolBoard))
+            city.meshes.emplace(SchoolBoard, schoolBoard());
+        mounted(SchoolBoard, {0, .433f, .076f}, full);
+        for (int i = 0; i < std::min(2, riders); ++i)
+            mounted(45 + i, {i ? .087f : -.087f, .337f, -.337f}, {.82f, .82f, .82f});
     }
     else if (model == 36)
     {
@@ -1006,6 +1036,8 @@ void Scene::street()
                     else
                         draw(22, at(s.point), s.yaw, {1, 1, s.d / 6});
                 }
+                else if (s.parkedCar())
+                    drawVehicle(s.model, s.point, forward(s.yaw), Vehicle::scaleFor(s.model), {}, 0);
                 else if (s.model == 21)
                 {
                     // The boarding pass draws this particular cycle with its riders.
@@ -1092,7 +1124,9 @@ void Scene::street()
                     continue;
             }
             auto body = draws.size();
-            drawVehicle(car.model, car.pos, car.dir, car.scale(), car.driver, car.model == 21 ? 1 : car.riders);
+            drawVehicle(car.model, car.pos, car.dir, car.scale(), car.driver, car.model == 21 ? 1 : car.riders,
+                        car.bus() && car.driver.dwell > 0 && car.distance > 0 &&
+                        car.distance < population.corridorRoute(car.route).length());
             if (car.model == 21)
             {
                 V2 saddle = Rickshaw::mount(draws[body], Rickshaw::Saddle).flat();

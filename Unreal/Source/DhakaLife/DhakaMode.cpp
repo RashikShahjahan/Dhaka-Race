@@ -3,6 +3,7 @@
 #include "AnimationPreview.h"
 #include "InteriorPreview.h"
 #include "GuidePreview.h"
+#include "TrafficPreview.h"
 #include "InterfaceArt.h"
 #include "Rickshaw.h"
 #include "Soundscape.h"
@@ -95,8 +96,18 @@ static constexpr FStreetView ShopViews[] = {
     {TEXT("Flowers"), 577.426f, 1254.037f, .36f, 23, -3, .41f, true},
     {TEXT("Sari"), 1904.593f, 1089.746f, .36f, 255, -3, .41f, true},
 };
+static constexpr FStreetView TrafficViews[] = {
+    {TEXT("Banasree"), 3813.48f, 4134.89f, .24f, -28, 20, .72f, true},
+    {TEXT("Lalbagh"), -1853.76f, 9495.07f, .23f, 166, 16, .62f, true},
+    {TEXT("Stand"), 7.22f, -7087.66f, .24f, -66, 16, .68f, true},
+    {TEXT("Boarding"), 24.58f, -7083.8f, .32f, -86, 8, .35f, true},
+    {TEXT("Filter"), 23.7f, -7102.95f, .25f, 69, 34, .59f, true},
+    {TEXT("Depart"), 23.4f, -7081.0f, .30f, 18, 34, 1.10f, true},
+    {TEXT("School"), 1886.91f, 1572.31f, .25f, -63, 21, .52f, true},
+};
 static TConstArrayView<FStreetView> StreetPassViews(int32 Pass)
 {
+    if (Pass == 14) return TrafficViews;
     if (Pass == 13) return ShopViews;
     if (Pass == 12) return PavementViews;
     return BuildingViews;
@@ -238,7 +249,8 @@ bool FDhakaStage::Start()
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
-    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG13")) ? 13 :
+    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG14")) ? 14 :
+                 FParse::Param(FCommandLine::Get(), TEXT("DhakaG13")) ? 13 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG12")) ? 12 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG11")) ? 11 : 0;
     if (StreetPass && ReplayCondition.IsEmpty())
@@ -804,6 +816,19 @@ void FDhakaStage::Tick(float Dt)
                                                   : Dhaka::Banasree::street(View.X, 0);
                     Game.avatar.yaw = View.Map ? View.Turn : Dhaka::Banasree::axis(View.X).yaw() + View.Turn;
                     Game.avatar.zoom = View.Size;
+                    if (StreetPass == 14)
+                    {
+                        Game.transport.traffic.clear();
+                        Game.transport.refreshIn = 0;
+                        if (Index >= 3 && Index <= 5)
+                            Dhaka::TrafficPreview::queue(Game, Index == 3 ? 3 : Index == 4 ? 5 : 11);
+                        if (Index == 6)
+                        {
+                            const auto& School = Game.population.people.at(150).first;
+                            Game.sim.clock = Game.sim.clock / 1440 * 1440 + School.end() - School.travel;
+                            Game.population.updatePeople();
+                        }
+                    }
                 }
                 Input.Dt = .05f;
             }

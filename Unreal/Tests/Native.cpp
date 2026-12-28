@@ -3413,7 +3413,7 @@ int main(int argc, char** argv)
     assert(g.city.places.size() == 201 && !g.city.sites.empty() && g.city.nodes.size() == 121923);
     for (const auto& site : g.city.sites)
     {
-        assert(((site.model >= 1 && site.model <= 22) || streetAddition(site.model)) &&
+        assert(((site.model >= 1 && site.model <= 22) || streetAddition(site.model) || site.parkedCar()) &&
                site.w > 0 && site.h > 0 && site.d > 0);
         assert(std::isfinite(site.point.dot(site.point)) && std::isfinite(site.yaw));
         assert(std::isfinite(site.w + site.h + site.d));
