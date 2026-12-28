@@ -40,12 +40,7 @@ void FDhakaStage::Poll()
             const auto Key = Button ? EKeys::RightMouseButton : EKeys::LeftMouseButton;
             Input.Button = Button;
             if (Press(Key))
-            {
-                const double Seconds = FPlatformTime::Seconds();
-                Input.Clicks = Seconds - LastClick < .32 ? 2 : 1;
-                LastClick = Seconds;
                 Send(2);
-            }
             else if (Held(Key) && !Now.Equals(LastMouse))
                 Send(3);
             if (Owner.WasInputKeyJustReleased(Key))
@@ -93,7 +88,7 @@ void FDhakaStage::Poll()
         Send(6, 8);
     if (Press(EKeys::Hyphen))
         Send(6, '-');
-    Input.Kind = Input.Key = Input.Button = Input.Clicks = 0;
+    Input.Kind = Input.Key = Input.Button = 0;
     Input.Dx = Input.Dy = 0;
 }
 

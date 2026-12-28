@@ -64,6 +64,12 @@ struct GameUI
     string waypointName{}, lastNotice{};
     V2 waypoint{};
     float noticeTime = 0;
+    struct MapTap
+    {
+        V2 pixel{};
+        float remaining = 0;
+        int resident = -1;
+    } mapTap{};
     bool photoRequested = false;
     // Nearest frontage of each business type, refreshed on opening the directory.
     vector<Prompt> directory{};

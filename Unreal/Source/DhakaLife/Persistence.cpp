@@ -182,7 +182,7 @@ bool SaveStore::restore(Game& game) const
     if (!expect(SaveFormat) ||
         !(in >> solo >> t >> fraction >> money >> relation >> who >> style >> flags >> trips >> automatic >>
           audio >> pos.X >> pos.Y >> angle) || !(fraction >= 0 && fraction < 1) ||
-        t < 0 || t > 100000000 || money < 0 || money > 1000000000 || relation < 0 || relation > 100 ||
+        t < 0 || t > 100000000 || money < 0 || relation < 0 || relation > 100 ||
         who < 0 || who > 1 || style < 0 || style > 2 || (flags & ~27) || trips < 0 ||
         !(pos.length() < 4000) || !std::isfinite(angle))
         return false;
@@ -265,7 +265,9 @@ bool SaveStore::restore(Game& game) const
         return first >= 0 && first <= last && last <= today && days > 0 && days <= last - first + 1 &&
                (days == 1) == (first == last);
     };
-    if (!(in >> bank >> count) || bank < 0 || bank > 1000000000 || count < 0 || count > Household::Capacity)
+    // Keep the existing total limit across both accounts. A nine-digit
+    // starting wallet can pass one billion after a single commission.
+    if (!(in >> bank >> count) || bank < 0 || money > 2'000'000'000 - bank || count < 0 || count > Household::Capacity)
         return false;
     items.resize(count);
     for (auto& item : items)

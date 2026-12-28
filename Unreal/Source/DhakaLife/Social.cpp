@@ -328,7 +328,7 @@ void Population::socialMinute()
             dinner.guest < 0)
         {
             int id = key.second;
-            notices.news = people[id].name + (dinnerTime(id, avatar.center) >= 0 ?
+            notices.news = people[id].name + (dinnerTime(id, avatar.location()) >= 0 ?
                 "   “Dinner tonight?”   P / Messages / Acquaintances" : "   “Busy tonight. Let’s talk tomorrow.”");
             notices.sound("chime");
         }

@@ -2780,6 +2780,90 @@ static void validateInterface(const string& data)
     std::cout << "Interface passed, 150 home pins, hit areas, full bag and nine app icons at four resolutions" << std::endl;
 }
 
+static void validateSoloControls(const string& data, const string& file)
+{
+    Game g;
+    g.start(data, file);
+    auto& ui = g.menus;
+    auto& a = g.avatar;
+    auto& home = g.household;
+    ui.setup.money = "999999999";
+    ui.setup.finish(g);
+    auto gate = home.profile.entrance;
+    Request frame{1440, 900};
+    frame.Dt = 1.f / 60;
+    auto key = [&](int code) { g.event({1440, 900, 1, code}); };
+    auto click = [&](V2 point)
+    {
+        Request mouse = frame;
+        mouse.X = point.X;
+        mouse.Y = point.Y;
+        mouse.Kind = 2;
+        g.event(mouse);
+        g.tick(frame); // Press and release on different frames, as in the Mac input loop.
+        mouse.Kind = 4;
+        g.event(mouse);
+        g.tick(frame);
+    };
+    key(11);
+    g.tick(frame);
+    assert(g.actions.prompt.kind == Target::Home && g.actions.talk.kind != Target::None);
+    click({frame.Width - 155 * ui.ui, frame.Height - 40 * ui.ui});
+    assert(ui.panel == Panel::Phone);
+    key(7);
+    key(13);
+    g.cityView();
+    g.tick(frame);
+    assert(a.previewing && (a.center - gate).length() > 1);
+    ui.open(Panel::Businesses);
+    assert(!ui.directory.empty());
+    const auto& shop = ui.directory.front();
+    assert(std::abs(shop.score - (shop.point - gate).length()) < .001f);
+    key(7);
+    g.tick(frame);
+    // At city scale most destination clicks also hit a moving resident.
+    auto id = g.population.travellers.front();
+    auto target = g.population.people[id].pos;
+    auto pixel = g.scene.project(at(target));
+    click(pixel);
+    assert(ui.panel == Panel::None);
+    for (int i = 0; i < 22; ++i)
+        g.tick(frame);
+    assert(ui.panel == Panel::Residents && g.population.people[ui.focus].activity == Travel);
+    key(7);
+    g.tick(frame);
+    click(pixel);
+    click(pixel);
+    assert(ui.panel == Panel::None && ui.waypointName == "Map pin");
+    assert((ui.waypoint - target).length() < .001f && a.onFoot() && (a.center - gate).length() < .001f);
+
+    // An outing can interrupt a drive. The encounter must release vehicle controls.
+    key(10);
+    playerClick(g)("Plan outing");
+    key(8);
+    assert(a.driving);
+    key(4);
+    for (int i = 0; i < 100 && home.pending() < 0; ++i)
+        g.tick(frame);
+    assert(ui.panel == Panel::Encounter && a.inside && !a.driving);
+    g.answer(true);
+    key(11);
+    assert(a.onFoot());
+    home.cancel(home.selected, 0);
+    g.explore(0);
+    key(11);
+    assert(a.inside && (a.center - gate).length() < .001f);
+    assert(home.add(home.selected, home.make(Work)));
+    for (int i = 0; i < Economy::CommissionMinutes; ++i)
+        g.minute();
+    const int paid = home.budget.funds;
+    assert(paid > 1'000'000'000 && g.save());
+    home.budget.funds = 0;
+    assert(g.restore() && home.budget.funds == paid);
+    assert(std::remove(file.c_str()) == 0);
+    std::cout << "Solo phone, map clicks, outing during a drive and high-balance reload passed" << std::endl;
+}
+
 static void validateCharacterSetup(const string& data, const string& file)
 {
     Game g;
@@ -3153,6 +3237,7 @@ int main(int argc, char** argv)
     checkApartment();
     validateInteriorViews(argv[1]);
     validateInterface(argv[1]);
+    validateSoloControls(argv[1], string(argv[2]) + ".solo");
     validateStreetWeather();
     validateResidents();
     validateMannerisms();

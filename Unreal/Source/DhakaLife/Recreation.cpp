@@ -5,7 +5,7 @@ namespace Dhaka
 int GameUI::nearestClub() const
 {
     const auto& a = game.avatar;
-    V2 origin = a.inside ? game.household.profile.entrance : a.previewing ? a.streetPosition : a.center;
+    V2 origin = a.inside ? game.household.profile.entrance : a.location();
     return game.city.nearestDistrict(origin);
 }
 

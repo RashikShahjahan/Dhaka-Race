@@ -29,7 +29,7 @@ inline int renderPercent(int choice, float width, float height)
 }
 struct Request
 {
-    int Width = 0, Height = 0, Kind = 0, Key = 0, Button = 0, Clicks = 0;
+    int Width = 0, Height = 0, Kind = 0, Key = 0, Button = 0;
     float Dt = 0, X = 0, Y = 0, Dx = 0, Dy = 0, Horizontal = 0, Vertical = 0, Turn = 0;
     bool Jog = false, Sprint = false;
 };

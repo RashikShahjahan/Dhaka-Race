@@ -6,6 +6,7 @@ namespace Dhaka
 using namespace Ui;
 void GameUI::open(Panel next)
 {
+    mapTap = {};
     // Keep Back tied to the entry point. Several apps share the same pages.
     auto app = [](Panel p)
     {
@@ -764,9 +765,10 @@ void GameUI::exploration()
     const auto& talk = game.actions.talk;
     const auto kind = game.actions.prompt.kind;
     bool separate = kind != Target::None && kind != Target::Resident && kind != Target::Walker;
+    const bool paired = separate && talk.kind != Target::None;
     if (talk.kind != Target::None)
     {
-        float x = w * .5f + (separate ? 152 : -144);
+        float x = w * .5f + (paired ? 4 : -144);
         c.rect({x, h - 69, 288, 48}, ink, 242, 14);
         c.rect({x + 8, h - 61, 34, 32}, gold);
         c.label({x + 8, h - 61, 34, 32}, "T", 18, ink, true);
@@ -799,7 +801,7 @@ void GameUI::exploration()
                 c.hit({p.X - 20, y - 20, 40, 40}, [this]() { game.actions.interact(); });
             }
         }
-        float x = w * .5f - 144;
+        float x = w * .5f - (paired ? 292 : 144);
         c.rect({x, h - 69, 288, 48}, ink, 242, 14);
         c.rect({x + 8, h - 61, 34, 32}, gold);
         c.label({x + 8, h - 61, 34, 32}, "E", 18, ink, true);

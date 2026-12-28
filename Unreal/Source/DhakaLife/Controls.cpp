@@ -44,6 +44,8 @@ void Game::toggleHome()
     bool leaving = avatar.inside;
     resetView();
     avatar.inside = !leaving;
+    if (avatar.inside && household.solo())
+        avatar.center = household.profile.entrance;
     if (leaving)
     {
         if (household.solo())
@@ -133,6 +135,7 @@ void Game::mapClick(V2 p, bool twice)
     }
     else if (twice && avatar.zoom >= 10)
     {
+        menus.mapTap = {};
         if (household.solo())
         {
             menus.waypoint = point;
@@ -160,7 +163,11 @@ void Game::mapClick(V2 p, bool twice)
                 best = delta;
             }
         }
-        if (id >= 0)
+        // A traveller can be directly under the destination. Remember the
+        // person under the first click, but give a second click priority.
+        if (avatar.zoom >= 10)
+            menus.mapTap = {p, .32f, id};
+        else if (id >= 0)
         {
             menus.focus = id;
             menus.open(Panel::Residents);
@@ -169,6 +176,8 @@ void Game::mapClick(V2 p, bool twice)
 }
 void Game::event(const Request& e)
 {
+    if (e.Kind == 1 || e.Kind == 5 || (e.Kind == 2 && e.Button))
+        menus.mapTap = {};
     if (avatar.transfer)
         return;
     if (menus.panel == Panel::Match && e.Kind == 1)
@@ -230,6 +239,7 @@ void Game::event(const Request& e)
             drag = true;
         if (!drag || (menus.panel != Panel::None && menus.panel != Panel::Photo))
             return;
+        menus.mapTap = {};
         if (avatar.room)
             avatar.room.angle = std::clamp(avatar.room.angle + e.Dx * .18f, -22.f, 22.f);
         else if (avatar.inside)
@@ -252,7 +262,11 @@ void Game::event(const Request& e)
                 return;
             }
         if (menus.panel == Panel::None && !avatar.room)
-            mapClick({e.X, e.Y}, e.Clicks > 1);
+        {
+            V2 pixel{e.X, e.Y};
+            const auto& tap = menus.mapTap;
+            mapClick(pixel, tap.remaining > 0 && (tap.pixel - pixel).length() <= 6 * menus.ui);
+        }
     }
     else if (e.Kind == 5 && (menus.panel == Panel::None || menus.panel == Panel::Photo))
     {
@@ -612,6 +626,7 @@ void Game::useHome()
     case EnterGate:
         resetView();
         avatar.inside = true;
+        avatar.center = household.profile.entrance;
         avatar.homeYaw = 180;
         h.pos = {0, h.ground, 14.5f};
         h.gate = true;

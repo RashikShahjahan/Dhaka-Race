@@ -37,6 +37,8 @@ struct Player
     int riding = -1;
     bool driving = false, previewing = false;
     V2 streetPosition{};
+    // During a map or follow preview, center belongs to the camera.
+    V2 location() const { return previewing ? streetPosition : center; }
     void beginPreview()
     {
         if (!previewing)

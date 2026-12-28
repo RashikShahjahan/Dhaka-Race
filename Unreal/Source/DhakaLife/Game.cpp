@@ -28,7 +28,11 @@ void Game::start(const string& data, const string& savePath, bool apartmentMode,
     if (household.pending() >= 0)
         avatar.inside = true;
     if (avatar.inside)
+    {
         avatar.room = {};
+        if (household.solo())
+            avatar.center = household.profile.entrance;
+    }
     if (!loaded)
     {
         population.planDay();
@@ -131,8 +135,10 @@ void Game::minute(bool moveBuses, int onShift)
     }
     if (household.pending() >= 0)
     {
-        avatar.room = {};
-        avatar.inside = true;
+        // An outing can start mid-drive or while following a bus. Leave
+        // street controls behind before switching to the encounter scene.
+        if (!avatar.inside)
+            toggleHome();
         menus.open(Panel::Encounter);
     }
 }
@@ -142,6 +148,18 @@ void Game::tick(const Request& input)
     scene.screen = {float(input.Width), float(input.Height)};
     menus.ui = std::min(scene.screen.X / 1180, scene.screen.Y / 700);
     float dt = std::clamp(input.Dt, 0.f, .25f);
+    auto& tap = menus.mapTap;
+    if (input.Horizontal || input.Vertical)
+        tap = {};
+    if (tap.remaining > 0 && (tap.remaining -= dt) <= 0)
+    {
+        if (tap.resident >= 0 && avatar.zoom >= 10 && menus.panel == Panel::None)
+        {
+            menus.focus = tap.resident;
+            menus.open(Panel::Residents);
+        }
+        tap = {};
+    }
     scene.frameDt = dt;
     if (sim.speed || menus.panel == Panel::Encounter || menus.panel == Panel::Wardrobe)
         scene.faceTime += dt;

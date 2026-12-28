@@ -47,7 +47,7 @@ void GameUI::listAcquaintances()
 void GameUI::listBusinesses()
 {
     directory.clear();
-    V2 origin = game.avatar.center;
+    V2 origin = game.avatar.location();
     if (panel == Panel::Dinner)
     {
         origin = game.city.places[game.avatar.dest].spawn;
@@ -90,7 +90,7 @@ void GameUI::listBusinesses()
             if (panel == Panel::SideJobs && (shop.kind != "tea" || s.model == 19))
                 continue;
             V2 point = game.city.shopDoor(i, j);
-            directory.push_back({Target::Store, i, j, point, (point - game.avatar.center).length(), shop.name});
+            directory.push_back({Target::Store, i, j, point, (point - game.avatar.location()).length(), shop.name});
         }
     };
     for (const auto& sites : nearest)
@@ -471,7 +471,7 @@ void GameUI::drawPhone()
         }
         auto trip = game.household.make(Trip, game.avatar.dest);
         const auto& place = game.city.places[game.avatar.dest];
-        info(405, place.name + "   /   " + to_string(int((place.spawn - game.avatar.center).length() / Units)) + " m",
+        info(405, place.name + "   /   " + to_string(int((place.spawn - game.avatar.location()).length() / Units)) + " m",
              ink, 18);
         info(432, place.pastime + "   /   " + to_string(trip.duration) + " min   /   Tk " + to_string(trip.cost));
         half(0, 467, "Plan outing", schedule(trip));
@@ -499,7 +499,7 @@ void GameUI::drawPhone()
         const auto& profile = streetProfile(place);
         title(place.name);
         info(89, game.sim.service(), game.sim.openNow() ? teal : rust);
-        V2 origin = game.avatar.previewing ? game.avatar.streetPosition : game.avatar.center;
+        V2 origin = game.avatar.location();
         for (bool tea : {true, false})
         {
             LocalStop stop{district, tea};
@@ -620,8 +620,8 @@ void GameUI::drawPhone()
         for (int k = 0; k < int(game.city.places.size()); ++k)
         {
             int& best = invitations[game.city.places[k].contact];
-            if (best < 0 || (game.city.places[k].spawn - game.avatar.center).length() <
-                                (game.city.places[best].spawn - game.avatar.center).length())
+            if (best < 0 || (game.city.places[k].spawn - game.avatar.location()).length() <
+                                (game.city.places[best].spawn - game.avatar.location()).length())
                 best = k;
         }
         vector<int> trips;
@@ -1122,7 +1122,7 @@ void GameUI::drawPhone()
             azaan += "   " + timeOf(prayer);
         info(141, azaan, teal, 15);
         const auto& a = game.avatar;
-        V2 origin = a.inside ? home.profile.entrance : a.previewing ? a.streetPosition : a.center;
+        V2 origin = a.inside ? home.profile.entrance : a.location();
         auto card = [&](float y, StreetEvent event, string when)
         {
             auto spot = game.city.gathering(event, origin);
