@@ -19,6 +19,7 @@ This build reads and writes **DhakaNative10** only. An earlier save opens charac
 - Walk with WASD or the arrows. Hold Control to jog or Shift to sprint. Drag or press Q and E to turn, including while standing still. Press **C** at street zoom to cycle between the right shoulder, left shoulder and centred views. In solo play this also works at home and inside shops. The chosen side follows you through the door. Press **F** indoors to restore the wide view.
 - Press V or choose **Wardrobe** in Settings. Browse 28 looks per player and select clothing and hair colours. The household save remembers each look. Applying a purchased textile selects its colours again.
 - Scroll to zoom. Double-click the map to return to street view. Solo players pin the clicked point and return to their original position. Two-person saves move to the chosen street.
+- Press **T** to talk to the marked person, or click a nearby pedestrian, shopkeeper or customer. Pick **Say hello** or **Introduce yourself**, then choose a reply. The clock pauses during conversation. Press Escape to leave quietly or choose **Say goodbye**.
 - Walk up to a storefront, resident, parked rickshaw or boarding bus at street zoom. Tap E or click the prompt to interact. Click an action to confirm. Escape closes the menu.
 - Press I for the shared bag. In a two-person save, Tab changes who uses an item. Both controls also work at home.
 - Press M and type a place name. Select a result to pin it or plan an outing. Two-person saves also offer Explore 3D.
@@ -40,17 +41,35 @@ Parking survives a reload. Saving during a drive or ride returns you to a nearby
 
 ### Spatial sound
 
-Turn off **Music** in Settings to hear the city on its own. **Ambience** has a separate switch saved locally on this Mac. The listener follows the person on screen. Turn the camera to hear a bus, a rickshaw or a launch move between your ears. Buildings soften and muffle sounds behind them.
+In Settings, adjust **Music**, **Dialogue** (street conversations and neighbour encounters), **City** (spatial sound including crowd murmur) and **Effects** (thunder, purchases and actions) in 10% steps. These levels and the **Ambience** switch are saved on this Mac. The **Music** switch stays with the household. The switches leave the levels intact. During a voiced reply, the game eases down the music, chatter and thunder, then restores them as the line ends.
 
-At Sadarghat, listen for ferry engines and horns along the Buriganga. Follow a market street during opening hours for Bangla orders and conversations. Walk from asphalt to paving, then into a tea house. Rain patters on the roof and the street gets quieter as you walk away from the door. At home, try cooking or listening for the evening television.
+The listener follows the person on screen. Turn the camera to hear a bus, a rickshaw or a launch move between your ears. Buildings soften and muffle sounds behind them.
+
+At Sadarghat, listen for ferry engines and horns along the Buriganga. Approach a market trader during opening hours and press **T** for a conversation in Bangla. Walk from asphalt to paving, then into a tea house. Rain patters on the roof and the street gets quieter as you walk away from the door. At home, try cooking or listening for the evening television.
 
 Run `./test-native.sh --audio` to check the stereo mixer and write a listening preview to `Saved/DhakaSoundscape.wav`. The preview includes a scripted traffic crossing and five scenes driven by the simulation. It isolates ambience from the soundtrack, encounter dialogue, thunder and interface effects.
 
-[soundscape.py](soundscape.py) builds the mono source clips during `prepare.py` using Python and FFmpeg. Street and shop exchanges, the crowd and the cricket broadcast use 14 [human recordings](Data/Bangla/CREDITS.txt) from OpenSLR. The eight exchanges combine individual readings at their original pitch. The rain line plays during rain and the request for directions plays near Dhanmondi. The ten named neighbours each use a different OpenSLR 53 speaker. [contacts.json](Data/City/contacts.json) sets the English translation, the reply, the shared activity and the number of the [voice file](Data/Media/Voices). Use **Listen again** on the phone to replay the line before answering. The speaker IDs, original transcripts and edits are in [CREDITS.txt](Data/Bangla/CREDITS.txt).
+[soundscape.py](soundscape.py) builds the mono source clips during `prepare.py` using Python and FFmpeg. [prepare.py](prepare.py) stages [80 replies in colloquial Dhaka Bangla](Data/Media/Dialogue/CREDITS.txt) as mono 44.1 kHz PCM. The game shares eight fictional voices generated with OpenAI Sound across the city. [Dialogue.h](Source/DhakaLife/Dialogue.h) assigns a resident the same voice on the street and at dinner, and a vendor the same voice outside and inside the shop. Assignments survive reloading without changing the save format. Ask about the speaker’s interests or cricket for a follow-up question. The rain topic appears during rain. Directions and personal details appear as text. Streets, shops and televisions do not start spoken exchanges on timers.
 
-Keep the [recording credits](Data/Bangla/CREDITS.txt) and [CC BY-SA 4.0 licence](Data/Bangla/LICENSE.txt) with the edited audio. The sound baker copies both into `Content/Runtime/Bangla` for distribution.
+The ten named neighbours each use a different OpenSLR 53 speaker. [contacts.json](Data/City/contacts.json) sets the English translation, the reply, the shared activity and the number of the [voice file](Data/Media/Voices). Use **Listen again** on the phone to replay the line before answering. The speaker IDs, original transcripts and edits are in [CREDITS.txt](Data/Bangla/CREDITS.txt).
+
+Keep the [recording credits](Data/Bangla/CREDITS.txt) and [CC BY-SA 4.0 licence](Data/Bangla/LICENSE.txt) with the edited audio. The sound baker copies both into `Content/Runtime/Bangla` for distribution. Keep `Content/Runtime/Foley-CREDITS.txt` alongside them. The [environmental recording credits](Data/Foley/CREDITS.txt) list the sources and edits for shoes, crowd murmur, tin roofs, frying, wet tyres, the bus and the CNG. The music stays stereo at 44.1 kHz. The 46 mono clips in the spatial bank use 7.54 MiB of 24 kHz PCM.
 
 [Soundscape.cpp](Source/DhakaLife/Soundscape.cpp) positions sources, checks rotated building footprints and follows animation contacts. [SoundMix.cpp](Source/DhakaLife/SoundMix.cpp) renders stereo on Unreal’s audio thread. The game uses up to 32 simultaneous sources plus short fades. Shops simulate the sound coming through the entrance because local traffic stops running during a visit.
+
+#### Checking the complete mix on Mac
+
+After `./build-mac.sh --package`, run these separately from `Unreal/`.
+
+```sh
+python3 capture-g1.py --audio --profile M4 --condition day
+python3 capture-g1.py --audio --profile M4 --condition rain
+./PlayPackaged.command -DhakaAudioSmoke -DhakaProfile=M4 -DhakaRecordAudio '-ExecCmds=t.MaxFPS 20'
+```
+
+The first two commands keep `DhakaMix.wav`, the game log and frame times together in a new run directory. The summary reports the peak before 16-bit conversion and rejects silence or clipping. Road 5 uses scripted movement steps, so fast playback compresses the walk.
+
+The third command stages a neighbour encounter, replays the line during thunder, walks to the Banasree tea house and drinks the purchase while the chime plays. It turns the camera at the counter for at least two minutes and runs long enough for two music loops. It uses a temporary household. Listen near 71 and 142 seconds for gaps. Add `-DhakaRecordAudio` to a normal play session for the same master recording. Quit normally to write `Saved/DhakaMix.wav` in the Mac app container. Each direct run replaces that file. Recording holds the output in memory until exit, so use short sessions.
 
 ### Phone
 
@@ -151,7 +170,7 @@ Open **P → Careers → Courier jobs and tea stalls** and pin a nearby tea shop
 
 ## Dinner with a resident
 
-In solo play, press **E** beside a named walker or at the left table of a tea shop or restaurant with a named customer. Choose **Talk to** at a table, then **Introduce yourself**. Talk again and choose **Exchange numbers**. A message arrives about half an hour later in game time. You can also initiate plans yourself.
+In solo play, press **E** beside a named walker or at the left table of a tea shop or restaurant with a named customer. Choose **Talk to** at a table, then **Introduce yourself**. Choose **Exchange numbers** in the same conversation. A message arrives about half an hour later in game time. You can also initiate plans yourself.
 
 1. Select an area such as Rampura in **Maps**. Open **P → Messages → Acquaintances**, choose your contact and tap **Dinner plans**.
 2. Choose a restaurant and time. The guest needs a free hour plus estimated travel time around their other commitments. Dinner starts at 18:00 or later. You can decline, or use **Calendar** to cancel or pin the entrance again.
@@ -190,7 +209,7 @@ The clock pauses while the menu is open. Spending respects money reserved for ho
 
 - Most counters open from 06:15 through 21:50, with [calendar changes](#city-events) in solo play. The bag holds six purchases. Food and drinks restore needs. Gifts go to the other housemate. Applying a textile consumes it and changes the selected character’s clothing colours.
 - At a bank, transfer Tk 100 or 500 between the household wallet and savings. A salon visit improves cleanliness and mood. A free housemate with at least 25 energy can earn Tk 53 for an hour of packing at a mill.
-- Introduce yourself to a scheduled walker, view their day or ask for the bearing and straight-line distance to a landmark. Each resident remembers conversations and gifts separately for each housemate. Background walkers can give directions.
+- Introduce yourself to a scheduled walker, view their day or ask for the bearing and straight-line distance to a landmark. Each resident remembers conversations and gifts separately for each housemate. Background walkers can chat and give directions. Only named residents keep relationship history.
 - Parked rickshaws and travel agencies offer up to four nearby destinations. In two-person saves, choosing a fare advances time and moves the player to the destination. Tap E beside a household bus while it boards to ride to the terminal. Escape or walking gets you off early.
 
 [Interactions.cpp](Source/DhakaLife/Interactions.cpp) builds the actions for the current target. [shops.json](Data/City/shops.json) sets sign positions and names. [stock.json](Data/City/stock.json) maps sign names or shop types to up to five [catalog](Data/City/catalog.json) IDs. A sign name takes precedence. Keep item IDs stable across saves.

@@ -1,4 +1,6 @@
 #include "Soundscape.h"
+#include "Dialogue.h"
+#include "AudioPreview.h"
 #include <cassert>
 #include <fstream>
 #include <iostream>
@@ -14,40 +16,252 @@ static const Soundscape::Source* find(const Soundscape& mix, const string& name)
     return nullptr;
 }
 
+static void noDialogue(const Soundscape& mix)
+{
+    for (auto& source : mix.sources())
+        for (auto name : {"hello", "goodbye", "tea", "coffee", "bill", "weather", "directions", "cricket"})
+            assert(source.sample->name != name);
+}
+
 static void verifySpeech()
 {
     Game g;
     Soundscape mix("Content/Runtime/Ambience");
     g.scene.animationDt = .05f;
     g.city.places.emplace_back().kind = "district";
+    g.city.places[0].name = "Dhanmondi";
     g.population.people.resize(1);
-    g.population.people[0].pos = {};
     g.population.nearby[0].task = Behaviour::Converse;
-    int lastId = 0;
-    string previous;
-    for (int phase = 0; phase < 4; ++phase)
+    for (int i = 0; i < 960; ++i)
     {
-        const bool inDhanmondi = phase >= 2, raining = phase % 2;
-        g.city.places[0].name = inDhanmondi ? "Dhanmondi" : "Mirpur";
-        g.sim.weather.rain = raining ? .5f : 0;
-        std::set<string> heard;
-        for (int step = 0; step < 2400; ++step)
-        {
-            mix.update(g, .25f);
-            for (const auto& s : mix.sources())
-            {
-                if (s.loop || s.id == lastId)
-                    continue;
-                assert(s.pitch == 1 && s.sample->name != previous);
-                previous = s.sample->name;
-                lastId = s.id;
-                heard.insert(previous);
-            }
-        }
-        assert(heard.count("hello") && heard.count("cricket") && heard.count("goodbye"));
-        assert(heard.contains("weather") == raining);
-        assert(heard.contains("directions") == inDhanmondi);
+        g.sim.weather.rain = i >= 480 ? .5f : 0;
+        mix.update(g, .25f);
+        noDialogue(mix);
     }
+    // Aim the camera at a background walker beside another interaction.
+    g.scene.screen = {1280, 720};
+    g.scene.view({0, .16f, .45f}, 0, 10, .55f, false);
+    g.scene.actor({Role::Walker, 20000}, 5, {0, 0, .45f}, 0, .195f, Clip::Walk);
+    g.actions.prompt = {Target::Bus, 0, -1, {}, 0, "Bus"};
+    g.menus.hud();
+    assert(g.actions.talk.kind == Target::Walker && g.actions.prompt.kind == Target::Bus);
+    g.event({1280, 720, 1, 20});
+    assert(g.menus.panel == Panel::Interact && g.actions.menu.target.id == 20000);
+    auto testConversation = [&]()
+    {
+        const auto& voice = Dialogue::cast[Dialogue::speaker(g, g.actions.menu.target)];
+        auto say = [&](Verb verb, Dialogue::Line line)
+        {
+            auto& menu = g.actions.menu;
+            auto it = std::find_if(menu.actions.begin(), menu.actions.end(),
+                                   [verb](const Choice& c) { return c.verb == verb; });
+            assert(it != menu.actions.end());
+            g.notices.cues.clear();
+            g.actions.choose(int(it - menu.actions.begin()));
+            assert(g.notices.cues.size() == 1 && g.notices.cues[0].Channel == Audio::Neighbour);
+            const string expected = string("Dialogue/") + voice.name + "/" + Dialogue::files[line];
+            assert(g.notices.cues[0].name == expected);
+            const string caption = voice.caption[line];
+            assert(verb == Verb::Goodbye ? g.notices.news.find(caption) != string::npos : menu.feedback == caption);
+        };
+        say(Verb::Hello, Dialogue::Hello);
+        say(Verb::Well, Dialogue::Well);
+        say(Verb::Interest, Dialogue::Interest);
+        say(Verb::More, Dialogue::More);
+        say(Verb::Cricket, Dialogue::Cricket);
+        say(Verb::MatchResult, Dialogue::Result);
+        say(Verb::Rain, Dialogue::Rain);
+        say(Verb::Goodbye, Dialogue::Goodbye);
+    };
+    testConversation();
+    std::set<int> voices;
+    std::set<string> greetings;
+    for (int id = 0; id < 128; ++id)
+    {
+        Prompt person{Target::Walker, id, -1, {}, 0, "Walker", {}, {Role::Walker, id}, id % 2};
+        int voice = Dialogue::speaker(g, person);
+        if (voices.insert(voice).second)
+        {
+            greetings.insert(Dialogue::cast[voice].caption[Dialogue::Hello]);
+            g.actions.converse(person);
+            testConversation();
+        }
+    }
+    assert(voices.size() == std::size(Dialogue::cast) && greetings.size() == voices.size());
+    for (auto& voice : Dialogue::cast)
+        for (int i = 0; i < Dialogue::Count; ++i)
+        {
+            string path = string("Data/Media/Dialogue/") + voice.name + "/" + Dialogue::files[i] + ".wav";
+            assert(std::ifstream(path, std::ios::binary | std::ios::ate).tellg() > 44100);
+        }
+    assert(g.menus.panel == Panel::None && g.population.met.empty());
+    // A click on the walker opens the same conversation without the rain topic.
+    g.sim.weather.rain = 0;
+    g.menus.hud();
+    V2 point = g.scene.project({0, .2f, .45f});
+    Request click{1280, 720, 2};
+    click.X = point.X;
+    click.Y = point.Y;
+    g.event(click);
+    click.Kind = 4;
+    g.event(click);
+    assert(g.menus.panel == Panel::Interact && g.actions.menu.target.id == 20000);
+    for (const auto& choice : g.actions.menu.actions)
+        assert(choice.verb != Verb::Rain);
+}
+
+static void verifyIdentity()
+{
+    Game g;
+    g.population.people.resize(128);
+    g.city.sites.resize(128);
+    std::set<int> staff;
+    for (int id = 0; id < 128; ++id)
+    {
+        g.population.people[id].design = 4 + id % 2;
+        Prompt person{Target::Resident, id, -1, {}, 0, "Resident", {}, {Role::Resident, id}};
+        int voice = Dialogue::speaker(g, person);
+        person.speaker = {Role::Customer, id};
+        g.sim.clock += 1440;
+        g.avatar.room = {id, 0};
+        assert(Dialogue::speaker(g, person) == voice);
+        g.city.sites[id].point = {float(id), 0};
+        Prompt seller{Target::Walker, 2 * id, -1, {}, 0, "Keeper", {}, {Role::Shop, 2 * id}};
+        int keeper = Dialogue::speaker(g, seller);
+        staff.insert(keeper);
+        seller.speaker = {Role::Clerk, 0};
+        seller.id = 0;
+        assert(Dialogue::speaker(g, seller) == keeper);
+        g.actions.converse(seller);
+        g.actions.choose(0);
+        const auto& v = Dialogue::cast[keeper];
+        assert(g.notices.cues.back().name == string("Dialogue/") + v.name + "/shop");
+    }
+    assert(staff.size() == std::size(Dialogue::cast));
+}
+
+static void verifyCues()
+{
+    Feedback feedback;
+    feedback.sound("chime");
+    feedback.sound("sip");
+    feedback.sound("chime");
+    assert(feedback.cues.size() == 2);
+    assert(feedback.cues[0].Channel != feedback.cues[1].Channel);
+    assert(std::abs(feedback.cues[0].Volume / feedback.cues[1].Volume - .56234f) < .001f);
+    feedback.cues.clear();
+    feedback.sound("chime");
+    feedback.sound("bite");
+    assert(feedback.cues[0].Channel != feedback.cues[1].Channel);
+}
+
+static void verifyContacts()
+{
+    Game g;
+    Soundscape mix("Content/Runtime/Ambience");
+    g.scene.animationDt = .05f;
+    auto& player = g.scene.animations[{Role::Player, 0}];
+    player.clip = Clip::Walk;
+    string last;
+    float walk = 0;
+    for (int i = 0; i < 32; ++i)
+    {
+        player.phase = i % 2 ? .49f : .99f;
+        mix.update(g, .25f);
+        mix.update(g, .25f);
+        assert(!find(mix, "soil"));
+        player.jog = i % 2;
+        player.phase = i % 2 ? .5f : 0;
+        mix.update(g, .05f);
+        auto foot = find(mix, "soil");
+        assert(foot && foot->sample->name != last);
+        if (!i)
+            walk = foot->gain;
+        if (i % 2)
+            assert(foot->gain > walk);
+        last = foot->sample->name;
+        int id = foot->id;
+        mix.update(g, .05f);
+        assert(find(mix, "soil")->id == id);
+    }
+    g.avatar.center = {12, 0};
+    player.phase = 0;
+    mix.update(g, .05f);
+    assert(!find(mix, "soil"));
+}
+
+static float braking(int fps)
+{
+    Game g;
+    Soundscape mix("Content/Runtime/Ambience");
+    g.scene.animationDt = 1.f/fps;
+    g.scene.right = {1, 0};
+    g.transport.traffic = {{7, 30, 1, 0, {2, 0}}, {8, 36, 1, 0, {-2, 0}}};
+    g.sim.weather.wetness = 1;
+    mix.update(g, g.scene.animationDt);
+    assert(find(mix, "diesel") && find(mix, "cng") && !find(mix, "tyres"));
+    for (auto& car : g.transport.traffic)
+        car.driver.velocity = 4;
+    mix.update(g, g.scene.animationDt);
+    assert(find(mix, "busRun") && find(mix, "cngRun") && find(mix, "tyres"));
+    auto& car = g.transport.traffic[0];
+    car.driver.brake = Brake::Queue;
+    for (int i = 1; i <= fps; ++i)
+    {
+        float t = float(i)/fps;
+        car.driver.velocity = 4 - t - 3*std::max(0.f, t-.5f);
+        mix.update(g, g.scene.animationDt);
+        if (auto brake = find(mix, "brake"))
+        {
+            assert(t > .5f && brake->pan > 0);
+            return t;
+        }
+    }
+    assert(false);
+    return 0;
+}
+
+static void verifyLimit()
+{
+    Game g;
+    Soundscape mix("Content/Runtime/Ambience");
+    g.scene.animationDt = .05f;
+    g.sim.weather.wetness = g.sim.weather.rain = 1;
+    for (int i = 0; i < 20; ++i)
+    {
+        g.transport.traffic.push_back({i, 36, 1, 0, {.1f*i, 0}});
+        g.transport.traffic.back().driver.velocity = 1;
+        g.scene.animations[{Role::Family, i}].clip = Clip::Walk;
+    }
+    mix.update(g, .05f);
+    for (auto& [key, player] : g.scene.animations)
+        player.phase = .6f;
+    mix.update(g, .05f);
+    assert(mix.sources().size() == 32);
+    assert(std::count_if(mix.sources().begin(), mix.sources().end(), [](const auto& s) { return !s.loop; }) == 14);
+}
+
+static void verifyGate()
+{
+    Game g;
+    Soundscape mix("Content/Runtime/Ambience");
+    g.avatar.inside = true;
+    g.scene.animationDt = .05f;
+    g.sim.weather.rain = 1;
+    g.scene.movement[0].pos = g.avatar.home.pos = {0, -3, 14};
+    mix.update(g, .05f);
+    assert(find(mix, "street") && find(mix, "rain"));
+    auto closed = *find(mix, "street");
+    auto rain = *find(mix, "rain");
+    g.avatar.home.gate = true;
+    mix.update(g, .05f);
+    assert(find(mix, "street")->gain > closed.gain && find(mix, "rain")->cutoff > rain.cutoff);
+    g.scene.animations[{Role::Outing, 0}] = {};
+    g.menus.panel = Panel::Encounter;
+    mix.update(g, .05f);
+    auto conversation = *find(mix, "crowd");
+    mix.update(g, .05f, 1);
+    assert(find(mix, "crowd")->gain < .25f * conversation.gain && find(mix, "rain"));
 }
 
 static void verify()
@@ -118,21 +332,30 @@ static void verify()
     mix.update(g, .05f);
     assert(find(mix, "tile") && !find(mix, "splash"));
     assert(find(mix, "street")->cutoff < openDoor.cutoff && find(mix, "street")->gain < openDoor.gain);
-    bool order = false, settled = false;
-    for (int i = 0; i < 220; ++i)
+    auto chatter = find(mix, "crowd")->gain;
+    auto cafeFan = find(mix, "fan")->gain;
+    mix.update(g, .05f, 1);
+    assert(find(mix, "crowd")->gain < .25f * chatter && find(mix, "fan")->gain == cafeFan);
+    mix.update(g, .05f);
+    assert(find(mix, "crowd")->gain == chatter);
+    // No order, bill or commentary should trigger while standing at a counter.
+    for (int i = 0; i < 540; ++i)
     {
         mix.update(g, .25f);
-        order |= find(mix, "tea") || find(mix, "coffee");
-        if (find(mix, "bill"))
-        {
-            assert(order);
-            settled = true;
-        }
+        noDialogue(mix);
     }
-    assert(order && settled);
     int16_t buffer[1024];
     mix.render(buffer, 512);
     assert(mix.framesRendered() == 512);
+    assert(std::any_of(std::begin(buffer), std::end(buffer), [](auto s) { return s != 0; }));
+    g.levels.city = 0;
+    mix.update(g, .05f);
+    for (int i = 0; i < 40; ++i)
+        mix.render(buffer, 512);
+    assert(std::all_of(std::begin(buffer), std::end(buffer), [](auto s) { return s == 0; }));
+    g.levels.city = 100;
+    mix.update(g, .05f);
+    mix.render(buffer, 512);
     assert(std::any_of(std::begin(buffer), std::end(buffer), [](auto s) { return s != 0; }));
     g.ambience = false;
     mix.update(g, .05f);
@@ -148,7 +371,13 @@ static void verify()
 int main(int argc, char** argv)
 {
     assert(argc == 3);
+    verifyCues();
+    verifyContacts();
+    assert(std::abs(braking(30) - braking(60)) < .018f);
+    verifyLimit();
+    verifyGate();
     verifySpeech();
+    verifyIdentity();
     verify();
     Game g;
     g.start(argv[1]);
@@ -169,6 +398,7 @@ int main(int argc, char** argv)
                 float t = i / 30.f;
                 g.transport.traffic[0].pos = g.avatar.center + V2{1.15f*t - 2, -.45f};
                 g.transport.traffic[1].pos = g.avatar.center + V2{6 - std::min(3.5f, t)*1.8f, 1.4f};
+                g.transport.traffic[2].pos = g.avatar.center + V2{2.2f*t - 6, -.94f};
                 auto& driver = g.transport.traffic[1].driver;
                 driver.velocity = std::clamp(std::min(t, 3.5f-t)*5, 0.f, 6.f);
                 driver.brake = t >= 2.3f ? Brake::Queue : Brake::None;
@@ -179,6 +409,7 @@ int main(int argc, char** argv)
                 g.tick(input);
             mix.update(g, input.Dt);
             assert(mix.sources().size() <= 32);
+            noDialogue(mix);
             for (auto& s : mix.sources())
             {
                 assert(std::isfinite(s.gain) && s.pan >= -1 && s.pan <= 1);
@@ -207,10 +438,11 @@ int main(int argc, char** argv)
     g.avatar.center = {0, 0};
     g.scene.right = {1, 0};
     g.scene.animations.clear();
-    g.transport.traffic = {{7, 21}, {8, 36}};
+    g.transport.traffic = {{7, 21}, {8, 30}, {9, 36}};
+    g.transport.traffic[2].driver.velocity = 3;
     g.transport.traffic[0].driver.velocity = 2;
     auto crossing = record("Rickshaw and braking bus", 5, true);
-    assert(crossing.count("bell") && crossing.count("brake"));
+    assert(crossing.count("bell") && crossing.count("brake") && crossing.count("cngRun") && crossing.count("busRun"));
     g.transport.traffic.clear();
     g.avatar.center = g.city.places[g.city.home].spawn;
     input.Vertical = 0;
@@ -231,8 +463,7 @@ int main(int argc, char** argv)
     assert(shop >= 0);
     g.avatar.center = g.city.sites[shop].shopSpot() - forward(g.city.sites[shop].yaw)*.5f;
     g.avatar.yaw = g.city.sites[shop].yaw + 35;
-    auto stalls = record("Tea stall", 8);
-    assert(stalls.count("tea"));
+    record("Tea stall", 8);
     g.sim.clock = 56654;
     g.population.planDay();
     auto storm = record("Monsoon", 5);
@@ -241,6 +472,7 @@ int main(int argc, char** argv)
     input.Vertical = 1;
     auto cafe = record("Tea house", 7);
     assert(cafe.count("fan") && cafe.count("frying"));
+    assert(!cafe.count("tea") && !cafe.count("bill"));
     input.Vertical = 0;
     g.avatar.room = {};
     g.avatar.inside = true;
@@ -281,5 +513,32 @@ int main(int argc, char** argv)
         assert(!find(mix, "frying"));
     }
     assert(clink);
+    Game preview;
+    preview.start(argv[1]);
+    AudioPreview review;
+    StreetReplay route;
+    Soundscape walk("Content/Runtime/Ambience");
+    int lines = 0, chimes = 0, sips = 0;
+    bool thunder = false;
+    for (int step = 0; !preview.quit; ++step)
+    {
+        assert(step < 3200);
+        Request frame{1280, 720};
+        frame.Dt = .05f;
+        review.input(preview, frame, route);
+        preview.tick(frame);
+        const auto& weather = preview.sim.weather;
+        thunder |= weather.strike >= 0 && preview.sim.clock + preview.sim.fraction >= weather.thunderAt;
+        for (const auto& cue : preview.notices.cues)
+        {
+            lines += cue.Channel == Audio::Neighbour && !cue.name.empty();
+            chimes += cue.Channel == Audio::Notification;
+            sips += cue.name == "sip";
+        }
+        preview.notices.cues.clear();
+        walk.update(preview, .05f);
+        noDialogue(walk);
+    }
+    assert(route.paid && lines == 2 && chimes == 1 && sips == 1 && thunder);
     std::cout << "Local counter service, Friday break and tea handover passed" << std::endl;
 }

@@ -1,0 +1,47 @@
+Dhaka Life | Environmental recordings
+
+Freesound recordings, downloaded as HQ MP3 previews. Each excerpt below was
+trimmed, filtered and converted to mono 24 kHz FLAC. Times are source
+seconds (start + duration). soundscape.py selects individual steps, blends
+loop seams and adjusts levels. Playback adds positional filtering and varies
+engine and footfall speed.
+
+CC BY 4.0 | https://creativecommons.org/licenses/by/4.0/
+Redistribution and adaptation require attribution, licence link and notice
+of changes. Retain this file with the audio. No endorsement is implied.
+
+cng, cngRun | 29_tuktuk_jodhpur.WAV by LukeIRL
+https://freesound.org/people/LukeIRL/sounds/176114/
+11.45 + 4.65 (65–3400 Hz), 26.32 + 1.40 (60 Hz high pass).
+This is a Jodhpur tuk-tuk used for the CNG.
+
+CC0 1.0 | https://creativecommons.org/publicdomain/zero/1.0/
+The following recordings can be adapted and redistributed without attribution.
+
+paving | Footsteps on concrete by florianreichelt
+https://freesound.org/people/florianreichelt/sounds/459964/
+0 + 6.24 (135 Hz high pass). Also filtered and layered with grit for asphalt and soil.
+
+tile | Footsteps on tile by ChloePieterse
+https://freesound.org/people/ChloePieterse/sounds/764530/
+0 + 4.66 (155 Hz high pass)
+
+tin | 230729 Rain, on metallic tin roof by TRP
+https://freesound.org/people/TRP/sounds/717874/
+98 + 12 (155 Hz high pass)
+
+tyres | car29 by LuukasR
+https://freesound.org/people/LuukasR/sounds/839188/
+0.24 + 2.22 (1200 Hz high pass)
+
+frying | Frying in a pan by NachtmahrTV
+https://freesound.org/people/NachtmahrTV/sounds/571670/
+10 + 12 (460 Hz high pass, gentle clipping of oil pops during bake)
+
+diesel, busRun | Diesel bus pulling away by pnwheeler
+https://freesound.org/people/pnwheeler/sounds/831721/
+0.05 + 1.58, 8.18 + 1.64 (44 Hz high pass)
+
+crowd | Crowd walla by knufds
+https://freesound.org/people/knufds/sounds/504906/
+22 + 24 (190–1120 Hz)

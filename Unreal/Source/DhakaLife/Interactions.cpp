@@ -1,4 +1,5 @@
 #include "HudCanvas.h"
+#include "Dialogue.h"
 
 namespace Dhaka
 {
@@ -67,6 +68,53 @@ void Interactions::offerSite(int index)
     }
 }
 
+void Interactions::converse(Prompt speaker)
+{
+    game.menus.open(Panel::Interact);
+    menu = {std::move(speaker), {}, {}, {}};
+    auto& t = menu.target;
+    auto& actions = menu.actions;
+    if (t.kind == Target::Resident)
+    {
+        auto it = game.population.met.find({game.household.selected, t.id});
+        auto& person = game.population.people[t.id];
+        Memory m = it == game.population.met.end() ? Memory{} : it->second;
+        menu.detail = string(m.relationship()) + "   /   " + game.city.places[person.district].name + "   /   " +
+                      game.population.residentAction(t.id).label;
+        if (m.last != game.sim.clock / 1440)
+            actions.push_back({Verb::Greet, !m.days ? "Introduce yourself" : "Catch up"});
+        else
+            menu.detail += "   /   Spoke today";
+        if (game.household.solo() && m.days && m.exchanged < 0)
+            actions.push_back({Verb::Exchange, "Exchange numbers"});
+        actions.push_back({Verb::Schedule, "See day schedule"});
+        actions.push_back({Verb::Profile, "View profile"});
+        if (m.days && m.giftDay != game.sim.clock / 1440 && person.life.inventory.size() < ResidentLife::Capacity)
+        {
+            // Offer the favourite first, falling back to one other edible item.
+            int slot = -1;
+            for (int i = 0; i < int(game.household.bag.size()); ++i)
+                if (game.city.catalog[game.household.bag[i]].edible() &&
+                    (slot < 0 || game.household.bag[i] == person.life.favourite))
+                    slot = i;
+            if (slot >= 0)
+                actions.push_back({Verb::Share, "Share " + game.city.catalog[game.household.bag[slot]].name +
+                                  (game.household.bag[slot] == person.life.favourite ? "   /   Favourite" : ""), slot});
+        }
+    }
+    else
+        menu.detail = "Conversation";
+    if (actions.empty() || actions.front().verb != Verb::Greet)
+        actions.insert(actions.begin(), {Verb::Hello, "Say hello"});
+    const auto& voice = Dialogue::cast[Dialogue::speaker(game, t)];
+    actions.push_back({Verb::Interest, voice.question});
+    actions.push_back({Verb::Cricket, voice.cricket});
+    if (game.sim.weather.rain > .12f)
+        actions.push_back({Verb::Rain, "What about this rain?"});
+    actions.push_back({Verb::Directions, "Ask about the nearest landmark"});
+    actions.push_back({Verb::Goodbye, "Say goodbye"});
+}
+
 void Interactions::interact()
 {
     if (game.menus.panel == Panel::Interact)
@@ -96,45 +144,21 @@ void Interactions::interact()
         enterBuilding();
         return;
     }
+    if (prompt.kind == Target::Resident || prompt.kind == Target::Walker)
+    {
+        auto person = prompt;
+        person.speaker = {person.kind == Target::Resident ? Role::Resident : Role::Walker, person.id};
+        if (person.kind == Target::Walker)
+            for (const auto& draw : game.scene.draws)
+                if (draw.character && draw.actorKey == person.speaker)
+                    person.speakerModel = draw.Id - 50;
+        converse(person);
+        return;
+    }
     game.menus.open(Panel::Interact);
     menu = {prompt, {}, {}, {}};
     auto& t = menu.target;
     auto& actions = menu.actions;
-    if (t.kind == Target::Resident || t.kind == Target::Walker)
-    {
-        if (t.kind == Target::Resident)
-        {
-            auto it = game.population.met.find({game.household.selected, t.id});
-            auto& person = game.population.people[t.id];
-            Memory m = it == game.population.met.end() ? Memory{} : it->second;
-            menu.detail = string(m.relationship()) + "   /   " + game.city.places[person.district].name + "   /   " +
-                          game.population.residentAction(t.id).label;
-            if (m.last != game.sim.clock / 1440)
-                actions.push_back({Verb::Greet, !m.days ? "Introduce yourself" : "Catch up"});
-            else
-                menu.detail += "   /   Spoke today";
-            if (game.household.solo() && m.days && m.exchanged < 0)
-                actions.push_back({Verb::Exchange, "Exchange numbers"});
-            actions.push_back({Verb::Schedule, "See day schedule"});
-            actions.push_back({Verb::Profile, "View profile"});
-            if (m.days && m.giftDay != game.sim.clock / 1440 && person.life.inventory.size() < ResidentLife::Capacity)
-            {
-                // Offer the favourite first, falling back to one other edible item.
-                int slot = -1;
-                for (int i = 0; i < int(game.household.bag.size()); ++i)
-                    if (game.city.catalog[game.household.bag[i]].edible() &&
-                        (slot < 0 || game.household.bag[i] == person.life.favourite))
-                        slot = i;
-                if (slot >= 0)
-                    actions.push_back({Verb::Share, "Share " + game.city.catalog[game.household.bag[slot]].name +
-                                      (game.household.bag[slot] == person.life.favourite ? "   /   Favourite" : ""), slot});
-            }
-        }
-        else
-            menu.detail = "Local directions";
-        actions.push_back({Verb::Directions, "Ask about the nearest landmark"});
-        return;
-    }
     if (t.kind == Target::Bus)
     {
         auto& service = game.transport.buses[t.id];
@@ -582,9 +606,17 @@ void Interactions::choose(int action)
         result = "Served " + game.population.people[k].name + "   +Tk " + to_string(game.household.stall.price);
         break;
     case Verb::Talk:
-        prompt = {Target::Resident, k, -1, t.point, 0, game.population.people[k].name};
-        game.menus.open(Panel::None);
-        interact();
+        converse({Target::Resident, k, -1, t.point, 0, game.population.people[k].name, {}, {Role::Customer, k}});
+        return;
+    case Verb::Hello:
+    case Verb::Well:
+    case Verb::Interest:
+    case Verb::More:
+    case Verb::Cricket:
+    case Verb::MatchResult:
+    case Verb::Rain:
+    case Verb::Goodbye:
+        Dialogue::reply(game, menu, action);
         return;
     case Verb::Exchange:
         game.population.met.at({game.household.selected, t.id}).exchanged = game.sim.clock;
@@ -768,6 +800,7 @@ void Interactions::choose(int action)
         result = "Shared Friday tea with " + game.city.keeper(t.id, t.sign);
         break;
     case Verb::Greet:
+    {
         // Respond without jumping a minute down the walker's route. Never
         // interrupt a crossing or an existing conversation.
         if (auto it = game.population.nearby.find(t.id);
@@ -780,9 +813,16 @@ void Interactions::choose(int action)
             mind.cooldown = mind.until + 2.5f;
         }
         member.social += 12;
-        clip = Clip::Wave;
+        member.clamp();
+        const auto it = game.population.met.find({game.household.selected, t.id});
+        bool returning = it != game.population.met.end() && it->second.days;
         result = game.population.greetResident(t.id);
-        break;
+        // Refresh relationship actions in place while the speaker is still here.
+        converse(t);
+        menu.detail = result;
+        Dialogue::reply(game, menu, 0, returning);
+        return;
+    }
     case Verb::Directions:
     {
         const Place* best = nullptr;

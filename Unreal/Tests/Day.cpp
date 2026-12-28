@@ -199,13 +199,13 @@ struct Day
         auto cup = choose(Verb::Eat, drink);
         assert(cup.price == 20 && h.budget.funds == cash - cup.price &&
                g.shops.remainingStock(door, drink) == stock - 1);
-        for (auto text : {"Introduce yourself", "Exchange numbers"})
-        {
-            tick();
-            key(6);
-            choose(Verb::Talk, guest);
-            click(text);
-        }
+        // Keep the original two unpaused frames before the road replay.
+        tick();
+        tick();
+        key(20);
+        assert(g.actions.menu.target.kind == Target::Resident && g.actions.menu.target.id == guest);
+        click("Introduce yourself");
+        click("Exchange numbers");
         assert(g.population.met.at({h.selected, guest}).exchanged == g.sim.clock);
         // Linger over tea while a bus passes the parked car.
         for (int i = 0; i < 60; i++)

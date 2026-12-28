@@ -159,7 +159,7 @@ void FDhakaStage::DrawWeather()
     if (W.strike >= 0 && W.strike != LastThunder && LastWeatherSample < W.thunderAt && Now >= W.thunderAt)
     {
         LastThunder = W.strike;
-        Play({3, Outdoors ? .62f : .27f, false, "thunder"});
+        Play({Dhaka::Audio::Thunder, Outdoors ? .62f : .27f, false, "thunder"});
     }
     LastWeatherSample = Now;
     if (!Outdoors || (W.rain < .045f && W.flash < .005f && Game.transport.spray.empty()))

@@ -344,6 +344,18 @@ void Game::event(const Request& e)
                 (household.solo() && (avatar.inside || avatar.room))))
                 avatar.shoulder = avatar.shoulder == 0 ? 1 : avatar.shoulder == 1 ? -1 : 0;
             break;
+        case 20:
+            if (menus.panel == Panel::None && (avatar.onFoot() || avatar.room))
+            {
+                if (actions.talk.kind != Target::None)
+                    actions.converse(actions.talk);
+                else
+                {
+                    notices.news = "Walk closer and face someone to talk";
+                    menus.noticeTime = 3.5f;
+                }
+            }
+            break;
         case 19:
             if (menus.panel == Panel::None || menus.panel == Panel::Wardrobe)
                 toggle(Panel::Wardrobe);

@@ -7,6 +7,9 @@
 #include "Rickshaw.h"
 #include "Soundscape.h"
 #include "UnrealClient.h"
+#include "Audio.h"
+#include "AudioDeviceManager.h"
+#include "AudioMixerDevice.h"
 #include "AssetCompilingManager.h"
 #include <filesystem>
 #include <stdexcept>
@@ -52,6 +55,24 @@ int32 UDhakaSoundscapeWave::OnGeneratePCMAudio(TArray<uint8>& OutAudio, int32 Nu
 {
     OutAudio.SetNumUninitialized(NumSamples * sizeof(int16), EAllowShrinking::No);
     Mixer->render(reinterpret_cast<int16*>(OutAudio.GetData()), NumSamples / 2);
+    return NumSamples;
+}
+
+// Cursor and buffer sizes are bytes, NumSamples counts both stereo channels.
+// Complete a wrap in the same audio callback, even during a game-thread stall.
+int32 UDhakaMusicWave::OnGeneratePCMAudio(TArray<uint8>& OutAudio, int32 NumSamples)
+{
+    if (PCM.IsEmpty())
+        return 0;
+    OutAudio.Reset();
+    int32 Left = NumSamples * sizeof(int16);
+    while (Left > 0)
+    {
+        int32 Chunk = FMath::Min(Left, PCM.Num() - Cursor);
+        OutAudio.Append(PCM.GetData() + Cursor, Chunk);
+        Cursor = (Cursor + Chunk) % PCM.Num();
+        Left -= Chunk;
+    }
     return NumSamples;
 }
 
@@ -168,7 +189,8 @@ bool FDhakaStage::Start()
     if (PortraitPreview && ReplayCondition.IsEmpty())
         ReplayCondition = TEXT("day");
     Replay.shoulders = FParse::Param(FCommandLine::Get(), TEXT("DhakaShoulders"));
-    if (!ReplayCondition.IsEmpty())
+    AudioSmoke = FParse::Param(FCommandLine::Get(), TEXT("DhakaAudioSmoke"));
+    if (!ReplayCondition.IsEmpty() || AudioSmoke)
         SmokeFrame = 0;
     else if (CreatorPreview || LightingPreview || DistrictPreview || CharacterPreview || PhonePreview || WeatherPreview ||
              MotionPreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaSmoke")))
@@ -185,7 +207,7 @@ bool FDhakaStage::Start()
         Game.city.images[Dhaka::Ui::InterfaceAtlas].bytes.assign(Atlas.GetData(), Atlas.GetData() + Atlas.Num());
         UE_LOG(LogTemp, Display, TEXT("Dhaka native simulation loaded %d residents including %d named profiles"),
                Game.city.censusPopulation + Game.city.fringePopulation, int32(Game.population.people.size()));
-        if (ReplayCondition.IsEmpty() && SmokeFrame >= 0)
+        if (ReplayCondition.IsEmpty() && SmokeFrame >= 0 && !AudioSmoke)
         {
             UE_LOG(LogTemp, Display, TEXT("Dhaka smoke save folder %s"), *Saves);
             Game.saves.saveFile = TCHAR_TO_UTF8(*(Saves / TEXT("DhakaSmoke.sav")));
@@ -228,6 +250,16 @@ bool FDhakaStage::Start()
     Game.performanceMode = SavedPerformance;
     GConfig->GetBool(TEXT("Dhaka.Audio"), TEXT("Ambience"), SavedAmbience, GGameUserSettingsIni);
     Game.ambience = SavedAmbience;
+    auto LoadLevel = [](const TCHAR* Key, int& Value)
+    {
+        GConfig->GetInt(TEXT("Dhaka.Audio"), Key, Value, GGameUserSettingsIni);
+        Value = FMath::Clamp(Value, 0, 100);
+    };
+    LoadLevel(TEXT("MusicVolume"), SavedLevels.music);
+    LoadLevel(TEXT("DialogueVolume"), SavedLevels.dialogue);
+    LoadLevel(TEXT("CityVolume"), SavedLevels.city);
+    LoadLevel(TEXT("EffectsVolume"), SavedLevels.effects);
+    Game.levels = SavedLevels;
     SetupWorld();
     Materials.Add(-11, TStrongObjectPtr<UMaterialInterface>(UMaterialInstanceDynamic::Create(Glass, WorldRoot)));
     if (SmokeFrame >= 0)
@@ -302,6 +334,9 @@ void FDhakaStage::SetupWorld()
     Fog->SetFogMaxOpacity(.62f);
     Fog->RegisterComponent();
     SetupWeather();
+    if (FParse::Param(FCommandLine::Get(), TEXT("DhakaRecordAudio")))
+        if (auto* Mixer = FAudioDeviceManager::GetAudioMixerDeviceFromWorldContext(&Owner))
+            Mixer->StartRecording(nullptr, 60);
     // The wave retains the mixer while the audio thread drains on shutdown.
     // Stereo positioning is already relative to the player, independent of zoom.
     try
@@ -327,6 +362,7 @@ void FDhakaStage::SetupWorld()
     {
         Sound.Component = NewObject<UAudioComponent>(WorldRoot);
         Sound.Component->bAutoActivate = false;
+        Sound.Component->bAllowSpatialization = false;
         Sound.Component->RegisterComponent();
     }
 }
@@ -542,24 +578,87 @@ void FDhakaStage::Play(const Dhaka::Audio& Cue)
     auto& Sound = Sounds[Cue.Channel];
     Sound.Component->Stop();
     Sound.PCM.Reset();
-    Sound.Loop = false;
     Sound.Seconds = 0;
     if (Name.empty())
         return;
     const FString File = Runtime / (FString(UTF8_TO_TCHAR(Name.c_str())) + TEXT(".pcm"));
-    if (!FFileHelper::LoadFileToArray(Sound.PCM, *File))
+    const int32 Channels = Cue.Loop ? 2 : 1;
+    if (!FFileHelper::LoadFileToArray(Sound.PCM, *File) || Sound.PCM.IsEmpty() ||
+        Sound.PCM.Num() % (Channels * sizeof(int16)))
+    {
+        UE_LOG(LogTemp, Warning, TEXT("Missing or invalid audio %s"), *File);
         return;
-    auto* Wave = NewObject<USoundWaveProcedural>(Sound.Component);
-    Wave->NumChannels = 1;
+    }
+    Sound.Seconds = Sound.PCM.Num() / (44100.f * Channels * sizeof(int16));
+    USoundWaveProcedural* Wave;
+    if (Cue.Loop)
+    {
+        auto* Music = NewObject<UDhakaMusicWave>(Sound.Component);
+        Music->PCM = MoveTemp(Sound.PCM);
+        Wave = Music;
+    }
+    else
+    {
+        Wave = NewObject<USoundWaveProcedural>(Sound.Component);
+        Wave->QueueAudio(Sound.PCM.GetData(), Sound.PCM.Num());
+    }
+    Wave->NumChannels = Channels;
     Wave->SetSampleRate(44100);
     Wave->Duration = INDEFINITELY_LOOPING_DURATION;
-    Wave->QueueAudio(Sound.PCM.GetData(), Sound.PCM.Num());
-    Sound.Seconds = Sound.PCM.Num() / 88200.f;
-    Sound.Loop = Cue.Loop != 0;
+    Wave->VirtualizationMode = EVirtualizationMode::PlayWhenSilent;
+    Sound.Gain = Cue.Volume;
+    if (SmokeFrame >= 0)
+        UE_LOG(LogTemp, Display, TEXT("Dhaka cue %s, %d channels, %.3f seconds"), *File, Channels, Sound.Seconds);
     Sound.Component->SetSound(Wave);
-    Sound.Component->SetVolumeMultiplier(Cue.Volume);
+    Sound.Applied = CueGain(Cue.Channel);
+    Sound.Component->SetVolumeMultiplier(Sound.Applied);
     Sound.Component->Play();
 }
+
+float FDhakaStage::CueGain(int32 Channel) const
+{
+    using Dhaka::Audio;
+    const auto& Levels = Game.levels;
+    float Level = Channel == Audio::Score ? Levels.music * (1 - .68f * Duck)
+                  : Channel == Audio::Neighbour ? Levels.dialogue
+                  : Channel == Audio::Thunder ? Levels.effects * (1 - .78f * Duck)
+                  : Levels.effects;
+    return Sounds[Channel].Gain * Level * .01f;
+}
+
+void FDhakaStage::UpdateAudio(float Dt)
+{
+    using Dhaka::Audio;
+    const auto& Levels = Game.levels;
+    if (Game.ambience != SavedAmbience || Levels != SavedLevels)
+    {
+        SavedAmbience = Game.ambience;
+        SavedLevels = Levels;
+        GConfig->SetBool(TEXT("Dhaka.Audio"), TEXT("Ambience"), SavedAmbience, GGameUserSettingsIni);
+        GConfig->SetInt(TEXT("Dhaka.Audio"), TEXT("MusicVolume"), Levels.music, GGameUserSettingsIni);
+        GConfig->SetInt(TEXT("Dhaka.Audio"), TEXT("DialogueVolume"), Levels.dialogue, GGameUserSettingsIni);
+        GConfig->SetInt(TEXT("Dhaka.Audio"), TEXT("CityVolume"), Levels.city, GGameUserSettingsIni);
+        GConfig->SetInt(TEXT("Dhaka.Audio"), TEXT("EffectsVolume"), Levels.effects, GGameUserSettingsIni);
+        GConfig->Flush(false, GGameUserSettingsIni);
+    }
+    const bool Speaking = Sounds[Audio::Neighbour].Seconds > 0 && Levels.dialogue > 0;
+    Duck += ((Speaking ? 1.f : 0.f) - Duck) * (1 - FMath::Exp(-Dt / (Speaking ? .055f : .36f)));
+    for (int32 Channel = 0; Channel < Audio::Count; ++Channel)
+    {
+        auto& S = Sounds[Channel];
+        if (S.Seconds <= 0)
+            continue;
+        float Gain = CueGain(Channel);
+        if (S.Applied != Gain)
+        {
+            S.Component->SetVolumeMultiplier(Gain);
+            S.Applied = Gain;
+        }
+    }
+    if (Ambience)
+        Ambience->update(Game, Dt, Duck);
+}
+
 void FDhakaStage::ApplyDisplaySettings()
 {
     if (!AppliedPercent || Game.performanceMode != SavedPerformance)
@@ -601,22 +700,24 @@ void FDhakaStage::Tick(float Dt)
     Input.Dt = Dt;
     for (auto& S : Sounds)
     {
-        if (S.Seconds <= 0)
+        if (S.Seconds <= 0 || &S == &Sounds[Dhaka::Audio::Score])
             continue;
-        S.Seconds -= Dt;
-        if (S.Loop && S.Seconds < .5f)
-        {
-            auto* Wave = CastChecked<USoundWaveProcedural>(S.Component->GetSound());
-            Wave->QueueAudio(S.PCM.GetData(), S.PCM.Num());
-            S.Seconds += S.PCM.Num() / 88200.f;
-        }
-        else if (S.Seconds <= 0)
+        // Allow the queued tail to reach the device before stopping the wave.
+        auto* Wave = CastChecked<USoundWaveProcedural>(S.Component->GetSound());
+        int32 Bytes = S.Component->IsPlaying() ? Wave->GetAvailableAudioByteCount() : 0;
+        S.Seconds = Bytes ? Bytes / (44100.f * sizeof(int16)) + .09f : FMath::Min(.09f, S.Seconds) - Dt;
+        if (S.Seconds <= 0)
             S.Component->Stop();
     }
     try
     {
         if (SmokeFrame < 0)
             Poll();
+        else if (AudioSmoke)
+        {
+            ++SmokeFrame;
+            Listening.input(Game, Input, Replay);
+        }
         else if (!ReplayCondition.IsEmpty())
         {
             if (SmokeFrame == 0)
@@ -1053,10 +1154,12 @@ void FDhakaStage::Tick(float Dt)
             }
             if (Frame == 10)
                 FAssetCompilingManager::Get().FinishAllCompilation();
-            if (Frame == 12 || Frame == 24 || Frame == 59 || Frame == 78)
+            if (Frame == 12 || Frame == 59 || Frame == 78)
                 Game.event({Input.Width, Input.Height, 1, 6});
-            if (Frame == 14 || Frame == 26)
+            if (Frame == 14)
                 Choose(Dhaka::Verb::Talk);
+            if (Frame == 26)
+                Choose(Dhaka::Verb::Well);
             if (Frame == 21)
                 Choose(Dhaka::Verb::Greet);
             if (Frame == 33)
@@ -2109,14 +2212,6 @@ void FDhakaStage::Tick(float Dt)
             else
                 Scene.view({-3.12f, 1.08f, -.95f}, -54, 20, .93f, false);
         }
-        if (Game.ambience != SavedAmbience)
-        {
-            SavedAmbience = Game.ambience;
-            GConfig->SetBool(TEXT("Dhaka.Audio"), TEXT("Ambience"), SavedAmbience, GGameUserSettingsIni);
-            GConfig->Flush(false, GGameUserSettingsIni);
-        }
-        if (Ambience)
-            Ambience->update(Game, Dt);
         if (WeatherPreview && SmokeFrame >= 151 && SmokeFrame < 161)
             Game.scene.view(Dhaka::at(Game.avatar.center, .64f), Game.avatar.yaw, -8, Game.avatar.zoom, false);
         if (Game.menus.photoRequested)
@@ -2166,17 +2261,41 @@ void FDhakaStage::Tick(float Dt)
             RecordStreetFrame(StartSeconds);
         }
         Consume();
+        UpdateAudio(Dt);
     }
     catch (const std::exception& Error)
     {
         UE_LOG(LogTemp, Error, TEXT("Dhaka frame failed %s"), UTF8_TO_TCHAR(Error.what()));
         Failed = true;
-        if (RoomPreview || !ReplayCondition.IsEmpty())
+        if (RoomPreview || AudioSmoke || !ReplayCondition.IsEmpty())
             UKismetSystemLibrary::QuitGame(&Owner, &Owner, EQuitPreference::Quit, false);
     }
 }
 void FDhakaStage::Stop()
 {
+    // Save synchronously before a scripted replay exits. Measure the floating
+    // point master before conversion so the WAV cannot hide clipped peaks.
+    if (FParse::Param(FCommandLine::Get(), TEXT("DhakaRecordAudio")))
+        if (auto* Mixer = FAudioDeviceManager::GetAudioMixerDeviceFromWorldContext(&Owner))
+        {
+            float Channels = 0, Rate = 0, Peak = 0;
+            const auto& Buffer = Mixer->StopRecording(nullptr, Channels, Rate);
+            TArray<int16> PCM;
+            PCM.Reserve(Buffer.Num());
+            for (float Sample : Buffer)
+            {
+                Peak = FMath::Max(Peak, FMath::Abs(Sample));
+                PCM.Add(int16(FMath::Clamp(Sample, -1.f, 1.f) * 32767));
+            }
+            if (PCM.Num() && Channels > 0 && Rate > 0)
+            {
+                TArray<uint8> Wav;
+                SerializeWaveFile(Wav, reinterpret_cast<const uint8*>(PCM.GetData()), PCM.Num() * sizeof(int16),
+                                  int32(Channels), int32(Rate));
+                if (FFileHelper::SaveArrayToFile(Wav, *(FPaths::ProjectSavedDir() / TEXT("DhakaMix.wav"))))
+                    UE_LOG(LogTemp, Display, TEXT("Dhaka master %.2f seconds, peak %.5f"), PCM.Num() / Channels / Rate, Peak);
+            }
+        }
     if (SmokeFrame >= 0 && Ambience)
         UE_LOG(LogTemp, Display, TEXT("Dhaka ambience rendered %llu stereo frames"), uint64(Ambience->framesRendered()));
     if (MapOnly)

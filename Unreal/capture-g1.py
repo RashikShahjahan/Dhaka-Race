@@ -219,6 +219,11 @@ def summarize(folder, profile, condition, shoulders=False):
                   peak_mib=round(peak / 2**20), budget_misses=budget_misses(profile, route_stats, drive_stats, peak),
                   route=route_stats, drive=drive_stats, legs=leg_stats(rows), views=views,
                   baseline_changes=baseline_changes(views, condition) if shoulders else {})
+    if (folder / 'DhakaMix.wav').is_file():
+        master = re.search(r'Dhaka master ([0-9.]+) seconds, peak ([0-9.]+)', log)
+        if not master or not 0 < float(master[2]) < 1:
+            raise ValueError(f'Missing, silent or clipped game mix. See {folder / "game.log"}')
+        result['audio'] = dict(seconds=float(master[1]), peak=float(master[2]))
     if (folder / 'engine.csv').is_file():
         result['engine'] = engine_stats(folder / 'engine.csv', rows)
     if (folder / 'load.json').is_file():
@@ -226,7 +231,7 @@ def summarize(folder, profile, condition, shoulders=False):
     return result
 
 
-def capture(folder, profile, condition, shoulders=False, originals=False, gpu_stats=False):
+def capture(folder, profile, condition, shoulders=False, originals=False, gpu_stats=False, audio=False):
     # The signed Mac game can only write inside its own app container.
     container = Path.home() / 'Library/Containers/com.YourCompany.DhakaLife/Data/Library/Application Support/Epic/DhakaLife'
     container.mkdir(parents=True, exist_ok=True)
@@ -234,7 +239,11 @@ def capture(folder, profile, condition, shoulders=False, originals=False, gpu_st
     with tempfile.TemporaryDirectory(dir=container, prefix='G1-') as userdir:
         command = [str(ROOT / 'PlayPackaged.command'), f'-UserDir={userdir}',
                    f'-DhakaG1={condition}', f'-DhakaProfile={profile}', '-ResX=1440', '-ResY=900',
-                   '-RenderOffscreen', '-unattended', '-nosound', '-NoVSync', '-stdout']
+                   '-RenderOffscreen', '-unattended', '-NoVSync', '-stdout']
+        if audio:
+            command.extend(['-DhakaRecordAudio', '-ExecCmds=au.DisableAppVolume 1'])
+        else:
+            command.append('-nosound')
         if shoulders:
             command.append('-DhakaShoulders')
         if originals:
@@ -255,6 +264,8 @@ def capture(folder, profile, condition, shoulders=False, originals=False, gpu_st
         if not (source / 'frames.csv').is_file():
             raise RuntimeError(f'No frame data. Check {folder / "game.log"} and rebuild with --package.')
         shutil.copytree(source, folder, dirs_exist_ok=True)
+        if audio:
+            shutil.copy2(source.parent / 'DhakaMix.wav', folder)
         if gpu_stats:
             profiles = list((source.parent / 'Profiling/CSV').glob('Profile*.csv'))
             if len(profiles) != 1:
@@ -340,6 +351,7 @@ def main():
     parser.add_argument('--condition', choices=CONDITIONS)
     parser.add_argument('--shoulders', action='store_true', help='Use the playable shoulder camera and G2 checkpoints')
     parser.add_argument('--originals', action='store_true', help='Use the Studio heads in the same packaged build')
+    parser.add_argument('--audio', action='store_true', help='Record the game mix and report its peak before WAV conversion')
     parser.add_argument('--gpu-stats', action='store_true', help='Save Unreal CPU and GPU timings by route section')
     parser.add_argument('--cpu-workers', type=int, choices=range(4), default=0,
                         help='Run up to three background compression threads during the replay')
@@ -363,7 +375,7 @@ def run_replays(args, out):
         for profile in ([args.profile] if args.profile else PROFILES):
             folder = out / f'{profile}-{condition}'
             print(folder.name, flush=True)
-            capture(folder, profile, condition, args.shoulders, args.originals, args.gpu_stats)
+            capture(folder, profile, condition, args.shoulders, args.originals, args.gpu_stats, args.audio)
             result = summarize(folder, profile, condition, args.shoulders)
             if result['originals'] != args.originals:
                 raise ValueError('Unexpected character selection in game log')

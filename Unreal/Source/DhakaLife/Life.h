@@ -17,7 +17,7 @@ struct SaveStore
 struct Interactions
 {
     Game& game;
-    Prompt prompt{};
+    Prompt prompt{}, talk{};
     StreetMenu menu{};
     const Store& venue() const;
     void enterBuilding();
@@ -25,6 +25,7 @@ struct Interactions
     void offer(Target kind, int id, V2 point, int sign = -1);
     void offerSite(int index);
     void interact();
+    void converse(Prompt person);
     void openBag();
     void openKitchen(bool storage = false);
     void choose(int action);
@@ -73,6 +74,7 @@ struct GameUI
     void attend(Gathering gathering);
     void minimap();
     void exploration();
+    void findSpeakers();
     void listBusinesses();
     void drawStall(float x, float y);
     void listAcquaintances();
@@ -174,6 +176,7 @@ struct Game
     int renderScale = 0;
     bool performanceMode = false;
     bool ambience = true;
+    AudioLevels levels;
 
     bool save() const { return menus.setup.step != CharacterSetup::Off || saves.save(*this); }
     bool restore() { return saves.restore(*this); }

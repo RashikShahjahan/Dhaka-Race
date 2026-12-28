@@ -10,14 +10,8 @@ from math import sin, exp, tau
 
 RATE = 24000
 ROOT = Path(__file__).resolve().parent
+FOLEY = ROOT / 'Data/Foley'
 BANGLA = ROOT / 'Data/Bangla'
-# Each numbered take keeps its natural pauses and pitch.
-EXCHANGES = {
-    'hello': ('01-1', '01-2'), 'coffee': ('02-1', '02-2'),
-    'tea': ('03-1', '03-2'), 'bill': ('04-1', '04-2'),
-    'directions': ('05-1',), 'weather': ('06-1',),
-    'cricket': ('07-1', '07-2'), 'goodbye': ('08-1', '08-2'),
-}
 OUT = ROOT / 'Content/Runtime/Ambience'
 rng = random.Random(1971)
 generated = set()
@@ -77,7 +71,7 @@ def ring(track, start, hz, decay, level, sweep=0):
 
 
 def traffic():
-    for name, hz, knock in [('motor', 52, .16), ('diesel', 34, .48), ('launch', 26, .8)]:
+    for name, hz, knock in [('motor', 52, .16), ('launch', 26, .8)]:
         sound = noise(3.6, 720)
         phase = 0.
         for i, x in enumerate(sound):
@@ -118,41 +112,70 @@ def traffic():
     save('brake', brake)
 
 
+def decode(path):
+    raw = subprocess.check_output(['ffmpeg', '-loglevel', 'error', '-i', path,
+                                   '-ac', '1', '-ar', str(RATE), '-f', 's16le', 'pipe:1'])
+    pcm = array.array('h', raw)
+    if sys.byteorder != 'little':
+        pcm.byteswap()
+    return [x / 32768 for x in pcm]
+
+
 def surfaces():
-    for name, hz, body, scrape in [('asphalt', 1800, 109, .35), ('paving', 3100, 155, .19),
-                                    ('tile', 5800, 225, .09), ('soil', 970, 82, .85),
-                                    ('splash', 4300, 68, 1.2)]:
-        for variant in range(3):
-            foot = silence(.43)
-            for onset, level in [(.005, 1.), (rng.uniform(.068, .107), .53)]:
-                ring(foot, onset, body*rng.uniform(.92, 1.08), .024, level, -140)
-                grit = noise(.24, hz)
-                for i, x in enumerate(grit):
-                    t = i/RATE
-                    grit[i] = x*(1.7*exp(-80*t) + scrape*exp(-((t-.056)*22)**2))
-                add(foot, onset, grit, level)
-                if name == 'tile':
-                    ring(foot, onset, 1210, .017, .44*level)
-                if name in ('soil', 'splash'):
-                    for _ in range(26):
-                        ring(foot, onset+rng.uniform(0, .15), rng.uniform(450, 2900), .004,
-                             .19*level, 24000 if name == 'splash' else 0)
-            save(name + str(variant), foot)
-    for name, density, hz, decay in [('rain', 240, 3700, .002), ('tin', 79, 810, .019),
-                                     ('lapping', 26, 480, .012), ('frying', 166, 6100, .003)]:
-        sound = noise(7, 8200 if name == 'frying' else hz*.78)
+    soles = []
+    for name, starts in [('paving', (.315, 1.20, 3.29, 5.58)), ('tile', (.73, 1.25, 2.34, 2.89))]:
+        steps = decode(FOLEY / (name + '.flac'))
+        for take, start in enumerate(starts):
+            foot = steps[round(start*RATE):round((start+.34)*RATE)]
+            for i in range(1200):
+                foot[-1-i] *= i / 1200
+            if name == 'paving':
+                peak = max(map(abs, foot))
+                soles.append([x/peak for x in foot])
+            save(name + str(take), foot)
+
+    # A heel, then a shifting sole. Splash is just spray, with no second heel.
+    for name, hz, scrape in [('asphalt', 2300, .32), ('soil', 900, .75), ('splash', 4400, .55)]:
+        for take in range(4):
+            foot = noise(.35, hz)
+            roll = rng.uniform(.04, .105)
+            for i, x in enumerate(foot):
+                t = i / RATE
+                heel = 0 if name == 'splash' else .8*exp(-65*t)
+                foot[i] = x*(heel + scrape*exp(-((t-roll)*22)**2))
+            if name == 'asphalt':
+                ring(foot, .008, rng.uniform(175, 250), .013, .16, -180)
+            else:
+                for _ in range(25):
+                    ring(foot, rng.uniform(.01, .18), rng.uniform(450, 2900), .004,
+                         rng.uniform(.02, .15), 24000 if name == 'splash' else 0)
+            if name != 'splash':
+                # Keep the irregular heel transient. The ground changes the
+                # high frequency response and the texture of the sole rolling.
+                add(foot, 0, lowpass(soles[take], 1450 if name == 'asphalt' else 690), 2.4)
+            save(name + str(take), foot)
+
+    for name, density, hz, decay in [('rain', 240, 3700, .002), ('lapping', 26, 480, .012)]:
+        sound = noise(7, hz*.78)
         for i, x in enumerate(sound):
             t = i/RATE
             sound[i] = x*(.72+.14*sin(3*t)+.13*sin(7*t) if name != 'lapping' else (.7+.55*sin(4*t))**2)
         for _ in range(density*7):
-            onset = rng.uniform(0, 7)
-            tone = hz*rng.uniform(.52, 1.39)
-            amp = rng.uniform(.08, .77)
-            ring(sound, onset, tone, decay, amp, 12500 if name == 'lapping' else 0)
-            if name == 'tin':
-                ring(sound, onset, 362, .021, amp*.4)
-                ring(sound, onset, 2560, .009, amp*.34)
+            ring(sound, rng.uniform(0, 7), hz*rng.uniform(.52, 1.39), decay,
+                 rng.uniform(.08, .77), 12500 if name == 'lapping' else 0)
         save(name, sound, True)
+    for name in ('tin', 'tyres', 'frying', 'diesel', 'busRun', 'cng', 'cngRun'):
+        clip = decode(FOLEY / (name + '.flac'))
+        if name == 'frying':
+            # A few oil pops sit 38 dB above the sizzle. Tame those peaks
+            # before matching levels so the bed is audible at the stove.
+            rms = math.sqrt(sum(x*x for x in clip) / len(clip))
+            clip = [math.tanh(x / (5*rms)) for x in clip]
+        save(name, clip, True)
+    drop = silence(.33)
+    for hz, strength in [(362, .37), (825, .65), (2560, .29)]:
+        ring(drop, .003, hz, .024, strength)
+    save('drop', drop)
     for name, hz in [('street', 185), ('fan', 340), ('leaves', 1450), ('mill', 520)]:
         sound = noise(8, hz)
         for i, x in enumerate(sound):
@@ -171,39 +194,15 @@ def surfaces():
     save('crickets', crickets, True)
 
 
-def speech():
-    clips = {}
-    for name, parts in EXCHANGES.items():
-        clip = []
-        for part in parts:
-            raw = subprocess.check_output(['ffmpeg', '-loglevel', 'error', '-i', BANGLA / (part + '.wav'),
-                                           '-ac', '1', '-ar', str(RATE), '-f', 's16le', 'pipe:1'])
-            pcm = array.array('h', raw)
-            if sys.byteorder != 'little':
-                pcm.byteswap()
-            if clip:
-                clip.extend(silence(.04))
-            clip.extend(x / 32768 for x in pcm)
-        save(name, clip)
-        clips[name] = clip
+def crowd_and_tv():
+    crowd = decode(FOLEY / 'crowd.flac')
+    save('crowd', crowd.copy(), True)
 
-    # Keep location and weather remarks out of the general crowd loop.
-    chatter = [clips[k] for k in ('hello', 'coffee', 'tea', 'bill', 'cricket', 'goodbye')]
-    crowd = silence(23)
-    for _ in range(9):
-        start = rng.uniform(-3, 0)
-        while start < 23:
-            clip = rng.choice(chatter)
-            add(crowd, start, clip, rng.uniform(.36, 1.))
-            start += len(clip)/RATE + rng.uniform(.2, 1.1)
-    save('crowd', list(lowpass(crowd, 1500)), True)
-
-    # Sports coverage over a distant crowd, with a short station jingle.
+    # Keep broadcast texture indistinct. Spoken lines belong to conversations.
     tv = noise(32, 6000)
     peak = max(map(abs, crowd))
     for i in range(len(tv)):
         tv[i] = .002*tv[i] + .06*crowd[i % len(crowd)]/peak
-    add(tv, 3.5, clips['cricket'])
     for i, hz in enumerate([523, 659, 784, 1046]):
         ring(tv, 29.8+i*.16, hz, .19, .07)
     save('tv', [a-b for a, b in zip(lowpass(tv, 3150), lowpass(tv, 430))], True)
@@ -216,20 +215,19 @@ def bake_soundscape():
     for name in ('CREDITS.txt', 'LICENSE.txt'):
         if not (credits / name).exists() or (BANGLA / name).read_bytes() != (credits / name).read_bytes():
             shutil.copy2(BANGLA / name, credits / name)
-    sources = [Path(__file__), ROOT/'Data/Media/bird.wav', ROOT/'Data/Media/cup.wav']
-    sources.extend(BANGLA / (part + '.wav') for parts in EXCHANGES.values() for part in parts)
+    shutil.copy2(FOLEY / 'CREDITS.txt', OUT.parent / 'Foley-CREDITS.txt')
+    sources = [Path(__file__), *FOLEY.glob('*.flac'), ROOT/'Data/Media/bird.wav', ROOT/'Data/Media/cup.wav']
     if stamp.exists() and all(p.stat().st_mtime_ns <= stamp.stat().st_mtime_ns for p in sources):
         files = stamp.read_text().splitlines()
-        if ({name + '.pcm' for name in EXCHANGES}.issubset(files)
-                and all((OUT / name).is_file() and (OUT / name).stat().st_size for name in files)):
+        if files and all((OUT / name).is_file() and (OUT / name).stat().st_size for name in files):
             return
-    print('Preparing ambient sounds and Bangla voices…', flush=True)
+    print('Preparing ambient sounds…', flush=True)
     OUT.mkdir(parents=True, exist_ok=True)
     generated.clear()
     rng.seed(1971)
     traffic()
     surfaces()
-    speech()
+    crowd_and_tv()
     for name in ('cup', 'bird'):
         subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', ROOT/f'Data/Media/{name}.wav',
                         '-ac', '1', '-ar', str(RATE), '-f', 's16le', OUT/f'{name}.pcm'], check=True)

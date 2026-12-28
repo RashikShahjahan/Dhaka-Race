@@ -24,6 +24,16 @@ class UDhakaSoundscapeWave : public USoundWaveProcedural
 };
 
 UCLASS()
+class UDhakaMusicWave : public USoundWaveProcedural
+{
+    GENERATED_BODY()
+  public:
+    TArray<uint8> PCM;
+    int32 Cursor = 0;
+    virtual int32 OnGeneratePCMAudio(TArray<uint8>& OutAudio, int32 NumSamples) override;
+};
+
+UCLASS()
 class ADhakaMode : public AGameModeBase
 {
     GENERATED_BODY()

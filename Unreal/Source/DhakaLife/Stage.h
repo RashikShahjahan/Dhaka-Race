@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Banasree.h"
+#include "AudioPreview.h"
 #include "UObject/StrongObjectPtr.h"
 #include "Engine/Texture2D.h"
 #include "Engine/SkeletalMesh.h"
@@ -55,8 +56,8 @@ class FDhakaStage
     {
         UAudioComponent* Component = nullptr;
         TArray<uint8> PCM;
-        float Seconds = 0;
-        bool Loop = false;
+        float Seconds = 0, Gain = 0;
+        float Applied = -1;
     };
     ADhakaController& Owner;
     Dhaka::Game Game;
@@ -80,6 +81,10 @@ class FDhakaStage
     int32 SavedScale = 0, AppliedPercent = 0;
     bool SavedPerformance = false;
     bool SavedAmbience = true;
+    Dhaka::AudioLevels SavedLevels;
+    float Duck = 0;
+    float CueGain(int32 Channel) const;
+    void UpdateAudio(float Dt);
     void ApplyDisplaySettings();
     FString Runtime;
     FString PhotoPath;
@@ -124,7 +129,7 @@ class FDhakaStage
     void PrepareStreet();
     TMap<int32, TStrongObjectPtr<UMaterialInterface>> Materials;
     TArray<FLabel> Labels;
-    FSound Sounds[4];
+    FSound Sounds[Dhaka::Audio::Count];
     TSharedPtr<Dhaka::Soundscape, ESPMode::ThreadSafe> Ambience;
     float Night = 0;
     TMap<int32, FLinearColor> SignColours;
@@ -140,6 +145,8 @@ class FDhakaStage
     bool Failed = false;
     bool MapOnly = false;
     int32 SmokeFrame = -1;
+    bool AudioSmoke = false;
+    Dhaka::AudioPreview Listening;
     FString ReplayCondition, ReplayRows;
     bool GeneratedCast = true;
     bool LineupPreview = false;

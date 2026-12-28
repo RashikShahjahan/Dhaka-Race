@@ -9,11 +9,11 @@ Google, Inc. © 2016, 2017, 2018. OpenSLR SLR53, Large Bengali ASR training data
 https://www.openslr.org/53/
 Oddur Kjartansson et al., SLTU 2018, https://www.isca-archive.org/sltu_2018/kjartansson18_sltu.html
 
-Source recordings and these edited audio files, including the game’s speech cues, crowd and television mixes, are licensed under CC BY-SA 4.0.
+Source recordings and these edited audio files, including the game’s speech cues and cricket commentary, are licensed under CC BY-SA 4.0.
 https://creativecommons.org/licenses/by-sa/4.0/
 The sources are provided without warranty. No endorsement is implied. Retain credit, source links, license and change history when sharing. Share adaptations under the same license.
 
-Edits include trimming, filtering low rumble, gain matching, fades, resampling and joining clips with pauses. The crowd layers several voices. The television mix adds noise and musical tones. No pitch or speed changes. English captions are translations for context.
+Edits include trimming, filtering low rumble, gain matching, fades, resampling and joining clips with pauses. The crowd and television beds now use separate audio (see Foley-CREDITS.txt). No pitch or speed changes. English captions are translations for context.
 The individual WAVs are mono 44.1 kHz 16-bit PCM. Cue boundaries are in seconds in the source files.
 
 File | Source | ID | Start | End | Transcript | English

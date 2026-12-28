@@ -2,9 +2,17 @@
 
 Start with one walk from the Banasree apartment to Shital Tea House, then drive home in the rain. The player should hear the street open up at the door, pick out a rickshaw passing, follow the seller's voice and hear the cup meet the saucer. Footsteps should tell them what they're walking on without setting the beat for the whole scene.
 
-## What stands out today
+## Live playtest changes
 
-These observations come from listening to the existing 41-second [native preview](../Unreal/Tests/Soundscape.cpp) and inspecting the playback code. The preview isolates the city. The final balance with music, encounters, thunder and interface sounds still needs a listening pass in Unreal.
+The live playtest found that even infrequent recorded exchanges sounded unrelated to the player’s actions. This supersedes the cooldown experiment below. The spatial bank now holds 46 environmental clips (7.54 MiB). Walking past a stall, waiting at a counter or watching TV no longer triggers recorded conversations.
+
+Use **T** on a marked pedestrian, shopkeeper or customer, or click the person. Select a greeting, follow up about a personal interest or a cricket match, or ask about rain during a shower. The [street cast](../Unreal/Data/Media/Dialogue/CREDITS.txt) has 80 recorded replies in colloquial Dhaka Bangla across eight fictional voices. A resident keeps their voice at dinner and a seller keeps theirs behind the counter. Each voiced reply has an English caption. Each speaker has ten voiced responses, including a shop greeting and a goodbye. The ten named outing neighbours retain their individual OpenSLR recordings. A named resident stays in the conversation after an introduction, so the player can exchange numbers immediately in solo play.
+
+The native audio test checks that standing near street conversations or remaining in a shop produces no spoken lines. It checks both keyboard and mouse selection and verifies the recording and caption for each voiced choice. The earlier measurements below describe the mix before this playtest change.
+
+## Original listening notes
+
+These observations predate the changes recorded in the [implementation checks](#implementation-checks). They come from listening to the original 41-second [native preview](../Unreal/Tests/Soundscape.cpp) and inspecting the playback code. The preview isolates the city. The final balance with music, encounters, thunder and interface sounds still needs a listening pass in Unreal.
 
 | Preview time | What to listen for | Likely cause |
 | --- | --- | --- |
@@ -50,3 +58,39 @@ Set the mix around intelligible neighbour dialogue. Lower music and competing ch
 - Extend [the native tests](../Unreal/Tests/Soundscape.cpp) to check repeat suppression, contact timing, equivalent braking at 30 and 60 fps, transitions and the 32-source limit. Retain the existing panning, obstruction, mute, weather and blackout checks.
 - Check the combined Unreal output for clipped peaks, interrupted cues and gaps during the music loop. Compare Road 5 frame times with audio enabled before and after the changes.
 - Listen at a single comfortable volume through a walk, purchase, conversation and drive. The player should be able to follow every neighbour line without adjusting the volume, hear a vehicle approach from the correct side and recognize the change from rain outside to shelter indoors.
+
+## Implementation checks
+
+The [Mac listening commands](../Unreal/README.md#checking-the-complete-mix-on-mac) reproduce the route and the longer encounter test. The [recording credits](../Unreal/Data/Foley/CREDITS.txt) document the eight licensed sources. The bank holds 54 mono clips in 8.48 MiB of PCM. The stereo score uses another 11.96 MiB. Its audio callback reads one copy of the track and wraps within the same buffer.
+
+### City alone
+
+I compared the first ten seconds of the original, gain-only and revised walks at matched loudness. The original low double hit was still easy to hear with the gain change alone. The revised steps have a shorter heel sound and an uneven scrape. The bell, cup and Bangla exchange remain audible. In the revised preview, the first tea order gives way to the bill at the stall, then coffee inside.
+
+| Sadarghat walk | Original | Gain only | Revised |
+| --- | ---: | ---: | ---: |
+| Integrated loudness before matching | −26.9 LUFS | −28.3 LUFS | −27.9 LUFS |
+| Mono RMS below 170 Hz before matching | −32.2 dBFS | −34.9 dBFS | −37.3 dBFS |
+
+These numbers measure the whole waterfront scene, including the motor and water layers. The gain-only comparison changed the primary footstep gain by −5 dB and kept the original takes.
+
+### Packaged Road 5
+
+One run per condition on a 16 GB Apple M4 at 1440 × 900, M4 profile, audio and master recording enabled. The baseline included the recording hook. Camera, weather, traffic and character counts matched frame by frame. Timings exclude warmup and screenshot readback. Small differences between individual runs can reflect system load.
+
+| Run | Median frame | 95th percentile | Drive 95th percentile | Frames over 50 ms | Master peak |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Day, original | 8.47 ms | 9.87 ms | 9.43 ms | 1 | 0.246 |
+| Day, revised | 8.47 ms | 9.55 ms | 9.18 ms | 1 | 0.146 |
+| Rain, original | 8.31 ms | 9.35 ms | 9.33 ms | 1 | 0.218 |
+| Rain, revised | 8.36 ms | 9.37 ms | 9.19 ms | 0 | 0.132 |
+
+Both revised captures include music, spatial audio and the purchase chime. The day run still had a 63.93 ms frame at the gate, down from 106.37 ms at the same frame in the baseline. A peak of 1.0 is full scale. Neither run clipped. The uncapped replay compresses movement into a much shorter time than a normal walk.
+
+### Encounter and counter
+
+The separate 20 fps packaged replay recorded 154.41 seconds of stereo output. Both readings of the neighbour’s line were clear, including the replay over the storm. The payment chime began at 34.39 seconds and the sip at 34.73 seconds. Both were audible together. The street receded inside the shop and the cup remained distinct from the sizzle.
+
+The master peaked at 0.15945. Matching the end and start of the stereo score against the recording placed the loop boundaries near 71.22 and 142.33 seconds. Neither had an audible gap. Over two minutes at the counter, the tea and bill exchanges returned after more than a minute. The recurring crockery sound is still recognizable.
+
+This was a scripted run using the game mixer. A live playthrough and a listening comparison on physical Mac speakers and headphones remain unverified.

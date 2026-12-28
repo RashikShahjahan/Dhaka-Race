@@ -67,7 +67,7 @@ void FDhakaStage::Poll()
     const bool Typing = Creating || Game.menus.panel == Dhaka::Panel::Search;
     const FKey Keys[] = {EKeys::A, EKeys::One, EKeys::Two, EKeys::Three, EKeys::B, EKeys::E,        EKeys::Escape,
                          EKeys::F, EKeys::L,   EKeys::M,   EKeys::N,     EKeys::Q, EKeys::SpaceBar, EKeys::Tab,
-                         EKeys::I, EKeys::K, EKeys::P, EKeys::C, EKeys::V};
+                         EKeys::I, EKeys::K, EKeys::P, EKeys::C, EKeys::V, EKeys::T};
     for (int32 I = 0; I < UE_ARRAY_COUNT(Keys); I++)
         if (Keys[I] != EKeys::E && Press(Keys[I]))
             Send(1, I + 1);

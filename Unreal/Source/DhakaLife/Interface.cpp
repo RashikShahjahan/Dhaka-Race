@@ -52,7 +52,7 @@ void GameUI::open(Panel next)
     {
         int i = game.household.pending(), k = game.city.places[game.household.family[i].current()->target].contact;
         game.household.selected = i;
-        game.notices.sound(game.city.contacts[k].recording(), 2);
+        game.notices.sound(game.city.contacts[k].recording(), Audio::Neighbour);
     }
 }
 
@@ -99,6 +99,7 @@ void GameUI::hud()
 {
     hits.clear();
     labels.clear();
+    game.actions.talk = {};
     const float w = game.scene.screen.X / ui, h = game.scene.screen.Y / ui;
     Canvas canvas{*this};
     auto rect = [&](Box b, int color, int alpha = 255, float radius = 9) { canvas.rect(b, color, alpha, radius); };
@@ -283,7 +284,10 @@ void GameUI::hud()
         for (auto& c : actions)
             actionRows += c.verb != Verb::Eat;
         bool essentials = panel == Panel::Bag && game.household.solo();
-        const float height = 220 + 54.f * (actionRows + int(essentials));
+        const bool conversation = game.actions.menu.target.kind == Target::Resident ||
+                                  game.actions.menu.target.kind == Target::Walker;
+        const float spacing = conversation ? std::min(54.f, (h - 244.f) / std::max(1, actionRows)) : 54.f;
+        const float height = 220 + spacing * (actionRows + int(essentials));
         const float left = w - 490, top = (h - height) * .5f;
         rect({0, 0, w, h}, ink, 70, 0);
         canvas.sheet({left - 20, top, 470, height});
@@ -298,7 +302,11 @@ void GameUI::hud()
         button({left + 350, top + 16, 80, 34}, "Close", [this]() { open(Panel::None); });
         label({left, top + 55, 430, 28}, game.actions.menu.detail, 16, teal);
         rect({left, top + 92, 430, 38}, mint);
-        label({left + 12, top + 92, 405, 38},
+        if (conversation)
+            label({left + 12, top + 92, 405, 38}, game.actions.menu.feedback.empty() ?
+                  "Choose what to say" : "“" + game.actions.menu.feedback + "”", 18, teal);
+        else
+            label({left + 12, top + 92, 405, 38},
               string(game.household.playerName()) + "    /    Tk " + to_string(game.household.budget.available()) +
                   " free    /    Bag " + to_string(game.household.bag.size()) + "/" + to_string(Household::Capacity),
               16);
@@ -385,7 +393,12 @@ void GameUI::hud()
                 else
                     button({left, row, 430, 43}, text, run, j == 0);
             }
-            row += 54;
+            row += spacing;
+        }
+        if (conversation)
+        {
+            label({left, row + 5, 430, 30}, "Esc to leave", 15, teal);
+            return;
         }
         string stats = "Food " + to_string(int(r.food)) + "    Energy " + to_string(int(r.energy)) +
                        "    Social " + to_string(int(r.social));
@@ -393,8 +406,8 @@ void GameUI::hud()
         return;
     }
     rect({0, 0, w, h}, ink, 117, 0);
-    float x = (w - 568) * .5f, y = (h - 532) * .5f;
-    canvas.sheet({x - 24, y - 23, 616, 578});
+    float x = (w - 568) * .5f, y = (h - 612) * .5f;
+    canvas.sheet({x - 24, y - 23, 616, 658});
     button({x + 496, y, 72, 37}, "Close", [this]() { open(Panel::None); });
     canvas.heading({x, y, 210, 40}, "Settings", Icon::Settings, 27);
     canvas.bangla(x + 314, y + 6, Icon::Settings);
@@ -404,10 +417,21 @@ void GameUI::hud()
            [this]()
            {
                game.music = !game.music;
-               game.notices.sound(game.music ? "music" : "", 1, game.music);
+               game.notices.sound(game.music ? "music" : "", Audio::Score, game.music);
            });
     button({x + 384, y + 64, 184, 52}, game.ambience ? "Ambience on" : "Ambience off",
            [this]() { game.ambience = !game.ambience; });
+    auto level = [&](float col, float row, const string& title, int& value)
+    {
+        label({x + col, y + row, 164, 36}, title + "   " + to_string(value) + "%", 17);
+        button({x + col + 178, y + row, 44, 36}, "-", [&value]() { value = std::max(0, value - 10); });
+        button({x + col + 232, y + row, 44, 36}, "+", [&value]() { value = std::min(100, value + 10); });
+    };
+    level(0, 126, "Music", game.levels.music);
+    level(292, 126, "Dialogue", game.levels.dialogue);
+    level(0, 170, "City", game.levels.city);
+    level(292, 170, "Effects", game.levels.effects);
+    y += 80;
     const int percent = renderPercent(game.renderScale, game.scene.screen.X, game.scene.screen.Y);
     auto pixels = [percent](float n) { return to_string(int(std::round(n * percent / 100))); };
     label({x, y + 138, 568, 36}, "3D resolution    " + pixels(game.scene.screen.X) + " x " + pixels(game.scene.screen.Y) +
@@ -523,8 +547,54 @@ void GameUI::minimap()
     map.hit(frame, [this]() { open(Panel::Search); });
 }
 
+// Pick from the people actually drawn this frame. A door, table or bus can
+// keep its E action while T and clicks still reach the person beside it.
+void GameUI::findSpeakers()
+{
+    const auto& avatar = game.avatar;
+    const auto& room = avatar.room;
+    if (!avatar.onFoot() && !room)
+        return;
+    const auto& scene = game.scene;
+    const auto& dinner = game.population.dinner;
+    auto& nearest = game.actions.talk;
+    for (const auto& d : scene.draws)
+    {
+        if (!d.character)
+            continue;
+        auto [role, id] = d.actorKey;
+        if (role != Role::Resident && role != Role::Walker && role != Role::Shop &&
+            role != Role::Clerk && role != Role::Customer)
+            continue;
+        if (role == Role::Resident && game.population.people[id].journey.riding())
+            continue;
+        float distance = (d.Origin.flat() - (room ? room.pos : avatar.center)).length();
+        if (distance > (room ? 3.4f : .8f))
+            continue;
+        V3 head = d.Origin + d.Y * (role == Role::Customer && id == room.patron ? 1.25f : 1.65f);
+        V2 p = scene.project(head);
+        V2 feet = scene.project(d.Origin);
+        if (p.X < 0 || p.X > scene.screen.X || feet.Y < 0 || p.Y > scene.screen.Y)
+            continue;
+        bool named = role == Role::Resident || (role == Role::Customer &&
+            (id == room.patron || (dinner.at(room.site, room.sign) && dinner.guest == id && dinner.seated(game.sim.clock))));
+        string title = named ? game.population.people[id].name :
+                       role == Role::Clerk ? game.city.keeper(room.site, room.sign) :
+                       role == Role::Shop && id % 2 == 0 ? "Shopkeeper" :
+                       role == Role::Walker ? "Passerby" : "Customer";
+        float score = distance / (room ? 3.4f : .8f) + 2 * std::abs(p.X / scene.screen.X - .5f);
+        Prompt person{named ? Target::Resident : Target::Walker, id, -1, d.Origin.flat(), score, title, head, d.actorKey, d.Id - 50};
+        if (score < nearest.score)
+            nearest = person;
+        float height = std::max(40 * ui, feet.Y - p.Y);
+        hits.push_back({{p.X - height * .17f, p.Y - .05f * height, height * .34f, height},
+                        [this, person]() { game.actions.converse(person); }});
+    }
+}
+
 void GameUI::exploration()
 {
+    findSpeakers();
     Canvas c{*this};
     const float w = game.scene.screen.X / ui, h = game.scene.screen.Y / ui;
     const auto& r = game.household.family[game.household.selected];
@@ -691,7 +761,26 @@ void GameUI::exploration()
         status = "Use WASD to stand up";
     else if (game.actions.prompt.kind != Target::None && status == "Walk up to the counter")
         status.clear();
-    if (game.actions.prompt.kind != Target::None)
+    const auto& talk = game.actions.talk;
+    const auto kind = game.actions.prompt.kind;
+    bool separate = kind != Target::None && kind != Target::Resident && kind != Target::Walker;
+    if (talk.kind != Target::None)
+    {
+        float x = w * .5f + (separate ? 152 : -144);
+        c.rect({x, h - 69, 288, 48}, ink, 242, 14);
+        c.rect({x + 8, h - 61, 34, 32}, gold);
+        c.label({x + 8, h - 61, 34, 32}, "T", 18, ink, true);
+        c.label({x + 53, h - 69, 224, 48}, "Talk to " + talk.title, 17, paper);
+        c.hit({x, h - 69, 288, 48}, [this]() { game.actions.converse(game.actions.talk); });
+        V2 head = game.scene.project(talk.marker) * (1 / ui);
+        if (head.Y > 112 && head.Y < h - 118)
+        {
+            c.rect({head.X - 16, head.Y - 38, 32, 28}, ink, 235, 12);
+            c.label({head.X - 16, head.Y - 38, 32, 28}, "T", 16, gold, true);
+            c.hit({head.X - 18, head.Y - 40, 36, 32}, [this]() { game.actions.converse(game.actions.talk); });
+        }
+    }
+    if (separate || (talk.kind == Target::None && kind != Target::None))
     {
         // Pin the same action to the furniture or counter. Keep it clear of
         // the status bars and leave the fixed E prompt available off camera.
@@ -722,7 +811,7 @@ void GameUI::exploration()
     }
     if (!status.empty())
     {
-        float y = h - (game.avatar.planning || game.actions.prompt.kind != Target::None ? 113 : 58);
+        float y = h - (game.avatar.planning || kind != Target::None || talk.kind != Target::None ? 113 : 58);
         c.rect({w * .5f - 260, y, 520, 36}, ink, 235, 18);
         c.label({w * .5f - 249, y, 498, 36}, status, 16, paper, true);
     }

@@ -16,8 +16,9 @@ runtime = root / 'Content' / 'Runtime'
 bake()
 bake_soundscape()
 for path in (root.parent / 'MODEL_CREDITS.md', resources / 'Lettering.png', data / 'Art/Interface.png',
-             root.parent / 'ATTRIBUTION.txt'):
-    target = runtime / path.name
+             root.parent / 'ATTRIBUTION.txt', resources / 'Dialogue/CREDITS.txt'):
+    target = runtime / (path.relative_to(resources) if path.parent.name == 'Dialogue' else path.name)
+    target.parent.mkdir(parents=True, exist_ok=True)
     if not target.exists() or path.stat().st_mtime_ns != target.stat().st_mtime_ns:
         shutil.copy2(path, target)
 for path in resources.rglob('*'):
@@ -25,8 +26,9 @@ for path in resources.rglob('*'):
         continue
     out = runtime / path.relative_to(resources).with_suffix('.pcm')
     out.parent.mkdir(parents=True, exist_ok=True)
-    if not out.exists() or out.stat().st_mtime < path.stat().st_mtime:
-        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', path, '-ac', '1',
+    channels = '2' if path.name == 'music.ogg' else '1'
+    if not out.exists() or out.stat().st_mtime_ns < max(path.stat().st_mtime_ns, Path(__file__).stat().st_mtime_ns):
+        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', path, '-ac', channels,
                         '-ar', '44100', '-f', 's16le', out], check=True)
 
 # A deterministic thunder recording made from layered, filtered noise.

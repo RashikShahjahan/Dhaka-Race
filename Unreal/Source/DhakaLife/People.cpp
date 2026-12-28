@@ -344,12 +344,15 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
         FingerPose(1, TEXT("hand_r"), TEXT("RightPalm"), TEXT("RightUp"), Curl);
     }
 
-    // Read a short window at the current playhead. Only the neighbour speaking
-    // in an encounter uses the recording. Other conversations use gesture timing.
-    float Mouth = Motion.speech;
-    if (D.actorKey == ActorKey{Role::Outing, 1} && Game.menus.panel == Panel::Encounter)
+    // Drive only the selected speaker's mouth from the dialogue playhead.
+    const auto& TargetPerson = Game.actions.menu.target;
+    bool Conversation = Game.menus.panel == Panel::Interact &&
+                        (TargetPerson.kind == Target::Walker || TargetPerson.kind == Target::Resident);
+    float Mouth = Conversation && ActorRole == Role::Player ? 0.f : Motion.speech;
+    if ((D.actorKey == ActorKey{Role::Outing, 1} && Game.menus.panel == Panel::Encounter) ||
+        (Conversation && D.actorKey == TargetPerson.speaker))
     {
-        const auto& Voice = Sounds[2];
+        const auto& Voice = Sounds[Dhaka::Audio::Neighbour];
         int32 Samples = Voice.PCM.Num() / 2;
         int32 Begin = FMath::Clamp(Samples - FMath::RoundToInt(Voice.Seconds * 44100), 0, Samples);
         int32 End = FMath::Min(Samples, Begin + 1764);

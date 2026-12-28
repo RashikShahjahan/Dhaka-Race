@@ -1081,6 +1081,8 @@ static void validateContinuity(Game& g)
     };
     meet();
     g.actions.choose(action(Verb::Greet));
+    const string firstGreeting = g.notices.cues.back().name;
+    assert(firstGreeting.starts_with("Dialogue/") && firstGreeting.ends_with("/hello"));
     g.household.bag = {favourite};
     meet();
     assert(action(Verb::Greet) < 0 && action(Verb::Share) >= 0);
@@ -1131,6 +1133,8 @@ static void validateContinuity(Game& g)
     meet();
     g.actions.choose(action(Verb::Greet));
     assert(g.population.met.at({0, id}).days == 2 && g.population.met.at({0, id}).affinity > affinity);
+    assert(g.notices.cues.back().name == firstGreeting.substr(0, firstGreeting.rfind('/')) + "/reunion");
+    g.menus.open(Panel::None);
     for (int day = 2; day <= 4; ++day)
     {
         shop();
@@ -1756,8 +1760,11 @@ static void validateSocial(Game& g)
     table();
     click("Talk to ");
     click("Introduce yourself");
-    table();
-    click("Talk to ");
+    assert(ui.panel == Panel::Interact && a.menu.target.id == id);
+    const auto greeting = g.notices.cues.back().name;
+    assert(greeting.starts_with("Dialogue/") && greeting.ends_with("/hello"));
+    click("I’m well");
+    assert(!a.menu.feedback.empty() && g.notices.cues.back().name == greeting.substr(0, greeting.rfind('/')) + "/well");
     click("Exchange numbers");
     auto key = std::make_pair(h.selected, id);
     assert(pop.met.at(key).exchanged == g.sim.clock);
@@ -1913,8 +1920,6 @@ static void validateSports(Game& g)
         g.actions.prompt = {Target::Resident, i, -1, g.avatar.center, 0, pop.people[i].name};
         g.actions.interact();
         click("Introduce yourself");
-        g.actions.prompt = {Target::Resident, i, -1, g.avatar.center, 0, pop.people[i].name};
-        g.actions.interact();
         click("Exchange numbers");
         guest = i;
         ui.open(Panel::Recreation);
@@ -2726,6 +2731,29 @@ static void validateInterface(const string& data)
         check(display, 4 + Household::Capacity, true);
         ui.open(Panel::Settings);
         check(display, 4, true);
+        // Use the actual hit regions at each UI scale, after hud() has returned.
+        auto adjust = [&](const string& sign)
+        {
+            int count = 0;
+            for (const auto& l : ui.labels)
+                if (l.caption == sign)
+                {
+                    auto it = std::find_if(ui.hits.begin(), ui.hits.end(), [&](const Hit& hit)
+                    {
+                        auto b = hit.box;
+                        float x = l.Area.X + l.Area.W/2, y = l.Area.Y + l.Area.H/2;
+                        return x >= b.X && x < b.X+b.W && y >= b.Y && y < b.Y+b.H;
+                    });
+                    assert(it != ui.hits.end());
+                    it->click();
+                    ++count;
+                }
+            assert(count == 4);
+        };
+        adjust("-");
+        assert((g.levels == AudioLevels{90, 90, 90, 90}));
+        adjust("+");
+        assert(g.levels == AudioLevels{});
         constexpr Panel grid[] = {Panel::Search, Panel::Messages, Panel::Budget, Panel::Lines, Panel::Careers,
                                   Panel::Marketplace, Panel::Plans, Panel::Photo, Panel::Contacts};
         for (int i = 0; i < int(std::size(grid)); ++i)
@@ -4004,10 +4032,7 @@ int main(int argc, char** argv)
     key(6);
     click("Introduce yourself");
     assert(g.population.met.at({0, 0}).last == 0 && g.household.family[0].social > 63);
-    g.actions.prompt = {};
-    g.actions.offer(Target::Resident, 0, g.avatar.center);
-    key(6);
-    assert(g.actions.menu.actions.front().verb == Verb::Schedule);
+    assert(g.menus.panel == Panel::Interact && g.actions.menu.actions.front().verb == Verb::Well);
     click("Ask about the nearest landmark");
     assert(g.actions.menu.feedback.find(" m ") != string::npos);
     key(7);

@@ -393,7 +393,6 @@ void Interactions::enterBuilding()
                             (it->second.invited(game.sim.clock)          ? "   “Join me for tea today!”"
                              : it->second.regular(game.sim.clock / 1440) ? "   “Your usual order?”"
                                                                          : "   “Welcome back!”");
-    game.notices.sound("chime");
 }
 
 void Interactions::exitBuilding()

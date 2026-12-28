@@ -306,6 +306,17 @@ void Scene::wardrobeColours(int member, Tint& fabric, Tint& edge) const
 
 Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip clip, int who, Performance act)
 {
+    const auto& target = actions.menu.target;
+    const bool chatting = menus.panel == Panel::Interact &&
+                          (target.kind == Target::Walker || target.kind == Target::Resident) &&
+                          (key == target.speaker || key.first == Role::Player);
+    if (chatting && clip != Clip::Sit)
+    {
+        V2 other = key.first == Role::Player ? target.point : avatar.room ? avatar.room.pos : avatar.center;
+        angle = (other - p.flat()).yaw() + 180;
+        clip = Clip::StandTalk;
+        act = {other - p.flat()};
+    }
     auto& state = animations[key];
     float distance = (p - state.target).flat().length() / scale;
     uint32_t seed = (uint32_t(key.second) + 101u * uint32_t(key.first) + 1u) * 2654435761u;
@@ -313,7 +324,7 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
     // The player can still walk or rotate while the city clock is stopped.
     bool familyActor = key.first == Role::Family;
     const bool atHome = familyActor && household.solo() && avatar.home.hall();
-    float dt = (key.first == Role::Player || atHome) && frameDt > 0 && menus.panel == Panel::None
+    float dt = chatting || ((key.first == Role::Player || atHome) && frameDt > 0 && menus.panel == Panel::None)
                    ? frameDt : animationDt;
     // A time-compressed route can cover many strides in one tick. Only
     // reset for a relocated player or a switch between rooms and the street.
@@ -372,7 +383,7 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
         state.phase = wrap(state.phase + std::remainder(phase - state.phase, 1.f) *
                            state.stairs * Stairs::alignment(direction));
     }
-    float time = (key.first == Role::Outing || key.first == Role::Preview ? faceTime : seconds) *
+    float time = (chatting || key.first == Role::Outing || key.first == Role::Preview ? faceTime : seconds) *
                      (.94f + .12f * float(seed & 255) / 255) +
                  tau * offset;
     // Short interactions start at the beginning of the gesture, even when

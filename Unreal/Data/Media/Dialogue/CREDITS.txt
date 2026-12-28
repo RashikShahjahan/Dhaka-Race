@@ -1,0 +1,88 @@
+Dhaka Life | Street conversations
+
+Original dialogue in colloquial Dhaka Bangla. Fictional voices generated with OpenAI Sound.
+One Sound voice per folder. Replies are trimmed, filtered, level matched and faded.
+Garden and football include pitch adjustments. River uses two takes of the same speaker.
+The lines below are the recording scripts. The English captions are in Dialogue.h.
+
+Voice | Cue | Bangla
+sketch | hello | কী অবস্থা?
+sketch | reunion | এই যে!
+sketch | well | ভালোই, আজকে একটু ছুটি পাইছি।
+sketch | cricket | কী টেনশন!
+sketch | result | শেষ বলে চার মাইরা জিতছি!
+sketch | rain | ছাতাটা বাসায় রাইখা আসছি!
+sketch | interest | ছাদে বইসা ঢাকার ছবি আঁকি।
+sketch | more | বিকালে ছাদগুলা সোনালি লাগে।
+sketch | shop | কী লাগবে, বলেন তো?
+sketch | goodbye | আচ্ছা, আবার দেখা হবে।
+football | hello | কী খবর মামা, সব ঠিকঠাক?
+football | reunion | কই ছিলেন এতদিন?
+football | well | জোস! বিকালে খেলা আছে।
+football | cricket | ওপেনার তো আজকে ফাটায় দিসে!
+football | result | দুই রান বাকি, তখনই বৃষ্টি!
+football | rain | মাঠে তো পানি জমে গেসে।
+football | interest | গলির মাথায় ছোট একটা মাঠ আছে।
+football | more | জুতা দিয়া গোলপোস্ট বানাই!
+football | shop | কী দিমু, বলেন?
+football | goodbye | আচ্ছা মামা, যাই তাইলে।
+breakfast | hello | কেমন আছেন, নাস্তা করসেন?
+breakfast | reunion | ও, আপনি! আবার দেখা হইল।
+breakfast | well | এই তো, একটু চা খাইতাম।
+breakfast | cricket | রেডিওতে পুরা খেলাটা শুনসি।
+breakfast | result | এক রানে হারসি, ভাবতে পারেন?
+breakfast | rain | বৃষ্টি হইলেই খিচুড়ি খাইতে মন চায়।
+breakfast | interest | সকালে গরম পরোটা নিতে যাই।
+breakfast | more | একটু চিনি দিয়া খাই, সেই মজা!
+breakfast | shop | আপনের কী লাগবে?
+breakfast | goodbye | সাবধানে বাসায় যাইয়েন।
+books | hello | আসসালামু আলাইকুম, কেমন আছেন?
+books | reunion | আবার দেখা হইল, সব ভালো?
+books | well | আলহামদুলিল্লাহ, ভালো আছি।
+books | cricket | বোলাররাই খেলা ঘুরায় দিসে।
+books | result | বাংলাদেশ দশ রানে জিতসে।
+books | rain | বৃষ্টিটা কমলে বাইর হইয়েন।
+books | interest | পুরান বই খুঁজি নীলক্ষেতে।
+books | more | একবার বইয়ের ভিতর চিঠি পাইসি।
+books | shop | কী খুঁজতেসেন, বলেন?
+books | goodbye | আচ্ছা, ভালো থাইকেন।
+garden | hello | আসেন আসেন, কী খবর?
+garden | reunion | আরে, আপনি কেমন আছেন?
+garden | well | কাজ নিয়াই তো আছি।
+garden | cricket | বাচ্চাদের চিল্লানি শুইনা স্কোর বুঝি।
+garden | result | জিতসি তো, মিষ্টি খাওয়াইসি!
+garden | rain | হায় হায়, কাপড়গুলা ভিজা গেল!
+garden | interest | বারান্দায় কাঁচামরিচ লাগাইসি।
+garden | more | একটা দিলেই পুরা তরকারি ঝাল!
+garden | shop | কী লাগবে বলেন, দেখাই।
+garden | goodbye | সময় পাইলে আবার আইসেন।
+river | hello | আরে, সব ঠিক আছে তো?
+river | reunion | বহুদিন পর! কী খবর আপনার?
+river | well | এই তো, রাস্তায় যা জ্যাম!
+river | cricket | এই ক্যাচটা কেমনে ছাড়লো?
+river | result | শেষে খেলা টাই হইলো।
+river | rain | এখন রিকশা পাওয়াই মুশকিল।
+river | interest | মাঝেমধ্যে সদরঘাট যাই।
+river | more | লঞ্চের হর্ন শুনতে ভাল্লাগে।
+river | shop | কোনটা দেখবেন, বলেন?
+river | goodbye | আজকে যাই, পরে কথা হবে।
+mystery | hello | ভালো আছেন তো?
+mystery | reunion | আপনারে দেইখা ভালো লাগলো।
+mystery | well | ভালো, একটু হাঁটতে বাইর হইসি।
+mystery | cricket | খালি শেষটুকু দেখসি।
+mystery | result | একদম শেষ বলে জিতসি।
+mystery | rain | টিনের চালে বৃষ্টির শব্দ শুনতেসেন?
+mystery | interest | সন্ধ্যায় গল্পের বই পড়ি।
+mystery | more | রহস্য হইলে আর ঘুম আসে না।
+mystery | shop | বলেন, কী নিবেন?
+mystery | goodbye | ভালো থাইকেন, আবার আইসেন।
+birds | hello | দিনকাল কেমন যাইতেসে?
+birds | reunion | আরে চেনা মানুষ! কেমন আছেন?
+birds | well | ভালো আছি, আজকে কী সুন্দর বাতাস!
+birds | cricket | আমরা তো টেস্ট খেলা দেখতাম।
+birds | result | পাঁচ দিন খেইলাও ড্র!
+birds | rain | গাছগুলা যেন জান ফিরে পাইলো।
+birds | interest | ভোরে ছাদে পাখিরে খাওয়াই।
+birds | more | একটা শালিক সবার আগে আসে।
+birds | shop | জি, বলেন কী লাগবে?
+birds | goodbye | তাইলে আসি, ভালো থাকবেন।

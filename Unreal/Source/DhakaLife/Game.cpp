@@ -50,7 +50,7 @@ void Game::start(const string& data, const string& savePath, bool apartmentMode,
     if (!loaded && createPlayer && !savePath.empty())
         menus.setup.begin(*this);
     if (music)
-        notices.sound("music", 1, true);
+        notices.sound("music", Audio::Score, true);
 }
 
 void Game::clearParcel()

@@ -4,7 +4,15 @@ namespace Dhaka
 {
 void Feedback::sound(string name, int channel, bool loop)
 {
-    cues.push_back({channel, channel == 1 ? .11f : .75f, loop, name});
+    if (name == "chime")
+    {
+        // Posting the transaction and closing the menu can both notify in one frame.
+        if (std::any_of(cues.begin(), cues.end(), [](const Audio& a) { return a.Channel == Audio::Notification; }))
+            return;
+        channel = Audio::Notification;
+    }
+    float gain = channel == Audio::Score ? .11f : channel == Audio::Notification ? .75f * .56234f : .75f;
+    cues.push_back({channel, gain, loop, std::move(name)});
 }
 
 void Member::clamp()
@@ -180,7 +188,7 @@ void Household::answer(bool chat)
         ++r.craft;
     r.friends[k] = std::min(100, r.friends[k] + (chat ? 25 : 12));
     notices.news = city.contacts[k].name + "   " + to_string(r.friends[k]) + "/100 friendship";
-    notices.sound("", 2);
+    notices.sound("", Audio::Neighbour);
 }
 void Household::eat(int i, int product)
 {

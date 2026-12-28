@@ -125,8 +125,14 @@ struct Overlay
     Box UV{0, 0, 1, 1};
     string caption{};
 };
+struct AudioLevels
+{
+    int music = 100, dialogue = 100, city = 100, effects = 100;
+    bool operator==(const AudioLevels&) const = default;
+};
 struct Audio
 {
+    enum { Action, Score, Neighbour, Thunder, Notification, Count };
     int Channel;
     float Volume;
     bool Loop;
@@ -196,10 +202,12 @@ struct Prompt
     float score = 1e6f;
     string title;
     V3 marker{}; // Optional point on the object, in interior metres.
+    ActorKey speaker{};
+    int speakerModel = -1;
 };
 enum class Verb { Eat, Pack, Use, Wear, Gift, Greet, Exchange, Talk, WaitDinner, Treat, Split, Directions, Schedule, Quote, Ride, Board, Deposit, Withdraw,
                   Shift, Haircut, Rest, Profile, Share, AcceptTea, Kitchen, StoreFood, Retrieve, Prepare, Serve, InspectItem, Discard, BackToBag,
-                  DeliveryList, Collect, Deliver, LeaseStall, ManageStall, ServeTea };
+                  DeliveryList, Collect, Deliver, LeaseStall, ManageStall, ServeTea, Hello, Well, Cricket, MatchResult, Rain, Goodbye, Interest, More };
 struct Choice
 {
     Verb verb;
