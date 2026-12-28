@@ -2,7 +2,7 @@
 
 Dhaka Life is an open-ended, offline life simulator. Create one character, choose a home in Dhaka and decide how to spend the day. The city keeps moving while you sleep, work, visit friends or spend an afternoon driving around.
 
-**[G17 everyday street life](docs/banasree.md#g17-everyday-street-life) is in the Mac build. G18 atmosphere and sound is next.** G1–G10 established the artwork, camera and citywide checks. [G11–G18](#graphics-development-order) focus on what makes a street recognizable as Dhaka. Use Banasree, Old Dhaka, Gulshan and Hatirjheel as reference areas.
+**[G18 atmosphere and sound](docs/banasree.md#g18-atmosphere-and-sound) is in the Mac build.** G1–G10 established the artwork, camera and citywide checks. [G11–G18](#graphics-development-order) focus on what makes a street recognizable as Dhaka. Use Banasree, Old Dhaka, Gulshan and Hatirjheel as reference areas.
 
 Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation and controls, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
 
@@ -170,6 +170,10 @@ Make Dhaka feel like a bustling miniature city. From across the street, the play
 *Tea stall concept art generated from the [current handoff](docs/g2-counter-day.png) and [Rafi’s portrait](docs/g2-panjabi-day.png). Use it as a guide to proportions, colour and mood. It shows the intended direction for the game.*
 
 ### Graphics development order
+
+**[G18](Unreal/README.md#g18-atmosphere-and-sound) brings winter haze, seasonal flowers and street animals to Dhaka.** Look for mynas along Hatirjheel, a sleeping dog in Gulshan and a tabby in Banasree. In Old Dhaka the market quiets and the shop lights dim after closing. The [listening route](docs/banasree.md#listening-route) compares mornings, evenings and monsoon runoff.
+
+All eight [G18 Road 5 runs](docs/banasree.md#g18-packaged-performance) met the standard budgets. One High night launch failed before logging and passed on relaunch. High monsoon exceeded the driving target under CPU load and passed on repeat. Keep tracking both issues.
 
 **[G17](Unreal/README.md#g17-everyday-street-life) brings the school run, office commuters, gatekeepers, tea-stall adda, lane cricket and evening walks to the street.** Look for school bags in Banasree, ID cards in Gulshan and friends sharing tea in Old Dhaka. The [street gallery](docs/banasree.md#g17-everyday-street-life) follows the day through to an evening walk in Hatirjheel. Rain brings out umbrellas and clears the cricket pitch.
 

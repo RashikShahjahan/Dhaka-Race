@@ -4,11 +4,15 @@ Start with one walk from the Banasree apartment to Shital Tea House, then drive 
 
 ## Live playtest changes
 
-The live playtest found that even infrequent recorded exchanges sounded unrelated to the player’s actions. This supersedes the cooldown experiment below. The spatial bank now holds 46 environmental clips (7.54 MiB). Walking past a stall, waiting at a counter or watching TV no longer triggers recorded conversations.
+The live playtest found that even infrequent recorded exchanges sounded unrelated to the player’s actions. This supersedes the cooldown experiment below. The spatial bank held 46 environmental clips (7.54 MiB) after that change. Walking past a stall, waiting at a counter or watching TV no longer triggers recorded conversations.
 
 Use **T** on a marked pedestrian, shopkeeper or customer, or click the person. Select a greeting, follow up about a personal interest or a cricket match, or ask about rain during a shower. The [street cast](../Unreal/Data/Media/Dialogue/CREDITS.txt) has 80 recorded replies in colloquial Dhaka Bangla across eight fictional voices. A resident keeps their voice at dinner and a seller keeps theirs behind the counter. Each voiced reply has an English caption. Each speaker has ten voiced responses, including a shop greeting and a goodbye. The ten named outing neighbours retain their individual OpenSLR recordings. A named resident stays in the conversation after an introduction, so the player can exchange numbers immediately in solo play.
 
 The native audio test checks that standing near street conversations or remaining in a shop produces no spoken lines. It checks both keyboard and mouse selection and verifies the recording and caption for each voiced choice. The earlier measurements below describe the mix before this playtest change.
+
+### G18 neighbourhood ambience
+
+The [listening route](banasree.md#listening-route) compares Banasree, Old Dhaka and Hatirjheel with the listener stationary. The spatial bank now has 51 environmental clips (8.24 MiB). Five new clips cover sweeping, two market takes, runoff and frogs. The cricket loop has quieter, unevenly spaced calls. The mixer keeps the 32-source limit and gives foreground sounds priority over quiet loops.
 
 ## Original listening notes
 

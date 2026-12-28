@@ -51,6 +51,8 @@ sources = dict(
     NoiseMap=node(u.MaterialExpressionTextureObject, 250, texture=noise),
     Model=node(u.MaterialExpressionScalarParameter, 450, parameter_name='Model', default_value=1.),
     Night=node(u.MaterialExpressionScalarParameter, 630, parameter_name='Night', default_value=0.),
+    Flowering=node(u.MaterialExpressionScalarParameter, 2480, parameter_name='Flowering', default_value=1.),
+    ShopLight=node(u.MaterialExpressionScalarParameter, 2640, parameter_name='ShopLight', default_value=0.),
     Weather=node(u.MaterialExpressionVectorParameter, 710, parameter_name='Weather'),
     Wind=node(u.MaterialExpressionVectorParameter, 1700, parameter_name='Wind'),
     EyeDir=node(u.MaterialExpressionCameraVectorWS, 820),

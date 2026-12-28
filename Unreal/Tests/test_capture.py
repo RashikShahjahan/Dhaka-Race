@@ -16,6 +16,7 @@ with patch.object(sys, 'path', [str(capture['ROOT']), *sys.path]):
     streets = runpy.run_path(str(capture['ROOT'] / 'capture-g6.py'))
     interiors = runpy.run_path(str(capture['ROOT'] / 'capture-g7.py'))
     from capture_views import district_records, verify_cameras
+    air = runpy.run_path(str(capture['ROOT'] / 'capture-g18.py'))
     life = runpy.run_path(str(capture['ROOT'] / 'capture-g17.py'))
     skyline = runpy.run_path(str(capture['ROOT'] / 'capture-g16.py'))
     identity = runpy.run_path(str(capture['ROOT'] / 'capture-g15.py'))
@@ -65,7 +66,15 @@ class CaptureTest(unittest.TestCase):
                     verify_cameras(root)
 
     def test_street_life_hours(self):
-        shots, minutes = life['SHOTS'], life['MINUTES']
+        self.check_hours(life, 'G17')
+
+    def test_atmosphere_hours(self):
+        self.check_hours(air, 'G18')
+        for dry, wet in zip(air['MINUTES']['day'], air['MINUTES']['rain']):
+            self.assertEqual(dry % 1440, wet % 1440)
+
+    def check_hours(self, gallery, series):
+        shots, minutes = gallery['SHOTS'], gallery['MINUTES']
         with TemporaryDirectory() as tmp:
             for condition, rain in [('day', 0), ('rain', 1)]:
                 folder = Path(tmp) / condition
@@ -74,10 +83,10 @@ class CaptureTest(unittest.TestCase):
                 log.write_text(''.join(
                     f'District {name} frame {i} minute {minutes[condition][(i-1)//2]} rain {rain} traffic 25 '
                     f'eye {i} 0.23 3 forward 1 0 0\n' for i, name in enumerate(shots.values(), 1)))
-                self.assertEqual(len(district_records(log, shots, 'G17')), 12)
+                self.assertEqual(len(district_records(log, shots, series)), 12)
             verify_cameras(Path(tmp), minutes)
-            log.write_text(log.read_text().replace('minute 81100', 'minute 81175'))
-            district_records(log, shots, 'G17')
+            log.write_text(log.read_text().replace(f"minute {minutes['rain'][0]}", f"minute {minutes['rain'][1]}"))
+            district_records(log, shots, series)
             with self.assertRaises(ValueError):
                 verify_cameras(Path(tmp), minutes)
 

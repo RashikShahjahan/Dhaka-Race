@@ -187,11 +187,6 @@ def surfaces():
             else:
                 sound[i] = x*(.69+.25*sin(1.57*t)+.14*sin(4*t))
         save(name, sound, True)
-    crickets = silence(6)
-    for i in range(23):
-        for j in range(3):
-            ring(crickets, i*.26+j*.047, 3950+60*sin(i), .009, .6, 12000)
-    save('crickets', crickets, True)
 
 
 def crowd_and_tv():
@@ -206,6 +201,58 @@ def crowd_and_tv():
     for i, hz in enumerate([523, 659, 784, 1046]):
         ring(tv, 29.8+i*.16, hz, .19, .07)
     save('tv', [a-b for a, b in zip(lowpass(tv, 3150), lowpass(tv, 430))], True)
+
+
+def neighbourhoods():
+    # Two insects answer at slightly different rates, leaving quiet gaps.
+    # Give each chirp a short attack instead of a sharp ringing transient.
+    crickets = silence(9)
+    for start, hz, strength in ((.19, 3790, 1.), (1.28, 4430, .54)):
+        while start < 8.6:
+            freq = hz + rng.uniform(-95, 95)
+            for j in range(rng.randrange(2, 5)):
+                pulse = (sin(tau*t/.062)**2 * sin(tau*t*(freq+2900*t))
+                         for t in (i/RATE for i in samples(.031)))
+                add(crickets, start+j*.045, pulse, strength*rng.uniform(.48,1))
+            start += rng.uniform(.34,.56) + (rng.uniform(.7,1.5) if rng.random()<.28 else 0)
+    save('crickets', crickets, True)
+
+    # Short, irregular strokes of a stiff broom on paving.
+    sweep = noise(2.6, 3300)
+    for i, x in enumerate(sweep):
+        t = i/RATE
+        contact = sum(exp(-((t-start)*10)**2) for start in (.31, .96, 1.61, 2.14))
+        sweep[i] = x*contact*(.63+.25*sin(137*t)+.12*sin(319*t))
+    save('broom', sweep)
+
+    # Wooden crates being set down, followed by a metal weighing pan.
+    for take in range(2):
+        scale = silence(1.65)
+        for t in (.04, .11, .54+take*.27):
+            tap = noise(.14, 1050)
+            add(scale, t, (x*exp(-36*i/RATE) for i,x in enumerate(tap)), .8)
+            ring(scale, t, rng.uniform(161, 234), .034, .28, -180)
+        for t in (.77+take*.25, .86+take*.24):
+            for hz in (693, 1174, 2681, 3347):
+                ring(scale, t, hz*rng.uniform(.97,1.03), .083, .128)
+        save('market'+str(take), scale)
+
+    # Bubbles under a grate. A changing air pocket bends each pitch up.
+    water = noise(5, 780)
+    for _ in range(284):
+        ring(water, rng.uniform(0,5), rng.uniform(310,1280), rng.uniform(.004,.021),
+             rng.uniform(.07,.68), rng.uniform(2900,8900))
+    save('runoff', water, True)
+
+    # Throaty, pulsed calls on the bank at dusk.
+    frog = silence(1.6)
+    for onset, hz in ((.08, 340), (.79, 294)):
+        for i in samples(.46):
+            t = i/RATE
+            phase = tau*(hz*t-106*t*t)+.6*sin(t*146)
+            throat = sin(tau*t/.92)**2 * (.58+.42*sin(t*236))
+            frog[i+round(onset*RATE)] = throat*(sin(phase)+.5*sin(2*phase)+.34*sin(3*phase))
+    save('frog', frog)
 
 
 def bake_soundscape():
@@ -228,6 +275,7 @@ def bake_soundscape():
     traffic()
     surfaces()
     crowd_and_tv()
+    neighbourhoods()
     for name in ('cup', 'bird'):
         subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', ROOT/f'Data/Media/{name}.wav',
                         '-ac', '1', '-ar', str(RATE), '-f', 's16le', OUT/f'{name}.pcm'], check=True)

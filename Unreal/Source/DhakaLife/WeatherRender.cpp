@@ -1,4 +1,5 @@
 #include "Stage.h"
+#include "Atmosphere.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -100,13 +101,14 @@ void FDhakaStage::SetWeatherLighting(float Day, float Twilight, bool Outdoors)
     Post.ColorSaturation = FVector4(1, 1, 1, Outdoors ? 1.055 - .14 * Look : 1.025);
     // Keep the foreground clear, then separate distant blocks in humid air.
     const float DayRain = Day * W.rain;
-    Fog->SetFogDensity(.085f + .076f * Twilight + .21f * W.haze + .16f * W.rain - .085f * DayRain + .44f * W.fog);
+    const float Mist = W.haze * (.65f + .35f * Twilight);
+    Fog->SetFogDensity(.067f + .09f * Twilight + .29f * Mist + .15f * W.rain - .085f * DayRain + .51f * W.fog);
     Fog->SetFogHeightFalloff(.22f + .65f * W.fog);
-    Fog->SetStartDistance(FMath::Lerp(365.f, 52.f, FMath::Max(W.fog, .70f * W.rain)));
+    Fog->SetStartDistance(FMath::Lerp(432.f, 130.f, FMath::Max(W.fog, Mist)));
     Fog->SetFogMaxOpacity(.62f + .36f * FMath::Max(W.fog, W.haze));
     const auto Noon = FMath::Lerp(FLinearColor(.69f, .80f, .91f), FLinearColor(.61f, .70f, .81f), W.cloud);
     const auto RainSky = FMath::Lerp(Noon, FLinearColor(.29f, .38f, .54f), DayRain);
-    auto Haze = FMath::Lerp(RainSky, FLinearColor(.77f, .82f, .84f), W.fog);
+    auto Haze = FMath::Lerp(RainSky, FLinearColor(.87f, .84f, .80f), W.fog);
     Haze = FMath::Lerp(FLinearColor(.048f, .059f, .126f), Haze, Day);
     Fog->SetFogInscatteringColor(FMath::Lerp(Haze + FLinearColor(.2f, .28f, .4f) * W.flash,
                                               FLinearColor(.92f, .48f, .32f), .45f * Twilight * (1-W.cloud)));
@@ -133,11 +135,15 @@ void FDhakaStage::DrawWeather()
     RoadFinish->SetVectorParameterValue(TEXT("Weather"), Finish);
     RoadFinish->SetScalarParameterValue(TEXT("FlowTime"), Game.scene.seconds);
     RoadFinish->SetScalarParameterValue(TEXT("Night"), Night);
+    const float Bloom = Dhaka::Atmosphere::flowers(Game.sim);
+    const float Shops = Dhaka::Atmosphere::shopLight(Game.sim, Night);
     for (auto& Pair : Materials)
         if ((Pair.Key >= 1001 && Pair.Key <= 1026) || Pair.Key == 1000 + Dhaka::Frontage)
         {
             auto* Material = CastChecked<UMaterialInstanceDynamic>(Pair.Value.Get());
             Material->SetVectorParameterValue(TEXT("Weather"), Finish);
+            Material->SetScalarParameterValue(TEXT("Flowering"), Bloom);
+            Material->SetScalarParameterValue(TEXT("ShopLight"), Shops);
             Material->SetVectorParameterValue(TEXT("Wind"), Wind);
             Material->SetScalarParameterValue(TEXT("FlowTime"), Game.scene.seconds);
         }

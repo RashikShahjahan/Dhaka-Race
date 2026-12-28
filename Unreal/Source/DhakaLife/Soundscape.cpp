@@ -1,4 +1,5 @@
 #include "Soundscape.h"
+#include "Atmosphere.h"
 
 namespace Dhaka
 {
@@ -35,7 +36,7 @@ struct Nearest
 struct Surroundings
 {
     vector<Wall> walls;
-    Nearest tree, roof, water, park, voices, counter;
+    Nearest tree, roof, water, park, voices, counter, stall, lane, grate, perch;
     bool teaRush = false;
     float crowd = 0;
     explicit Surroundings(const Game& g, V2 ear)
@@ -61,8 +62,20 @@ struct Surroundings
                         walls.push_back({diff, forward(s.yaw), .5f*s.w, .5f*s.d});
                         roof.consider(ear, s.point - forward(s.yaw)*(.5f*s.d), j);
                     }
+                    if (s.model == DrainCovers)
+                        grate.consider(ear, s.point, j);
+                    if (s.model == CourtyardPots || s.model == AvenueHedge)
+                        lane.consider(ear, s.point, j);
+                    if (Atmosphere::perched(s, g.sim))
+                        perch.consider(ear, s.point, j);
                     if (!serving)
                         continue;
+                    if (s.model == ClothRack || s.model == FruitCart)
+                        stall.consider(ear, s.point, j);
+                    if (s.model <= 16)
+                        for (const auto& shop : g.city.stores[s.model])
+                            if (shop.kind == "market")
+                                stall.consider(ear, s.shopSpot(), j);
                     auto stop = g.household.solo() && s.model <= 16 ? g.shops.busyStop(j, g.sim) : nullptr;
                     if (stop && stop->staffed)
                     {
@@ -165,7 +178,7 @@ void Soundscape::update(const Game& g, float dt, float duck)
     const float rain = g.sim.weather.rain;
     const bool running = g.scene.animationDt > 0 && g.sim.speed && !g.scene.camera.Ortho && !outing;
     const float elapsed = running ? dt : 0;
-    for (float* timer : {&bell, &horn, &brakes, &boat, &bird, &dishes, &drip, &household})
+    for (float* timer : {&bell, &horn, &brakes, &boat, &bird, &dishes, &drip, &household, &sweep, &market, &frog})
         *timer -= elapsed;
     for (auto& a : accents)
         a.remaining -= dt;
@@ -304,7 +317,36 @@ void Soundscape::update(const Game& g, float dt, float duck)
         bool old = style == "old", green = area.park.distance < 2.5f;
         float bustle = (old ? 1.3f : style == "office" ? 1.15f : .88f) * (green ? .45f : 1);
         const bool waterfront = area.water.distance < 5;
-        float street = bustle * (day ? .095f : .046f) * (waterfront ? .52f : 1.f);
+        // Let different edges of the same district sound different. Blend
+        // with distance so the street bed stays continuous across a junction.
+        const float shore = std::clamp(1 - area.water.distance / 8, 0.f, 1.f);
+        const float lane = std::clamp(1 - area.lane.distance / 5, 0.f, 1.f);
+        const bool morning = day && minute < g.sim.weather.sunrise + 215;
+        const bool evening = minute >= g.sim.weather.sunset - 75 && minute < 1320;
+        float street = bustle * (day ? .095f : evening ? .067f : .039f) * (1-.57f*shore) * (1-.32f*lane);
+        if (area.stall.distance < 6)
+        {
+            const auto& stall = area.stall;
+            float rush = (morning || evening ? 1.f : .62f) * (1 - .62f*rain);
+            // Keep a nearby market in the background from the garden or
+            // water's edge. Only bring up the scales beside the stall.
+            float foreground = std::min(area.lane.distance, area.water.distance) - stall.distance;
+            rush *= .35f + .65f*std::clamp(.5f + foreground, 0.f, 1.f);
+            loop("crowd", 2, stall.point, .18f*rush, 6, 1.03f);
+            if (running && market <= 0 && foreground >= 0 && stall.distance < 2 && rain < .7f)
+            {
+                play(marketTake ? "market1" : "market0", stall.point, .24f*rush, 5, .9f+.2f*random());
+                marketTake ^= 1;
+                market = (6 + random()*10) / std::max(.6f, rush);
+            }
+        }
+        if (running && morning && sweep <= 0 && rain < .12f && area.lane.distance < 3)
+        {
+            play("broom", area.lane.point, .16f, 4, .89f+.2f*random());
+            sweep = 14 + random()*22;
+        }
+        if (area.grate.distance < 3)
+            loop("runoff", 0, area.grate.point, .20f*Atmosphere::runoff(g.sim.weather), 3, .83f+.28f*rain);
         for (int side : {-1, 1})
         {
             V2 p = ear + V2{float(side), -.5f};
@@ -316,19 +358,30 @@ void Soundscape::update(const Game& g, float dt, float duck)
         if (area.roof.distance < 5)
             roof(area.roof.point, 5, .22f);
         auto foliage = area.tree.distance < area.park.distance ? area.tree : area.park;
+        if (area.lane.distance < foliage.distance)
+            foliage = area.lane;
         if (foliage.distance < 8)
         {
             loop("leaves", 0, foliage.point, .06f + rain*.16f, 8);
             if (!day)
-                loop("crickets", 0, foliage.point, .135f*(1-rain), 7);
-            else if (bird <= 0 && rain < .4f)
-            {
-                play("bird", foliage.point, .115f, 8, .77f + random()*.5f);
-                bird = (green ? 2 : 6) + random()*7;
-            }
+                loop("crickets", 0, foliage.point, .073f*(1-rain)*(1-.42f*shore), 7);
+        }
+        const auto& singer = area.perch.distance < 4 ? area.perch : foliage;
+        if (running && day && bird <= 0 && rain < .4f && singer.distance < 8)
+        {
+            play("bird", singer.point, morning ? .16f : .105f, 8, .77f + random()*.5f);
+            bird = (morning ? 2 : green ? 5 : 9) + random()*7;
         }
         if (area.water.distance < 8)
-            loop("lapping", 0, area.water.point, .32f + .12f*rain, 9);
+        {
+            loop("lapping", 0, area.water.point, (day ? .32f : .41f) + .12f*rain, 9,
+                 .88f + .32f*g.sim.weather.wind.length());
+            if (running && !day && frog <= 0 && rain < .75f && g.sim.weather.season != Season::Winter)
+            {
+                play("frog", area.water.point, evening ? .17f : .10f, 8, .81f+.32f*random());
+                frog = (evening ? 5 : 14) + random()*11;
+            }
+        }
 
         // Project the kitchen through its own doorway. Tea crockery follows
         // the handover beat even when the camera turns away from the stall.

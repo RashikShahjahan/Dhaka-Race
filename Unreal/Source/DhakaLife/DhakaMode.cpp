@@ -1,4 +1,5 @@
 #include "DhakaMode.h"
+#include "Atmosphere.h"
 #include "Stage.h"
 #include "AnimationPreview.h"
 #include "InteriorPreview.h"
@@ -151,8 +152,28 @@ static constexpr int32 LifeMinutes[][2] = {
 };
 static_assert(std::size(LifeViews) == 2 * std::size(LifeMinutes));
 
+static constexpr FStreetView AtmosphereViews[] = {
+    {TEXT("Gulshan at dawn"), 1598.032f, 935.999f, .738f, 163, -5, .8f, true},
+    {TEXT("Hatirjheel at dawn"), 1189.354f, 3944.557f, .455f, -116, 4, .8f, true},
+    {TEXT("Banasree garden"), 3195.788f, 4244.257f, .252f, 29, 13, .27f, true},
+    {TEXT("Hatirjheel rail"), 1129.471f, 3881.966f, .27f, 89, 5, .33f, true},
+    {TEXT("Gulshan krishnachura"), 1589.487f, 848.907f, 1.23f, 145, -13, 1.18f, true},
+    {TEXT("Gulshan bench"), 1603.718f, 1059.786f, .13f, 9, 4, .193f, true},
+    {TEXT("Banasree bench"), 3311.331f, 4283.951f, .16f, -3, 9, .215f, true},
+    {TEXT("Banasree gutter"), 3172.782f, 4243.080f, .043f, 61, 28, .36f, true},
+    {TEXT("Old Dhaka evening"), 513.049f, 9645.325f, .702f, -86, -6, .8f, true},
+    {TEXT("Old Dhaka market"), 674.784f, 9562.270f, .37f, -58, 3, .55f, true},
+    {TEXT("Old Dhaka after closing"), 513.049f, 9645.325f, .702f, -86, -6, .8f, true},
+    {TEXT("Closed market"), 674.784f, 9562.270f, .37f, -58, 3, .55f, true},
+};
+static constexpr int32 AtmosphereMinutes[][2] = {
+    {353200,69520}, {460,56620}, {660,84180}, {970,67210}, {1180,47260}, {1350,47430}
+};
+static_assert(std::size(AtmosphereViews) == 2 * std::size(AtmosphereMinutes));
+
 static TConstArrayView<FStreetView> StreetPassViews(int32 Pass)
 {
+    if (Pass == 18) return AtmosphereViews;
     if (Pass == 17) return LifeViews;
     if (Pass == 16) return SkylineViews;
     if (Pass == 15) return IdentityViews;
@@ -298,7 +319,8 @@ bool FDhakaStage::Start()
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
-    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG17")) ? 17 :
+    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG18")) ? 18 :
+                 FParse::Param(FCommandLine::Get(), TEXT("DhakaG17")) ? 17 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG16")) ? 16 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG15")) ? 15 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG14")) ? 14 :
@@ -584,7 +606,8 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
     Sun->SetLightSourceAngle(3.6f + 2.4f * Twilight + 6 * Cloud);
     // Limit contrast in the cascaded shadow maps too. The contact map
     // still anchors feet and tyres even under a fully overcast sky.
-    Sun->SetShadowAmount(1.f - Day * (.13f + .22f * Cloud));
+    const float ShadeFill = Outdoors ? .06f + .31f * Cloud + .09f * Weather.haze : .13f + .22f * Cloud;
+    Sun->SetShadowAmount(1.f - Day * ShadeFill);
     const auto Warm = FMath::Lerp(Window ? FLinearColor(1,.84f,.70f) : FLinearColor(1,.54f,.29f),
                                    FLinearColor(1, .88f, .72f), High);
     Sun->SetLightColor(FMath::Lerp(FMath::Lerp(FLinearColor(.47f, .55f, 1), Warm, Day),
@@ -637,9 +660,11 @@ void FDhakaStage::ReadLights()
         }
         return Pool[Count++];
     };
+    const float ShopStrength = Dhaka::Atmosphere::shopLight(Game.sim, Night);
     for (const auto& [P, Range, Kind, Atlas, Fade] : Lights)
     {
-        if (Strength * Fade <= 0)
+        const float Power = Kind == Dhaka::Fixture::Shop ? ShopStrength : Strength;
+        if (Power * Fade <= 0)
             continue;
         const bool Street = Kind == Dhaka::Fixture::Street;
         const bool Shop = Kind == Dhaka::Fixture::Shop;
@@ -648,7 +673,7 @@ void FDhakaStage::ReadLights()
             Colour = FLinearColor(1, .78f, .57f);
         if (Shop)
         {
-            Colour = FLinearColor(1, .57f, .31f);
+            Colour = Atlas >= 8 && Atlas <= 10 ? FLinearColor(.68f, .85f, 1) : FLinearColor(1, .54f, .25f);
             if (Atlas >= 1 && Atlas <= 16)
                 ReadTexture(Atlas); // An off-camera shop may still light the pavement.
             if (const auto* Sign = SignColours.Find(Atlas))
@@ -665,14 +690,15 @@ void FDhakaStage::ReadLights()
             Light->SetSoftSourceRadius(Shop ? 28.f : Street ? 20.f : 9.f);
             Light->SetWorldLocation(FVector(P.Z, P.X, P.Y) * 100);
             Light->SetAttenuationRadius(Range * 100);
-            Light->SetIntensity(Strength * Fade * Weight * (Street ? 2.05f : Shop ? 2.15f : 36.f * Range * Range));
+            Light->SetIntensity(Power * Fade * Weight * (Street ? 2.05f : Shop ? 2.15f : 36.f * Range * Range));
         };
         if (Street || Shop)
         {
             // Keep the same colour, reach and total power for all twelve
             // fixtures. Only the narrow transition band needs two cones.
             const float Distance = (P.flat() - Game.avatar.center).length();
-            const float Shadow = FMath::SmoothStep(0.f, .45f, Cutoff - Distance);
+            const float Shadow = FMath::SmoothStep(0.f, .45f, Cutoff - Distance) *
+                                 (Shop ? FMath::SmoothStep(.04f, .55f, Night) : 1.f);
             if (Shadow > 0)
                 Illuminate(Spot(true), Shadow);
             if (Shadow < 1)
@@ -864,7 +890,7 @@ void FDhakaStage::Tick(float Dt)
                     Game.explore(Game.city.home);
                     // Step behind the lens for close inspections of low fixtures.
                     float StandOff = StreetPass >= 12 ? View.Size * 2.5f : .45f;
-                    if (StreetPass == 17)
+                    if (StreetPass >= 17)
                         StandOff += .32f; // Keep the player's umbrella behind the free camera.
                     Game.avatar.center = View.Map ? View.Target() - Dhaka::forward(View.Turn) * StandOff
                                                   : Dhaka::Banasree::street(View.X, 0);
@@ -875,11 +901,12 @@ void FDhakaStage::Tick(float Dt)
                         Game.transport.traffic.clear();
                         Game.transport.refreshIn = 0;
                     }
-                    if (StreetPass == 17)
+                    if (StreetPass >= 17)
                     {
-                        Game.sim.clock = LifeMinutes[Index / 2][ReplayCondition == TEXT("rain") ? 1 : 0];
+                        const auto& Minutes = StreetPass == 18 ? AtmosphereMinutes : LifeMinutes;
+                        Game.sim.clock = Minutes[Index / 2][ReplayCondition == TEXT("rain") ? 1 : 0];
                         Game.sim.weather = Dhaka::weatherAt(Game.sim.clock);
-                        Game.scene.seconds = Index == 8 ? 3.69f : Index == 9 ? 1.12f : 0.f;
+                        Game.scene.seconds = StreetPass == 18 ? 2.f : Index == 8 ? 3.69f : Index == 9 ? 1.12f : 0.f;
                         Game.population.planDay();
                         Game.population.updatePeople();
                     }
@@ -2417,7 +2444,7 @@ void FDhakaStage::Tick(float Dt)
         {
             // Resolve the animation blend on recycled crowd meshes even
             // though the gallery holds the clock and traffic still.
-            if (StreetPass == 17)
+            if (StreetPass >= 17)
                 Game.scene.animationDt = Input.Dt;
             const auto& View = StreetPassViews(StreetPass)[(SmokeFrame - 1) / BuildingFrames];
             Game.scene.view(Dhaka::at(View.Target(), View.Height),

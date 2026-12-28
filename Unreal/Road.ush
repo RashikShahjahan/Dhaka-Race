@@ -163,6 +163,19 @@ pool = max(pool,smoothstep(.025,1.72,depth));
 float silt = smoothstep(2,16,depth);
 float shore = 4*pool*(1-pool)*detail;
 
+// Rainwater runs along the low edge towards the same hollows as
+// Street::waterDepth. Moving crests weaken in deep, slow standing water.
+float current = 0;
+if (!paving && gutter*detail > 0) {
+    float flow = film*(.78*rain+.22*standing);
+    float bank = smoothstep(.001,.014,edge)*(1-smoothstep(.05,.13,edge));
+    float grade = sin(2.4*y + 17*Info.b + (x < 0 ? 0 : .7));
+    float phase = 38*y + 4*wash + 1.8*sin(92*edge) - sign(grade)*FlowTime*(5+8*rain);
+    float streak = smoothstep(.45,.97,cos(phase))*smoothstep(.06,.45,abs(grade));
+    current = bank*flow*detail*(.24+.76*streak)*(1-.7*silt);
+    pool = max(pool,bank*flow);
+}
+
 // Each raindrop kicks up a bright bead, then an expanding ring and a
 // quieter echo. Re-seed its centre on impact, never during the wave.
 float wave = 0;
@@ -188,7 +201,7 @@ RoadRoughness = lerp(lerp(rough,paving ? .425 : .342,film),.157+.1*wave,pool);
 float facing = 1-saturate(abs(Eye.z));
 float sky = .16+.61*pow(facing,4);
 Reflection = pool*sky*(1-.85*Night)*float3(.106,.223,.306);
-Reflection += (wave+.24*shore)*float3(.113,.178,.196)*(1-.71*Night);
+Reflection += (wave+.24*shore+.84*current)*float3(.113,.178,.196)*(1-.71*Night);
 
 // Use the shared mirrored view when available. A thin film stretches
 // night lights vertically, a full puddle keeps the sign shapes legible.

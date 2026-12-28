@@ -13,8 +13,11 @@ if (Model == 17 || Model == 18) {
     if (leaves) {
         float2 tile = float2(.5*(Coords.x+(Coords.x < -4.5 ? 7 : 4)),1-Coords.y);
         float3 spray = Texture2DSample(Leaves,LeavesSampler,tile).rgb;
-        bool flower = Coords.x < -4.5 && Tint.r > .76 && Tint.g < .31;
-        foliage *= lerp(float3(1,1,1),spray,.31)*(flower ? float3(1.4,.8,.72) : float3(.83,1,.79));
+        // Tile 3 carries both coral and saffron krishnachura clusters.
+        bool flower = Coords.x > -5.5 && Coords.x < -5 && Coords.y < .5;
+        if (flower)
+            foliage = lerp(float3(.13,.31,.065),foliage,Flowering);
+        foliage *= lerp(float3(1,1,1),spray,.31)*(lerp(float3(.83,1,.79),float3(1.4,.8,.72),flower ? Flowering : 0));
     }
     OutEMISSIVE_COLOR = foliage*.075*(1-Night);
     return foliage;
@@ -91,7 +94,7 @@ if (tag == 77) {
     // Projecting boards (row 3) and shop fascias (rows 8-15) glow.
     // Paper notices and counter panels only catch the shop fixtures.
     if (((Coords.y > 3./16 && Coords.y < 4./16) || Coords.y > .5) && pos.z > .32)
-        OutEMISSIVE_COLOR = Night*ink*(.36+.44*smoothstep(.20,.71,base.g));
+        OutEMISSIVE_COLOR = ShopLight*ink*(.36+.44*smoothstep(.20,.71,base.g));
     return ink;
 }
 if (tag == 73) {
@@ -183,7 +186,7 @@ float falloff = pane ? transmission : (.68+.32*(1-bay.y))*(.77+.23*smoothstep(.0
 OutEMISSIVE_COLOR = Night*glazing*glow*lit*falloff*(.62+.55*frac(room*3.1));
 if (signBand) {
     float letters = smoothstep(.19,.71,max(texel.g,.65*texel.r));
-    OutEMISSIVE_COLOR = Night*base*(.34+.76*letters)*(.88+.24*BuildingSeed);
+    OutEMISSIVE_COLOR = ShopLight*base*(.34+.76*letters)*(.88+.24*BuildingSeed);
     OutROUGHNESS = .66+.038*stain;
 }
 if (Finish < .002) OutEMISSIVE_COLOR = base*(.8+2.5*Night);

@@ -75,7 +75,7 @@ def capture(out, name, flags, shots, profile='High'):
                   'Dhaka body:', 'Dhaka expression:')
         if 'LogTemp: Error:' in text or 'Failed to compile Material' in text or not all(c in text for c in checks):
             raise ValueError(f'Check character and animation setup in {log}')
-        if any(flag in flags for flag in ('-DhakaPortraits', '-DhakaLineup', '-DhakaFitting', '-DhakaG8', '-DhakaG14', '-DhakaG15', '-DhakaG16', '-DhakaG17')):
+        if any(flag in flags for flag in ('-DhakaPortraits', '-DhakaLineup', '-DhakaFitting', '-DhakaG8', '-DhakaG14', '-DhakaG15', '-DhakaG16', '-DhakaG17', '-DhakaG18')):
             if any(Path(userdir).rglob('*.sav')):
                 raise ValueError(f'Preview wrote a save. See {log}')
         if '-DhakaG8Motion' in flags:
@@ -140,7 +140,7 @@ def street_gallery(series, heading, shots, description, minutes=None):
         out.mkdir(parents=True)
     print(out.resolve(), flush=True)
     groups, records = [], {}
-    for condition, title in [('day', 'Daylight'), ('rain', 'Monsoon')]:
+    for condition, title in [('day', 'Dry' if minutes else 'Daylight'), ('rain', 'Monsoon')]:
         folder = out / condition
         folder.mkdir()
         capture(folder, condition, [f'-Dhaka{series}', f'-DhakaG1={condition}'], shots, args.profile)

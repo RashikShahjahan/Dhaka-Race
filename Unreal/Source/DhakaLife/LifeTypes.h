@@ -258,6 +258,8 @@ inline bool skylineBase(int id) { return id == ViaductPier || id == BridgeStairs
 inline bool skylineModel(int id) { return id >= MetroDeck && id <= Minaret; }
 // Wearables and lane cricket kit, in streetlife.py order.
 enum StreetKitModel { Satchel = 472, Lanyard, GuardCap, TeaGlass, Stumps, CricketBat, TennisBall };
+// Scenery attached to existing street furniture, in atmosphere.py order.
+enum AtmosphereModel { Myna = 479, Tabby, TabbyHead, SleepingDog, Canna };
 // Inset trade windows and paired counter displays in shopfronts.py.
 constexpr int FirstShopWindow = 420, FirstCounter = 452, LastCounter = FirstCounter + 6;
 inline bool tradeWindow(int id) { return id >= FirstShopWindow && id < FirstCounter; }
@@ -265,7 +267,7 @@ inline bool neighbourhoodProp(int id) { return id >= CourtyardPots && id <= Lake
 inline bool pavementSurface(int id) { return id == DrainCovers || id == GarageRamp; }
 inline bool streetAddition(int id)
 {
-    return (id >= Satchel && id <= TennisBall) || skylineModel(id) || (id >= Frontage && id <= CableSpan) ||
+    return (id >= Satchel && id <= Canna) || skylineModel(id) || (id >= Frontage && id <= CableSpan) ||
            (id >= FirstShopWindow && id <= LastCounter) || neighbourhoodProp(id) || pavementSurface(id) || id == Transformer || id == SchoolBoard;
 }
 

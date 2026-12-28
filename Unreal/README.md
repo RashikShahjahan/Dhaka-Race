@@ -53,7 +53,7 @@ Run `./test-native.sh --audio` to check the stereo mixer and write a listening p
 
 The ten named neighbours each use a different OpenSLR 53 speaker. [contacts.json](Data/City/contacts.json) sets the English translation, the reply, the shared activity and the number of the [voice file](Data/Media/Voices). Use **Listen again** on the phone to replay the line before answering. The speaker IDs, original transcripts and edits are in [CREDITS.txt](Data/Bangla/CREDITS.txt).
 
-Keep the [recording credits](Data/Bangla/CREDITS.txt) and [CC BY-SA 4.0 licence](Data/Bangla/LICENSE.txt) with the edited audio. The sound baker copies both into `Content/Runtime/Bangla` for distribution. Keep `Content/Runtime/Foley-CREDITS.txt` alongside them. The [environmental recording credits](Data/Foley/CREDITS.txt) list the sources and edits for shoes, crowd murmur, tin roofs, frying, wet tyres, the bus and the CNG. The music stays stereo at 44.1 kHz. The 46 mono clips in the spatial bank use 7.54 MiB of 24 kHz PCM.
+Keep the [recording credits](Data/Bangla/CREDITS.txt) and [CC BY-SA 4.0 licence](Data/Bangla/LICENSE.txt) with the edited audio. The sound baker copies both into `Content/Runtime/Bangla` for distribution. Keep `Content/Runtime/Foley-CREDITS.txt` alongside them. The [environmental recording credits](Data/Foley/CREDITS.txt) list the sources and edits for shoes, crowd murmur, tin roofs, frying, wet tyres, the bus and the CNG. The music stays stereo at 44.1 kHz. The 51 mono clips in the spatial bank use 8.24 MiB of 24 kHz PCM.
 
 [Soundscape.cpp](Source/DhakaLife/Soundscape.cpp) positions sources, checks rotated building footprints and follows animation contacts. [SoundMix.cpp](Source/DhakaLife/SoundMix.cpp) renders stereo on Unreal’s audio thread. The game uses up to 32 simultaneous sources plus short fades. Shops simulate the sound coming through the entrance because local traffic stops running during a visit.
 
@@ -625,6 +625,26 @@ python3 capture-g17.py --profile M4
 ```
 
 Each gallery under `Saved/G17` pairs twelve dry views with the same cameras in heavy rain at matching times of day. The dates vary to sample real game weather. The CSV records include time, rain, traffic and camera pose. For an editor preview use `./Play.command -DhakaG17 -DhakaProfile=High -RenderOffscreen -unattended -nosound`. Add `-DhakaG1=rain` to see the wet streets.
+
+### G18 atmosphere and sound
+
+Listen by the planted walls in Banasree early in the morning. Turn toward the bird calls and the sound of sweeping. At night, listen for crickets. In Old Dhaka the crates, weighing pans and market murmur follow opening hours and service breaks. At Hatirjheel the water grows louder as the street recedes. Listen for frogs on warm evenings and water running through grates in heavy rain.
+
+[Atmosphere.h](Source/DhakaLife/Atmosphere.h) uses the simulation calendar and weather. Krishnachura clusters turn from green to coral and saffron in spring. Cannas bloom through the monsoon and into autumn. Look for a tabby on a bench, a dog asleep underneath or a myna on a lake rail. The [meshes](atmosphere.py) use the furniture transforms and add no collision or interactions. Birds and cats leave exposed perches in heavy rain.
+
+The [road material](Road.ush) sends highlights down the gutter toward the existing low spots. [Exterior](Exterior.ush) dims shop signs with the pavement lights after closing. Rebuild both materials and the staged Mac game before capturing.
+
+```sh
+./test-native.sh --g18
+./test-native.sh --audio
+./build-mac.sh --package
+python3 capture-g18.py --profile M4
+python3 capture-g18.py --profile High
+```
+
+The first command checks placements and writes `Saved/DhakaAtmosphere.wav`. Each segment lasts six seconds. The order is Banasree morning and night, Old Dhaka evening, after closing and Friday break, Hatirjheel morning and evening, then a Banasree drain in heavy rain. This isolates the spatial mixer. Use the [Mac listening commands](#checking-the-complete-mix-on-mac) to include the other channels.
+
+The [gallery](../docs/banasree.md#g18-atmosphere-and-sound) pairs twelve dry views with the same cameras and local times in monsoon rain. The first pair samples winter dawn. The remaining dry views are in May. Open `index.html` in each new folder under `Saved/G18` for the full images and camera records.
 
 ### Lot editor
 

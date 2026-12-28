@@ -7,6 +7,7 @@ trap 'rm -f "$work/test" "$work/test.sav" "$work/test.sav.tmp" "$work/preview.pc
 src=Source/DhakaLife
 simulation=("$src"/{City,Culture,Infrastructure,Streetscape,Skyline,Navigation,Traffic,Commutes,Player,Population,Commerce,Household,Residents,Social,Weather}.cpp)
 compiler=(xcrun clang++ -std=c++20 -O2 -Wall -Wextra -Werror -I"$src")
+preview=
 case "${1:-}" in
     --systems)
         "${compiler[@]}" "${simulation[@]}" Tests/Systems.cpp -lz -o "$work/test"
@@ -19,8 +20,9 @@ case "${1:-}" in
     --g17) test_source=Tests/StreetLife.cpp ;;
     --g10) test_source=Tests/Day.cpp ;;
     --benchmark) test_source=Tests/Benchmark.cpp ;;
-    --audio) test_source=Tests/Soundscape.cpp; python3 soundscape.py ;;
-    *) echo "Usage: $0 [--systems|--g1|--g10|--g16|--g17|--traffic|--benchmark|--audio|--population]" >&2; exit 2 ;;
+    --audio) test_source=Tests/Soundscape.cpp; preview=DhakaSoundscape; python3 soundscape.py ;;
+    --g18) test_source=Tests/Atmosphere.cpp; preview=DhakaAtmosphere; python3 soundscape.py ;;
+    *) echo "Usage: $0 [--systems|--g1|--g10|--g16|--g17|--g18|--traffic|--benchmark|--audio|--population]" >&2; exit 2 ;;
 esac
 python3 bake.py
 if [[ "$test_source" == Tests/Native.cpp ]]; then python3 lead_models.py; fi
@@ -31,10 +33,10 @@ if [[ "${1:-}" == "--population" ]]; then
     "$work/test" Content/Runtime/Dhaka.dhk --population
 elif [[ "$test_source" == Tests/Native.cpp || "$test_source" == Tests/Banasree.cpp || "$test_source" == Tests/Day.cpp ]]; then
     "$work/test" Content/Runtime/Dhaka.dhk "$work/test.sav"
-elif [[ "$test_source" == Tests/Soundscape.cpp ]]; then
+elif [[ -n "$preview" ]]; then
     mkdir -p Saved
     "$work/test" Content/Runtime/Dhaka.dhk "$work/preview.pcm"
-    ffmpeg -loglevel error -y -f s16le -ar 24000 -ac 2 -i "$work/preview.pcm" Saved/DhakaSoundscape.wav
+    ffmpeg -loglevel error -y -f s16le -ar 24000 -ac 2 -i "$work/preview.pcm" "Saved/$preview.wav"
 else
     "$work/test" Content/Runtime/Dhaka.dhk
 fi

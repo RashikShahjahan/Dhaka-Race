@@ -56,6 +56,8 @@ class Soundscape
     };
     std::map<ActorKey, Contact> feet;
     int playerTake = -1;
+    float sweep = 1, market = 1, frog = 1;
+    int marketTake = 0;
     float drip = .3f, household = 14;
     std::map<int, float> speeds;
     int roomId = -1, serial = 0, seed = 951;

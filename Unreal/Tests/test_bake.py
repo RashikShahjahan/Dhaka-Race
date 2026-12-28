@@ -248,6 +248,29 @@ class BakeTest(unittest.TestCase):
             self.assertAlmostEqual(max(y), 2*radius)
             self.assertAlmostEqual((min(z)+max(z))/2, hub)
 
+    def test_atmosphere(self):
+        import atmosphere
+        parts = list(atmosphere.modules())
+        self.assertEqual([slot for slot, _, _ in parts], list(range(479, 484)))
+        for slot, name, mesh in parts:
+            with self.subTest(name=name):
+                xyz, normals, tint, uv, _, faces, _, _ = mesh
+                points = list(struct.iter_unpack('<3f', xyz))
+                self.assertEqual(len(normals), len(xyz))
+                self.assertEqual(len(tint), 4*len(points))
+                self.assertEqual(len(uv), 8*len(points))
+                self.assertTrue(all(u == -2 for u, v in struct.iter_unpack('<2f', uv)))
+                for a, b, c in struct.iter_unpack('<3I', faces):
+                    self.assertEqual(len({points[a], points[b], points[c]}), 3)
+                x, y, z = zip(*points)
+                if slot in (479, 480, 482):
+                    self.assertAlmostEqual(min(y), 0)
+                if slot == 482:
+                    self.assertLess(max(y)*1.025, .418)  # underside of the seat
+                    self.assertLess(max(map(abs, x)), .72)
+                if slot == 480:
+                    self.assertLess(max(map(abs, z)), .19)
+
     def test_street_life(self):
         import streetlife
         parts = list(streetlife.modules())

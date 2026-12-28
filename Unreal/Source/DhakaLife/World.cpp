@@ -1,4 +1,5 @@
 #include "Life.h"
+#include "Atmosphere.h"
 #include "Apartment.h"
 #include "Stairs.h"
 #include "Palette.h"
@@ -729,6 +730,44 @@ void Scene::refreshWalkers()
     }
 }
 
+// The support carries the fitted pavement scale and pivot. Copy it before
+// adding any draws, since a new instance can reallocate the draw list.
+void Scene::drawNature(const Site& s, Draw support)
+{
+    const unsigned seed = s.treeSeed();
+    auto mount = [&](int id, float x, float height, float z, float turn, float stretch = 1.f)
+    {
+        V3 foot = support.Origin + support.X * x + support.Y * height + support.Z * z;
+        float k = support.Y.Y;
+        draw(id, foot, s.yaw + turn, {k, k * stretch, k}).Texture = Frontage;
+    };
+    float t = seconds + (seed % 97) * .81f;
+    if (s.model == BenchPot)
+    {
+        float breath = 1 + .025f * std::sin(2.8f * t);
+        if (seed % 4 == 0)
+            mount(SleepingDog, 0, 0, 0, 0, breath);
+        else if (seed % 4 == 3 && sim.weather.rain < .4f)
+        {
+            mount(Tabby, -.32f, .481f, 0, 0, breath);
+            mount(TabbyHead, -.32f, .481f + .321f * breath, -.056f,
+                  32 * std::sin(t * .83f) + 11 * std::sin(t * 2.23f));
+        }
+    }
+    if (s.model == CourtyardPots &&
+        (sim.weather.season == Season::Monsoon || sim.weather.season == Season::PostMonsoon))
+        for (int i : {-1, 0, 1})
+            if ((seed + i) % 3)
+                mount(Canna, 1.09f * i, 1.32f, 0, 71 * i, 1.f + .13f * i);
+    if (Atmosphere::perched(s, sim))
+    {
+        bool rail = s.model == LakeRail;
+        float glance = std::tanh(4.f * std::sin(t * 2.1f));
+        mount(Myna, rail ? 2.06f : -.545f, rail ? 1.29f : .86f, 0,
+              (seed & 16 ? 48 : -48) + 18 * glance, 1 + .055f * std::sin(t * 7));
+    }
+}
+
 void Scene::street()
 {
     bool wide = avatar.zoom >= 10;
@@ -1043,7 +1082,7 @@ void Scene::street()
                                    : s.point - forward(s.yaw) * (.5f * s.d + .22f);
                     if ((door - avatar.center).length() < 12)
                         lights.push_back({at(door, s.model >= 8 && s.model <= 16 ? .75f : .59f), 2.85f,
-                                          Fixture::Shop, s.model, !household.solo() || busy ? 1.f : serving ? .86f : .32f});
+                                          Fixture::Shop, s.model, busy && busy->staffed ? 1.f : s.awning() ? .83f : .55f});
                 }
                 if (!visible(s.point, std::max(s.w, s.d)) || (followingIndoors && (s.point - lot).length() < 4.2f))
                     continue;
@@ -1131,6 +1170,9 @@ void Scene::street()
                     {
                         draws.back().Texture = Frontage;
                         draws.back().Origin.Y += s.model == GarageRamp ? PavingHeight - s.h : PavingHeight;
+                        if ((s.model == BenchPot || s.model == LakeRail || s.model == CourtyardPots) &&
+                            (s.point - eye).length() < 6)
+                            drawNature(s, draws.back());
                     }
                 }
             }

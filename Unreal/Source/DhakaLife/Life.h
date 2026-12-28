@@ -160,6 +160,7 @@ struct Scene
                      bool roadsideStop = false);
     void drawBuilding(const Site& site, BuildingPlan plan, int level, float pixels, bool fittings);
     void drawWallFittings(const Site& site, Draw shell, Streetscape style, unsigned seed, int stories = 2);
+    void drawNature(const Site& s, Draw support);
     void drawWorld();
     void street();
     void apartment();

@@ -968,3 +968,85 @@ Both High monsoon runs with three extra CPU workers met the budgets. At 42.45% e
 All three repeats matched G16 outside timing and memory. A separate High check with the HUD on showed the apartment controls, school run notice and gate prompts clearly.
 
 From the Unreal directory, compare with a local G16 capture using `python3 capture-g1.py --shoulders --before Saved/G16/citywide --output Saved/G17/citywide`. To repeat the stress test, run `python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G17/loaded`. Choose a fresh output directory each time.
+
+## G18 atmosphere and sound
+
+At 06:40 winter fog softens the far end of the avenue in Gulshan and the opposite bank of Hatirjheel. Look for the near lane markings and the faces by the rail. The [packaged gallery](../Unreal/README.md#g18-atmosphere-and-sound) revisits twelve views at the same local times in heavy monsoon rain. These stills come from High at 1440 × 900.
+
+| Gulshan | Hatirjheel |
+| --- | --- |
+| ![Winter fog along the avenue, with a rickshaw on the near lane](g18-01.jpg) | ![Walkers beside the lake with buildings fading into fog across the water](g18-02.jpg) |
+| ![Coral and saffron krishnachura clusters above the market sign](g18-05.jpg) | ![A myna perched on the right post of the lake railing](g18-04.jpg) |
+
+### Birds, flowers and street animals
+
+At 07:40 a myna stands between the pots in Banasree. In the monsoon the bird leaves and the cannas flower. By the lake, look on the caps of the masonry posts. Bird calls come from nearby perches or trees and get less frequent after the morning.
+
+| Banasree in May | Banasree in the monsoon |
+| --- | --- |
+| ![A small bird on a brick wall between clay pots](g18-03.jpg) | ![Pink flowers above two of the pots in rain](g18-03-rain.jpg) |
+
+The tabby turns its head while the dog sleeps. A passer-by crosses the right side of the Banasree view. Look on the left seat for the cat. The dog stays under cover in the rain. These animals use the existing benches, leaving the clear pavement and shop approaches unchanged.
+
+| Banasree | Gulshan |
+| --- | --- |
+| ![Ginger cat sitting on the left of a bench](g18-07.jpg) | ![Sleeping dog beneath the wooden slats of a bench](g18-06.jpg) |
+
+### Evening and rain
+
+Visit Old Dhaka at 19:40 and 22:30. The signs dim and the light on the pavement recedes after closing. In the rain, watch the narrow currents move along the kerb toward the low spots. The water depth used for walking and driving is unchanged.
+
+| During service | After closing |
+| --- | --- |
+| ![Bright shop signs and customers on an Old Dhaka street](g18-09.jpg) | ![The same street with dimmer signs and fewer walkers](g18-11.jpg) |
+| **Old Dhaka in the rain** | **Banasree gutter** |
+| ![Evening light reflecting from the wet road](g18-09-rain.jpg) | ![Runoff alongside drain covers and paving](g18-08-rain.jpg) |
+
+### Listening route
+
+Run `./test-native.sh --g18` from `Unreal` and play `Saved/DhakaAtmosphere.wav`. Each six-second sample starts with the same mixer state. The listener stays still to isolate location, time and weather.
+
+| Start | Location | Listen for |
+| --- | --- | --- |
+| 0 and 6 s | Banasree garden | Morning broom strokes and a bird call, then intermittent crickets at night. |
+| 12, 18 and 24 s | Old Dhaka market | Crates and a weighing pan during evening service. The scales fall silent after closing and during the Friday break. |
+| 30 and 36 s | Hatirjheel | Water against the bank, then frogs after sunset. |
+| 42 s | Banasree drain | Water bubbling through a grate under sustained rain. |
+
+The native check found 419 occupied perches in dry daylight, 920 cats and 910 sleeping dogs. All 2,572 courtyard walls carried blooms in the monsoon. The check verifies the positions of the attachment points and the weather rules. The two packaged galleries have matching camera, clock, weather and traffic records for all 24 views. Separate HUD checks show the apartment controls and the gate and conversation prompts on the street.
+
+### G18 packaged performance
+
+The Mac Development package ran at 1440 × 900 on a 16 GiB Apple M4. The standard Road 5 shoulder replays use isolated saves with audio, HUD and VSync off. Compare the route and driving columns with the [budgets](#provisional-budgets-for-the-next-graphics-pass).
+
+| Profile | Condition | Median ms | Route 95th ms | Drive 95th ms | Over 50 ms | Peak MiB | Background CPU |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4 | Daylight | 8.69 | 10.60 | 10.07 | 0 | 3,870 | 11.56% |
+| High | Daylight | 13.12 | 14.97 | 15.12 | 0 | 3,785 | 7.67% |
+| M4 | Sunset | 10.41 | 12.64 | 12.65 | 0 | 3,751 | 8.32% |
+| High | Sunset | 16.66 | 19.17 | 20.41 | 0 | 3,803 | 5.51% |
+| M4 | Night | 9.76 | 10.88 | 11.10 | 0 | 3,739 | 4.21% |
+| High | Night | 15.61 | 17.65 | 17.74 | 0 | 3,788 | 16.32% |
+| M4 | Monsoon | 8.71 | 10.53 | 10.58 | 0 | 3,733 | 6.95% |
+| High | Monsoon | 18.90 | 23.64 | 24.14 | 1 | 3,866 | 7.03% |
+
+All eight completed runs met the budgets. The 96 checkpoints and all 13,046 frame records matched [G17](#g17-packaged-performance) outside timing and memory. The moving vehicle count still differs from G1 at four night checkpoints on each profile. The first High night launch ended with SIGSEGV before writing a log. The table uses the relaunch. The cause of that startup failure remains open.
+
+With audio and master recording enabled separately on M4, the 15.49 s daylight and 18.13 s monsoon recordings peaked at 0.137 and 0.123 of full scale. Both met the budgets. The daylight recording reached 4,076 MiB and paused for 53.92 ms in the apartment on frame 110. Rain reached 3,770 MiB and stayed under 50 ms throughout.
+
+The native checks passed all 201 spawns, 450 apartment entrances and 600 Local guide approaches. Walking and driving passed in the four reference areas in dry weather and rain. Both full-day trips reloaded at home at 06:00 with the parked sedan, groceries, contact and funds intact. The wallet held Tk 862 after the dry trip and Tk 957 after the rainy trip.
+
+#### High monsoon repeats
+
+With three additional CPU workers, the first run missed the 50 ms driving limit. The second passed. Both runs matched G17 outside timing and memory.
+
+| Background CPU | Route 95th ms | Drive 95th ms | Over 50 ms | Driving over 50 ms | Longest ms | Peak MiB |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 41.92% | 48.94 | 53.76 | 70 | 46 | 143.18 | 3,852 |
+| 39.80% | 38.99 | 40.37 | 10 | 2 | 65.34 | 3,823 |
+
+The first run paused for 143.18 ms while boarding and 141.22 ms while driving. The second run's longest interval was on the walk back. These timings show that stalls under load remain intermittent.
+
+Without extra workers, one of the 12,526 measured intervals across the eight standard runs exceeded 50 ms. High monsoon took 70.17 ms on drive frame 1281. On the final repeat that frame took 28.41 ms, with two other intervals above 50 ms and a maximum of 58.85 ms. The repeat matched G17 outside timing and memory. Its route and driving 95th percentiles were 27.12 and 29.10 ms, with 3,870 MiB peak memory.
+
+From `Unreal`, use `python3 capture-g1.py --shoulders --before Saved/G17/citywide --output Saved/G18/citywide` for the comparison if the G17 capture is available. For the loaded repeat use `python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G18/loaded`. Use a new output directory for each run.
