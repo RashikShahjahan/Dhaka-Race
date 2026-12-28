@@ -908,3 +908,63 @@ All 96 checkpoints and 13,046 frame records matched [G15](#g15-packaged-performa
 With three extra CPU workers, High monsoon repeated the same camera and simulation records at 34.31% estimated background CPU. The route 95th percentile was 28.80 ms and the driving 95th was 30.32 ms. Peak memory was 3,864 MiB. The longest interval was 46.53 ms. This run met the budgets, though the pauses seen under load in G15 remain unexplained.
 
 To compare against a local G15 capture, run `python3 capture-g1.py --shoulders --before Saved/G15/citywide --output Saved/G16/citywide` from the Unreal directory. For the loaded repeat use `python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G16/loaded`. Choose fresh output folders for subsequent runs.
+
+## G17 everyday street life
+
+Two pupils walk to school in Banasree. In Gulshan, office workers hurry past with ID cards around their necks. At an apartment entrance, a guard watches the street and waves when you approach. Later in the day, friends take turns talking and sipping tea. A bowler tosses a tennis ball underarm. It bounces once before the batter sends it back over the lane.
+
+| Gulshan school bags at 07:40 | Banasree uniforms at 07:40 |
+| --- | --- |
+| [![Blue school bags with yellow flaps](g17-01.jpg)](g17-01.jpg) | [![Two pupils in matching shirts and ties](g17-02.jpg)](g17-02.jpg) |
+
+| Office rush at 08:55 | Gatekeeper at 11:20 | Old Dhaka adda at 16:50 |
+| --- | --- | --- |
+| [![Office workers with ID cards under umbrellas in Gulshan](g17-03-rain.jpg)](g17-03-rain.jpg) | [![A guard in a peaked cap beside the gate](g17-05.jpg)](g17-05.jpg) | [![Friends talking over glasses of tea](g17-07.jpg)](g17-07.jpg) |
+
+| Banasree at 16:10 | The same lane in the rain |
+| --- | --- |
+| [![Batter swinging beside the wicket](g17-09.jpg)](g17-09.jpg) | [![The pavement after the players pack up](g17-09-rain.jpg)](g17-09-rain.jpg) |
+| **Hatirjheel at 18:10** | **The same walk in the rain** |
+| [![A pair out for an evening walk near the amphitheatre](g17-12.jpg)](g17-12.jpg) | [![A lone pedestrian under an umbrella](g17-12-rain.jpg)](g17-12-rain.jpg) |
+
+[Across the road in Old Dhaka](g17-10.jpg), pedestrians pass between the camera and the two cricket players. The Banasree close-up gives a better view of the bat. In rain, passing umbrellas partly obscure the Gulshan school group. The two profiles produced 48 views at 1440 × 900. Camera, weather, clock and traffic records matched between M4 and High.
+
+The [street replay](../Unreal/capture-g17.py) visits two locations per activity. The [placement code](../Unreal/Source/DhakaLife/StreetLife.cpp) found 2,947 places where the groups can appear. Each group needs room on the pavement and yields to nearby players, travellers and shop customers. The schedules and density are fictional. The groups use the shared cast, crowd budget and weather effects. They add no new interaction targets.
+
+| Activity | Places | When to look |
+| --- | ---: | --- |
+| School uniforms | 103 | On approaches to school route endpoints from 07:15 to 08:30 on school days and from five minutes before dismissal to 25 minutes after |
+| Office commute | 183 | In Gulshan and office districts on workdays from 08:30 to 09:45 and 16:30 to 18:00 |
+| Gatekeepers | 1,794 | Beside apartment entrances from 06:00 to 22:00 |
+| Tea-stall adda | 79 | At busy, stocked tea counters before 10:00 and during the local afternoon tea period |
+| Lane cricket | 428 | Along narrow streets without parking from 15:45 on workdays or 14:30 on days off until ten minutes before sunset, when dry |
+| Evening walks | 360 | From 45 minutes before sunset until 105 minutes after, with more pairs around Hatirjheel |
+
+The [native checks](../Unreal/Tests/StreetLife.cpp) cover schedules at all fitted locations. They sample 26 seconds of motion at five places per activity, checking feet on paving, spacing, props, guard greetings, tea glasses, ball flight and umbrellas. Selling out the tea counter clears the group. School and office trips stop on weekends and holidays.
+
+The citywide suite passed all 201 spawns, 450 apartment entrances and 600 Local guide approaches. The four reference neighbourhoods passed dry and rainy walking and driving tests. Both full-day trips included tea, dinner, parking and groceries, and reloaded at home at 06:00 with Tk 862 in dry weather and Tk 957 in rain.
+
+### G17 packaged performance
+
+All eight Road 5 runs met the [timing and memory budgets](#provisional-budgets-for-the-next-graphics-pass) on a 16 GiB Apple M4. The Mac Development package ran at 1440 × 900 with isolated saves, audio, HUD and VSync off. These times cover the standard walk and drive in Banasree. The separate G17 views check the six groups at other locations.
+
+| Profile | Condition | Median ms | Route 95th ms | Drive 95th ms | Over 50 ms | Peak MiB | Background CPU |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4 | Daylight | 8.54 | 9.95 | 9.48 | 1 | 4,035 | 7.91% |
+| High | Daylight | 12.54 | 14.39 | 14.06 | 0 | 3,787 | 7.58% |
+| M4 | Sunset | 10.11 | 11.83 | 12.15 | 0 | 3,740 | 7.84% |
+| High | Sunset | 16.03 | 18.95 | 19.86 | 0 | 3,803 | 7.45% |
+| M4 | Night | 10.36 | 12.47 | 12.20 | 0 | 3,749 | 6.51% |
+| High | Night | 16.81 | 19.00 | 19.31 | 0 | 3,800 | 7.42% |
+| M4 | Monsoon | 9.72 | 13.89 | 13.47 | 0 | 3,785 | 8.43% |
+| High | Monsoon | 20.15 | 23.33 | 23.95 | 0 | 3,865 | 9.50% |
+
+All 96 checkpoints and 13,046 frame records matched [G16](#g16-packaged-performance) outside timing and memory. The moving vehicle counts at four night checkpoints on each profile still differ from the original G1 recording, as they have since G14.
+
+The only interval above 50 ms in 12,526 measurements was in the apartment on M4 daylight. It took 56.97 ms on frame 107. A second run paused for 58.84 ms on frame 105. The cause remains open. The repeat stayed within budget at 12.54 ms for the route 95th percentile, 12.27 ms for driving and 3,759 MiB peak memory.
+
+Both High monsoon runs with three extra CPU workers met the budgets. At 42.45% estimated background CPU, 19 intervals exceeded 50 ms, including one while driving. The longest took 75.58 ms at the corner on frame 713. The route and driving 95th percentiles were 37.33 and 36.89 ms, with 3,847 MiB peak memory. On repeat at 34.35% background CPU, the longest interval was 28.21 ms. The two 95th percentiles fell to 19.84 and 20.48 ms, with 3,864 MiB peak memory.
+
+All three repeats matched G16 outside timing and memory. A separate High check with the HUD on showed the apartment controls, school run notice and gate prompts clearly.
+
+From the Unreal directory, compare with a local G16 capture using `python3 capture-g1.py --shoulders --before Saved/G16/citywide --output Saved/G17/citywide`. To repeat the stress test, run `python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G17/loaded`. Choose a fresh output directory each time.

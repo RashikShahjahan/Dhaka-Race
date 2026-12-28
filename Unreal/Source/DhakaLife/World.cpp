@@ -1189,6 +1189,17 @@ void Scene::street()
                 person.journey.leg != JourneyStage::Rickshaw)
                 personAt(person.pos, .085f);
         }
+        if (avatar.zoom <= 3)
+            for (int x = crowdX - 1; x <= crowdX + 1; ++x)
+                for (int y = crowdY - 1; y <= crowdY + 1; ++y)
+                    if (auto it = groupsByBlock.find({x, y}); it != groupsByBlock.end())
+                        for (int index : it->second)
+                        {
+                            const auto& group = streetGroups[index];
+                            if ((group.centre - avatar.center).length() < 9 && visible(group.centre, 1.6f)
+                                && groupActive(group))
+                                drawGroup(index, occupied, obstacles, crowdLimit);
+                        }
         struct Candidate
         {
             float distance;

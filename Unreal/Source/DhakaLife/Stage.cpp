@@ -370,6 +370,18 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
         }
         Transform.SetTranslation(FMath::Lerp(Offer, Take, FMath::SmoothStep(Meet, Release, Beat)));
     }
+    if (D.Id == Dhaka::Satchel || D.Id == Dhaka::Lanyard || D.Id == Dhaka::GuardCap)
+    {
+        auto* Wearer = People.at(D.actorKey).Mesh;
+        Transform = Wearer->GetSocketTransform(D.Id == Dhaka::GuardCap ? TEXT("head") : TEXT("spine"));
+    }
+    if (D.Id == Dhaka::TeaGlass || D.Id == Dhaka::CricketBat)
+    {
+        auto* Holder = People.at(D.actorKey).Mesh;
+        const auto Wrist = Holder->GetSocketLocation(TEXT("hand_r"));
+        const FVector Grip = D.Id == Dhaka::TeaGlass ? FVector(-8, -2, -5) : FVector(-6, 0, 0);
+        Transform.SetTranslation(Wrist + Holder->GetComponentTransform().TransformVector(Grip));
+    }
     if (D.Id == 27)
     {
         auto* Reader = People.at(D.actorKey).Mesh;

@@ -5,6 +5,7 @@ namespace Dhaka
 void Game::loadData(const string& data)
 {
     city.loadData(data, population.people);
+    scene.fitStreetLife();
 }
 
 void Game::start(const string& data, const string& savePath, bool apartmentMode, bool createPlayer)

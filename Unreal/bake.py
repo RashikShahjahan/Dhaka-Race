@@ -254,7 +254,7 @@ def build(data, work, output, inspect=None):
     landmarks = [(i, p['style']) for i, p in enumerate(places) if p['kind'] == 'landmark']
     sources = [data / 'Art/Details.gz', data / 'Art/Transit.png', data / 'Art/Shopfronts.png',
                data / 'Art/Trades.json', ROOT / 'shopfronts.py',
-               ROOT / 'skyline.py', ROOT / 'streetscape.py', ROOT / 'buildings.py', ROOT / 'rooftops.py', ROOT / 'palette.py', SWATCHES]
+               ROOT / 'streetlife.py', ROOT / 'skyline.py', ROOT / 'streetscape.py', ROOT / 'buildings.py', ROOT / 'rooftops.py', ROOT / 'palette.py', SWATCHES]
     sources.extend(sorted((city / 'Models').glob('*.glb')))
     sources.extend(sorted((data / 'Art/PolyHaven').glob('*.glb')))
     sources.extend(sorted((data / 'Art/Blender').glob('*.glb')))

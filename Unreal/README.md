@@ -607,6 +607,25 @@ Each gallery in `Saved/G16` has eleven views in daylight and the same eleven in 
 
 [Skyline.cpp](Source/DhakaLife/Skyline.cpp) follows selected chains of named street links. Recheck the link ranges if the road graph changes. The fitter places piers, stairs, gates and arch bases after the G15 objects and shares their footprints with walkers and the camera. The crossbeams and decks have separate bounds so drivers can pass underneath. [skyline.py](skyline.py) generates slots 460–471 and marks eligible roofs within 25 map metres of a mosque in `venues.json`. Bit 6 of the crown byte selects a minaret. Bits 4–5 still set the upper floor setback.
 
+### G17 everyday street life
+
+On a weekday, look for small groups in blue and white uniforms near schools from 07:15 to 08:30. They return around dismissal, which varies with the pupils’ schedules. In Gulshan and the office districts, commuters wear ID cards from 08:30 to 09:45 and again from 16:30 to 18:00. Approach a gatekeeper from the front to see a wave.
+
+At a busy tea counter in the morning or after the afternoon tea rush starts, look beside the handoff for friends chatting over glasses of tea. On a dry afternoon, watch for a tennis ball coming off a wooden bat along a narrow lane. The games finish ten minutes before sunset. Pairs take slower walks around sunset, especially near Hatirjheel. Heavy rain clears the games and evening walks. School and office groups carry umbrellas.
+
+These are ambient groups. The existing controls for conversations, shops, apartments and the sports club stay the same. [StreetLife.cpp](Source/DhakaLife/StreetLife.cpp) fits the groups once at load and looks up nearby groups by block. The groups share the street crowd limit and leave room for the player and travellers. [streetlife.py](streetlife.py) builds slots 472–478. The renderer attaches wearables to the head or spine and takes hand positions from the evaluated pose.
+
+Run the [schedule and animation checks](Tests/StreetLife.cpp) and reproduce the [street views](../docs/banasree.md#g17-everyday-street-life) from this directory.
+
+```sh
+./test-native.sh --g17
+./build-mac.sh --package
+python3 capture-g17.py
+python3 capture-g17.py --profile M4
+```
+
+Each gallery under `Saved/G17` pairs twelve dry views with the same cameras in heavy rain at matching times of day. The dates vary to sample real game weather. The CSV records include time, rain, traffic and camera pose. For an editor preview use `./Play.command -DhakaG17 -DhakaProfile=High -RenderOffscreen -unattended -nosound`. Add `-DhakaG1=rain` to see the wet streets.
+
 ### Lot editor
 
 Run `python3 bake.py --inspect "Banani 11"` and open [editor.html](Intermediate/Dhaka/editor.html) locally. Select the stall in **Find placed object** to see the bundled placement. You can substitute any district name from `places.json`. Drag to pan, scroll to zoom and select a lot. You can hide or restore it, choose another model in the same category or set a building height multiplier. The map shows footprints and override outlines. The game renders the selected models and heights after baking.

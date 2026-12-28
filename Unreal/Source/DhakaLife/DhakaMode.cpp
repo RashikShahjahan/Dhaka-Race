@@ -130,8 +130,30 @@ static constexpr FStreetView SkylineViews[] = {
     {TEXT("Tongi"), 777.75f, -10049.03f, .28f, 7.43f, 0, 1.29f, true},
     {TEXT("Modhubag"), 933.5f, 4329, .29f, -60.33f, 0, 1.68f, true},
 };
+// Stop the simulation at the same local hour in fair weather and rain.
+// The two cricket angles sample the delivery and its return.
+static constexpr FStreetView LifeViews[] = {
+    {TEXT("Gulshan school"), 1882.46f, 1566.20f, .21f, 89, 27, .31f, true},
+    {TEXT("Banasree school"), 3402.24f, 4057.90f, .21f, 96, 27, .34f, true},
+    {TEXT("Gulshan office"), 1353.25f, 1104.21f, .25f, -131, 8, .38f, true},
+    {TEXT("Motijheel office"), 2194.48f, 7919.06f, .25f, 119, 9, .4f, true},
+    {TEXT("Gulshan gate"), 1745.10f, 777.30f, .24f, -85, 6, .36f, true},
+    {TEXT("Hatirjheel gate"), 1044.16f, 3840.07f, .24f, 71, 7, .36f, true},
+    {TEXT("Old Dhaka tea"), 617.85f, 9715.44f, .25f, 141, 25, .34f, true},
+    {TEXT("Rampura tea"), 2031.57f, 4133.20f, .25f, -9, 30, .34f, true},
+    {TEXT("Banasree cricket"), 3751.48f, 3623.40f, .19f, -18, 12, .32f, true},
+    {TEXT("Old Dhaka cricket"), 625.87f, 9416.66f, .21f, 169, 21, .73f, true},
+    {TEXT("Hatirjheel walk"), 1463.09f, 3804.55f, .23f, 153, 7, .34f, true},
+    {TEXT("Amphitheatre walk"), 1580.73f, 2854.81f, .23f, -118, 7, .34f, true},
+};
+static constexpr int32 LifeMinutes[][2] = {
+    {460,81100}, {535,81175}, {680,82760}, {1010,67250}, {970,67210}, {1090,71650}
+};
+static_assert(std::size(LifeViews) == 2 * std::size(LifeMinutes));
+
 static TConstArrayView<FStreetView> StreetPassViews(int32 Pass)
 {
+    if (Pass == 17) return LifeViews;
     if (Pass == 16) return SkylineViews;
     if (Pass == 15) return IdentityViews;
     if (Pass == 14) return TrafficViews;
@@ -276,7 +298,8 @@ bool FDhakaStage::Start()
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
-    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG16")) ? 16 :
+    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG17")) ? 17 :
+                 FParse::Param(FCommandLine::Get(), TEXT("DhakaG16")) ? 16 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG15")) ? 15 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG14")) ? 14 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG13")) ? 13 :
@@ -841,6 +864,8 @@ void FDhakaStage::Tick(float Dt)
                     Game.explore(Game.city.home);
                     // Step behind the lens for close inspections of low fixtures.
                     float StandOff = StreetPass >= 12 ? View.Size * 2.5f : .45f;
+                    if (StreetPass == 17)
+                        StandOff += .32f; // Keep the player's umbrella behind the free camera.
                     Game.avatar.center = View.Map ? View.Target() - Dhaka::forward(View.Turn) * StandOff
                                                   : Dhaka::Banasree::street(View.X, 0);
                     Game.avatar.yaw = View.Map ? View.Turn : Dhaka::Banasree::axis(View.X).yaw() + View.Turn;
@@ -849,6 +874,14 @@ void FDhakaStage::Tick(float Dt)
                     {
                         Game.transport.traffic.clear();
                         Game.transport.refreshIn = 0;
+                    }
+                    if (StreetPass == 17)
+                    {
+                        Game.sim.clock = LifeMinutes[Index / 2][ReplayCondition == TEXT("rain") ? 1 : 0];
+                        Game.sim.weather = Dhaka::weatherAt(Game.sim.clock);
+                        Game.scene.seconds = Index == 8 ? 3.69f : Index == 9 ? 1.12f : 0.f;
+                        Game.population.planDay();
+                        Game.population.updatePeople();
                     }
                     if (StreetPass == 14)
                     {
@@ -2382,6 +2415,10 @@ void FDhakaStage::Tick(float Dt)
         ApplyDisplaySettings();
         if (StreetPass && !Game.quit)
         {
+            // Resolve the animation blend on recycled crowd meshes even
+            // though the gallery holds the clock and traffic still.
+            if (StreetPass == 17)
+                Game.scene.animationDt = Input.Dt;
             const auto& View = StreetPassViews(StreetPass)[(SmokeFrame - 1) / BuildingFrames];
             Game.scene.view(Dhaka::at(View.Target(), View.Height),
                             Game.avatar.yaw, View.Pitch, View.Size, false);
@@ -2393,6 +2430,22 @@ void FDhakaStage::Tick(float Dt)
                     const auto& C = Game.scene.camera;
                     const int32 Number = SmokeFrame / BuildingFrames;
                     File = FString::Printf(TEXT("G%d-%02d.png"), StreetPass, Number);
+                    if (StreetPass == 17)
+                    {
+                        const auto Kind = Dhaka::StreetGroup::Kind((Number - 1) / 2);
+                        const bool RainOff = Game.sim.weather.rain >= .4f &&
+                            (Kind == Dhaka::StreetGroup::Cricket || Kind == Dhaka::StreetGroup::Stroll);
+                        int32 Count = 0;
+                        for (const auto& D : Game.scene.draws)
+                            if (D.character && D.actorKey.first == Dhaka::Role::StreetLife)
+                            {
+                                const auto& Group = Game.scene.streetGroups.at(D.actorKey.second / 2);
+                                if (Group.kind == Kind && (Group.centre - View.Target()).length() < 1.1f)
+                                    ++Count;
+                            }
+                        if (Count != (RainOff ? 0 : Kind == Dhaka::StreetGroup::Guard ? 1 : 2))
+                            UE_LOG(LogTemp, Error, TEXT("Unexpected G17 group size %d at %s"), Count, View.Name);
+                    }
                     UE_LOG(LogTemp, Display, TEXT("District %s frame %d minute %d rain %.3f traffic %d eye %.5f %.5f %.5f forward %.5f %.5f %.5f"),
                            View.Name, Number, Game.sim.clock, Game.sim.weather.rain, int32(Game.transport.traffic.size()),
                            C.Position.X, C.Position.Y, C.Position.Z, C.Forward.X, C.Forward.Y, C.Forward.Z);

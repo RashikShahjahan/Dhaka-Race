@@ -75,7 +75,7 @@ def capture(out, name, flags, shots, profile='High'):
                   'Dhaka body:', 'Dhaka expression:')
         if 'LogTemp: Error:' in text or 'Failed to compile Material' in text or not all(c in text for c in checks):
             raise ValueError(f'Check character and animation setup in {log}')
-        if any(flag in flags for flag in ('-DhakaPortraits', '-DhakaLineup', '-DhakaFitting', '-DhakaG8', '-DhakaG14', '-DhakaG15', '-DhakaG16')):
+        if any(flag in flags for flag in ('-DhakaPortraits', '-DhakaLineup', '-DhakaFitting', '-DhakaG8', '-DhakaG14', '-DhakaG15', '-DhakaG16', '-DhakaG17')):
             if any(Path(userdir).rglob('*.sav')):
                 raise ValueError(f'Preview wrote a save. See {log}')
         if '-DhakaG8Motion' in flags:
@@ -114,19 +114,20 @@ h2{margin-top:2em}a{color:#116354}small{display:block}
     (out / 'index.html').write_text('\n'.join(html) + '</html>\n')
 
 
-def verify_cameras(out):
+def verify_cameras(out, minutes=None):
     poses = {}
     for condition, minute, rain in [('day', 431, 0), ('rain', 67149, 1)]:
         with (out / condition / f'{condition}.csv').open() as stream:
             for row in csv.DictReader(stream):
                 key = row['frame']
                 pose = tuple(row[k] for k in ('x', 'y', 'z', 'fx', 'fy', 'fz'))
-                if (int(row['minute']) != minute or float(row['rain']) != rain or
+                expected = minutes[condition][(int(key)-1)//2] if minutes else minute
+                if (int(row['minute']) != expected or float(row['rain']) != rain or
                         poses.setdefault(key, pose) != pose):
                     raise ValueError(f'Unexpected weather, time or camera for {condition} view {key}')
 
 
-def street_gallery(series, heading, shots, description):
+def street_gallery(series, heading, shots, description, minutes=None):
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument('--profile', choices=('M4', 'High'), default='High')
     parser.add_argument('--output', type=Path, help='New directory for screenshots and camera records')
@@ -146,6 +147,6 @@ def street_gallery(series, heading, shots, description):
         rows = district_records(folder / f'{condition}.log', shots, series)
         records.update({f'{condition}/{shot}': row for shot, row in rows.items()})
         groups.append((title, f'{condition}/{condition}', {f'{condition}/{s}': c for s, c in shots.items()}))
-    verify_cameras(out)
+    verify_cameras(out, minutes)
     gallery(out, groups, records, args.profile, heading)
     return out

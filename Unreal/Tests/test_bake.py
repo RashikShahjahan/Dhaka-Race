@@ -248,6 +248,24 @@ class BakeTest(unittest.TestCase):
             self.assertAlmostEqual(max(y), 2*radius)
             self.assertAlmostEqual((min(z)+max(z))/2, hub)
 
+    def test_street_life(self):
+        import streetlife
+        parts = list(streetlife.modules())
+        self.assertEqual([slot for slot, _, _ in parts], list(range(472, 479)))
+        for slot, name, mesh in parts:
+            with self.subTest(name=name):
+                xyz, normals, tint, uv, _, faces, _, _ = mesh
+                x, y, z = zip(*struct.iter_unpack('<3f', xyz))
+                self.assertEqual((len(normals), len(tint), len(uv)), (len(x)*12, len(x)*4, len(x)*8))
+                self.assertTrue(all(i < len(x) for i, in struct.iter_unpack('<I', faces)))
+                self.assertTrue(all(u == -2 for u, v in struct.iter_unpack('<2f', uv)))
+                self.assertTrue(all(abs(v) < 1 for v in x+y+z))
+                if slot in (475, 476):
+                    self.assertAlmostEqual(min(y), 0)
+                if slot == 477:
+                    self.assertLess(min(y), -.7)
+                    self.assertGreater(max(y), .1)
+
     def test_skyline(self):
         import skyline
         parts = list(skyline.modules())

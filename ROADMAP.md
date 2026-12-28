@@ -2,7 +2,7 @@
 
 Dhaka Life is an open-ended, offline life simulator. Create one character, choose a home in Dhaka and decide how to spend the day. The city keeps moving while you sleep, work, visit friends or spend an afternoon driving around.
 
-**[G16 infrastructure and skyline](docs/banasree.md#g16-infrastructure-and-skyline) is in the Mac build. G17 everyday street life is next.** G1–G10 established the artwork, camera and citywide checks. [G11–G18](#graphics-development-order) focus on what makes a street recognizable as Dhaka. Use Banasree, Old Dhaka, Gulshan and Hatirjheel as reference areas.
+**[G17 everyday street life](docs/banasree.md#g17-everyday-street-life) is in the Mac build. G18 atmosphere and sound is next.** G1–G10 established the artwork, camera and citywide checks. [G11–G18](#graphics-development-order) focus on what makes a street recognizable as Dhaka. Use Banasree, Old Dhaka, Gulshan and Hatirjheel as reference areas.
 
 Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation and controls, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
 
@@ -170,6 +170,10 @@ Make Dhaka feel like a bustling miniature city. From across the street, the play
 *Tea stall concept art generated from the [current handoff](docs/g2-counter-day.png) and [Rafi’s portrait](docs/g2-panjabi-day.png). Use it as a guide to proportions, colour and mood. It shows the intended direction for the game.*
 
 ### Graphics development order
+
+**[G17](Unreal/README.md#g17-everyday-street-life) brings the school run, office commuters, gatekeepers, tea-stall adda, lane cricket and evening walks to the street.** Look for school bags in Banasree, ID cards in Gulshan and friends sharing tea in Old Dhaka. The [street gallery](docs/banasree.md#g17-everyday-street-life) follows the day through to an evening walk in Hatirjheel. Rain brings out umbrellas and clears the cricket pitch.
+
+All eight [G17 Road 5 runs](docs/banasree.md#g17-packaged-performance) met the timing and memory budgets. M4 daylight paused for 57 ms in the apartment and 59 ms on repeat. Keep tracking that pause and the longer frames under CPU load in High monsoon.
 
 **[G16](Unreal/README.md#g16-infrastructure-and-skyline) brings moving metro trains, flyovers, footbridges, rail crossings, minarets and waterfront arches to the city.** Follow a train along Begum Rokeya Sharani, then check the [view from a sedan](docs/banasree.md#g16-driving-views) on Modhubag Bridge. All 26 native driving passes cleared the new structures.
 

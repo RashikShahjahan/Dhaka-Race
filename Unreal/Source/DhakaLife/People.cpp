@@ -98,7 +98,8 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
         // Pool reuse must not carry over another walker's proportions or textile.
         const auto CrowdRole = D.actorKey.first;
         const bool Crowd = CrowdRole == Dhaka::Role::Walker || CrowdRole == Dhaka::Role::Resident ||
-                           CrowdRole == Dhaka::Role::Shop || CrowdRole == Dhaka::Role::Customer;
+                           CrowdRole == Dhaka::Role::Shop || CrowdRole == Dhaka::Role::Customer ||
+                           CrowdRole == Dhaka::Role::StreetLife;
         const uint32 Seed = Dhaka::weatherSeed(D.actorKey.second);
         const auto Trait = [Seed](uint32 Shift) { return float((Seed >> Shift) & 255) / 255.f; };
         Person.Material->SetVectorParameterValue(TEXT("Variation"), Crowd ?
@@ -281,6 +282,10 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     // ordinary blend for a passenger actually climbing onto the bench.
     if (Street && NewAction && (Motion.clip == Clip::Pedal || Motion.clip == Clip::Sit) &&
         !(Game.avatar.transfer && ActorRole == Role::Player))
+        Delta = .4f;
+    // A newly visible guard or walking pair may reuse a seated component.
+    // Settle its initial pose without skipping later waves and changes of pace.
+    if (Fresh && ActorRole == Role::StreetLife)
         Delta = .4f;
     // Component ticking is disabled. Consume the renderer's screen-size
     // selection here before refreshing the bones for the selected LOD.

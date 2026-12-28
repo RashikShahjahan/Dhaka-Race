@@ -13,6 +13,10 @@ The earlier G2 first outfits, available with `-DhakaG2Cast`, use two busts publi
 
 The original GLBs are bundled in `Unreal/Data/Art/Mint`. Dhaka Life fits each head to a Studio body and binds it to the shared skeleton. The project keeps the original head geometry and uses the source textures for the hairline and ears. The game reshapes the profiles, adds sculpted hair and shades the skin, eyes, brows, lips and facial hair in the player material. The outfits and earrings come from the project.
 
+## Everyday street life
+
+[streetlife.py](Unreal/streetlife.py) generates seven original meshes for the shared cast. The school bag includes the straps and tie. The other meshes are the office lanyard, guard’s cap, tea glass, wicket, bat and tennis ball. They use the project palette and the existing street mesh builder.
+
 ## Infrastructure and skyline
 
 [skyline.py](Unreal/skyline.py) generates original metro cars, viaducts, flyovers, piers, footbridges, stairs, level crossings, minarets and waterfront arches. Their placement uses the road graph, water mask and mosque locations from the [bundled city data](ATTRIBUTION.txt).

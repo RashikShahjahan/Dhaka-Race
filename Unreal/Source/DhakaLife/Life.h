@@ -102,6 +102,14 @@ struct Performance
     float servingPlane = 0; // world height of the shared saucer or parcel
 };
 
+struct PavementObstacle;
+struct StreetGroup
+{
+    enum Kind { Pupils, Office, Guard, Adda, Cricket, Stroll } kind;
+    V2 centre, along;
+    int source; // school commuter, street, building or tea counter
+};
+
 struct Scene
 {
     City& city;
@@ -124,6 +132,11 @@ struct Scene
     vector<Walker> walkers{};
     int crowdMinute = -1, crowdX = 0, crowdY = 0;
     void refreshWalkers();
+    vector<StreetGroup> streetGroups{};
+    std::map<std::pair<int, int>, vector<int>> groupsByBlock{};
+    void fitStreetLife();
+    bool groupActive(const StreetGroup& group) const;
+    void drawGroup(int index, vector<V2>& occupied, vector<PavementObstacle>& obstacles, size_t limit);
     std::map<ActorKey, Animation> animations{};
     float animationDt = 0;
     vector<Draw> draws{};

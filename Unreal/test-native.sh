@@ -16,15 +16,16 @@ case "${1:-}" in
     --traffic) test_source=Tests/Traffic.cpp ;;
     --g1) test_source=Tests/Banasree.cpp ;;
     --g16) test_source=Tests/Skyline.cpp ;;
+    --g17) test_source=Tests/StreetLife.cpp ;;
     --g10) test_source=Tests/Day.cpp ;;
     --benchmark) test_source=Tests/Benchmark.cpp ;;
     --audio) test_source=Tests/Soundscape.cpp; python3 soundscape.py ;;
-    *) echo "Usage: $0 [--systems|--g1|--g10|--g16|--traffic|--benchmark|--audio|--population]" >&2; exit 2 ;;
+    *) echo "Usage: $0 [--systems|--g1|--g10|--g16|--g17|--traffic|--benchmark|--audio|--population]" >&2; exit 2 ;;
 esac
 python3 bake.py
 if [[ "$test_source" == Tests/Native.cpp ]]; then python3 lead_models.py; fi
 "${compiler[@]}" "${simulation[@]}" \
-    "$src"/{Banasree,Game,CharacterSetup,Persistence,Animation,World,FollowCamera,Controls,Interactions,Interiors,Food,Interface,Phone,Match,Recreation,Soundscape,SoundMix}.cpp \
+    "$src"/{Banasree,Game,CharacterSetup,Persistence,Animation,World,StreetLife,FollowCamera,Controls,Interactions,Interiors,Food,Interface,Phone,Match,Recreation,Soundscape,SoundMix}.cpp \
     "$test_source" -lz -o "$work/test"
 if [[ "${1:-}" == "--population" ]]; then
     "$work/test" Content/Runtime/Dhaka.dhk --population
