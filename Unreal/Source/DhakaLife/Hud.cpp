@@ -23,6 +23,69 @@ void FDhakaStage::Poll()
         auto& View = *OnlineView;
         if (Press(EKeys::Escape))
             Game.quit = true;
+        using Street = Dhaka::StreetClient;
+        if (Press(EKeys::I) && !View.building && !View.map && !View.transportPanel && !Game.avatar.ride && !View.resting())
+        {
+            View.phone = false;
+            View.page = View.page ? Street::Closed : View.trade.peer ? Street::TradePage : Street::ShopsPage;
+            View.reviewed = 0;
+            return;
+        }
+        if (View.page)
+        {
+            namespace M = Dhaka::Market;
+            auto Send = [&](M::Action Action, int Target = 0, int Item = -1, int Amount = 0)
+            {
+                Owner.ServerMarket(Action, Target, Item, Amount, View.trade.revision, FGuid::NewGuid());
+            };
+            if (Press(EKeys::One)) View.page = Street::ShopsPage;
+            if (Press(EKeys::Two)) View.page = Street::BankPage;
+            if (Press(EKeys::Three)) View.page = Street::TradePage;
+            if (Press(EKeys::Four)) View.page = Street::ReceiptsPage;
+            const int Horizontal = int(Press(EKeys::Right)) - int(Press(EKeys::Left));
+            const int Vertical = int(Press(EKeys::Down)) - int(Press(EKeys::Up));
+            const int Step = Input.Sprint ? 100 : 1;
+            if (View.page == Street::ShopsPage)
+            {
+                if (Horizontal)
+                {
+                    View.shop = 1 - View.shop;
+                    View.product = 0;
+                }
+                const auto& Items = M::menu(Game.shops, View.shop);
+                int Count = int(Items.size());
+                View.product = (View.product + Vertical + Count) % Count;
+                int Item = Items[View.product];
+                if (Press(EKeys::Enter))
+                    Send(M::Buy, View.shop, Item, Game.city.catalog[Item].price);
+            }
+            else if (View.page == Street::BankPage)
+            {
+                View.amount = int(std::clamp<int64>(int64(View.amount) + (Horizontal - Vertical * 10) * Step, 1, MAX_int32));
+                if (Press(EKeys::D)) Send(M::Deposit, 0, -1, View.amount);
+                else if (Press(EKeys::W)) Send(M::Withdraw, 0, -1, View.amount);
+            }
+            else if (View.page == Street::TradePage)
+            {
+                if (!View.trade.peer)
+                {
+                    View.selectPartner(Press(EKeys::N));
+                    if (View.partner && Press(EKeys::Enter))
+                        Send(M::Invite, View.partner);
+                    return;
+                }
+                const int Count = int(View.bag.size()) + 1;
+                View.slot = (View.slot + 1 + Vertical + Count) % Count - 1;
+                View.cash = int(std::clamp<int64>(int64(View.cash) + Horizontal * Step, 0, View.funds));
+                if (Press(EKeys::X))
+                    Send(M::Cancel);
+                else if (Press(EKeys::E))
+                    Send(M::Edit, View.slot, View.slot < 0 ? -1 : View.bag[View.slot], View.cash);
+                else if (Press(EKeys::Y) && View.reviewed == View.trade.revision)
+                    Send(M::Confirm);
+            }
+            return;
+        }
         if (!View.unit && !View.building && !View.map && !View.phone && !View.resting() && Press(EKeys::Z))
             View.transportPanel = !View.transportPanel;
         if (View.transportPanel || Game.avatar.ride)

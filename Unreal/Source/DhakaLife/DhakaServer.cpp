@@ -220,6 +220,22 @@ class FDhakaServer
                 Entry.Decorate = Key.decorate;
             }
             Pocket.Funds = House.budget.funds;
+            Pocket.Savings = House.budget.savings;
+            for (int Item : House.bag)
+                Pocket.Bag.Add(Item);
+            for (int Shop : {0, 1})
+                for (int Item : Dhaka::Market::menu(City.shops, Shop))
+                    Pocket.Stock.Add(City.shops.remainingStock(Dhaka::Market::door(City.shops, Shop), Item));
+            const auto Trade = Store->offer(Id);
+            Pocket.Partner = Trade.peer;
+            Pocket.Revision = Trade.revision;
+            Pocket.Expires = Trade.expires;
+            Pocket.Yours.Item = Trade.mine.item;
+            Pocket.Yours.Cash = Trade.mine.cash;
+            Pocket.Yours.Confirmed = Trade.mine.confirmed;
+            Pocket.Theirs.Item = Trade.theirs.item;
+            Pocket.Theirs.Cash = Trade.theirs.cash;
+            Pocket.Theirs.Confirmed = Trade.theirs.confirmed;
             Pocket.Teas = std::count(House.bag.begin(), House.bag.end(), City.shops.teaItem());
             Pocket.Cups = City.shops.cups();
             Pocket.Energy = uint8(House.family[0].energy);
@@ -259,6 +275,18 @@ class FDhakaServer
             try
             {
                 Store->advanceRides();
+                Store->expireTrades();
+                for (const auto& Walker : Walkers)
+                {
+                    const auto& Id = Characters.FindChecked(Walker.Key);
+                    if (Store->newReceipts(Id))
+                    {
+                        TArray<FString> Lines;
+                        for (const auto& Line : Store->history(Id))
+                            Lines.Add(UTF8_TO_TCHAR(Line.c_str()));
+                        CastChecked<ADhakaController>(Walker.Key)->ClientReceipts(Lines);
+                    }
+                }
                 if (Minute != City.sim.clock || Stock != City.shops.cups())
                     Store->checkpoint();
             }
@@ -577,7 +605,7 @@ void ADhakaController::ClientNotice_Implementation(const FString& Message)
     if (Stage && Stage->OnlineView)
     {
         if (Stage->WalkTest >= 9)
-            UE_LOG(LogDhakaServer, Display, TEXT("M%d reply=%s"), Stage->WalkTest >= 12 ? 7 : 6, *Message);
+            UE_LOG(LogDhakaServer, Display, TEXT("M%d reply=%s"), Stage->WalkTest >= 18 ? 8 : Stage->WalkTest >= 12 ? 7 : 6, *Message);
         Stage->OnlineView->notify(TCHAR_TO_UTF8(*Message));
     }
 }
@@ -621,6 +649,49 @@ void ADhakaServerMode::RideAction(ADhakaController* Controller, uint8 Action, ui
         const auto& Id = Server->Characters.FindChecked(Controller);
         auto Reply = Server->Store->ride(Id, Dhaka::Transit::Action(Action), Destination, Quote,
                                          TCHAR_TO_UTF8(*Request.ToString(EGuidFormats::Digits).ToLower()));
+        Controller->ClientNotice(UTF8_TO_TCHAR(Reply.c_str()));
+    }
+    catch (const std::exception& Error)
+    {
+        Server->Fail(Error);
+    }
+}
+
+void ADhakaController::ClientReceipts_Implementation(const TArray<FString>& Lines)
+{
+    Receipts = Lines;
+}
+
+void ADhakaController::ServerMarket_Implementation(uint8 Action, int32 Target, int32 Item, int32 Amount,
+                                                    int64 Revision, FGuid Request)
+{
+    if (auto* Mode = GetWorld()->GetAuthGameMode<ADhakaServerMode>())
+        Mode->MarketAction(this, Action, Target, Item, Amount, Revision, Request);
+}
+
+void ADhakaServerMode::MarketAction(ADhakaController* Controller, uint8 Action, int32 Target, int32 Item,
+                                    int32 Amount, int64 Revision, FGuid Request)
+{
+    namespace M = Dhaka::Market;
+    auto* Session = WalkerFor(Controller);
+    if (!Session || Session->restUntil || Action > M::Cancel || !Request.IsValid())
+        return;
+    try
+    {
+        const auto& Id = Server->Characters.FindChecked(Controller);
+        auto& Store = *Server->Store;
+        const Dhaka::string Key = TCHAR_TO_UTF8(*Request.ToString(EGuidFormats::Digits).ToLower());
+        Dhaka::string Reply;
+        if (Action == M::Buy)
+        {
+            auto Receipt = Store.purchase(Id, Target, Item, Amount, Key);
+            Reply = !Receipt.id.empty() ? "Packed " + Receipt.item + "   /   Tk " + Dhaka::to_string(Receipt.price) :
+                    "Check distance, hours, price, stock and bag space";
+        }
+        else if (Action == M::Deposit || Action == M::Withdraw)
+            Reply = Store.bank(Id, Action == M::Deposit, Amount, Key);
+        else
+            Reply = Store.trade(Id, M::Action(Action), Revision, Target, {Target, Item, Amount});
         Controller->ClientNotice(UTF8_TO_TCHAR(Reply.c_str()));
     }
     catch (const std::exception& Error)

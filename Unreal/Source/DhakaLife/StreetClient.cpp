@@ -89,6 +89,7 @@ void StreetClient::receive(int64_t tick, int64_t ack, const vector<Walker>& play
         game.avatar.inside = prediction.inside = unit != 0;
         history.clear();
         nearby.clear();
+        page = Closed;
         building = map = phone = false;
         game.avatar.homeYaw = 0;
         if (unit)
@@ -107,6 +108,7 @@ void StreetClient::receive(int64_t tick, int64_t ack, const vector<Walker>& play
         game.avatar.ride = self.ride;
         game.avatar.seat = self.seat;
         game.avatar.zoom = self.ride == Transit::Express ? 2.6f : self.ride ? 1.65f : .56f;
+        page = Closed;
         transportPanel = building = map = phone = false;
         if (!self.ride)
             notify("Back on the pavement   /   Z   Transport");
@@ -166,7 +168,7 @@ void StreetClient::update(const Request& input, const std::function<void(WalkInp
         return;
     float dt = std::clamp(input.Dt, 0.f, .25f);
     auto& a = game.avatar;
-    const bool paused = transportPanel || a.ride || building || map || phone || resting();
+    const bool paused = page || transportPanel || a.ride || building || map || phone || resting();
     auto& yaw = unit ? a.homeYaw : a.yaw;
     if (!paused)
         yaw += input.Turn * dt * 90;
@@ -394,9 +396,23 @@ void StreetClient::draw(const Request& input)
             c.label({left + 26, 286, 296, 28}, "Next batch   " + timeOf((sim.clock / 60 + 1) * 60), 17);
             c.label({left + 26, 331, 296, 32}, "Energy   " + to_string(energy) + " / 100", 18);
             c.label({left + 26, 363, 296, 32}, resting() ? "Resting" : "R   Rest for one game minute", 17, teal);
-            c.label({left, 425, 348, 32}, "P   Close phone", 17, ink, true);
+            c.label({left, 425, 348, 32}, "P   Close phone     I   Bag & bank", 17, ink, true);
         }
-        else if (!unit && !building && !transportPanel && !game.avatar.ride && metres < 250)
+        else if (!page && !unit && !building && !transportPanel && !game.avatar.ride && shop == 1)
+        {
+            auto kitchen = Market::door(shops, shop).point;
+            auto offset = kitchen - game.avatar.center;
+            float yaw = std::remainder(offset.yaw() - game.avatar.yaw, 360.f);
+            string turn = std::abs(yaw) < 18 ? "Ahead" : yaw < 0 ? "Left" : "Right";
+            c.rect({18, 70, 300, 62}, ink, 224);
+            c.label({32, 74, 276, 26}, "Banasree kitchen    " + to_string(int(offset.length() / Units)) + " m", 17, mint);
+            c.label({32, 100, 276, 26}, offset.length() <= Market::Reach ? "I   Shop here" :
+                    turn + "    /    I   View menu", 16, paper);
+            V2 tip = scene.project(at(kitchen, game.city.streetHeight(kitchen) + .64f)) * (1 / menus.ui);
+            if (tip.X >= 0 && tip.Y >= 0 && tip.X < w && tip.Y < h)
+                c.pin(tip, 34);
+        }
+        else if (!page && !unit && !building && !transportPanel && !game.avatar.ride && metres < 250)
         {
             c.rect({18, 70, 300, 62}, ink, 224);
             c.label({32, 74, 276, 26}, "Road 5 tong    " + to_string(int(metres)) + " m", 17, mint);
@@ -407,7 +423,9 @@ void StreetClient::draw(const Request& input)
                 c.pin(tip, 34);
         }
     }
-    if (building)
+    if (page)
+        drawMarket();
+    else if (building)
     {
         if (!unit && !gate)
         {
@@ -427,18 +445,18 @@ void StreetClient::draw(const Request& input)
     int id = neighbour();
     string note = resting() ? "Resting   /   " + to_string((restUntil - lastTick + 15) / 16) + " seconds" :
                   scene.seconds < messageUntil ? message :
-                  id >= 0 && !phone && !building && !transportPanel ? "F   Greet " + game.population.people[id].name : "";
+                  id >= 0 && !page && !phone && !building && !transportPanel ? "F   Greet " + game.population.people[id].name : "";
     if (!note.empty())
     {
         c.rect({w / 2 - 320, h - 114, 640, 40}, ink, 232);
         c.label({w / 2 - 320, h - 114, 640, 40}, note, 17, mint, true);
     }
-    if (!building && !phone && !transportPanel && !game.avatar.ride)
+    if (!page && !building && !phone && !transportPanel && !game.avatar.ride)
     {
-        string controls = "G  Wave     V  Outfit     K  Colour     H  Hair     P  Phone     B  Home";
+        string controls = "G  Wave     V  Outfit     K  Colour     H  Hair     P  Phone     I  Bag & trade     B  Home";
         controls += unit ? "     X  Exit flat" : "     M  Map     Z  Travel";
-        c.rect({w - 724, h - 58, 706, 40}, ink, 232);
-        c.label({w - 724, h - 58, 706, 40}, controls + "     Esc  Leave", 16, paper, true);
+        c.rect({w - 856, h - 58, 838, 40}, ink, 232);
+        c.label({w - 856, h - 58, 838, 40}, controls + "     Esc  Leave", 16, paper, true);
     }
 }
 } // namespace Dhaka
@@ -514,3 +532,139 @@ void StreetClient::drawTransport()
     c.label({16, 340, 416, 38}, "Z   Close and walk", 17, paper, true);
 }
 }
+
+namespace Dhaka
+{
+void StreetClient::selectPartner(bool next)
+{
+    vector<int> choices;
+    if (!unit && !game.avatar.ride)
+        for (const auto& [id, remote] : nearby)
+            if (!remote.target.ride && (remote.target.position - game.avatar.center).length() <= Market::Reach)
+                choices.push_back(id);
+    auto it = std::find(choices.begin(), choices.end(), partner);
+    if (it == choices.end() || (next && ++it == choices.end()))
+        partner = choices.empty() ? 0 : choices.front();
+    else
+        partner = *it;
+}
+
+void StreetClient::drawMarket()
+{
+    using namespace Ui;
+    const auto& shops = game.shops;
+    const auto& catalog = game.city.catalog;
+    const float w = game.scene.screen.X / game.menus.ui;
+    Canvas c{game.menus, (w - 860) / 2, 78};
+    c.sheet({0, 0, 860, 484});
+    c.heading({24, 16, 260, 40}, "Bag & money", Icon::Wallet);
+    c.label({306, 16, 260, 40}, "Wallet   Tk " + to_string(funds), 20, teal, true);
+    c.label({570, 16, 260, 40}, "Savings   Tk " + to_string(savings), 20, teal, true);
+    const char* tabs[] = {"1   Shops", "2   Bank", "3   Trade", "4   Receipts"};
+    for (int i = 0; i < 4; ++i)
+    {
+        const bool active = page == i + 1;
+        Box tab{20.f + i * 206, 68, 200, 40};
+        c.rect(tab, active ? teal : mint);
+        c.label(tab, tabs[i], 18, active ? paper : ink, true);
+    }
+    auto name = [&](int index) -> string { return index < 0 ? "No item" : catalog.at(index).name; };
+    if (page != ReceiptsPage)
+    {
+        c.heading({24, 128, 256, 34}, "Bag   " + to_string(bag.size()) + " / 6", Icon::Bag, 21);
+        for (int i = 0; i < Household::Capacity; ++i)
+        {
+            const bool active = page == TradePage && trade.peer && slot == i;
+            float y = 174 + i * 41;
+            c.rect({24, y, 242, 36}, active ? gold : mint);
+            c.label({36, y, 218, 36}, to_string(i + 1) + "    " + (i < int(bag.size()) ? name(bag[i]) : "Empty"), 16);
+        }
+    }
+    float y = 128;
+    auto row = [&](string text, int colour = ink, int size = 18)
+    {
+        c.label({298, y, 532, 32}, text, size, colour);
+        y += 36;
+    };
+    if (page == ShopsPage)
+    {
+        const auto& door = Market::door(shops, shop);
+        const auto& menu = Market::menu(shops, shop);
+        const int distance = int((door.point - game.avatar.center).length() / Units);
+        row(string(Market::merchant(shop)) + "   /   " + door.title + "   /   " + to_string(distance) + " m", teal, 21);
+        int start = shop ? int(Market::menu(shops, 0).size()) : 0;
+        for (int i = 0; i < int(menu.size()); ++i)
+        {
+            int item = menu[i];
+            if (i == product)
+                c.rect({286, y, 548, 32}, gold);
+            c.label({298, y, 268, 32}, name(item), 17);
+            c.label({574, y, 114, 32}, "Tk " + to_string(catalog[item].price), 17);
+            if (start + i < int(stock.size()))
+                c.label({714, y, 110, 32}, to_string(stock[start + i]) + " left", 17, teal);
+            y += 34;
+        }
+        y = 352;
+        row("Left / right   Switch shop      Up / down   Select", teal, 17);
+        row(!game.sim.openNow() ? game.sim.service() :
+            unit || (door.point - game.avatar.center).length() > Market::Reach ? "Walk within 7.5 m of the shop door" :
+            bag.size() == Household::Capacity ? "Bag full" : "Enter   Buy one at the listed price");
+    }
+    else if (page == BankPage)
+    {
+        row("Transfer money", teal, 22);
+        row("Between your wallet and savings");
+        y += 14;
+        c.rect({286, y, 546, 52}, mint);
+        c.label({298, y, 520, 52}, "Tk " + to_string(amount), 24, teal, true);
+        y += 72;
+        row("Left / right   Tk 1      Up / down   Tk 10");
+        row("Hold Shift for larger steps");
+        row("D   Deposit       W   Withdraw", teal, 20);
+    }
+    else if (page == TradePage)
+    {
+        int id = trade.peer ? trade.peer : partner;
+        if (id && nearby.contains(id))
+            row(nearby.at(id).target.name + "   #" + to_string(id), teal, 21);
+        if (!trade.peer)
+        {
+            row(partner ? "N   Select partner      Enter   Invite" : "Stand within 7.5 m of another player outside.");
+            row("Offer one item each. One side can add cash.");
+            row("Both players must confirm the same offer.");
+        }
+        else
+        {
+            auto side = [&](string who, const Market::Offer& offer)
+            {
+                row(who + "   " + name(offer.item) + "   + Tk " + to_string(offer.cash) +
+                    (offer.confirmed ? "   /   Confirmed" : "   /   Pending"), ink, 17);
+            };
+            side("Give", trade.mine);
+            side("Get", trade.theirs);
+            row("Draft   " + (size_t(slot) < bag.size() ? name(bag[slot]) : "No item") + "   + Tk " + to_string(cash), teal);
+            row("Up / down   Item      Left / right   Cash      Shift   x100", ink, 16);
+            row("E   Send draft and clear both confirmations", teal, 17);
+            row("Y   Confirm Give / Get       X   Cancel", ink, 19);
+            row("Offer #" + to_string(trade.revision) + "    /    " +
+                to_string(std::max<int64_t>(0, trade.expires - lastTick + 15) / 16) + " s left", teal, 16);
+            reviewed = trade.revision;
+        }
+    }
+    else
+    {
+        c.heading({24, 126, 420, 34}, "Last six receipts", Icon::Clock, 21);
+        if (receipts.empty())
+            c.label({32, 186, 780, 32}, "No transactions yet", 18, teal);
+        y = 172;
+        for (const auto& line : receipts)
+        {
+            c.rect({24, y, 812, 36}, mint);
+            c.label({36, y, 788, 36}, line, 17);
+            y += 41;
+        }
+    }
+    c.rect({20, 432, 820, 36}, ink);
+    c.label({20, 432, 820, 36}, "1 – 4   Switch tab        I   Close", 16, paper, true);
+}
+} // namespace Dhaka

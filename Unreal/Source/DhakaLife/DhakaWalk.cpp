@@ -93,13 +93,41 @@ void FDhakaStage::ReceiveStreet(int64 TickNumber, int64 Ack, const TArray<FDhaka
     OnlineView->selectGuest();
     Game.household.palette = Pocket.Decor & 3;
     Game.household.upgrades = Pocket.Decor & 4 ? 2 : 0;
-    OnlineView->funds = Pocket.Funds;
+    auto& View = *OnlineView;
+    View.funds = Pocket.Funds;
+    View.savings = Pocket.Savings;
+    View.bag.clear();
+    View.stock.clear();
+    for (int Item : Pocket.Bag)
+        View.bag.push_back(Item);
+    for (int Left : Pocket.Stock)
+        View.stock.push_back(Left);
+    if (View.trade.peer != Pocket.Partner)
+    {
+        View.slot = -1;
+        View.cash = 0;
+        View.reviewed = 0;
+        View.notify(Pocket.Partner ? "Trade request   /   I then 3 to review" : "Trade closed   /   I then 4 for receipts");
+    }
+    View.trade = {Pocket.Partner, Pocket.Revision, Pocket.Expires,
+                  {-1, Pocket.Yours.Item, Pocket.Yours.Cash, Pocket.Yours.Confirmed},
+                  {-1, Pocket.Theirs.Item, Pocket.Theirs.Cash, Pocket.Theirs.Confirmed}};
+    View.selectPartner();
+    View.receipts.clear();
+    for (const auto& Line : Owner.Receipts)
+        View.receipts.emplace_back(TCHAR_TO_UTF8(*Line));
     OnlineView->teas = Pocket.Teas;
     OnlineView->energy = Pocket.Energy;
     OnlineView->restUntil = Pocket.RestUntil;
     OnlineView->cups = Pocket.Cups;
     Game.shops.sold[Game.shops.teaKey()] = Dhaka::Shops::Cups - Pocket.Cups;
-    if (WalkTest >= 12)
+    if (WalkTest >= 18)
+    {
+        UE_LOG(LogTemp, Display, TEXT("M8 tick=%lld wallet=%d savings=%d bag=%d tea=%d partner=%d revision=%lld confirmed=%d,%d receipts=%d"),
+               TickNumber, View.funds, View.savings, Pocket.Bag.Num(), Pocket.Teas, Pocket.Partner, Pocket.Revision,
+               int(Pocket.Yours.Confirmed), int(Pocket.Theirs.Confirmed), Owner.Receipts.Num());
+    }
+    else if (WalkTest >= 12)
     {
         UE_LOG(LogTemp, Display, TEXT("M7 tick=%lld self=%d ride=%d seat=%d stop=%d car=%d driver=%d guest=%d bus=%d residents=%d free=%d wallet=%d pos=%.3f,%.3f"),
                TickNumber, Poses[0].id, Pocket.Room ? -1 : Poses[0].ride, Poses[0].seat, Pocket.Stop, Pocket.Car,
@@ -141,7 +169,9 @@ void FDhakaStage::WalkFrame(float Dt)
         return;
     try
     {
-        if (WalkTest >= 12)
+        if (WalkTest >= 18)
+            TestMarket();
+        else if (WalkTest >= 12)
             TestTransit();
         else if (WalkTest >= 9)
             TestHomes();
@@ -276,7 +306,6 @@ void FDhakaStage::BuyTea()
 void FDhakaStage::TestCounter()
 {
     auto& View = *OnlineView;
-    const auto& Door = Game.shops.counter();
     Input.Vertical = 0;
     if (WalkTest >= 7)
     {
@@ -311,18 +340,7 @@ void FDhakaStage::TestCounter()
         }
         return;
     }
-    auto Here = Game.avatar.center;
-    if ((Here - Door.point).length() > .46f)
-    {
-        using namespace Dhaka::Banasree;
-        float Along = (Here - Junction * Dhaka::Units).dot(axis(1)) / Dhaka::Units;
-        auto Target = Along < -12 ? street(-10, -7) : Along < 8 ? street(11, 7) : Door.point;
-        Game.avatar.yaw = (Target - Here).yaw();
-        Input.Vertical = 1;
-        Input.Sprint = (Target - Here).length() > .6f;
-        return;
-    }
-    if (!Game.avatar.counterReach)
+    if (!ApproachCounter())
         return;
     if (WalkTest == 4)
     {
@@ -489,4 +507,91 @@ void FDhakaStage::TestTransit()
         ++Orders;
     else if (Orders == 5 && R.stop == T::Road && !Vehicle)
         Game.quit = true;
+}
+
+
+bool FDhakaStage::ApproachCounter()
+{
+    const auto& Door = Game.shops.counter();
+    auto Here = Game.avatar.center;
+    if ((Here - Door.point).length() > .46f)
+    {
+        using namespace Dhaka::Banasree;
+        float Along = (Here - Junction * Dhaka::Units).dot(axis(1)) / Dhaka::Units;
+        auto Target = Along < -12 ? street(-10, -7) : Along < 8 ? street(11, 7) : Door.point;
+        Game.avatar.yaw = (Target - Here).yaw();
+        Input.Vertical = 1;
+        Input.Sprint = (Target - Here).length() > .6f;
+        return false;
+    }
+    return Game.avatar.counterReach;
+}
+
+// Two real connections use the same movement and exchange RPCs as the HUD.
+void FDhakaStage::TestMarket()
+{
+    namespace M = Dhaka::Market;
+    using Street = Dhaka::StreetClient;
+    auto& View = *OnlineView;
+    const auto& Deal = View.trade;
+    const bool First = WalkTest == 18;
+    Input.Vertical = 0;
+    auto Send = [&](M::Action Action, int Target = 0, int Item = -1, int Amount = 0)
+    {
+        Owner.ServerMarket(Action, Target, Item, Amount, Deal.revision, FGuid::NewGuid());
+    };
+    if (WalkTest >= 20 || (!View.receipts.empty() && View.receipts.front().find("Trade with") != Dhaka::string::npos))
+    {
+        View.page = Street::ReceiptsPage;
+        if (!View.receipts.empty() && View.acknowledged >= 16 && !Deal.peer)
+        {
+            UE_LOG(LogTemp, Display, TEXT("M8 statement=%s"), UTF8_TO_TCHAR(View.receipts.front().c_str()));
+            Game.quit = true;
+        }
+        return;
+    }
+    if (!Orders)
+    {
+        if (View.nearby.empty() || !ApproachCounter())
+            return;
+        View.page = Street::ShopsPage;
+        int Item = Game.shops.teaItem();
+        if (!First)
+            for (int Other : M::menu(Game.shops, 0))
+                if (Other != Item)
+                {
+                    Item = Other;
+                    break;
+                }
+        Send(M::Buy, 0, Item, Game.city.catalog[Item].price);
+        ++Orders;
+    }
+    else if (Orders == 1 && !View.bag.empty())
+    {
+        View.page = Street::BankPage;
+        Send(M::Deposit, 0, -1, 200);
+        Send(M::Withdraw, 0, -1, 150);
+        Send(M::Withdraw, 0, -1, 150);
+        ++Orders;
+    }
+    else if (Orders == 2 && View.savings == 50)
+    {
+        View.page = Street::TradePage;
+        if (First && !View.partner)
+            return;
+        if (First)
+            Send(M::Invite, View.partner);
+        ++Orders;
+    }
+    else if (Orders == 3 && Deal.peer && (First || Deal.theirs.item >= 0))
+    {
+        Send(M::Edit, 0, View.bag.front(), First ? 0 : 50);
+        ++Orders;
+    }
+    else if (Orders == 4 && Deal.mine.item >= 0 && Deal.theirs.item >= 0 &&
+             View.reviewed == Deal.revision && (First || Deal.theirs.confirmed))
+    {
+        Send(M::Confirm);
+        ++Orders;
+    }
 }

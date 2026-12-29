@@ -71,6 +71,8 @@ class FDhakaStage
     int Orders = 0;
     bool Waiting = false;
     void BuyTea();
+    bool ApproachCounter();
+    void TestMarket();
     void TestCounter();
     void TestHomes();
     void TestTransit();

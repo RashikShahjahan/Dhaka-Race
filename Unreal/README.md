@@ -1061,6 +1061,34 @@ Press **Z** near the Road 5 apartments to see the nearest stop, destination, wal
 python3 test_m7.py --packaged
 ```
 
+### M8 banking, inventory and trade
+
+Use two Banasree characters with the [online walking commands](#m4-walking-together). Use matching builds and a fresh database initialized with the [current schema](Online/schema.sql). For a disposable older database, the [development reset](#m3-accounts-and-durable-saves) erases all online worlds and characters. Restarting a current world preserves the balances, bags, receipts and stock. Offline saves are independent.
+
+Press **I** on foot to open or close **Bag & money**. The panel stops your movement while the city continues. Your bag holds six items. Your wallet, savings, inventory and receipts are private.
+
+| Tab | Controls |
+| --- | --- |
+| **1** Shops | Left and right switch between the Road 5 tong and Banasree kitchen. Close the panel and follow the pin. Within 7.5 map metres of the open door, use up and down to choose a product and Enter to buy one. **T** still buys milk tea directly at the tong. |
+| **2** Bank | Left and right change the amount by Tk 1, up and down by Tk 10. Shift multiplies the step by 100. **D** deposits and **W** withdraws. Shops, fares, rent and trades use the wallet. |
+| **3** Trade | Meet outdoors within 7.5 map metres. **N** cycles nearby partners. Check the name and session number, then press Enter to invite. The other player opens the trade tab with **I** and **3**. |
+| **4** Receipts | Review your last six transactions, newest first. A trade has one receipt number and each participant sees their own changes and resulting wallet. |
+
+**Agreeing on a trade.** Use up and down to pick a bag slot or no item. Left and right adjust cash by Tk 1 or Tk 100 with Shift. Each side can offer one item and one side can add cash. **E** sends the draft. Check the **Give** and **Get** lines, then press **Y** to confirm those terms. An unsent draft stays private. Each edit clears both confirmations. Press **X** to cancel. Closing the panel leaves the offer open. Walking away, entering a flat or vehicle, disconnecting or reaching 90 real seconds closes an unfinished trade.
+
+**Settlement.** The [server](Source/DhakaLife/OnlineStore.cpp) processes requests serially under the world lock. It checks the offered slots and catalog IDs, available funds and final bag sizes again at confirmation. Two full bags can still swap items. No money or items move while an offer is pending. Both wallet changes, both bags, the clock and a single receipt commit in one PostgreSQL transaction. Completed offers cannot be confirmed again. Purchases and bank transfers use a request UUID per character. Retrying that request cannot charge twice. Rent payments identify the paid period and fares retain the boarding request.
+
+**Reconciliation.** For each character, add receipt `delta` to the opening Tk 2,500 wallet when they are `character_id` and subtract it when they are `peer`. Savings start at zero and change by the opposite of bank deltas. Compare each `dhaka.tills` balance to the sum of receipt prices for that world and merchant. The tills cover player purchases, fares and rent. Resident wallets remain transient. Residents share the shelves, so subtract player sales from each batch's sold count to find resident sales. Tong milk tea uses [hourly batches](#m5-shared-streets-and-tea). Other products use `dhaka.shop_batches` with twice the day number as the batch, plus one for egg rice after the lunch van arrives. New shelves start at midnight.
+
+**Checks.** Run from `Unreal/`. The [native test](Tests/Market.cpp) covers competing withdrawals within one tick, both shops, full bags, stale confirmations, expiry, cancellation, lost connections, forced write failures and a process exit just after commit. The [loopback replay](test_m8.py) uses port 17783, two clients and a disposable PostgreSQL cluster. It compares private statements and reconciles holdings after reconnecting in reverse order. Add `--render` for offscreen rendering.
+
+```sh
+./test-native.sh --m8
+./test-native.sh --m5
+./build-mac.sh --package
+python3 test_m8.py --packaged
+```
+
 ### Native systems
 
 [LifeTypes.h](Source/DhakaLife/LifeTypes.h) defines shared records. [Game.cpp](Source/DhakaLife/Game.cpp) coordinates local startup and frame updates. Traffic advances to each minute boundary before households advance. At midnight the city closes the resident day, replenishes shops, settles household bills and builds new schedules. [Controls.cpp](Source/DhakaLife/Controls.cpp) directs input and changes between street, map and apartment views. [Player.cpp](Source/DhakaLife/Player.cpp) handles foot movement, indoor collision and the start of vehicle transfers.

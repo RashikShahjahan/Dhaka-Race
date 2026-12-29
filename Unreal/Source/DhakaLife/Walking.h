@@ -1,5 +1,6 @@
 #pragma once
 #include "Housing.h"
+#include "Market.h"
 #include "Transit.h"
 #include "ServerClock.h"
 #include "Simulation.h"
@@ -87,6 +88,16 @@ struct StreetClient
     Housing::Report homes{};
     Transit::Report travel{};
     bool transportPanel = false;
+    enum Page { Closed, ShopsPage, BankPage, TradePage, ReceiptsPage };
+    Page page = Closed;
+    int savings = 0, amount = 100, shop = 0, product = 0, partner = 0;
+    int slot = -1, cash = 0;
+    int64_t reviewed = 0;
+    vector<int> bag{}, stock{};
+    vector<string> receipts{};
+    Market::Trade trade{};
+    void selectPartner(bool next = false);
+    void drawMarket();
     void drawTransport();
     int unit = 0, selected = 1, invitee = 0, key = 0;
     bool gate = false;

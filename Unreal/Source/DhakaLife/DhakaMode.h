@@ -61,6 +61,18 @@ struct FDhakaKey
 };
 
 USTRUCT()
+struct FDhakaOffer
+{
+    GENERATED_BODY()
+    UPROPERTY()
+    int32 Item = -1;
+    UPROPERTY()
+    int32 Cash = 0;
+    UPROPERTY()
+    bool Confirmed = false;
+};
+
+USTRUCT()
 struct FDhakaPocket
 {
     GENERATED_BODY()
@@ -102,6 +114,22 @@ struct FDhakaPocket
     bool Moving = false;
     UPROPERTY()
     bool Arrived = false;
+    UPROPERTY()
+    int32 Savings = 0;
+    UPROPERTY()
+    TArray<int32> Bag;
+    UPROPERTY()
+    TArray<uint8> Stock;
+    UPROPERTY()
+    int32 Partner = 0;
+    UPROPERTY()
+    int64 Revision = 0;
+    UPROPERTY()
+    int64 Expires = 0;
+    UPROPERTY()
+    FDhakaOffer Yours;
+    UPROPERTY()
+    FDhakaOffer Theirs;
     UPROPERTY()
     int32 Funds = 0;
     UPROPERTY()
@@ -168,6 +196,7 @@ class ADhakaServerMode : public AGameModeBase
     virtual void PostLogin(APlayerController* NewPlayer) override;
     void Authenticate(ADhakaController* Controller, const FString& Ticket, bool Walking);
     Dhaka::WalkSession* WalkerFor(ADhakaController* Controller);
+    void MarketAction(ADhakaController* Controller, uint8 Action, int32 Target, int32 Item, int32 Amount, int64 Revision, FGuid Request);
     void RideAction(ADhakaController* Controller, uint8 Action, uint8 Destination, int32 Quote, FGuid Request);
     void HomeAction(ADhakaController* Controller, uint8 Action, uint8 Unit, int32 Target);
     void BuyTea(ADhakaController* Controller, const FGuid& Request);
@@ -198,6 +227,11 @@ class ADhakaController : public APlayerController
                          const TArray<FString>& Bag);
     UFUNCTION(Server, Reliable)
     void ServerBuyTea(FGuid Request);
+    UFUNCTION(Server, Reliable)
+    void ServerMarket(uint8 Action, int32 Target, int32 Item, int32 Amount, int64 Revision, FGuid Request);
+    UFUNCTION(Client, Reliable)
+    void ClientReceipts(const TArray<FString>& Lines);
+    TArray<FString> Receipts;
     UFUNCTION(Server, Reliable)
     void ServerRide(uint8 Action, uint8 Destination, int32 Quote, FGuid Request);
     UFUNCTION(Server, Reliable)

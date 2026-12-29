@@ -39,6 +39,10 @@ def native(binary):
           'Missing or duplicated fares')
     check(sql('''SELECT count(*) FROM dhaka.fares f JOIN dhaka.characters c USING(character_id)
                  WHERE c.funds=f.balance AND f.price=2500-c.funds''') == '3', 'Fare reconciliation failed')
+    check(sql("""SELECT count(*) FROM dhaka.fares f JOIN dhaka.receipts r USING(receipt_id)
+                 WHERE r.character_id=f.character_id AND r.delta=-f.price AND r.balance=f.balance""") == '3'
+          and sql('SELECT merchant,balance FROM dhaka.tills ORDER BY merchant') == 'Bus|20\nRickshaw|140',
+          'Missing fare credit or receipt')
     # At 08:48 a scheduled resident boards at Road 5. Fill the remaining
     # seats with authenticated riders, leaving one for the competing pair.
     for index in range(35):

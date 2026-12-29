@@ -39,6 +39,10 @@ def native(binary):
     run('paid')
     check(sql('SELECT count(*) FROM dhaka.rent_payments') == '1', 'Duplicate rent payment')
     check(sql('SELECT count(*) FROM dhaka.inventory') == '1', 'Lost or duplicated tea')
+    check(sql("""SELECT count(*) FROM dhaka.rent_payments p JOIN dhaka.receipts r USING(receipt_id)
+                 JOIN dhaka.tills t ON t.world=r.world AND t.merchant=r.kind
+                 WHERE r.kind='Rent' AND r.delta=-p.paid AND t.balance=p.paid""") == '1',
+          'Rent receipt or landlord balance mismatch')
     print('M6 lease, keys, pantry, grace, capped rent and settlement passed')
 
 

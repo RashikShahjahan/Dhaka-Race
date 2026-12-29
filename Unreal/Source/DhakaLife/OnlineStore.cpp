@@ -16,6 +16,11 @@ namespace
 {
 using Rows = vector<vector<string>>;
 
+bool validRequest(const string& request)
+{
+    return request.size() == 32 && request.find_first_not_of("0123456789abcdef") == string::npos;
+}
+
 int itemIndex(const City& city, const string& key)
 {
     for (size_t i = 0; i < city.catalog.size(); ++i)
@@ -126,6 +131,7 @@ OnlineStore::OnlineStore(CitySimulation& simulation, ServerClock& time, const st
     if (!batch.empty())
         city.shops.sold[city.shops.teaKey()] = std::stoi(batch.front()[0]);
     db->query("BEGIN");
+    syncStock(true);
     while (city.sim.clock < target)
     {
         if (city.sim.clock % 60 == 59)
@@ -134,6 +140,7 @@ OnlineStore::OnlineStore(CitySimulation& simulation, ServerClock& time, const st
     }
     city.advance(float(clock.completed % rate) / rate);
     saveBatch(Shops::Cups - city.shops.cups());
+    syncStock(false);
     saveClock();
     db->query("COMMIT");
 }
@@ -149,7 +156,7 @@ string OnlineStore::login(const string& ticket)
         "WHERE t.digest=sha256(convert_to($1,'UTF8')) AND t.expires>clock_timestamp() "
         "AND t.character_id=c.character_id AND c.world=$2 AND c.format=1 AND p.place_id=c.home "
         "RETURNING c.character_id,c.name,p.kind,p.name,c.design,c.dye,c.hair,c.funds,c.overdue,"
-        "c.food,c.energy,c.clean,c.social,c.joy", {ticket, world});
+        "c.food,c.energy,c.clean,c.social,c.joy,c.savings", {ticket, world});
     if (rows.empty())
         return {};
     const auto& r = rows.front();
@@ -178,6 +185,7 @@ string OnlineStore::login(const string& ticket)
     h.looks[0] = {std::stoi(r[4]), std::stoi(r[5]), std::stoi(r[6])};
     h.budget.funds = std::stoi(r[7]);
     h.budget.overdue = std::stoi(r[8]);
+    h.budget.savings = std::stoi(r[14]);
     auto& m = h.family[0];
     m.food = std::stof(r[9]);
     m.energy = std::stof(r[10]);
@@ -186,6 +194,7 @@ string OnlineStore::login(const string& ticket)
     m.joy = std::stof(r[13]);
     for (auto& item : db->query("SELECT item FROM dhaka.inventory WHERE character_id=$1 ORDER BY slot", {id}))
         h.bag.push_back(itemIndex(city.city, item[0]));
+    pending.insert(id);
     players.emplace(id, std::move(actor));
     return id;
 }
@@ -225,6 +234,7 @@ void OnlineStore::checkpoint()
 {
     db->query("BEGIN");
     saveBatch(Shops::Cups - city.shops.cups());
+    syncStock(false);
     for (auto& [id, actor] : players)
         save(id, *actor);
     saveClock();
@@ -233,49 +243,199 @@ void OnlineStore::checkpoint()
 
 void OnlineStore::logout(const string& id)
 {
+    cancel(id);
     release(id);
     checkpoint();
     indoors.erase(id);
+    pending.erase(id);
     players.erase(id);
+}
+
+int OnlineStore::batch(int shop, int item) const
+{
+    const int minute = city.sim.clock;
+    if (!shop && item == city.shops.teaItem())
+        return minute / 60;
+    // Other shelves reset at midnight. The district lunch van replaces
+    // egg rice again on arrival, including a flood-delayed delivery.
+    const int district = city.shops.teaDistrict;
+    const bool lunch = shop && item == city.city.suppliers[district].meal;
+    return minute / 1440 * 2 + int(lunch && minute % 1440 >= city.shops.supply.at(district).arrival);
+}
+
+void OnlineStore::saveStock(int shop, int item, int sold)
+{
+    if (!shop && item == city.shops.teaItem())
+        return saveBatch(sold);
+    if (db->query("INSERT INTO dhaka.shop_batches AS b(world,merchant,item,batch,sold) VALUES ($1,$2,$3,$4,$5) "
+                  "ON CONFLICT(world,merchant,item,batch) DO UPDATE SET sold=excluded.sold "
+                  "WHERE b.sold<=excluded.sold RETURNING sold",
+                  {world, Market::merchant(shop), city.city.catalog[item].id, to_string(batch(shop, item)),
+                   to_string(sold)}).empty())
+        throw std::runtime_error("Stale shop stock");
+}
+
+void OnlineStore::syncStock(bool restore)
+{
+    auto& shops = city.shops;
+    for (int shop : {0, 1})
+    {
+        const auto& door = Market::door(shops, shop);
+        for (int item : Market::menu(shops, shop))
+        {
+            if (!shop && item == shops.teaItem())
+                continue;
+            const std::array<int, 3> key{door.id, door.sign, item};
+            if (restore)
+            {
+                auto rows = db->query("SELECT sold FROM dhaka.shop_batches WHERE world=$1 AND merchant=$2 "
+                                      "AND item=$3 AND batch=$4",
+                                      {world, Market::merchant(shop), city.city.catalog[item].id, to_string(batch(shop, item))});
+                if (!rows.empty())
+                    shops.sold[key] = std::stoi(rows[0][0]);
+            }
+            else if (auto it = shops.sold.find(key); it != shops.sold.end())
+                saveStock(shop, item, it->second);
+        }
+    }
+}
+
+// All exchange paths run on the world owner thread. Check both persisted
+// balances before changing either. Publish the new in-memory state only
+// after COMMIT. A database exception stops this world, as for checkpoints.
+void OnlineStore::changeWallet(const string& id, int delta, int savingsDelta)
+{
+    const auto& budget = player(id).household.budget;
+    if (db->query("UPDATE dhaka.characters SET funds=funds+$3,savings=savings+$4 "
+                  "WHERE world=$1 AND character_id=$2 AND funds=$5 AND savings=$6 RETURNING funds",
+                  {world, id, to_string(delta), to_string(savingsDelta), to_string(budget.funds),
+                   to_string(budget.savings)}).empty())
+        throw std::runtime_error("Wallet changed outside server");
+}
+
+string OnlineStore::record(const string& id, const string& request, const string& kind, int delta,
+                           int item, int period, const string& peer, int given)
+{
+    if (peer.empty() && kind != "Deposit" && kind != "Withdrawal")
+        db->query("INSERT INTO dhaka.tills AS t(world,merchant,balance) VALUES ($1,$2,$3) "
+                  "ON CONFLICT(world,merchant) DO UPDATE SET balance=t.balance+excluded.balance",
+                  {world, kind, to_string(-delta)});
+    auto key = [&](int index) -> string { return index < 0 ? "" : city.city.catalog.at(index).id; };
+    auto rows = db->query(
+        "INSERT INTO dhaka.receipts(world,character_id,request_id,kind,delta,balance,savings,item,given_item,"
+        "peer,peer_balance,tick,batch) SELECT c.world,c.character_id,coalesce(nullif($3,'')::uuid,gen_random_uuid()),"
+        "$4,$5,c.funds,c.savings,nullif($6,''),nullif($7,''),p.character_id,p.funds,$9,nullif($10::integer,-1) "
+        "FROM dhaka.characters c LEFT JOIN dhaka.characters p ON p.character_id=nullif($8,'')::uuid "
+        "WHERE c.world=$1 AND c.character_id=$2 RETURNING receipt_id",
+        {world, id, request, kind, to_string(delta), key(item), key(given), peer, to_string(clock.completed), to_string(period)});
+    pending.insert(id);
+    if (!peer.empty())
+        pending.insert(peer);
+    return rows.at(0).at(0);
+}
+
+vector<string> OnlineStore::history(const string& id)
+{
+    auto rows = db->query(
+        "SELECT r.entry,r.kind,r.delta,r.balance,r.item,r.given_item,r.peer_balance,r.peer=$1,other.name,r.savings "
+        "FROM dhaka.receipts r LEFT JOIN dhaka.characters other ON other.character_id="
+        "CASE WHEN r.peer=$1 THEN r.character_id ELSE r.peer END "
+        "WHERE r.character_id=$1 OR r.peer=$1 ORDER BY r.entry DESC LIMIT 6", {id});
+    pending.erase(id);
+    vector<string> result;
+    for (const auto& r : rows)
+    {
+        bool reverse = r[7] == "t";
+        int delta = std::stoi(r[2]) * (reverse ? -1 : 1);
+        string summary = "#" + r[0] + "   " + r[1];
+        if (!r[8].empty())
+            summary += " with " + r[8];
+        if (delta)
+            summary += string(delta > 0 ? "   +Tk " : "   -Tk ") + to_string(std::abs(delta));
+        summary += "    Wallet " + r[reverse ? 6 : 3];
+        if (r[1] == "Deposit" || r[1] == "Withdrawal")
+            summary += "    Bank " + r[9];
+        const auto& received = r[reverse ? 5 : 4];
+        const auto& given = r[reverse ? 4 : 5];
+        if (!received.empty())
+            summary += "   +" + received;
+        if (!given.empty())
+            summary += "   -" + given;
+        result.push_back(summary);
+    }
+    return result;
 }
 
 OnlineStore::Receipt OnlineStore::buyTea(const string& id, const string& request)
 {
-    auto& h = players.at(id)->household;
-    if (request.size() != 32 || request.find_first_not_of("0123456789abcdef") != string::npos)
+    const int tea = city.shops.teaItem();
+    return purchase(id, 0, tea, city.city.catalog[tea].price, request);
+}
+
+OnlineStore::Receipt OnlineStore::purchase(const string& id, int shop, int item, int quote, const string& request)
+{
+    if (!validRequest(request) || (shop != 0 && shop != 1))
         return {};
-    auto prior = db->query("SELECT receipt_id,item,price,balance,tick FROM dhaka.receipts "
+    auto& shops = city.shops;
+    const auto& menu = Market::menu(shops, shop);
+    if (std::find(menu.begin(), menu.end(), item) == menu.end())
+        return {};
+    const auto& product = city.city.catalog.at(item);
+    auto prior = db->query("SELECT receipt_id,item,price,balance,tick,kind FROM dhaka.receipts "
                            "WHERE character_id=$1 AND request_id=$2", {id, request});
     if (!prior.empty())
     {
         const auto& r = prior.front();
-        return {r[0], r[1], std::stoi(r[2]), std::stoi(r[3]), std::stoll(r[4])};
+        if (r[5] != Market::merchant(shop) || r[1] != product.id || std::stoi(r[2]) != quote)
+            return {};
+        return {r[0], r[1], quote, std::stoi(r[3]), std::stoll(r[4])};
     }
-    auto& shops = city.shops;
-    if (room(id) || player(id).avatar.ride || !city.sim.openNow() || !shops.atCounter(players.at(id)->origin()) || !shops.cups())
+    auto& actor = player(id);
+    auto& h = actor.household;
+    const auto& door = Market::door(shops, shop);
+    if (room(id) || actor.avatar.ride || !city.sim.openNow() || (actor.origin() - door.point).length() > Market::Reach ||
+        !shops.remainingStock(door, item) || product.price <= 0 || product.price != quote ||
+        h.budget.available() < quote || h.bag.size() >= Household::Capacity)
         return {};
-    int index = shops.teaItem();
-    const auto& tea = city.city.catalog[index];
-    if (tea.price <= 0 || h.budget.available() < tea.price || h.bag.size() >= Household::Capacity)
-        return {};
-    int balance = h.budget.funds - tea.price;
+    auto& sold = shops.sold[{door.id, door.sign, item}];
     db->query("BEGIN");
     saveClock();
-    saveBatch(Shops::Cups - shops.cups() + 1);
-    if (db->query("UPDATE dhaka.characters SET funds=$3 WHERE character_id=$1 AND world=$2 AND funds=$4 "
-                  "RETURNING funds", {id, world, to_string(balance), to_string(h.budget.funds)}).empty())
-        throw std::runtime_error("Wallet changed outside the server");
+    saveStock(shop, item, sold + 1);
+    changeWallet(id, -quote);
     db->query("INSERT INTO dhaka.inventory(character_id,slot,item) VALUES ($1,$2,$3)",
-              {id, to_string(h.bag.size()), tea.id});
-    auto sale = db->query("INSERT INTO dhaka.receipts(character_id,request_id,item,price,balance,tick,tea_hour) "
-                          "VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING receipt_id",
-                          {id, request, tea.id, to_string(tea.price), to_string(balance), to_string(clock.completed),
-                           to_string(city.sim.clock / 60)});
+              {id, to_string(h.bag.size()), product.id});
+    auto receipt = record(id, request, Market::merchant(shop), -quote, item, batch(shop, item));
     db->query("COMMIT");
-    ++shops.sold[shops.teaKey()];
-    h.budget.funds = balance;
-    h.bag.push_back(index);
-    return {sale[0][0], tea.id, tea.price, balance, clock.completed};
+    ++sold;
+    h.budget.funds -= quote;
+    h.bag.push_back(item);
+    return {receipt, product.id, quote, h.budget.funds, clock.completed};
+}
+
+string OnlineStore::bank(const string& id, bool deposit, int amount, const string& request)
+{
+    if (!validRequest(request) || amount <= 0)
+        return "Invalid transfer";
+    const string kind = deposit ? "Deposit" : "Withdrawal";
+    const int delta = deposit ? -amount : amount;
+    const string reply = kind + "   /   Tk " + to_string(amount);
+    auto prior = db->query("SELECT kind,delta FROM dhaka.receipts WHERE character_id=$1 AND request_id=$2",
+                           {id, request});
+    if (!prior.empty())
+        return prior[0][0] == kind && std::stoi(prior[0][1]) == delta ?
+               reply : "Request already used";
+    auto& budget = player(id).household.budget;
+    if (amount > (deposit ? budget.available() : budget.savings) ||
+        (deposit ? budget.savings : budget.funds) > INT32_MAX - amount)
+        return "Check your balance";
+    db->query("BEGIN");
+    saveClock();
+    changeWallet(id, delta, -delta);
+    record(id, request, kind, delta);
+    db->query("COMMIT");
+    budget.funds += delta;
+    budget.savings -= delta;
+    return reply;
 }
 
 Housing::Access OnlineStore::Lease::access(const string& id) const
@@ -474,26 +634,30 @@ string OnlineStore::homeAction(const string& id, Housing::Action action, int uni
         if (!current || access != Owner)
             return "Private pantry";
         bool store = action == StoreTea;
-        const auto& source = store ? house.bag : flat.pantry;
-        const auto& dest = store ? flat.pantry : house.bag;
-        if (source.empty() || source.back() != city.shops.teaItem())
+        const int tea = city.shops.teaItem();
+        auto next = house.bag;
+        auto found = std::find(next.begin(), next.end(), tea);
+        if (store ? found == next.end() : flat.pantry.empty())
             return "No milk tea to move";
-        if (dest.size() >= (store ? 12 : Household::Capacity))
+        if (store ? flat.pantry.size() >= 12 : next.size() >= Household::Capacity)
             return store ? "Pantry full" : "Bag full";
         begin();
-        auto moved = db->query(store ?
-            "WITH moved AS (DELETE FROM dhaka.inventory WHERE character_id=$1 AND slot=$4 AND item='milk-tea' RETURNING item) "
-            "INSERT INTO dhaka.pantry(world,unit,slot,item) SELECT $2,$3,$5,item FROM moved RETURNING item" :
-            "WITH moved AS (DELETE FROM dhaka.pantry WHERE world=$2 AND unit=$3 AND slot=$4 AND item='milk-tea' RETURNING item) "
-            "INSERT INTO dhaka.inventory(character_id,slot,item) SELECT $1,$5,item FROM moved RETURNING item",
-            {id, world, number, to_string(source.size() - 1), to_string(dest.size())});
-        if (moved.empty())
-            throw std::runtime_error("Missing tea during transfer");
-        db->query("COMMIT");
         if (store)
-            house.bag.pop_back();
+        {
+            next.erase(found);
+            db->query("INSERT INTO dhaka.pantry(world,unit,slot,item) VALUES ($1,$2,$3,'milk-tea')",
+                      {world, number, to_string(flat.pantry.size())});
+        }
         else
-            house.bag.push_back(city.shops.teaItem());
+        {
+            if (db->query("DELETE FROM dhaka.pantry WHERE world=$1 AND unit=$2 AND slot=$3 AND item='milk-tea' RETURNING item",
+                          {world, number, to_string(flat.pantry.size() - 1)}).empty())
+                throw std::runtime_error("Missing tea during transfer");
+            next.push_back(tea);
+        }
+        replaceBag(id, next);
+        db->query("COMMIT");
+        house.bag.swap(next);
         loadHomes();
         return store ? "Milk tea stored" : "Milk tea packed";
     }
@@ -505,11 +669,10 @@ string OnlineStore::homeAction(const string& id, Housing::Action action, int uni
         if (house.budget.available() < bill.due)
             return "Insufficient funds";
         begin();
-        if (db->query("UPDATE dhaka.characters SET funds=funds-$3 WHERE world=$1 AND character_id=$2 AND funds=$4 "
-                      "RETURNING funds", {world, id, to_string(bill.due), to_string(house.budget.funds)}).empty())
-            throw std::runtime_error("Wallet changed during rent payment");
-        db->query("INSERT INTO dhaka.rent_payments(world,unit,through_day,paid,tick) VALUES ($1,$2,$3,$4,$5)",
-                  {world, number, to_string(bill.days - Grace), to_string(bill.due), to_string(clock.completed)});
+        changeWallet(id, -bill.due);
+        auto receipt = record(id, {}, "Rent", -bill.due);
+        db->query("INSERT INTO dhaka.rent_payments(world,unit,through_day,paid,tick,receipt_id) VALUES ($1,$2,$3,$4,$5,$6)",
+                  {world, number, to_string(bill.days - Grace), to_string(bill.due), to_string(clock.completed), receipt});
         db->query("COMMIT");
         house.budget.funds -= bill.due;
         loadHomes();
@@ -745,8 +908,7 @@ string OnlineStore::ride(const string& id, Transit::Action action, int destinati
         take(Sedan, 1);
         return "Driver seat";
     }
-    if ((action != Hire && action != Board) || request.size() != 32 ||
-        request.find_first_not_of("0123456789abcdef") != string::npos)
+    if ((action != Hire && action != Board) || !validRequest(request))
         return "Invalid fare request";
     bool hired = action == Hire;
     if (hired ? r.cycle != r.stop : r.bus != r.stop || r.free <= 0)
@@ -755,7 +917,7 @@ string OnlineStore::ride(const string& id, Transit::Action action, int destinati
     auto& wallet = actor.household.budget;
     if (price != quote || wallet.available() < price)
         return "Check the fare and wallet";
-    if (!db->query("SELECT 1 FROM dhaka.fares WHERE character_id=$1 AND request_id=$2", {id, request}).empty())
+    if (!db->query("SELECT 1 FROM dhaka.receipts WHERE character_id=$1 AND request_id=$2", {id, request}).empty())
         return "Fare already paid";
     int seat = 1;
     if (!hired)
@@ -772,12 +934,11 @@ string OnlineStore::ride(const string& id, Transit::Action action, int destinati
     int balance = wallet.funds - price;
     db->query("BEGIN");
     saveClock();
-    if (db->query("UPDATE dhaka.characters SET funds=$3 WHERE character_id=$1 AND world=$2 AND funds=$4 RETURNING funds",
-                  {id, world, to_string(balance), to_string(wallet.funds)}).empty())
-        throw std::runtime_error("Wallet changed outside server");
-    db->query("INSERT INTO dhaka.fares(world,character_id,request_id,vehicle,origin,price,balance,tick) "
-              "VALUES ($1,$2,$3,$4,$5,$6,$7,$8)", {world, id, request, to_string(hired ? Cycle : Express),
-              to_string(r.stop), to_string(price), to_string(balance), to_string(clock.completed)});
+    changeWallet(id, -price);
+    auto receipt = record(id, request, hired ? "Rickshaw" : "Bus", -price);
+    db->query("INSERT INTO dhaka.fares(world,character_id,request_id,vehicle,origin,price,balance,tick,receipt_id) "
+              "VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)", {world, id, request, to_string(hired ? Cycle : Express),
+              to_string(r.stop), to_string(price), to_string(balance), to_string(clock.completed), receipt});
     db->query("COMMIT");
     wallet.funds = balance;
     take(hired ? Cycle : Express, seat);
@@ -844,3 +1005,155 @@ void OnlineStore::advanceRides()
     }
 }
 }
+
+namespace Dhaka
+{
+// Validate the entire old bag before compacting its six slots. A failed
+// comparison aborts the exchange, including the other player's writes.
+void OnlineStore::replaceBag(const string& id, const vector<int>& next)
+{
+    const auto& old = player(id).household.bag;
+    auto rows = db->query("DELETE FROM dhaka.inventory WHERE character_id=$1 RETURNING slot,item", {id});
+    if (rows.size() != old.size())
+        throw std::runtime_error("Unexpected bag size");
+    for (const auto& r : rows)
+        if (city.city.catalog.at(old.at(std::stoi(r[0]))).id != r[1])
+            throw std::runtime_error("Unexpected bag contents");
+    for (size_t slot = 0; slot < next.size(); ++slot)
+        db->query("INSERT INTO dhaka.inventory(character_id,slot,item) VALUES ($1,$2,$3)",
+                  {id, to_string(slot), city.city.catalog.at(next[slot]).id});
+}
+
+bool OnlineStore::closeEnough(const string& id, const string& peer) const
+{
+    const auto& a = player(id);
+    const auto& b = player(peer);
+    return !room(id) && !room(peer) && !a.avatar.ride && !b.avatar.ride &&
+           (a.origin() - b.origin()).length() <= Market::Reach;
+}
+
+void OnlineStore::cancel(const string& id)
+{
+    if (auto it = deals.find(id); it != deals.end())
+    {
+        deals.erase(it->second.peer);
+        deals.erase(it);
+    }
+}
+
+void OnlineStore::expireTrades()
+{
+    vector<string> expired;
+    for (const auto& [id, deal] : deals)
+        if (id < deal.peer && (clock.completed >= deal.expires || !closeEnough(id, deal.peer)))
+            expired.push_back(id);
+    for (const auto& id : expired)
+        cancel(id);
+}
+
+Market::Trade OnlineStore::offer(const string& id) const
+{
+    auto it = deals.find(id);
+    if (it == deals.end())
+        return {};
+    const auto& d = it->second;
+    return {int(player(d.peer).actorId), d.revision, d.expires, d.terms, deals.at(d.peer).terms};
+}
+
+string OnlineStore::trade(const string& id, Market::Action action, int64_t version, int target, Market::Offer terms)
+{
+    using namespace Market;
+    expireTrades();
+    if (action == Invite)
+    {
+        auto it = std::find_if(players.begin(), players.end(), [&](const auto& pair)
+        {
+            return target > 0 && pair.second->actorId == PlayerId(target);
+        });
+        if (it == players.end() || it->first == id || !closeEnough(id, it->first))
+            return "Meet on the same pavement";
+        const auto& peer = it->first;
+        if (deals.contains(id) || deals.contains(peer))
+            return "Already trading";
+        const auto expires = clock.completed + Seconds * ServerClock::Rate;
+        deals.emplace(id, Deal{peer, ++revision, expires});
+        deals.emplace(peer, Deal{id, revision, expires});
+        return "Trade opened";
+    }
+    if (!deals.contains(id))
+        return "Trade closed";
+    auto& mine = deals.at(id);
+    if (mine.revision != version)
+        return "Offer changed   /   Review both sides";
+    if (action == Cancel)
+    {
+        cancel(id);
+        return "Trade cancelled";
+    }
+    const string peer = mine.peer;
+    auto& theirs = deals.at(peer);
+    auto& a = player(id).household;
+    auto& b = player(peer).household;
+    auto valid = [](const Household& h, const Offer& o)
+    {
+        return o.cash >= 0 && o.cash <= h.budget.available() &&
+               ((o.slot == -1 && o.item == -1) ||
+                (size_t(o.slot) < h.bag.size() && h.bag[o.slot] == o.item));
+    };
+    if (action == Edit)
+    {
+        if (!valid(a, terms))
+            return "Check your bag and wallet";
+        if (terms.cash && theirs.terms.cash)
+            return "Only one side adds cash";
+        terms.confirmed = false;
+        mine.terms = terms;
+        theirs.terms.confirmed = false;
+        mine.revision = theirs.revision = ++revision;
+        return "Offer updated   /   Both must confirm";
+    }
+    if (action != Confirm)
+        return "Invalid action";
+    const auto& x = mine.terms;
+    const auto& y = theirs.terms;
+    if (x.item < 0 && y.item < 0 && !x.cash && !y.cash)
+        return "Add an item or cash";
+    const int delta = y.cash - x.cash;
+    if (!valid(a, x) || !valid(b, y) || int64_t(a.budget.funds) + delta > INT32_MAX ||
+        int64_t(b.budget.funds) - delta > INT32_MAX)
+    {
+        cancel(id);
+        return "Bag or wallet changed   /   Trade cancelled";
+    }
+    auto swapItems = [](vector<int> bag, const Offer& out, const Offer& in)
+    {
+        if (out.slot >= 0)
+            bag.erase(bag.begin() + out.slot);
+        if (in.item >= 0)
+            bag.push_back(in.item);
+        return bag;
+    };
+    auto left = swapItems(a.bag, x, y), right = swapItems(b.bag, y, x);
+    if (left.size() > Household::Capacity || right.size() > Household::Capacity)
+        return "Bag full   /   Change the offer";
+    if (!y.confirmed)
+    {
+        mine.terms.confirmed = true;
+        return "Confirmed   /   Waiting for partner";
+    }
+    db->query("BEGIN");
+    saveClock();
+    changeWallet(id, delta);
+    changeWallet(peer, -delta);
+    replaceBag(id, left);
+    replaceBag(peer, right);
+    record(id, {}, "Trade", delta, y.item, -1, peer, x.item);
+    db->query("COMMIT");
+    a.budget.funds += delta;
+    b.budget.funds -= delta;
+    a.bag.swap(left);
+    b.bag.swap(right);
+    cancel(id);
+    return "Trade complete";
+}
+} // namespace Dhaka
