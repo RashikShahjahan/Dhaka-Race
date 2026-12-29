@@ -59,7 +59,7 @@ static void verifyLayout(const City& city)
 static void drive(Game& g, int street, float fraction, int model)
 {
     const auto& road = g.city.streets.at(street);
-    auto& car = g.transport.sedan;
+    auto& car = g.player.sedan;
     StreetReplay driver;
     driver.leg = StreetReplay::Drive;
     V2 centre = road.start + road.along * (fraction * road.length);
@@ -76,7 +76,7 @@ static void drive(Game& g, int street, float fraction, int model)
         bool seen = false;
         for (int i = 0; i < 80 && (car.pos - centre).dot(f) < 1.75f; ++i)
         {
-            g.transport.drive(input);
+            g.player.drive(input);
             assert(car.driver.velocity > 0);
             if (i % 5) continue;
             g.scene.drawWorld();

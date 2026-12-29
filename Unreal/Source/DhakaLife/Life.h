@@ -1,6 +1,7 @@
 #pragma once
 #include "Simulation.h"
 #include "Match.h"
+#include <memory>
 
 namespace Dhaka
 {
@@ -118,6 +119,7 @@ struct Scene
     const Household& household;
     const Population& population;
     const Transport& transport;
+    const PlayerState& player;
     const GameUI& menus;
     Interactions& actions;
     float frameDt = 0, faceTime = 0, seconds = 0;
@@ -142,7 +144,7 @@ struct Scene
     vector<Draw> draws{};
     vector<Fixture> lights{};
     vector<int> release{};
-    vector<Block*> cachedRoads{};
+    vector<Block*>& cachedRoads = city.cachedRoads;
     uint64_t roadFrame = 0;
     Camera camera{};
     float counterView = 0;
@@ -177,21 +179,27 @@ struct Scene
     void expression(Animation& state, const Performance& performance, float energy, float time, float dt, float scale);
 };
 
-// The session owns its systems in dependency order. References and UI callbacks
-// point into this instance, so its address must remain stable.
+// A local view owns its input, UI, renderer and save policy. Standalone
+// play also owns the clock. A borrowed simulation must outlive its views.
 struct Game
 {
-    City city;
-    SimulationClock sim;
-    Feedback notices;
-    Player avatar;
-    Shops shops{city};
-    Household household{city, sim, notices};
-    Population population{city, sim, avatar, household, shops};
-    Transport transport{city, sim, population, avatar, household.budget, notices};
+  private:
+    std::unique_ptr<CitySimulation> offline;
+
+  public:
+    CitySimulation& world;
+    City& city = world.city;
+    SimulationClock& sim = world.sim;
+    Shops& shops = world.shops;
+    Population& population = world.population;
+    Transport& transport = world.transport;
+    PlayerState player{world, bool(offline)};
+    Feedback& notices = player.notices;
+    Player& avatar = player.avatar;
+    Household& household = player.household;
     Interactions actions{*this};
     GameUI menus{*this};
-    Scene scene{city, sim, avatar, household, population, transport, menus, actions};
+    Scene scene{city, sim, avatar, household, population, transport, player, menus, actions};
     SaveStore saves;
     V2 press{};
     bool quit = false, drag = false, music = true;
@@ -200,9 +208,11 @@ struct Game
     bool ambience = true;
     AudioLevels levels;
 
-    bool save() const { return menus.setup.step != CharacterSetup::Off || saves.save(*this); }
-    bool restore() { return saves.restore(*this); }
+    bool save() const { return offline && (menus.setup.step != CharacterSetup::Off || saves.save(*this)); }
+    bool restore() { return offline && saves.restore(*this); }
     void clearParcel();
+    void syncNotices();
+    void skipMinutes(int minutes, int workingMember, int shelteredFrom);
     void answer(bool chat);
     void start(const string& data, const string& save = "", bool apartment = false, bool createPlayer = true);
 #ifdef DHAKALIFE_API
@@ -223,7 +233,11 @@ struct Game
     void walkHome(const Request& input);
     Prompt homePrompt() const;
     void useHome();
-    Game() = default;
+    Game() : offline(std::make_unique<CitySimulation>()), world(*offline) {}
+    explicit Game(CitySimulation& shared);
+    bool standalone() const { return bool(offline); }
+    void setSpeed(int speed) { if (offline) sim.speed = speed; }
+    void present(float dt);
     Game(const Game&) = delete;
     Game& operator=(const Game&) = delete;
 };

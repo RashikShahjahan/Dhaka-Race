@@ -168,7 +168,7 @@ void FDhakaStage::DrawWeather()
         Play({Dhaka::Audio::Thunder, Outdoors ? .62f : .27f, false, "thunder"});
     }
     LastWeatherSample = Now;
-    if (!Outdoors || (W.rain < .045f && W.flash < .005f && Game.transport.spray.empty()))
+    if (!Outdoors || (W.rain < .045f && W.flash < .005f && Game.player.spray.empty()))
     {
         Precipitation->SetVisibility(false);
         BoltStrike = -1;
@@ -224,7 +224,7 @@ void FDhakaStage::DrawWeather()
     // Thin trails behind wet tyres broaden into fans of ballistic droplets
     // in standing water. Reserve most of the shared quad budget for rain.
     const int32 SprayLimit = Num + (Game.performanceMode ? 96 : 288) * 4;
-    for (const auto& Jet : Game.transport.spray)
+    for (const auto& Jet : Game.player.spray)
     {
         if (Num >= SprayLimit)
             break;

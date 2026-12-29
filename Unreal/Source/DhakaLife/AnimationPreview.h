@@ -45,7 +45,7 @@ inline void input(Game& g, Request& r, StreetReplay& route, int& frame)
         InteriorPreview::enter(g, {"Dinner", 10});
         g.sim.speed = 1;
         // Start a little before the first turn so both sit poses settle.
-        g.scene.seconds = 9.6f - (g.population.dinner.guest % 79) * .1f - .6f;
+        g.scene.seconds = 9.6f - (g.player.dinner.guest % 79) * .1f - .6f;
     }
     if (frame == Ride + 110)
         g.quit = true;

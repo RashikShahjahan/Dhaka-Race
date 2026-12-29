@@ -394,9 +394,9 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
         state.activityTime = wrap(time / tau) * 6.f;
     state.visible = true;
 
-    const bool player = key.first == Role::Player;
+    const bool isPlayer = key.first == Role::Player;
     const bool isHousehold =
-        player || familyActor || key.first == Role::Preview || (key.first == Role::Outing && !key.second);
+        isPlayer || familyActor || key.first == Role::Preview || (key.first == Role::Outing && !key.second);
     const int member = key.first == Role::Outing ? model : key.second;
     if (isHousehold)
     {
@@ -430,7 +430,7 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
                        ? ease(.45f + .56f * std::sin(23 * t) + .23f * std::sin(37 * t)) * ease(.5f + std::sin(3 * t))
                        : 0;
     state.step = state.reach = 0;
-    if (player && avatar.counterReach && clip == Clip::Order)
+    if (isPlayer && avatar.counterReach && clip == Clip::Order)
     {
         V2 f = forward(state.yaw), delta = avatar.interactionPoint - p.flat();
         state.hand = {delta.dot(f.side()) + .14f, 1.08f, delta.dot(f)};
@@ -438,7 +438,7 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
     }
     const bool free = (clip == Clip::Idle || clip == Clip::Walk) && !avatar.transfer && menus.panel != Panel::Wardrobe;
     state.carry = Carry::None;
-    state.bag = player && !avatar.transfer && !household.bag.empty() && (free || clip == Clip::Order || clip == Clip::Wave);
+    state.bag = isPlayer && !avatar.transfer && !household.bag.empty() && (free || clip == Clip::Order || clip == Clip::Wave);
     float energy = who >= 0 ? population.people[who].expressiveness() : 1;
     state.lean = state.swing = 0;
     if (who >= 0 && (key.first == Role::Resident || key.first == Role::Walker))
@@ -471,8 +471,8 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
                 else if (mind.task == Behaviour::Greet)
                 {
                     act.lookAt = avatar.center - person.pos;
-                    auto memory = population.met.find({household.selected, who});
-                    float warmth = memory == population.met.end() ? 0 : memory->second.affinity * .01f;
+                    auto memory = player.met.find({household.selected, who});
+                    float warmth = memory == player.met.end() ? 0 : memory->second.affinity * .01f;
                     state.smile = std::min(1.f, .34f * energy + warmth + (clip == Clip::Wave ? .22f : 0));
                     state.activityTime = std::fmod(state.elapsed * (.71f + .32f * energy), 6.f);
                 }
@@ -498,11 +498,11 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
             act.lookAt = avatar.center - p.flat();
     }
     state.bag |= act.groceries;
-    if (free && (player || (familyActor && member == household.selected)) && menus.phoneVisible())
+    if (free && (isPlayer || (familyActor && member == household.selected)) && menus.phoneVisible())
         state.carry = Carry::Phone;
     else if (familyActor && free && household.family[member].current() && household.family[member].current()->kind == Call)
         state.carry = Carry::Phone;
-    else if (free && player && !avatar.room && sim.weather.rain >= .17f && !city.underAwning(p.flat()))
+    else if (free && isPlayer && !avatar.room && sim.weather.rain >= .17f && !city.underAwning(p.flat()))
         state.carry = Carry::Umbrella;
     // Give the leads a short glance between longer holds at rest. Use
     // the same eye-leading head turn as conversations, on the face clock.

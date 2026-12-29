@@ -176,8 +176,11 @@ int Weather::rickshawFare(float metres) const
 
 // Sample the contact patches of moving vehicles near the viewer. Return
 // the strongest plume reaching the player, independent of camera direction.
-float Transport::updateSpray()
+float PlayerState::updateSpray()
 {
+    const auto& traffic = world.transport.traffic;
+    const auto& hired = world.transport.hired;
+    const auto& buses = world.transport.buses;
     spray.clear();
     const Weather& w = sim.weather;
     if (avatar.inside || avatar.room || avatar.zoom >= 10 || (w.wetness < .03f && w.puddles <= 0))

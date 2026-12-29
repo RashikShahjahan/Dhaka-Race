@@ -2,14 +2,25 @@
 
 namespace Dhaka
 {
+Game::Game(CitySimulation& shared) : world(shared)
+{
+    if (!city.meshes.contains(903))
+        city.buildUmbrellas();
+    scene.fitStreetLife();
+}
+
 void Game::loadData(const string& data)
 {
+    if (!offline)
+        return;
     city.loadData(data, population.people);
     scene.fitStreetLife();
 }
 
 void Game::start(const string& data, const string& savePath, bool apartmentMode, bool createPlayer)
 {
+    if (!offline)
+        return;
     loadData(data);
     city.buildUmbrellas();
     household.family[1].food = 74;
@@ -19,12 +30,7 @@ void Game::start(const string& data, const string& savePath, bool apartmentMode,
     explore(city.home);
     bool loaded = !saves.saveFile.empty() && restore();
     if (!loaded)
-    {
-        auto lives = population.initialLives();
-        for (size_t i = 0; i < lives.size(); ++i)
-            population.people[i].life = std::move(lives[i]);
         notices.news = "A new morning by the Buriganga";
-    }
     avatar.inside = apartmentMode || (loaded && household.solo() && avatar.inside);
     if (household.pending() >= 0)
         avatar.inside = true;
@@ -35,19 +41,7 @@ void Game::start(const string& data, const string& savePath, bool apartmentMode,
             avatar.center = household.profile.entrance;
     }
     if (!loaded)
-    {
-        population.planDay();
-        // Start with real journeys already in progress at 08:00.
-        int morning = sim.clock;
-        for (sim.clock = 0; sim.clock <= morning; ++sim.clock)
-        {
-            sim.weather = weatherAt(sim.clock);
-            if (sim.clock)
-                transport.moveRickshaws(60);
-            transport.commuteMinute(sim.clock == 0);
-        }
-        sim.clock = morning;
-    }
+        world.startDay();
     sim.weather = weatherAt(sim.clock);
     population.updatePeople();
     if (household.pending() >= 0)
@@ -76,63 +70,46 @@ void Game::answer(bool chat)
 
 void Game::updateExposure(float minutes, bool riding)
 {
-    for (int i : {0, 1})
+    if (offline)
     {
-        auto& member = household.family[i];
-        bool outside = i == household.selected && avatar.onFoot() && !riding;
-        float rain = 0;
-        if (outside && sim.weather.rain > 0 && !city.underAwning(avatar.center))
-        {
-            // Umbrellas deflect most vertical rain but not wind-driven rain.
-            bool umbrella = sim.weather.rain >= .17f && (avatar.walking || scene.seconds >= avatar.gestureUntil);
-            rain = sim.weather.rain * (umbrella ? .18f + .25f * sim.weather.wind.length() : 1);
-        }
-        member.clothes.advance(minutes, rain, 0, 0, !outside);
-        if (outside && member.clothes.wet > .6f)
-            member.joy = std::max(0.f, member.joy - minutes * .25f);
+        player.gesturing = scene.seconds < avatar.gestureUntil;
+        player.updateExposure(minutes, riding);
     }
 }
 
 void Game::minute(bool moveBuses, int onShift)
 {
-    if (household.pending() >= 0)
+    if (!offline || household.pending() >= 0)
         return;
-    if (moveBuses)
-        transport.advanceTraffic(60, false);
-    ++sim.clock;
-    sim.weather = weatherAt(sim.clock);
-    if (sim.clock % 1440 == 0)
+    world.minute(moveBuses, player.actorId, onShift);
+    syncNotices();
+}
+
+// Time skips discard old local queues after the jump. A shared view
+// must never fast-forward the clock or clear another street's drivers.
+void Game::skipMinutes(int minutes, int workingMember, int shelteredFrom)
+{
+    if (!offline || minutes <= 0)
+        return;
+    for (int i = 0; i < minutes; ++i)
     {
-        population.finishResidentDay();
-        shops.sold.clear();
-        household.closeDay();
-        population.planDay();
+        updateExposure(1, i >= shelteredFrom);
+        minute(true, workingMember);
+        population.updatePeople();
     }
-    transport.commuteMinute();
-    if (household.solo())
+    population.nearby.clear();
+    transport.traffic.clear();
+    transport.refreshIn = 0;
+}
+
+void Game::syncNotices()
+{
+    auto& expired = player.expiredParcel;
+    if (expired.site >= 0)
     {
-        household.utilityMinute();
-        population.supplyMinute();
-    }
-    household.advance(onShift);
-    if (household.solo())
-    {
-        const auto calendar = sim.today();
-        int now = sim.clock % 1440;
-        for (int prayer : calendar.prayers())
-            if (now == prayer)
-                notices.news = calendar.ramadan && now == calendar.sunset ? "Sunset   /   Iftar" : "Azaan   /   Prayer time";
-        if (calendar.pause.start == now && calendar.pause.end)
-            notices.news = sim.service();
-        if (calendar.festival.start == now && calendar.festival.end)
-            notices.news = string(calendar.festival.name) + "   /   P  ·  Calendar";
-        population.socialMinute();
-        if (household.parcel.site >= 0 && (now == 0 || now > calendar.closes))
-        {
-            clearParcel();
-            notices.news = "Delivery expired at closing   /   No pay";
-        }
-        population.businessMinute();
+        if ((menus.waypoint - city.shopDoor(expired.site, expired.sign)).length() < .001f)
+            menus.waypointName.clear();
+        expired = {};
     }
     if (household.pending() >= 0)
     {
@@ -170,42 +147,48 @@ void Game::tick(const Request& input)
         (sim.speed && active) || avatar.transfer || menus.panel == Panel::Encounter || menus.panel == Panel::Wardrobe
             ? dt
             : 0;
-    sim.weather = weatherAt(sim.clock + double(sim.fraction));
-    transport.syncTraffic();
     if (sim.speed && active)
     {
         constexpr float town[] = {0, .125f, 1, 5}, flat[] = {0, 4, 12, 32};
         scene.seconds += dt;
-        float remaining = dt * (avatar.inside ? flat : town)[sim.speed];
-        while (remaining > 0 && household.pending() < 0)
+        if (offline)
         {
-            float part = std::min(remaining, 1 - sim.fraction);
-            updateExposure(part);
-            transport.advanceTraffic(part * 60, !avatar.inside && !avatar.room && avatar.zoom < 10);
-            remaining -= part;
-            sim.fraction += part;
-            if (sim.fraction >= 1)
-            {
-                sim.fraction = 0;
-                minute(false);
-            }
+            // Offline outings can interrupt a fast frame at a minute boundary.
+            player.gesturing = scene.seconds < avatar.gestureUntil;
+            world.advance(dt * (avatar.inside ? flat : town)[sim.speed],
+                          [this]() { return household.pending() >= 0; });
         }
-        if (household.pending() >= 0)
-            sim.fraction = 0;
-        sim.weather = weatherAt(sim.clock + double(sim.fraction));
+        syncNotices();
         scene.moveFamily(dt * (avatar.inside ? flat[sim.speed] / 4 : 1));
-        population.updatePeople();
-        population.updateResidents(transport);
+    }
+    else if (offline)
+    {
+        sim.weather = weatherAt(sim.clock + double(sim.fraction));
+        transport.syncTraffic();
     }
     if (menus.panel == Panel::Match)
         menus.updateMatch(dt);
     navigate(input);
-    float splash = transport.updateSpray();
-    if (splash > 0 && avatar.onFoot() && sim.speed && active)
+    float splash = player.updateSpray();
+    if (offline && splash > 0 && avatar.onFoot() && sim.speed && active)
     {
         auto& clothes = household.family[household.selected].clothes;
         clothes.wet = std::min(1.f, clothes.wet + splash * dt * 1.6f);
     }
+    present(dt);
+    if (!offline)
+        return;
+    saves.autosave += dt;
+    if (saves.autosave >= 30 && !saves.saveFile.empty())
+    {
+        if (!save())
+            notices.news = "Could not save this household";
+        saves.autosave = 0;
+    }
+}
+
+void Game::present(float dt)
+{
     scene.drawWorld();
     if (notices.news != menus.lastNotice)
     {
@@ -214,12 +197,5 @@ void Game::tick(const Request& input)
     }
     menus.noticeTime = std::max(0.f, menus.noticeTime - dt);
     menus.hud();
-    saves.autosave += dt;
-    if (saves.autosave >= 30 && !saves.saveFile.empty())
-    {
-        if (!save())
-            notices.news = "Could not save this household";
-        saves.autosave = 0;
-    }
 }
 } // namespace Dhaka

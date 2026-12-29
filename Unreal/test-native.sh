@@ -5,7 +5,7 @@ export DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer
 work=$(mktemp -d)
 trap 'rm -f "$work/test" "$work/test.sav" "$work/test.sav.tmp" "$work/preview.pcm"; rmdir "$work"' EXIT
 src=Source/DhakaLife
-simulation=("$src"/{City,Culture,Infrastructure,Streetscape,Skyline,Navigation,Traffic,Commutes,Player,Population,Commerce,Household,Residents,Social,Weather}.cpp)
+simulation=("$src"/{Simulation,City,Culture,Infrastructure,Streetscape,Skyline,Navigation,Traffic,Commutes,Player,Population,Commerce,Household,Residents,Social,Weather}.cpp)
 compiler=(xcrun clang++ -std=c++20 -O2 -Wall -Wextra -Werror -I"$src")
 preview=
 case "${1:-}" in
@@ -14,6 +14,7 @@ case "${1:-}" in
         "$work/test"
         exit 0 ;;
     ""|--population) test_source=Tests/Native.cpp ;;
+    --m1) test_source=Tests/SharedCity.cpp ;;
     --traffic) test_source=Tests/Traffic.cpp ;;
     --g1) test_source=Tests/Banasree.cpp ;;
     --g16) test_source=Tests/Skyline.cpp ;;
@@ -22,7 +23,7 @@ case "${1:-}" in
     --benchmark) test_source=Tests/Benchmark.cpp ;;
     --audio) test_source=Tests/Soundscape.cpp; preview=DhakaSoundscape; python3 soundscape.py ;;
     --g18) test_source=Tests/Atmosphere.cpp; preview=DhakaAtmosphere; python3 soundscape.py ;;
-    *) echo "Usage: $0 [--systems|--g1|--g10|--g16|--g17|--g18|--traffic|--benchmark|--audio|--population]" >&2; exit 2 ;;
+    *) echo "Usage: $0 [--systems|--m1|--g1|--g10|--g16|--g17|--g18|--traffic|--benchmark|--audio|--population]" >&2; exit 2 ;;
 esac
 python3 bake.py
 if [[ "$test_source" == Tests/Native.cpp ]]; then python3 lead_models.py; fi

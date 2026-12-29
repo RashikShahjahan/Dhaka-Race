@@ -378,8 +378,9 @@ V2 Transport::walk(V2 start, V2 delta, WalkCache* cache) const
                 auto size = city.meshes.at(car.model).size * (.5f * car.scale());
                 collect(car.pos, car.dir, size.X, size.Z);
             }
-            if (sedan.model && !avatar.driving)
-                collect(sedan.pos, sedan.dir, .16f, .39f);
+            for (const auto& [id, player] : players)
+                if (player->sedan.model && !player->avatar.driving)
+                    collect(player->sedan.pos, player->sedan.dir, .16f, .39f);
             for (const auto& service : buses)
             {
                 V2 dir;
@@ -676,7 +677,7 @@ static bool overlapsParking(const City& city, V2 pos, V2 dir)
     return false;
 }
 
-void Transport::initTransport(V2 entrance)
+void PlayerState::initTransport(V2 entrance)
 {
     // Park parallel to the closest kerb, facing with left-hand traffic.
     if (!sedan.model)
@@ -706,6 +707,11 @@ void Transport::initTransport(V2 entrance)
             }
         }
     }
+    world.transport.publicService(entrance);
+}
+
+void Transport::publicService(V2 entrance)
+{
     for (const auto& bus : buses)
         if (bus.publicLine)
             return;
@@ -732,8 +738,11 @@ void Transport::initTransport(V2 entrance)
     }
 }
 
-void Transport::drive(const Request& input)
+void PlayerState::drive(const Request& input)
 {
+    const auto& population = world.population;
+    const auto& traffic = world.transport.traffic;
+    const auto& buses = world.transport.buses;
     auto& motor = sedan.driver;
     float previous = motor.velocity;
     float dt = std::clamp(input.Dt, 0.f, .25f);

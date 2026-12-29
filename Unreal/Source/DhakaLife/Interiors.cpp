@@ -381,14 +381,14 @@ void Interactions::enterBuilding()
     game.avatar.velocity = {};
     game.avatar.room = {prompt.id, prompt.sign};
     game.avatar.indoorArm = game.avatar.armLength = 100;
-    auto& plan = game.population.dinner;
+    auto& plan = game.player.dinner;
     if (plan.at(prompt.id, prompt.sign) && plan.player < 0)
         plan.player = game.sim.clock;
     game.avatar.heading = game.avatar.gestureUntil = 0;
     game.menus.open(Panel::None);
     game.notices.news = "Walk up to the counter";
-    if (auto it = game.shops.customers.find({game.household.selected, game.avatar.room.site, game.avatar.room.sign});
-        it != game.shops.customers.end())
+    if (auto it = game.player.customers.find({game.household.selected, game.avatar.room.site, game.avatar.room.sign});
+        it != game.player.customers.end())
         game.notices.news = game.city.keeper(game.avatar.room.site, game.avatar.room.sign) +
                             (it->second.invited(game.sim.clock)          ? "   “Join me for tea today!”"
                              : it->second.regular(game.sim.clock / 1440) ? "   “Your usual order?”"
@@ -485,8 +485,8 @@ void Scene::drawRoom()
     Performance diner, guest;
     if (cafe && sim.openNow())
     {
-        patron = population.customer(avatar.room.site, avatar.room.sign);
-        bool reserved = population.dinner.at(avatar.room.site, avatar.room.sign);
+        patron = player.customer(avatar.room.site, avatar.room.sign);
+        bool reserved = player.dinner.at(avatar.room.site, avatar.room.sign);
         avatar.room.patron = reserved ? -1 : patron;
         // A greeting may happen from the aisle. Once seated, keep talking
         // across the left table without swapping out either seated pose.
@@ -494,8 +494,8 @@ void Scene::drawRoom()
         bool greeting = !avatar.room.table && acting && avatar.gesture == Clip::Wave && pos.X < 0;
         if (patron >= 0 && (seated || greeting))
         {
-            auto memory = population.met.find({household.selected, patron});
-            if (reserved || (memory != population.met.end() && memory->second.days))
+            auto memory = player.met.find({household.selected, patron});
+            if (reserved || (memory != player.met.end() && memory->second.days))
             {
                 V2 chair{-islandX, -islandZ - seatOffset};
                 V2 across = chair - (seated ? V2{-islandX, -islandZ + seatOffset} : pos);
@@ -586,7 +586,7 @@ void Scene::drawRoom()
             if (patron >= 0)
                 actor({Role::Customer, patron}, population.people[patron].design,
                       {-islandX, 0, islandZ + seatOffset}, 0, 1, Clip::Sit, patron, guest);
-            else if (!population.dinner.at(avatar.room.site, avatar.room.sign))
+            else if (!player.dinner.at(avatar.room.site, avatar.room.sign))
                 actor({Role::Customer, 0}, 17 + seed % 8, {-islandX, 0, islandZ + seatOffset}, 0, 1, Clip::Sit);
         }
         else if (layout == Layout::Market || layout == Layout::Fabric || layout == Layout::Flowers)

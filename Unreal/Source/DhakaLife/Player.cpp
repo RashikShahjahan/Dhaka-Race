@@ -61,4 +61,51 @@ void Player::startTransfer(Transfer::Phase phase, V2 vehicle, V2 dir, int destin
     velocity = {};
     gestureUntil = 0;
 }
+
+void PlayerState::move(V2 move, const Request& input)
+{
+    avatar.walking = false;
+    V2 delta = avatar.zoom < 2 ? avatar.footStep(move, input) * .195f
+                               : move.unit() * (std::min(input.Dt, .1f) * avatar.zoom * 1.25f);
+    if (delta.length() > .000001f)
+    {
+        avatar.tracked = avatar.bus = -1;
+        if (avatar.zoom < 2)
+            avatar.endPreview();
+        avatar.gestureUntil = 0;
+        V2 before = avatar.center;
+        if (avatar.zoom < 2)
+        {
+            float depth = city.waterDepth(before, sim.weather);
+            delta = delta * (1 - std::min(.62f, depth * .032f));
+            avatar.center = world.transport.walk(before, delta);
+            if (depth > 0)
+            {
+                auto& member = household.family[household.selected];
+                float mud = member.clothes.mud;
+                member.clothes.advance(0, 0, depth, (avatar.center - before).length() / .195f, false);
+                member.clean = std::max(0.f, member.clean - 12 * (member.clothes.mud - mud));
+            }
+        }
+        else
+            avatar.center = avatar.center + delta;
+        avatar.walking = (before - avatar.center).length() > .00001f;
+        if (avatar.walking)
+            avatar.heading = (avatar.center - before).yaw();
+        else
+            avatar.velocity = {};
+    }
+}
+
+bool PlayerState::wear(int slot)
+{
+    auto& bag = household.bag;
+    if (size_t(slot) >= bag.size() || size_t(bag[slot]) >= city.catalog.size() ||
+        city.catalog[bag[slot]].category != "apparel")
+        return false;
+    household.outfit[household.selected] = bag[slot];
+    household.looks[household.selected].dye = 0;
+    bag.erase(bag.begin() + slot);
+    return true;
+}
 } // namespace Dhaka

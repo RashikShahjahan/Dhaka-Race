@@ -12,8 +12,8 @@ int GameUI::nearestClub() const
 int GameUI::clubWait(int guest) const
 {
     const auto& pop = game.population;
-    auto it = pop.met.find({game.household.selected, guest});
-    if (it == pop.met.end() || it->second.exchanged < 0 || guest == pop.dinner.guest)
+    auto it = game.player.met.find({game.household.selected, guest});
+    if (it == game.player.met.end() || it->second.exchanged < 0 || guest == game.player.dinner.guest)
         return -1;
     const auto& p = pop.people[guest];
     int travel = 5 + int((p.seat[0] - game.avatar.center).length() / Units / 250);
@@ -48,15 +48,8 @@ void GameUI::joinMatch(int guest)
     if (wait < 0)
         return;
     // Commit the advertised time on joining, even when the player leaves early.
-    for (int i = 0; i < wait + Match::Minutes; ++i)
-    {
-        game.updateExposure(1, i >= wait && match.sport == Match::Carrom);
-        game.minute(true, home.selected);
-    }
-    game.population.updatePeople();
-    game.population.nearby.clear();
-    game.transport.traffic.clear();
-    game.transport.refreshIn = 0;
+    int elapsed = wait + Match::Minutes;
+    game.skipMinutes(elapsed, home.selected, match.sport == Match::Carrom ? wait : elapsed);
     match.start(match.sport, guest, weatherSeed(game.sim.clock + guest + 1));
     open(Panel::Match);
 }
@@ -79,7 +72,7 @@ void GameUI::updateMatch(float dt)
     member.clamp();
     if (match.guest >= 0)
     {
-        auto& memory = game.population.met.at({home.selected, match.guest});
+        auto& memory = game.player.met.at({home.selected, match.guest});
         ++memory.games;
         memory.affinity = std::min(100, memory.affinity + 6);
         game.population.people[match.guest].life.feel(8, -6);

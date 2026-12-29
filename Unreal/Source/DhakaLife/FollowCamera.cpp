@@ -127,13 +127,13 @@ void Scene::interiorCamera(int shell, V3 feet, float yaw, float zoom)
     camera.Position = boom.resolve(avatar.indoorArm, frameDt);
     if (avatar.indoorArm < .55f)
     {
-        ActorKey player{avatar.inside ? Role::Family : Role::Player, household.selected};
+        ActorKey playerKey{avatar.inside ? Role::Family : Role::Player, household.selected};
         // Consume retires skeletal components by animation key. Omitting
         // only the draw would leave the last pose parked in the doorway.
-        animations.erase(player);
+        animations.erase(playerKey);
         std::erase_if(draws, [&](const Draw& d)
         {
-            return d.actorKey == player && (d.character || d.Id == 28 || d.Id == 29);
+            return d.actorKey == playerKey && (d.character || d.Id == 28 || d.Id == 29);
         });
     }
 }
@@ -228,7 +228,7 @@ void Scene::followCamera()
         auto p = city.busPosition(service, f);
         boom.box(p, f, {.606f, .637f, 1.688f}, .045f);
     }
-    const auto& parked = transport.sedan;
+    const auto& parked = player.sedan;
     if (parked.model)
         boom.box(parked.pos, parked.dir, city.meshes.at(parked.model).size * parked.scale(), .04f);
     camera.Position = boom.resolve(avatar.armLength, frameDt);

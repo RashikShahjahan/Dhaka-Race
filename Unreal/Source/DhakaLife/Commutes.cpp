@@ -279,14 +279,14 @@ void Transport::moveRickshaws(float seconds, bool local)
     std::erase_if(hired, [&](const auto& pair)
     {
         const auto& p = population.people[pair.first];
-        return !local || p.journey.leg != Stage::Rickshaw || (p.pos - avatar.center).length() > 36;
+        return !local || p.journey.leg != Stage::Rickshaw || !nearPlayer(p.pos, 36);
     });
     for (int id : cycles)
     {
         auto& j = population.people[id].journey;
         const Route& road = j.path();
         float along = j.direction() > 0 ? j.distance : road.length() - j.distance;
-        if (local && (hired.count(id) || (population.people[id].pos - avatar.center).length() < 30))
+        if (local && (hired.count(id) || nearPlayer(population.people[id].pos, 30)))
         {
             auto [entry, added] = hired.try_emplace(id);
             if (added)
@@ -342,7 +342,7 @@ void Transport::stopAt(Bus& b, int stop)
     {
         auto& p = population.people[id];
         auto& j = p.journey;
-        int capacity = Bus::Capacity - (avatar.riding >= 0 && avatar.bus == j.line);
+        int capacity = Bus::Capacity - passengers(j.line);
         if (j.board != stop || (j.exit - stop) * b.sign <= 0 || int(b.passengers.size()) >= capacity)
             return false;
         int fare = Economy::busFare(std::abs(at - b.route.cumulative[j.exit]));
@@ -407,10 +407,27 @@ void Transport::syncRiders()
     }
 }
 
-void Transport::retire()
+int Transport::passengers(int line) const
 {
-    if (size_t(line) >= buses.size() || buses[line].publicLine)
+    return int(std::count_if(players.begin(), players.end(), [line](const auto& entry)
+    {
+        const auto& avatar = entry.second->avatar;
+        return avatar.riding >= 0 && avatar.bus == line;
+    }));
+}
+
+void PlayerState::retire()
+{
+    auto& network = world.transport;
+    if (size_t(line) >= network.buses.size() || network.buses[line].owner != actorId)
         return;
+    network.removeLine(line);
+    avatar.riding = avatar.bus = -1;
+    line = 0;
+}
+
+void Transport::removeLine(int line)
+{
     const auto& bus = buses[line];
     auto it = std::lower_bound(bus.route.cumulative.begin(), bus.route.cumulative.end(), bus.distance);
     if (it != bus.route.cumulative.begin() && bus.distance - it[-1] < *it - bus.distance)
@@ -442,8 +459,18 @@ void Transport::retire()
         }
     }
     buses.erase(buses.begin() + line);
-    avatar.riding = avatar.bus = -1;
-    line = 0;
+    for (auto& [id, player] : players)
+    {
+        auto& avatar = player->avatar;
+        if (avatar.bus == line)
+            avatar.riding = avatar.bus = -1;
+        else if (avatar.bus > line)
+            --avatar.bus;
+        if (player->line == line)
+            player->line = 0;
+        else if (player->line > line)
+            --player->line;
+    }
 }
 
 void Population::journeyPosition(Citizen& p) const

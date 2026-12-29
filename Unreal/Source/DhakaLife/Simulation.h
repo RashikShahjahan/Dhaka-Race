@@ -159,6 +159,9 @@ struct City
     City(const City&) = delete;
     City& operator=(const City&) = delete;
     int home = 0, nextRoad = 1000;
+    // Mesh IDs and draw stamps belong to the same shared tile cache.
+    vector<Block*> cachedRoads{};
+    uint64_t roadFrame = 0;
     vector<V2> nodes{};
     vector<int> edges{};
     vector<string> roads{};
@@ -245,9 +248,8 @@ struct Shops
     const City& city;
     // Only track sales, never allocate stock for every generated shop.
     std::map<std::array<int, 3>, int> sold{};
-    std::map<std::array<int, 3>, Customer> customers{};
-    // Returns true only on the purchase that unlocks tomorrow's regular discount.
-    bool recordPurchase(int member, const Prompt& target, int item, int day);
+    vector<SupplyDay> supply{};
+    void planSupply(const SimulationClock& sim);
     int remainingStock(const Prompt& target, int item) const;
     LocalPick localPick(LocalStop stop, const SimulationClock& sim) const;
     const Storefront* busyStop(int site, const SimulationClock& sim) const;
@@ -298,10 +300,9 @@ struct TeaStall
 struct Household
 {
     PlayerProfile profile{};
-    vector<SupplyDay> supply{};
+    vector<SupplyDay>& supply;
     static constexpr int Tank = 120, ShowerLitres = 30;
     int water = Tank;
-    void planSupply();
     int outageStart() const;
     bool blackout() const;
     bool pumpOn() const { return !blackout() || profile.building >= 1; }
@@ -323,8 +324,8 @@ struct Household
     Feedback& notices;
     Member family[2]{};
     Budget budget{family};
-    Household(const City& data, const SimulationClock& time, Feedback& output)
-        : city(data), sim(time), notices(output) {}
+    Household(const City& data, const SimulationClock& time, Feedback& output, Shops& shops)
+        : supply(shops.supply), city(data), sim(time), notices(output) {}
     Household(const Household&) = delete;
     Household& operator=(const Household&) = delete;
 
@@ -368,15 +369,18 @@ struct Household
     bool buyUpgrade(int index);
 };
 
+struct CitySimulation;
+struct PlayerState;
+using Players = std::map<PlayerId, PlayerState*>;
 struct WalkCache;
 struct Transport;
 struct Population
 {
     const City& city;
     const SimulationClock& sim;
-    const Player& avatar;
-    Household& household;
+    const Players& players;
     Shops& shops;
+    bool reserved(int resident) const;
     void supplyMinute();
     bool buyAt(int id, const Prompt& shop, int item);
     int totals[8]{};
@@ -385,27 +389,16 @@ struct Population
     int scheduleMinute = -1;
     vector<int> travellers{};
     std::map<int, ResidentState> nearby{};
-    std::map<std::pair<int, int>, Memory> met{};
-    Dinner dinner{}, receipt{};
-    int dinnerTime(int id, V2 destination) const;
-    int customer(int site, int sign) const;
-    void socialMinute();
-    int teaBuyer() const;
-    int teaInterval() const;
-    bool sellTea(int id, bool employee);
-    void businessMinute();
     vector<ResidentLife> initialLives() const;
     void finishResidentDay();
     void converse(int id, int other);
     void orderSnack(int id, int site);
     string occupation(int id) const;
-    string greetResident(int id, bool message = false);
-    string shareFood(int id, int slot);
     void planDay();
     void updatePeople();
     Activity localActivity(int district, int localId) const;
     void updateResidents(const Transport& transport);
-    ResidentAction residentAction(int id) const;
+    ResidentAction residentAction(int id, PlayerId viewer) const;
     ResidentAction walkingAction(int profile, int seed) const;
     bool residentUmbrella(int id) const;
     const Route& corridorRoute(int index) const;
@@ -433,30 +426,18 @@ struct Transport
     const City& city;
     const SimulationClock& sim;
     Population& population;
-    Player& avatar;
-    Budget& budget;
-    Feedback& notices;
-    int line = 0, firstStop = -1;
+    const Players& players;
+    bool nearPlayer(V2 point, float radius) const;
+    int passengers(int line) const;
     vector<int> junctionOwner{};
-    CorridorCache driverRoutes{};
     vector<uint8_t> activeDrivers{};
     vector<Bus> buses{};
-    Vehicle sedan{};
-    void initTransport(V2 entrance);
-    void drive(const Request& input);
-    bool besideCar() const { return sedan.model && avatar.onFoot() && (avatar.center - sedan.pos).length() < .85f; }
-    int ownedLines() const
-    {
-        return int(std::count_if(buses.begin(), buses.end(), [](const Bus& b) { return !b.publicLine; }));
-    }
+    void publicService(V2 entrance);
+    void removeLine(int line);
     vector<Vehicle> traffic{};
-    vector<TyreSpray> spray{};
-    float updateSpray();
-    V2 trafficOrigin{};
     float refreshIn = 0;
-    Route preview{};
-    int launchFee() const { return Economy::launchFee(preview.length()); }
-    const vector<int>& localRoutes(CorridorCache& cache, int span) const;
+    void promoteTraffic(PlayerState& actor, bool entering);
+    const vector<int>& localRoutes(V2 centre, CorridorCache& cache, int span) const;
     void syncTraffic();
     void advanceTraffic(float duration, bool local = true);
     void trafficStep(float dt, float time, bool local);
@@ -467,12 +448,102 @@ struct Transport
     void moveRickshaws(float seconds, bool local = false);
     std::map<int, Vehicle> hired{}; // near-camera drivers keyed by passenger ID
     vector<int> cycles{};
-    bool launch();
-    void retire();
     V2 walk(V2 start, V2 delta, WalkCache* cache = nullptr) const;
     V2 avoidPuddle(V2 feet, V2 dir, WalkCache* cache = nullptr) const;
     bool findShelter(V2 feet, V2& shelter, const vector<V2>& reserved = {}, WalkCache* cache = nullptr) const;
     V2 nearestSidewalk(V2 p) const;
+};
+
+// The city owns schedules, stock and transport. Its ordered roster borrows
+// stable player objects only for their lifetime. A city can run with none.
+struct CitySimulation
+{
+    City city;
+    SimulationClock sim;
+    Shops shops{city};
+  private:
+    Players players{};
+
+  public:
+    const Players& roster() const { return players; }
+    Population population{city, sim, players, shops};
+    Transport transport{city, sim, population, players};
+    void start(const string& data);
+    void startDay();
+    void minute(bool moveBuses = true, PlayerId worker = 0, int onShift = -1);
+    void advance(float minutes, const std::function<bool()>& interrupt = {});
+    CitySimulation() = default;
+    CitySimulation(const CitySimulation&) = delete;
+    CitySimulation& operator=(const CitySimulation&) = delete;
+
+  private:
+    friend struct PlayerState;
+    PlayerId nextId = 1;
+};
+
+// Each action is bound to this actor. Targets (a resident, bag slot,
+// vehicle or street direction) are passed by the caller.
+#ifdef DHAKALIFE_API
+struct DHAKALIFE_API PlayerState
+#else
+struct PlayerState
+#endif
+{
+    CitySimulation& world;
+    const PlayerId actorId;
+    const City& city;
+    const SimulationClock& sim;
+    Feedback notices;
+    Player avatar;
+    Household household;
+    const bool offlineView;
+    explicit PlayerState(CitySimulation& world, bool offline = false);
+    ~PlayerState();
+    PlayerState(const PlayerState&) = delete;
+    PlayerState& operator=(const PlayerState&) = delete;
+
+    // Offline follow cameras can request another street. In a shared city
+    // the player's physical location stays active during camera previews.
+    V2 origin() const { return offlineView ? avatar.center : avatar.location(); }
+    bool outdoors() const { return !avatar.inside && !avatar.room && (!offlineView || avatar.zoom < 10); }
+    bool pedestrian() const { return avatar.onFoot() || (!offlineView && avatar.previewing); }
+    Delivery expiredParcel{};
+    bool gesturing = false;
+    void minute(int onShift);
+    void updateExposure(float minutes, bool riding = false);
+    void move(V2 direction, const Request& input);
+    bool wear(int slot);
+    std::map<std::array<int, 3>, Customer> customers{};
+    bool recordPurchase(int member, const Prompt& target, int item, int day);
+    std::map<std::pair<int, int>, Memory> met{};
+    Dinner dinner{}, receipt{};
+    int dinnerTime(int id, V2 destination) const;
+    int customer(int site, int sign) const;
+    void socialMinute();
+    int teaBuyer() const;
+    int teaInterval() const;
+    bool sellTea(int id, bool employee);
+    void businessMinute();
+    string greetResident(int id, bool message = false);
+    string shareFood(int id, int slot);
+    CorridorCache driverRoutes{};
+    int line = 0, firstStop = -1;
+    bool launch();
+    void retire();
+    Vehicle sedan{};
+    void initTransport(V2 entrance);
+    void drive(const Request& input);
+    bool besideCar() const { return sedan.model && avatar.onFoot() && (avatar.center - sedan.pos).length() < .85f; }
+    int ownedLines() const
+    {
+        const auto& buses = world.transport.buses;
+        return int(std::count_if(buses.begin(), buses.end(), [this](const Bus& b) { return b.owner == actorId; }));
+    }
+    vector<TyreSpray> spray{};
+    float updateSpray();
+    V2 trafficOrigin{};
+    Route preview{};
+    int launchFee() const { return Economy::launchFee(preview.length()); }
 };
 
 } // namespace Dhaka

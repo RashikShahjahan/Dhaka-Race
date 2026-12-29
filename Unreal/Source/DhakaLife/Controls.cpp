@@ -28,15 +28,15 @@ void Game::resetView()
     avatar.endPreview();
     avatar.driving = false;
     avatar.hire = {};
-    transport.sedan.driver.velocity = 0;
+    player.sedan.driver.velocity = 0;
     avatar.velocity = {};
     avatar.transfer = {};
     avatar.indoorArm = avatar.armLength = 100;
     avatar.home = {};
     avatar.room = {};
     avatar.inside = avatar.planning = false;
-    avatar.tracked = avatar.bus = avatar.riding = transport.firstStop = -1;
-    transport.preview = {};
+    avatar.tracked = avatar.bus = avatar.riding = player.firstStop = -1;
+    player.preview = {};
     menus.open(Panel::None);
 }
 void Game::toggleHome()
@@ -50,9 +50,9 @@ void Game::toggleHome()
     {
         if (household.solo())
         {
-            explore(city.home);
+            explore(household.profile.district);
             avatar.center = household.profile.entrance;
-            notices.news = city.places[city.home].name + "   /   E at your gate to enter";
+            notices.news = city.places[household.profile.district].name + "   /   E at your gate to enter";
         }
         avatar.zoom = .56f;
     }
@@ -98,21 +98,21 @@ void Game::mapClick(V2 p, bool twice)
     if (avatar.planning)
     {
         int node = city.closest(point * (1 / Units));
-        if (transport.firstStop < 0)
+        if (player.firstStop < 0)
         {
-            transport.firstStop = node;
+            player.firstStop = node;
             notices.news = "Pick a second stop at least 300 m away";
             return;
         }
-        transport.preview = city.path(transport.firstStop, node);
-        if (transport.preview.nodes.empty() || transport.preview.length() < 300)
+        player.preview = city.path(player.firstStop, node);
+        if (player.preview.nodes.empty() || player.preview.length() < 300)
         {
-            transport.preview = {};
+            player.preview = {};
             notices.news = "Choose a farther connected stop";
         }
         else
         {
-            Bus candidate{transport.preview};
+            Bus candidate{player.preview};
             candidate.indexStops(city);
             int matches = 0;
             for (const auto& person : population.people)
@@ -128,7 +128,7 @@ void Game::mapClick(V2 p, bool twice)
                 };
                 matches += served(person.first) || served(person.second);
             }
-            notices.news = to_string(int(transport.preview.length())) + " m   /   " +
+            notices.news = to_string(int(player.preview.length())) + " m   /   " +
                            to_string(candidate.stops.size()) + " stops   /   " + to_string(matches) +
                            " residents within walking distance at both ends";
         }
@@ -203,7 +203,7 @@ void Game::event(const Request& e)
     {
         if (e.Kind == 1 && e.Key == 8 && avatar.driving)
         {
-            auto& car = transport.sedan;
+            auto& car = player.sedan;
             if (std::abs(car.driver.velocity) > .5f)
             {
                 notices.news = "Slow down before parking";
@@ -305,8 +305,8 @@ void Game::event(const Request& e)
             else if (avatar.planning)
             {
                 avatar.planning = false;
-                transport.firstStop = -1;
-                transport.preview = {};
+                player.firstStop = -1;
+                player.preview = {};
             }
             else if (avatar.riding >= 0)
                 actions.leaveBus();
@@ -339,7 +339,7 @@ void Game::event(const Request& e)
         case 2:
         case 3:
         case 4:
-            sim.speed = e.Key - 1;
+            setSpeed(e.Key - 1);
             break;
         case 5:
             toggle(Panel::Lines);
@@ -378,12 +378,12 @@ void Game::event(const Request& e)
             toggle(Panel::Budget);
             break;
         case 8:
-            if (menus.panel == Panel::None && transport.besideCar())
+            if (menus.panel == Panel::None && player.besideCar())
             {
                 avatar.driving = true;
                 avatar.velocity = {};
-                avatar.center = transport.sedan.pos;
-                avatar.yaw = transport.sedan.dir.yaw();
+                avatar.center = player.sedan.pos;
+                avatar.yaw = player.sedan.dir.yaw();
                 avatar.zoom = 1.55f;
                 actions.prompt = {};
                 notices.news = "W accelerate   /   S brake or reverse   /   A D steer";
@@ -411,7 +411,7 @@ void Game::event(const Request& e)
             toggleHome();
             break;
         case 13:
-            sim.speed = sim.speed ? 0 : 1;
+            setSpeed(sim.speed ? 0 : 1);
             break;
         case 14:
             if (household.solo())
@@ -462,7 +462,7 @@ void Game::navigate(const Request& input)
         if (menus.panel != Panel::None || !sim.speed)
             return;
         if (avatar.driving)
-            transport.drive(input);
+            player.drive(input);
         else
         {
             constexpr float secondsPerSecond[] = {0, 7.5f, 60, 300};
@@ -511,36 +511,7 @@ void Game::navigate(const Request& input)
             avatar.yaw += input.Turn * input.Dt * 90;
             auto f = forward(avatar.zoom >= 10 ? 0 : avatar.yaw);
             V2 move = f * input.Vertical + f.side() * input.Horizontal;
-            V2 delta = avatar.zoom < 2 ? avatar.footStep(move, input) * .195f
-                                : move.unit() * (std::min(input.Dt, .1f) * avatar.zoom * 1.25f);
-            if (delta.length() > .000001f)
-            {
-                avatar.tracked = avatar.bus = -1;
-                if (avatar.zoom < 2)
-                    avatar.endPreview();
-                avatar.gestureUntil = 0;
-                V2 before = avatar.center;
-                if (avatar.zoom < 2)
-                {
-                    float depth = city.waterDepth(before, sim.weather);
-                    delta = delta * (1 - std::min(.62f, depth * .032f));
-                    avatar.center = transport.walk(before, delta);
-                    if (depth > 0)
-                    {
-                        auto& member = household.family[household.selected];
-                        float mud = member.clothes.mud;
-                        member.clothes.advance(0, 0, depth, (avatar.center - before).length() / .195f, false);
-                        member.clean = std::max(0.f, member.clean - 12 * (member.clothes.mud - mud));
-                    }
-                }
-                else
-                    avatar.center = avatar.center + delta;
-                avatar.walking = (before - avatar.center).length() > .00001f;
-                if (avatar.walking)
-                    avatar.heading = (avatar.center - before).yaw();
-                else
-                    avatar.velocity = {};
-            }
+            player.move(move, input);
         }
     }
     if (!avatar.walking)

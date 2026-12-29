@@ -507,7 +507,7 @@ static void validateDinnerExpressions()
     g.sim.clock = 1140;
     g.population.people.resize(1);
     g.population.people[0].age = 30;
-    g.population.dinner = {0, 0, 0, 1130, 1130, 1150};
+    g.player.dinner = {0, 0, 0, 1130, 1130, 1150};
     auto& scene = g.scene;
     scene.screen = {1280, 720};
     scene.animationDt = 1.f / 60;
@@ -608,7 +608,7 @@ static void validateCharacterControls()
         assert(g.avatar.armLength < .66f);
     }
     const auto clear = g.scene.camera.Position;
-    auto& car = g.transport.sedan;
+    auto& car = g.player.sedan;
     car.model = 37;
     car.dir = forward(90);
     car.pos = {0, .44f};
@@ -847,20 +847,20 @@ static void validateResidents()
         g.population.updateResidents(g.transport);
     };
     step(1);
-    assert(g.population.nearby.size() == 1 && g.population.residentAction(1).clip == Clip::Walk);
+    assert(g.population.nearby.size() == 1 && g.population.residentAction(1, g.player.actorId).clip == Clip::Walk);
     assert(std::abs((child.pos - adult.pos).length() - .19f) < .001f);
     // The player walks up to a resident, who turns and pauses, then catches up.
     g.avatar.tracked = -1;
     g.avatar.center = adult.pos + adult.dir * .5f;
     step(1.01f);
     assert(g.population.nearby.at(0).task == Behaviour::Greet);
-    assert(g.population.met.at({0, 0}).wave == 0 && !g.population.met.at({0, 0}).days);
-    assert(g.population.residentAction(0).clip == Clip::Wave);
+    assert(g.player.met.at({0, 0}).wave == 0 && !g.player.met.at({0, 0}).days);
+    assert(g.population.residentAction(0, g.player.actorId).clip == Clip::Wave);
     V2 hello = adult.pos;
     step(1.08f);
-    assert((adult.pos - hello).length() < .001f && g.population.residentAction(1).clip == Clip::Idle);
+    assert((adult.pos - hello).length() < .001f && g.population.residentAction(1, g.player.actorId).clip == Clip::Idle);
     step(1.25f);
-    assert(g.population.residentAction(0).clip == Clip::Walk && adult.pos.X > hello.X);
+    assert(g.population.residentAction(0, g.player.actorId).clip == Clip::Walk && adult.pos.X > hello.X);
     g.avatar.tracked = 0;
     step(1.45f);
     step(1.65f);
@@ -876,7 +876,7 @@ static void validateResidents()
     g.population.converse(0, 2);
     assert(adult.life.happiness == joy);
     assert(g.population.nearby.at(0).facing.dot(g.population.nearby.at(2).facing) < -.99f);
-    assert(g.population.residentAction(0).clip == Clip::StandTalk);
+    assert(g.population.residentAction(0, g.player.actorId).clip == Clip::StandTalk);
     V2 chat = neighbour.pos;
     step(3.2f);
     assert((neighbour.pos - chat).length() < .001f);
@@ -887,7 +887,7 @@ static void validateResidents()
     for (int k = 1; k <= 10; ++k)
         step(3.4f + k * .01f);
     assert(adult.pos.X > start.X && neighbour.pos.X > chat.X && std::abs(adult.pos.Y - neighbour.pos.Y) > .2f);
-    assert(g.population.residentAction(0).clip == Clip::Walk && adult.life.happiness == joy);
+    assert(g.population.residentAction(0, g.player.actorId).clip == Clip::Walk && adult.life.happiness == joy);
     assert((child.pos - neighbour.pos).length() > .2f);
     neighbour.first = {};
 
@@ -897,9 +897,9 @@ static void validateResidents()
     while (t < 5 && g.population.nearby.at(0).task != Behaviour::Check)
         step(t += .01f);
     assert(g.population.nearby.at(0).task == Behaviour::Check);
-    assert(g.population.nearby.at(0).walkingWith == -1 && g.population.residentAction(0).gesture == Gesture::None);
+    assert(g.population.nearby.at(0).walkingWith == -1 && g.population.residentAction(0, g.player.actorId).gesture == Gesture::None);
     V2 kerb = adult.pos;
-    assert(kerb.X < -roadWidth(3) && g.population.residentAction(0).clip == Clip::CheckRoad);
+    assert(kerb.X < -roadWidth(3) && g.population.residentAction(0, g.player.actorId).clip == Clip::CheckRoad);
     g.transport.buses.push_back({g.city.path(3, 4)});
     g.transport.buses[0].distance = 73;
     g.transport.buses[0].driver.velocity = 3;
@@ -931,7 +931,7 @@ static void validateResidents()
     g.city.blocks[{0, 0}].sites.push_back(0);
     step(7.05f);
     assert(g.population.nearby.at(0).shop == 0 && g.population.nearby.at(0).task == Behaviour::Order);
-    assert(g.population.residentAction(0).clip == Clip::Order);
+    assert(g.population.residentAction(0, g.player.actorId).clip == Clip::Order);
     assert(adult.life.wallet == 30 && adult.life.inventory == vector<int>{0});
     g.population.orderSnack(0, 0);
     assert(adult.life.wallet == 30 && g.shops.sold.empty());
@@ -939,7 +939,7 @@ static void validateResidents()
     g.city.sites[0].point.X -= 2.f / 113;
     step(7.05f);
     assert(g.population.nearby.at(0).task == Behaviour::Browse && g.population.nearby.at(0).facing.Y > .95f);
-    assert(g.population.residentAction(0).clip == Clip::Browse);
+    assert(g.population.residentAction(0, g.player.actorId).clip == Clip::Browse);
     step(10);
     assert(adult.activity == Shopping && g.population.nearby.empty());
     assert(adult.life.chatPartner == 2 && adult.life.inventory == vector<int>{0});
@@ -1058,14 +1058,14 @@ static void validateStreetWeather()
         wheels.pivot.Z = axle ? .25f : -.25f;
     }
     g.transport.traffic.push_back(v);
-    g.transport.updateSpray();
-    assert(g.transport.spray.empty());
+    g.player.updateSpray();
+    assert(g.player.spray.empty());
     g.transport.traffic.front().driver.velocity = 4;
     weather.rain = 0;
     g.avatar.center = {1.15f, .5f};
-    assert(g.transport.updateSpray() > 0 && g.transport.spray.size() == 4);
+    assert(g.player.updateSpray() > 0 && g.player.spray.size() == 4);
     weather = {};
-    assert(g.transport.updateSpray() == 0 && g.transport.spray.empty());
+    assert(g.player.updateSpray() == 0 && g.player.spray.empty());
 }
 
 static void validateClimate(Game& g)
@@ -1150,11 +1150,11 @@ static void validateContinuity(Game& g)
     assert(action(Verb::Greet) < 0 && action(Verb::Share) >= 0);
     g.actions.choose(action(Verb::Share));
     assert(g.household.bag.empty() && life.inventory.size() == 2);
-    int affinity = g.population.met.at({0, id}).affinity;
-    assert(affinity >= 29 && g.population.met.at({0, id}).gift == favourite);
+    int affinity = g.player.met.at({0, id}).affinity;
+    assert(affinity >= 29 && g.player.met.at({0, id}).gift == favourite);
     g.household.selected = 1;
     meet();
-    assert(action(Verb::Greet) >= 0 && !g.population.met.count({1, id}));
+    assert(action(Verb::Greet) >= 0 && !g.player.met.count({1, id}));
     g.household.selected = 0;
     meet();
     g.actions.choose(action(Verb::Profile));
@@ -1175,26 +1175,26 @@ static void validateContinuity(Game& g)
     shop();
     g.household.bag.assign(Household::Capacity, favourite);
     g.actions.choose(action(Verb::Pack));
-    assert(g.shops.customers.empty());
+    assert(g.player.customers.empty());
     g.household.bag.clear();
     g.actions.choose(action(Verb::Eat));
     shop(Target::Table);
     g.actions.choose(action(Verb::Eat));
-    assert(g.shops.customers.at(key).days == 1);
+    assert(g.player.customers.at(key).days == 1);
     int happiness = life.happiness, stress = life.stress;
     assert(g.save());
-    g.population.met.clear();
-    g.shops.customers.clear();
+    g.player.met.clear();
+    g.player.customers.clear();
     life = {};
     assert(g.restore());
     assert(life.happiness == happiness && life.stress == stress && life.favourite == favourite &&
-           life.inventory.size() == 2 && g.population.met.at({0, id}).affinity == affinity);
+           life.inventory.size() == 2 && g.player.met.at({0, id}).affinity == affinity);
     nextDay();
     assert(life.wallet >= wallet + pay - 100 && life.progress == life.wallet);
     g.actions.exitBuilding();
     meet();
     g.actions.choose(action(Verb::Greet));
-    assert(g.population.met.at({0, id}).days == 2 && g.population.met.at({0, id}).affinity > affinity);
+    assert(g.player.met.at({0, id}).days == 2 && g.player.met.at({0, id}).affinity > affinity);
     assert(g.notices.cues.back().name == firstGreeting.substr(0, firstGreeting.rfind('/')) + "/reunion");
     g.menus.open(Panel::None);
     for (int day = 2; day <= 4; ++day)
@@ -1205,9 +1205,9 @@ static void validateContinuity(Game& g)
         g.actions.choose(action(Verb::Eat));
         nextDay();
     }
-    assert(g.sim.clock / 1440 == 5 && g.shops.customers.at(key).days == 4);
+    assert(g.sim.clock / 1440 == 5 && g.player.customers.at(key).days == 4);
     assert(g.save());
-    g.shops.customers.clear();
+    g.player.customers.clear();
     assert(g.restore());
     g.household.selected = 1;
     shop();
@@ -1230,16 +1230,16 @@ static void validateContinuity(Game& g)
     assert(g.restore());
     assert(g.household.family[1].clothes.wet == .75f && g.household.family[1].clothes.mud == .5f);
     shop();
-    assert(action(Verb::AcceptTea) < 0 && g.shops.customers.at(key).teaDay == 5);
+    assert(action(Verb::AcceptTea) < 0 && g.player.customers.at(key).teaDay == 5);
     g.menus.open(Panel::Acquaintances);
     assert(g.menus.directory.size() == 2 && g.menus.directory.front().id == site);
     // Remote check-ins share the daily limit with street greetings. Friendship
     // now affects a first introduction to the resident's own friend.
-    g.population.greetResident(id, true);
-    assert(g.population.met.at({0, id}).days == 3);
-    g.population.greetResident(id);
-    assert(g.population.met.at({0, id}).days == 3);
-    assert(g.population.greetResident(life.friendId).find("told me about you") != string::npos);
+    g.player.greetResident(id, true);
+    assert(g.player.met.at({0, id}).days == 3);
+    g.player.greetResident(id);
+    assert(g.player.met.at({0, id}).days == 3);
+    assert(g.player.greetResident(life.friendId).find("told me about you") != string::npos);
     // An invalid social record must not partially replace the live household.
     std::ifstream input(g.saves.saveFile);
     string data((std::istreambuf_iterator<char>(input)), {});
@@ -1248,13 +1248,13 @@ static void validateContinuity(Game& g)
     assert(start != string::npos);
     std::ofstream(g.saves.saveFile) << data.substr(0, start + header.size()) << "0 101 0 0 0 -1 -1 -1 0\nEND";
     ++g.household.budget.funds;
-    assert(!g.restore() && g.household.budget.funds == cash - 17 && g.shops.customers.at(key).teaDay == 5);
+    assert(!g.restore() && g.household.budget.funds == cash - 17 && g.player.customers.at(key).teaDay == 5);
     assert(data.starts_with("DhakaNative10 "));
     auto reject = [&](const string& contents)
     {
         std::ofstream(g.saves.saveFile) << contents;
-        assert(!g.restore() && g.household.budget.funds == cash - 17 && g.shops.customers.at(key).teaDay == 5);
-        assert(g.population.met.at({0, id}).days == 3);
+        assert(!g.restore() && g.household.budget.funds == cash - 17 && g.player.customers.at(key).teaDay == 5);
+        assert(g.player.met.at({0, id}).days == 3);
     };
     for (int version = 1; version < 10; ++version)
         reject("DhakaNative" + to_string(version) + data.substr(data.find(' ')));
@@ -1371,22 +1371,27 @@ static void validateMannerisms()
     auto& mind = g.population.nearby[0];
     mind.walkingWith = -1;
     mind.task = Behaviour::Greet;
-    auto& memory = g.population.met[{0, 0}];
+    mind.greeting = g.player.actorId;
+    auto& memory = g.player.met[{0, 0}];
     memory.days = 1;
     memory.last = 0;
-    assert(g.population.residentAction(0).gesture == Gesture::Nod);
+    assert(g.population.residentAction(0, g.player.actorId).gesture == Gesture::Nod);
     memory.giftDay = 0;
     memory.gift = 0;
-    assert(string(g.population.residentAction(0).label) == "Remembered your gift");
+    assert(string(g.population.residentAction(0, g.player.actorId).label) == "Remembered your gift");
+    {
+        PlayerState passerby(g.world);
+        assert(string(g.population.residentAction(0, passerby.actorId).label) == "Saying hello");
+    }
     g.household.selected = 1;
-    assert(string(g.population.residentAction(0).label) == "Saying hello");
+    assert(string(g.population.residentAction(0, g.player.actorId).label) == "Saying hello");
     young.life.favourite = 0;
     g.city.catalog.resize(1);
-    g.population.met[{1, 0}].wave = 0;
+    g.player.met[{1, 0}].wave = 0;
     g.sim.clock += 1440;
-    assert(g.population.greetResident(0).find("remember you waving") != string::npos);
+    assert(g.player.greetResident(0).find("remember you waving") != string::npos);
     g.sim.clock += 7 * 1440;
-    assert(g.population.greetResident(0).find("been a while") != string::npos);
+    assert(g.player.greetResident(0).find("been a while") != string::npos);
 
     g.city.stores[1].push_back({"Shop", "market", 0, {0}});
     g.city.sites.push_back({{}, 0, 1, 1, 1, 1});
@@ -1434,8 +1439,8 @@ static void validateJourneySave(const string& save)
     }
     auto& t = g.transport;
     auto& rider = g.population.people.front();
-    t.preview = g.city.path(0, 4);
-    assert(t.launch());
+    g.player.preview = g.city.path(0, 4);
+    assert(g.player.launch());
     t.commuteMinute();
     g.minute();
     assert(t.buses.front().waiting == vector<int>({0, 1}));
@@ -1458,7 +1463,7 @@ static void validateJourneySave(const string& save)
     g.sim.clock = rider.journey.visit.end() - rider.journey.visit.travel;
     t.commuteMinute();
     assert(rider.journey.returning && rider.journey.board == 3 && rider.journey.exit == 1);
-    t.retire();
+    g.player.retire();
     assert(rider.journey.line == -1 && rider.journey.result.missed);
 }
 
@@ -1535,8 +1540,8 @@ static void validateKitchen(Game& g)
     auto key = std::array{h.selected, room.site, room.sign};
     for (int item : g.city.shopAt(room.site, room.sign).stock)
         if (item != meal)
-            g.shops.customers.at(key).product = item;
-    assert(g.shops.customers.at(key).product != meal);
+            g.player.customers.at(key).product = item;
+    assert(g.player.customers.at(key).product != meal);
     assert(g.save() && g.restore() && room.serving == meal && playerPlate(g) == Food::Kacchi);
     room.serving = -1;
     assert(g.save() && g.restore() && room.serving == -1 && !playerPlate(g));
@@ -1706,7 +1711,7 @@ static void validateWork(Game& g)
     assert(budget.funds == cash && stall.kettle && stall.price == 25 && stall.stock == 10);
     click("Close");
     counter();
-    int buyer = g.population.teaBuyer();
+    int buyer = g.player.teaBuyer();
     assert(buyer >= 0);
     auto& life = g.population.people[buyer].life;
     int wallet = life.wallet;
@@ -1829,7 +1834,7 @@ static void validateSocial(Game& g)
     assert(!a.menu.feedback.empty() && g.notices.cues.back().name == greeting.substr(0, greeting.rfind('/')) + "/well");
     click("Exchange numbers");
     auto key = std::make_pair(h.selected, id);
-    assert(pop.met.at(key).exchanged == g.sim.clock);
+    assert(g.player.met.at(key).exchanged == g.sim.clock);
     a.exitBuilding();
     for (int i = 0; i < 30; ++i)
         g.minute();
@@ -1842,29 +1847,29 @@ static void validateSocial(Game& g)
     assert(ui.panel == Panel::Dinner && !ui.directory.empty());
     auto venue = ui.directory.front();
     click("Not tonight");
-    assert(pop.dinner.guest < 0);
+    assert(g.player.dinner.guest < 0);
     ui.open(Panel::Dinner);
     click(venue.title);
-    assert(pop.dinner.guest == id && ui.waypointName == venue.title);
+    assert(g.player.dinner.guest == id && ui.waypointName == venue.title);
     ui.open(Panel::Plans);
     click("Dinner ");
     click("Cancel dinner");
-    assert(pop.dinner.guest < 0 && pop.met.at(key).exchanged >= 0);
+    assert(g.player.dinner.guest < 0 && g.player.met.at(key).exchanged >= 0);
     ui.open(Panel::Dinner);
     click(venue.title);
     assert(g.save());
-    pop.dinner = {};
-    pop.met.clear();
-    assert(g.restore() && pop.dinner.guest == id && pop.met.at(key).exchanged >= 0);
+    g.player.dinner = {};
+    g.player.met.clear();
+    assert(g.restore() && g.player.dinner.guest == id && g.player.met.at(key).exchanged >= 0);
     a.prompt = venue;
     a.enterBuilding();
     int arrival = g.sim.clock;
     table();
     click("Wait for dinner");
-    assert(g.sim.clock == pop.dinner.arrival && pop.people[id].activity == Visiting && room.serving < 0);
+    assert(g.sim.clock == g.player.dinner.arrival && pop.people[id].activity == Visiting && room.serving < 0);
     table();
     assert(a.menu.actions.front().verb == Verb::Talk && a.menu.actions.front().index == id);
-    int funds = h.budget.funds, affinity = pop.met.at(key).affinity;
+    int funds = h.budget.funds, affinity = g.player.met.at(key).affinity;
     pop.people[id].life.wallet = 1000;
     click("Order or take away");
     int meal = a.menu.actions.front().index;
@@ -1873,17 +1878,17 @@ static void validateSocial(Game& g)
     assert(g.save());
     g.shops.sold[{venue.id, venue.sign, meal}] = 4;
     click("Split ");
-    assert(h.budget.funds == funds && pop.people[id].life.wallet == 1000 && pop.dinner.meal == -1);
+    assert(h.budget.funds == funds && pop.people[id].life.wallet == 1000 && g.player.dinner.meal == -1);
     assert(a.menu.feedback.find("Only one") != string::npos);
     g.shops.sold[{venue.id, venue.sign, meal}] = 5 - stock;
     click("Split ");
     assert(pop.people[id].life.wallet == 1000 - price && h.budget.funds == funds - price);
     assert(g.shops.remainingStock(venue, meal) == stock - 2);
-    assert(pop.receipt.paid == price && pop.receipt.bill == 2 * price);
+    assert(g.player.receipt.paid == price && g.player.receipt.bill == 2 * price);
     assert(g.restore());
-    while (pop.dinner.guest >= 0)
+    while (g.player.dinner.guest >= 0)
         g.minute();
-    assert(pop.met.at(key).affinity == affinity - 3 && h.budget.funds == funds);
+    assert(g.player.met.at(key).affinity == affinity - 3 && h.budget.funds == funds);
     assert(g.restore());
     pop.people[id].life.wallet = 0;
     table();
@@ -1892,15 +1897,15 @@ static void validateSocial(Game& g)
                         [](const Choice& c) { return c.verb == Verb::Split; }));
     click("Pay for both");
     assert(pop.people[id].life.wallet == 0 && h.budget.funds == funds - 2 * price);
-    assert(room.table == -1 && pop.met.at(key).affinity > affinity);
+    assert(room.table == -1 && g.player.met.at(key).affinity > affinity);
     assert(g.save());
-    pop.receipt = {};
-    assert(g.restore() && pop.receipt.player == arrival && pop.receipt.guest == id);
-    assert(pop.receipt.paid == price * 2 && pop.receipt.meal == meal && pop.met.at(key).dinners == 1);
+    g.player.receipt = {};
+    assert(g.restore() && g.player.receipt.player == arrival && g.player.receipt.guest == id);
+    assert(g.player.receipt.paid == price * 2 && g.player.receipt.meal == meal && g.player.met.at(key).dinners == 1);
     assert(servings(g, Food::model(g.city.catalog.at(meal).id), RoomLayout::tableTop) == 2);
     for (int i = 0; i < 6; ++i)
         g.minute();
-    assert(pop.dinner.guest < 0 && pop.receipt.guest == id);
+    assert(g.player.dinner.guest < 0 && g.player.receipt.guest == id);
     assert(playerPlate(g) == Food::model(g.city.catalog.at(meal).id));
 }
 
@@ -1969,7 +1974,7 @@ static void validateSports(Game& g)
         click("Sports club");
     }
     assert(ui.panel == Panel::Recreation);
-    int guest = pop.receipt.guest;
+    int guest = g.player.receipt.guest;
     assert(guest >= 0 && ui.clubWait(guest) < 0); // still asleep
     while (g.sim.clock % 1440 < 510)
         g.minute();
@@ -1989,10 +1994,10 @@ static void validateSports(Game& g)
     int wait = ui.clubWait(guest), start = g.sim.clock;
     assert(wait >= 5);
     auto contact = std::make_pair(h.selected, guest);
-    int affinity = pop.met.at(contact).affinity;
-    pop.dinner.guest = guest;
+    int affinity = g.player.met.at(contact).affinity;
+    g.player.dinner.guest = guest;
     assert(ui.clubWait(guest) < 0);
-    pop.dinner = {};
+    g.player.dinner = {};
     click("Invite " + pop.people[guest].name);
     assert(ui.panel == Panel::Match && m.guest == guest && g.sim.clock == start + wait + Match::Minutes);
     int speed = g.sim.speed;
@@ -2014,7 +2019,7 @@ static void validateSports(Game& g)
     };
     run(true);
     assert(m.score == 12 && m.turns == 2 && h.sports[0].won == 1 && h.sports[0].played == 1);
-    assert(g.sim.speed == speed && pop.met.at(contact).games == 1 && pop.met.at(contact).affinity == affinity + 6);
+    assert(g.sim.speed == speed && g.player.met.at(contact).games == 1 && g.player.met.at(contact).affinity == affinity + 6);
     click("Back to club");
     click("Badminton");
     click("Join Badminton");
@@ -2053,9 +2058,9 @@ static void validateSports(Game& g)
     assert(ui.panel == Panel::None && h.sports[0].played == 2 && g.sim.speed == speed);
     assert(g.save());
     h.sports = {};
-    pop.met.at(contact).games = 0;
+    g.player.met.at(contact).games = 0;
     assert(g.restore() && h.sports[0].won == 1 && h.sports[1].played == 1 && h.sports[2].won == 1);
-    assert(pop.met.at(contact).games == 1);
+    assert(g.player.met.at(contact).games == 1);
     std::ifstream input(g.saves.saveFile);
     string data((std::istreambuf_iterator<char>(input)), {});
     size_t sports = data.find("SPORTS ");
@@ -2063,7 +2068,7 @@ static void validateSports(Game& g)
     std::ofstream(g.saves.saveFile) << data.substr(0, sports) << "SPORTS 1 2 0 0 0 0 " << data.substr(data.find("SERVICES "));
     assert(!g.restore() && h.sports[0].played == 2);
     std::ofstream(g.saves.saveFile) << data.substr(0, sports) << "END";
-    assert(!g.restore() && h.sports[0].played == 2 && pop.met.at(contact).games == 1);
+    assert(!g.restore() && h.sports[0].played == 2 && g.player.met.at(contact).games == 1);
     std::cout << "Solo club, contact invitation, cricket, carrom, badminton and sports saves passed" << std::endl;
 }
 
@@ -2217,7 +2222,7 @@ static void validateCulture(Game& g)
     int family = guest.family;
     guest.family = 1;
     guest.bed = 1380;
-    int dinner = pop.dinnerTime(0, guest.seat[0]) % 1440;
+    int dinner = g.player.dinnerTime(0, guest.seat[0]) % 1440;
     assert(dinner >= calendar.sunset + 50);
     guest.family = family;
     at(304, calendar.sunset);
@@ -2344,7 +2349,8 @@ static void validateLocalGuide(const string& data)
     int stops = 0, paved = 0, lowRails = 0;
     // Test against the fixed obstacles only. A bus or a passing car is not
     // part of the footprint of a shop.
-    Transport emptyStreet{g.city, g.sim, g.population, a, g.household.budget, g.notices};
+    Players nobody;
+    Transport emptyStreet{g.city, g.sim, g.population, nobody};
     std::array<int, ServingLantern - FirstCanopy> styles{};
     auto visit = [&](const Prompt& door)
     {
@@ -2507,7 +2513,7 @@ static void validateLocalGuide(const string& data)
     g.event({1280, 720, 1, 6});
     assert(a.room.site == tea.id && a.room.sign == tea.sign);
     auto pick = shops.localPick({home, true}, g.sim);
-    auto& history = shops.customers[{g.household.selected, tea.id, tea.sign}];
+    auto& history = g.player.customers[{g.household.selected, tea.id, tea.sign}];
     history.regularFrom = 0;
     int price = history.price(0, g.city.catalog[pick.item].price);
     int cash = g.household.budget.funds;
@@ -2687,7 +2693,7 @@ static void validateInfrastructure(const string& data, const string& file)
     assert(g.shops.remainingStock(route.clubTea, route.drink) == 4);
     h.stall = {route.clubTea.id, route.clubTea.sign, 5};
     h.stall.paid = h.stall.kettle = h.stall.staffed = true;
-    assert(pop.teaInterval() * 2 == h.stall.serviceInterval());
+    assert(g.player.teaInterval() * 2 == h.stall.serviceInterval());
     assert(std::any_of(pop.people.begin(), pop.people.end(), [&](const Citizen& person)
     {
         return person.second.purpose == Visiting && festival.contains(person.seat[2]) &&
@@ -2960,10 +2966,10 @@ static void validateCharacterSetup(const string& data, const string& file)
             V2 entrance = g.transport.nearestSidewalk(g.city.sites[site].point);
             assert(g.city.streetHeight(entrance) == PavingHeight);
             assert((g.transport.walk(entrance, {}) - entrance).length() < .001f);
-            g.transport.initTransport(entrance);
-            assert(g.transport.sedan.model && isAsphalt(g.city.streetHeight(g.transport.sedan.pos)));
+            g.player.initTransport(entrance);
+            assert(g.player.sedan.model && isAsphalt(g.city.streetHeight(g.player.sedan.pos)));
             assert(g.transport.buses.size() == 1 && g.transport.buses.front().publicLine);
-            g.transport.sedan = {};
+            g.player.sedan = {};
             g.transport.buses.clear();
             ++buildings;
         }
@@ -3128,24 +3134,24 @@ static void validateCharacterSetup(const string& data, const string& file)
     assert((restored.avatar.center - p.entrance).length() < .001f);
     assert(restored.city.streetHeight(restored.avatar.center) == PavingHeight);
     auto& transit = restored.transport;
-    assert(transit.buses.size() == 1 && transit.buses.front().publicLine && !transit.ownedLines());
-    transit.retire();
+    assert(transit.buses.size() == 1 && transit.buses.front().publicLine && !restored.player.ownedLines());
+    restored.player.retire();
     assert(transit.buses.size() == 1);
-    assert(transit.sedan.model == 38 && transit.besideCar());
-    V2 start = transit.sedan.pos, heading = transit.sedan.dir;
+    assert(restored.player.sedan.model == 38 && restored.player.besideCar());
+    V2 start = restored.player.sedan.pos, heading = restored.player.sedan.dir;
     walk.Horizontal = 1;
     restored.event({1180, 700, 1, 8});
     assert(a.driving && !a.onFoot());
     walk.Vertical = 1;
     for (int i = 0; i < 6; ++i)
         restored.navigate(walk);
-    assert(transit.sedan.driver.acceleration > 0);
-    assert((transit.sedan.pos - start).length() > .01f && (transit.sedan.dir - heading).length() > .01f);
+    assert(restored.player.sedan.driver.acceleration > 0);
+    assert((restored.player.sedan.pos - start).length() > .01f && (restored.player.sedan.dir - heading).length() > .01f);
     walk.Horizontal = 0;
     restored.sim.speed = 0;
-    V2 stopped = transit.sedan.pos;
+    V2 stopped = restored.player.sedan.pos;
     restored.tick(walk);
-    assert((transit.sedan.pos - stopped).length() == 0);
+    assert((restored.player.sedan.pos - stopped).length() == 0);
     restored.sim.speed = 1;
     restored.event({1180, 700, 1, 8});
     assert(a.driving);
@@ -3153,15 +3159,15 @@ static void validateCharacterSetup(const string& data, const string& file)
     for (int i = 0; i < 15; ++i)
         restored.navigate(walk);
     restored.event({1180, 700, 1, 8});
-    assert(a.onFoot() && transit.besideCar());
+    assert(a.onFoot() && restored.player.besideCar());
     V2 curb = a.center;
     restored.cityView();
     a.center = a.center + V2{50, 24};
     restored.cityView();
     assert(a.onFoot() && (a.center - curb).length() < .001f);
-    V2 parked = transit.sedan.pos;
+    V2 parked = restored.player.sedan.pos;
     assert(restored.save() && restored.restore());
-    assert((transit.sedan.pos - parked).length() < .001f && transit.buses.size() == 1);
+    assert((restored.player.sedan.pos - parked).length() < .001f && transit.buses.size() == 1);
     int cash = restored.household.budget.funds;
     restored.menus.open(Panel::Lines);
     auto& fares = restored.actions.menu.actions;
@@ -3216,7 +3222,7 @@ static void validateCharacterSetup(const string& data, const string& file)
     restored.sim.speed = 1;
     assert(a.transfer.phase == Transfer::ExitRickshaw);
     restored.advanceTransfer(2);
-    assert(a.onFoot() && (transit.sedan.pos - parked).length() < .001f);
+    assert(a.onFoot() && (restored.player.sedan.pos - parked).length() < .001f);
     auto& service = transit.buses.front();
     float before = service.distance;
     transit.advanceTraffic(75, false);
@@ -3254,14 +3260,14 @@ static void validateCharacterSetup(const string& data, const string& file)
     {
         Game next;
         next.start(data, file);
-        const auto& receipt = restored.population.receipt;
+        const auto& receipt = restored.player.receipt;
         assert(next.household.solo() && next.sim.clock == restored.sim.clock);
         assert(next.household.budget.funds == restored.household.budget.funds);
         assert(next.household.pantry == restored.household.pantry && !next.household.pantry.empty());
         assert(next.avatar.room.site == restored.avatar.room.site && next.avatar.room.sign == restored.avatar.room.sign);
-        assert(next.population.receipt.guest == receipt.guest && next.population.receipt.paid == receipt.paid);
-        assert(next.population.met.at({next.household.selected, receipt.guest}).dinners == 1);
-        assert((next.transport.sedan.pos - parked).length() < .001f);
+        assert(next.player.receipt.guest == receipt.guest && next.player.receipt.paid == receipt.paid);
+        assert(next.player.met.at({next.household.selected, receipt.guest}).dinners == 1);
+        assert((next.player.sedan.pos - parked).length() < .001f);
     }
     validateWork(restored);
     validateSports(restored);
@@ -3475,7 +3481,7 @@ int main(int argc, char** argv)
     auto freshHousehold = [&]()
     {
         std::ofstream(argv[2]) << morning;
-        assert(g.restore() && !g.household.solo() && g.sim.clock == 480 && g.population.met.empty());
+        assert(g.restore() && !g.household.solo() && g.sim.clock == 480 && g.player.met.empty());
         g.household.budget.funds = 999;
     };
     validatePopulation(g);
@@ -4013,7 +4019,7 @@ int main(int argc, char** argv)
     click("Residents");
     click("Find a walker");
     assert(g.avatar.tracked >= 0);
-    auto action = g.population.residentAction(g.avatar.tracked);
+    auto action = g.population.residentAction(g.avatar.tracked, g.player.actorId);
     assert(std::any_of(g.menus.labels.begin(), g.menus.labels.end(),
                        [&](const auto& item) { return item.caption == action.label; }));
     assert(g.scene.animations.at({Role::Resident, g.avatar.tracked}).clip == action.clip);
@@ -4152,27 +4158,27 @@ int main(int argc, char** argv)
     click("Run a bus line");
     assert(g.avatar.planning);
     g.mapClick(g.scene.project(at(g.city.places[g.city.home].point * Units)), false);
-    assert(g.transport.firstStop == g.city.closest(g.city.places[g.city.home].point));
+    assert(g.player.firstStop == g.city.closest(g.city.places[g.city.home].point));
     for (int i = 0; i < int(g.city.places.size()); ++i)
     {
-        g.transport.preview =
+        g.player.preview =
             g.city.path(g.city.closest(g.city.places[g.city.home].point), g.city.closest(g.city.places[i].point));
-        if (!g.transport.preview.nodes.empty() && g.transport.preview.length() >= 300 && g.transport.preview.length() < 5000)
+        if (!g.player.preview.nodes.empty() && g.player.preview.length() >= 300 && g.player.preview.length() < 5000)
             break;
     }
-    assert(!g.transport.preview.nodes.empty());
-    V2 end = g.city.nodes[g.transport.preview.nodes.back()] * Units;
+    assert(!g.player.preview.nodes.empty());
+    V2 end = g.city.nodes[g.player.preview.nodes.back()] * Units;
     g.mapClick(g.scene.project(at(end)), false);
     validate();
-    assert(!g.transport.preview.nodes.empty() && g.transport.preview.length() >= 300);
-    int launchCost = g.transport.launchFee();
+    assert(!g.player.preview.nodes.empty() && g.player.preview.length() >= 300);
+    int launchCost = g.player.launchFee();
     int beforeLaunch = g.household.budget.funds;
     click("Launch   Tk " + to_string(launchCost));
     assert(g.transport.buses.size() == 1 && !g.avatar.planning);
     assert(g.household.budget.funds == beforeLaunch - launchCost);
-    g.transport.preview = g.city.path(g.transport.buses[0].route.nodes.back(), g.transport.buses[0].route.nodes.front());
-    assert(!g.transport.launch() && g.household.budget.funds == beforeLaunch - launchCost);
-    g.transport.preview = {};
+    g.player.preview = g.city.path(g.transport.buses[0].route.nodes.back(), g.transport.buses[0].route.nodes.front());
+    assert(!g.player.launch() && g.household.budget.funds == beforeLaunch - launchCost);
+    g.player.preview = {};
     g.sim.speed = 0;
     float pausedDistance = g.transport.buses[0].distance;
     validate();
@@ -4352,7 +4358,7 @@ int main(int argc, char** argv)
     g.actions.offer(Target::Resident, 0, g.avatar.center);
     key(6);
     click("Introduce yourself");
-    assert(g.population.met.at({0, 0}).last == 0 && g.household.family[0].social > 63);
+    assert(g.player.met.at({0, 0}).last == 0 && g.household.family[0].social > 63);
     assert(g.menus.panel == Panel::Interact && g.actions.menu.actions.front().verb == Verb::Well);
     click("Ask about the nearest landmark");
     assert(g.actions.menu.feedback.find(" m ") != string::npos);
@@ -4363,14 +4369,14 @@ int main(int argc, char** argv)
         next.start(argv[1], argv[2]);
         assert(!next.household.solo() && next.menus.setup.step == CharacterSetup::Off);
         assert(next.household.budget.savings == 100 && next.household.bag == vector<int>{tea});
-        assert(next.population.met.at({0, 0}).last == 0 && next.sim.clock == g.sim.clock);
+        assert(next.player.met.at({0, 0}).last == 0 && next.sim.clock == g.sim.clock);
         assert(next.shops.remainingStock(shop, tea) == g.shops.remainingStock(shop, tea));
     }
     g.household.bag.clear();
-    g.population.met.clear();
+    g.player.met.clear();
     g.household.budget.savings = 0;
     assert(g.restore() && g.household.budget.savings == 100 && g.household.bag == vector<int>{tea} &&
-           g.population.met.at({0, 0}).last == 0);
+           g.player.met.at({0, 0}).last == 0);
     key(9);
     click("People & shops");
     click(g.population.people[0].name + "   /   Acquaintance");

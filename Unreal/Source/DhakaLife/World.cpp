@@ -954,7 +954,7 @@ void Scene::street()
             draw(903 + weatherSeed(seed + 73) % 4, at(pos, height)).actorKey = key;
         }
     };
-    ++roadFrame;
+    roadFrame = ++city.roadFrame;
     int span = int(std::ceil(radius / 16));
     for (int x = -span; x <= span; ++x)
         for (int y = -span; y <= span; ++y)
@@ -1363,7 +1363,7 @@ void Scene::street()
             draw(23, at(p, .03f), i % 2 ? 213 : 33, {k, k, k});
         }
     }
-    const auto& sedan = transport.sedan;
+    const auto& sedan = player.sedan;
     if (sedan.model && visible(sedan.pos, 1) &&
         (avatar.hire.nodes.empty() || !blocked(sedan.pos, .32f, .78f, sedan.dir.yaw())))
         drawVehicle(sedan.model, sedan.pos, sedan.dir, sedan.scale(), sedan.driver, 0);
@@ -1425,7 +1425,7 @@ void Scene::street()
                 continue;
             }
         }
-        auto action = population.residentAction(i);
+        auto action = population.residentAction(i, player.actorId);
         Clip clip = action.clip;
         float k = .195f * (i % 2 ? 1.012f : .955f) *
                   (c.age < 16    ? .56f + .44f * c.age / 16

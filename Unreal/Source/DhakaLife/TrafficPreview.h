@@ -9,7 +9,7 @@ inline void queue(Game& game, int seconds)
 {
     auto& transport = game.transport;
     transport.traffic.clear();
-    transport.trafficOrigin = game.avatar.center;
+    game.player.trafficOrigin = game.avatar.center;
     transport.refreshIn = 2;
     constexpr float stop = 2674.46f;
     auto approach = [&](int model, float behind)

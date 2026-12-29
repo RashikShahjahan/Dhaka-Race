@@ -6,7 +6,7 @@ Dhaka Life is an open-ended, offline life simulator. Create one character, choos
 
 Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation and controls, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
 
-**Planned after G18 — [Persistent online world, M1–M14](#persistent-online-world).** Keep offline play available. Build toward a shared Dhaka that keeps running when everyone signs out. The [first online playtest](#first-online-playtest) follows two players to a Banasree tea counter and back after a server restart.
+**[Persistent online world, M1–M14](#persistent-online-world).** M1 runs one city with up to two players in the native test. The Mac game remains offline. M2 adds a dedicated server. The [first online playtest](#first-online-playtest) follows two players to a Banasree tea counter and back after a server restart.
 
 ## Starting a new game
 
@@ -272,7 +272,7 @@ Keep the [Road 5 baseline](docs/banasree.md), [shoulder replay](Unreal/README.md
 
 ## Persistent online world
 
-**Planned work.** Start with one continuously running Dhaka per dedicated server. A player can open a tea stall, leave an employee in charge and come back to a record of sales to residents and other players. There is no scheduled character reset. Keep all 150 neighbourhoods accessible and focus early playtests on Banasree, Hatirjheel, Rampura and Gulshan.
+**Goal.** Start with one continuously running Dhaka per dedicated server. A player can open a tea stall, leave an employee in charge and come back to a record of sales to residents and other players. There is no scheduled character reset. Keep all 150 neighbourhoods accessible and focus early playtests on Banasree, Hatirjheel, Rampura and Gulshan.
 
 ### What keeps running
 
@@ -300,9 +300,11 @@ M1–M5 establish the shared city. M6–M11 extend it to homes, travel, work and
 
 #### M1 — Separate the city from its players
 
-Split [Game](Unreal/Source/DhakaLife/Life.h) into shared city state, per-player state and local presentation. Remove the single selected avatar from population and transport decisions. Give each action an acting player and target. Separate [simulation updates](Unreal/Source/DhakaLife/Game.cpp) from input, drawing and autosave.
+Split [Game](Unreal/Source/DhakaLife/Life.h) into shared city state, per-player state and local presentation. Remove the single selected avatar from population and transport decisions. Give each action an acting player and target. Separate [simulation updates](Unreal/Source/DhakaLife/Simulation.cpp) from input, drawing and autosave.
 
 **Pass when** a native test advances one city with zero, one and two players. Opening a map or changing one player's outfit leaves the other player's location, inventory and controls untouched. Both offline save modes still reload.
+
+**Implemented in native C++.** The [M1 test](Unreal/Tests/SharedCity.cpp) runs two local views in one process. They share traffic, resident schedules and counter stock. They can walk independently, change clothes and open the map. The city continues to midnight after both leave. [Run the checks](Unreal/README.md#m1-shared-city) with `./Unreal/test-native.sh --m1`. Player IDs last for the session. Network connections and persistent accounts remain future work.
 
 #### M2 — Run a dedicated server
 

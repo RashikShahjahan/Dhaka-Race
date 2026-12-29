@@ -375,9 +375,9 @@ Signal City::signalAt(int node, V2 approach, float time) const
     return phase < 15 ? Signal::Green : phase < 18 ? Signal::Amber : Signal::Red;
 }
 
-const vector<int>& Transport::localRoutes(CorridorCache& cache, int span) const
+const vector<int>& Transport::localRoutes(V2 centre, CorridorCache& cache, int span) const
 {
-    int x = int(std::floor(avatar.center.X / 16)), y = int(std::floor(avatar.center.Y / 16));
+    int x = int(std::floor(centre.X / 16)), y = int(std::floor(centre.Y / 16));
     if (cache.span == span && cache.x == x && cache.y == y)
         return cache.routes;
     cache.x = x;
@@ -399,31 +399,59 @@ const vector<int>& Transport::localRoutes(CorridorCache& cache, int span) const
     return ids;
 }
 
+bool Transport::nearPlayer(V2 point, float radius) const
+{
+    for (const auto& [key, actor] : players)
+        if (actor->outdoors() && (point - actor->origin()).length() <= radius)
+            return true;
+    return false;
+}
+
 void Transport::syncTraffic()
 {
-    if (avatar.inside || avatar.room || avatar.zoom >= 10)
+    bool refresh = refreshIn <= 0;
+    bool active = false;
+    for (const auto& [key, actor] : players)
+        if (actor->outdoors())
+        {
+            active = true;
+            if ((actor->trafficOrigin - actor->origin()).length() >= 4)
+                refresh = true;
+        }
+    if (!active)
     {
         traffic.clear();
         refreshIn = 0;
         return;
     }
-    float moved = (trafficOrigin - avatar.center).length();
-    if (refreshIn > 0 && moved < 4)
+    if (!refresh)
         return;
-    bool entering = moved > 32 || traffic.empty();
-    trafficOrigin = avatar.center;
+    std::erase_if(traffic, [&](const Vehicle& v) { return !nearPlayer(v.pos, 55); });
     refreshIn = 2;
-    std::erase_if(traffic, [&](const Vehicle& v) { return (v.pos - avatar.center).length() > 55; });
+    bool empty = traffic.empty();
+    for (auto& [key, actor] : players)
+        if (actor->outdoors())
+        {
+            bool entering = empty || (actor->trafficOrigin - actor->origin()).length() > 32;
+            actor->trafficOrigin = actor->origin();
+            promoteTraffic(*actor, entering);
+        }
+}
 
+void Transport::promoteTraffic(PlayerState& actor, bool entering)
+{
+    V2 centre = actor.origin();
+    size_t count = std::count_if(traffic.begin(), traffic.end(), [&](const Vehicle& v)
+                                { return (v.pos - centre).length() <= 55; });
     // Sample distant route traffic only on entry. Once promoted, a driver
     // retains its queue position even when outside the view frustum.
-    if (traffic.size() >= 160)
+    if (count >= 160)
         return;
     activeDrivers.assign(population.people.size() * 2, 0);
     for (const auto& v : traffic)
         activeDrivers[v.route] = 1;
     vector<std::pair<float, Vehicle>> arriving;
-    for (int id : localRoutes(driverRoutes, 3))
+    for (int id : localRoutes(centre, actor.driverRoutes, 3))
     {
         if (activeDrivers[id])
             continue;
@@ -442,7 +470,7 @@ void Transport::syncTraffic()
         v.pos = city.followStreet(route, v.distance, v.sign, TravelWay::Lane, v.dir);
         if (v.bus())
             v.riders = 6 + seed % 30;
-        float range = (v.pos - avatar.center).length();
+        float range = (v.pos - centre).length();
         if (range > 48 || (!entering && range < 32) || range < 1.15f)
             continue;
         v.driver.velocity *= sim.weather.trafficFactor();
@@ -452,7 +480,7 @@ void Transport::syncTraffic()
               { return std::pair(a.first, a.second.route) < std::pair(b.first, b.second.route); });
     for (auto& [range, v] : arriving)
     {
-        if (traffic.size() >= 160)
+        if (count >= 160)
             break;
         bool blocked = false;
         for (const auto& other : traffic)
@@ -468,12 +496,17 @@ void Transport::syncTraffic()
                 blocked = true;
         }
         if (!blocked)
+        {
             traffic.push_back(v);
+            ++count;
+        }
     }
 }
 
-bool Transport::launch()
+bool PlayerState::launch()
 {
+    auto& buses = world.transport.buses;
+    auto& budget = household.budget;
     if (preview.nodes.empty() || preview.length() < 300 || ownedLines() >= 6)
         return false;
     for (const auto& service : buses)
@@ -494,6 +527,7 @@ bool Transport::launch()
     budget.post(Account::Routes, -fee);
     line = int(buses.size());
     buses.push_back({std::move(preview)});
+    buses.back().owner = actorId;
     buses.back().indexStops(city);
     buses.back().driver.dwell = 6;
     preview = {};
@@ -512,8 +546,8 @@ void Transport::arrive(Bus& service)
     int pay = service.milliTaka / 1000;
     service.milliTaka %= 1000;
     service.earnings += pay;
-    if (!service.publicLine)
-        budget.post(Account::Bus, pay);
+    if (auto owner = players.find(service.owner); !service.publicLine && owner != players.end())
+        owner->second->household.budget.post(Account::Bus, pay);
     ++service.trips;
     service.sign = -service.sign;
     service.driver = {};
@@ -727,11 +761,18 @@ void Transport::trafficStep(float dt, float time, bool local)
         };
         if (local)
         {
-            if (avatar.driving)
-                for (float offset : {-.23f, 0.f, .23f})
-                    avoid(sedan.pos + sedan.dir * offset, .17f);
-            else if (avatar.tracked < 0 && avatar.bus < 0)
-                avoid(avatar.center, .1f);
+            for (const auto& [key, actor] : players)
+            {
+                if (!actor->outdoors())
+                    continue;
+                const auto& sedan = actor->sedan;
+                if (actor->avatar.driving)
+                    for (float offset : {-.23f, 0.f, .23f})
+                        avoid(sedan.pos + sedan.dir * offset, .17f);
+                else if (actor->avatar.riding < 0 && (!actor->offlineView ||
+                         (actor->avatar.tracked < 0 && actor->avatar.bus < 0)))
+                    avoid(actor->origin(), .1f);
+            }
             for (const auto& [id, mind] : population.nearby)
                 if (mind.task == Behaviour::Cross || mind.task == Behaviour::Walk ||
                     mind.task == Behaviour::SeekShelter || mind.task == Behaviour::LeaveShelter)

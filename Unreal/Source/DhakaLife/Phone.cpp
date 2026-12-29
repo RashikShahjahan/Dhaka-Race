@@ -25,11 +25,11 @@ constexpr App apps[] = {
 void GameUI::listAcquaintances()
 {
     directory.clear();
-    for (const auto& [key, m] : game.population.met)
+    for (const auto& [key, m] : game.player.met)
         if (key.first == game.household.selected && m.days)
             directory.push_back({Target::Resident, key.second, -1, {}, float(std::max(m.last, m.giftDay)),
                                  game.population.people[key.second].name + "   /   " + m.relationship() + (m.exchanged >= 0 ? "   /   Contact" : "")});
-    for (const auto& [key, history] : game.shops.customers)
+    for (const auto& [key, history] : game.player.customers)
     {
         if (key[0] != game.household.selected)
             continue;
@@ -51,7 +51,7 @@ void GameUI::listBusinesses()
     if (panel == Panel::Dinner)
     {
         origin = game.city.places[game.avatar.dest].spawn;
-        if (game.population.dinner.guest >= 0)
+        if (game.player.dinner.guest >= 0)
             return;
     }
     // Careers can offer several nearby branches of the same tea shop.
@@ -189,7 +189,7 @@ void GameUI::drawStall(float x, float y)
             stall.staffed = !stall.staffed;
             note = stall.staffed ? "Staff will sell while you’re away" : "Counter service is now up to you";
         }, !stall.staffed);
-        int interval = game.population.teaInterval();
+        int interval = game.player.teaInterval();
         line(433, !stall.stock ? "Sold out   /   Order more supplies" :
              stall.staffed && interval < stall.serviceInterval() ? "Cricket crowd   /   Orders every " + to_string(interval) + " min" :
              stall.staffed ? "Staff check for buyers every " + to_string(interval) + " min" :
@@ -211,15 +211,7 @@ void GameUI::attend(Gathering gathering)
         return;
     if (event.price)
         home.budget.post(Account::Food, -event.price);
-    for (int i = 0; i < StreetEvent::Minutes; ++i)
-    {
-        game.updateExposure(1);
-        game.minute(true, home.selected);
-    }
-    game.population.updatePeople();
-    game.population.nearby.clear();
-    game.transport.traffic.clear();
-    game.transport.refreshIn = 0;
+    game.skipMinutes(StreetEvent::Minutes, home.selected, StreetEvent::Minutes);
     member.joy += 10;
     member.social += event.price ? 5 : 12;
     if (event.price)
@@ -431,7 +423,7 @@ void GameUI::drawPhone()
             string rate = j == 0 ? (game.sim.speed ? "Pause" : "Play") : j == 1 ? "1x" :
                           j == 2 ? (game.avatar.inside ? "3x" : "8x") : (game.avatar.inside ? "8x" : "40x");
             c.button(
-                {j * 86.f, 552, 80, 33}, rate, [this, j]() { game.sim.speed = j ? j : (game.sim.speed ? 0 : 1); },
+                {j * 86.f, 552, 80, 33}, rate, [this, j]() { game.setSpeed(j ? j : (game.sim.speed ? 0 : 1)); },
                 game.sim.speed == j);
         }
         c.label({4, 591, 251, 36},
@@ -476,7 +468,7 @@ void GameUI::drawPhone()
         info(432, place.pastime + "   /   " + to_string(trip.duration) + " min   /   Tk " + to_string(trip.cost));
         half(0, 467, "Plan outing", schedule(trip));
         if (game.household.solo())
-            half(1, 467, "Find my car", pin(game.transport.sedan.pos, "Parked car"));
+            half(1, 467, "Find my car", pin(game.player.sedan.pos, "Parked car"));
         else
             half(1, 467, "Explore 3D", [this]() { game.explore(game.avatar.dest); }, true);
         if (waypointName == place.name)
@@ -508,8 +500,8 @@ void GameUI::drawPhone()
                 continue;
             auto pick = game.shops.localPick(stop, game.sim);
             const auto& item = game.city.catalog[pick.item];
-            auto history = game.shops.customers.find({home.selected, door.id, door.sign});
-            int price = history == game.shops.customers.end() ? item.price :
+            auto history = game.player.customers.find({home.selected, door.id, door.sign});
+            int price = history == game.player.customers.end() ? item.price :
                         history->second.price(game.sim.clock / 1440, item.price);
             float y = tea ? 129 : 340;
             c.rect({0, y, 338, 199}, pick.busy ? mint : 0xf9e6c4, 255, 14);
@@ -568,7 +560,7 @@ void GameUI::drawPhone()
         row(275, string("Join ") + Match::Names[match.sport] + " with a local", [this]() { joinMatch(-1); }, true);
         info(323, "Invite a contact   /   Wait included below", ink, 17);
         vector<int> contacts;
-        for (const auto& [key, memory] : game.population.met)
+        for (const auto& [key, memory] : game.player.met)
             if (key.first == home.selected && memory.exchanged >= 0)
                 contacts.push_back(key.second);
         if (contacts.empty())
@@ -710,21 +702,21 @@ void GameUI::drawPhone()
             row(122 + j * 46.f, a.label + "   /   " + to_string(a.minutes) + " min   /   Tk " + to_string(a.price),
                 [this, j]() { game.actions.choose(j); });
         }
-        info(311, "Bus lines   " + to_string(game.transport.ownedLines()) + " / 6 owned", ink, 19);
+        info(311, "Bus lines   " + to_string(game.player.ownedLines()) + " / 6 owned", ink, 19);
         if (!game.transport.buses.empty())
         {
-            const auto& b = game.transport.buses[game.transport.line];
-            bool aboard = game.avatar.riding >= 0 && game.avatar.bus == game.transport.line;
-            info(340, string(b.publicLine ? "Public " : "Line ") + to_string(game.transport.line + 1) + "   /   " + to_string(int(b.route.length())) +
+            const auto& b = game.transport.buses[game.player.line];
+            bool aboard = game.avatar.riding >= 0 && game.avatar.bus == game.player.line;
+            info(340, string(b.publicLine ? "Public " : "Line ") + to_string(game.player.line + 1) + "   /   " + to_string(int(b.route.length())) +
                           " m   /   " + busStatus(b, aboard));
             info(363, to_string(b.riders + int(aboard)) + " aboard   /   " + to_string(b.waiting.size()) + " waiting   /   " +
                       to_string(b.stops.size()) + " stops", teal, 14);
             info(382, to_string(b.trips) + " arrivals   /   Tk " + to_string(b.earnings) + " after costs", ink, 14);
             half(0, 402, "Next service",
-                 [this]() { game.transport.line = (game.transport.line + 1) % int(game.transport.buses.size()); });
+                 [this]() { game.player.line = (game.player.line + 1) % int(game.transport.buses.size()); });
             half(1, 402, "Fit route", [this]()
             {
-                const auto& pathNodes = game.transport.buses[game.transport.line].route.nodes;
+                const auto& pathNodes = game.transport.buses[game.player.line].route.nodes;
                 game.resetView();
                 if (game.household.solo())
                     game.avatar.beginPreview();
@@ -735,14 +727,15 @@ void GameUI::drawPhone()
                     game.avatar.zoom =
                         std::max(game.avatar.zoom, (game.city.nodes[n] * Units - game.avatar.center).length() * 1.28f);
             });
-            if (b.publicLine)
-                half(0, 450, "Pin terminal", pin(game.city.nodes[b.route.nodes.front()] * Units, "Public bus"));
+            if (b.owner != game.player.actorId)
+                half(0, 450, "Pin terminal", pin(game.city.nodes[b.route.nodes.front()] * Units,
+                                                 b.publicLine ? "Public bus" : "Bus terminal"));
             else
                 half(0, 450, "Retire without refund", [this]()
             {
                 if (game.avatar.riding >= 0)
                     game.actions.leaveBus();
-                game.transport.retire();
+                game.player.retire();
                 open(Panel::Lines);
             });
             half(1, 450, "Follow bus", [this]()
@@ -750,7 +743,7 @@ void GameUI::drawPhone()
                 game.resetView();
                 if (game.household.solo())
                     game.avatar.beginPreview();
-                game.avatar.bus = game.transport.line;
+                game.avatar.bus = game.player.line;
                 game.avatar.zoom = 1.58f;
             });
         }
@@ -762,7 +755,7 @@ void GameUI::drawPhone()
         }
         if (!game.transport.buses.empty())
         {
-            const auto& b = game.transport.buses[game.transport.line];
+            const auto& b = game.transport.buses[game.player.line];
             if (!b.passengers.empty() || !b.waiting.empty())
             {
                 int id = b.passengers.empty() ? b.waiting.front() : b.passengers.front();
@@ -773,7 +766,7 @@ void GameUI::drawPhone()
                 });
             }
         }
-        if (game.transport.ownedLines() < 6)
+        if (game.player.ownedLines() < 6)
             half(0, 515, "Run a bus line", [this]()
             {
                 game.resetView();
@@ -886,7 +879,7 @@ void GameUI::drawPhone()
         row(195, "Find local shops", go(Panel::Businesses));
         row(247, "Household bag   " + to_string(game.household.bag.size()) + " / " + to_string(Household::Capacity),
             [this]() { game.actions.openBag(); });
-        info(333, game.household.solo() ? game.city.places[game.city.home].name + " #" +
+        info(333, game.household.solo() ? game.city.places[game.household.profile.district].name + " #" +
             to_string(game.household.profile.building + 1) + " / " + PlayerProfile::styles[game.household.profile.apartment]
             : "Sadarghat apartment", ink, 19);
         row(379, "Decor and upgrades", go(Panel::Decor));
@@ -896,8 +889,8 @@ void GameUI::drawPhone()
         break;
     case Panel::Dinner:
     {
-        auto& plan = game.population.dinner;
-        const auto& last = game.population.receipt;
+        auto& plan = game.player.dinner;
+        const auto& last = game.player.receipt;
         const auto& guest = game.population.people[focus];
         title("Dinner with " + (plan.guest >= 0 ? game.population.people[plan.guest].name : guest.name));
         if (plan.guest >= 0)
@@ -912,7 +905,7 @@ void GameUI::drawPhone()
             if (plan.meal < 0)
                 row(254, "Cancel dinner", [this]()
                 {
-                    game.population.dinner = {};
+                    game.player.dinner = {};
                     game.population.scheduleMinute = -1;
                     open(Panel::None);
                     game.notices.news = "Dinner cancelled. You can arrange another time.";
@@ -927,13 +920,13 @@ void GameUI::drawPhone()
             else if (calendar.holiday && guest.family % 3 == 0)
                 info(121, "Family visits until 20:00");
             else
-                info(121, "Shared meals   /   " + to_string(game.population.met.at({game.household.selected, focus}).dinners) +
+                info(121, "Shared meals   /   " + to_string(game.player.met.at({game.household.selected, focus}).dinners) +
                           "   ·   Choose a time below");
             pages(int(directory.size()), 4, 353);
             for (int j = 0; j < 4 && page * 4 + j < int(directory.size()); ++j)
             {
                 auto p = directory[page * 4 + j];
-                int start = game.population.dinnerTime(focus, p.point);
+                int start = game.player.dinnerTime(focus, p.point);
                 float y = 155 + 48.f * j;
                 if (start < 0)
                     info(y, p.title + "   /   Busy tonight");
@@ -941,7 +934,9 @@ void GameUI::drawPhone()
                     row(y, p.title + "   /   " + timeOf(start) + "   /   " + to_string(int(p.score / Units)) + " m",
                         [this, p, start]()
                         {
-                            auto& d = game.population.dinner;
+                            if (game.population.reserved(focus))
+                                return;
+                            auto& d = game.player.dinner;
                             d = {focus, p.id, p.sign, start, -1, start + 60};
                             if (d.at(game.avatar.room.site, game.avatar.room.sign))
                                 d.player = game.sim.clock;
@@ -1199,16 +1194,16 @@ void GameUI::drawPhone()
     {
         title("Calendar");
         info(91, string(game.household.playerName()) + "   /   " + to_string(r.queue.size()) + " of 4 plans", ink, 19);
-        if (game.population.dinner.guest >= 0)
-            c.button({204, 89, 134, 34}, "Dinner " + timeOf(game.population.dinner.arrival), [this]()
+        if (game.player.dinner.guest >= 0)
+            c.button({204, 89, 134, 34}, "Dinner " + timeOf(game.player.dinner.arrival), [this]()
             {
-                focus = game.population.dinner.guest;
+                focus = game.player.dinner.guest;
                 open(Panel::Dinner);
             });
         if (!game.household.solo())
             c.button({204, 89, 134, 34}, "View " + string(names[1 - game.household.selected]),
                  [this]() { game.household.selected = 1 - game.household.selected; });
-        if (r.queue.empty() && game.population.dinner.guest < 0)
+        if (r.queue.empty() && game.player.dinner.guest < 0)
         {
             c.rect({0, 146, 338, 105}, mint, 255, 14);
             c.label({12, 157, 314, 31}, "No activities planned", 18, ink, true);
@@ -1315,8 +1310,8 @@ void GameUI::drawPhone()
     {
         const auto& person = game.population.people[focus];
         const auto& life = person.life;
-        auto it = game.population.met.find({game.household.selected, focus});
-        Memory m = it == game.population.met.end() ? Memory{} : it->second;
+        auto it = game.player.met.find({game.household.selected, focus});
+        Memory m = it == game.player.met.end() ? Memory{} : it->second;
         constexpr const char* traits[] = {"Outgoing", "Reserved", "Generous"};
         constexpr const char* goals[] = {"Save Tk", "School days", "Days out visiting", "Shopping days"};
         title(person.name);
@@ -1352,7 +1347,7 @@ void GameUI::drawPhone()
         else if (m.days && m.last < game.sim.clock / 1440 && person.activity != Sleeping)
             row(379, "Send a message", [this]()
             {
-                game.notices.news = game.population.greetResident(focus, true);
+                game.notices.news = game.player.greetResident(focus, true);
                 open(Panel::None);
                 game.notices.sound("chime");
             }, true);
@@ -1380,7 +1375,7 @@ void GameUI::drawPhone()
         title(panel == Panel::Day ? "Day schedule" : "Residents");
         auto& person = game.population.people[focus];
         info(93, person.name + "   /   " + to_string(person.age) + " years", ink, 20);
-        info(129, game.city.places[person.district].name + "   /   " + game.population.residentAction(focus).label);
+        info(129, game.city.places[person.district].name + "   /   " + game.population.residentAction(focus, game.player.actorId).label);
         info(158, person.current.route ? person.current.route->name : "At home");
         if (panel == Panel::Day)
         {

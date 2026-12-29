@@ -121,8 +121,8 @@ Plan Household::make(Task kind, int target) const
         {
             const auto& place = city.places.at(target);
             key = place.pastime == "Picnic" ? "paratha" : "milk-tea";
-            p.duration +=
-                int(std::ceil((city.places[city.home].point - place.point).length() * .006f * place.congestion(sim.clock)));
+            V2 origin = city.places[solo() ? profile.district : city.home].point;
+            p.duration += int(std::ceil((origin - place.point).length() * .006f * place.congestion(sim.clock)));
         }
         for (auto& item : city.catalog)
             if (item.id == key)

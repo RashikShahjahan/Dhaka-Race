@@ -97,7 +97,7 @@ V2 City::shopDoor(int site, int sign) const
 
 // Takeaway customers come from the neighbourhood's named profiles. The
 // current ten-minute window fixes demand while the player compares prices.
-int Population::teaBuyer() const
+int PlayerState::teaBuyer() const
 {
     const auto& stall = household.stall;
     if (!stall.ready() || !sim.openNow())
@@ -114,16 +114,16 @@ int Population::teaBuyer() const
     for (size_t i = 0; i < ids.size(); ++i)
     {
         int id = ids[(seed + i) % ids.size()];
-        const auto& person = people[id];
+        const auto& person = world.population.people[id];
         const auto& life = person.life;
-        if (person.age >= 18 && id != dinner.guest && life.wallet >= stall.price &&
+        if (person.age >= 18 && !world.population.reserved(id) && life.wallet >= stall.price &&
             life.orderDay != sim.clock / 1440 && life.inventory.size() < ResidentLife::Capacity)
             return id;
     }
     return -1;
 }
 
-bool Population::sellTea(int id, bool employee)
+bool PlayerState::sellTea(int id, bool employee)
 {
     auto& stall = household.stall;
     int buyer = teaBuyer();
@@ -132,7 +132,7 @@ bool Population::sellTea(int id, bool employee)
     auto item = std::find_if(city.catalog.begin(), city.catalog.end(), [](const Item& k) { return k.id == "milk-tea"; });
     if (item == city.catalog.end())
         return false;
-    auto& life = people[buyer].life;
+    auto& life = world.population.people[buyer].life;
     life.wallet -= stall.price;
     life.inventory.push_back(int(item - city.catalog.begin()));
     life.orderDay = sim.clock / 1440;
@@ -148,7 +148,7 @@ bool Population::sellTea(int id, bool employee)
     return true;
 }
 
-int Population::teaInterval() const
+int PlayerState::teaInterval() const
 {
     const auto& stall = household.stall;
     auto festival = sim.today().festival;
@@ -157,7 +157,7 @@ int Population::teaInterval() const
     return stall.serviceInterval() / (busy ? 2 : 1);
 }
 
-void Population::businessMinute()
+void PlayerState::businessMinute()
 {
     const auto& stall = household.stall;
     if (stall.staffed && stall.ready() && sim.openNow() && sim.clock % teaInterval() == 0)
@@ -172,9 +172,9 @@ int Shops::remainingStock(const Prompt& target, int item) const
     return std::max(0, capacity - (it == sold.end() ? 0 : it->second));
 }
 
-bool Shops::recordPurchase(int member, const Prompt& target, int item, int day)
+bool PlayerState::recordPurchase(int member, const Prompt& target, int item, int day)
 {
-    ++sold[{target.id, target.sign, item}];
+    ++world.shops.sold[{target.id, target.sign, item}];
     auto& history = customers[{member, target.id, target.sign}];
     history.product = item;
     if (history.last == day)

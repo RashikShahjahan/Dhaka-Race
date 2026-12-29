@@ -167,7 +167,7 @@ void Population::orderSnack(int id, int site)
         shop.sign = sign;
         for (int k : signs[sign].stock)
             if (city.catalog[k].edible() && city.catalog[k].price <= life.wallet &&
-                (!household.solo() || shops.remainingStock(shop, k)) &&
+                (!sim.culture || shops.remainingStock(shop, k)) &&
                 (choice < 0 || k == life.favourite ||
                  (choice != life.favourite && city.catalog[k].price < city.catalog[choice].price)))
             {
@@ -186,9 +186,9 @@ string City::keeper(int site, int sign) const
     return names[weatherSeed(sites[site].shopSeed() + 31 * sign) % std::size(names)];
 }
 
-string Population::greetResident(int id, bool message)
+string PlayerState::greetResident(int id, bool message)
 {
-    auto& p = people[id];
+    auto& p = world.population.people[id];
     auto& life = p.life;
     auto& memory = met[{household.selected, id}];
     int day = sim.clock / 1440;
@@ -221,7 +221,7 @@ string Population::greetResident(int id, bool message)
     memory.last = day;
     life.feel(6, -5, 1);
     if (referral >= 0)
-        return p.name + "   “" + people[referral].name + " told me about you!”";
+        return p.name + "   “" + world.population.people[referral].name + " told me about you!”";
     if (!message && memory.affinity >= 35 && !life.inventory.empty() && household.bag.size() < Household::Capacity &&
         (life.personality == Temperament::Generous || memory.affinity >= 70))
     {
@@ -252,9 +252,9 @@ string Population::greetResident(int id, bool message)
     return p.name + (memory.affinity >= 35 ? "   “There’s my friend!”" : "   “Good to see you again!”");
 }
 
-string Population::shareFood(int id, int slot)
+string PlayerState::shareFood(int id, int slot)
 {
-    auto& p = people[id];
+    auto& p = world.population.people[id];
     auto& memory = met.at({household.selected, id});
     int item = household.bag[slot];
     bool favourite = p.life.favourite == item;
@@ -267,9 +267,11 @@ string Population::shareFood(int id, int slot)
     return p.name + (favourite ? "   “You remembered my favourite!”" : "   “I’ll save it for later. Thank you!”");
 }
 
-int Population::dinnerTime(int id, V2 destination) const
+int PlayerState::dinnerTime(int id, V2 destination) const
 {
-    const auto& p = people[id];
+    if (world.population.reserved(id) && dinner.guest != id)
+        return -1;
+    const auto& p = world.population.people[id];
     int day = sim.clock / 1440 * 1440;
     // Allow time to get to the restaurant and back between scheduled visits.
     int travel = 5 + int((p.seat[0] - destination).length() / Units / 250);
@@ -291,14 +293,14 @@ int Population::dinnerTime(int id, V2 destination) const
     return -1;
 }
 
-int Population::customer(int site, int sign) const
+int PlayerState::customer(int site, int sign) const
 {
     if (!household.solo())
         return -1;
     if (dinner.at(site, sign))
         return dinner.seated(sim.clock) ? dinner.guest : -1;
     if (avatar.room.patron != -2)
-        return avatar.room.patron == dinner.guest ? -1 : avatar.room.patron;
+        return world.population.reserved(avatar.room.patron) ? -1 : avatar.room.patron;
     // Pick a local adult with a free evening. Keep the same table companion
     // through the conversation even when ordering tea advances the clock.
     const auto& building = city.sites[site];
@@ -312,29 +314,28 @@ int Population::customer(int site, int sign) const
     for (size_t j = 0; j < ids.size(); ++j)
     {
         int id = ids[(building.shopSeed() + j) % ids.size()];
-        const auto& p = people[id];
-        if (id != dinner.guest && p.age >= 18 && (p.activity == Home || p.activity == Eating) &&
+        const auto& p = world.population.people[id];
+        if (!world.population.reserved(id) && p.age >= 18 && (p.activity == Home || p.activity == Eating) &&
             dinnerTime(id, building.point) >= 0)
             return id;
     }
     return -1;
 }
 
-void Population::socialMinute()
+void PlayerState::socialMinute()
 {
-    auto& notices = household.notices;
     for (auto& [key, memory] : met)
         if (key.first == household.selected && memory.exchanged >= 0 && memory.exchanged + 30 == sim.clock &&
             dinner.guest < 0)
         {
             int id = key.second;
-            notices.news = people[id].name + (dinnerTime(id, avatar.location()) >= 0 ?
+            notices.news = world.population.people[id].name + (dinnerTime(id, avatar.location()) >= 0 ?
                 "   “Dinner tonight?”   P / Messages / Acquaintances" : "   “Busy tonight. Let’s talk tomorrow.”");
             notices.sound("chime");
         }
     if (dinner.guest < 0)
         return;
-    auto& guest = people[dinner.guest];
+    auto& guest = world.population.people[dinner.guest];
     if (sim.clock == dinner.arrival)
     {
         notices.news = guest.name + "   “I’m at the left table.”";

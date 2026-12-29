@@ -45,7 +45,7 @@ void StreetReplay::begin(Game& g, const string& condition)
     g.transport.commuteMinute(true);
     g.population.updatePeople();
     g.avatar.homeYaw = 0;
-    auto& car = g.transport.sedan;
+    auto& car = g.player.sedan;
     car.pos = street(-65, -2);
     car.dir = axis(-1);
     g.sim.speed = 0;
@@ -60,7 +60,7 @@ void StreetReplay::input(Game& g, Request& r)
     r.Horizontal = r.Vertical = 0;
     r.Dt = .05f;
     auto& a = g.avatar;
-    auto& car = g.transport.sedan;
+    auto& car = g.player.sedan;
     const auto& tea = g.city.guideDoor({g.city.home, true});
     auto key = [&](int k) { g.event({r.Width, r.Height, 1, k}); };
     auto next = [&]() { leg = Leg(leg + 1); elapsed = 0; };
@@ -198,7 +198,7 @@ void StreetReplay::input(Game& g, Request& r)
         if (along > -25) walk(street(-26, -7));
         else if (walk(street(-65, -7)))
         {
-            check(g.transport.besideCar());
+            check(g.player.besideCar());
             key(8);
             check(a.driving);
             next();
@@ -249,7 +249,7 @@ void StreetReplay::camera(Game& g) const
     }
     if (leg != Drive || lastDistance > 0) return;
     // Right-hand driver eye just behind the windshield.
-    auto& car = g.transport.sedan;
+    auto& car = g.player.sedan;
     g.scene.view(at(car.pos, .23f), car.dir.yaw(), 3, 1, false);
     g.scene.camera.Position = at(car.pos + car.dir.side() * .07f + car.dir * .08f,
                                  g.city.streetHeight(car.pos) + .21f);

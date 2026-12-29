@@ -363,15 +363,15 @@ static void replay(const string& data, const string& save, const string& conditi
     assert(ramp && covers && rack && wires);
     assert(condition != "day" || contacts >= 6);
     assert(shots == (shoulders ? 12 : 9) && game.avatar.inside && run.paid == c.catalog[item].price);
-    auto parked = game.transport.sedan.pos;
+    auto parked = game.player.sedan.pos;
     assert((parked - Banasree::street(135, -2)).length() < Units);
     game.saves.saveFile = save;
     assert(game.save());
-    game.transport.sedan.pos = {};
+    game.player.sedan.pos = {};
     game.household.budget.funds = 0;
     game.shops.sold.clear();
     assert(game.restore());
-    assert((game.transport.sedan.pos - parked).length() < .001f);
+    assert((game.player.sedan.pos - parked).length() < .001f);
     assert(game.household.budget.funds == cash - run.paid && game.shops.remainingStock(tea, item) == stock - 1);
     if (shoulders && condition == "day")
         checkInteriorCamera(game);
@@ -415,8 +415,8 @@ static void checkDistricts(const string& data, bool rain)
         g.avatar.shoulder = 1;
         float walked = advance(100);
         g.explore(i);
-        g.transport.sedan = {};
-        g.transport.initTransport(place.spawn);
+        g.player.sedan = {};
+        g.player.initTransport(place.spawn);
         g.event({1440, 900, 1, 8});
         assert(g.avatar.driving);
         float drove = advance(75);

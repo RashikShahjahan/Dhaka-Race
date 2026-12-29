@@ -44,8 +44,8 @@ bool SaveStore::save(const Game& game) const
         put(game.city.catalog[item].id);
     for (int item : game.household.outfit)
         put(item < 0 ? "-" : game.city.catalog[item].id);
-    put(game.population.met.size());
-    for (const auto& [key, m] : game.population.met)
+    put(game.player.met.size());
+    for (const auto& [key, m] : game.player.met)
         put(key.first, key.second, m.wave, m.first, m.last, m.days, m.affinity, m.giftDay,
             m.gift < 0 ? "-" : game.city.catalog[m.gift].id, m.exchanged, m.dinners, m.games);
     // World rebakes can reorder the site vector. Save the building footprint
@@ -69,8 +69,8 @@ bool SaveStore::save(const Game& game) const
         address(key[0], key[1]);
         put(game.city.catalog[key[2]].id, count);
     }
-    put(game.shops.customers.size());
-    for (const auto& [key, c] : game.shops.customers)
+    put(game.player.customers.size());
+    for (const auto& [key, c] : game.player.customers)
     {
         address(key[1], key[2]);
         put(key[0], c.first, c.last, c.days, game.city.catalog[c.product].id, c.regularFrom, c.teaDay);
@@ -125,13 +125,13 @@ bool SaveStore::save(const Game& game) const
         put("PLAYER", std::quoted(profile.name), std::quoted(profile.country), std::quoted(profile.occupation),
             profile.age, profile.district, profile.building, profile.apartment, profile.entrance.X,
             profile.entrance.Y, game.avatar.inside);
-        const auto& car = game.transport.sedan;
+        const auto& car = game.player.sedan;
         put("TRANSPORT", car.pos.X, car.pos.Y, car.dir.yaw());
         put("PANTRY", game.household.pantry.size());
         for (int item : game.household.pantry)
             put(game.city.catalog[item].id);
         put("DINNER");
-        for (const auto& d : {game.population.dinner, game.population.receipt})
+        for (const auto& d : {game.player.dinner, game.player.receipt})
         {
             put(d.guest);
             if (d.guest >= 0)
@@ -256,8 +256,8 @@ bool SaveStore::restore(Game& game) const
         item = int(it - game.city.catalog.begin());
         return true;
     };
-    decltype(game.population.met) meetings;
-    decltype(game.shops.customers) regulars;
+    decltype(game.player.met) meetings;
+    decltype(game.player.customers) regulars;
     auto lives = game.population.initialLives();
     int today = t / 1440;
     auto validDays = [today](int first, int last, int days)
@@ -685,10 +685,10 @@ bool SaveStore::restore(Game& game) const
     game.household.bag = std::move(items);
     game.household.outfit[0] = colours[0];
     game.household.outfit[1] = colours[1];
-    game.population.dinner = dinner;
-    game.population.receipt = receipt;
-    game.population.met = std::move(meetings);
-    game.shops.customers = std::move(regulars);
+    game.player.dinner = dinner;
+    game.player.receipt = receipt;
+    game.player.met = std::move(meetings);
+    game.player.customers = std::move(regulars);
     for (size_t i = 0; i < lives.size(); ++i)
     {
         auto& p = game.population.people[i];
@@ -715,12 +715,15 @@ bool SaveStore::restore(Game& game) const
     game.avatar.center = pos;
     game.avatar.yaw = angle;
     game.transport.buses = std::move(lines);
+    for (auto& bus : game.transport.buses)
+        if (!bus.publicLine)
+            bus.owner = game.player.actorId;
     game.avatar.previewing = false;
     game.avatar.driving = false;
     game.avatar.hire = {};
-    game.transport.sedan = car;
+    game.player.sedan = car;
     if (profile.active())
-        game.transport.initTransport(profile.entrance);
+        game.player.initTransport(profile.entrance);
     game.household.family[0] = std::move(residents[0]);
     game.household.family[1] = std::move(residents[1]);
     game.sim.fraction = fraction;
@@ -738,7 +741,7 @@ bool SaveStore::restore(Game& game) const
             game.population.people[i].missedOuting = true;
             game.population.people[i].second = {};
         }
-    game.transport.line = 0;
+    game.player.line = 0;
     game.transport.cycles = std::move(cycles);
     game.transport.syncRiders();
     game.population.updatePeople();

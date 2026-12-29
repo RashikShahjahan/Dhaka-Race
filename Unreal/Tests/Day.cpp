@@ -206,7 +206,7 @@ struct Day
         assert(g.actions.menu.target.kind == Target::Resident && g.actions.menu.target.id == guest);
         click("Introduce yourself");
         click("Exchange numbers");
-        assert(g.population.met.at({h.selected, guest}).exchanged == g.sim.clock);
+        assert(g.player.met.at({h.selected, guest}).exchanged == g.sim.clock);
         // Linger over tea while a bus passes the parked car.
         for (int i = 0; i < 60; i++)
             tick(.2f);
@@ -216,7 +216,7 @@ struct Day
 
     void board()
     {
-        auto& car = g.transport.sedan;
+        auto& car = g.player.sedan;
         move(car.pos + car.dir.side() * .37f, .055f);
         key(8);
         assert(a.driving);
@@ -225,7 +225,7 @@ struct Day
 
     void drive()
     {
-        auto& car = g.transport.sedan;
+        auto& car = g.player.sedan;
         auto& city = g.city;
         auto pos = [&]() { return car.pos * (1 / Units); };
         auto steering = [&]() { return std::remainder(car.dir.yaw() - Banasree::axis(1).yaw(), 360.f); };
@@ -382,7 +382,7 @@ struct Day
         click("Dinner plans");
         auto venue = g.menus.directory.at(0);
         click(venue.title);
-        assert(g.population.dinner.guest == guest);
+        assert(g.player.dinner.guest == guest);
         note("booked " + venue.title);
         key(5);
         bool ride = false;
@@ -408,12 +408,12 @@ struct Day
         }
         walkTo(venue.point - forward(g.city.sites[venue.id].yaw) * .25f);
         enter(venue);
-        int arrival = g.population.dinner.player;
+        int arrival = g.player.dinner.player;
         assert(arrival >= g.sim.clock - 1 && arrival <= g.sim.clock);
         note("at restaurant");
         table();
         choose(Verb::WaitDinner);
-        assert(g.sim.clock == g.population.dinner.arrival);
+        assert(g.sim.clock == g.player.dinner.arrival);
         tick();
         key(6);
         int cash = h.budget.funds;
@@ -423,7 +423,7 @@ struct Day
         assert(dish != menu.end());
         auto meal = choose(Verb::Eat, dish->index);
         auto bill = choose(Verb::Treat);
-        auto& receipt = g.population.receipt;
+        auto& receipt = g.player.receipt;
         assert(receipt.player == arrival && receipt.guest == guest && receipt.meal == meal.index);
         assert(receipt.paid == 2 * meal.price && bill.price == cash - h.budget.funds);
         assert(a.room.table == -1 && a.room.serving == meal.index);
@@ -507,8 +507,8 @@ struct Day
     {
         assert(g.sim.clock / 1440 == parkingTime / 1440 + 1);
         assert(g.sim.clock % 1440 == 360 && a.inside && !a.home.hall());
-        assert((g.transport.sedan.pos - parked).length() < .001f);
-        assert(h.budget.funds == 2500 - 20 - paidFare - g.population.receipt.paid - 385 - 908);
+        assert((g.player.sedan.pos - parked).length() < .001f);
+        assert(h.budget.funds == 2500 - 20 - paidFare - g.player.receipt.paid - 385 - 908);
         g.saves.saveFile = file;
         assert(g.save());
         Game next;
@@ -521,13 +521,13 @@ struct Day
         assert(player.looks[player.selected].dye == 5 && plan && plan->kind == Learn);
         assert(player.pantry == h.pantry && player.pantry.size() == 2 && player.bag.empty());
         assert(player.budget.funds == h.budget.funds);
-        assert((next.transport.sedan.pos - parked).length() < .001f && !next.avatar.driving);
+        assert((next.player.sedan.pos - parked).length() < .001f && !next.avatar.driving);
         auto key = std::make_pair(h.selected, guest);
-        const auto& contact = next.population.met.at(key);
-        assert(contact.exchanged == g.population.met.at(key).exchanged && contact.dinners == 1);
-        assert(contact.affinity == g.population.met.at(key).affinity);
-        const auto& before = g.population.receipt;
-        const auto& after = next.population.receipt;
+        const auto& contact = next.player.met.at(key);
+        assert(contact.exchanged == g.player.met.at(key).exchanged && contact.dinners == 1);
+        assert(contact.affinity == g.player.met.at(key).affinity);
+        const auto& before = g.player.receipt;
+        const auto& after = next.player.receipt;
         assert(after.guest == guest && after.meal == before.meal && after.paid == before.paid);
         assert(after.player == before.player && after.arrival == before.arrival && after.site == before.site);
         note("reload passed");
@@ -556,7 +556,7 @@ struct Day
         click(g.population.people[guest].name);
         click("Dinner plans");
         click("Not tonight");
-        assert(g.population.dinner.guest < 0);
+        assert(g.player.dinner.guest < 0);
         street(h.profile.entrance, .18f);
         tick();
         use("Enter home gate");
@@ -567,8 +567,8 @@ struct Day
         click("Messages");
         click("Acquaintances");
         click(g.population.people[guest].name);
-        const auto& contact = g.population.met.at({h.selected, guest});
-        assert(!contact.dinners && contact.exchanged >= 0 && g.population.dinner.guest < 0);
+        const auto& contact = g.player.met.at({h.selected, guest});
+        assert(!contact.dinners && contact.exchanged >= 0 && g.player.dinner.guest < 0);
         assert(g.population.people[guest].activity != Visiting);
         note("declined dinner in Adabar");
     }

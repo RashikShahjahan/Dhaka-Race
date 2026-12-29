@@ -1202,8 +1202,8 @@ void FDhakaStage::Tick(float Dt)
                     const auto& Person = Game.population.people[Id];
                     if (Person.age < 18 || Person.district != Game.city.home || Person.first.route || Person.nights)
                         continue;
-                    Game.population.greetResident(Id);
-                    Game.population.met.at({Game.household.selected, Id}).exchanged = Game.sim.clock;
+                    Game.player.greetResident(Id);
+                    Game.player.met.at({Game.household.selected, Id}).exchanged = Game.sim.clock;
                     if (UI.clubWait(Id) >= 0)
                         break;
                 }
@@ -1217,7 +1217,7 @@ void FDhakaStage::Tick(float Dt)
                               Frame == 120 ? Dhaka::Match::Carrom : Dhaka::Match::Badminton;
                 int Guest = -1;
                 if (Frame == 25)
-                    for (const auto& Entry : Game.population.met)
+                    for (const auto& Entry : Game.player.met)
                         if (UI.clubWait(Entry.first.second) >= 0)
                             Guest = Entry.first.second;
                 UI.joinMatch(Guest);
@@ -1330,7 +1330,7 @@ void FDhakaStage::Tick(float Dt)
             const int Frame = ++SmokeFrame;
             Input.Dt = .05f;
             auto& Room = Game.avatar.room;
-            auto& Plan = Game.population.dinner;
+            auto& Plan = Game.player.dinner;
             auto Choose = [&](Dhaka::Verb Verb)
             {
                 const auto& Choices = Game.actions.menu.actions;
@@ -1397,7 +1397,7 @@ void FDhakaStage::Tick(float Dt)
                         FString::Printf(TEXT("Social-%03d.png"), Frame), false, false);
             if (Frame == 120)
             {
-                UE_LOG(LogTemp, Display, TEXT("Social playtest bill Tk %d"), Game.population.receipt.bill);
+                UE_LOG(LogTemp, Display, TEXT("Social playtest bill Tk %d"), Game.player.receipt.bill);
                 Game.quit = true;
             }
         }
@@ -1471,7 +1471,7 @@ void FDhakaStage::Tick(float Dt)
         {
             const int Frame = ++SmokeFrame;
             auto& Avatar = Game.avatar;
-            auto& Car = Game.transport.sedan;
+            auto& Car = Game.player.sedan;
             auto Key = [&](int Code) { Game.event({Input.Width, Input.Height, 1, Code}); };
             Input.Dt = .05f;
             Input.Vertical = Frame >= 26 && Frame < 55 ? 1 : 0;

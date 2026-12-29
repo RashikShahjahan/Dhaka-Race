@@ -81,9 +81,12 @@ void CharacterSetup::finish(Game& game)
 {
     auto& h = game.household;
     auto& p = h.profile;
-    game.sim.culture = true;
-    game.population.planDay();
-    game.city.home = p.district;
+    if (game.standalone())
+    {
+        game.sim.culture = true;
+        game.population.planDay();
+        game.city.home = p.district;
+    }
     const auto& site = game.city.sites[homes[p.district][p.building]];
     p.entrance = game.transport.nearestSidewalk(site.point);
     p.age = std::stoi(age);
@@ -93,7 +96,7 @@ void CharacterSetup::finish(Game& game)
     constexpr int furniture[] = {0, 3, 27};
     h.upgrades = furniture[p.apartment];
     game.explore(p.district);
-    game.transport.initTransport(p.entrance);
+    game.player.initTransport(p.entrance);
     game.avatar.center = p.entrance;
     game.avatar.inside = true;
     game.notices.news = "Welcome to " + game.city.places[p.district].name + "   /   WASD to walk   /   E at the front door";

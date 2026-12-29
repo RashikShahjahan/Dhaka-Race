@@ -27,6 +27,7 @@ inline int renderPercent(int choice, float width, float height)
     const float ratio = (2304.f * 1440.f) / std::max(1.f, width * height);
     return std::clamp(int(std::round(100.f * std::sqrt(ratio))), 50, 100);
 }
+using PlayerId = uint64_t; // Session-local. Zero means no player.
 struct Request
 {
     int Width = 0, Height = 0, Kind = 0, Key = 0, Button = 0;
@@ -567,6 +568,7 @@ enum class Behaviour { Walk, Check, Yield, Cross, Greet, Converse, Browse, Order
 struct ResidentState
 {
     int departure = -1, partner = -1, shop = -1;
+    PlayerId greeting = 0;
     int walkingWith = -1;
     float pace = 1.5f, separation = 0;
     Behaviour task = Behaviour::Walk;
@@ -601,6 +603,7 @@ struct Bus
     vector<int> stops{}, waiting{}, passengers{};
     std::unordered_map<int, StopLink> catchment{};
     bool publicLine = false;
+    PlayerId owner = 0;
     int receipts = 0;
     void indexStops(const City& city);
     double riderOffset = 0; // passenger-metres relative to carrying today's load from the terminal

@@ -94,7 +94,7 @@ static void verifySpeech()
             string path = string("Data/Media/Dialogue/") + voice.name + "/" + Dialogue::files[i] + ".wav";
             assert(std::ifstream(path, std::ios::binary | std::ios::ate).tellg() > 44100);
         }
-    assert(g.menus.panel == Panel::None && g.population.met.empty());
+    assert(g.menus.panel == Panel::None && g.player.met.empty());
     // A click on the walker opens the same conversation without the rain topic.
     g.sim.weather.rain = 0;
     g.menus.hud();

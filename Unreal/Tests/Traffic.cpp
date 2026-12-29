@@ -363,7 +363,7 @@ static void parkingTests(Game& g)
                 assert(g.actions.prompt.kind == Target::Rickshaw && g.actions.prompt.id == index);
             }
         }
-        auto& car = g.transport.sedan;
+        auto& car = g.player.sedan;
         car = Vehicle{0, 38};
         car.dir = forward(first.yaw);
         car.pos = first.point - car.dir * 1.25f - out * .1f;
@@ -371,7 +371,7 @@ static void parkingTests(Game& g)
         input.Vertical = 1;
         input.Dt = .2f;
         for (int j = 0; j < 12; ++j)
-            g.transport.drive(input);
+            g.player.drive(input);
         float gap = (first.point - car.pos).dot(car.dir);
         assert(gap < 1 && gap > first.d * .5f + .38f);
     }

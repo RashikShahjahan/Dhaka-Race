@@ -450,7 +450,7 @@ void Soundscape::update(const Game& g, float dt, float duck)
                 motors.push_back({total, first, scene.size()});
         };
         if (g.avatar.driving)
-            vehicle(300000, g.transport.sedan.pos, 38, g.transport.sedan.driver);
+            vehicle(300000, g.player.sedan.pos, 38, g.player.sedan.driver);
         for (const auto& car : g.transport.traffic)
             vehicle(car.route, car.pos, car.model, car.driver);
         for (int i = 0; i < int(g.transport.buses.size()); ++i)

@@ -9,12 +9,14 @@ using namespace Dhaka;
 int main()
 {
     static_assert(!std::is_copy_constructible_v<Household>);
-    City city;
+    CitySimulation world;
+    PlayerState player{world};
+    auto& city = world.city;
     city.catalog.push_back({"Tea", "drink", "milk-tea", 20});
-    SimulationClock sim;
-    Feedback notices;
-    Household household{city, sim, notices};
-    Household other{city, sim, notices};
+    auto& sim = world.sim;
+    auto& notices = player.notices;
+    auto& household = player.household;
+    Household other{city, sim, notices, world.shops};
     auto& budget = household.budget;
 
     // Queued purchases reserve money for either housemate. Transfers never count as income.
@@ -67,21 +69,21 @@ int main()
     other.deliveries = 30;
     assert(other.courierLevel() == 7);
 
-    Shops shops{city};
+    auto& shops = world.shops;
     Prompt counter;
     counter.id = 17;
     counter.sign = 2;
-    assert(!shops.recordPurchase(0, counter, 0, 1));
-    assert(!shops.recordPurchase(0, counter, 0, 1));
+    assert(!player.recordPurchase(0, counter, 0, 1));
+    assert(!player.recordPurchase(0, counter, 0, 1));
     assert(shops.remainingStock(counter, 0) == 3);
-    assert(!shops.recordPurchase(1, counter, 0, 2));
-    assert(!shops.recordPurchase(0, counter, 0, 2));
-    assert(shops.recordPurchase(0, counter, 0, 3));
-    const auto& history = shops.customers.at({0, 17, 2});
+    assert(!player.recordPurchase(1, counter, 0, 2));
+    assert(!player.recordPurchase(0, counter, 0, 2));
+    assert(player.recordPurchase(0, counter, 0, 3));
+    const auto& history = player.customers.at({0, 17, 2});
     assert(history.price(3, 20) == 20 && history.price(4, 20) == 18);
-    assert(!shops.customers.at({1, 17, 2}).regular(4));
+    assert(!player.customers.at({1, 17, 2}).regular(4));
 
-    Player avatar;
+    auto& avatar = player.avatar;
     Request input;
     input.Dt = .1f;
     input.Vertical = 1;
@@ -95,8 +97,8 @@ int main()
     avatar.transfer = {};
     assert(avatar.onFoot());
 
-    Population population{city, sim, avatar, household, shops};
-    Transport transport{city, sim, population, avatar, budget, notices};
+    auto& population = world.population;
+    auto& transport = world.transport;
     city.nodes = {{0, 0}, {60, 0}, {560, 0}, {1060, 0}, {1560, 0}, {2060, 0}, {2120, 0}};
     for (int k = 0; k < 6; ++k)
         city.edges.insert(city.edges.end(), {k, k + 1, 3});
@@ -104,10 +106,10 @@ int main()
     city.prepareTraffic();
     city.cols = city.rows = 2;
     city.density.assign(4, 140000);
-    transport.preview = city.path(1, 5);
-    assert(!transport.launch());
-    budget.post(Account::Work, transport.launchFee());
-    assert(transport.launch() && !budget.available());
+    player.preview = city.path(1, 5);
+    assert(!player.launch());
+    budget.post(Account::Work, player.launchFee());
+    assert(player.launch() && !budget.available());
     auto& bus = transport.buses.front();
     assert(bus.riders == 0 && bus.stops.size() == 5);
     transport.arrive(bus);
@@ -171,19 +173,19 @@ int main()
     minute();
     assert(first.journey.distance > 0 && first.life.wallet == 115);
     // A second feasible service wins after yesterday's delayed ride.
-    transport.preview = city.path(0, 6);
-    budget.post(Account::Work, transport.launchFee());
-    assert(transport.launch());
+    player.preview = city.path(0, 6);
+    budget.post(Account::Work, player.launchFee());
+    assert(player.launch());
     sim.clock = 2 * 1440 + first.first.start;
     first.journey = {};
     transport.commuteMinute();
     assert(first.journey.leg == Stage::Approach && first.journey.line == 1);
     minute();
     assert(first.journey.leg == Stage::OnBus && first.life.wallet == 105);
-    transport.line = 0;
-    transport.retire();
+    player.line = 0;
+    player.retire();
     assert(first.journey.line == 0 && transport.buses.front().passengers.front() == 0);
-    transport.retire();
+    player.retire();
     assert(transport.buses.empty() && first.life.wallet == 115 && first.journey.line == -1);
     assert(first.journey.result.missed && !first.journey.riding());
     std::cout << "Passed isolated movement, household, budget, shop and transport checks\n";

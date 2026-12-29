@@ -76,11 +76,11 @@ void Interactions::converse(Prompt speaker)
     auto& actions = menu.actions;
     if (t.kind == Target::Resident)
     {
-        auto it = game.population.met.find({game.household.selected, t.id});
+        auto it = game.player.met.find({game.household.selected, t.id});
         auto& person = game.population.people[t.id];
-        Memory m = it == game.population.met.end() ? Memory{} : it->second;
+        Memory m = it == game.player.met.end() ? Memory{} : it->second;
         menu.detail = string(m.relationship()) + "   /   " + game.city.places[person.district].name + "   /   " +
-                      game.population.residentAction(t.id).label;
+                      game.population.residentAction(t.id, game.player.actorId).label;
         if (m.last != game.sim.clock / 1440)
             actions.push_back({Verb::Greet, !m.days ? "Introduce yourself" : "Catch up"});
         else
@@ -162,7 +162,7 @@ void Interactions::interact()
     if (t.kind == Target::Bus)
     {
         auto& service = game.transport.buses[t.id];
-        if (service.riders >= Bus::Capacity)
+        if (service.riders + game.transport.passengers(t.id) >= Bus::Capacity)
         {
             menu.detail = "Full bus   /   Wait for the next service";
             return;
@@ -214,8 +214,8 @@ void Interactions::interact()
             actions.push_back({Verb::Rest, "Rest in the lobby", -1, 0, 15});
         }
         int day = game.sim.clock / 1440;
-        auto found = game.shops.customers.find({game.household.selected, t.id, t.sign});
-        Customer history = found == game.shops.customers.end() ? Customer{} : found->second;
+        auto found = game.player.customers.find({game.household.selected, t.id, t.sign});
+        Customer history = found == game.player.customers.end() ? Customer{} : found->second;
         bool regular = history.regular(day);
         if (!store.stock.empty())
         {
@@ -231,8 +231,8 @@ void Interactions::interact()
         }
         if (t.kind == Target::Table && t.point.X < 0 && game.household.solo())
         {
-            auto& plan = game.population.dinner;
-            int id = game.population.customer(t.id, t.sign);
+            auto& plan = game.player.dinner;
+            int id = game.player.customer(t.id, t.sign);
             if (id >= 0)
                 actions.push_back({Verb::Talk, "Talk to " + game.population.people[id].name, id});
             if (plan.at(t.id, t.sign) && game.sim.clock < plan.arrival)
@@ -257,7 +257,7 @@ void Interactions::interact()
                 if (stall.at(t.id, t.sign))
                 {
                     actions.push_back({Verb::ManageStall, "Manage tea stall   /   " + to_string(stall.stock) + " cups"});
-                    int buyer = game.population.teaBuyer();
+                    int buyer = game.player.teaBuyer();
                     if (stall.ready() && buyer < 0)
                         menu.detail = "No local orders right now   /   Try again later";
                     if (buyer >= 0)
@@ -499,7 +499,7 @@ void Interactions::choose(int action)
     auto& member = game.household.family[game.household.selected];
     int k = c.index;
     auto& note = menu.feedback;
-    auto& plan = game.population.dinner;
+    auto& plan = game.player.dinner;
     bool shared = c.verb == Verb::Treat || c.verb == Verb::Split;
     const bool purchase = shared || c.verb == Verb::Eat || c.verb == Verb::Pack || c.verb == Verb::Serve;
     if (purchase && !game.sim.openNow())
@@ -598,7 +598,7 @@ void Interactions::choose(int action)
             note = "Finish your plans before serving";
             return;
         }
-        if (!game.population.sellTea(k, false))
+        if (!game.player.sellTea(k, false))
         {
             note = "No order available";
             return;
@@ -619,7 +619,7 @@ void Interactions::choose(int action)
         Dialogue::reply(game, menu, action);
         return;
     case Verb::Exchange:
-        game.population.met.at({game.household.selected, t.id}).exchanged = game.sim.clock;
+        game.player.met.at({game.household.selected, t.id}).exchanged = game.sim.clock;
         result = "Number saved   /   P → Messages → Acquaintances";
         clip = Clip::Wave;
         break;
@@ -737,19 +737,19 @@ void Interactions::choose(int action)
         if (shared)
         {
             auto& guest = game.population.people[plan.guest];
-            auto& m = game.population.met.at({game.household.selected, plan.guest});
+            auto& m = game.player.met.at({game.household.selected, plan.guest});
             plan.meal = k;
             plan.paid = c.price;
             plan.bill = c.verb == Verb::Split ? 2 * c.price : c.price;
             plan.until = game.sim.clock + 25;
-            game.population.receipt = plan;
+            game.player.receipt = plan;
             guest.life.wallet -= plan.bill - plan.paid;
             guest.life.feel(12, -8);
             member.social += 30;
             member.joy += 12;
             ++m.dinners;
             m.affinity = std::min(100, m.affinity + 25);
-            game.shops.recordPurchase(game.household.selected, t, k, game.sim.clock / 1440);
+            game.player.recordPurchase(game.household.selected, t, k, game.sim.clock / 1440);
             result = "Shared " + game.city.catalog[k].name + " with " + guest.name;
             break;
         }
@@ -759,11 +759,13 @@ void Interactions::choose(int action)
     case Verb::Wear:
     case Verb::Gift:
     {
+        if (size_t(k) >= game.household.bag.size())
+            return;
         const int bagItem = game.household.bag[k];
         if (c.verb == Verb::Wear)
         {
-            game.household.outfit[game.household.selected] = game.household.bag[k];
-            game.household.looks[game.household.selected].dye = 0;
+            if (!game.player.wear(k))
+                return;
             note = "Wearing " + c.label + " colours";
         }
         else if (c.verb == Verb::Use)
@@ -778,7 +780,8 @@ void Interactions::choose(int action)
             game.household.family[1 - game.household.selected].clamp();
             note = "Gift given   /   Bond " + to_string(game.household.bond);
         }
-        game.household.bag.erase(game.household.bag.begin() + k);
+        if (c.verb != Verb::Wear)
+            game.household.bag.erase(game.household.bag.begin() + k);
         game.notices.sound(c.verb == Verb::Use ? (game.city.catalog[bagItem].category == "drink" ? "sip" : "bite")
                                                : "chime");
         refreshBag();
@@ -789,11 +792,11 @@ void Interactions::choose(int action)
         game.menus.open(Panel::Profile);
         return;
     case Verb::Share:
-        result = game.population.shareFood(t.id, k);
+        result = game.player.shareFood(t.id, k);
         member.social += 5;
         break;
     case Verb::AcceptTea:
-        game.shops.customers.at({game.household.selected, t.id, t.sign}).teaDay = game.sim.clock / 1440;
+        game.player.customers.at({game.household.selected, t.id, t.sign}).teaDay = game.sim.clock / 1440;
         member.social += 20;
         member.joy += 12;
         clip = Clip::StandTalk;
@@ -814,9 +817,9 @@ void Interactions::choose(int action)
         }
         member.social += 12;
         member.clamp();
-        const auto it = game.population.met.find({game.household.selected, t.id});
-        bool returning = it != game.population.met.end() && it->second.days;
-        result = game.population.greetResident(t.id);
+        const auto it = game.player.met.find({game.household.selected, t.id});
+        bool returning = it != game.player.met.end() && it->second.days;
+        result = game.player.greetResident(t.id);
         // Refresh relationship actions in place while the speaker is still here.
         converse(t);
         menu.detail = result;
@@ -868,6 +871,9 @@ void Interactions::choose(int action)
         clip = Clip::Idle;
         break;
     case Verb::Board:
+        if (size_t(t.id) >= game.transport.buses.size() ||
+            game.transport.buses[t.id].riders + game.transport.passengers(t.id) >= Bus::Capacity)
+            return;
         game.avatar.bus = t.id;
         game.avatar.zoom = 1.85f;
         game.avatar.riding = game.transport.buses[game.avatar.bus].trips;
@@ -915,7 +921,7 @@ void Interactions::choose(int action)
         result = "Fresh trim   /   Clean and happy";
         break;
     }
-    if (purchase && game.shops.recordPurchase(game.household.selected, t, k, game.sim.clock / 1440))
+    if (purchase && game.player.recordPurchase(game.household.selected, t, k, game.sim.clock / 1440))
         result = game.city.keeper(t.id, t.sign) + "   “You’re a regular! 10% off from tomorrow.”";
     if (c.price && c.verb != Verb::Deposit)
     {
@@ -938,20 +944,10 @@ void Interactions::choose(int action)
     }
     game.menus.open(Panel::None);
     int elapsed = game.avatar.hire.nodes.empty() ? c.minutes : 0;
-    for (int i = 0; i < elapsed; ++i)
-    {
-        game.updateExposure(1, c.verb == Verb::Ride);
-        game.minute(true, c.verb == Verb::Shift ? game.household.selected : -1);
-        game.population.updatePeople();
-    }
+    game.skipMinutes(elapsed, c.verb == Verb::Shift ? game.household.selected : -1,
+                     c.verb == Verb::Ride ? 0 : elapsed);
     if (c.verb == Verb::Shift)
         game.household.budget.post(Account::Work, Economy::ShiftPay);
-    if (elapsed)
-    {
-        game.population.nearby.clear();
-        game.transport.traffic.clear();
-        game.transport.refreshIn = 0;
-    }
     game.avatar.gesture = clip;
     game.avatar.gestureYaw = (t.point - (game.avatar.room ? game.avatar.room.pos : game.avatar.center)).yaw();
     game.avatar.interactionPoint = t.point;

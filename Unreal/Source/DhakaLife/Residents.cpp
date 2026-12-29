@@ -154,8 +154,8 @@ void advance(const Population& group, const Transport& transport, int id, Citize
              mind.task == Behaviour::Order || mind.task == Behaviour::Greet)
     {
         bool valid = mind.task == Behaviour::Converse ? group.nearby.count(mind.partner) != 0
-                     : mind.task == Behaviour::Greet ? group.avatar.tracked < 0 && group.avatar.bus < 0 &&
-                                                       (p.pos - group.avatar.center).length() < 1.2f
+                     : mind.task == Behaviour::Greet ? group.players.contains(mind.greeting) &&
+                        (p.pos - group.players.at(mind.greeting)->origin()).length() < 1.2f
                                                     : true;
         if (valid && canWait && elapsed < mind.until && group.sim.weather.rain < .56f)
         {
@@ -316,36 +316,57 @@ bool Transport::findShelter(V2 feet, V2& shelter, const vector<V2>& reserved, Wa
 
 void Population::updateResidents(const Transport& transport)
 {
-    if (avatar.inside || avatar.room || avatar.zoom >= 10)
+    vector<V2> origins;
+    for (const auto& [key, actor] : players)
+    {
+        if (!actor->outdoors())
+            continue;
+        V2 point = actor->origin();
+        const int tracked = actor->avatar.tracked;
+        if (actor->offlineView && tracked >= 0)
+        {
+            const auto& person = people[tracked];
+            point = person.companion >= 0 && person.activity == Travel ? people[person.companion].pos : person.pos;
+        }
+        origins.push_back(point);
+    }
+    if (origins.empty())
     {
         nearby.clear();
         return;
     }
-    V2 origin = avatar.tracked >= 0 ? people[avatar.tracked].pos : avatar.center;
-    if (avatar.tracked >= 0 && people[avatar.tracked].companion >= 0 && people[avatar.tracked].activity == Travel)
-        origin = people[people[avatar.tracked].companion].pos;
+    auto distanceSquared = [&](V2 point)
+    {
+        float best = 1e30f;
+        for (V2 origin : origins)
+        {
+            V2 d = point - origin;
+            best = std::min(best, d.dot(d));
+        }
+        return best;
+    };
     // Promote outside the draw radius and release a little farther away.
     for (int i : travellers)
     {
         auto& p = people[i];
         if (p.companion >= 0)
             continue;
-        V2 d = p.pos - origin;
+        float distance = distanceSquared(p.pos);
         if (p.journey.leg != JourneyStage::None)
         {
             auto leg = p.journey.leg;
-            if (d.dot(d) < 14 * 14 && (leg == JourneyStage::Walk || leg == JourneyStage::Approach ||
+            if (distance < 14 * 14 && (leg == JourneyStage::Walk || leg == JourneyStage::Approach ||
                                        leg == JourneyStage::LastWalk))
                 p.pos = transport.avoidPuddle(p.pos, p.dir);
             continue;
         }
-        if (d.dot(d) < 14 * 14)
+        if (distance < 14 * 14)
             nearby.try_emplace(i);
     }
     for (auto it = nearby.begin(); it != nearby.end();)
     {
         const auto& p = people[it->first];
-        if (p.activity != Travel || p.journey.leg != JourneyStage::None || (p.pos - origin).length() > 22)
+        if (p.activity != Travel || p.journey.leg != JourneyStage::None || distanceSquared(p.pos) > 22 * 22)
             it = nearby.erase(it);
         else
             ++it;
@@ -391,23 +412,29 @@ void Population::updateResidents(const Transport& transport)
         }
         if (mind.task == Behaviour::Converse)
             continue;
-        V2 player = avatar.center - p.pos;
-        if (avatar.onFoot() && player.length() > .24f && player.length() < .65f && player.dot(p.dir) > 0)
+        for (auto& [key, actor] : players)
         {
-            auto it = met.find({household.selected, id});
-            bool known = it != met.end() && (it->second.days || it->second.wave >= 0);
+            V2 gap = actor->origin() - p.pos;
+            if (!actor->pedestrian() || gap.length() <= .24f || gap.length() >= .65f || gap.dot(p.dir) <= 0)
+                continue;
+            auto contact = std::pair{actor->household.selected, id};
+            auto it = actor->met.find(contact);
+            bool known = it != actor->met.end() && (it->second.days || it->second.wave >= 0);
             if (known || (!p.life.tense() && p.life.personality != Temperament::Reserved))
             {
-                auto& memory = met[{household.selected, id}];
+                auto& memory = actor->met[contact];
                 if (memory.wave != sim.clock / 1440)
                 {
                     memory.wave = sim.clock / 1440;
                     p.life.feel(known ? 3 : 1, known ? -2 : 0);
                 }
-                stop(mind, Behaviour::Greet, player.unit(), memory.affinity >= 35 ? .4f : known ? .32f : .22f);
-                continue;
+                mind.greeting = key;
+                stop(mind, Behaviour::Greet, gap.unit(), memory.affinity >= 35 ? .4f : known ? .32f : .22f);
+                break;
             }
         }
+        if (mind.task == Behaviour::Greet)
+            continue;
         if (mind.elapsed >= mind.nextShopCheck && sim.openNow() &&
             (p.current.purpose == Shopping || p.current.purpose == Visiting))
         {
@@ -480,7 +507,7 @@ ResidentAction Population::walkingAction(int profile, int seed) const
     return {Clip::Walk, "Walking"};
 }
 
-ResidentAction Population::residentAction(int id) const
+ResidentAction Population::residentAction(int id, PlayerId viewer) const
 {
     const auto& p = people[id];
     if (p.activity == Travel)
@@ -523,7 +550,11 @@ ResidentAction Population::residentAction(int id) const
         case Behaviour::Cross: return {Clip::Walk, "Crossing the road"};
         case Behaviour::Greet:
         {
-            auto memory = met.find({household.selected, id});
+            auto actor = players.find(it->second.greeting);
+            if (actor == players.end() || actor->first != viewer)
+                return {Clip::Wave, "Saying hello"};
+            const auto& met = actor->second->met;
+            auto memory = met.find({actor->second->household.selected, id});
             if (memory != met.end())
             {
                 const auto& m = memory->second;

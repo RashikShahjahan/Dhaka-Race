@@ -5,7 +5,7 @@ namespace Dhaka
 void Population::planDay()
 {
     scheduleMinute = -1;
-    household.planSupply();
+    shops.planSupply(sim);
     int day = sim.clock / 1440;
     const auto calendar = sim.today();
     const auto festival = calendar.festival.venue ? city.gathering(calendar.festival, V2{}) : Gathering{};
@@ -238,10 +238,15 @@ void Population::updatePeople()
             }
             if (j.leg != JourneyStage::OnBus && j.leg != JourneyStage::Queue)
                 p.pos = p.seat[p.station()];
-            if (dinner.seated(sim.clock) && &p == &people[dinner.guest])
+            for (const auto& [id, player] : players)
             {
-                p.pos = city.sites[dinner.site].point;
-                p.activity = Visiting;
+                const auto& dinner = player->dinner;
+                if (dinner.seated(sim.clock) && &p == &people[dinner.guest])
+                {
+                    p.pos = city.sites[dinner.site].point;
+                    p.activity = Visiting;
+                    break;
+                }
             }
             if (p.activity == Travel)
                 travellers.push_back(int(&p - people.data()));

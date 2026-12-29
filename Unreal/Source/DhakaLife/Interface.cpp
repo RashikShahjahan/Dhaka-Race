@@ -38,7 +38,7 @@ void GameUI::open(Panel next)
             game.actions.listBanking();
         else
         {
-            game.transport.line = std::clamp(game.transport.line, 0, std::max(0, int(game.transport.buses.size()) - 1));
+            game.player.line = std::clamp(game.player.line, 0, std::max(0, int(game.transport.buses.size()) - 1));
             if (game.avatar.onFoot())
                 game.actions.listFares();
         }
@@ -228,8 +228,8 @@ void GameUI::hud()
                 label({b.X + 6, b.Y, b.W - 12, b.H}, place.name, 16, paper, true);
             }
         }
-        if (game.transport.firstStop >= 0)
-            point(game.city.nodes[game.transport.firstStop] * Units, 15, teal);
+        if (game.player.firstStop >= 0)
+            point(game.city.nodes[game.player.firstStop] * Units, 15, teal);
         auto route = [&](const Route& r, int color)
         {
             if (r.nodes.empty())
@@ -258,7 +258,7 @@ void GameUI::hud()
             V2 direction{};
             point(game.city.busPosition(b, direction), 14, gold);
         }
-        route(game.transport.preview, 0xc24e35);
+        route(game.player.preview, 0xc24e35);
         if (!waypointName.empty())
         {
             canvas.pin(game.scene.project(at(waypoint)) * (1 / ui), 36);
@@ -316,7 +316,7 @@ void GameUI::hud()
         {
             canvas.iconButton({left, row, 112, 43}, Icon::Phone, "Phone", [this]() { open(Panel::Phone); });
             canvas.iconButton({left + 120, row, 112, 43}, Icon::Wallet, "Wallet", [this]() { open(Panel::Budget); });
-            string address = game.city.places[game.city.home].name + " #" +
+            string address = game.city.places[game.household.profile.district].name + " #" +
                              to_string(game.household.profile.building + 1);
             canvas.iconButton({left + 240, row, 190, 43}, Icon::Keys, "Keys / " + address, [this]() { game.toggleHome(); });
             row += 54;
@@ -557,7 +557,7 @@ void GameUI::findSpeakers()
     if (!avatar.onFoot() && !room)
         return;
     const auto& scene = game.scene;
-    const auto& dinner = game.population.dinner;
+    const auto& dinner = game.player.dinner;
     auto& nearest = game.actions.talk;
     for (const auto& d : scene.draws)
     {
@@ -608,7 +608,7 @@ void GameUI::exploration()
     c.icon(180, 17, 24, Icon::Clock);
     c.label({206, 18, 78, 22}, day, 15, paper, true);
     c.hit({14, 12, 164, 56}, [this]() { open(Panel::Budget); });
-    c.hit({178, 12, 118, 56}, [this]() { game.sim.speed = game.sim.speed ? 0 : 1; });
+    c.hit({178, 12, 118, 56}, [this]() { game.setSpeed(game.sim.speed ? 0 : 1); });
     int i = 0;
     float lowest = 25;
     string alert;
@@ -708,11 +708,11 @@ void GameUI::exploration()
             minimap();
         else
             c.button({w - 139, 18, 121, 40}, game.avatar.planning ? "Citywide" : "Street", [this]() { game.cityView(); });
-        if (game.avatar.inVehicle() || game.transport.besideCar())
+        if (game.avatar.inVehicle() || game.player.besideCar())
         {
             string hint = "F   /   Drive your car";
             if (game.avatar.driving)
-                hint = to_string(int(std::abs(game.transport.sedan.driver.velocity) * 3.6f)) + " km/h    /    F to park";
+                hint = to_string(int(std::abs(game.player.sedan.driver.velocity) * 3.6f)) + " km/h    /    F to park";
             else if (!game.avatar.hire.nodes.empty())
                 hint = to_string(int(game.avatar.hire.length() - game.avatar.travelled)) + " m    /    Esc to get off";
             c.rect({w * .5f - 135, 18, 270, 42}, ink, 230, 10);
@@ -723,13 +723,13 @@ void GameUI::exploration()
             c.button({w - 280, h - 63, 112, 45}, "Cancel", [this]()
             {
                 game.avatar.planning = false;
-                game.transport.preview = {};
-                game.transport.firstStop = -1;
+                game.player.preview = {};
+                game.player.firstStop = -1;
                 game.notices.news.clear();
             });
-            if (!game.transport.preview.nodes.empty())
-                c.button({w - 476, h - 63, 186, 45}, "Launch   Tk " + to_string(game.transport.launchFee()),
-                         [this]() { game.transport.launch(); }, true);
+            if (!game.player.preview.nodes.empty())
+                c.button({w - 476, h - 63, 186, 45}, "Launch   Tk " + to_string(game.player.launchFee()),
+                         [this]() { game.player.launch(); }, true);
         }
         else if (game.avatar.tracked >= 0 || game.avatar.bus >= 0)
         {
@@ -739,7 +739,7 @@ void GameUI::exploration()
                                              : "Line " + to_string(game.avatar.bus + 1),
                     17, paper);
             c.label({w * .5f - 158, 48, 204, 26},
-                    game.avatar.tracked >= 0 ? game.population.residentAction(game.avatar.tracked).label
+                    game.avatar.tracked >= 0 ? game.population.residentAction(game.avatar.tracked, game.player.actorId).label
                                              : busStatus(game.transport.buses[game.avatar.bus], game.avatar.riding >= 0),
                     15, mint);
             if (game.avatar.tracked >= 0)

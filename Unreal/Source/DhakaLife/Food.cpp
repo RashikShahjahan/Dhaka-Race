@@ -96,7 +96,7 @@ int groceries(Scene& scene, const Store& shop)
 void atCafe(Scene& scene, const Store& shop)
 {
     const auto& room = scene.avatar.room;
-    const auto& plan = scene.population.dinner;
+    const auto& plan = scene.player.dinner;
     // Offer the shop's actual dishes. Keep the centre clear for the clerk.
     int samples[3]{}, count = 0;
     for (int k : shop.stock)

@@ -89,11 +89,11 @@ inline void enter(Game& game, const View& view)
         for (int k : game.actions.venue().stock)
             if (game.city.catalog[k].id == "kacchi")
                 a.room.serving = k;
-        int guest = game.population.customer(a.room.site, a.room.sign);
-        game.population.dinner = {std::max(0, guest), a.room.site, a.room.sign, 1130, 1130, 1145, a.room.serving};
+        int guest = game.player.customer(a.room.site, a.room.sign);
+        game.player.dinner = {std::max(0, guest), a.room.site, a.room.sign, 1130, 1130, 1145, a.room.serving};
     }
     else
-        game.population.dinner = {};
+        game.player.dinner = {};
 }
 
 inline void compose(Game& game, const View& view)

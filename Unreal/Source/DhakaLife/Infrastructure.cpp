@@ -129,9 +129,9 @@ void City::mapSuppliers()
     }
 }
 
-void Household::planSupply()
+void Shops::planSupply(const SimulationClock& sim)
 {
-    supply.assign(solo() ? city.suppliers.size() : 0, {});
+    supply.assign(sim.culture ? city.suppliers.size() : 0, {});
     if (supply.empty())
         return;
     // The weather history is reproducible. Rebuild the same retry times
@@ -191,9 +191,9 @@ bool Population::buyAt(int id, const Prompt& shop, int item)
     auto& life = people[id].life;
     int price = city.catalog[item].price;
     if (life.orderDay == sim.clock / 1440 || life.wallet < price || life.inventory.size() >= ResidentLife::Capacity ||
-        (household.solo() && !shops.remainingStock(shop, item)))
+        (sim.culture && !shops.remainingStock(shop, item)))
         return false;
-    if (household.solo())
+    if (sim.culture)
         ++shops.sold[{shop.id, shop.sign, item}];
     life.wallet -= price;
     life.inventory.push_back(item);
@@ -212,10 +212,10 @@ void Population::supplyMinute()
     if (!lunch && !delivery && !spectators)
         return;
     int club = spectators ? city.gathering(event, {}).place : -1;
-    for (int i = 0; i < int(household.supply.size()); ++i)
+    for (int i = 0; i < int(shops.supply.size()); ++i)
     {
         const auto& route = city.suppliers[i];
-        auto& day = household.supply[i];
+        auto& day = shops.supply[i];
         if (route.meal < 0)
             continue;
         if (now == day.arrival)
@@ -241,7 +241,7 @@ void Population::supplyMinute()
             // Workers can order takeaway on their lunch break. Skip
             // classes, sleep and journeys with a fare still to pay.
             bool travelling = p.journey.leg != JourneyStage::None && p.journey.leg != JourneyStage::AtVenue;
-            if (id == dinner.guest || p.age < 16 || travelling || p.previous.contains(now) ||
+            if (reserved(id) || p.age < 16 || travelling || p.previous.contains(now) ||
                 (p.first.contains(now) && (!lunch || p.first.purpose != Working ||
                  now < p.first.start + p.first.travel || now >= p.first.end() - p.first.travel)) ||
                 now < p.wake || now >= p.bed)

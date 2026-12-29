@@ -821,9 +821,21 @@ For the earlier cast, [Materials.py](Materials.py) builds a separate `M_Player` 
 
 ## Implementation
 
-[LifeTypes.h](Source/DhakaLife/LifeTypes.h) defines shared records. [Simulation.h](Source/DhakaLife/Simulation.h) declares the simulation systems and their dependencies. [Life.h](Source/DhakaLife/Life.h) assembles them with the UI, scene and save store in one `Game` per session. The systems borrow references from their owner, so the session stays at a stable address.
+### M1 shared city
 
-[Game.cpp](Source/DhakaLife/Game.cpp) coordinates startup and frame updates. Traffic advances to each minute boundary before the household advances. At midnight the session closes the resident day, replenishes shops, settles household bills and builds new schedules. [Controls.cpp](Source/DhakaLife/Controls.cpp) directs input and changes between street, map and apartment views. [Player.cpp](Source/DhakaLife/Player.cpp) handles foot movement, indoor collision and the start of vehicle transfers.
+Run `./test-native.sh --m1` from this directory. The [shared city test](Tests/SharedCity.cpp) starts a city with no local view, adds two players in turn, moves one from Banasree to Gulshan and removes both. It checks that the clock advances once, both streets stay active, the same driver appears only once and a player's map, clothing, contacts and money stay private. It also runs a player without a view and checks the empty city at midnight. This runs in one process. The Mac game still launches offline.
+
+| Owner | Responsibility |
+| --- | --- |
+| [CitySimulation](Source/DhakaLife/Simulation.cpp) | Load the city once with `start(data)`. Call `advance(minutes)` once per simulation step. The clock, weather, named residents, buses, traffic, shop stock and deliveries belong to the city. |
+| [PlayerState](Source/DhakaLife/Simulation.h) | Register a player for the lifetime of the object. Each player has a session ID, avatar, household, sedan, contacts and purchase history. Direct an action to that player with its target, such as a bag slot for `wear` or a resident ID for `greetResident`. |
+| [Game](Source/DhakaLife/Life.h) | Construct `Game view(world)` for a local player in a running city. Each view handles its own input, camera, menus, audio cues and draw lists. Its frames cannot change the shared clock speed, skip time or write a local save. |
+
+Keep the city at a stable address and destroy its players and views first. Use a single simulation thread. The city tracks active players in ID order. When a player opens the map, nearby traffic continues around their street position. In offline mode, `Game` owns the simulation and retains the existing camera previews, time controls and DhakaNative10 autosave. Run `./test-native.sh` for solo and household reloads and `./test-native.sh --g10` for the dry and rainy day trips.
+
+### Native systems
+
+[LifeTypes.h](Source/DhakaLife/LifeTypes.h) defines shared records. [Game.cpp](Source/DhakaLife/Game.cpp) coordinates local startup and frame updates. Traffic advances to each minute boundary before households advance. At midnight the city closes the resident day, replenishes shops, settles household bills and builds new schedules. [Controls.cpp](Source/DhakaLife/Controls.cpp) directs input and changes between street, map and apartment views. [Player.cpp](Source/DhakaLife/Player.cpp) handles foot movement, indoor collision and the start of vehicle transfers.
 
 - [City.cpp](Source/DhakaLife/City.cpp) loads the city and finds routes with A*. [Population.cpp](Source/DhakaLife/Population.cpp) builds schedules and updates activity. [Commutes.cpp](Source/DhakaLife/Commutes.cpp) handles travel choices, boarding, fares and arrival times. [Residents.cpp](Source/DhakaLife/Residents.cpp) and [Social.cpp](Source/DhakaLife/Social.cpp) handle nearby behaviour and social memory.
 - [Household.cpp](Source/DhakaLife/Household.cpp) manages needs, plans and upgrades. [Commerce.cpp](Source/DhakaLife/Commerce.cpp) handles the budget, bank transfers, shop stock and loyalty. Available cash is calculated from the two live plan queues.
