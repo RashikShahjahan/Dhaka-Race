@@ -23,6 +23,25 @@ void FDhakaStage::Poll()
         auto& View = *OnlineView;
         if (Press(EKeys::Escape))
             Game.quit = true;
+        if (!View.unit && !View.building && !View.map && !View.phone && !View.resting() && Press(EKeys::Z))
+            View.transportPanel = !View.transportPanel;
+        if (View.transportPanel || Game.avatar.ride)
+        {
+            namespace T = Dhaka::Transit;
+            if (!Game.avatar.ride)
+            {
+                if (Press(EKeys::One)) Ride(T::Drive);
+                if (Press(EKeys::Two)) Ride(T::Join);
+                if (Press(EKeys::Three)) Ride(T::Hire);
+                if (Press(EKeys::Four)) Ride(T::Board);
+            }
+            else if (Game.avatar.ride == T::Sedan)
+            {
+                if (Press(EKeys::Enter)) Ride(View.travel.arrived ? T::Park : T::Depart);
+                if (Press(EKeys::X)) Ride(T::Exit);
+            }
+            return;
+        }
         if (Press(EKeys::B) && !View.phone && !View.map && !View.resting())
         {
             View.building = !View.building;

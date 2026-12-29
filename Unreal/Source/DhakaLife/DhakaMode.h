@@ -42,6 +42,10 @@ struct FDhakaWalker
     uint8 Wave = 0;
     UPROPERTY()
     bool Walking = false;
+    UPROPERTY()
+    uint8 Ride = 0;
+    UPROPERTY()
+    uint8 Seat = 0;
 };
 
 USTRUCT()
@@ -60,6 +64,44 @@ USTRUCT()
 struct FDhakaPocket
 {
     GENERATED_BODY()
+    UPROPERTY()
+    FVector2f Platform = FVector2f::ZeroVector;
+    UPROPERTY()
+    uint8 Nearest = 0;
+    UPROPERTY()
+    uint8 Stop = 0;
+    UPROPERTY()
+    uint8 Car = 0;
+    UPROPERTY()
+    uint8 Cycle = 0;
+    UPROPERTY()
+    uint8 Bus = 0;
+    UPROPERTY()
+    int32 Fare = 0;
+    UPROPERTY()
+    int32 Hire = 0;
+    UPROPERTY()
+    uint8 FreeSeats = 0;
+    UPROPERTY()
+    uint8 Residents = 0;
+    UPROPERTY()
+    int32 Seconds = 0;
+    UPROPERTY()
+    int32 Driver = 0;
+    UPROPERTY()
+    int32 Passenger = 0;
+    UPROPERTY()
+    uint8 Destination = 0;
+    UPROPERTY()
+    int32 Remaining = 0;
+    UPROPERTY()
+    bool Mine = false;
+    UPROPERTY()
+    bool Claimed = false;
+    UPROPERTY()
+    bool Moving = false;
+    UPROPERTY()
+    bool Arrived = false;
     UPROPERTY()
     int32 Funds = 0;
     UPROPERTY()
@@ -126,6 +168,7 @@ class ADhakaServerMode : public AGameModeBase
     virtual void PostLogin(APlayerController* NewPlayer) override;
     void Authenticate(ADhakaController* Controller, const FString& Ticket, bool Walking);
     Dhaka::WalkSession* WalkerFor(ADhakaController* Controller);
+    void RideAction(ADhakaController* Controller, uint8 Action, uint8 Destination, int32 Quote, FGuid Request);
     void HomeAction(ADhakaController* Controller, uint8 Action, uint8 Unit, int32 Target);
     void BuyTea(ADhakaController* Controller, const FGuid& Request);
     virtual void Logout(AController* Exiting) override;
@@ -155,6 +198,8 @@ class ADhakaController : public APlayerController
                          const TArray<FString>& Bag);
     UFUNCTION(Server, Reliable)
     void ServerBuyTea(FGuid Request);
+    UFUNCTION(Server, Reliable)
+    void ServerRide(uint8 Action, uint8 Destination, int32 Quote, FGuid Request);
     UFUNCTION(Server, Reliable)
     void ServerHome(uint8 Action, uint8 Unit, int32 Target);
     UFUNCTION(Client, Reliable)

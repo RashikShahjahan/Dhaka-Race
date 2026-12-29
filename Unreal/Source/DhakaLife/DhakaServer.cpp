@@ -165,6 +165,8 @@ class FDhakaServer
             Result.Hair = W.look.hair;
             Result.Wave = W.wave;
             Result.Walking = W.walking;
+            Result.Ride = W.ride;
+            Result.Seat = W.seat;
             return Result;
         };
         for (const auto& Recipient : Walkers)
@@ -181,6 +183,26 @@ class FDhakaServer
             const auto& Actor = Recipient.Value->player;
             const auto& House = Actor.household;
             FDhakaPocket Pocket;
+            const auto Ride = Store->travel(Id);
+            Pocket.Platform = FVector2f(Ride.platform.X, Ride.platform.Y);
+            Pocket.Nearest = Ride.nearest;
+            Pocket.Stop = Ride.stop;
+            Pocket.Car = Ride.car;
+            Pocket.Cycle = Ride.cycle;
+            Pocket.Bus = Ride.bus;
+            Pocket.Fare = Ride.fare;
+            Pocket.Hire = Ride.hire;
+            Pocket.FreeSeats = Ride.free;
+            Pocket.Residents = Ride.residents;
+            Pocket.Seconds = Ride.seconds;
+            Pocket.Driver = Ride.driver;
+            Pocket.Passenger = Ride.passenger;
+            Pocket.Destination = Ride.destination;
+            Pocket.Remaining = Ride.remaining;
+            Pocket.Mine = Ride.mine;
+            Pocket.Claimed = Ride.claimed;
+            Pocket.Moving = Ride.moving;
+            Pocket.Arrived = Ride.arrived;
             Pocket.Room = Room;
             Pocket.Decor = Room ? Store->decor(Room) : 0;
             auto Homes = Store->homes(Id);
@@ -232,11 +254,13 @@ class FDhakaServer
             City.advance(Minutes);
         });
 
-        if (Store && (Minute != City.sim.clock || Stock != City.shops.cups()))
+        if (Store && Previous != Clock.completed)
         {
             try
             {
-                Store->checkpoint();
+                Store->advanceRides();
+                if (Minute != City.sim.clock || Stock != City.shops.cups())
+                    Store->checkpoint();
             }
             catch (const std::exception& Error)
             {
@@ -553,7 +577,7 @@ void ADhakaController::ClientNotice_Implementation(const FString& Message)
     if (Stage && Stage->OnlineView)
     {
         if (Stage->WalkTest >= 9)
-            UE_LOG(LogDhakaServer, Display, TEXT("M6 reply=%s"), *Message);
+            UE_LOG(LogDhakaServer, Display, TEXT("M%d reply=%s"), Stage->WalkTest >= 12 ? 7 : 6, *Message);
         Stage->OnlineView->notify(TCHAR_TO_UTF8(*Message));
     }
 }
@@ -573,6 +597,30 @@ void ADhakaServerMode::HomeAction(ADhakaController* Controller, uint8 Action, ui
     {
         const auto& Id = Server->Characters.FindChecked(Controller);
         auto Reply = Server->Store->homeAction(Id, Dhaka::Housing::Action(Action), Unit, Target);
+        Controller->ClientNotice(UTF8_TO_TCHAR(Reply.c_str()));
+    }
+    catch (const std::exception& Error)
+    {
+        Server->Fail(Error);
+    }
+}
+
+void ADhakaController::ServerRide_Implementation(uint8 Action, uint8 Destination, int32 Quote, FGuid Request)
+{
+    if (auto* Mode = GetWorld()->GetAuthGameMode<ADhakaServerMode>())
+        Mode->RideAction(this, Action, Destination, Quote, Request);
+}
+
+void ADhakaServerMode::RideAction(ADhakaController* Controller, uint8 Action, uint8 Destination, int32 Quote, FGuid Request)
+{
+    auto* Session = WalkerFor(Controller);
+    if (!Session || Session->restUntil || Action > Dhaka::Transit::Board || !Request.IsValid())
+        return;
+    try
+    {
+        const auto& Id = Server->Characters.FindChecked(Controller);
+        auto Reply = Server->Store->ride(Id, Dhaka::Transit::Action(Action), Destination, Quote,
+                                         TCHAR_TO_UTF8(*Request.ToString(EGuidFormats::Digits).ToLower()));
         Controller->ClientNotice(UTF8_TO_TCHAR(Reply.c_str()));
     }
     catch (const std::exception& Error)

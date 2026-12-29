@@ -602,7 +602,7 @@ struct Bus
     int milliTaka = 0;
     vector<int> stops{}, waiting{}, passengers{};
     std::unordered_map<int, StopLink> catchment{};
-    bool publicLine = false;
+    bool publicLine = false, express = false;
     PlayerId owner = 0;
     int receipts = 0;
     void indexStops(const City& city);

@@ -1,5 +1,6 @@
 #pragma once
 #include "Housing.h"
+#include "Transit.h"
 #include "ServerClock.h"
 #include "Simulation.h"
 #include <deque>
@@ -26,7 +27,7 @@ struct Walker
     V2 position{}, velocity{};
     float heading = 0;
     bool walking = false;
-    int wave = 0;
+    int wave = 0, ride = 0, seat = 0;
     Clip clip() const { return walking ? Clip::Walk : wave ? Clip::Wave : Clip::Idle; }
 };
 
@@ -84,6 +85,9 @@ struct StreetClient
     std::map<int, Remote> nearby{};
     bool map = false, phone = false, wave = false, building = false;
     Housing::Report homes{};
+    Transit::Report travel{};
+    bool transportPanel = false;
+    void drawTransport();
     int unit = 0, selected = 1, invitee = 0, key = 0;
     bool gate = false;
     void selectGuest(bool nextPlayer = false, bool nextKey = false);

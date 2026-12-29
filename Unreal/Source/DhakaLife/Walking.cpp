@@ -62,7 +62,7 @@ bool WalkSession::submit(WalkInput input)
 
 bool WalkSession::rest(int64_t tick)
 {
-    if (restUntil || player.avatar.walking)
+    if (player.avatar.ride || restUntil || player.avatar.walking)
         return false;
     restUntil = tick + ServerClock::TicksPerMinute;
     return true;
@@ -71,7 +71,7 @@ bool WalkSession::rest(int64_t tick)
 string WalkSession::greet(int id)
 {
     const auto& group = player.world.population;
-    if (player.avatar.inside || restUntil || size_t(id) >= group.people.size())
+    if (player.avatar.ride || player.avatar.inside || restUntil || size_t(id) >= group.people.size())
         return "Unavailable";
     const auto& person = group.people[id];
     if (person.activity != Travel || person.journey.riding() || (person.pos - player.origin()).length() > 1)
@@ -87,6 +87,12 @@ void WalkSession::step(int64_t tick)
         input = queue.front();
         queue.pop_front();
         acknowledged = input.sequence;
+    }
+    if (player.avatar.ride)
+    {
+        wave = 0;
+        player.gesturing = false;
+        return;
     }
     if (restUntil)
     {
@@ -107,7 +113,7 @@ Walker WalkSession::snapshot() const
     const auto& a = player.avatar;
     return {int(player.actorId), player.household.profile.name, player.household.looks[0],
             a.inside ? a.home.pos.flat() : a.location(), a.velocity,
-            a.inside ? a.home.facing - 180 : a.heading, a.walking, wave};
+            a.inside ? a.home.facing - 180 : a.heading, a.walking, wave, a.ride, a.seat};
 }
 
 bool WalkSession::dress(Look look)
@@ -129,6 +135,9 @@ StreetFrame StreetFrame::around(const PlayerState& viewer)
     for (const auto& car : world.transport.traffic)
         if ((car.pos - viewer.origin()).length() <= 20)
             frame.traffic.push_back(car);
+    for (const auto& car : world.transport.shuttles)
+        if ((car.pos - viewer.origin()).length() <= 20)
+            frame.traffic.push_back(car);
     // One rendered vehicle per service. Public lines occupy IDs above the
     // two ambient corridors per resident. Riders never spawn another bus.
     int line = 0;
@@ -136,9 +145,10 @@ StreetFrame StreetFrame::around(const PlayerState& viewer)
     {
         Vehicle service;
         service.model = 30 + line % 6;
-        service.route = int(population.people.size()) * 2 + line++;
+        service.route = bus.express ? Transit::StreetBase + Transit::Express : int(population.people.size()) * 2 + line;
+        service.riders = bus.riders + world.transport.passengers(line);
+        ++line;
         service.pos = world.city.busPosition(bus, service.dir);
-        service.riders = bus.riders;
         service.driver = bus.driver;
         if ((service.pos - viewer.origin()).length() <= 20)
             frame.traffic.push_back(service);

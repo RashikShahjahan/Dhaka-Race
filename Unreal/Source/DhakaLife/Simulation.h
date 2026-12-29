@@ -37,6 +37,7 @@ struct Player
     Clip gesture = Clip::Idle;
     float gestureUntil = 0, gestureYaw = 0;
     int riding = -1;
+    int ride = 0, seat = 0; // shared street vehicle and one-based seat
     bool driving = false, previewing = false;
     V2 streetPosition{};
     // During a map or follow preview, center belongs to the camera.
@@ -60,7 +61,7 @@ struct Player
     bool counterReach = false;
     Transfer transfer;
     int shoulder = 0;
-    bool onFoot() const { return !inVehicle() && !transfer && !inside && !room && !planning && zoom < 2 && tracked < 0 && bus < 0; }
+    bool onFoot() const { return !ride && !inVehicle() && !transfer && !inside && !room && !planning && zoom < 2 && tracked < 0 && bus < 0; }
     void startTransfer(Transfer::Phase phase, V2 vehicle, V2 dir, int destination = -1);
     V2 footStep(V2 direction, const Request& input);
     void moveOutside(const Transport& transport, V2 direction, const Request& input, Member* member);
@@ -242,6 +243,7 @@ struct City
     bool underAwning(V2 p) const;
     V2 followStreet(const Route& route, float distance, int sign, TravelWay way, V2& dir,
                     Crossing* crossing = nullptr) const;
+    Vehicle parkedSedan(V2 entrance) const;
     V2 busPosition(const Bus& service, V2& dir) const;
 };
 
@@ -442,6 +444,8 @@ struct Transport
     vector<int> junctionOwner{};
     vector<uint8_t> activeDrivers{};
     vector<Bus> buses{};
+    vector<Vehicle> shuttles{}; // durable world's sedan and hired cycle
+    void scheduleExpress(Bus& bus, double seconds);
     void publicService(V2 entrance);
     void removeLine(int line);
     vector<Vehicle> traffic{};

@@ -133,3 +133,29 @@ CREATE TABLE dhaka.pantry (
     PRIMARY KEY(world,unit,slot),
     FOREIGN KEY(world,unit) REFERENCES dhaka.leases
 );
+
+-- One fleet per world. Stops 1 and 2 are Road 5 and Hatirjheel.
+-- The bus has a permanent home terminal and runs from the city clock.
+CREATE TABLE dhaka.vehicles (
+    world text NOT NULL REFERENCES dhaka.worlds,
+    vehicle smallint NOT NULL CHECK (vehicle BETWEEN 1 AND 3),
+    owner uuid,
+    bay smallint NOT NULL DEFAULT 1 CHECK (bay IN (1,2)),
+    PRIMARY KEY (world,vehicle),
+    FOREIGN KEY (world,owner) REFERENCES dhaka.characters(world,character_id),
+    CHECK (vehicle=1 OR owner IS NULL),
+    CHECK (vehicle<>3 OR bay=1)
+);
+CREATE TABLE dhaka.fares (
+    world text NOT NULL,
+    character_id uuid NOT NULL,
+    request_id uuid NOT NULL,
+    vehicle smallint NOT NULL CHECK (vehicle IN (2,3)),
+    origin smallint NOT NULL CHECK (origin IN (1,2)),
+    price integer NOT NULL CHECK (price>0),
+    balance integer NOT NULL CHECK (balance>=0),
+    tick bigint NOT NULL CHECK (tick>=0),
+    PRIMARY KEY (character_id,request_id),
+    FOREIGN KEY (world,vehicle) REFERENCES dhaka.vehicles(world,vehicle),
+    FOREIGN KEY (world,character_id) REFERENCES dhaka.characters(world,character_id)
+);

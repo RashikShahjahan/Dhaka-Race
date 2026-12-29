@@ -116,6 +116,46 @@ int main(int argc, char** argv)
     arriving.position = view.avatar.center;
     client.receive(clock.completed + 3, client.sequence, {arriving});
     assert(view.avatar.counterReach);
+    // A rider has one vehicle body and no second pedestrian on the roof.
+    // Predicted walking must stop on boarding and resume on the pavement.
+    client.phone = false;
+    client.transportPanel = true;
+    client.travel.nearest = client.travel.stop = client.travel.car = Transit::Road;
+    client.travel.fare = 10;
+    client.travel.hire = 140;
+    client.draw(input);
+    auto labelled = [&](const string& text) {
+        return std::any_of(view.menus.labels.begin(), view.menus.labels.end(),
+                           [&](const Overlay& o) { return o.caption.find(text) != string::npos; });
+    };
+    assert(labelled("Road 5 to Hatirjheel") && labelled("Tk 10") && labelled("Tk 140"));
+    auto driver = first.snapshot(), guest = second.snapshot();
+    driver.ride = guest.ride = Transit::Sedan;
+    driver.seat = 1;
+    guest.seat = 2;
+    driver.position = guest.position = road;
+    client.travel.destination = Transit::Lake;
+    client.travel.passenger = guest.id;
+    client.receive(clock.completed + 4, client.sequence, {driver, guest});
+    StreetFrame fleet;
+    Vehicle car;
+    car.model = 38;
+    car.route = Transit::StreetBase + Transit::Sedan;
+    car.pos = road;
+    car.dir = forward(driver.heading);
+    fleet.traffic = {car, car};
+    client.environment(clock.completed + 4, fleet);
+    client.update(input, [](WalkInput cmd) { assert(!cmd.buttons); });
+    client.draw(input);
+    assert(!client.transportPanel && !view.avatar.onFoot() && view.scene.visitors.empty());
+    assert((view.avatar.center - road).length() < .001f && labelled("Depart"));
+    assert(std::count_if(view.scene.draws.begin(), view.scene.draws.end(),
+                         [](const Draw& d) { return d.Id == 638; }) == 1);
+    client.receive(clock.completed + 5, client.sequence, {first.snapshot(), second.snapshot()});
+    client.environment(clock.completed + 5, {});
+    client.update(input, [](WalkInput cmd) { assert(cmd.buttons); });
+    client.draw(input);
+    assert(view.avatar.onFoot() && view.scene.visitors.size() == 1);
     const auto& shops = world.shops;
     const int item = shops.teaItem();
     assert(shops.cups() == 5);

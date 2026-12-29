@@ -938,6 +938,7 @@ python3 server.py stop
 | G while standing | Wave |
 | V, K, H | Cycle outfit, fabric colour and hair colour |
 | M | Open or close a private map preview |
+| Z | Open or close [transport](#m7-shared-vehicles-and-public-transport) on the street |
 | Esc | Leave the server |
 
 The [server](Source/DhakaLife/DhakaServer.cpp) selects the authenticated character, spawns Banasree walkers along Road 5 and uses the home district spawn elsewhere. A reconnect returns to the district or the Road 5 pavement for leaseholders and keeps the saved look. [Movement](Source/DhakaLife/Walking.cpp) runs at 16 steps per second. Each input repeats the two previous commands. The server applies at most one per step, rejects stale commands and brakes on silence. It sends the owner an acknowledgement and a fresh list of walkers within 200 map metres. The [client](Source/DhakaLife/StreetClient.cpp) replays unacknowledged movement against local geometry and the latest nearby traffic and interpolates other players. Camera, map and prompts stay local. Online walking never loads or saves a solo or household file.
@@ -1027,6 +1028,37 @@ python3 server.py build
 python3 test_m6.py
 ./build-mac.sh --package
 python3 test_m6.py --packaged --render
+```
+
+### M7 shared vehicles and public transport
+
+Start two Banasree characters with the [online walking commands](#m4-walking-together) and matching server and client builds. M7 adds `vehicles` and `fares` to the [development schema](Online/schema.sql). Use a fresh test database if you want to keep an older one. The [development reset](#m3-accounts-and-durable-saves) erases existing online data.
+
+Press **Z** near the Road 5 apartments to see the nearest stop, destination, wallet, prices, available seats and time until the next bus. Close the panel to walk. At either end, board within ten map metres of the stop. The panel timers count real time. This first route connects Road 5 in Banasree to Hatirjheel in both directions.
+
+| Key | Action |
+| --- | --- |
+| 1 | Claim the world's sedan on first use or take the driver's seat as its owner |
+| 2 | Take the guest seat while the driver waits at the kerb |
+| Enter | As driver, start the trip. At the destination, press again to park and let everyone out |
+| X | Get out of a stopped sedan. If the driver leaves, everyone gets out |
+| 3 | Hire the one-seat rickshaw from its current stand at the displayed fare |
+| 4 | Board the public bus while it waits at this terminal |
+| Esc | Disconnect |
+
+**How to make the round trip.** One player presses 1. The other presses 2. Check the companion's name before pressing Enter. The driver chooses when to leave and park. The server follows a fixed street route, with no manual steering or intermediate exits. Once parked, both players can use Z and 4 to return by bus. The sedan stays at Hatirjheel until its owner returns. Only the owner can drive. Anyone at the same stop can take the open guest seat before departure.
+
+**Service and fares.** The [bus](Source/DhakaLife/Traffic.cpp) spends two game minutes at each terminal and ten travelling, including intermediate stops for residents. A round trip takes 192 real seconds. Players and named residents share the same 36 seats. The current bus fare is Tk 10. The three shared vehicles follow the baked lanes on a schedule. They can overlap local traffic in a queue. The rickshaw quote uses route length and the current rain premium. The [server](Source/DhakaLife/OnlineStore.cpp) checks the authenticated rider, stop, destination, available seats, wallet and quoted price. It commits the debit, fare record and clock together. Reusing a paid request cannot charge the rider again.
+
+**Leaving a trip.** If the driver disconnects en route, the sedan returns to its last committed bay and the guest steps onto that stop's pavement. Once the sedan reaches the other end, leaving the driver's seat parks it there. A guest disconnect frees just their seat. A hired rickshaw finishes its trip if the rider leaves. Fares are paid on boarding and stay paid. A server restart clears live seats and restores the owner and last committed bays. The public bus resumes from the world clock. Reconnecting uses the usual safe home spawn.
+
+**Checks.** Run from `Unreal/`. The [native test](Tests/Transit.cpp) fills the bus around a scheduled resident, competes for the final seat, drops the driver, checks both pavements, forces fare and parking writes to fail and restarts with the vehicles parked. The [street test](Tests/Street.cpp) checks the panel, prediction, single vehicle draw and return to walking. The [Unreal replay](test_m7.py) uses disposable PostgreSQL data and loopback port 17782. It compares both clients' seats and positions, then checks the database after restart. The default replay disables GPU output. Add `--render` for offscreen rendering.
+
+```sh
+./test-native.sh --m7
+./test-native.sh --m5
+./build-mac.sh --package
+python3 test_m7.py --packaged
 ```
 
 ### Native systems

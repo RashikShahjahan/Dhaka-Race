@@ -46,13 +46,17 @@ void FDhakaStage::ReceiveStreet(int64 TickNumber, int64 Ack, const TArray<FDhaka
     Dhaka::vector<Dhaka::Walker> Poses;
     for (const auto& W : Players)
         Poses.push_back({W.Session, TCHAR_TO_UTF8(*W.Name), {W.Design, W.Dye, W.Hair},
-                         {W.Position.X, W.Position.Y}, {W.Velocity.X, W.Velocity.Y}, W.Heading, W.Walking, W.Wave});
+                         {W.Position.X, W.Position.Y}, {W.Velocity.X, W.Velocity.Y}, W.Heading, W.Walking, W.Wave, W.Ride, W.Seat});
     if (TickNumber <= OnlineView->lastTick)
         return;
     const bool FirstFrame = OnlineView->lastTick < 0;
     OnlineView->receive(TickNumber, Ack, Poses, Pocket.Room);
     if (OnlineView->lastTick != TickNumber)
         return;
+    OnlineView->travel = {{Pocket.Platform.X, Pocket.Platform.Y}, Pocket.Nearest, Pocket.Stop,
+                          Pocket.Car, Pocket.Cycle, Pocket.Bus, Pocket.Fare, Pocket.Hire, Pocket.FreeSeats,
+                          Pocket.Residents, Pocket.Seconds, Pocket.Driver, Pocket.Passenger, Pocket.Destination,
+                          Pocket.Remaining, Pocket.Mine, Pocket.Claimed, Pocket.Moving, Pocket.Arrived};
     auto& Homes = OnlineView->homes;
     const auto Previous = Homes.access;
     Homes = {};
@@ -95,7 +99,14 @@ void FDhakaStage::ReceiveStreet(int64 TickNumber, int64 Ack, const TArray<FDhaka
     OnlineView->restUntil = Pocket.RestUntil;
     OnlineView->cups = Pocket.Cups;
     Game.shops.sold[Game.shops.teaKey()] = Dhaka::Shops::Cups - Pocket.Cups;
-    if (WalkTest >= 9)
+    if (WalkTest >= 12)
+    {
+        UE_LOG(LogTemp, Display, TEXT("M7 tick=%lld self=%d ride=%d seat=%d stop=%d car=%d driver=%d guest=%d bus=%d residents=%d free=%d wallet=%d pos=%.3f,%.3f"),
+               TickNumber, Poses[0].id, Pocket.Room ? -1 : Poses[0].ride, Poses[0].seat, Pocket.Stop, Pocket.Car,
+               Pocket.Driver, Pocket.Passenger, Pocket.Bus, Pocket.Residents, Pocket.FreeSeats, Pocket.Funds,
+               Poses[0].position.X, Poses[0].position.Y);
+    }
+    else if (WalkTest >= 9)
     {
         UE_LOG(LogTemp, Display, TEXT("M6 tick=%lld access=%d unit=%d nearby=%d decor=%d keys=%d pantry=%d bag=%d days=%d daily=%d due=%d"),
                TickNumber, int(Homes.access[0]), Pocket.Room, Players.Num() - 1, Pocket.Decor, Pocket.Keys.Num(),
@@ -130,7 +141,9 @@ void FDhakaStage::WalkFrame(float Dt)
         return;
     try
     {
-        if (WalkTest >= 9)
+        if (WalkTest >= 12)
+            TestTransit();
+        else if (WalkTest >= 9)
             TestHomes();
         else if (WalkTest >= 4)
             TestCounter();
@@ -157,7 +170,7 @@ void FDhakaStage::WalkFrame(float Dt)
             {
                 return D.character && D.actorKey.first == Dhaka::Role::Remote;
             });
-            if (size_t(Count) != OnlineView->nearby.size())
+            if (size_t(Count) != Game.scene.visitors.size())
                 throw std::runtime_error("Inconsistent remote avatar count");
         }
         if (FApp::CanEverRender())
@@ -412,5 +425,68 @@ void FDhakaStage::TestHomes()
         ++Orders;
     }
     else if (Orders == 4 && View.lastTick - Reunion > 12)
+        Game.quit = true;
+}
+
+void FDhakaStage::Ride(Dhaka::Transit::Action Action)
+{
+    const auto& R = OnlineView->travel;
+    int Price = Action == Dhaka::Transit::Hire ? R.hire : Action == Dhaka::Transit::Board ? R.fare : 0;
+    Owner.ServerRide(Action, R.destination ? R.destination : 3 - R.nearest, Price, FGuid::NewGuid());
+}
+
+// Use the same requests and replicated stop/seat state as the keyboard panel.
+void FDhakaStage::TestTransit()
+{
+    namespace T = Dhaka::Transit;
+    auto& View = *OnlineView;
+    const auto& R = View.travel;
+    const int Vehicle = Game.avatar.ride;
+    if (WalkTest == 14)
+    {
+        Game.quit = View.acknowledged >= 25;
+        return;
+    }
+    if (WalkTest == 15)
+    {
+        if (!Orders++)
+            Ride(T::Hire);
+        Game.quit = Vehicle == T::Cycle && View.acknowledged > 35;
+        return;
+    }
+    bool Driver = WalkTest == 12 || WalkTest == 16;
+    if (Orders == 0 && !View.nearby.empty() && (Driver || R.driver))
+    {
+        Ride(Driver ? T::Drive : T::Join);
+        ++Orders;
+    }
+    else if (Orders == 1 && Vehicle == T::Sedan && R.passenger)
+    {
+        if (Driver)
+            Ride(T::Depart);
+        ++Orders;
+    }
+    else if (Orders == 2)
+    {
+        if (WalkTest == 16 && R.moving && R.remaining < 410)
+            Game.quit = true;
+        else if (WalkTest == 17 && !Vehicle && R.stop == T::Road)
+            Game.quit = true;
+        else if (Driver && R.arrived)
+        {
+            Ride(T::Park);
+            ++Orders;
+        }
+        else if (!Driver && !Vehicle && R.stop == T::Lake)
+            ++Orders;
+    }
+    else if (Orders == 3 && R.stop == T::Lake && R.bus == T::Lake)
+    {
+        Ride(T::Board);
+        ++Orders;
+    }
+    else if (Orders == 4 && Vehicle == T::Express)
+        ++Orders;
+    else if (Orders == 5 && R.stop == T::Road && !Vehicle)
         Game.quit = true;
 }

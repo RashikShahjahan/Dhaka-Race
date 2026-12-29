@@ -11,7 +11,7 @@ void StreetClient::notify(const string& text)
 
 int StreetClient::neighbour() const
 {
-    if (unit)
+    if (unit || game.avatar.ride)
         return -1;
     int nearest = -1;
     float best = 1;
@@ -100,11 +100,22 @@ void StreetClient::receive(int64_t tick, int64_t ack, const vector<Walker>& play
         else
             game.avatar.center = self.position;
     }
-    gate = !unit && Housing::atGate(self.position);
+    if (game.avatar.ride != self.ride)
+    {
+        history.clear();
+        game.avatar.center = self.position;
+        game.avatar.ride = self.ride;
+        game.avatar.seat = self.seat;
+        game.avatar.zoom = self.ride == Transit::Express ? 2.6f : self.ride ? 1.65f : .56f;
+        transportPanel = building = map = phone = false;
+        if (!self.ride)
+            notify("Back on the pavement   /   Z   Transport");
+    }
+    gate = !self.ride && !unit && Housing::atGate(self.position);
     game.household.looks[0] = self.look;
     // A predicted sprint can reach the door several ticks before the
     // server. Offer a purchase only from the last confirmed position.
-    game.avatar.counterReach = !unit && game.shops.teaDistrict >= 0 && game.shops.atCounter(self.position);
+    game.avatar.counterReach = !self.ride && !unit && game.shops.teaDistrict >= 0 && game.shops.atCounter(self.position);
     const int day = game.sim.clock / 1440;
     game.sim.clock = 480 + int(tick / ServerClock::TicksPerMinute);
     game.sim.fraction = float(tick % ServerClock::TicksPerMinute) / ServerClock::TicksPerMinute;
@@ -126,8 +137,9 @@ void StreetClient::receive(int64_t tick, int64_t ack, const vector<Walker>& play
     prediction.heading = self.heading;
     prediction.walking = self.walking;
     predictedWave = self.wave;
-    for (auto command : history)
-        command.apply(prediction, game.transport, predictedWave);
+    if (!self.ride)
+        for (auto command : history)
+            command.apply(prediction, game.transport, predictedWave);
 
     std::map<int, Remote> next;
     for (size_t i = 1; i < players.size(); ++i)
@@ -154,7 +166,7 @@ void StreetClient::update(const Request& input, const std::function<void(WalkInp
         return;
     float dt = std::clamp(input.Dt, 0.f, .25f);
     auto& a = game.avatar;
-    const bool paused = building || map || phone || resting();
+    const bool paused = transportPanel || a.ride || building || map || phone || resting();
     auto& yaw = unit ? a.homeYaw : a.yaw;
     if (!paused)
         yaw += input.Turn * dt * 90;
@@ -169,7 +181,8 @@ void StreetClient::update(const Request& input, const std::function<void(WalkInp
         if (history.size() == 32)
             history.pop_front();
         history.push_back(command);
-        command.apply(prediction, game.transport, predictedWave);
+        if (!a.ride)
+            command.apply(prediction, game.transport, predictedWave);
         send(command);
     }
     // Smooth only the displayed position. Never feed a visual correction
@@ -186,6 +199,16 @@ void StreetClient::update(const Request& input, const std::function<void(WalkInp
     a.velocity = prediction.velocity;
     a.walking = prediction.walking;
     a.heading = prediction.heading;
+    if (a.ride)
+    {
+        a.yaw += std::remainder(a.heading - a.yaw, 360.f) * (1 - std::exp(-9 * dt));
+        for (auto& v : game.transport.traffic)
+            if (v.route == Transit::StreetBase + a.ride)
+            {
+                v.pos = a.center;
+                v.dir = forward(a.heading);
+            }
+    }
     a.gesture = Clip::Wave;
     a.gestureYaw = a.heading;
     a.gestureUntil = predictedWave ? game.scene.seconds + dt + .1f : 0;
@@ -193,6 +216,8 @@ void StreetClient::update(const Request& input, const std::function<void(WalkInp
     for (auto& [id, remote] : nearby)
     {
         Walker pose = remote.target;
+        if (pose.ride)
+            continue;
         if (remote.remaining > dt)
         {
             remote.displayed = remote.displayed + (pose.position - remote.displayed) * (dt / remote.remaining);
@@ -338,6 +363,8 @@ void StreetClient::draw(const Request& input)
     }
     if (!unit)
         menus.minimap();
+    if (transportPanel || game.avatar.ride)
+        drawTransport();
     for (const auto& other : scene.visitors)
     {
         V2 p = scene.project(at(other.position, unit ? 2.05f : game.city.streetHeight(other.position) + .42f)) * (1 / menus.ui);
@@ -369,7 +396,7 @@ void StreetClient::draw(const Request& input)
             c.label({left + 26, 363, 296, 32}, resting() ? "Resting" : "R   Rest for one game minute", 17, teal);
             c.label({left, 425, 348, 32}, "P   Close phone", 17, ink, true);
         }
-        else if (!unit && !building && metres < 250)
+        else if (!unit && !building && !transportPanel && !game.avatar.ride && metres < 250)
         {
             c.rect({18, 70, 300, 62}, ink, 224);
             c.label({32, 74, 276, 26}, "Road 5 tong    " + to_string(int(metres)) + " m", 17, mint);
@@ -391,7 +418,7 @@ void StreetClient::draw(const Request& input)
         }
         drawBuilding();
     }
-    else if (!phone && (gate || unit))
+    else if (!transportPanel && !phone && (gate || unit))
     {
         c.rect({18, 142, 300, 42}, ink, 230);
         c.label({32, 142, 276, 42}, unit ? "Flat " + Housing::door(unit) + "    B  Home    X  Exit" :
@@ -400,18 +427,90 @@ void StreetClient::draw(const Request& input)
     int id = neighbour();
     string note = resting() ? "Resting   /   " + to_string((restUntil - lastTick + 15) / 16) + " seconds" :
                   scene.seconds < messageUntil ? message :
-                  id >= 0 && !phone && !building ? "F   Greet " + game.population.people[id].name : "";
+                  id >= 0 && !phone && !building && !transportPanel ? "F   Greet " + game.population.people[id].name : "";
     if (!note.empty())
     {
         c.rect({w / 2 - 320, h - 114, 640, 40}, ink, 232);
         c.label({w / 2 - 320, h - 114, 640, 40}, note, 17, mint, true);
     }
-    if (!building && !phone)
+    if (!building && !phone && !transportPanel && !game.avatar.ride)
     {
         string controls = "G  Wave     V  Outfit     K  Colour     H  Hair     P  Phone     B  Home";
-        controls += unit ? "     X  Exit flat" : "     M  Map";
+        controls += unit ? "     X  Exit flat" : "     M  Map     Z  Travel";
         c.rect({w - 724, h - 58, 706, 40}, ink, 232);
         c.label({w - 724, h - 58, 706, 40}, controls + "     Esc  Leave", 16, paper, true);
     }
 }
 } // namespace Dhaka
+
+namespace Dhaka
+{
+void StreetClient::drawTransport()
+{
+    using namespace Ui;
+    using namespace Transit;
+    const auto& a = game.avatar;
+    const auto& r = travel;
+    float w = game.scene.screen.X / game.menus.ui;
+    Canvas c{game.menus, w - 470, 78};
+    auto timer = [](int seconds)
+    {
+        int real = (seconds * 8 + 59) / 60;
+        return to_string(real / 60) + ":" + (real % 60 < 10 ? "0" : "") + to_string(real % 60);
+    };
+    float y = 64;
+    auto row = [&](const string& text, int colour = ink)
+    {
+        c.label({22, y, 402, 32}, text, 17, colour);
+        y += 34;
+    };
+    if (a.ride)
+    {
+        c.sheet({0, 0, 448, 182});
+        c.heading({20, 12, 408, 40}, "To " + name(r.destination), Icon::Bus);
+        if (a.ride == Sedan)
+        {
+            string guest = "Guest seat open";
+            if (r.passenger)
+            {
+                guest = "Travelling together";
+                for (const auto& [id, other] : nearby)
+                    if (other.target.ride == Sedan)
+                        guest = "With " + other.target.name;
+            }
+            row(string(a.seat == 1 ? "Driver" : "Guest") + "   /   " + guest);
+            row(r.arrived ? (a.seat == 1 ? "Enter   Park and get out" : "X   Get out") :
+                r.moving ? "Arrival in " + timer(r.remaining) :
+                a.seat == 1 ? "Enter   Depart     X   Get out" : "Waiting for driver     X   Get out", teal);
+        }
+        else
+        {
+            row(a.ride == Cycle ? "Hired rickshaw" : "Bus seat " + to_string(a.seat) + "   /   Residents " + to_string(r.residents));
+            row("Arrival in " + timer(r.remaining), teal);
+        }
+        row("Wallet   Tk " + to_string(funds) + "       Esc   Leave server");
+        return;
+    }
+    auto location = [](int stop) -> string { return stop ? name(stop) : "In transit"; };
+    c.sheet({0, 0, 448, 394});
+    c.heading({20, 12, 408, 40}, name(r.nearest) + " to " + name(3 - r.nearest), Icon::Bus);
+    if (r.stop)
+        row("At the stop   /   Wallet Tk " + to_string(funds), teal);
+    else
+    {
+        row("Walk to " + name(r.nearest) + "   /   " + to_string(int((r.platform - a.center).length() / Units)) + " m", teal);
+        auto tip = game.scene.project(at(r.platform, .7f)) * (1 / game.menus.ui);
+        if (tip.X > 0 && tip.X < w - 478 && tip.Y > 0 && tip.Y < game.scene.screen.Y / game.menus.ui)
+            Canvas{game.menus}.pin(tip, 36);
+    }
+    row("Sedan   /   " + location(r.car));
+    row(!r.claimed ? "1   Claim sedan and take the wheel" : r.mine ? "1   Drive your sedan" : "Only the owner can drive");
+    row(r.driver && !r.moving && !r.passenger ? "2   Take the guest seat" : r.passenger ? "Guest seat taken" : "Wait for the driver", teal);
+    row("3   Rickshaw   /   Tk " + to_string(r.hire) + "   /   " + location(r.cycle));
+    row("4   Bus   /   Tk " + to_string(r.fare) + "   /   " + to_string(r.free) + " seats free");
+    row((r.bus == r.nearest ? "Bus leaves in " : "Next bus in ") + timer(r.seconds), teal);
+    row("Board within 10 m of the stop.");
+    c.rect({16, 340, 416, 38}, ink);
+    c.label({16, 340, 416, 38}, "Z   Close and walk", 17, paper, true);
+}
+}

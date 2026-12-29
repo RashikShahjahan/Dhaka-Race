@@ -115,6 +115,7 @@ OnlineStore::OnlineStore(CitySimulation& simulation, ServerClock& time, const st
     city.start(data);
     city.shops.enableRoadTea();
     loadHomes();
+    loadFleet();
     const int previous = 480 + int(saved / rate);
     // Reconstruct the timetable, then restore the actual shared inventory
     // before simulating any *new* unattended orders in this batch.
@@ -232,6 +233,7 @@ void OnlineStore::checkpoint()
 
 void OnlineStore::logout(const string& id)
 {
+    release(id);
     checkpoint();
     indoors.erase(id);
     players.erase(id);
@@ -250,7 +252,7 @@ OnlineStore::Receipt OnlineStore::buyTea(const string& id, const string& request
         return {r[0], r[1], std::stoi(r[2]), std::stoi(r[3]), std::stoll(r[4])};
     }
     auto& shops = city.shops;
-    if (room(id) || !city.sim.openNow() || !shops.atCounter(players.at(id)->origin()) || !shops.cups())
+    if (room(id) || player(id).avatar.ride || !city.sim.openNow() || !shops.atCounter(players.at(id)->origin()) || !shops.cups())
         return {};
     int index = shops.teaItem();
     const auto& tea = city.city.catalog[index];
@@ -377,6 +379,8 @@ string OnlineStore::homeAction(const string& id, Housing::Action action, int uni
     using namespace Housing;
     auto& actor = player(id);
     auto& house = actor.household;
+    if (actor.avatar.ride)
+        return "Leave the vehicle first";
     const int current = room(id);
     if (unit < 1 || unit > Flats || (current && current != unit))
         return "Choose a valid flat";
@@ -518,3 +522,325 @@ string OnlineStore::homeAction(const string& id, Housing::Action action, int uni
     return result;
 }
 } // namespace Dhaka
+
+namespace Dhaka
+{
+void OnlineStore::loadFleet()
+{
+    auto& network = city.transport;
+    const auto& map = city.city;
+    auto lake = std::find_if(map.places.begin(), map.places.end(), [](const Place& p)
+                              { return p.kind == "district" && p.name == "Hatirjheel"; });
+    if (lake == map.places.end())
+        throw std::runtime_error("Missing Hatirjheel terminal");
+    Route route = map.path(map.closest(Banasree::Junction), map.closest(lake->spawn * (1 / Units)));
+    if (route.nodes.size() < 2 || route.length() < 300)
+        throw std::runtime_error("Missing Road 5 transit route");
+    line = int(network.buses.size());
+    network.buses.push_back({std::move(route)});
+    auto& bus = network.buses.back();
+    bus.publicLine = bus.express = true;
+    bus.indexStops(map);
+    bus.trips = city.sim.clock / (Transit::LegSeconds / 60);
+    bus.sign = bus.trips % 2 ? -1 : 1;
+    network.scheduleExpress(bus, city.sim.clock * 60.);
+    db->query("INSERT INTO dhaka.vehicles(world,vehicle) VALUES ($1,1),($1,2),($1,3) ON CONFLICT DO NOTHING", {world});
+    auto fleet = db->query("SELECT owner,bay FROM dhaka.vehicles WHERE world=$1 ORDER BY vehicle", {world});
+    owner = fleet.at(0)[0];
+    car.bay = std::stoi(fleet.at(0)[1]);
+    cycle.bay = std::stoi(fleet.at(1)[1]);
+    for (int i : {0, 1})
+    {
+        V2 dir;
+        float at = i ? bus.route.length() - 25 : 50;
+        auto lane = map.followStreet(bus.route, at, i ? -1 : 1, TravelWay::Lane, dir);
+        platforms[i] = i ? network.nearestSidewalk(lane) : Banasree::street(-50, -7);
+        auto& sedan = car.parking[i];
+        auto& bike = cycle.parking[i];
+        sedan = map.parkedSedan(platforms[i] + dir * .64f);
+        bike = map.parkedSedan(platforms[i] - dir * .64f);
+        if (!sedan.model || !bike.model || (sedan.pos - bike.pos).length() < .8f ||
+            map.streetHeight(platforms[i]) != PavingHeight)
+            throw std::runtime_error("Missing safe transit bays");
+        sedan.route = Transit::StreetBase + Transit::Sedan;
+        bike.route = Transit::StreetBase + Transit::Cycle;
+        bike.model = 21;
+    }
+    network.shuttles = {car.parking[car.bay - 1], cycle.parking[cycle.bay - 1]};
+}
+
+Transit::Report OnlineStore::travel(const string& id) const
+{
+    using namespace Transit;
+    const auto& actor = player(id);
+    const auto& a = actor.avatar;
+    const auto& bus = city.transport.buses.at(line);
+    Report r;
+    r.nearest = (a.center - platforms[0]).length() < (a.center - platforms[1]).length() ? Road : Lake;
+    r.platform = platforms[r.nearest - 1];
+    if (!a.inside && !a.ride && (a.center - r.platform).length() <= Units * 10)
+        r.stop = r.nearest;
+    r.claimed = !owner.empty();
+    r.mine = owner == id;
+    r.moving = car.departure >= 0;
+    r.arrived = car.arrived;
+    r.car = car.arrived ? 3 - car.bay : r.moving ? 0 : car.bay;
+    r.cycle = cycle.departure < 0 ? cycle.bay : 0;
+    for (const auto& [key, other] : players)
+        if (other->avatar.ride == Sedan)
+            (other->avatar.seat == 1 ? r.driver : r.passenger) = int(other->actorId);
+    r.free = Bus::Capacity - bus.riders - city.transport.passengers(line);
+    r.residents = bus.riders;
+    r.fare = Economy::busFare(bus.route.length());
+    r.hire = city.sim.weather.rickshawFare(bus.route.length());
+    int phase = (city.sim.clock % (LegSeconds / 60)) * 60 + int(city.sim.fraction * 60);
+    int origin = bus.sign > 0 ? Road : Lake;
+    r.bus = phase < TerminalSeconds ? origin : 0;
+    r.seconds = (origin == r.nearest ? (r.bus ? TerminalSeconds : 2 * LegSeconds) : LegSeconds) - phase;
+    if (a.ride == Express)
+    {
+        r.destination = 3 - origin;
+        r.remaining = LegSeconds - phase;
+    }
+    else if (a.ride)
+    {
+        const auto& shuttle = a.ride == Sedan ? car : cycle;
+        r.destination = 3 - shuttle.bay;
+        const auto& body = city.transport.shuttles[a.ride - 1];
+        r.remaining = int(std::ceil((bus.route.length() - body.distance) / (a.ride == Sedan ? 8 : 3)));
+    }
+    return r;
+}
+
+void OnlineStore::disembark(Player& avatar, int stop)
+{
+    // Separate arrivals along the pavement. Test the actual kerb, street
+    // furniture and current traffic before accepting a free space.
+    auto point = platforms.at(stop - 1);
+    avatar.center = point;
+    V2 axis = car.parking.at(stop - 1).dir;
+    for (int slot : {0, 1, -1, 2, -2, 3, -3})
+    {
+        V2 candidate = point + axis * (.24f * slot);
+        if (city.city.streetHeight(candidate) != PavingHeight ||
+            (city.transport.walk(candidate, {}) - candidate).length() > .001f)
+            continue;
+        if (std::none_of(players.begin(), players.end(), [&](const auto& entry)
+        {
+            const auto& other = entry.second->avatar;
+            return &other != &avatar && other.onFoot() && (other.center - candidate).length() < .22f;
+        }))
+        {
+            avatar.center = candidate;
+            break;
+        }
+    }
+    avatar.bus = avatar.riding = -1;
+    avatar.ride = avatar.seat = 0;
+    avatar.velocity = {};
+    avatar.walking = false;
+}
+
+void OnlineStore::park(int vehicle, int stop)
+{
+    auto& shuttle = vehicle == Transit::Sedan ? car : cycle;
+    if (stop != shuttle.bay)
+    {
+        db->query("BEGIN");
+        saveClock();
+        if (db->query("UPDATE dhaka.vehicles SET bay=$3 WHERE world=$1 AND vehicle=$2 AND bay=$4 RETURNING bay",
+                      {world, to_string(vehicle), to_string(stop), to_string(shuttle.bay)}).empty())
+            throw std::runtime_error("Parking location changed outside server");
+        db->query("COMMIT");
+    }
+    shuttle.bay = stop;
+    shuttle.departure = -1;
+    shuttle.arrived = false;
+    city.transport.shuttles[vehicle - 1] = shuttle.parking.at(stop - 1);
+    for (auto& [id, actor] : players)
+        if (actor->avatar.ride == vehicle)
+            disembark(actor->avatar, stop);
+}
+
+void OnlineStore::release(const string& id)
+{
+    auto& avatar = player(id).avatar;
+    if (avatar.ride == Transit::Sedan)
+    {
+        if (avatar.seat == 1)
+            park(Transit::Sedan, car.arrived ? 3 - car.bay : car.bay);
+        else
+            --city.transport.shuttles[0].riders;
+    }
+}
+
+string OnlineStore::ride(const string& id, Transit::Action action, int destination, int quote, const string& request)
+{
+    using namespace Transit;
+    auto& actor = player(id);
+    auto& a = actor.avatar;
+    const Report r = travel(id);
+    if (a.inside || (destination != Road && destination != Lake))
+        return "Choose a valid stop";
+    if (action == Exit)
+    {
+        if (a.ride != Sedan || (r.moving && !r.arrived))
+            return "Wait for a safe stop";
+        release(id);
+        disembark(a, r.car);
+        return "Back on the pavement";
+    }
+    if (action == Depart || action == Park)
+    {
+        if (!r.mine || a.ride != Sedan || a.seat != 1 || destination != 3 - car.bay)
+            return "Only the driver can do that";
+        if (action == Park)
+        {
+            if (!r.arrived)
+                return "Reach the bay first";
+            park(Sedan, destination);
+            return "Parked at " + name(destination);
+        }
+        if (r.moving)
+            return "Already on the road";
+        car.departure = clock.completed;
+        return "Driving to " + name(destination);
+    }
+    if (a.ride || !r.stop || destination != 3 - r.stop)
+        return "Board at the departure stop";
+    auto take = [&](int vehicle, int seat)
+    {
+        a.ride = vehicle;
+        a.seat = seat;
+        a.walking = false;
+        a.velocity = {};
+        if (vehicle != Express)
+        {
+            auto& body = city.transport.shuttles[vehicle - 1];
+            ++body.riders;
+            a.center = body.pos;
+            a.heading = body.dir.yaw();
+        }
+    };
+    if (action == Drive || action == Join)
+    {
+        if (r.car != r.stop || r.moving)
+            return "Sedan unavailable";
+        if (action == Join)
+        {
+            if (!r.driver || r.passenger)
+                return "No guest seat";
+            take(Sedan, 2);
+            return "Guest seat";
+        }
+        if (r.claimed && !r.mine)
+            return "Owner only";
+        if (!r.claimed)
+        {
+            if (db->query("UPDATE dhaka.vehicles SET owner=$2 WHERE world=$1 AND vehicle=1 AND owner IS NULL RETURNING owner",
+                          {world, id}).empty())
+                throw std::runtime_error("Unexpected sedan owner");
+            owner = id;
+        }
+        take(Sedan, 1);
+        return "Driver seat";
+    }
+    if ((action != Hire && action != Board) || request.size() != 32 ||
+        request.find_first_not_of("0123456789abcdef") != string::npos)
+        return "Invalid fare request";
+    bool hired = action == Hire;
+    if (hired ? r.cycle != r.stop : r.bus != r.stop || r.free <= 0)
+        return "No seat available";
+    int price = hired ? r.hire : r.fare;
+    auto& wallet = actor.household.budget;
+    if (price != quote || wallet.available() < price)
+        return "Check the fare and wallet";
+    if (!db->query("SELECT 1 FROM dhaka.fares WHERE character_id=$1 AND request_id=$2", {id, request}).empty())
+        return "Fare already paid";
+    int seat = 1;
+    if (!hired)
+    {
+        // Residents fill the remaining capacity. Keep each player's
+        // number stable even when another passenger signs out.
+        std::array<bool, Bus::Capacity + 1> occupied{};
+        for (const auto& [key, other] : players)
+            if (other->avatar.ride == Express)
+                occupied.at(other->avatar.seat) = true;
+        while (occupied.at(seat))
+            ++seat;
+    }
+    int balance = wallet.funds - price;
+    db->query("BEGIN");
+    saveClock();
+    if (db->query("UPDATE dhaka.characters SET funds=$3 WHERE character_id=$1 AND world=$2 AND funds=$4 RETURNING funds",
+                  {id, world, to_string(balance), to_string(wallet.funds)}).empty())
+        throw std::runtime_error("Wallet changed outside server");
+    db->query("INSERT INTO dhaka.fares(world,character_id,request_id,vehicle,origin,price,balance,tick) "
+              "VALUES ($1,$2,$3,$4,$5,$6,$7,$8)", {world, id, request, to_string(hired ? Cycle : Express),
+              to_string(r.stop), to_string(price), to_string(balance), to_string(clock.completed)});
+    db->query("COMMIT");
+    wallet.funds = balance;
+    take(hired ? Cycle : Express, seat);
+    if (hired)
+        cycle.departure = clock.completed;
+    else
+    {
+        auto& bus = city.transport.buses[line];
+        a.bus = line;
+        a.riding = bus.trips;
+        V2 dir;
+        a.center = city.city.busPosition(bus, dir);
+        a.heading = dir.yaw();
+    }
+    return "Paid Tk " + to_string(price) + " to " + name(destination);
+}
+
+void OnlineStore::advanceRides()
+{
+    using namespace Transit;
+    const auto& bus = city.transport.buses.at(line);
+    for (int vehicle : {Sedan, Cycle})
+    {
+        auto& shuttle = vehicle == Sedan ? car : cycle;
+        if (shuttle.departure < 0 || shuttle.arrived)
+            continue;
+        auto& body = city.transport.shuttles[vehicle - 1];
+        const float speed = vehicle == Sedan ? 8 : 3;
+        float length = bus.route.length();
+        body.distance = std::min(length, float(clock.completed - shuttle.departure) * speed * 60 / ServerClock::TicksPerMinute);
+        body.sign = shuttle.bay == Road ? 1 : -1;
+        float at = body.sign > 0 ? body.distance : length - body.distance;
+        body.pos = city.city.followStreet(bus.route, along(length, at), body.sign, TravelWay::Lane, body.dir);
+        body.driver.rolling = body.distance * Units;
+        body.driver.velocity = speed;
+        if (body.distance == length)
+        {
+            shuttle.arrived = true;
+            body.driver.velocity = 0;
+            if (vehicle == Cycle)
+                park(vehicle, 3 - shuttle.bay);
+        }
+    }
+    for (auto& [id, actor] : players)
+    {
+        auto& a = actor->avatar;
+        if (a.ride == Express)
+        {
+            if (bus.trips != a.riding)
+                disembark(a, bus.sign > 0 ? Road : Lake);
+            else
+            {
+                V2 dir;
+                a.center = city.city.busPosition(bus, dir);
+                a.heading = dir.yaw();
+            }
+        }
+        else if (a.ride)
+        {
+            const auto& body = city.transport.shuttles[a.ride - 1];
+            a.center = body.pos;
+            a.heading = body.dir.yaw();
+        }
+    }
+}
+}

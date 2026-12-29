@@ -1,4 +1,5 @@
 #include "Simulation.h"
+#include "Transit.h"
 
 namespace Dhaka
 {
@@ -571,6 +572,9 @@ void Transport::advanceTraffic(float duration, bool local)
     float now = (sim.clock % 1440 + sim.fraction) * 60;
     for (int i = 0; i < steps; ++i)
         trafficStep(dt, now + i * dt, local);
+    for (auto& bus : buses)
+        if (bus.express)
+            scheduleExpress(bus, (double(sim.clock) + sim.fraction) * 60 + duration);
     syncRiders();
 }
 
@@ -584,6 +588,8 @@ void Transport::trafficStep(float dt, float time, bool local)
     vehicles.reserve(buses.size() + (local ? traffic.size() : 0));
     for (auto& b : buses)
     {
+        if (b.express)
+            continue;
         V2 dir;
         auto pos = city.busPosition(b, dir);
         vehicles.push_back({b.route, b.distance, b.sign, b.driver, pos, dir, .844f, .303f, 5.2f, &b, nullptr});
@@ -763,7 +769,7 @@ void Transport::trafficStep(float dt, float time, bool local)
         {
             for (const auto& [key, actor] : players)
             {
-                if (!actor->outdoors())
+                if (!actor->outdoors() || actor->avatar.ride)
                     continue;
                 const auto& sedan = actor->sedan;
                 if (actor->avatar.driving)
@@ -952,3 +958,48 @@ void Transport::trafficStep(float dt, float time, bool local)
 }
 
 } // namespace Dhaka
+
+namespace Dhaka
+{
+// The limited-stop service runs to a timetable even outside the active
+// traffic radius. Keep its phase on the city clock across empty days and
+// restarts. Every intermediate halt uses the ordinary resident queue.
+void Transport::scheduleExpress(Bus& b, double seconds)
+{
+    constexpr int pause = 12;
+    const int trip = int(seconds / Transit::LegSeconds);
+    const float elapsed = float(seconds - double(trip) * Transit::LegSeconds);
+    if (trip != b.trips)
+    {
+        arrive(b);
+        b.trips = trip;
+    }
+    const float length = b.route.length();
+    const float speed = length / (Transit::LegSeconds - Transit::TerminalSeconds - pause * (int(b.stops.size()) - 2));
+    float running = elapsed - Transit::TerminalSeconds;
+    float dwell = std::max(0.f, -running);
+    for (int i = 1; i + 1 < int(b.stops.size()); ++i)
+    {
+        int stop = b.stops[b.sign > 0 ? i : b.stops.size() - 1 - i];
+        float at = b.route.cumulative[stop];
+        float arrival = (b.sign > 0 ? at : length - at) / speed;
+        if (running < arrival)
+            break;
+        if ((at - b.distance) * b.sign > .001f)
+            stopAt(b, stop);
+        running -= pause;
+        if (running < arrival)
+        {
+            dwell = arrival - running;
+            running = arrival;
+            break;
+        }
+    }
+    float progress = std::clamp(running * speed, 0.f, length);
+    b.distance = b.sign > 0 ? progress : length - progress;
+    b.driver.dwell = dwell;
+    b.driver.velocity = dwell ? 0 : speed;
+    b.driver.rolling = progress * Units;
+    b.driver.braking = dwell > 0;
+}
+}

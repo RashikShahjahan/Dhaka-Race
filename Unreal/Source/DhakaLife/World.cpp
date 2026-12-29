@@ -1232,13 +1232,13 @@ void Scene::street()
                     continue;
             }
             auto body = draws.size();
-            drawVehicle(car.model, car.pos, car.dir, car.scale(), car.driver, car.model == 21 ? 1 : car.riders,
+            drawVehicle(car.model, car.pos, car.dir, car.scale(), car.driver, car.model == 21 && car.route < Transit::StreetBase ? 1 : car.riders,
                         car.bus() && car.driver.dwell > 0 && car.distance > 0 &&
                         car.distance < population.corridorRoute(car.route).length());
             if (car.model == 21)
             {
                 V2 saddle = Rickshaw::mount(draws[body], Rickshaw::Saddle).flat();
-                if (roomFor(Role::Rider, saddle))
+                if (car.route == Transit::StreetBase + Transit::Cycle || roomFor(Role::Rider, saddle))
                 {
                     occupied.push_back(saddle);
                     personAt(saddle, .074f);
@@ -1503,7 +1503,7 @@ void Scene::street()
     drawVisitors();
     if (avatar.transfer)
         drawTransfer();
-    else if (!avatar.inVehicle() && avatar.tracked < 0 && avatar.bus < 0 && (!avatar.onFoot() || avatar.armLength > .102f))
+    else if (!avatar.ride && !avatar.inVehicle() && avatar.tracked < 0 && avatar.bus < 0 && (!avatar.onFoot() || avatar.armLength > .102f))
     {
         bool acting = !avatar.walking && seconds < avatar.gestureUntil;
         actor({Role::Player, household.selected}, household.selected,

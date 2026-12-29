@@ -1,4 +1,5 @@
 #include "Pavement.h"
+#include "Transit.h"
 #include <stdexcept>
 
 namespace Dhaka
@@ -373,6 +374,11 @@ V2 Transport::walk(V2 start, V2 delta, WalkCache* cache) const
                         streetFootprints(city, city.sites[j], collect);
                 }
             // Use live positions, including traffic outside the camera frustum.
+            for (const auto& car : shuttles)
+            {
+                auto size = city.meshes.at(car.model).size * (.5f * car.scale());
+                collect(car.pos, car.dir, size.X, size.Z);
+            }
             for (const auto& car : traffic)
             {
                 auto size = city.meshes.at(car.model).size * (.5f * car.scale());
@@ -643,7 +649,8 @@ V2 City::followStreet(const Route& route, float distance, int sign, TravelWay wa
 
 V2 City::busPosition(const Bus& service, V2& dir) const
 {
-    return followStreet(service.route, service.distance, service.sign, TravelWay::Lane, dir);
+    float distance = service.express ? Transit::along(service.route.length(), service.distance) : service.distance;
+    return followStreet(service.route, distance, service.sign, TravelWay::Lane, dir);
 }
 } // namespace Dhaka
 
@@ -677,36 +684,41 @@ static bool overlapsParking(const City& city, V2 pos, V2 dir)
     return false;
 }
 
-void PlayerState::initTransport(V2 entrance)
+Vehicle City::parkedSedan(V2 entrance) const
 {
     // Park parallel to the closest kerb, facing with left-hand traffic.
-    if (!sedan.model)
+    Vehicle sedan;
+    float best = 1e30f;
+    for (const Street& s : streets)
     {
-        float best = 1e30f;
-        for (const Street& s : city.streets)
+        if (s.length < 1)
+            continue;
+        float t = std::clamp((entrance - s.start).dot(s.along), .48f, s.length - .48f);
+        V2 axis = s.start + s.along * t;
+        if ((axis - entrance).length() > best + s.width)
+            continue;
+        V2 widths = s.widths[0] + (s.widths[1] - s.widths[0]) * (t / s.length);
+        for (int sign : {-1, 1})
         {
-            if (s.length < 1)
-                continue;
-            float t = std::clamp((entrance - s.start).dot(s.along), .48f, s.length - .48f);
-            V2 axis = s.start + s.along * t;
-            if ((axis - entrance).length() > best + s.width)
-                continue;
-            V2 widths = s.widths[0] + (s.widths[1] - s.widths[0]) * (t / s.length);
-            for (int sign : {-1, 1})
+            float offset = sign > 0 ? .2f - widths.X : widths.Y - .2f;
+            V2 pos = axis + s.along.side() * offset;
+            float score = (pos - entrance).length();
+            if (score < best && isAsphalt(streetHeight(pos)) && !overlapsParking(*this, pos, s.along))
             {
-                float offset = sign > 0 ? .2f - widths.X : widths.Y - .2f;
-                V2 pos = axis + s.along.side() * offset;
-                float score = (pos - entrance).length();
-                if (score < best && isAsphalt(city.streetHeight(pos)) && !overlapsParking(city, pos, s.along))
-                {
-                    sedan.model = 38;
-                    sedan.pos = pos;
-                    sedan.dir = s.along * sign;
-                    best = score;
-                }
+                sedan.model = 38;
+                sedan.pos = pos;
+                sedan.dir = s.along * sign;
+                best = score;
             }
         }
     }
+    return sedan;
+}
+
+void PlayerState::initTransport(V2 entrance)
+{
+    if (!sedan.model)
+        sedan = city.parkedSedan(entrance);
     world.transport.publicService(entrance);
 }
 
