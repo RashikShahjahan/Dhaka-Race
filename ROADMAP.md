@@ -6,7 +6,7 @@ Dhaka Life is an open-ended, offline life simulator. Create one character, choos
 
 Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation and controls, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
 
-**[Persistent online world, M1–M14](#persistent-online-world).** M1 separates the city from individual players. [M2 runs a headless Unreal server](Unreal/README.md#m2-dedicated-server) with a local connection test. The playable Mac game remains offline. The [first online playtest](#first-online-playtest) follows two players to a Banasree tea counter and back after a server restart.
+**[Persistent online world, M1–M14](#persistent-online-world).** M1 separates the city from individual players. [M2 runs a headless Unreal server](Unreal/README.md#m2-dedicated-server) with a local connection test. [M3 adds PostgreSQL saves](Unreal/README.md#m3-accounts-and-durable-saves) for authenticated test clients. The playable Mac game remains offline. The [first online playtest](#first-online-playtest) follows two players to a Banasree tea counter and back after a server restart.
 
 ## Starting a new game
 
@@ -319,6 +319,8 @@ Add an Unreal server build and a documented start, stop and restart procedure. L
 Authenticate sessions and bind each character to an account and world. Store versioned world checkpoints, characters, inventories, balances and receipts in PostgreSQL. Give persistent places stable IDs across city rebuilds. Save committed purchases before acknowledging them and define how scheduled work catches up after downtime.
 
 **Pass when** two accounts reload their own characters after a restart, a second session cannot control an occupied character and retrying a test purchase returns the original receipt. Rebuild the city with reordered locations and verify that stored addresses still resolve.
+
+**Verified on loopback with PostgreSQL 18.** Two [Unreal probes](Unreal/test_m3.py) rejoined in reverse order with the same characters, homes, wallets and bags. Retrying a Tk 20 milk tea returned the original receipt. The [native test](Unreal/Tests/Online.cpp) rejected a second session and a second world owner, recovered a committed sale after process exit, rolled back a failed receipt and resolved Banasree and Adabar after a reordered bake. [Run M3](Unreal/README.md#m3-accounts-and-durable-saves) with operator-issued tickets. Returns use the home district spawn. Shared counter stock follows in M5.
 
 #### M4 — See and move with other players
 

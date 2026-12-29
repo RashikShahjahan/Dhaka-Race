@@ -52,12 +52,13 @@ void CitySimulation::startDay()
     population.planDay();
     // Start with real journeys already in progress at 08:00.
     int morning = sim.clock;
-    for (sim.clock = 0; sim.clock <= morning; ++sim.clock)
+    const int midnight = morning / 1440 * 1440;
+    for (sim.clock = midnight; sim.clock <= morning; ++sim.clock)
     {
         sim.weather = weatherAt(sim.clock);
-        if (sim.clock)
+        if (sim.clock != midnight)
             transport.moveRickshaws(60);
-        transport.commuteMinute(sim.clock == 0);
+        transport.commuteMinute(sim.clock == midnight);
     }
     sim.clock = morning;
 }

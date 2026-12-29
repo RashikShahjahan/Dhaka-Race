@@ -9,6 +9,7 @@
 
 class FDhakaStage;
 class FDhakaServer;
+class ADhakaController;
 namespace Dhaka
 {
 struct Overlay;
@@ -51,6 +52,8 @@ class ADhakaServerMode : public AGameModeBase
     virtual void StartPlay() override;
     virtual void Tick(float DeltaSeconds) override;
     virtual void PostLogin(APlayerController* NewPlayer) override;
+    void Authenticate(ADhakaController* Controller, const FString& Ticket);
+    void BuyTea(ADhakaController* Controller, const FGuid& Request);
     virtual void Logout(AController* Exiting) override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
@@ -69,6 +72,17 @@ class ADhakaController : public APlayerController
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     UFUNCTION(Client, Reliable)
     void ClientJoinedCity(const FString& Instance, int64 CompletedTick);
+    UFUNCTION(Client, Reliable)
+    void ClientRequestTicket();
+    UFUNCTION(Server, Reliable)
+    void ServerRedeemTicket(const FString& Ticket);
+    UFUNCTION(Client, Reliable)
+    void ClientCharacter(const FString& Id, const FString& Name, const FString& Home, int32 Design, int32 Funds,
+                         const TArray<FString>& Bag);
+    UFUNCTION(Server, Reliable)
+    void ServerBuyTea(FGuid Request);
+    UFUNCTION(Client, Reliable)
+    void ClientTeaReceipt(FGuid Request, const FString& Receipt, const FString& Item, int32 Price, int32 Balance, int64 Tick);
     TSharedPtr<FDhakaStage> Stage;
 };
 

@@ -11,6 +11,7 @@ import socket
 import subprocess
 import sys
 import time
+import uuid
 
 ROOT = Path(__file__).resolve().parent
 PROJECT = ROOT / 'DhakaLife.uproject'
@@ -77,7 +78,7 @@ class Server:
                 raise
             return True
 
-    def start(self, world, midnight=False):
+    def start(self, world, midnight=False, durable=False):
         SAVED.mkdir(parents=True, exist_ok=True)
         module = ROOT / 'Binaries/Mac/libUnrealEditor-DhakaLife.dylib'
         check(EDITOR.is_file() and module.is_file()
@@ -86,14 +87,26 @@ class Server:
         build_id = 'Mac-' + hashlib.sha256(module.read_bytes()).hexdigest()[:16]
         command = [EDITOR, PROJECT, '/Engine/Maps/Entry', '-server', *COMMON, f'-port={self.port}',
                    f'-DhakaWorld={world}', f'-DhakaBuild={build_id}', f'-abslog={self.log}']
+        if durable:
+            check(os.environ.get('PGDATABASE'), 'Set PGDATABASE for a durable server')
+            command.append('-DhakaDurable')
         if midnight:
             command.append('-DhakaMidnightTest')
         previous = self.status().get('instance')
-        self.process = subprocess.Popen(command, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        env = os.environ.copy()
+        env.pop('DHAKA_TICKET', None)
+        if durable and not env.get('DHAKA_LIBPQ'):
+            for path in ('/opt/homebrew/opt/libpq/lib', '/Library/PostgreSQL/18/lib'):
+                if (Path(path) / 'libpq.5.dylib').exists():
+                    env['DHAKA_LIBPQ'] = str(Path(path) / 'libpq.5.dylib')
+                    break
+        self.process = subprocess.Popen(command, cwd=ROOT, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                         stderr=subprocess.STDOUT, start_new_session=True)
         try:
-            return self.wait(lambda d: d['pid'] == self.process.pid and d['instance'] != previous
-                             and d['state'] == 'running' and d['tick'] > 0, 'a ticking server')
+            ready = self.wait(lambda d: d['pid'] == self.process.pid and d['instance'] != previous
+                              and d['state'] == 'running' and d['tick'] > 0, 'a ticking server')
+            check(ready.get('durable', False) == durable, 'Incorrect storage mode. Rebuild the server')
+            return ready
         except BaseException:
             self.cleanup()
             raise
@@ -118,6 +131,27 @@ class Server:
             check(self.process.wait(30) == 0, 'Server did not exit cleanly')
         wait_for(self.available, 'release of the server port', 15)
         return stopped
+
+    def probe(self, token, purchase=None):
+        # Never hand PostgreSQL credentials to a client, or put the ticket in
+        # a command line, travel URL, status file or probe log.
+        env = {k: v for k, v in os.environ.items() if not k.startswith('PG') and k != 'DHAKA_LIBPQ'}
+        env['DHAKA_TICKET'] = token
+        command = [EDITOR, PROJECT, f'127.0.0.1:{self.port}', '-game', *COMMON,
+                   '-DhakaProbe', f'-abslog={self.client_log}']
+        if purchase:
+            command.append(f'-DhakaBuyTea={purchase}')
+        subprocess.run(command, cwd=ROOT, env=env, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.STDOUT, timeout=60, check=True)
+        log = self.client_log.read_text(errors='replace')
+        check('Joined city instance ' in log and token not in log, 'Probe did not complete privately')
+        result = [line.split('LogDhakaServer: Display: ')[-1] for line in log.splitlines()
+                  if 'LogDhakaServer: Display:' in line]
+        check(any(line.startswith('Character ') for line in result), 'No authenticated character')
+        if purchase:
+            check(any(line.startswith(f'Order {purchase.hex.upper()} receipt=') and 'receipt= ' not in line
+                      for line in result), 'No purchase receipt')
+        return result
 
     def test(self):
         try:
@@ -166,8 +200,10 @@ class Server:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['build', 'build-target', 'start', 'status', 'stop', 'restart', 'test'])
+    parser.add_argument('action', choices=['build', 'build-target', 'start', 'status', 'stop', 'restart', 'test', 'probe'])
     parser.add_argument('--port', type=int)
+    parser.add_argument('--durable', action='store_true', help='start a PostgreSQL world')
+    parser.add_argument('--buy-tea', type=uuid.UUID, metavar='REQUEST_UUID')
     parser.add_argument('--world', default='dhaka')
     args = parser.parse_args()
     if args.action in ('build', 'build-target'):
@@ -175,10 +211,20 @@ def main():
     port = args.port if args.port is not None else (17777 if args.action == 'test' else 7777)
     if not 1024 <= port <= 65535 or not re.fullmatch(r'[A-Za-z0-9_-]{1,48}', args.world):
         parser.error('Use a port from 1024 to 65535 and a short alphanumeric world ID')
+    if args.durable and args.action != 'start':
+        parser.error('--durable applies to start only. Restart retains the current mode')
+    if args.buy_tea and args.action != 'probe':
+        parser.error('--buy-tea applies to probe only')
+    if args.buy_tea and not args.buy_tea.int:
+        parser.error('Use a nonzero request UUID')
     server = Server(port)
     try:
         if args.action == 'test':
             return server.test()
+        if args.action == 'probe':
+            token = os.environ.get('DHAKA_TICKET')
+            check(token and server.status().get('durable'), 'Set DHAKA_TICKET for a running durable server')
+            return print(*server.probe(token, args.buy_tea), sep='\n')
         if args.action == 'status':
             data = server.status()
             check(data, 'No server status on this port')
@@ -187,10 +233,12 @@ def main():
         elif args.action == 'stop':
             data = server.stop()
         elif args.action == 'restart':
+            if server.status().get('durable'):
+                check(os.environ.get('PGDATABASE'), 'Set PGDATABASE to restart the durable world')
             prior = server.stop()
-            data = server.start(prior['world'])
+            data = server.start(prior['world'], durable=prior.get('durable', False))
         else:
-            data = server.start(args.world)
+            data = server.start(args.world, durable=args.durable)
         print(json.dumps(data, indent=2))
     except (OSError, RuntimeError, subprocess.SubprocessError) as error:
         sys.exit(f'{error}. Check {server.log} and {server.client_log}')

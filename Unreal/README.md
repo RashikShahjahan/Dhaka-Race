@@ -835,7 +835,7 @@ Keep the city at a stable address and destroy its players and views first. Use a
 
 ### M2 dedicated server
 
-The [Mac launcher](server.py) runs Unreal in dedicated server mode on loopback. The game port is UDP 7777. The server has no local player, viewport, rendering, audio or offline save. Its only client so far is a connection test. Accounts and durable world storage are planned for M3. **Restarting creates a fresh city at 08:00.**
+The [Mac launcher](server.py) runs Unreal in dedicated server mode on loopback. The game port is UDP 7777. The server has no local player, viewport, rendering, audio or offline save. The default guest test starts a fresh city at 08:00 on each launch. Use [M3](#m3-accounts-and-durable-saves) for persistent characters and a clock that resumes.
 
 From the `Unreal` directory, use the same Xcode and UE 5.9 installation as the Mac game. Set `UE_ROOT` if the engine is outside `/Users/Shared/Epic Games/UE_5.9`. Build once and repeat after changing C++ or city data.
 
@@ -861,6 +861,44 @@ python3 server.py test
 The [native test](Tests/Server.cpp) links without presentation code. It checks delayed frames, stock replenishment and resident schedules across midnight. The Unreal test uses a separate port (17777), starts at 23:59 and waits for the empty city to cross midnight. A second Unreal process connects, receives the server instance and tick by RPC, then exits. The test checks continued ticks, one rollover and the same instance through logout, restarts at 08:00 and stops both processes.
 
 **Standalone server build.** The installed Mac distribution rejects `TargetType.Server`. With a server-capable source build, set `UE_ROOT` to that checkout and run `python3 server.py build-target` to compile [DhakaLifeServer](Source/DhakaLifeServer.Target.cs). This command compiles the target only. Cooking and staging a standalone server have not been verified on this machine. The commands above use the editor executable in dedicated mode.
+
+### M3 accounts and durable saves
+
+The dedicated Mac server has an opt-in PostgreSQL mode. The client is still a loopback probe. An operator creates each account and issues a short-lived ticket for its character. Keep this on localhost. Public login, encrypted game transport, walking clients and shared counter stock are outside this test. Solo and household play continue to use DhakaNative10.
+
+**Run the tests** from `Unreal` with PostgreSQL 18 installed. Each test starts and stops its own temporary cluster on a private Unix socket. Neither needs a running database. The build looks for libpq in Homebrew on Apple silicon and the PostgreSQL 18 installer directory. For other installations set `PG_INCLUDE` to the directory containing `libpq-fe.h` before building, `DHAKA_LIBPQ` to the full dylib path and `PG_BIN` to the directory containing `psql`, `initdb` and `pg_ctl`.
+
+```sh
+python3 server.py build
+./test-native.sh --m3
+python3 test_m3.py
+```
+
+The [native test](Tests/Online.cpp) holds two characters at once and refuses an occupied character, an expired or reused ticket, the wrong world and a second server for the same world. It exits immediately after a sale, advances the database's downtime across midnight and loads a separately baked archive sorted by place name. Banasree moved from position 101 to 25 and Adabar from 0 to 3. Both characters returned to the right spawn. Forcing receipt insertion to fail left the wallet and bag unchanged.
+
+The [Unreal test](test_m3.py) uses UDP 17778. Nadia bought one milk tea and Karim bought nothing. After a server restart Karim joined first with Tk 2,500 and an empty bag. Nadia returned with Tk 2,480 and one milk tea. Her retry returned the same receipt ID, original tick and balance. The database held one sale.
+
+**Keep a local world.** Use a dedicated empty database with a role that can create a schema. Set the usual libpq connection environment for that database and run [initialization](Online/schema.sql) once. The commands below assume a database named `dhaka_life` already exists. Keep database access with the operator and server.
+
+```sh
+export PGDATABASE=dhaka_life
+python3 accounts.py init
+python3 accounts.py create alpha Nadia --home Banasree --design 7
+python3 accounts.py create beta Karim --home Adabar --design 10
+python3 server.py start --durable
+order=$(uuidgen)
+DHAKA_TICKET=$(python3 accounts.py ticket alpha) python3 server.py probe --buy-tea "$order"
+python3 server.py restart
+DHAKA_TICKET=$(python3 accounts.py ticket beta) python3 server.py probe
+DHAKA_TICKET=$(python3 accounts.py ticket alpha) python3 server.py probe --buy-tea "$order"
+python3 server.py stop
+```
+
+The default world is `dhaka`. Supply the same `--world` to create, ticket and start for another world. Restart retains the world ID and storage mode. Use `start --durable` again after a stop. Each account has one character per world. [accounts.py](accounts.py) creates random single-use tickets with a two-minute lifetime and stores only their SHA-256 digests. A controller has ten seconds to authenticate before admission closes. Only that controller receives the character and receipt replies.
+
+**What survives.** The [online store](Source/DhakaLife/OnlineStore.cpp) holds a PostgreSQL session lock per world. It checkpoints the clock and connected characters each game minute, on logout and at shutdown. Format 1 stores the completed tick, database time, character identity, home place UUID, look, needs, wallet, overdue bills, ordered inventory and purchase receipts. Login resolves the home by its registered kind and name in the current bake. Keep the UUID and update the registry when renaming a place. Missing or ambiguous homes deny login. Inventory uses catalog IDs. A purchase uses the server's milk tea price and the authenticated character's bag. The debit, item, receipt and clock commit together before acknowledgement. Reuse the request UUID to retrieve a receipt even after later purchases. A database error stops the world to prevent further writes under a lost lock.
+
+**Downtime.** At startup, each elapsed second since the saved database timestamp adds 16 ticks. Negative elapsed time adds nothing. One game minute takes 128 ticks. Day zero starts at 08:00. The server derives elapsed midnights from the resulting clock and rebuilds the current day's schedule, weather and deliveries up to that minute. Earlier daily stock expires. Transient traffic and resident histories are reconstructed, so individual NPC journeys and wallets can differ after a restart. Disconnected characters accrue no needs or bills. Catch-up never replays a purchase. The test sale is independent of the M5 shared stock system.
 
 ### Native systems
 

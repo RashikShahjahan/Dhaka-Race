@@ -234,7 +234,7 @@ def studio_assets(path):
     return result.getvalue()
 
 
-def build(data, work, output, inspect=None):
+def build(data, work, output, inspect=None, *, place_key=None):
     city = data / 'City'
     names, nodes, edges, polygons, original = graph(city)
     places = table(city, 'places')['places']
@@ -250,7 +250,13 @@ def build(data, work, output, inspect=None):
     def cached(name, inputs, generate):
         return cached_stage(work, name, code + inputs, generate)
 
-    people, stops = residents(city, routines(city, work), districts, len(nodes) // 8)
+    # The runtime place table can be reordered independently of layout seeds
+    # and DAY1's original district numbers. Keep the matching spawn per place.
+    order = list(range(len(places)))
+    if place_key:
+        order.sort(key=lambda i: place_key(places[i]))
+    runtime_index = {old: new for new, old in enumerate(order)}
+    people, stops = residents(city, routines(city, work), [runtime_index[i] for i in districts], len(nodes) // 8)
     landmarks = [(i, p['style']) for i, p in enumerate(places) if p['kind'] == 'landmark']
     sources = [data / 'Art/Details.gz', data / 'Art/Transit.png', data / 'Art/Shopfronts.png',
                data / 'Art/Trades.json', ROOT / 'shopfronts.py',
@@ -316,7 +322,8 @@ def build(data, work, output, inspect=None):
         with gzip.GzipFile(filename='', fileobj=raw, mode='wb', compresslevel=3, mtime=0) as archive:
             archive.write(b'DHK6' + block(nodes, 8) + block(edges, 4))
             archive.write(struct.pack('<I', len(names)) + b''.join(map(text, names)))
-            archive.write(destinations(city, places, spawns))
+            archive.write(destinations(city, [places[i] for i in order],
+                                       b''.join(spawns[i*12:i*12+12] for i in order)))
             archive.write(density + struct.pack('<I', len(people)))
             for i, (person, routes) in enumerate(people):
                 archive.write(person + seats[24*i:24*i+24] + routes)

@@ -461,7 +461,7 @@ struct CitySimulation
     City city;
     SimulationClock sim;
     Shops shops{city};
-    uint64_t completedDays = 0; // Completed midnight transitions since this simulation started.
+    uint64_t completedDays = 0; // Includes prior midnights when resuming a dedicated world.
   private:
     Players players{};
 
