@@ -6,6 +6,8 @@ Dhaka Life is an open-ended, offline life simulator. Create one character, choos
 
 Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation and controls, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
 
+**Planned after G18 — [Persistent online world, M1–M14](#persistent-online-world).** Keep offline play available. Build toward a shared Dhaka that keeps running when everyone signs out. The [first online playtest](#first-online-playtest) follows two players to a Banasree tea counter and back after a server restart.
+
 ## Starting a new game
 
 1. **Create a character.** Choose a name, age, gender, appearance, clothing, country of residence, occupation and starting money.
@@ -267,3 +269,115 @@ Keep the [Road 5 baseline](docs/banasree.md), [shoulder replay](Unreal/README.md
 2. **Check the whole city.** Run the [native checks](Unreal/README.md#citywide-rendering) across all 201 spawn points. Check both Local guide entrances in every neighbourhood. Walk and drive through the sample areas, watching for blocked paths, missing artwork, sudden changes in detail and camera clipping. Inspect the HUD in normal play as the Road 5 replay hides it.
 3. **Play through a day.** Complete the [full-day playtest](#first-playable-milestone), including a rainy trip. Check the tea price and stock, exchange numbers, park, return home and reload. Verify the wallet, contact, groceries and parked vehicle. Test new solo and household saves through a full reload.
 4. **Measure the packaged game.** Run the [Road 5 replay](Unreal/README.md#road-5-graphics-baseline) on M4 and High in daylight, sunset, night and monsoon rain. Compare median and 95th-percentile frame times, driving, stalls and peak memory against the [recorded budgets](docs/banasree.md#provisional-budgets-for-the-next-graphics-pass). Repeat under sustained load to check the [earlier Mac crashes](docs/banasree.md#mac-rendering-retest).
+
+## Persistent online world
+
+**Planned work.** Start with one continuously running Dhaka per dedicated server. A player can open a tea stall, leave an employee in charge and come back to a record of sales to residents and other players. There is no scheduled character reset. Keep all 150 neighbourhoods accessible and focus early playtests on Banasree, Hatirjheel, Rampura and Gulshan.
+
+### What keeps running
+
+| Scope | Rules for online play |
+| --- | --- |
+| City | One server advances the clock, weather, resident journeys, transport, deliveries and shop hours even with no players connected. Opening a phone, talking, sleeping or working never pauses or skips time for anyone else. |
+| Character | Each player has a separate identity, wallet, bag, contacts and home. On disconnect, secure the character at a safe location, pause personal needs and keep possessions. Give returning players a summary of changes. |
+| Property and work | Keep homes and parked vehicles secured. Staffed businesses can trade while the owner is away. Cap accumulated bills, give a grace period and show the terms before players accept a lease. |
+| Client | Each device draws the baked city, camera, HUD, sound and decorative crowds locally. The server checks actions and sends nearby changes plus private updates to the player concerned. |
+
+Keep offline solo and household play independent of accounts, servers and the online database. Preserve local controls, time settings and DhakaNative10 saves. Repeat the [ordinary day](#first-playable-milestone) in dry weather and rain when shared simulation code changes.
+
+### First online playtest
+
+Run this at M5 and repeat it through launch. Use two packaged clients on separate computers and a dedicated server. Record the world ID, clock, character IDs, wallet balances, bag contents and counter stock at each step.
+
+1. Create two characters, meet on Road 5 and walk to the same open tong. Open one player's phone while the other walks. Both should see the same rain, traffic signal and passing bus.
+2. Buy tea with separate wallets. Leave one serving for two simultaneous orders. Only one player gets the last tea and pays. Retry the successful order after dropping its reply and check that the receipt stays the same.
+3. Sign both players out. Let the empty city run through a scheduled delivery or reopening. Verify that the clock and resident journeys advanced and that the scheduled change happened once.
+4. Restart the server and reconnect in reverse order. Check both identities, purchases, balances and safe return positions. Reconcile the stall's remaining stock against sales and deliveries. Neither player should need to host the world.
+
+### Multiplayer development order
+
+M1–M5 establish the shared city. M6–M11 extend it to homes, travel, work and social life. M12–M14 prepare it for public access. Each milestone builds on the preceding checks.
+
+#### M1 — Separate the city from its players
+
+Split [Game](Unreal/Source/DhakaLife/Life.h) into shared city state, per-player state and local presentation. Remove the single selected avatar from population and transport decisions. Give each action an acting player and target. Separate [simulation updates](Unreal/Source/DhakaLife/Game.cpp) from input, drawing and autosave.
+
+**Pass when** a native test advances one city with zero, one and two players. Opening a map or changing one player's outfit leaves the other player's location, inventory and controls untouched. Both offline save modes still reload.
+
+#### M2 — Run a dedicated server
+
+Add an Unreal server build and a documented start, stop and restart procedure. Load the baked city without a local [controller or stage](Unreal/Source/DhakaLife/DhakaMode.cpp), viewport, audio or GPU. Run the simulation at a fixed rate and expose the world ID, build, clock, connected count and last completed tick.
+
+**Pass when** an unattended server crosses midnight with no clients, advances resident schedules and completes a daily rollover once. Connect and disconnect a test client without resetting the city or starting a second simulation.
+
+#### M3 — Accounts, characters and durable saves
+
+Authenticate sessions and bind each character to an account and world. Store versioned world checkpoints, characters, inventories, balances and receipts in PostgreSQL. Give persistent places stable IDs across city rebuilds. Save committed purchases before acknowledging them and define how scheduled work catches up after downtime.
+
+**Pass when** two accounts reload their own characters after a restart, a second session cannot control an occupied character and retrying a test purchase returns the original receipt. Rebuild the city with reordered locations and verify that stored addresses still resolve.
+
+#### M4 — See and move with other players
+
+Send movement inputs to the server for collision and speed checks. Predict local motion, smooth remote movement and correct disagreements. Synchronize appearance, outfits, heading, gait and gestures. Keep cameras, map previews and interaction prompts private.
+
+**Pass when** two players recognize each other on Road 5, walk apart and meet again. Repeat with network delay and packet loss. A late arrival sees the current outfit and position, and reconnecting leaves exactly one avatar per character.
+
+#### M5 — Share time, weather, residents and traffic
+
+Use one calendar and weather sequence. Replace online time skips with activities that finish at a scheduled time. Extend [nearby traffic](Unreal/Source/DhakaLife/Traffic.cpp) and interactive residents around every player, sharing entities where areas overlap. Keep distant journeys on schedules. Connect one Banasree counter to shared stock and the M3 purchase records.
+
+**Pass when** the [first online playtest](#first-online-playtest) succeeds. Split the players between Banasree and Gulshan, then reunite them. Check that neither district loses active traffic and that the same bus or customer never appears twice.
+
+#### M6 — Homes, ownership and visits
+
+Track buildings, apartment units, leases, owners, keys, furnishings and storage separately. Let residents invite guests, share selected permissions and revoke access. Apply rent limits and grace periods while owners are away.
+
+**Pass when** two players try to claim the same unit and only one succeeds. A guest can visit without taking private belongings. After a simulated week away, verify the home, keys, pantry, rent statement and revoked access.
+
+#### M7 — Vehicles and public transport
+
+Give each vehicle a persistent identity, driver, seats and parking location. Check boarding, route, fare and parking on the server. Support a passenger in a friend's sedan, a hired rickshaw and a public bus shared with residents. Define safe exits when a driver disconnects.
+
+**Pass when** two players travel to Hatirjheel, park and return by bus. Compete for the last seat, disconnect a driver mid-trip and restart with a parked car. Verify seat ownership, passenger safety, fares and a single parked vehicle.
+
+#### M8 — Banking, inventory and trade
+
+Extend the tea purchase to shops, fares, rent, banking and player trades. Check price, funds, stock, ownership and carrying capacity together. Record both sides of each exchange in one database transaction. Show receipts and require both players to confirm the final offer.
+
+**Pass when** cancelled trades, full bags, simultaneous withdrawals and dropped connections leave no missing or duplicated items or money. Reconcile wallets, shop balances, stock and receipts after restart.
+
+#### M9 — Businesses and employment
+
+Let players lease a tea stall, set prices, order supplies and hire residents or other players. Record attendance, wages, expenses and sales. Continue staffed shifts while the owner is away, with demand from named residents and limits from available stock and cash.
+
+**Pass when** an owner signs out before lunch, a worker serves a customer and a flooded road delays replenishment. The returning owner can explain the day's profit from the statement. Restart during payroll and verify each completed shift pays once.
+
+#### M10 — Friends, messages and proximity voice
+
+Extend the phone with mutual contacts, invitations, offline messages and delivery status. Make nearby voice optional with distance and room boundaries. Provide mute, block and report controls wherever players can communicate.
+
+**Pass when** a friend receives an invitation after reconnecting, a stranger outside a private room cannot hear the conversation and blocking stops messages, invitations and voice across sessions.
+
+#### M11 — Shared events, sports and social activities
+
+Use the city calendar for tournaments, festivals and dinner plans. Start with a neighbourhood cricket match, then extend invitations and scoring to carrom and badminton. Let spectators arrive late and keep nonparticipants free to travel. Define how a match ends if someone leaves.
+
+**Pass when** two players complete a match, a late spectator sees the correct score and a nearby stall responds to the crowd. Repeat with a disconnect. Record one result and let the rest of the city continue.
+
+#### M12 — Administration, moderation and fair play
+
+Give moderators scoped tools to review reports, mute, remove or suspend players and reverse mistakes. Log who took each action and why. Check movement, access, purchases and rewards on the server. Limit repeated requests and provide a way to appeal.
+
+**Pass when** test accounts cannot grant themselves cash, enter a locked flat or claim a reward twice. Trace a report through review, enforcement, reconnect and reversal. Verify that ordinary players cannot use moderator actions.
+
+#### M13 — Recovery, backups and capacity
+
+Automate backups, restore into an isolated world and rehearse upgrades and rollback. Test an empty city, 2–4 players, then 16 and 32. Compare a crowded Road 5 with players spread across districts. Measure server tick times, memory, bandwidth per player, database delays, reconnect time and packaged client frame times.
+
+**Pass when** a full-day run, forced shutdown during a sale and backup restoration have recorded results. Reconcile committed transactions after crash recovery and measure recovery time and data loss for a backup restore. Publish the tested hardware, performance limits and highest passing player count before setting a public cap.
+
+#### M14 — Public persistent world
+
+Open one world to invited players first. Provide account recovery, a starting home, an introduction to work and transport, server status, maintenance notices and a support route. Set admission limits from M13. Rehearse a release with existing characters and document when to stop admissions or roll back.
+
+**Pass when** new and returning players complete the [online playtest](#first-online-playtest) and the [ordinary day](#first-playable-milestone) across a maintenance restart. Verify homes, jobs, contacts, receipts and vehicles. Open public access within the measured limit after checking backups, moderation coverage and rollback readiness. Treat larger populations as future load tests.
