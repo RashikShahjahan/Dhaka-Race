@@ -115,6 +115,12 @@ def leg_stats(rows):
             for leg, samples in sections.items()}
 
 
+def slow_frames(rows):
+    """Retain every measured spike, including consecutive frames and replay shutdown."""
+    return [dict(frame=int(r['frame']), leg=r['leg'], ms=float(r['ms']))
+            for r in rows if r['ms'] and float(r['ms']) > 50]
+
+
 def engine_stats(path, rows):
     """Align Unreal's boot capture to measured replay frames using their wall-clock intervals."""
     fields = ('FrameTime', *ENGINE_TIMES)
@@ -218,6 +224,7 @@ def summarize(folder, profile, condition, shoulders=False):
                   originals='-DhakaOriginals' in log,
                   peak_mib=round(peak / 2**20), budget_misses=budget_misses(profile, route_stats, drive_stats, peak),
                   route=route_stats, drive=drive_stats, legs=leg_stats(rows), views=views,
+                  slow_frames=slow_frames(rows),
                   baseline_changes=baseline_changes(views, condition) if shoulders else {})
     if (folder / 'DhakaMix.wav').is_file():
         master = re.search(r'Dhaka master ([0-9.]+) seconds, peak ([0-9.]+)', log)
@@ -382,6 +389,8 @@ def run_replays(args, out):
             print(result['route'], result['peak_mib'], 'MiB', flush=True)
             if 'load' in result:
                 print('Estimated background CPU', result['load']['background_pct'], '%', flush=True)
+            if result['slow_frames']:
+                print('Frames over 50 ms', result['slow_frames'][:10], flush=True)
             if result['budget_misses']:
                 print('Exceeded G1 limits', result['budget_misses'], flush=True)
             if result['baseline_changes']:

@@ -25,6 +25,15 @@ with patch.object(sys, 'path', [str(capture['ROOT']), *sys.path]):
 
 
 class CaptureTest(unittest.TestCase):
+    def test_slow_frames_keep_bursts_and_shutdown_separate(self):
+        rows = [dict(frame=str(i), leg=leg, ms=ms) for i, (leg, ms) in enumerate([
+            ('gate', ''), ('board', '50'), ('drive', '50.001'), ('drive', '64'), ('done', '52')])]
+        spikes = capture['slow_frames'](rows)
+        self.assertEqual(len(spikes), capture['stats'](rows)['stalls_over_50ms'])
+        self.assertEqual(spikes, [dict(frame=2, leg='drive', ms=50.001),
+                                  dict(frame=3, leg='drive', ms=64),
+                                  dict(frame=4, leg='done', ms=52)])
+
     def test_background_work_stops_on_capture_failure(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

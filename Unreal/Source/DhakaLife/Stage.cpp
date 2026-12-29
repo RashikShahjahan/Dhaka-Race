@@ -754,7 +754,8 @@ void FDhakaStage::Consume()
             ++It;
             continue;
         }
-        It->second.Mesh->SetVisibility(false);
+        // DrawPerson can immediately reuse this component for another
+        // pedestrian. Hiding it now would dirty even a matching outfit.
         SparePeople.Add(It->second);
         It = People.erase(It);
     }
@@ -773,9 +774,17 @@ void FDhakaStage::Consume()
     }
     for (const auto& D : Game.scene.draws)
         DrawInstance(D);
+    // Only components still unclaimed after this frame's draws leave
+    // the scene. Previously hidden spares need no render state change.
+    for (const auto& Spare : SparePeople)
+        if (Spare.Mesh->IsVisible())
+            Spare.Mesh->SetVisibility(false);
     UpdateStreetContact();
     ReadLights();
     UpdateHeadlights();
+    // Scratch space shared across batches for this frame.
+    TArray<FTransform> Added;
+    TArray<int32> Removed;
     for (auto& Pair : Meshes)
     {
         auto& M = Pair.Value;
@@ -787,26 +796,39 @@ void FDhakaStage::Consume()
         }
         if (!M.Instances)
             continue;
-        if (M.Transforms.Num() != M.Previous.Num())
+        // Preserve the instance buffer when the visible set changes.
+        // Draw order can change too, so patch the shared range by slot
+        // before adding or removing the tail. Never retain hidden copies.
+        const int32 OldCount = M.Previous.Num(), NewCount = M.Transforms.Num();
+        const int32 Common = FMath::Min(OldCount, NewCount);
+        int32 First = 0, End = Common;
+        while (First < End && M.Transforms[First].Equals(M.Previous[First]))
+            ++First;
+        while (End > First && M.Transforms[End - 1].Equals(M.Previous[End - 1]))
+            --End;
+        if (End > First)
         {
-            M.Instances->ClearInstances();
-            if (!M.Transforms.IsEmpty())
-                M.Instances->AddInstances(M.Transforms, false, false, false);
+            const TArrayView<const FTransform> Changed(M.Transforms.GetData() + First, End - First);
+            M.Instances->BatchUpdateInstancesTransforms(First, Changed, false, false, true);
         }
-        else
+        else if (OldCount == NewCount)
+            continue;
+        if (!NewCount)
+            M.Instances->ClearInstances();
+        else if (!OldCount)
+            M.Instances->AddInstances(M.Transforms, false, false, false);
+        else if (NewCount > OldCount)
         {
-            bool Changed = false;
-            for (int32 I = 0; I < M.Transforms.Num(); I++)
-                if (!M.Transforms[I].Equals(M.Previous[I]))
-                {
-                    Changed = true;
-                    break;
-                }
-            if (!Changed)
-                continue;
-            // UE tracks changed instances and updates their bounds. Recreating
-            // the whole scene proxy here would rebuild moving traffic every tick.
-            M.Instances->BatchUpdateInstancesTransforms(0, M.Transforms, false, false, true);
+            Added.Reset();
+            Added.Append(M.Transforms.GetData() + OldCount, NewCount - OldCount);
+            M.Instances->AddInstances(Added, false, false, false);
+        }
+        else if (NewCount < OldCount)
+        {
+            Removed.Reset(OldCount - NewCount);
+            for (int32 I = OldCount - 1; I >= NewCount; --I)
+                Removed.Add(I);
+            M.Instances->RemoveInstances(Removed, true);
         }
         Swap(M.Previous, M.Transforms);
     }
