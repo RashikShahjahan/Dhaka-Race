@@ -64,36 +64,41 @@ void Player::startTransfer(Transfer::Phase phase, V2 vehicle, V2 dir, int destin
 
 void PlayerState::move(V2 move, const Request& input)
 {
-    avatar.walking = false;
-    V2 delta = avatar.zoom < 2 ? avatar.footStep(move, input) * .195f
-                               : move.unit() * (std::min(input.Dt, .1f) * avatar.zoom * 1.25f);
+    avatar.moveOutside(world.transport, move, input, &household.family[household.selected]);
+}
+
+// Prediction can replay the same collision path without mutating personal needs.
+void Player::moveOutside(const Transport& transport, V2 move, const Request& input, Member* member)
+{
+    walking = false;
+    V2 delta = zoom < 2 ? footStep(move, input) * .195f
+                        : move.unit() * (std::min(input.Dt, .1f) * zoom * 1.25f);
     if (delta.length() > .000001f)
     {
-        avatar.tracked = avatar.bus = -1;
-        if (avatar.zoom < 2)
-            avatar.endPreview();
-        avatar.gestureUntil = 0;
-        V2 before = avatar.center;
-        if (avatar.zoom < 2)
+        tracked = bus = -1;
+        if (zoom < 2)
+            endPreview();
+        gestureUntil = 0;
+        V2 before = center;
+        if (zoom < 2)
         {
-            float depth = city.waterDepth(before, sim.weather);
+            float depth = transport.city.waterDepth(before, transport.sim.weather);
             delta = delta * (1 - std::min(.62f, depth * .032f));
-            avatar.center = world.transport.walk(before, delta);
-            if (depth > 0)
+            center = transport.walk(before, delta);
+            if (member && depth > 0)
             {
-                auto& member = household.family[household.selected];
-                float mud = member.clothes.mud;
-                member.clothes.advance(0, 0, depth, (avatar.center - before).length() / .195f, false);
-                member.clean = std::max(0.f, member.clean - 12 * (member.clothes.mud - mud));
+                float mud = member->clothes.mud;
+                member->clothes.advance(0, 0, depth, (center - before).length() / .195f, false);
+                member->clean = std::max(0.f, member->clean - 12 * (member->clothes.mud - mud));
             }
         }
         else
-            avatar.center = avatar.center + delta;
-        avatar.walking = (before - avatar.center).length() > .00001f;
-        if (avatar.walking)
-            avatar.heading = (avatar.center - before).yaw();
+            center = center + delta;
+        walking = (before - center).length() > .00001f;
+        if (walking)
+            heading = (center - before).yaw();
         else
-            avatar.velocity = {};
+            velocity = {};
     }
 }
 

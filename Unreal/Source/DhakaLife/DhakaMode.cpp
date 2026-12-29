@@ -233,7 +233,8 @@ void ADhakaController::BeginPlay()
     Super::BeginPlay();
     // Joining a server must never bootstrap the offline game, including
     // the temporary entry map while a probe is establishing a connection.
-    if (!IsLocalController() || GetNetMode() != NM_Standalone || FParse::Param(FCommandLine::Get(), TEXT("DhakaProbe")))
+    if (!IsLocalController() || GetNetMode() != NM_Standalone || FParse::Param(FCommandLine::Get(), TEXT("DhakaProbe")) ||
+        FParse::Param(FCommandLine::Get(), TEXT("DhakaWalk")))
         return;
     SetInputMode(FInputModeGameAndUI()
                      .SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock)
@@ -269,38 +270,8 @@ void ADhakaHud::DrawHUD()
         DrawText(TEXT("Dhaka runtime unavailable. See Output Log."), FLinearColor::White, 40, 40);
 }
 
-bool FDhakaStage::Start()
+bool FDhakaStage::StartLocal()
 {
-#if WITH_EDITOR && PLATFORM_MAC
-    // Play In Editor can start repeatedly without going through Play.command or a build.
-    if (GIsEditor)
-    {
-        const FString Project = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir());
-        int32 Code = -1;
-        FString Output, Error;
-        if (!FPlatformProcess::ExecProcess(TEXT("/usr/bin/python3"), TEXT("bake.py"), &Code, &Output, &Error,
-                                           *Project) || Code != 0)
-        {
-            UE_LOG(LogTemp, Error, TEXT("Dhaka bake failed (%d): %s %s"), Code, *Output, *Error);
-            return false;
-        }
-    }
-#endif
-    Runtime = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Runtime"));
-    Surface.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Dhaka.M_Dhaka")));
-    auto* Glass = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Glazing.M_Glazing"));
-    if (!Glass)
-        return false;
-    Exterior.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Exterior.M_Exterior")));
-    GeneratedCast = !FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginals")) &&
-                    !FParse::Param(FCommandLine::Get(), TEXT("DhakaG2Cast"));
-    Skin.Reset(LoadObject<UMaterialInterface>(nullptr, GeneratedCast ? TEXT("/Game/Dhaka/M_Cast.M_Cast")
-                                                                  : TEXT("/Game/Dhaka/M_Person.M_Person")));
-    Road.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Road.M_Road")));
-    ParticleMaterial.Reset(
-        LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_WeatherParticles.M_WeatherParticles")));
-    if (!Surface.IsValid() || !Exterior.IsValid() || !Skin.IsValid() || !Road.IsValid() || !ParticleMaterial.IsValid())
-        return false;
     const FString Saves = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("SaveGames"));
     // Native saves use the OS filesystem, including in a cooked Mac bundle.
     std::error_code DirectoryError;
@@ -354,12 +325,6 @@ bool FDhakaStage::Start()
                    SmokeFrame >= 0 ? "" : TCHAR_TO_UTF8(*(Saves / (FParse::Param(FCommandLine::Get(), TEXT("solo"))
                                                            ? TEXT("Solo.sav") : TEXT("Native.sav")))),
                    FParse::Param(FCommandLine::Get(), TEXT("home")));
-        TArray<uint8> Atlas;
-        if (!FFileHelper::LoadFileToArray(Atlas, *(Runtime / TEXT("Interface.png"))) || Atlas.IsEmpty())
-            throw std::runtime_error("Missing Interface.png. Run prepare.py.");
-        Game.city.images[Dhaka::Ui::InterfaceAtlas].bytes.assign(Atlas.GetData(), Atlas.GetData() + Atlas.Num());
-        UE_LOG(LogTemp, Display, TEXT("Dhaka native simulation loaded %d residents including %d named profiles"),
-               Game.city.censusPopulation + Game.city.fringePopulation, int32(Game.population.people.size()));
         if (ReplayCondition.IsEmpty() && SmokeFrame >= 0 && !AudioSmoke)
         {
             UE_LOG(LogTemp, Display, TEXT("Dhaka smoke save folder %s"), *Saves);
@@ -376,6 +341,75 @@ bool FDhakaStage::Start()
         UE_LOG(LogTemp, Error, TEXT("Dhaka startup error %s"), UTF8_TO_TCHAR(Error.what()));
         return false;
     }
+    return true;
+}
+
+bool FDhakaStage::Start()
+{
+#if WITH_EDITOR && PLATFORM_MAC
+    // Play In Editor can start repeatedly without going through Play.command or a build.
+    if (GIsEditor)
+    {
+        const FString Project = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir());
+        int32 Code = -1;
+        FString Output, Error;
+        if (!FPlatformProcess::ExecProcess(TEXT("/usr/bin/python3"), TEXT("bake.py"), &Code, &Output, &Error,
+                                           *Project) || Code != 0)
+        {
+            UE_LOG(LogTemp, Error, TEXT("Dhaka bake failed (%d): %s %s"), Code, *Output, *Error);
+            return false;
+        }
+    }
+#endif
+    Runtime = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Runtime"));
+    if (Owner.GetNetMode() == NM_Client)
+    {
+        // Only load geography and local decorative crowds. No Game::start,
+        // local clock, save file or offline scripted commands on this path.
+        OnlineView = MakeUnique<Dhaka::StreetClient>(Game);
+        try
+        {
+            Game.loadData(TCHAR_TO_UTF8(*(Runtime / TEXT("Dhaka.dhk"))));
+            Game.city.buildUmbrellas();
+            Game.sim.culture = true;
+            Game.population.planDay();
+        }
+        catch (const std::exception& Error)
+        {
+            UE_LOG(LogTemp, Error, TEXT("Street load failed: %s"), UTF8_TO_TCHAR(Error.what()));
+            return false;
+        }
+#if !UE_BUILD_SHIPPING
+        FParse::Value(FCommandLine::Get(), TEXT("DhakaWalkTest="), WalkTest);
+        if (WalkTest && !FApp::CanEverRender())
+            return true;
+#endif
+    }
+    Surface.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Dhaka.M_Dhaka")));
+    auto* Glass = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Glazing.M_Glazing"));
+    if (!Glass)
+        return false;
+    Exterior.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Exterior.M_Exterior")));
+    GeneratedCast = !FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginals")) &&
+                    !FParse::Param(FCommandLine::Get(), TEXT("DhakaG2Cast"));
+    Skin.Reset(LoadObject<UMaterialInterface>(nullptr, GeneratedCast ? TEXT("/Game/Dhaka/M_Cast.M_Cast")
+                                                                  : TEXT("/Game/Dhaka/M_Person.M_Person")));
+    Road.Reset(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_Road.M_Road")));
+    ParticleMaterial.Reset(
+        LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Dhaka/M_WeatherParticles.M_WeatherParticles")));
+    if (!Surface.IsValid() || !Exterior.IsValid() || !Skin.IsValid() || !Road.IsValid() || !ParticleMaterial.IsValid())
+        return false;
+    if (!OnlineView && !StartLocal())
+        return false;
+    TArray<uint8> Atlas;
+    if (!FFileHelper::LoadFileToArray(Atlas, *(Runtime / TEXT("Interface.png"))) || Atlas.IsEmpty())
+    {
+        UE_LOG(LogTemp, Error, TEXT("Missing Interface.png. Run prepare.py."));
+        return false;
+    }
+    Game.city.images[Dhaka::Ui::InterfaceAtlas].bytes.assign(Atlas.GetData(), Atlas.GetData() + Atlas.Num());
+    UE_LOG(LogTemp, Display, TEXT("Dhaka native simulation loaded %d residents including %d named profiles"),
+           Game.city.censusPopulation + Game.city.fringePopulation, int32(Game.population.people.size()));
     if (!LoadPeople())
         return false;
     GConfig->GetInt(TEXT("Dhaka.Display"), TEXT("RenderScale"), SavedScale, GGameUserSettingsIni);
@@ -455,6 +489,8 @@ void FDhakaStage::SetupWorld()
     Sun = NewObject<UDirectionalLightComponent>(WorldRoot);
     Sun->SetMobility(EComponentMobility::Movable);
     Sun->SetAtmosphereSunLight(true);
+    if (OnlineView)
+        Sun->SetForwardShadingPriority(1);
     Sun->SetLightSourceSoftAngle(2.4f);
     Sun->SetShadowBias(.26f);
     Sun->ContactShadowLength = .028f;
@@ -850,6 +886,8 @@ void FDhakaStage::Tick(float Dt)
 {
     if (Failed)
         return;
+    if (OnlineView)
+        return WalkFrame(Dt);
     const double StartSeconds = FPlatformTime::Seconds();
     Owner.GetViewportSize(Input.Width, Input.Height);
     if (Input.Width <= 0 || Input.Height <= 0)
@@ -2546,7 +2584,7 @@ void FDhakaStage::Stop()
     if (AppliedPercent)
         IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"))->Unset(
             ECVF_SetByGameSetting, TEXT("DhakaDisplay"));
-    if (SmokeFrame < 0 && !Game.save())
+    if (!OnlineView && SmokeFrame < 0 && !Game.save())
         UE_LOG(LogTemp, Warning, TEXT("Could not write household save"));
     if (IsValid(WorldRoot))
         WorldRoot->Destroy();

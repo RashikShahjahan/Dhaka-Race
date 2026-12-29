@@ -1,5 +1,6 @@
 #include "DhakaMode.h"
 #include "OnlineStore.h"
+#include "Banasree.h"
 #include "GameFramework/GameSession.h"
 #include "Dom/JsonObject.h"
 #include "Engine/GameInstance.h"
@@ -28,6 +29,7 @@ class FDhakaServer
     TUniquePtr<Dhaka::OnlineStore> Store;
     TSet<AController*> Pending;
     TMap<AController*, Dhaka::string> Characters;
+    TMap<AController*, TUniquePtr<Dhaka::WalkSession>> Walkers;
     FString Instance = FGuid::NewGuid().ToString(EGuidFormats::Digits);
     FString WorldId = TEXT("dhaka");
     FString Build = FApp::GetBuildVersion();
@@ -112,13 +114,73 @@ class FDhakaServer
         LastReport = Clock.completed;
     }
 
+    void JoinStreet(ADhakaController* Controller, Dhaka::PlayerState& Player)
+    {
+        auto& Avatar = Player.avatar;
+        if (City.city.places[Avatar.dest].name == "Banasree")
+        {
+            // Return to the Road 5 pavement. Leave room for earlier arrivals.
+            for (int Slot = 0; Slot < 8; ++Slot)
+            {
+                Avatar.center = Dhaka::Banasree::street(-53 + 5 * Slot, -7);
+                bool Occupied = false;
+                for (const auto& Other : Walkers)
+                    Occupied |= (Other.Value->player.origin() - Avatar.center).length() < .28f;
+                if (!Occupied)
+                    break;
+            }
+            Avatar.yaw = Dhaka::Banasree::axis(-1).yaw();
+        }
+        Avatar.heading = Avatar.yaw;
+        Walkers.Add(Controller, MakeUnique<Dhaka::WalkSession>(Player));
+    }
+
+    void PublishStreet()
+    {
+        auto Pose = [](const Dhaka::WalkSession& Session)
+        {
+            const auto W = Session.snapshot();
+            FDhakaWalker Result;
+            Result.Session = W.id;
+            Result.Name = UTF8_TO_TCHAR(W.name.c_str());
+            Result.Position = FVector2f(W.position.X, W.position.Y);
+            Result.Velocity = FVector2f(W.velocity.X, W.velocity.Y);
+            Result.Heading = W.heading;
+            Result.Design = W.look.design;
+            Result.Dye = W.look.dye;
+            Result.Hair = W.look.hair;
+            Result.Wave = W.wave;
+            Result.Walking = W.walking;
+            return Result;
+        };
+        for (const auto& Recipient : Walkers)
+        {
+            TArray<FDhakaWalker> Visible;
+            Visible.Add(Pose(*Recipient.Value));
+            for (const auto& Other : Walkers)
+                if (Other.Key != Recipient.Key &&
+                    (Other.Value->player.origin() - Recipient.Value->player.origin()).length() <= 16)
+                    Visible.Add(Pose(*Other.Value));
+            CastChecked<ADhakaController>(Recipient.Key)->ClientStreet(Clock.completed,
+                Recipient.Value->acknowledged, Visible);
+        }
+    }
+
     void Update(float DeltaSeconds)
     {
         if (Stopping)
             return;
         const auto Days = City.completedDays;
         const int Minute = City.sim.clock;
-        Clock.update(DeltaSeconds, [this](float Minutes) { City.advance(Minutes); });
+        const int64 Previous = Clock.completed;
+        Clock.update(DeltaSeconds, [this](float Minutes)
+        {
+            for (auto& Entry : Walkers)
+                Entry.Value->step();
+            City.advance(Minutes);
+        });
+        if (Previous != Clock.completed)
+            PublishStreet();
         if (Store && Minute != City.sim.clock)
         {
             try
@@ -153,7 +215,7 @@ ADhakaServerMode::ADhakaServerMode()
     PrimaryActorTick.bStartWithTickEnabled = true;
     PrimaryActorTick.bAllowTickOnDedicatedServer = true;
     DefaultPawnClass = nullptr;
-    HUDClass = nullptr;
+    HUDClass = ADhakaHud::StaticClass();
     PlayerControllerClass = ADhakaController::StaticClass();
 }
 
@@ -208,7 +270,7 @@ void ADhakaServerMode::PostLogin(APlayerController* NewPlayer)
     }
 }
 
-void ADhakaServerMode::Authenticate(ADhakaController* Controller, const FString& Ticket)
+void ADhakaServerMode::Authenticate(ADhakaController* Controller, const FString& Ticket, bool Walking)
 {
     if (!Server || Server->Stopping || !Server->Pending.Remove(Controller))
         return;
@@ -221,6 +283,8 @@ void ADhakaServerMode::Authenticate(ADhakaController* Controller, const FString&
             return;
         }
         Server->Characters.Add(Controller, Id);
+        if (Walking)
+            Server->JoinStreet(Controller, Server->Store->player(Id));
         ++Server->Joins;
         Server->Report(TEXT("running"));
         const auto& Household = Server->Store->player(Id).household;
@@ -263,6 +327,7 @@ void ADhakaServerMode::Logout(AController* Exiting)
     if (Server)
     {
         Server->Pending.Remove(Exiting);
+        Server->Walkers.Remove(Exiting);
         Dhaka::string Id;
         if (Server->Characters.RemoveAndCopyValue(Exiting, Id) && !Server->Failed)
         {
@@ -290,6 +355,7 @@ void ADhakaServerMode::EndPlay(const EEndPlayReason::Type Reason)
     if (Server)
     {
         Server->Stopping = true;
+        Server->Walkers.Empty();
         Server->Connections.Empty();
         if (Server->Store && !Server->Failed)
         {
@@ -310,14 +376,15 @@ void ADhakaServerMode::EndPlay(const EEndPlayReason::Type Reason)
 
 void ADhakaController::ClientRequestTicket_Implementation()
 {
-    if (FParse::Param(FCommandLine::Get(), TEXT("DhakaProbe")))
-        ServerRedeemTicket(FPlatformMisc::GetEnvironmentVariable(TEXT("DHAKA_TICKET")));
+    const bool Walking = FParse::Param(FCommandLine::Get(), TEXT("DhakaWalk"));
+    if (Walking || FParse::Param(FCommandLine::Get(), TEXT("DhakaProbe")))
+        ServerRedeemTicket(FPlatformMisc::GetEnvironmentVariable(TEXT("DHAKA_TICKET")), Walking);
 }
 
-void ADhakaController::ServerRedeemTicket_Implementation(const FString& Ticket)
+void ADhakaController::ServerRedeemTicket_Implementation(const FString& Ticket, bool Walking)
 {
     if (auto* Mode = GetWorld()->GetAuthGameMode<ADhakaServerMode>())
-        Mode->Authenticate(this, Ticket);
+        Mode->Authenticate(this, Ticket, Walking);
 }
 
 void ADhakaController::ClientCharacter_Implementation(const FString& Id, const FString& Name, const FString& Home,
@@ -355,4 +422,32 @@ void ADhakaController::ClientJoinedCity_Implementation(const FString& Instance, 
         FTimerHandle Timer;
         GetWorldTimerManager().SetTimer(Timer, []() { FPlatformMisc::RequestExit(false); }, 3.f, false);
     }
+}
+
+Dhaka::WalkSession* ADhakaServerMode::WalkerFor(ADhakaController* Controller)
+{
+    if (Server && !Server->Stopping)
+        if (auto* Session = Server->Walkers.Find(Controller))
+            return Session->Get();
+    return nullptr;
+}
+
+void ADhakaController::ServerWalk_Implementation(int64 Sequence, uint16 PreviousTwo, uint16 Previous, uint16 Current)
+{
+    if (Sequence <= 0)
+        return;
+    if (auto* Mode = GetWorld()->GetAuthGameMode<ADhakaServerMode>())
+        if (auto* Session = Mode->WalkerFor(this))
+        {
+            Session->submit({Sequence - 2, PreviousTwo});
+            Session->submit({Sequence - 1, Previous});
+            Session->submit({Sequence, Current});
+        }
+}
+
+void ADhakaController::ServerDress_Implementation(uint8 Design, uint8 Dye, uint8 Hair)
+{
+    if (auto* Mode = GetWorld()->GetAuthGameMode<ADhakaServerMode>())
+        if (auto* Session = Mode->WalkerFor(this))
+            Session->dress({Design, Dye, Hair});
 }

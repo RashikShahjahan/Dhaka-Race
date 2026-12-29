@@ -288,14 +288,20 @@ int Scene::fabricColour(int dye)
     return cloth[dye];
 }
 
+void Scene::dyeColours(int dye, Tint& fabric, Tint& edge)
+{
+    if (dye)
+    {
+        constexpr int trim[] = {0, Palette::Butter, Palette::Peach, Palette::Plum, Palette::Sky, Palette::Mango};
+        fabric = rgb(fabricColour(dye));
+        edge = rgb(trim[dye]);
+    }
+}
+
 void Scene::wardrobeColours(int member, Tint& fabric, Tint& edge) const
 {
     if (household.looks[member].dye)
-    {
-        constexpr int trim[] = {0, Palette::Butter, Palette::Peach, Palette::Plum, Palette::Sky, Palette::Mango};
-        fabric = rgb(fabricColour(household.looks[member].dye));
-        edge = rgb(trim[household.looks[member].dye]);
-    }
+        dyeColours(household.looks[member].dye, fabric, edge);
     else if (household.outfit[member] >= 0)
     {
         const auto& id = city.catalog[household.outfit[member]].id;
@@ -328,7 +334,7 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
                    ? frameDt : animationDt;
     // A time-compressed route can cover many strides in one tick. Only
     // reset for a relocated player or a switch between rooms and the street.
-    bool relocated = key.first == Role::Player || (key.first == Role::Resident && state.clip != clip);
+    bool relocated = key.first == Role::Player || key.first == Role::Remote || (key.first == Role::Resident && state.clip != clip);
     if (state.clip == Clip::Count || (relocated && distance > 3))
     {
         state.clip = clip;
@@ -360,7 +366,8 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
         float turn = clip == Clip::Idle ? std::clamp(rotation / (80 * dt), -1.f, 1.f) : 0;
         state.pivot += (turn - state.pivot) * (1 - std::exp(-17 * dt));
         state.turnPhase = wrap(state.turnPhase + std::min(std::abs(rotation) / 68, 2.1f * dt));
-        float pace = key.first == Role::Player && clip == Clip::Walk && !avatar.transfer ? distance / dt : 0;
+        float pace = (key.first == Role::Player || key.first == Role::Remote) && clip == Clip::Walk &&
+                     !avatar.transfer ? distance / dt : 0;
         float weight = 1 - std::exp(-19 * dt);
         state.jog += (ease((pace - 1.75f) / 1.08f) - state.jog) * weight;
         state.sprint += (ease((pace - 3.5f) / 1.75f) - state.sprint) * weight;

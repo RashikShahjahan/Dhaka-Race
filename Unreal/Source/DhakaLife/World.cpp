@@ -913,6 +913,15 @@ void Scene::street()
     };
     if (avatar.onFoot())
         personAt(avatar.center, .123f);
+    // Reserve the same space for visitors as for the local player. Let
+    // decorative walkers pass around a close greeting on the pavement.
+    for (const auto& other : visitors)
+    {
+        personAt(other.position, .123f);
+        V2 between = other.position - avatar.center;
+        if (between.length() < 1.2f && between.length() > .12f)
+            obstacles.push_back({avatar.center + between * .5f, between.unit(), .13f, between.length() * .5f});
+    }
     constexpr size_t crowdLimit = 112;
     auto roomFor = [&](Role role, V2 pos)
     {
@@ -1464,6 +1473,14 @@ void Scene::street()
         // Use this frame's visible pair to ease the next camera sweep.
         counterView += (counterFocus - counterView) * (1 - std::exp(-9 * frameDt));
         if (counterView < .001f) counterView = 0;
+    }
+    for (const auto& other : visitors)
+    {
+        ActorKey key{Role::Remote, other.id};
+        auto& person = actor(key, 2 * other.look.design, at(other.position, city.streetHeight(other.position) + .004f),
+                             other.heading + 180, .195f, other.clip());
+        animations.at(key).hair = other.look.hair;
+        dyeColours(other.look.dye, person.Cloth, person.Trim);
     }
     if (avatar.transfer)
         drawTransfer();

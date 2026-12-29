@@ -23,6 +23,7 @@ struct Feedback
     void sound(string name, int channel = 0, bool loop = false);
 };
 
+struct Transport;
 struct Player
 {
     int dest = 0, tracked = -1, bus = -1;
@@ -62,6 +63,7 @@ struct Player
     bool onFoot() const { return !inVehicle() && !transfer && !inside && !room && !planning && zoom < 2 && tracked < 0 && bus < 0; }
     void startTransfer(Transfer::Phase phase, V2 vehicle, V2 dir, int destination = -1);
     V2 footStep(V2 direction, const Request& input);
+    void moveOutside(const Transport& transport, V2 direction, const Request& input, Member* member);
     void walkRoom(const Request& input);
 };
 
@@ -373,7 +375,6 @@ struct CitySimulation;
 struct PlayerState;
 using Players = std::map<PlayerId, PlayerState*>;
 struct WalkCache;
-struct Transport;
 struct Population
 {
     const City& city;

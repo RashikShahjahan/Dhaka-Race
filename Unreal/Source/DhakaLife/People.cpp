@@ -77,7 +77,8 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     const auto ActorRole = D.actorKey.first;
     // Both members can be on screen together. Keep the same face when
     // switching control in the flat, even for the unselected member.
-    const bool Player = ActorRole == Dhaka::Role::Player || ActorRole == Dhaka::Role::Preview ||
+    const bool Player = ActorRole == Dhaka::Role::Player || ActorRole == Dhaka::Role::Remote ||
+        ActorRole == Dhaka::Role::Preview ||
         (ActorRole == Dhaka::Role::Family &&
          (D.actorKey.second == Game.household.selected || Leads.IsValidIndex(D.Id - 50))) ||
         (ActorRole == Dhaka::Role::Outing && D.actorKey.second == 0);

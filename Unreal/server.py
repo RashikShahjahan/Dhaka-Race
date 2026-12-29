@@ -132,11 +132,30 @@ class Server:
         wait_for(self.available, 'release of the server port', 15)
         return stopped
 
-    def probe(self, token, purchase=None):
+    @staticmethod
+    def client_env(token):
         # Never hand PostgreSQL credentials to a client, or put the ticket in
         # a command line, travel URL, status file or probe log.
         env = {k: v for k, v in os.environ.items() if not k.startswith('PG') and k != 'DHAKA_LIBPQ'}
+        env.setdefault('DEVELOPER_DIR', '/Applications/Xcode.app/Contents/Developer')
         env['DHAKA_TICKET'] = token
+        return env
+
+    def walk(self, token, log, replay=0, lag=False, render=True):
+        switches = [s for s in COMMON if not render or s not in ('-nullrhi', '-nosound', '-unattended')]
+        command = [EDITOR, PROJECT, f'127.0.0.1:{self.port}', '-game', *switches,
+                   '-DhakaWalk', '-DhakaProfile=M4', '-windowed', '-ResX=1152', '-ResY=720', f'-abslog={log}']
+        if replay:
+            command.extend([f'-DhakaWalkTest={replay}', '-forcelogflush', '-ExecCmds=t.MaxFPS 30'])
+            if render:
+                command.extend(['-RenderOffscreen', '-nosound', '-unattended'])
+        if lag:
+            command.append('-DhakaWalkLag')
+        return subprocess.Popen(command, cwd=ROOT, env=self.client_env(token), stdout=subprocess.DEVNULL,
+                                stderr=subprocess.STDOUT)
+
+    def probe(self, token, purchase=None):
+        env = self.client_env(token)
         command = [EDITOR, PROJECT, f'127.0.0.1:{self.port}', '-game', *COMMON,
                    '-DhakaProbe', f'-abslog={self.client_log}']
         if purchase:
@@ -200,7 +219,7 @@ class Server:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['build', 'build-target', 'start', 'status', 'stop', 'restart', 'test', 'probe'])
+    parser.add_argument('action', choices=['build', 'build-target', 'start', 'status', 'stop', 'restart', 'test', 'probe', 'walk'])
     parser.add_argument('--port', type=int)
     parser.add_argument('--durable', action='store_true', help='start a PostgreSQL world')
     parser.add_argument('--buy-tea', type=uuid.UUID, metavar='REQUEST_UUID')
@@ -221,6 +240,13 @@ def main():
     try:
         if args.action == 'test':
             return server.test()
+        if args.action == 'walk':
+            token = os.environ.get('DHAKA_TICKET')
+            check(token and server.status().get('durable') and server.status().get('state') == 'running',
+                  'Set DHAKA_TICKET for a running durable server')
+            with server.walk(token, SAVED / f'{port}-walk-{os.getpid()}.log') as client:
+                check(client.wait() == 0, 'Walking client failed')
+            return
         if args.action == 'probe':
             token = os.environ.get('DHAKA_TICKET')
             check(token and server.status().get('durable'), 'Set DHAKA_TICKET for a running durable server')

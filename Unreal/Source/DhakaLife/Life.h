@@ -1,5 +1,5 @@
 #pragma once
-#include "Simulation.h"
+#include "Walking.h"
 #include "Match.h"
 #include <memory>
 
@@ -132,6 +132,7 @@ struct Scene
         int profile, friendIndex = -1;
     };
     vector<Walker> walkers{};
+    vector<Dhaka::Walker> visitors{};
     int crowdMinute = -1, crowdX = 0, crowdY = 0;
     void refreshWalkers();
     vector<StreetGroup> streetGroups{};
@@ -173,6 +174,7 @@ struct Scene
     bool waterInView() const;
     Draw& draw(int id, V3 p, float angle = 0, V3 scale = {1, 1, 1});
     static int fabricColour(int dye);
+    static void dyeColours(int dye, Tint& fabric, Tint& edge);
     void wardrobeColours(int member, Tint& fabric, Tint& trim) const;
     Draw& actor(ActorKey key, int model, V3 p, float angle, float scale, Clip clip, int who = -1,
                 Performance performance = {});

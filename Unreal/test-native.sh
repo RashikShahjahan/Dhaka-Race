@@ -27,6 +27,7 @@ case "${1:-}" in
         "$work/test"
         exit 0 ;;
     ""|--population) test_source=Tests/Native.cpp ;;
+    --m4) test_source=Tests/Walking.cpp ;;
     --m1) test_source=Tests/SharedCity.cpp ;;
     --traffic) test_source=Tests/Traffic.cpp ;;
     --g1) test_source=Tests/Banasree.cpp ;;
@@ -36,12 +37,12 @@ case "${1:-}" in
     --benchmark) test_source=Tests/Benchmark.cpp ;;
     --audio) test_source=Tests/Soundscape.cpp; preview=DhakaSoundscape; python3 soundscape.py ;;
     --g18) test_source=Tests/Atmosphere.cpp; preview=DhakaAtmosphere; python3 soundscape.py ;;
-    *) echo "Usage: $0 [--systems|--m1|--m2|--m3|--g1|--g10|--g16|--g17|--g18|--traffic|--benchmark|--audio|--population]" >&2; exit 2 ;;
+    *) echo "Usage: $0 [--systems|--m1|--m2|--m3|--m4|--g1|--g10|--g16|--g17|--g18|--traffic|--benchmark|--audio|--population]" >&2; exit 2 ;;
 esac
 python3 bake.py
 if [[ "$test_source" == Tests/Native.cpp ]]; then python3 lead_models.py; fi
 "${compiler[@]}" "${simulation[@]}" \
-    "$src"/{Banasree,Game,CharacterSetup,Persistence,Animation,World,StreetLife,FollowCamera,Controls,Interactions,Interiors,Food,Interface,Phone,Match,Recreation,Soundscape,SoundMix}.cpp \
+    "$src"/{Walking,StreetClient,Banasree,Game,CharacterSetup,Persistence,Animation,World,StreetLife,FollowCamera,Controls,Interactions,Interiors,Food,Interface,Phone,Match,Recreation,Soundscape,SoundMix}.cpp \
     "$test_source" -lz -o "$work/test"
 if [[ "${1:-}" == "--population" ]]; then
     "$work/test" Content/Runtime/Dhaka.dhk --population

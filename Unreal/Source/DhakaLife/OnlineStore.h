@@ -20,6 +20,7 @@ class OnlineStore
     OnlineStore(CitySimulation& city, ServerClock& clock, const string& world, const string& data);
     ~OnlineStore();
     string login(const string& ticket);
+    PlayerState& player(const string& id) { return *players.at(id); }
     const PlayerState& player(const string& id) const { return *players.at(id); }
     void logout(const string& id);
     void checkpoint();

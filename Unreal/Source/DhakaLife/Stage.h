@@ -11,6 +11,7 @@
 class UInstancedStaticMeshComponent;
 class ADhakaController;
 class ADhakaHud;
+struct FDhakaWalker;
 class ACameraActor;
 class UDirectionalLightComponent;
 class UExponentialHeightFogComponent;
@@ -61,6 +62,13 @@ class FDhakaStage
     };
     ADhakaController& Owner;
     Dhaka::Game Game;
+    TUniquePtr<Dhaka::StreetClient> OnlineView;
+    uint16 OlderMove = 0, LastMove = 0;
+    int32 WalkTest = 0;
+    int64 Meeting = -1, Reunion = -1;
+    bool Separated = false, Waved = false, TookPhoto = false;
+    void WalkFrame(float Dt);
+    void TestWalk();
     TStrongObjectPtr<UMaterialInterface> Skin, PlayerSkin;
     struct FPerson
     {
@@ -173,6 +181,7 @@ class FDhakaStage
     bool WeatherPreview = false, LightingPreview = false;
     double SampleStart = 0;
     float LastSkyHour = -100;
+    bool StartLocal();
     void SetupWorld();
     void ReadGeometry(int32 Id);
     void ReadTexture(int32 Id);
@@ -185,6 +194,7 @@ class FDhakaStage
   public:
     explicit FDhakaStage(ADhakaController& InOwner) : Owner(InOwner) {}
     bool Start();
+    void ReceiveStreet(int64 TickNumber, int64 Ack, const TArray<FDhakaWalker>& Players);
     void Stop();
     void Tick(float Dt);
     void Paint(ADhakaHud& Hud);

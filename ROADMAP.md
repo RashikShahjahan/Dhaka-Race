@@ -6,7 +6,7 @@ Dhaka Life is an open-ended, offline life simulator. Create one character, choos
 
 Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation and controls, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
 
-**[Persistent online world, M1–M14](#persistent-online-world).** M1 separates the city from individual players. [M2 runs a headless Unreal server](Unreal/README.md#m2-dedicated-server) with a local connection test. [M3 adds PostgreSQL saves](Unreal/README.md#m3-accounts-and-durable-saves) for authenticated test clients. The playable Mac game remains offline. The [first online playtest](#first-online-playtest) follows two players to a Banasree tea counter and back after a server restart.
+**[Persistent online world, M1–M14](#persistent-online-world).** M1 separates the city from individual players. [M2 runs a headless Unreal server](Unreal/README.md#m2-dedicated-server) with a local connection test. [M3 adds PostgreSQL saves](Unreal/README.md#m3-accounts-and-durable-saves) for authenticated test clients. [M4 adds a playable walking client](Unreal/README.md#m4-walking-together) on loopback. Normal Mac launches still open the offline game. The [first online playtest](#first-online-playtest) follows two players to a Banasree tea counter and back after a server restart.
 
 ## Starting a new game
 
@@ -327,6 +327,8 @@ Authenticate sessions and bind each character to an account and world. Store ver
 Send movement inputs to the server for collision and speed checks. Predict local motion, smooth remote movement and correct disagreements. Synchronize appearance, outfits, heading, gait and gestures. Keep cameras, map previews and interaction prompts private.
 
 **Pass when** two players recognize each other on Road 5, walk apart and meet again. Repeat with network delay and packet loss. A late arrival sees the current outfit and position, and reconnecting leaves exactly one avatar per character.
+
+**Verified on Mac loopback.** Two [Unreal clients](Unreal/test_m4.py) met on Road 5, walked apart and returned to wave. Karim joined after Nadia had moved and changed clothes. His first view had her current position and outfit. Rejoining with a new ticket left one avatar each. The replay passed again with 100 ms of simulated delay and 10% packet loss in each direction. The [native checks](Unreal/Tests/Walking.cpp) cover collision, input limits, prediction, corrections and private map controls. [Run M4](Unreal/README.md#m4-walking-together) against a local PostgreSQL world. Shared traffic and counter stock follow in M5.
 
 #### M5 — Share time, weather, residents and traffic
 

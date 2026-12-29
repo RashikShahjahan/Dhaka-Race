@@ -864,7 +864,7 @@ The [native test](Tests/Server.cpp) links without presentation code. It checks d
 
 ### M3 accounts and durable saves
 
-The dedicated Mac server has an opt-in PostgreSQL mode. The client is still a loopback probe. An operator creates each account and issues a short-lived ticket for its character. Keep this on localhost. Public login, encrypted game transport, walking clients and shared counter stock are outside this test. Solo and household play continue to use DhakaNative10.
+The dedicated Mac server has an opt-in PostgreSQL mode. The M3 probe tests login and purchasing. Use [M4](#m4-walking-together) for a playable street view. An operator creates each account and issues a short-lived ticket for its character. Keep this on localhost. Public login, encrypted game transport and shared counter stock are outside this test. Solo and household play continue to use DhakaNative10.
 
 **Run the tests** from `Unreal` with PostgreSQL 18 installed. Each test starts and stops its own temporary cluster on a private Unix socket. Neither needs a running database. The build looks for libpq in Homebrew on Apple silicon and the PostgreSQL 18 installer directory. For other installations set `PG_INCLUDE` to the directory containing `libpq-fe.h` before building, `DHAKA_LIBPQ` to the full dylib path and `PG_BIN` to the directory containing `psql`, `initdb` and `pg_ctl`.
 
@@ -899,6 +899,43 @@ The default world is `dhaka`. Supply the same `--world` to create, ticket and st
 **What survives.** The [online store](Source/DhakaLife/OnlineStore.cpp) holds a PostgreSQL session lock per world. It checkpoints the clock and connected characters each game minute, on logout and at shutdown. Format 1 stores the completed tick, database time, character identity, home place UUID, look, needs, wallet, overdue bills, ordered inventory and purchase receipts. Login resolves the home by its registered kind and name in the current bake. Keep the UUID and update the registry when renaming a place. Missing or ambiguous homes deny login. Inventory uses catalog IDs. A purchase uses the server's milk tea price and the authenticated character's bag. The debit, item, receipt and clock commit together before acknowledgement. Reuse the request UUID to retrieve a receipt even after later purchases. A database error stops the world to prevent further writes under a lost lock.
 
 **Downtime.** At startup, each elapsed second since the saved database timestamp adds 16 ticks. Negative elapsed time adds nothing. One game minute takes 128 ticks. Day zero starts at 08:00. The server derives elapsed midnights from the resulting clock and rebuilds the current day's schedule, weather and deliveries up to that minute. Earlier daily stock expires. Transient traffic and resident histories are reconstructed, so individual NPC journeys and wallets can differ after a restart. Disconnected characters accrue no needs or bills. Catch-up never replays a purchase. The test sale is independent of the M5 shared stock system.
+
+### M4 walking together
+
+Run these commands from `Unreal/` on Mac. The [native checks](Tests/Walking.cpp) exercise movement limits, server collision with a parked car, prediction, corrections, a private map, animation and roster replacement. The [Unreal replay](test_m4.py) starts a temporary PostgreSQL cluster and dedicated server on loopback port 17779. It uses the same PostgreSQL prerequisites as M3.
+
+```sh
+./test-native.sh --m4
+python3 server.py build
+python3 test_m4.py
+```
+
+Nadia changes clothes and walks along Road 5 before Karim joins. Each client checks the other character's name, appearance, movement and wave. Karim leaves and rejoins with a fresh ticket. The test repeats with Unreal simulating 100 ms of delay and 10% packet loss in each direction. Each run uses three client processes in total, with at most two connected at once. The default uses the native scene and HUD with GPU output disabled. Add `--render` to draw Nadia's first run offscreen and capture `Saved/Server/Road5.png`. Rendering requires the usual Mac game assets from `./build-mac.sh`.
+
+**Walk manually.** Use a local database initialized as in M3. The following creates two characters in a new world. Run the two walk commands in separate terminals with the same database environment. On later visits, start the world again and issue fresh tickets. Leave the database credentials with the operator. The launcher strips PostgreSQL variables before starting each client.
+
+```sh
+export PGDATABASE=dhaka_life
+python3 accounts.py create alpha Nadia --world road5 --home Banasree --design 7
+python3 accounts.py create beta Karim --world road5 --home Banasree --design 10
+python3 server.py start --world road5 --durable
+DHAKA_TICKET=$(python3 accounts.py ticket alpha --world road5) python3 server.py walk
+DHAKA_TICKET=$(python3 accounts.py ticket beta --world road5) python3 server.py walk
+python3 server.py stop
+```
+
+| Control | Online action |
+| --- | --- |
+| WASD or arrows, Control, Shift | Walk, jog, sprint |
+| Q/E or right drag, wheel, C | Turn the camera, zoom, cycle shoulders |
+| G while standing | Wave |
+| V, K, H | Cycle outfit, fabric colour and hair colour |
+| M | Open or close a private map preview |
+| Esc | Leave the server |
+
+The [server](Source/DhakaLife/DhakaServer.cpp) selects the authenticated character, spawns Banasree walkers along Road 5 and uses the home district spawn elsewhere. A reconnect returns to the district and keeps the saved look. [Movement](Source/DhakaLife/Walking.cpp) runs at 16 steps per second. Each input repeats the two previous commands. The server applies at most one per step, rejects stale commands and brakes on silence. It sends the owner an acknowledgement and a fresh list of walkers within 200 map metres. The [client](Source/DhakaLife/StreetClient.cpp) replays unacknowledged movement against local static collision and interpolates other players. Camera, map and prompts stay local. Online walking never loads or saves a solo or household file.
+
+Keep these tests on localhost. Shared traffic and interactive residents, the phone and counter transactions in the walking client are outside M4. Server traffic can still obstruct a walker and cause a position correction before M5 makes those vehicles visible.
 
 ### Native systems
 

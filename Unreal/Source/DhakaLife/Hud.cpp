@@ -17,6 +17,34 @@ void FDhakaStage::Poll()
     Input.Sprint = Held(EKeys::LeftShift) || Held(EKeys::RightShift);
     Input.Horizontal = float(Held(EKeys::D) || Held(EKeys::Right)) - float(Held(EKeys::A) || Held(EKeys::Left));
     Input.Vertical = float(Held(EKeys::W) || Held(EKeys::Up)) - float(Held(EKeys::S) || Held(EKeys::Down));
+    if (OnlineView)
+    {
+        if (Press(EKeys::Escape))
+            Game.quit = true;
+        if (Press(EKeys::M))
+            OnlineView->map = !OnlineView->map;
+        if (OnlineView->map)
+            return;
+        Input.Turn = float(Held(EKeys::E)) - float(Held(EKeys::Q));
+        if (Owner.GetMousePosition(Input.X, Input.Y))
+        {
+            if (Held(EKeys::RightMouseButton) && !Press(EKeys::RightMouseButton))
+                Game.avatar.yaw += (Input.X - LastMouse.X) * .26f;
+            LastMouse = FVector2D(Input.X, Input.Y);
+        }
+        if (Press(EKeys::C))
+            Game.avatar.shoulder = Game.avatar.shoulder == 0 ? 1 : Game.avatar.shoulder == 1 ? -1 : 0;
+        if (Press(EKeys::MouseScrollUp) || Press(EKeys::MouseScrollDown))
+            Game.avatar.zoom = FMath::Clamp(Game.avatar.zoom * (Press(EKeys::MouseScrollUp) ? .9f : 1.1f), .44f, 1.55f);
+        OnlineView->wave |= Press(EKeys::G);
+        if (Press(EKeys::V) || Press(EKeys::K) || Press(EKeys::H))
+        {
+            auto Look = Game.household.looks[0];
+            Owner.ServerDress((Look.design + int(Press(EKeys::V))) % (Dhaka::FirstVendor / 2),
+                              (Look.dye + int(Press(EKeys::K))) % 6, (Look.hair + int(Press(EKeys::H))) % 4);
+        }
+        return;
+    }
     // Preserve Q/E camera controls. Only defer turning for a possible tap on a prompt.
     const double NowSeconds = FPlatformTime::Seconds();
     if (Press(EKeys::E) && (Game.actions.prompt.kind != Dhaka::Target::None || Game.menus.panel == Dhaka::Panel::Interact))

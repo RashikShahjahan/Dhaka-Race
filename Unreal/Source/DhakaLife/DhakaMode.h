@@ -13,8 +13,36 @@ class ADhakaController;
 namespace Dhaka
 {
 struct Overlay;
+struct WalkSession;
 class Soundscape;
 }
+
+// Public street presentation only. The recipient's pose comes first.
+USTRUCT()
+struct FDhakaWalker
+{
+    GENERATED_BODY()
+    UPROPERTY()
+    int32 Session = 0;
+    UPROPERTY()
+    FString Name;
+    UPROPERTY()
+    FVector2f Position = FVector2f::ZeroVector;
+    UPROPERTY()
+    FVector2f Velocity = FVector2f::ZeroVector;
+    UPROPERTY()
+    float Heading = 0;
+    UPROPERTY()
+    uint8 Design = 0;
+    UPROPERTY()
+    uint8 Dye = 0;
+    UPROPERTY()
+    uint8 Hair = 0;
+    UPROPERTY()
+    uint8 Wave = 0;
+    UPROPERTY()
+    bool Walking = false;
+};
 
 UCLASS()
 class UDhakaSoundscapeWave : public USoundWaveProcedural
@@ -52,7 +80,8 @@ class ADhakaServerMode : public AGameModeBase
     virtual void StartPlay() override;
     virtual void Tick(float DeltaSeconds) override;
     virtual void PostLogin(APlayerController* NewPlayer) override;
-    void Authenticate(ADhakaController* Controller, const FString& Ticket);
+    void Authenticate(ADhakaController* Controller, const FString& Ticket, bool Walking);
+    Dhaka::WalkSession* WalkerFor(ADhakaController* Controller);
     void BuyTea(ADhakaController* Controller, const FGuid& Request);
     virtual void Logout(AController* Exiting) override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
@@ -75,7 +104,7 @@ class ADhakaController : public APlayerController
     UFUNCTION(Client, Reliable)
     void ClientRequestTicket();
     UFUNCTION(Server, Reliable)
-    void ServerRedeemTicket(const FString& Ticket);
+    void ServerRedeemTicket(const FString& Ticket, bool Walking);
     UFUNCTION(Client, Reliable)
     void ClientCharacter(const FString& Id, const FString& Name, const FString& Home, int32 Design, int32 Funds,
                          const TArray<FString>& Bag);
@@ -83,6 +112,12 @@ class ADhakaController : public APlayerController
     void ServerBuyTea(FGuid Request);
     UFUNCTION(Client, Reliable)
     void ClientTeaReceipt(FGuid Request, const FString& Receipt, const FString& Item, int32 Price, int32 Balance, int64 Tick);
+    UFUNCTION(Server, Unreliable)
+    void ServerWalk(int64 Sequence, uint16 PreviousTwo, uint16 Previous, uint16 Current);
+    UFUNCTION(Server, Reliable)
+    void ServerDress(uint8 Design, uint8 Dye, uint8 Hair);
+    UFUNCTION(Client, Unreliable)
+    void ClientStreet(int64 TickNumber, int64 Acknowledged, const TArray<FDhakaWalker>& Players);
     TSharedPtr<FDhakaStage> Stage;
 };
 
