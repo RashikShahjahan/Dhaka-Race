@@ -20,7 +20,28 @@ void WalkInput::apply(Player& avatar, const Transport& transport, int& wave, Mem
     input.Jog = buttons & Jog;
     input.Sprint = buttons & Sprint;
     int angle = buttons & 4095;
-    avatar.moveOutside(transport, angle ? forward((angle - 1) * .1f) : V2{}, input, member);
+    V2 direction = angle ? forward((angle - 1) * .1f) : V2{};
+    if (avatar.inside)
+    {
+        auto& home = avatar.home;
+        V2 step = avatar.footStep(direction, input);
+        V2 before = home.pos.flat();
+        int count = 1 + int(step.length() / .06f);
+        for (int i = 0; i < count; ++i)
+        {
+            float x = home.pos.X + step.X / count, z = home.pos.Z - step.Y / count;
+            if (home.clear(x, home.pos.Z))
+                home.pos.X = x;
+            if (home.clear(home.pos.X, z))
+                home.pos.Z = z;
+        }
+        V2 moved = home.pos.flat() - before;
+        avatar.walking = moved.length() > .00001f;
+        if (avatar.walking)
+            home.facing = moved.yaw() + 180;
+    }
+    else
+        avatar.moveOutside(transport, direction, input, member);
     if (avatar.walking)
         wave = 0;
     else if (!wave && (buttons & Wave))
@@ -50,7 +71,7 @@ bool WalkSession::rest(int64_t tick)
 string WalkSession::greet(int id)
 {
     const auto& group = player.world.population;
-    if (restUntil || size_t(id) >= group.people.size())
+    if (player.avatar.inside || restUntil || size_t(id) >= group.people.size())
         return "Unavailable";
     const auto& person = group.people[id];
     if (person.activity != Travel || person.journey.riding() || (person.pos - player.origin()).length() > 1)
@@ -85,7 +106,8 @@ Walker WalkSession::snapshot() const
 {
     const auto& a = player.avatar;
     return {int(player.actorId), player.household.profile.name, player.household.looks[0],
-            a.location(), a.velocity, a.heading, a.walking, wave};
+            a.inside ? a.home.pos.flat() : a.location(), a.velocity,
+            a.inside ? a.home.facing - 180 : a.heading, a.walking, wave};
 }
 
 bool WalkSession::dress(Look look)
@@ -102,6 +124,8 @@ StreetFrame StreetFrame::around(const PlayerState& viewer)
     const auto& world = viewer.world;
     const auto& population = world.population;
     StreetFrame frame;
+    if (viewer.avatar.inside)
+        return frame;
     for (const auto& car : world.transport.traffic)
         if ((car.pos - viewer.origin()).length() <= 20)
             frame.traffic.push_back(car);

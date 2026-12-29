@@ -508,6 +508,7 @@ struct PlayerState
     Player avatar;
     Household household;
     const bool offlineView;
+    bool leasedHousing = false; // Durable characters use the online rent statement.
     explicit PlayerState(CitySimulation& world, bool offline = false);
     ~PlayerState();
     PlayerState(const PlayerState&) = delete;

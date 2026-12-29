@@ -1,4 +1,4 @@
--- Run once in a dedicated database. A different format needs an explicit migration.
+-- Current development schema. accounts.py supplies the baked place registry.
 CREATE SCHEMA dhaka;
 CREATE TABLE dhaka.worlds (
     world text PRIMARY KEY CHECK (world ~ '^[A-Za-z0-9_-]{1,48}$'),
@@ -15,6 +15,9 @@ CREATE TABLE dhaka.places (
     UNIQUE (kind, name)
 );
 
+INSERT INTO dhaka.places(kind,name)
+SELECT kind,name FROM jsonb_to_recordset(:'places'::jsonb) AS p(kind text, name text);
+
 CREATE TABLE dhaka.accounts (
     account_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     login text NOT NULL UNIQUE CHECK (login ~ '^[A-Za-z0-9_-]{1,48}$')
@@ -24,6 +27,7 @@ CREATE TABLE dhaka.characters (
     account_id uuid NOT NULL REFERENCES dhaka.accounts,
     world text NOT NULL REFERENCES dhaka.worlds,
     UNIQUE (account_id, world),
+    UNIQUE (world, character_id),
     format integer NOT NULL DEFAULT 1 CHECK (format = 1),
     name text NOT NULL CHECK (length(name) BETWEEN 1 AND 30),
     home uuid NOT NULL REFERENCES dhaka.places,
@@ -57,5 +61,75 @@ CREATE TABLE dhaka.receipts (
     item text NOT NULL,
     price integer NOT NULL CHECK (price > 0),
     balance integer NOT NULL CHECK (balance >= 0),
-    tick bigint NOT NULL CHECK (tick >= 0)
+    tick bigint NOT NULL CHECK (tick >= 0),
+    tea_hour integer NOT NULL CHECK (tea_hour >= 0)
+);
+
+-- Each counter batch is identified by the absolute game hour.
+CREATE TABLE dhaka.tea_batches (
+    world text NOT NULL REFERENCES dhaka.worlds,
+    hour integer NOT NULL CHECK (hour >= 0),
+    sold integer NOT NULL CHECK (sold BETWEEN 0 AND 5),
+    PRIMARY KEY (world, hour)
+);
+
+-- The address belongs to the bake. Each world has its own occupancy.
+CREATE TABLE dhaka.buildings (
+    building text PRIMARY KEY,
+    district uuid NOT NULL REFERENCES dhaka.places
+);
+INSERT INTO dhaka.buildings SELECT 'road5',place_id FROM dhaka.places
+    WHERE kind='district' AND name='Banasree';
+CREATE TABLE dhaka.units (
+    unit integer PRIMARY KEY,
+    building text NOT NULL REFERENCES dhaka.buildings,
+    door text NOT NULL,
+    UNIQUE(building,door)
+);
+INSERT INTO dhaka.units VALUES (1,'road5','1A'), (2,'road5','1B'), (3,'road5','1C');
+
+CREATE TABLE dhaka.leases (
+    world text NOT NULL,
+    unit integer NOT NULL REFERENCES dhaka.units,
+    owner uuid NOT NULL,
+    start_minute integer NOT NULL CHECK (start_minute >= 0),
+    daily integer NOT NULL CHECK (daily > 0),
+    PRIMARY KEY(world,unit),
+    UNIQUE(world,owner),
+    FOREIGN KEY(world,owner) REFERENCES dhaka.characters(world,character_id)
+);
+CREATE TABLE dhaka.rent_payments (
+    world text NOT NULL,
+    unit integer NOT NULL,
+    through_day integer NOT NULL CHECK (through_day > 0),
+    paid integer NOT NULL CHECK (paid > 0),
+    tick bigint NOT NULL CHECK (tick >= 0),
+    PRIMARY KEY(world,unit,through_day),
+    FOREIGN KEY(world,unit) REFERENCES dhaka.leases
+);
+CREATE TABLE dhaka.guest_keys (
+    key_id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    world text NOT NULL,
+    unit integer NOT NULL,
+    guest uuid NOT NULL,
+    decorate boolean NOT NULL,
+    UNIQUE(world,unit,guest),
+    FOREIGN KEY(world,unit) REFERENCES dhaka.leases,
+    FOREIGN KEY(world,guest) REFERENCES dhaka.characters(world,character_id)
+);
+CREATE TABLE dhaka.furnishings (
+    world text NOT NULL,
+    unit integer NOT NULL,
+    palette integer NOT NULL DEFAULT 0 CHECK (palette BETWEEN 0 AND 2),
+    rug boolean NOT NULL DEFAULT false,
+    PRIMARY KEY(world,unit),
+    FOREIGN KEY(world,unit) REFERENCES dhaka.leases
+);
+CREATE TABLE dhaka.pantry (
+    world text NOT NULL,
+    unit integer NOT NULL,
+    slot integer NOT NULL CHECK (slot BETWEEN 0 AND 11),
+    item text NOT NULL,
+    PRIMARY KEY(world,unit,slot),
+    FOREIGN KEY(world,unit) REFERENCES dhaka.leases
 );

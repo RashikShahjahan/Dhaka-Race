@@ -11,6 +11,8 @@ void StreetClient::notify(const string& text)
 
 int StreetClient::neighbour() const
 {
+    if (unit)
+        return -1;
     int nearest = -1;
     float best = 1;
     for (const auto& [id, person] : game.scene.streetPeople)
@@ -68,7 +70,7 @@ void StreetClient::environment(int64_t tick, StreetFrame frame)
 
 // Every packet is a complete view for its recipient, with the owner first.
 // Neither joining nor removing a player depends on any one packet arriving.
-void StreetClient::receive(int64_t tick, int64_t ack, const vector<Walker>& players)
+void StreetClient::receive(int64_t tick, int64_t ack, const vector<Walker>& players, int room)
 {
     if (tick <= lastTick || ack < acknowledged || ack > sequence || players.empty())
         return;
@@ -81,10 +83,28 @@ void StreetClient::receive(int64_t tick, int64_t ack, const vector<Walker>& play
         game.household.profile.name = self.name;
         game.avatar.dest = game.household.profile.district = game.city.nearestDistrict(self.position);
     }
+    if (unit != room)
+    {
+        unit = room;
+        game.avatar.inside = prediction.inside = unit != 0;
+        history.clear();
+        nearby.clear();
+        building = map = phone = false;
+        game.avatar.homeYaw = 0;
+        if (unit)
+        {
+            selected = unit;
+            game.avatar.home.pos = at(self.position);
+            environment(tick, {});
+        }
+        else
+            game.avatar.center = self.position;
+    }
+    gate = !unit && Housing::atGate(self.position);
     game.household.looks[0] = self.look;
     // A predicted sprint can reach the door several ticks before the
     // server. Offer a purchase only from the last confirmed position.
-    game.avatar.counterReach = game.shops.teaDistrict >= 0 && game.shops.atCounter(self.position);
+    game.avatar.counterReach = !unit && game.shops.teaDistrict >= 0 && game.shops.atCounter(self.position);
     const int day = game.sim.clock / 1440;
     game.sim.clock = 480 + int(tick / ServerClock::TicksPerMinute);
     game.sim.fraction = float(tick % ServerClock::TicksPerMinute) / ServerClock::TicksPerMinute;
@@ -95,7 +115,13 @@ void StreetClient::receive(int64_t tick, int64_t ack, const vector<Walker>& play
     acknowledged = ack;
     while (!history.empty() && history.front().sequence <= ack)
         history.pop_front();
-    prediction.center = self.position;
+    if (unit)
+    {
+        prediction.home.pos = at(self.position);
+        prediction.home.facing = self.heading + 180;
+    }
+    else
+        prediction.center = self.position;
     prediction.velocity = self.velocity;
     prediction.heading = self.heading;
     prediction.walking = self.walking;
@@ -128,10 +154,11 @@ void StreetClient::update(const Request& input, const std::function<void(WalkInp
         return;
     float dt = std::clamp(input.Dt, 0.f, .25f);
     auto& a = game.avatar;
-    const bool paused = map || phone || resting();
+    const bool paused = building || map || phone || resting();
+    auto& yaw = unit ? a.homeYaw : a.yaw;
     if (!paused)
-        a.yaw += input.Turn * dt * 90;
-    V2 f = forward(a.yaw);
+        yaw += input.Turn * dt * 90;
+    V2 f = forward(yaw);
     V2 direction = paused ? V2{} : f * input.Vertical + f.side() * input.Horizontal;
     pending += dt;
     while (pending >= ServerClock::Step)
@@ -147,8 +174,15 @@ void StreetClient::update(const Request& input, const std::function<void(WalkInp
     }
     // Smooth only the displayed position. Never feed a visual correction
     // back into the next collision test or move the private camera on ack.
-    V2 error = prediction.center - a.center;
-    a.center = a.center + error * (error.length() > .65f ? 1.f : 1 - std::exp(-32 * dt));
+    V2 error = unit ? prediction.home.pos.flat() - a.home.pos.flat() : prediction.center - a.center;
+    V2 correction = error * (error.length() > .65f ? 1.f : 1 - std::exp(-32 * dt));
+    if (unit)
+    {
+        a.home.pos = a.home.pos + at(correction);
+        a.home.facing = prediction.home.facing;
+    }
+    else
+        a.center = a.center + correction;
     a.velocity = prediction.velocity;
     a.walking = prediction.walking;
     a.heading = prediction.heading;
@@ -172,6 +206,101 @@ void StreetClient::update(const Request& input, const std::function<void(WalkInp
         pose.position = remote.displayed;
         game.scene.visitors.push_back(pose);
     }
+}
+
+void StreetClient::selectGuest(bool nextPlayer, bool nextKey)
+{
+    auto select = [](int current, const vector<int>& ids, bool cycle)
+    {
+        if (ids.empty())
+            return 0;
+        auto found = std::find(ids.begin(), ids.end(), current);
+        if (found == ids.end() || (cycle && ++found == ids.end()))
+            return ids.front();
+        return *found;
+    };
+    vector<int> candidates, issued;
+    if (gate)
+        for (const auto& [id, remote] : nearby)
+            if (Housing::atGate(remote.target.position))
+                candidates.push_back(id);
+    for (const auto& guest : homes.keys)
+        issued.push_back(guest.id);
+    invitee = select(invitee, candidates, nextPlayer);
+    key = select(key, issued, nextKey);
+}
+
+void StreetClient::drawBuilding()
+{
+    using namespace Ui;
+    using namespace Housing;
+    Canvas c{game.menus, game.scene.screen.X / game.menus.ui - 502, 76};
+    c.sheet({0, 0, 480, 492});
+    c.heading({22, 15, 318, 40}, "Road 5 apartments", Icon::Home);
+    c.label({336, 15, 122, 40}, "Tk " + to_string(funds), 18, teal, true);
+    const char* status[] = {"Available", "Locked", "Guest", "Guest + decor", "Your lease"};
+    for (int i = 0; i < Flats; ++i)
+    {
+        float x = 20 + 148 * i;
+        bool active = i + 1 == selected;
+        c.rect({x, 64, 142, 62}, active ? teal : mint);
+        c.label({x, 66, 142, 30}, door(i + 1), 21, active ? paper : ink, true);
+        c.label({x, 96, 142, 26}, status[homes.access[i]], 15, active ? mint : teal, true);
+    }
+    float y = 140;
+    auto line = [&](string text, int colour = ink)
+    {
+        c.label({26, y, 430, 28}, text, 17, colour);
+        y += 32;
+    };
+    auto access = homes.access[selected - 1];
+    if (unit)
+        line("X   Return to the street", teal);
+    else if (!gate)
+        line("Walk to the gate   /   " + to_string(int((game.avatar.center - entrance()).length() / Units)) + " m", teal);
+    else if (access >= Housing::Visit)
+        line("Enter   Go inside " + door(selected), teal);
+    if (access == Vacant)
+    {
+        line("Rent   Tk " + to_string(Daily) + " per game day");
+        line("First two days free. Bills stop at three days.");
+        line("Rent accrues while away. Pay manually.");
+        line("You keep your flat and belongings.");
+        if (homes.owned)
+            line("One lease per character", teal);
+        else if (gate)
+            line("L   Accept lease for " + door(selected), teal);
+    }
+    else if (access == Locked)
+        line("Ask the leaseholder for a key at the gate.");
+    else if (access == Owner)
+    {
+        line("Day " + to_string(homes.days + 1) + "   /   Tk " + to_string(homes.daily) + " daily   /   First two days free");
+        line("Due   Tk " + to_string(homes.due) + "   /   Limit   Tk " + to_string(homes.daily * Cap) +
+             (homes.due ? "     Y   Pay" : ""), teal);
+        line("Milk tea    Pantry " + to_string(homes.pantry) + " / 12     Bag " + to_string(teas));
+        if (unit)
+            line("J   Store tea      U   Take tea");
+        else if (gate && invitee)
+        {
+            line("N   Choose guest    " + nearby.at(invitee).target.name + " #" + to_string(invitee));
+            line("I   Visit only      O   Visit and decorate", teal);
+        }
+        else if (gate)
+            line("Meet a guest at the gate to issue a key.");
+        for (const auto& guest : homes.keys)
+            if (guest.id == key)
+            {
+                line("K   Key #" + to_string(key) + "    " + guest.name);
+                line(string(guest.decorate ? "Visit and decorate" : "Visit only") + "      R   Revoke key", teal);
+            }
+    }
+    else
+        line("Guest key   /   The pantry is private.");
+    if (unit && access >= Decorate)
+        line("F   Change fabrics      T   Toggle bedside rug", teal);
+    c.rect({16, 438, 448, 38}, ink);
+    c.label({16, 438, 448, 38}, unit ? "B   Close" : "1   2   3    Select a flat         B   Close", 17, paper, true);
 }
 
 void StreetClient::draw(const Request& input)
@@ -207,10 +336,11 @@ void StreetClient::draw(const Request& input)
         c.label({left, h - 48, side, 36}, "M   Return to " + game.city.areaName(here), 18, ink, true);
         return;
     }
-    menus.minimap();
+    if (!unit)
+        menus.minimap();
     for (const auto& other : scene.visitors)
     {
-        V2 p = scene.project(at(other.position, game.city.streetHeight(other.position) + .42f)) * (1 / menus.ui);
+        V2 p = scene.project(at(other.position, unit ? 2.05f : game.city.streetHeight(other.position) + .42f)) * (1 / menus.ui);
         if (p.X < 0 || p.Y < 0 || p.X > w || p.Y > h)
             continue;
         Box label{p.X - 68, p.Y - 28, 136, 28};
@@ -239,7 +369,7 @@ void StreetClient::draw(const Request& input)
             c.label({left + 26, 363, 296, 32}, resting() ? "Resting" : "R   Rest for one game minute", 17, teal);
             c.label({left, 425, 348, 32}, "P   Close phone", 17, ink, true);
         }
-        else if (metres < 250)
+        else if (!unit && !building && metres < 250)
         {
             c.rect({18, 70, 300, 62}, ink, 224);
             c.label({32, 74, 276, 26}, "Road 5 tong    " + to_string(int(metres)) + " m", 17, mint);
@@ -250,17 +380,38 @@ void StreetClient::draw(const Request& input)
                 c.pin(tip, 34);
         }
     }
+    if (building)
+    {
+        if (!unit && !gate)
+        {
+            const auto door = Housing::entrance();
+            auto tip = scene.project(at(door, game.city.streetHeight(door) + .7f)) * (1 / menus.ui);
+            if (tip.X >= 0 && tip.Y >= 0 && tip.X < w && tip.Y < h)
+                c.pin(tip, 36);
+        }
+        drawBuilding();
+    }
+    else if (!phone && (gate || unit))
+    {
+        c.rect({18, 142, 300, 42}, ink, 230);
+        c.label({32, 142, 276, 42}, unit ? "Flat " + Housing::door(unit) + "    B  Home    X  Exit" :
+                "B   Road 5 apartments", 18, mint);
+    }
     int id = neighbour();
     string note = resting() ? "Resting   /   " + to_string((restUntil - lastTick + 15) / 16) + " seconds" :
                   scene.seconds < messageUntil ? message :
-                  id >= 0 && !phone ? "F   Greet " + game.population.people[id].name : "";
+                  id >= 0 && !phone && !building ? "F   Greet " + game.population.people[id].name : "";
     if (!note.empty())
     {
         c.rect({w / 2 - 320, h - 114, 640, 40}, ink, 232);
         c.label({w / 2 - 320, h - 114, 640, 40}, note, 17, mint, true);
     }
-    c.rect({w - 626, h - 58, 608, 40}, ink, 232);
-    c.label({w - 626, h - 58, 608, 40}, "G  Wave     V  Outfit     K  Colour     H  Hair     P  Phone     M  Map     Esc  Leave",
-            16, paper, true);
+    if (!building && !phone)
+    {
+        string controls = "G  Wave     V  Outfit     K  Colour     H  Hair     P  Phone     B  Home";
+        controls += unit ? "     X  Exit flat" : "     M  Map";
+        c.rect({w - 724, h - 58, 706, 40}, ink, 232);
+        c.label({w - 724, h - 58, 706, 40}, controls + "     Esc  Leave", 16, paper, true);
+    }
 }
 } // namespace Dhaka

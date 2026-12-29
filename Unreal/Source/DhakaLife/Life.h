@@ -167,6 +167,7 @@ struct Scene
     void drawNature(const Site& s, Draw support);
     void drawWorld();
     void street();
+    void drawVisitors();
     void apartment();
     void moveFamily(float dt);
     void view(V3 target, float angle, float pitch, float size, bool ortho);

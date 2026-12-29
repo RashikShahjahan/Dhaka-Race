@@ -6,7 +6,7 @@ Dhaka Life is an open-ended, offline life simulator. Create one character, choos
 
 Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation and controls, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
 
-**[Persistent online world, M1–M14](#persistent-online-world).** M1 separates the city from individual players. [M2 runs a headless Unreal server](Unreal/README.md#m2-dedicated-server) with a local connection test. [M3 adds PostgreSQL saves](Unreal/README.md#m3-accounts-and-durable-saves) for authenticated test clients. [M4 adds a playable walking client](Unreal/README.md#m4-walking-together) on loopback. Normal Mac launches still open the offline game. The [first online playtest](#first-online-playtest) follows two players to a Banasree tea counter and back after a server restart.
+**[Persistent online world, M1–M14](#persistent-online-world).** M1 separates the city from individual players. [M2 runs a headless Unreal server](Unreal/README.md#m2-dedicated-server) with a local connection test. [M3 adds PostgreSQL saves](Unreal/README.md#m3-accounts-and-durable-saves) for authenticated test clients. [M4 adds a playable walking client](Unreal/README.md#m4-walking-together) on loopback. [M5 shares the street and tea counter](Unreal/README.md#m5-shared-streets-and-tea). [M6 opens three Road 5 flats](Unreal/README.md#m6-road-5-apartments) with leases, private storage and guest keys. Normal Mac launches still open the offline game. The [first online playtest](#first-online-playtest) follows two players to a Banasree tea counter and back after a server restart.
 
 ## Starting a new game
 
@@ -283,6 +283,8 @@ Keep the [Road 5 baseline](docs/banasree.md), [shoulder replay](Unreal/README.md
 | Property and work | Keep homes and parked vehicles secured. Staffed businesses can trade while the owner is away. Cap accumulated bills, give a grace period and show the terms before players accept a lease. |
 | Client | Each device draws the baked city, camera, HUD, sound and decorative crowds locally. The server checks actions and sends nearby changes plus private updates to the player concerned. |
 
+During development, keep a single [online schema](Unreal/Online/schema.sql). [Reset the development database](Unreal/README.md#m3-accounts-and-durable-saves) after incompatible changes. Ordinary server restarts must preserve the world.
+
 Keep offline solo and household play independent of accounts, servers and the online database. Preserve local controls, time settings and DhakaNative10 saves. Repeat the [ordinary day](#first-playable-milestone) in dry weather and rain when shared simulation code changes.
 
 ### First online playtest
@@ -336,13 +338,15 @@ Use one calendar and weather sequence. Replace online time skips with activities
 
 **Pass when** the [first online playtest](#first-online-playtest) succeeds. Split the players between Banasree and Gulshan, then reunite them. Check that neither district loses active traffic and that the same bus or customer never appears twice.
 
-**Implemented and tested on Mac loopback.** The [native test](Unreal/Tests/Street.cpp) kept Banasree and Gulshan active through separation and reunion. Two [packaged clients](Unreal/test_m5.py) matched rain, traffic signals and moving buses. Nadia rested with her phone open while Karim walked. Only one player paid for the last tea. Retrying the discarded reply returned the same receipt. The empty city replenished the tong at noon. Both characters rejoined in reverse order after restart with their balances and bags intact. [Run M5](Unreal/README.md#m5-shared-streets-and-tea) with the PostgreSQL migration. The separate-computer visual playtest remains open.
+**Implemented and tested on Mac loopback.** The [native test](Unreal/Tests/Street.cpp) kept Banasree and Gulshan active through separation and reunion. Two [packaged clients](Unreal/test_m5.py) matched rain, traffic signals and moving buses. Nadia rested with her phone open while Karim walked. Only one player paid for the last tea. Retrying the discarded reply returned the same receipt. The empty city replenished the tong at noon. Both characters rejoined in reverse order after restart with their balances and bags intact. [Run M5](Unreal/README.md#m5-shared-streets-and-tea) with a local test database. The separate-computer visual playtest remains open.
 
 #### M6 — Homes, ownership and visits
 
 Track buildings, apartment units, leases, owners, keys, furnishings and storage separately. Let residents invite guests, share selected permissions and revoke access. Apply rent limits and grace periods while owners are away.
 
 **Pass when** two players try to claim the same unit and only one succeeds. A guest can visit without taking private belongings. After a simulated week away, verify the home, keys, pantry, rent statement and revoked access.
+
+**Implemented and tested on Mac loopback.** Two [packaged Unreal clients](Unreal/test_m6.py) competed for 1A. One leased it and gave the other a decorating key. Both received the new rug setting. The server denied the guest access to the pantry and returned them to the pavement on revocation. After seven simulated days the rug and tea remained, the key stayed revoked and rent stopped at Tk 2,004. The [native checks](Unreal/Tests/Homes.cpp) also verified a retained key, two free days and one debit for a repeated payment. [Run M6](Unreal/README.md#m6-road-5-apartments) with the same development schema.
 
 #### M7 — Vehicles and public transport
 

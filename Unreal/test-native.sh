@@ -9,13 +9,18 @@ simulation=("$src"/{Simulation,City,Culture,Infrastructure,Streetscape,Skyline,N
 compiler=(xcrun clang++ -std=c++20 -O2 -Wall -Wextra -Werror -I"$src")
 preview=
 case "${1:-}" in
-    --m3)
+    --m3|--m6)
         python3 bake.py
         include=${PG_INCLUDE:-/opt/homebrew/opt/libpq/include}
         if [[ ! -f "$include/libpq-fe.h" ]]; then include=/Library/PostgreSQL/18/include; fi
         export DHAKA_LIBPQ=${DHAKA_LIBPQ:-"$include/../lib/libpq.5.dylib"}
-        "${compiler[@]}" -I"$include" "${simulation[@]}" "$src/OnlineStore.cpp" Tests/Online.cpp -lz -o "$work/test"
-        python3 test_m3.py --native "$work/test"
+        if [[ "$1" == "--m6" ]]; then
+            simulation+=("$src/Walking.cpp" Tests/Homes.cpp)
+        else
+            simulation+=(Tests/Online.cpp)
+        fi
+        "${compiler[@]}" -I"$include" "${simulation[@]}" "$src/OnlineStore.cpp" -lz -o "$work/test"
+        python3 "test_${1#--}.py" --native "$work/test"
         exit 0 ;;
     --m2)
         python3 bake.py
@@ -38,7 +43,7 @@ case "${1:-}" in
     --benchmark) test_source=Tests/Benchmark.cpp ;;
     --audio) test_source=Tests/Soundscape.cpp; preview=DhakaSoundscape; python3 soundscape.py ;;
     --g18) test_source=Tests/Atmosphere.cpp; preview=DhakaAtmosphere; python3 soundscape.py ;;
-    *) echo "Usage: $0 [--systems|--m1|--m2|--m3|--m4|--m5|--g1|--g10|--g16|--g17|--g18|--traffic|--benchmark|--audio|--population]" >&2; exit 2 ;;
+    *) echo "Usage: $0 [--systems|--m1|--m2|--m3|--m4|--m5|--m6|--g1|--g10|--g16|--g17|--g18|--traffic|--benchmark|--audio|--population]" >&2; exit 2 ;;
 esac
 python3 bake.py
 if [[ "$test_source" == Tests/Native.cpp ]]; then python3 lead_models.py; fi

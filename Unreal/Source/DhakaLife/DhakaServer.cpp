@@ -131,7 +131,7 @@ class FDhakaServer
     void JoinStreet(ADhakaController* Controller, Dhaka::PlayerState& Player)
     {
         auto& Avatar = Player.avatar;
-        if (City.city.places[Avatar.dest].name == "Banasree")
+        if (City.city.places[Avatar.dest].name == "Banasree" || Store->homes(Characters.FindChecked(Controller)).owned)
         {
             // Return to the Road 5 pavement. Leave room for earlier arrivals.
             for (int Slot = 0; Slot < 8; ++Slot)
@@ -139,7 +139,7 @@ class FDhakaServer
                 Avatar.center = Dhaka::Banasree::street(-53 + 5 * Slot, -7);
                 bool Occupied = false;
                 for (const auto& Other : Walkers)
-                    Occupied |= (Other.Value->player.origin() - Avatar.center).length() < .28f;
+                    Occupied |= Other.Value->player.outdoors() && (Other.Value->player.origin() - Avatar.center).length() < .28f;
                 if (!Occupied)
                     break;
             }
@@ -169,22 +169,42 @@ class FDhakaServer
         };
         for (const auto& Recipient : Walkers)
         {
+            const auto& Id = Characters.FindChecked(Recipient.Key);
+            const int Room = Store->room(Id);
             TArray<FDhakaWalker> Visible;
             Visible.Add(Pose(*Recipient.Value));
             for (const auto& Other : Walkers)
-                if (Other.Key != Recipient.Key &&
+                if (Other.Key != Recipient.Key && Store->room(Characters.FindChecked(Other.Key)) == Room &&
                     (Other.Value->player.origin() - Recipient.Value->player.origin()).length() <= 16)
                     Visible.Add(Pose(*Other.Value));
             auto* Controller = CastChecked<ADhakaController>(Recipient.Key);
             const auto& Actor = Recipient.Value->player;
             const auto& House = Actor.household;
             FDhakaPocket Pocket;
+            Pocket.Room = Room;
+            Pocket.Decor = Room ? Store->decor(Room) : 0;
+            auto Homes = Store->homes(Id);
+            for (int Index = 0; Index < Dhaka::Housing::Flats; ++Index)
+                Pocket.AccessBits |= Homes.access[Index] << (3 * Index);
+            Pocket.Days = Homes.days;
+            Pocket.Daily = Homes.daily;
+            Pocket.Due = Homes.due;
+            Pocket.Pantry = Homes.pantry;
+            for (const auto& Key : Homes.keys)
+            {
+                auto& Entry = Pocket.Keys.AddDefaulted_GetRef();
+                Entry.Number = Key.id;
+                Entry.Name = UTF8_TO_TCHAR(Key.name.c_str());
+                Entry.Decorate = Key.decorate;
+            }
             Pocket.Funds = House.budget.funds;
             Pocket.Teas = std::count(House.bag.begin(), House.bag.end(), City.shops.teaItem());
             Pocket.Cups = City.shops.cups();
             Pocket.Energy = uint8(House.family[0].energy);
             Pocket.RestUntil = Recipient.Value->restUntil;
             Controller->ClientStreet(Clock.completed, Recipient.Value->acknowledged, Visible, Pocket);
+            if (Room)
+                continue;
             auto Frame = Dhaka::StreetFrame::around(Actor);
             TArray<uint8> Bytes;
             FMemoryWriter Writer(Bytes);
@@ -531,5 +551,32 @@ void ADhakaController::ServerGreet_Implementation(int32 Resident)
 void ADhakaController::ClientNotice_Implementation(const FString& Message)
 {
     if (Stage && Stage->OnlineView)
+    {
+        if (Stage->WalkTest >= 9)
+            UE_LOG(LogDhakaServer, Display, TEXT("M6 reply=%s"), *Message);
         Stage->OnlineView->notify(TCHAR_TO_UTF8(*Message));
+    }
+}
+
+void ADhakaController::ServerHome_Implementation(uint8 Action, uint8 Unit, int32 Target)
+{
+    if (auto* Mode = GetWorld()->GetAuthGameMode<ADhakaServerMode>())
+        Mode->HomeAction(this, Action, Unit, Target);
+}
+
+void ADhakaServerMode::HomeAction(ADhakaController* Controller, uint8 Action, uint8 Unit, int32 Target)
+{
+    auto* Session = WalkerFor(Controller);
+    if (!Session || Action > Dhaka::Housing::Pay || Session->restUntil)
+        return;
+    try
+    {
+        const auto& Id = Server->Characters.FindChecked(Controller);
+        auto Reply = Server->Store->homeAction(Id, Dhaka::Housing::Action(Action), Unit, Target);
+        Controller->ClientNotice(UTF8_TO_TCHAR(Reply.c_str()));
+    }
+    catch (const std::exception& Error)
+    {
+        Server->Fail(Error);
+    }
 }

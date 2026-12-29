@@ -19,8 +19,49 @@ void FDhakaStage::Poll()
     Input.Vertical = float(Held(EKeys::W) || Held(EKeys::Up)) - float(Held(EKeys::S) || Held(EKeys::Down));
     if (OnlineView)
     {
+        using namespace Dhaka::Housing;
+        auto& View = *OnlineView;
         if (Press(EKeys::Escape))
             Game.quit = true;
+        if (Press(EKeys::B) && !View.phone && !View.map && !View.resting())
+        {
+            View.building = !View.building;
+            if (View.unit)
+                View.selected = View.unit;
+        }
+        if (View.unit && Press(EKeys::X) && !View.phone && !View.resting())
+            Owner.ServerHome(Leave, View.unit, 0);
+        if (View.building)
+        {
+            if (!View.unit)
+            {
+                if (Press(EKeys::One)) View.selected = 1;
+                if (Press(EKeys::Two)) View.selected = 2;
+                if (Press(EKeys::Three)) View.selected = 3;
+            }
+            const int Unit = View.selected;
+            const auto AccessLevel = View.homes.access[Unit - 1];
+            if (View.gate && Press(EKeys::L) && AccessLevel == Vacant && !View.homes.owned)
+                Owner.ServerHome(Claim, Unit, 0);
+            if (View.gate && Press(EKeys::Enter) && AccessLevel >= Dhaka::Housing::Visit)
+                Owner.ServerHome(Enter, Unit, 0);
+            if (View.unit && AccessLevel >= Decorate)
+            {
+                if (Press(EKeys::F)) Owner.ServerHome(Dhaka::Housing::Paint, Unit, 0);
+                if (Press(EKeys::T)) Owner.ServerHome(Rug, Unit, 0);
+            }
+            if (AccessLevel == Dhaka::Housing::Owner)
+            {
+                View.selectGuest(Press(EKeys::N), Press(EKeys::K));
+                if (View.invitee && Press(EKeys::I)) Owner.ServerHome(Invite, Unit, View.invitee);
+                if (View.invitee && Press(EKeys::O)) Owner.ServerHome(AllowDecor, Unit, View.invitee);
+                if (View.key && Press(EKeys::R)) Owner.ServerHome(Revoke, Unit, View.key);
+                if (View.unit && Press(EKeys::J)) Owner.ServerHome(StoreTea, Unit, 0);
+                if (View.unit && Press(EKeys::U)) Owner.ServerHome(TakeTea, Unit, 0);
+                if (View.homes.due && Press(EKeys::Y)) Owner.ServerHome(Pay, Unit, View.homes.due);
+            }
+            return;
+        }
         if (Press(EKeys::P) && !OnlineView->map)
             OnlineView->phone = !OnlineView->phone;
         if (OnlineView->phone)
@@ -29,7 +70,7 @@ void FDhakaStage::Poll()
                 Owner.ServerRest();
             return;
         }
-        if (Press(EKeys::M))
+        if (!View.unit && Press(EKeys::M))
             OnlineView->map = !OnlineView->map;
         if (OnlineView->map || OnlineView->resting())
             return;
@@ -41,13 +82,17 @@ void FDhakaStage::Poll()
         if (Owner.GetMousePosition(Input.X, Input.Y))
         {
             if (Held(EKeys::RightMouseButton) && !Press(EKeys::RightMouseButton))
-                Game.avatar.yaw += (Input.X - LastMouse.X) * .26f;
+                (View.unit ? Game.avatar.homeYaw : Game.avatar.yaw) += (Input.X - LastMouse.X) * .26f;
             LastMouse = FVector2D(Input.X, Input.Y);
         }
         if (Press(EKeys::C))
             Game.avatar.shoulder = Game.avatar.shoulder == 0 ? 1 : Game.avatar.shoulder == 1 ? -1 : 0;
         if (Press(EKeys::MouseScrollUp) || Press(EKeys::MouseScrollDown))
-            Game.avatar.zoom = FMath::Clamp(Game.avatar.zoom * (Press(EKeys::MouseScrollUp) ? .9f : 1.1f), .44f, 1.55f);
+        {
+            float& Zoom = View.unit ? Game.avatar.homeZoom : Game.avatar.zoom;
+            Zoom = FMath::Clamp(Zoom * (Press(EKeys::MouseScrollUp) ? .9f : 1.1f),
+                                View.unit ? 1.f : .44f, View.unit ? 4.f : 1.55f);
+        }
         OnlineView->wave |= Press(EKeys::G);
         if (Press(EKeys::V) || Press(EKeys::K) || Press(EKeys::H))
         {

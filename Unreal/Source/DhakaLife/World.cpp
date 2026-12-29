@@ -142,6 +142,19 @@ void Scene::moveFamily(float dt)
     }
 }
 
+void Scene::drawVisitors()
+{
+    for (const auto& other : visitors)
+    {
+        ActorKey key{Role::Remote, other.id};
+        float ground = avatar.inside ? 0 : city.streetHeight(other.position) + .004f;
+        auto& person = actor(key, 2 * other.look.design, at(other.position, ground), other.heading + 180,
+                             avatar.inside ? 1.f : .195f, other.clip());
+        animations.at(key).hair = other.look.hair;
+        dyeColours(other.look.dye, person.Cloth, person.Trim);
+    }
+}
+
 void Scene::apartment()
 {
     int away = household.pending();
@@ -226,7 +239,8 @@ void Scene::apartment()
         {
             pos = avatar.home.pos;
             angle = avatar.home.facing;
-            clip = avatar.walking ? Clip::Walk : Clip::Idle;
+            clip = avatar.walking ? Clip::Walk :
+                   actions.game.shops.teaDistrict >= 0 && seconds < avatar.gestureUntil ? avatar.gesture : Clip::Idle;
         }
         else if (household.solo())
             avatar.home.pos = motion.pos;
@@ -252,6 +266,7 @@ void Scene::apartment()
     }
     view(target, avatar.homeYaw, pitch, avatar.homeZoom, false);
     lights = {{{-3, 2, 2}, 5}, {{3, 2, -1}, 5}, {{0, 2, .5f}, 4}};
+    drawVisitors();
     drawHall();
     if (household.solo())
     {
@@ -1485,14 +1500,7 @@ void Scene::street()
         counterView += (counterFocus - counterView) * (1 - std::exp(-9 * frameDt));
         if (counterView < .001f) counterView = 0;
     }
-    for (const auto& other : visitors)
-    {
-        ActorKey key{Role::Remote, other.id};
-        auto& person = actor(key, 2 * other.look.design, at(other.position, city.streetHeight(other.position) + .004f),
-                             other.heading + 180, .195f, other.clip());
-        animations.at(key).hair = other.look.hair;
-        dyeColours(other.look.dye, person.Cloth, person.Trim);
-    }
+    drawVisitors();
     if (avatar.transfer)
         drawTransfer();
     else if (!avatar.inVehicle() && avatar.tracked < 0 && avatar.bus < 0 && (!avatar.onFoot() || avatar.armLength > .102f))

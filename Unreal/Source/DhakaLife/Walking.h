@@ -1,4 +1,5 @@
 #pragma once
+#include "Housing.h"
 #include "ServerClock.h"
 #include "Simulation.h"
 #include <deque>
@@ -81,7 +82,12 @@ struct StreetClient
         float remaining = 0;
     };
     std::map<int, Remote> nearby{};
-    bool map = false, phone = false, wave = false;
+    bool map = false, phone = false, wave = false, building = false;
+    Housing::Report homes{};
+    int unit = 0, selected = 1, invitee = 0, key = 0;
+    bool gate = false;
+    void selectGuest(bool nextPlayer = false, bool nextKey = false);
+    void drawBuilding();
     int64_t lastStreet = -1, restUntil = 0;
     int funds = 0, teas = 0, cups = 0, energy = 0;
     string message{};
@@ -91,7 +97,7 @@ struct StreetClient
     int neighbour() const;
     void environment(int64_t tick, StreetFrame frame);
 
-    void receive(int64_t tick, int64_t ack, const vector<Walker>& players);
+    void receive(int64_t tick, int64_t ack, const vector<Walker>& players, int room = 0);
     void update(const Request& input, const std::function<void(WalkInput)>& send);
     void draw(const Request& input);
 };

@@ -114,6 +114,7 @@ OnlineStore::OnlineStore(CitySimulation& simulation, ServerClock& time, const st
     city.completedDays = city.sim.clock / 1440;
     city.start(data);
     city.shops.enableRoadTea();
+    loadHomes();
     const int previous = 480 + int(saved / rate);
     // Reconstruct the timetable, then restore the actual shared inventory
     // before simulating any *new* unattended orders in this batch.
@@ -167,6 +168,7 @@ string OnlineStore::login(const string& ticket)
         return {};
 
     auto actor = std::make_unique<PlayerState>(city);
+    actor->leasedHousing = true;
     auto& h = actor->household;
     h.profile.name = r[1];
     h.profile.district = actor->avatar.dest = home;
@@ -231,6 +233,7 @@ void OnlineStore::checkpoint()
 void OnlineStore::logout(const string& id)
 {
     checkpoint();
+    indoors.erase(id);
     players.erase(id);
 }
 
@@ -247,7 +250,7 @@ OnlineStore::Receipt OnlineStore::buyTea(const string& id, const string& request
         return {r[0], r[1], std::stoi(r[2]), std::stoi(r[3]), std::stoll(r[4])};
     }
     auto& shops = city.shops;
-    if (!city.sim.openNow() || !shops.atCounter(players.at(id)->origin()) || !shops.cups())
+    if (room(id) || !city.sim.openNow() || !shops.atCounter(players.at(id)->origin()) || !shops.cups())
         return {};
     int index = shops.teaItem();
     const auto& tea = city.city.catalog[index];
@@ -271,5 +274,247 @@ OnlineStore::Receipt OnlineStore::buyTea(const string& id, const string& request
     h.budget.funds = balance;
     h.bag.push_back(index);
     return {sale[0][0], tea.id, tea.price, balance, clock.completed};
+}
+
+Housing::Access OnlineStore::Lease::access(const string& id) const
+{
+    if (owner.empty())
+        return Housing::Vacant;
+    if (owner == id)
+        return Housing::Owner;
+    auto key = guests.find(id);
+    return key == guests.end() ? Housing::Locked : key->second.decorate ? Housing::Decorate : Housing::Visit;
+}
+
+// Rebuild the small building directory under the same world lock as the
+// street. Never query the database from the per-frame replication loop.
+void OnlineStore::loadHomes()
+{
+    flats = {};
+    auto rows = db->query(
+        "SELECT u.unit,u.door,l.owner,l.start_minute,l.daily,f.palette,f.rug,"
+        "coalesce((SELECT max(through_day) FROM dhaka.rent_payments r WHERE r.world=$1 AND r.unit=u.unit),0) "
+        "FROM dhaka.units u LEFT JOIN dhaka.leases l ON l.unit=u.unit AND l.world=$1 "
+        "LEFT JOIN dhaka.furnishings f ON f.world=l.world AND f.unit=l.unit "
+        "WHERE u.building='road5' ORDER BY u.unit", {world});
+    if (rows.size() != flats.size())
+        throw std::runtime_error("Missing Road 5 units");
+    for (const auto& r : rows)
+    {
+        int unit = std::stoi(r[0]);
+        auto& flat = flats.at(unit - 1);
+        if (r[1] != Housing::door(unit))
+            throw std::runtime_error("Unknown Road 5 address");
+        if (r[2].empty())
+            continue;
+        flat.owner = r[2];
+        flat.start = std::stoi(r[3]);
+        flat.daily = std::stoi(r[4]);
+        flat.palette = std::stoi(r[5]);
+        flat.rug = r[6] == "t";
+        flat.paidThrough = std::stoi(r[7]);
+    }
+    for (const auto& r : db->query("SELECT k.unit,k.guest,k.key_id,c.name,k.decorate FROM dhaka.guest_keys k "
+                                   "JOIN dhaka.characters c ON c.character_id=k.guest WHERE k.world=$1", {world}))
+        flats.at(std::stoi(r[0]) - 1).guests.emplace(r[1], Housing::Key{std::stoi(r[2]), r[3], r[4] == "t"});
+    for (const auto& r : db->query("SELECT unit,item FROM dhaka.pantry WHERE world=$1 ORDER BY unit,slot", {world}))
+        flats.at(std::stoi(r[0]) - 1).pantry.push_back(itemIndex(city.city, r[1]));
+}
+
+Housing::Report OnlineStore::homes(const string& id) const
+{
+    Housing::Report report;
+    for (int i = 0; i < Housing::Flats; ++i)
+    {
+        const auto& flat = flats[i];
+        report.access[i] = flat.access(id);
+        if (report.access[i] != Housing::Owner)
+            continue;
+        report.owned = i + 1;
+        report.daily = flat.daily;
+        report.days = (city.sim.clock - flat.start) / 1440;
+        // Bill completed 24-hour periods. Paying at the cap forgives
+        // excess days, including time while the server was shut down.
+        report.due = std::clamp(report.days - Housing::Grace - flat.paidThrough, 0, Housing::Cap) * flat.daily;
+        report.pantry = int(flat.pantry.size());
+        for (const auto& [guest, key] : flat.guests)
+            report.keys.push_back(key);
+    }
+    return report;
+}
+
+int OnlineStore::room(const string& id) const
+{
+    auto it = indoors.find(id);
+    return it == indoors.end() ? 0 : it->second;
+}
+
+int OnlineStore::decor(int unit) const
+{
+    const auto& flat = flats.at(unit - 1);
+    return flat.palette + (flat.rug ? 4 : 0);
+}
+
+void OnlineStore::moveHome(const string& id, int unit)
+{
+    auto& avatar = player(id).avatar;
+    avatar.inside = unit != 0;
+    avatar.walking = false;
+    avatar.velocity = {};
+    if (unit)
+    {
+        avatar.home = {};
+        if (flats.at(unit - 1).owner != id)
+            avatar.home.pos = {1.02f, 0, -1.34f};
+        indoors[id] = unit;
+    }
+    else
+        indoors.erase(id);
+}
+
+string OnlineStore::homeAction(const string& id, Housing::Action action, int unit, int target)
+{
+    using namespace Housing;
+    auto& actor = player(id);
+    auto& house = actor.household;
+    const int current = room(id);
+    if (unit < 1 || unit > Flats || (current && current != unit))
+        return "Choose a valid flat";
+    const auto& flat = flats[unit - 1];
+    const auto access = flat.access(id);
+    const auto number = to_string(unit);
+    if (action == Leave && current)
+    {
+        moveHome(id, 0);
+        return "Back on Road 5";
+    }
+    if (action == Enter)
+    {
+        if (current || !atGate(actor.origin()) || access < Housing::Visit)
+            return "Entry denied";
+        moveHome(id, unit);
+        return "Welcome to " + door(unit);
+    }
+
+    // Validate before beginning a write. A database failure terminates
+    // this world and PostgreSQL rolls back the unfinished transaction.
+    auto begin = [&] {
+        db->query("BEGIN");
+        saveClock();
+    };
+    string result;
+    if (action == Claim)
+    {
+        if (current || !atGate(actor.origin()))
+            return "Walk to the Road 5 gate";
+        if (access != Vacant || homes(id).owned)
+            return "Lease unavailable";
+        begin();
+        auto lease = db->query("INSERT INTO dhaka.leases(world,unit,owner,start_minute,daily) VALUES ($1,$2,$3,$4,$5) "
+                               "ON CONFLICT DO NOTHING RETURNING unit",
+                               {world, number, id, to_string(city.sim.clock), to_string(Daily)});
+        if (lease.empty())
+        {
+            db->query("ROLLBACK");
+            loadHomes();
+            return "Lease unavailable";
+        }
+        db->query("INSERT INTO dhaka.furnishings(world,unit) VALUES ($1,$2)", {world, number});
+        result = "Leased " + door(unit) + "   /   Two days free";
+    }
+    else if (action == Invite || action == AllowDecor)
+    {
+        if (access != Owner || current || !atGate(actor.origin()))
+            return "Invite a neighbour at the gate";
+        auto it = std::find_if(players.begin(), players.end(), [&](const auto& entry)
+        {
+            return target > 0 && entry.second->actorId == PlayerId(target);
+        });
+        if (it == players.end() || it->first == id || room(it->first) || !atGate(it->second->origin()))
+            return "Guest must be at the gate";
+        if (!flat.guests.contains(it->first) && flat.guests.size() >= MaxKeys)
+            return "Revoke a key first";
+        begin();
+        db->query("INSERT INTO dhaka.guest_keys(world,unit,guest,decorate) VALUES ($1,$2,$3,$4) "
+                  "ON CONFLICT(world,unit,guest) DO UPDATE SET decorate=excluded.decorate",
+                  {world, number, it->first, action == AllowDecor ? "true" : "false"});
+        result = "Key issued to " + it->second->household.profile.name;
+    }
+    else if (action == Revoke)
+    {
+        if (access != Owner)
+            return "Owner only";
+        begin();
+        auto guest = db->query("DELETE FROM dhaka.guest_keys WHERE world=$1 AND unit=$2 AND key_id=$3 RETURNING guest",
+                               {world, number, to_string(target)});
+        db->query("COMMIT");
+        loadHomes();
+        if (guest.empty())
+            return "Key unavailable";
+        if (room(guest[0][0]) == unit)
+            moveHome(guest[0][0], 0);
+        return "Key revoked";
+    }
+    else if (action == Paint || action == Rug)
+    {
+        if (!current || access < Decorate)
+            return "Decorating permission required";
+        begin();
+        db->query(action == Paint ?
+                  "UPDATE dhaka.furnishings SET palette=(palette+1)%3 WHERE world=$1 AND unit=$2" :
+                  "UPDATE dhaka.furnishings SET rug=NOT rug WHERE world=$1 AND unit=$2", {world, number});
+        result = "Furnishings updated";
+    }
+    else if (action == StoreTea || action == TakeTea)
+    {
+        if (!current || access != Owner)
+            return "Private pantry";
+        bool store = action == StoreTea;
+        const auto& source = store ? house.bag : flat.pantry;
+        const auto& dest = store ? flat.pantry : house.bag;
+        if (source.empty() || source.back() != city.shops.teaItem())
+            return "No milk tea to move";
+        if (dest.size() >= (store ? 12 : Household::Capacity))
+            return store ? "Pantry full" : "Bag full";
+        begin();
+        auto moved = db->query(store ?
+            "WITH moved AS (DELETE FROM dhaka.inventory WHERE character_id=$1 AND slot=$4 AND item='milk-tea' RETURNING item) "
+            "INSERT INTO dhaka.pantry(world,unit,slot,item) SELECT $2,$3,$5,item FROM moved RETURNING item" :
+            "WITH moved AS (DELETE FROM dhaka.pantry WHERE world=$2 AND unit=$3 AND slot=$4 AND item='milk-tea' RETURNING item) "
+            "INSERT INTO dhaka.inventory(character_id,slot,item) SELECT $1,$5,item FROM moved RETURNING item",
+            {id, world, number, to_string(source.size() - 1), to_string(dest.size())});
+        if (moved.empty())
+            throw std::runtime_error("Missing tea during transfer");
+        db->query("COMMIT");
+        if (store)
+            house.bag.pop_back();
+        else
+            house.bag.push_back(city.shops.teaItem());
+        loadHomes();
+        return store ? "Milk tea stored" : "Milk tea packed";
+    }
+    else if (action == Pay && access == Owner)
+    {
+        const auto bill = homes(id);
+        if (!bill.due || bill.due != target)
+            return "Check the current rent statement";
+        if (house.budget.available() < bill.due)
+            return "Insufficient funds";
+        begin();
+        if (db->query("UPDATE dhaka.characters SET funds=funds-$3 WHERE world=$1 AND character_id=$2 AND funds=$4 "
+                      "RETURNING funds", {world, id, to_string(bill.due), to_string(house.budget.funds)}).empty())
+            throw std::runtime_error("Wallet changed during rent payment");
+        db->query("INSERT INTO dhaka.rent_payments(world,unit,through_day,paid,tick) VALUES ($1,$2,$3,$4,$5)",
+                  {world, number, to_string(bill.days - Grace), to_string(bill.due), to_string(clock.completed)});
+        db->query("COMMIT");
+        house.budget.funds -= bill.due;
+        loadHomes();
+        return "Rent paid   /   Tk " + to_string(bill.due);
+    }
+    else
+        return "Action unavailable";
+    db->query("COMMIT");
+    loadHomes();
+    return result;
 }
 } // namespace Dhaka

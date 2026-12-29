@@ -864,12 +864,13 @@ The [native test](Tests/Server.cpp) links without presentation code. It checks d
 
 ### M3 accounts and durable saves
 
-The dedicated Mac server has an opt-in PostgreSQL mode. The M3 probe tests login and purchasing. Use [M4](#m4-walking-together) for a playable street view. An operator creates each account and issues a short-lived ticket for its character. Keep this on localhost. Public login and encrypted game transport are outside this test. Existing worlds need the [M5 migration](#m5-shared-streets-and-tea). Solo and household play continue to use DhakaNative10.
+The dedicated Mac server has an opt-in PostgreSQL mode. The M3 probe tests login and purchasing. Use [M4](#m4-walking-together) for a playable street view. An operator creates each account and issues a short-lived ticket for its character. Keep this on localhost. Public login and encrypted game transport are outside this test. Solo and household play continue to use DhakaNative10.
 
-**Run the tests** from `Unreal` with PostgreSQL 18 installed. Each test starts and stops its own temporary cluster on a private Unix socket. Neither needs a running database. The build looks for libpq in Homebrew on Apple silicon and the PostgreSQL 18 installer directory. For other installations set `PG_INCLUDE` to the directory containing `libpq-fe.h` before building, `DHAKA_LIBPQ` to the full dylib path and `PG_BIN` to the directory containing `psql`, `initdb` and `pg_ctl`.
+**Run the tests** from `Unreal` with PostgreSQL 18 installed. Each test starts and stops its own temporary cluster on a private Unix socket. No running database is required. The build looks for libpq in Homebrew on Apple silicon and the PostgreSQL 18 installer directory. For other installations set `PG_INCLUDE` to the directory containing `libpq-fe.h` before building, `DHAKA_LIBPQ` to the full dylib path and `PG_BIN` to the directory containing `psql`, `initdb` and `pg_ctl`.
 
 ```sh
 python3 server.py build
+python3 test_schema.py
 ./test-native.sh --m3
 python3 test_m3.py
 ```
@@ -896,9 +897,15 @@ python3 server.py stop
 
 The default world is `dhaka`. Supply the same `--world` to create, ticket and start for another world. Restart retains the world ID and storage mode. Use `start --durable` again after a stop. Each account has one character per world. [accounts.py](accounts.py) creates random single-use tickets with a two-minute lifetime and stores only their SHA-256 digests. A controller has ten seconds to authenticate before admission closes. Only that controller receives the character and receipt replies.
 
+**Resetting a development database.** During development, edit [the current schema](Online/schema.sql) directly. After an incompatible schema change, stop every server using the database. The following command **erases all online worlds, accounts, characters and possessions** in the `dhaka` schema of `dhaka_life` and creates the current tables and starting addresses. Recreate test characters afterward. Ordinary restarts keep online data. Offline saves are independent.
+
+```sh
+PGDATABASE=dhaka_life python3 accounts.py reset --confirm-database dhaka_life
+```
+
 **What survives.** The [online store](Source/DhakaLife/OnlineStore.cpp) holds a PostgreSQL session lock per world. It checkpoints the clock and connected characters each game minute, on logout and at shutdown. Format 1 stores the completed tick, database time, character identity, home place UUID, look, needs, wallet, overdue bills, ordered inventory and purchase receipts. Login resolves the home by its registered kind and name in the current bake. Keep the UUID and update the registry when renaming a place. Missing or ambiguous homes deny login. Inventory uses catalog IDs. A purchase uses the server's milk tea price and the authenticated character's bag. The stock change, debit, item, receipt and clock commit together before acknowledgement. Reuse the request UUID to retrieve a receipt even after later purchases. A database error stops the world to prevent further writes under a lost lock.
 
-**Downtime.** At startup, each elapsed second since the saved database timestamp adds 16 ticks. Negative elapsed time adds nothing. One game minute takes 128 ticks. Day zero starts at 08:00. The server derives elapsed midnights from the resulting clock and rebuilds the current day's schedule, weather and deliveries up to that minute. Earlier daily stock expires. Transient traffic and resident histories are reconstructed, so individual NPC journeys and wallets can differ after a restart. Disconnected characters accrue no needs or bills. Catch-up never replays a purchase. The purchase probe now walks from the Banasree spawn to the M5 counter and needs open service and stock for a new sale.
+**Downtime.** At startup, each elapsed second since the saved database timestamp adds 16 ticks. Negative elapsed time adds nothing. One game minute takes 128 ticks. Day zero starts at 08:00. The server derives elapsed midnights from the resulting clock and rebuilds the current day's schedule, weather and deliveries up to that minute. Earlier daily stock expires. Transient traffic and resident histories are reconstructed, so individual NPC journeys and wallets can differ after a restart. Disconnected characters accrue no personal needs or offline household bills. Online leases follow the M6 rent rules. Catch-up never replays a purchase. The purchase probe now walks from the Banasree spawn to the M5 counter and needs open service and stock for a new sale.
 
 ### M4 walking together
 
@@ -933,17 +940,11 @@ python3 server.py stop
 | M | Open or close a private map preview |
 | Esc | Leave the server |
 
-The [server](Source/DhakaLife/DhakaServer.cpp) selects the authenticated character, spawns Banasree walkers along Road 5 and uses the home district spawn elsewhere. A reconnect returns to the district and keeps the saved look. [Movement](Source/DhakaLife/Walking.cpp) runs at 16 steps per second. Each input repeats the two previous commands. The server applies at most one per step, rejects stale commands and brakes on silence. It sends the owner an acknowledgement and a fresh list of walkers within 200 map metres. The [client](Source/DhakaLife/StreetClient.cpp) replays unacknowledged movement against local geometry and the latest nearby traffic and interpolates other players. Camera, map and prompts stay local. Online walking never loads or saves a solo or household file.
+The [server](Source/DhakaLife/DhakaServer.cpp) selects the authenticated character, spawns Banasree walkers along Road 5 and uses the home district spawn elsewhere. A reconnect returns to the district or the Road 5 pavement for leaseholders and keeps the saved look. [Movement](Source/DhakaLife/Walking.cpp) runs at 16 steps per second. Each input repeats the two previous commands. The server applies at most one per step, rejects stale commands and brakes on silence. It sends the owner an acknowledgement and a fresh list of walkers within 200 map metres. The [client](Source/DhakaLife/StreetClient.cpp) replays unacknowledged movement against local geometry and the latest nearby traffic and interpolates other players. Camera, map and prompts stay local. Online walking never loads or saves a solo or household file.
 
 ### M5 shared streets and tea
 
-Run from `Unreal/` with the PostgreSQL setup described in M3. Fresh databases include the new counter tables through `python3 accounts.py init`. **For an existing M3 or M4 database**, stop the server and apply [Online/m5.sql](Online/m5.sql) once with the same database environment. Keep the existing places, accounts, characters and receipts.
-
-```sh
-psql -X -v ON_ERROR_STOP=1 --single-transaction -f Online/m5.sql
-```
-
-Use the M4 commands to create two Banasree characters and walk together. With a current package, use `python3 server.py walk --packaged` in each ticket command. Look for the pin east along Road 5, across the junction on the opposite pavement. Walk within 7.5 map metres of the door and wait for the server-confirmed purchase prompt.
+The [development database setup](#m3-accounts-and-durable-saves) includes the Road 5 counter. Use the M4 commands to create two Banasree characters and walk together. With a current package, use `python3 server.py walk --packaged` in each ticket command. Look for the pin east along Road 5, across the junction on the opposite pavement. Walk within 7.5 map metres of the door and wait for the server-confirmed purchase prompt.
 
 | Key | Action |
 | --- | --- |
@@ -956,7 +957,7 @@ The server advances one clock. Both clients sample the calendar, weather and tra
 
 [Street frames](Source/DhakaLife/Walking.cpp) select traffic within 250 map metres and named travellers within 175 map metres of each walker. Overlapping areas use the same vehicle route and resident IDs. A bus passenger stays on the service and a hired rickshaw travels with its passenger. [Clients](Source/DhakaLife/StreetClient.cpp) replace nearby entities only after receiving a complete frame. Distant trips stay on the server timetable and decorative pavement crowds remain local.
 
-**Stock and recovery.** The Banasree guide tong shares its five milk teas with resident customers. At each full game hour a fresh batch replaces any leftovers. Calendar hours and service breaks still apply. Each world has one row per recorded batch in `dhaka.tea_batches`. A player sale commits the stock count, wallet debit, bag slot, receipt and clock together. A retry checks the character and request UUID before distance or stock, so it can retrieve a sold-out order. Receipts from before M5 have a null `tea_hour`. To reconcile a batch, subtract its receipt count for that world from `sold` for resident sales. Subtract `sold` from five for remaining cups.
+**Stock and recovery.** The Banasree guide tong shares its five milk teas with resident customers. At each full game hour a fresh batch replaces any leftovers. Calendar hours and service breaks still apply. Each world has one row per recorded batch in `dhaka.tea_batches`. A player sale commits the stock count, wallet debit, bag slot, receipt and clock together. A retry checks the character and request UUID before distance or stock, so it can retrieve a sold-out order. To reconcile a batch, subtract its receipt count for that world from `sold` for resident sales. Subtract `sold` from five for remaining cups.
 
 **Verification.** The following checks use temporary databases and loopback. The [native test](Tests/Street.cpp) also splits the two walkers between Banasree and Gulshan and reunites them. The [Unreal replay](test_m5.py) starts before noon on a rainy day. It exercises the phone, scheduled rest, crossing Road 5, two competing final orders, a discarded success reply, an unattended delivery and reconnecting in reverse order. It records character IDs and receipts on stdout and per-tick observations in `Saved/Server/17780-m5-*.log`. By default the replay runs scene and HUD generation with GPU output disabled. Add `--render` to draw both shoppers offscreen during the sale.
 
@@ -994,6 +995,39 @@ ue="${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}/Engine"
 ```
 
 On each client, set `DHAKA_TICKET` to its own fresh ticket and run `./PlayPackaged.command "$HOST_IP:7777" -DhakaWalk -NoSteam`. The host can use `python3 server.py status` and `python3 server.py stop`. Repeat the host command for a restart.
+
+### M6 Road 5 apartments
+
+Use the [M4 login commands](#m4-walking-together) with matching client and server builds. The [development database setup](#m3-accounts-and-durable-saves) includes the housing tables.
+
+Press **B** near the Banasree starting point. The gate serves flats 1A, 1B and 1C. From farther away the panel gives the distance and marks the gate when in view. Close the panel to walk. The server requires both players within eight map metres of the gate to issue or change a key.
+
+| Control | Action with the apartment panel open |
+| --- | --- |
+| 1, 2, 3 | Select a flat from the street |
+| L | Accept the displayed terms for an available flat at the gate |
+| Enter | Enter the selected flat with your lease or guest key |
+| N, then I or O | Choose a player at the gate. Give visit access with I or include decorating with O |
+| K, then R | Cycle through issued keys and revoke the selected key, even if the guest is offline |
+| F, T | Inside, cycle the fabrics or add and remove a bedside rug |
+| J, U | Inside your own flat, store or retrieve one milk tea. The pantry holds twelve |
+| Y | Pay the displayed rent from your wallet |
+| B | Close the panel. Use WASD and the usual camera controls inside |
+| X | Return to the pavement from the flat, with the panel open or closed |
+
+**Lease terms.** Each character can hold one lease per world. Each flat has one leaseholder and up to six guest keys. A key stays valid while the leaseholder is away. Revocation sends a visiting guest outside immediately. Only players in the same flat see each other indoors. Disconnecting leaves the flat secured. Reconnecting starts outside.
+
+The first two full game days are free. Each subsequent completed 24 hours adds Tk 668, up to Tk 2,004 outstanding. Time away counts, including server downtime. Payment clears all elapsed billable days, including any above the cap. There is no automatic debit or eviction. The [online store](Source/DhakaLife/OnlineStore.cpp) checks the displayed amount again when paying and commits the wallet, payment and clock together. Online characters skip the offline household bill at midnight. Current leases have no move-out or transfer action.
+
+**Verification.** Run from `Unreal/`. These tests use isolated, temporary PostgreSQL clusters. The [native test](Tests/Homes.cpp) checks private storage, guest and decorator permissions, indoor collision, revocation, grace, a week away and payment retries. It forces a failure after a wallet debit and after a pantry removal to verify rollback. The [two-client replay](test_m6.py) gives each player one milk tea, races for 1A, visits, tries to take the owner's tea, changes the rug and revokes the key. Both players reconnect after seven simulated days. Logs appear under `Saved/Server/17781-m6-*.log`. With `--render`, the leaseholder captures the apartment panel and the visit in `Saved/Server/Flat1A.png` and `Saved/Server/Visit1A.png`. The packaged game writes these under its Mac app container.
+
+```sh
+./test-native.sh --m6
+python3 server.py build
+python3 test_m6.py
+./build-mac.sh --package
+python3 test_m6.py --packaged --render
+```
 
 ### Native systems
 

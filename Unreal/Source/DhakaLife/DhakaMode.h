@@ -45,6 +45,18 @@ struct FDhakaWalker
 };
 
 USTRUCT()
+struct FDhakaKey
+{
+    GENERATED_BODY()
+    UPROPERTY()
+    int32 Number = 0;
+    UPROPERTY()
+    FString Name;
+    UPROPERTY()
+    bool Decorate = false;
+};
+
+USTRUCT()
 struct FDhakaPocket
 {
     GENERATED_BODY()
@@ -58,6 +70,22 @@ struct FDhakaPocket
     uint8 Energy = 0;
     UPROPERTY()
     int64 RestUntil = 0;
+    UPROPERTY()
+    uint8 Room = 0;
+    UPROPERTY()
+    uint8 Decor = 0;
+    UPROPERTY()
+    uint16 AccessBits = 0;
+    UPROPERTY()
+    int32 Days = 0;
+    UPROPERTY()
+    int32 Daily = 0;
+    UPROPERTY()
+    int32 Due = 0;
+    UPROPERTY()
+    uint8 Pantry = 0;
+    UPROPERTY()
+    TArray<FDhakaKey> Keys;
 };
 
 UCLASS()
@@ -98,6 +126,7 @@ class ADhakaServerMode : public AGameModeBase
     virtual void PostLogin(APlayerController* NewPlayer) override;
     void Authenticate(ADhakaController* Controller, const FString& Ticket, bool Walking);
     Dhaka::WalkSession* WalkerFor(ADhakaController* Controller);
+    void HomeAction(ADhakaController* Controller, uint8 Action, uint8 Unit, int32 Target);
     void BuyTea(ADhakaController* Controller, const FGuid& Request);
     virtual void Logout(AController* Exiting) override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
@@ -126,6 +155,8 @@ class ADhakaController : public APlayerController
                          const TArray<FString>& Bag);
     UFUNCTION(Server, Reliable)
     void ServerBuyTea(FGuid Request);
+    UFUNCTION(Server, Reliable)
+    void ServerHome(uint8 Action, uint8 Unit, int32 Target);
     UFUNCTION(Client, Reliable)
     void ClientTeaReceipt(FGuid Request, const FString& Receipt, const FString& Item, int32 Price, int32 Balance, int64 Tick);
     UFUNCTION(Server, Unreliable)

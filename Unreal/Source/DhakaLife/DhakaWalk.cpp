@@ -49,20 +49,63 @@ void FDhakaStage::ReceiveStreet(int64 TickNumber, int64 Ack, const TArray<FDhaka
                          {W.Position.X, W.Position.Y}, {W.Velocity.X, W.Velocity.Y}, W.Heading, W.Walking, W.Wave});
     if (TickNumber <= OnlineView->lastTick)
         return;
-    OnlineView->receive(TickNumber, Ack, Poses);
+    const bool FirstFrame = OnlineView->lastTick < 0;
+    OnlineView->receive(TickNumber, Ack, Poses, Pocket.Room);
     if (OnlineView->lastTick != TickNumber)
         return;
+    auto& Homes = OnlineView->homes;
+    const auto Previous = Homes.access;
+    Homes = {};
+    for (int Index = 0; Index < Dhaka::Housing::Flats; ++Index)
+    {
+        Homes.access[Index] = Dhaka::Housing::Access((Pocket.AccessBits >> (3 * Index)) & 7);
+        if (!FirstFrame && Previous[Index] != Homes.access[Index])
+        {
+            namespace H = Dhaka::Housing;
+            if (Homes.access[Index] == H::Visit || Homes.access[Index] == H::Decorate)
+            {
+                OnlineView->selected = OnlineView->unit ? OnlineView->unit : Index + 1;
+                OnlineView->notify("Key to " + H::door(Index + 1) +
+                    (Homes.access[Index] == H::Decorate ? "   /   Visit and decorate" : "   /   Visit only") + "   /   B   Home");
+            }
+            else if (Previous[Index] >= H::Visit && Homes.access[Index] == H::Locked)
+                OnlineView->notify("Key to " + H::door(Index + 1) + " revoked");
+        }
+        if (Homes.access[Index] == Dhaka::Housing::Owner)
+            Homes.owned = Index + 1;
+    }
+    Homes.daily = Pocket.Daily;
+    Homes.days = Pocket.Days;
+    Homes.due = Pocket.Due;
+    Homes.pantry = Pocket.Pantry;
+    for (const auto& Key : Pocket.Keys)
+        Homes.keys.push_back({Key.Number, TCHAR_TO_UTF8(*Key.Name), Key.Decorate});
+    if (FirstFrame && Homes.owned)
+    {
+        OnlineView->selected = Homes.owned;
+        OnlineView->notify("Welcome back to " + Dhaka::Housing::door(Homes.owned) + "   /   Rent due Tk " +
+                           Dhaka::to_string(Homes.due) + "   /   B   Home");
+    }
+    OnlineView->selectGuest();
+    Game.household.palette = Pocket.Decor & 3;
+    Game.household.upgrades = Pocket.Decor & 4 ? 2 : 0;
     OnlineView->funds = Pocket.Funds;
     OnlineView->teas = Pocket.Teas;
     OnlineView->energy = Pocket.Energy;
     OnlineView->restUntil = Pocket.RestUntil;
     OnlineView->cups = Pocket.Cups;
     Game.shops.sold[Game.shops.teaKey()] = Dhaka::Shops::Cups - Pocket.Cups;
-    if (WalkTest >= 4)
+    if (WalkTest >= 9)
+    {
+        UE_LOG(LogTemp, Display, TEXT("M6 tick=%lld access=%d unit=%d nearby=%d decor=%d keys=%d pantry=%d bag=%d days=%d daily=%d due=%d"),
+               TickNumber, int(Homes.access[0]), Pocket.Room, Players.Num() - 1, Pocket.Decor, Pocket.Keys.Num(),
+               Pocket.Pantry, Pocket.Teas, Pocket.Days, Pocket.Daily, Pocket.Due);
+    }
+    else if (WalkTest >= 4)
         UE_LOG(LogTemp, Display, TEXT("M5 tick=%lld name=%s pos=%.3f,%.3f funds=%d teas=%d cups=%d phone=%d rest=%lld rain=%.4f"),
                TickNumber, *Players[0].Name, Poses[0].position.X, Poses[0].position.Y, Pocket.Funds,
                Pocket.Teas, Pocket.Cups, int(OnlineView->phone), Pocket.RestUntil, Game.sim.weather.rain);
-    if (WalkTest)
+    if (WalkTest && WalkTest <= 8)
     {
         const auto& Self = Poses.front();
         const auto& Other = Poses.back();
@@ -87,7 +130,9 @@ void FDhakaStage::WalkFrame(float Dt)
         return;
     try
     {
-        if (WalkTest >= 4)
+        if (WalkTest >= 9)
+            TestHomes();
+        else if (WalkTest >= 4)
             TestCounter();
         else if (WalkTest)
             TestWalk();
@@ -103,7 +148,7 @@ void FDhakaStage::WalkFrame(float Dt)
         if (WalkTest)
         {
             const auto& Draws = Game.scene.draws;
-            if (WalkTest >= 5)
+            if (WalkTest >= 5 && WalkTest <= 8)
                 for (const auto& D : Draws)
                     if (D.Id >= 900 && D.Id <= 902)
                         UE_LOG(LogTemp, Display, TEXT("M5 signal=%lld post=%.3f,%.3f phase=%d"),
@@ -121,7 +166,7 @@ void FDhakaStage::WalkFrame(float Dt)
             Consume();
             UpdateAudio(Dt);
         }
-        if (WalkTest && Game.quit)
+        if (Game.quit)
             FPlatformMisc::RequestExit(false);
     }
     catch (const std::exception& Error)
@@ -174,7 +219,8 @@ void FDhakaStage::TestWalk()
 void ADhakaController::ClientEnvironment_Implementation(int64 TickNumber, int32 Offset, int32 Size,
                                                        const TArray<uint8>& Part)
 {
-    if (!Stage || !Stage->OnlineView || TickNumber <= Stage->OnlineView->lastStreet ||
+    if (!Stage || !Stage->OnlineView || Stage->OnlineView->unit || TickNumber < Stage->OnlineView->lastTick ||
+        TickNumber <= Stage->OnlineView->lastStreet ||
         TickNumber < Stage->IncomingTick || Size <= 0 || Size > 1024 * 1024 || Part.IsEmpty())
         return;
     if (Offset == 0)
@@ -194,7 +240,7 @@ void ADhakaController::ClientEnvironment_Implementation(int64 TickNumber, int32 
     if (Reader.IsError() || !Reader.AtEnd())
         return;
     Stage->OnlineView->environment(TickNumber, MoveTemp(Frame));
-    if (Stage->WalkTest >= 5)
+    if (Stage->WalkTest >= 5 && Stage->WalkTest <= 8)
     {
         for (const auto& V : Stage->Game.transport.traffic)
             if (V.bus())
@@ -276,4 +322,95 @@ void FDhakaStage::TestCounter()
     }
     if (Orders == 0 || (Orders == 1 && View.cups <= 3) || (Orders == 2 && View.cups <= 1))
         BuyTea();
+}
+
+// Both clients request 1A on meeting. Either can win. Use the replicated
+// permissions to choose each role, including the denied guest requests.
+void FDhakaStage::TestHomes()
+{
+    namespace H = Dhaka::Housing;
+    auto& View = *OnlineView;
+    const auto Access = View.homes.access[0];
+    View.building = true;
+    if (WalkTest == 11)
+    {
+        if (!Orders++)
+            Owner.ServerHome(H::Enter, 1, 0);
+        Game.quit = View.acknowledged > 24;
+        return;
+    }
+    if (!Orders && !Waved)
+    {
+        Owner.ServerDress(WalkTest == 9 ? 7 : 10, WalkTest == 9 ? 2 : 1, WalkTest == 9 ? 1 : 3);
+        Waved = true;
+    }
+    if (!Orders && View.invitee && View.nearby.at(View.invitee).target.look.design != 0 &&
+        Game.household.looks[0].design != 0)
+    {
+        Owner.ServerHome(H::Claim, 1, 0);
+        ++Orders;
+    }
+    else if (Access == H::Owner)
+    {
+        if (Orders == 1 && View.invitee)
+        {
+            Owner.ServerHome(H::AllowDecor, 1, View.invitee);
+            ++Orders;
+        }
+        else if (Orders == 2 && View.key)
+        {
+            Owner.ServerHome(H::Enter, 1, 0);
+            ++Orders;
+        }
+        else if (Orders == 3 && View.unit)
+        {
+            Owner.ServerHome(H::StoreTea, 1, 0);
+            ++Orders;
+        }
+        else if (Orders == 4 && View.homes.pantry && Game.household.upgrades && !View.nearby.empty())
+        {
+            if (Meeting < 0)
+                Meeting = View.lastTick;
+            if (FApp::CanEverRender() && !TookPhoto && View.lastTick - Meeting >= 14)
+            {
+                TookPhoto = true;
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Server/Flat1A.png"), true, false);
+            }
+            if (TookPhoto && View.lastTick - Meeting >= 20)
+            {
+                View.building = false;
+                if (!Separated)
+                {
+                    Separated = true;
+                    FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Server/Visit1A.png"), true, false);
+                }
+            }
+            if (View.lastTick - Meeting > 28)
+            {
+                Owner.ServerHome(H::Revoke, 1, View.key);
+                ++Orders;
+            }
+        }
+        else if (Orders == 5 && !View.key && View.nearby.empty())
+            Game.quit = true;
+    }
+    else if (Orders == 1 && Access == H::Decorate)
+    {
+        Owner.ServerHome(H::Enter, 1, 0);
+        ++Orders;
+    }
+    else if (Orders == 2 && View.unit && !View.nearby.empty())
+    {
+        Owner.ServerHome(H::TakeTea, 1, 0);
+        Owner.ServerHome(H::Rug, 1, 0);
+        ++Orders;
+    }
+    else if (Orders == 3 && !View.unit && Access == H::Locked)
+    {
+        Owner.ServerHome(H::Enter, 1, 0);
+        Reunion = View.lastTick;
+        ++Orders;
+    }
+    else if (Orders == 4 && View.lastTick - Reunion > 12)
+        Game.quit = true;
 }

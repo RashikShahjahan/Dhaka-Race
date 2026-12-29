@@ -74,7 +74,8 @@ void CitySimulation::minute(bool moveBuses, PlayerId worker, int onShift)
         population.finishResidentDay();
         shops.sold.clear();
         for (auto& [key, actor] : players)
-            actor->household.closeDay();
+            if (!actor->leasedHousing)
+                actor->household.closeDay();
         population.planDay();
         ++completedDays;
     }

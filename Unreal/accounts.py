@@ -27,15 +27,34 @@ def sql(statement, **variables):
     return subprocess.run(args, input=statement, text=True, check=True, stdout=subprocess.PIPE).stdout.strip()
 
 
-def init():
+def init(reset_database=None):
     places = json.loads((ROOT / 'Data/City/places.json').read_text())['places']
-    # Seed once. Never truncate or regenerate the registry on server startup.
     schema = (ROOT / 'Online/schema.sql').read_text()
-    schema += (ROOT / 'Online/m5.sql').read_text()
-    sql(schema + """
-        INSERT INTO dhaka.places(kind,name)
-        SELECT kind,name FROM jsonb_to_recordset(:'places'::jsonb) AS p(kind text, name text);
-    """, places=json.dumps(places))
+    if reset_database is None:
+        sql(schema, places=json.dumps(places))
+        return
+
+    # Drop and reseed in one transaction. A live server holds the matching
+    # advisory lock for its entire session. Reject external dependencies.
+    sql("""
+        SELECT set_config('dhaka.reset_database', :'database', true);
+        DO $reset$
+        DECLARE tables text;
+        BEGIN
+            IF current_database() <> current_setting('dhaka.reset_database') THEN
+                RAISE EXCEPTION 'Database name does not match the reset request';
+            END IF;
+            LOCK TABLE dhaka.worlds IN ACCESS EXCLUSIVE MODE NOWAIT;
+            IF EXISTS (SELECT FROM dhaka.worlds WHERE NOT pg_try_advisory_xact_lock(314159, hashtext(world))) THEN
+                RAISE EXCEPTION 'Stop all Dhaka servers before resetting';
+            END IF;
+            SELECT string_agg(format('dhaka.%I', tablename), ', ') INTO tables
+                FROM pg_tables WHERE schemaname='dhaka';
+            EXECUTE 'DROP TABLE ' || tables;
+            DROP SCHEMA dhaka;
+        END
+        $reset$;
+    """ + schema, database=reset_database, places=json.dumps(places))
 
 
 def create(world, login, name, home, design=0):
@@ -64,7 +83,9 @@ def ticket(world, login):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='action', required=True)
-    commands.add_parser('init')
+    commands.add_parser('init', help='Create the current schema in an empty database')
+    reset = commands.add_parser('reset', help='Erase all online worlds and accounts in a development database')
+    reset.add_argument('--confirm-database', required=True, help='Exact database name to reset')
     for action in ['create', 'ticket']:
         cmd = commands.add_parser(action)
         cmd.add_argument('login')
@@ -74,8 +95,12 @@ if __name__ == '__main__':
             cmd.add_argument('--home', default='Banasree')
             cmd.add_argument('--design', type=int, default=0)
     args = parser.parse_args()
-    if args.action == 'init':
-        init()
+    if args.action in ('init', 'reset'):
+        try:
+            init(args.confirm_database if args.action == 'reset' else None)
+        except subprocess.CalledProcessError as error:
+            # psql has already printed the cause. Keep the registry out of the error.
+            raise SystemExit(error.returncode) from None
     elif args.action == 'create':
         print(create(args.world, args.login, args.name, args.home, args.design))
     else:

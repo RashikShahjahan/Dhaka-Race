@@ -72,6 +72,7 @@ class FDhakaStage
     bool Waiting = false;
     void BuyTea();
     void TestCounter();
+    void TestHomes();
     uint16 OlderMove = 0, LastMove = 0;
     int32 WalkTest = 0;
     int64 Meeting = -1, Reunion = -1;
