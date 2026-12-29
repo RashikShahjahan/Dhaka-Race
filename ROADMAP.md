@@ -320,7 +320,7 @@ Authenticate sessions and bind each character to an account and world. Store ver
 
 **Pass when** two accounts reload their own characters after a restart, a second session cannot control an occupied character and retrying a test purchase returns the original receipt. Rebuild the city with reordered locations and verify that stored addresses still resolve.
 
-**Verified on loopback with PostgreSQL 18.** Two [Unreal probes](Unreal/test_m3.py) rejoined in reverse order with the same characters, homes, wallets and bags. Retrying a Tk 20 milk tea returned the original receipt. The [native test](Unreal/Tests/Online.cpp) rejected a second session and a second world owner, recovered a committed sale after process exit, rolled back a failed receipt and resolved Banasree and Adabar after a reordered bake. [Run M3](Unreal/README.md#m3-accounts-and-durable-saves) with operator-issued tickets. Returns use the home district spawn. Shared counter stock follows in M5.
+**Verified on loopback with PostgreSQL 18.** Two [Unreal probes](Unreal/test_m3.py) rejoined in reverse order with the same characters, homes, wallets and bags. Retrying a Tk 20 milk tea returned the original receipt. The [native test](Unreal/Tests/Online.cpp) rejected a second session and a second world owner, recovered a committed sale after process exit, rolled back a failed receipt and resolved Banasree and Adabar after a reordered bake. [Run M3](Unreal/README.md#m3-accounts-and-durable-saves) with operator-issued tickets. Returns use the home district spawn.
 
 #### M4 — See and move with other players
 
@@ -328,13 +328,15 @@ Send movement inputs to the server for collision and speed checks. Predict local
 
 **Pass when** two players recognize each other on Road 5, walk apart and meet again. Repeat with network delay and packet loss. A late arrival sees the current outfit and position, and reconnecting leaves exactly one avatar per character.
 
-**Verified on Mac loopback.** Two [Unreal clients](Unreal/test_m4.py) met on Road 5, walked apart and returned to wave. Karim joined after Nadia had moved and changed clothes. His first view had her current position and outfit. Rejoining with a new ticket left one avatar each. The replay passed again with 100 ms of simulated delay and 10% packet loss in each direction. The [native checks](Unreal/Tests/Walking.cpp) cover collision, input limits, prediction, corrections and private map controls. [Run M4](Unreal/README.md#m4-walking-together) against a local PostgreSQL world. Shared traffic and counter stock follow in M5.
+**Verified on Mac loopback.** Two [Unreal clients](Unreal/test_m4.py) met on Road 5, walked apart and returned to wave. Karim joined after Nadia had moved and changed clothes. His first view had her current position and outfit. Rejoining with a new ticket left one avatar each. The replay passed again with 100 ms of simulated delay and 10% packet loss in each direction. The [native checks](Unreal/Tests/Walking.cpp) cover collision, input limits, prediction, corrections and private map controls. [Run M4](Unreal/README.md#m4-walking-together) against a local PostgreSQL world.
 
 #### M5 — Share time, weather, residents and traffic
 
 Use one calendar and weather sequence. Replace online time skips with activities that finish at a scheduled time. Extend [nearby traffic](Unreal/Source/DhakaLife/Traffic.cpp) and interactive residents around every player, sharing entities where areas overlap. Keep distant journeys on schedules. Connect one Banasree counter to shared stock and the M3 purchase records.
 
 **Pass when** the [first online playtest](#first-online-playtest) succeeds. Split the players between Banasree and Gulshan, then reunite them. Check that neither district loses active traffic and that the same bus or customer never appears twice.
+
+**Implemented and tested on Mac loopback.** The [native test](Unreal/Tests/Street.cpp) kept Banasree and Gulshan active through separation and reunion. Two [packaged clients](Unreal/test_m5.py) matched rain, traffic signals and moving buses. Nadia rested with her phone open while Karim walked. Only one player paid for the last tea. Retrying the discarded reply returned the same receipt. The empty city replenished the tong at noon. Both characters rejoined in reverse order after restart with their balances and bags intact. [Run M5](Unreal/README.md#m5-shared-streets-and-tea) with the PostgreSQL migration. The separate-computer visual playtest remains open.
 
 #### M6 — Homes, ownership and visits
 

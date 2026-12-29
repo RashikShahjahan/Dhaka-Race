@@ -44,6 +44,22 @@ struct FDhakaWalker
     bool Walking = false;
 };
 
+USTRUCT()
+struct FDhakaPocket
+{
+    GENERATED_BODY()
+    UPROPERTY()
+    int32 Funds = 0;
+    UPROPERTY()
+    uint8 Teas = 0;
+    UPROPERTY()
+    uint8 Cups = 0;
+    UPROPERTY()
+    uint8 Energy = 0;
+    UPROPERTY()
+    int64 RestUntil = 0;
+};
+
 UCLASS()
 class UDhakaSoundscapeWave : public USoundWaveProcedural
 {
@@ -115,9 +131,18 @@ class ADhakaController : public APlayerController
     UFUNCTION(Server, Unreliable)
     void ServerWalk(int64 Sequence, uint16 PreviousTwo, uint16 Previous, uint16 Current);
     UFUNCTION(Server, Reliable)
+    void ServerRest();
+    UFUNCTION(Server, Reliable)
+    void ServerGreet(int32 Resident);
+    UFUNCTION(Client, Reliable)
+    void ClientNotice(const FString& Message);
+    UFUNCTION(Server, Reliable)
     void ServerDress(uint8 Design, uint8 Dye, uint8 Hair);
     UFUNCTION(Client, Unreliable)
-    void ClientStreet(int64 TickNumber, int64 Acknowledged, const TArray<FDhakaWalker>& Players);
+    void ClientStreet(int64 TickNumber, int64 Acknowledged, const TArray<FDhakaWalker>& Players,
+                      FDhakaPocket Pocket);
+    UFUNCTION(Client, Unreliable)
+    void ClientEnvironment(int64 TickNumber, int32 Offset, int32 Size, const TArray<uint8>& Part);
     TSharedPtr<FDhakaStage> Stage;
 };
 

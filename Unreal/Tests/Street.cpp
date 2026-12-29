@@ -1,0 +1,127 @@
+#include "Banasree.h"
+#include <cassert>
+#include <iostream>
+#include <set>
+
+using namespace Dhaka;
+
+static void unique(const StreetFrame& frame)
+{
+    std::set<int> vehicles, customers;
+    assert(!frame.traffic.empty());
+    for (const auto& v : frame.traffic)
+        assert(vehicles.insert(v.route).second);
+    for (const auto& p : frame.people)
+        assert(customers.insert(p.id).second && p.leg != JourneyStage::OnBus);
+}
+
+int main(int argc, char** argv)
+{
+    assert(argc == 2);
+    CitySimulation world;
+    world.start(argv[1]);
+    world.shops.enableRoadTea();
+    PlayerState a(world), b(world);
+    WalkSession first{a}, second{b};
+    a.avatar.center = Banasree::street(-53, -7);
+    b.avatar.center = Banasree::street(-48, -7);
+    V2 road = a.origin(), gulshan{};
+    for (const auto& p : world.city.places)
+        if (p.kind == "district" && p.name == "Gulshan")
+            gulshan = p.spawn;
+    assert(gulshan.length() > 0 && (road - gulshan).length() > 100);
+    ServerClock clock;
+    auto step = [&] {
+        clock.update(ServerClock::Step, [&](float dt) {
+            first.step(clock.completed + 1);
+            second.step(clock.completed + 1);
+            world.advance(dt);
+        });
+    };
+    assert(first.rest(0) && !first.rest(0));
+    auto energy = a.household.family[0].energy;
+    V2 before = b.origin();
+    for (int i = 1; i <= 127; ++i)
+    {
+        auto move = WalkInput::make(i, Banasree::axis(-1), false, false, false);
+        assert(first.submit(move) && second.submit(move));
+        step();
+    }
+    assert(world.sim.clock == 480 && first.restUntil == 128 && a.household.family[0].energy == energy);
+    assert((a.origin() - road).length() == 0 && (b.origin() - before).length() > 1);
+    step();
+    assert(world.sim.clock == 481 && !first.restUntil && a.household.family[0].energy > energy + 4);
+    b.avatar.center = gulshan;
+    b.avatar.velocity = {};
+    bool localA = false, localB = false;
+    for (int i = 0; i < 512; ++i)
+    {
+        step();
+        auto west = StreetFrame::around(a), north = StreetFrame::around(b);
+        unique(west);
+        unique(north);
+        localA |= !west.people.empty();
+        localB |= !north.people.empty();
+        for (auto& p : north.people)
+            assert(first.greet(p.id) == "Too far away");
+    }
+    assert(localA && localB);
+    b.avatar.center = road;
+    step();
+    auto x = StreetFrame::around(a), y = StreetFrame::around(b);
+    unique(x);
+    unique(y);
+    assert(!x.people.empty() && x.traffic.size() == y.traffic.size() && x.people.size() == y.people.size());
+    for (size_t i = 0; i < x.traffic.size(); ++i)
+        assert(x.traffic[i].route == y.traffic[i].route && (x.traffic[i].pos - y.traffic[i].pos).length() == 0);
+    for (size_t i = 0; i < x.people.size(); ++i)
+        assert(x.people[i].id == y.people[i].id && (x.people[i].pos - y.people[i].pos).length() == 0);
+    const auto& visitor = y.people.front();
+    assert(first.greet(-1) == "Unavailable");
+    a.avatar.center = visitor.pos;
+    if (visitor.leg != JourneyStage::Rickshaw)
+    {
+        first.greet(visitor.id);
+        assert(a.met.contains({0, visitor.id}) && first.greet(visitor.id) == "Already caught up today");
+    }
+    a.avatar.center = road;
+    Game view;
+    view.loadData(argv[1]);
+    view.sim.culture = true;
+    view.city.buildUmbrellas();
+    view.shops.enableRoadTea();
+    StreetClient client{view};
+    client.receive(clock.completed, 0, {first.snapshot(), second.snapshot()});
+    assert(view.sim.clock == world.sim.clock && view.sim.fraction == world.sim.fraction);
+    x.traffic.push_back(x.traffic.front());
+    if (!x.people.empty())
+        x.people.push_back(x.people.front());
+    client.environment(clock.completed, x);
+    client.environment(clock.completed - 1, {});
+    assert(view.transport.traffic.size() == y.traffic.size() && view.population.travellers.size() == y.people.size());
+    Request input{1280, 720};
+    input.Vertical = 1;
+    input.Dt = .1f;
+    client.phone = true;
+    client.update(input, [](WalkInput cmd) { assert(!cmd.buttons); });
+    client.draw(input);
+    client.environment(clock.completed + 1, {});
+    assert(view.transport.traffic.empty() && view.population.travellers.empty());
+    // Local prediction can be inside the shop radius before the server.
+    auto arriving = first.snapshot();
+    arriving.position = view.shops.counter().point + V2{.68f, 0};
+    view.avatar.center = view.shops.counter().point;
+    client.receive(clock.completed + 2, client.sequence, {arriving});
+    assert(!view.avatar.counterReach);
+    arriving.position = view.avatar.center;
+    client.receive(clock.completed + 3, client.sequence, {arriving});
+    assert(view.avatar.counterReach);
+    const auto& shops = world.shops;
+    const int item = shops.teaItem();
+    assert(shops.cups() == 5);
+    assert(world.population.buyAt(0, shops.counter(), item));
+    assert(shops.cups() == 4);
+    world.advance(55);
+    assert(world.sim.clock == 540 && shops.cups() == 5);
+    std::cout << "M5 split districts, reunion, identities, phone, rest and resident purchase passed\n";
+}

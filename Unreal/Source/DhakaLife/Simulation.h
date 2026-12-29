@@ -251,6 +251,15 @@ struct Shops
     // Only track sales, never allocate stock for every generated shop.
     std::map<std::array<int, 3>, int> sold{};
     vector<SupplyDay> supply{};
+    // Only the durable server and its street views opt into hourly batches.
+    int teaDistrict = -1;
+    void enableRoadTea();
+    const Prompt& counter() const { return city.guideTea.at(teaDistrict); }
+    int teaItem() const { return city.suppliers.at(teaDistrict).drink; }
+    std::array<int, 3> teaKey() const { return {counter().id, counter().sign, teaItem()}; }
+    static constexpr int Cups = 5;
+    int cups() const { return remainingStock(counter(), teaItem()); }
+    bool atCounter(V2 p) const { return (counter().point - p).length() <= .60f; }
     void planSupply(const SimulationClock& sim);
     int remainingStock(const Prompt& target, int item) const;
     LocalPick localPick(LocalStop stop, const SimulationClock& sim) const;

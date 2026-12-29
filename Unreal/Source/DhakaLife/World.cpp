@@ -643,15 +643,18 @@ void Scene::drawSignals()
     if (city.signalAxis.empty())
         return;
     int bx = int(std::floor(avatar.center.X / 16)), by = int(std::floor(avatar.center.Y / 16));
-    for (int x = bx - 1; x <= bx + 1; ++x)
-        for (int y = by - 1; y <= by + 1; ++y)
+    // Show the next controlled junction beyond Road 5 on both street views.
+    const bool online = actions.game.shops.teaDistrict >= 0;
+    int span = online ? 2 : 1;
+    for (int x = bx - span; x <= bx + span; ++x)
+        for (int y = by - span; y <= by + span; ++y)
         {
             auto it = city.blocks.find({x, y});
             if (it == city.blocks.end())
                 continue;
             for (const auto& post : it->second.signals)
             {
-                if ((post.point - avatar.center).length() > 15 || (post.point - camera.Position.flat()).length() < .85f)
+                if ((post.point - avatar.center).length() > (online ? 24 : 15) || (post.point - camera.Position.flat()).length() < .85f)
                     continue;
                 Signal phase = city.signalAt(post.node, post.approach, (sim.clock % 1440 + sim.fraction) * 60);
                 int model = 900 + int(phase) - 1;
@@ -1407,6 +1410,8 @@ void Scene::street()
     {
         int i = followingIndoors ? index : population.travellers[index];
         auto& c = population.people[i];
+        const auto remote = streetPeople.find(i);
+        const StreetPerson* pose = remote == streetPeople.end() ? nullptr : &remote->second;
         bool moving = c.activity == Travel;
         if (i != avatar.tracked && (!visible(c.pos, .5f) || (c.pos - avatar.center).length() > 12))
             continue;
@@ -1418,7 +1423,12 @@ void Scene::street()
         {
             bool riding = c.journey.leg == JourneyStage::Rickshaw;
             V2 dir = c.dir, bike = c.pos;
-            if (!riding)
+            if (!riding && pose)
+            {
+                bike = pose->bike;
+                dir = pose->bikeDir;
+            }
+            else if (!riding)
                 bike = city.followStreet(c.journey.path(), c.journey.direction() > 0 ? 0 : c.journey.path().length(),
                                          c.journey.direction(), TravelWay::Lane, dir);
             Driver motion;
@@ -1434,7 +1444,8 @@ void Scene::street()
                 continue;
             }
         }
-        auto action = population.residentAction(i, player.actorId);
+        auto action = pose ? ResidentAction{pose->clip, "", pose->gesture, pose->progress}
+                           : population.residentAction(i, player.actorId);
         Clip clip = action.clip;
         float k = .195f * (i % 2 ? 1.012f : .955f) *
                   (c.age < 16    ? .56f + .44f * c.age / 16
@@ -1449,7 +1460,7 @@ void Scene::street()
         }
         // Keep the follow camera aligned with the route when a pedestrian turns to look.
         V2 facing = c.dir;
-        if (moving && clip != Clip::Walk)
+        if (!pose && moving && clip != Clip::Walk)
         {
             auto state = population.nearby.find(c.companion >= 0 ? c.companion : i);
             if (state != population.nearby.end())
@@ -1461,7 +1472,7 @@ void Scene::street()
         act.gesture = action.gesture;
         act.progress = action.progress;
         actor({Role::Resident, i}, c.design, pos, moving ? 180 + facing.yaw() : 0, k, clip, i, act);
-        if (moving && population.residentUmbrella(i))
+        if (moving && (pose ? pose->umbrella : population.residentUmbrella(i)))
         {
             animations.at({Role::Resident, i}).carry = Carry::Umbrella;
             draw(903 + weatherSeed(i + 73) % 4, pos).actorKey = {Role::Resident, i};

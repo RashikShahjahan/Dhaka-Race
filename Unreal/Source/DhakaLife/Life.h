@@ -133,6 +133,7 @@ struct Scene
     };
     vector<Walker> walkers{};
     vector<Dhaka::Walker> visitors{};
+    std::map<int, StreetPerson> streetPeople{};
     int crowdMinute = -1, crowdX = 0, crowdY = 0;
     void refreshWalkers();
     vector<StreetGroup> streetGroups{};

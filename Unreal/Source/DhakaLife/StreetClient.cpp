@@ -3,6 +3,69 @@
 
 namespace Dhaka
 {
+void StreetClient::notify(const string& text)
+{
+    message = text;
+    messageUntil = game.scene.seconds + 4;
+}
+
+int StreetClient::neighbour() const
+{
+    int nearest = -1;
+    float best = 1;
+    for (const auto& [id, person] : game.scene.streetPeople)
+    {
+        float d = (person.pos - game.avatar.center).length();
+        if (person.leg != JourneyStage::Rickshaw && d < best)
+        {
+            nearest = id;
+            best = d;
+        }
+    }
+    return nearest;
+}
+
+void StreetClient::environment(int64_t tick, StreetFrame frame)
+{
+    if (tick <= lastStreet)
+        return;
+    lastStreet = tick;
+    auto& population = game.population;
+    auto& poses = game.scene.streetPeople;
+    poses.clear();
+    population.nearby.clear();
+    population.travellers.clear();
+    for (const auto& pose : frame.people)
+    {
+        if (size_t(pose.id) >= population.people.size() || pose.clip >= Clip::Count ||
+            !poses.emplace(pose.id, pose).second)
+            continue;
+        auto& person = population.people[pose.id];
+        person.activity = Travel;
+        person.pos = pose.pos;
+        person.dir = pose.facing;
+        person.journey.leg = pose.leg;
+        person.journey.distance = pose.distance;
+        population.travellers.push_back(pose.id);
+        if (pose.shop >= 0)
+        {
+            auto& mind = population.nearby[pose.id];
+            mind.shop = pose.shop;
+            mind.facing = pose.facing;
+        }
+    }
+    // Replace membership on every complete snapshot, including empty ones.
+    // Public services are already present in this single collision list.
+    std::unordered_set<int> seen;
+    std::erase_if(frame.traffic, [&](const Vehicle& v)
+    {
+        return v.route < 0 || (v.model != 21 && (v.model < 30 || v.model > TrafficMotorcycle)) ||
+               (v.distance > 0 && size_t(v.route) >= population.people.size() * 2) ||
+               !seen.insert(v.route).second;
+    });
+    game.transport.traffic.swap(frame.traffic);
+}
+
 // Every packet is a complete view for its recipient, with the owner first.
 // Neither joining nor removing a player depends on any one packet arriving.
 void StreetClient::receive(int64_t tick, int64_t ack, const vector<Walker>& players)
@@ -19,9 +82,15 @@ void StreetClient::receive(int64_t tick, int64_t ack, const vector<Walker>& play
         game.avatar.dest = game.household.profile.district = game.city.nearestDistrict(self.position);
     }
     game.household.looks[0] = self.look;
+    // A predicted sprint can reach the door several ticks before the
+    // server. Offer a purchase only from the last confirmed position.
+    game.avatar.counterReach = game.shops.teaDistrict >= 0 && game.shops.atCounter(self.position);
+    const int day = game.sim.clock / 1440;
     game.sim.clock = 480 + int(tick / ServerClock::TicksPerMinute);
     game.sim.fraction = float(tick % ServerClock::TicksPerMinute) / ServerClock::TicksPerMinute;
     game.sim.weather = weatherAt(game.sim.clock + double(game.sim.fraction));
+    if (lastTick < 0 || day != game.sim.clock / 1440)
+        game.population.planDay();
 
     acknowledged = ack;
     while (!history.empty() && history.front().sequence <= ack)
@@ -59,15 +128,16 @@ void StreetClient::update(const Request& input, const std::function<void(WalkInp
         return;
     float dt = std::clamp(input.Dt, 0.f, .25f);
     auto& a = game.avatar;
-    if (!map)
+    const bool paused = map || phone || resting();
+    if (!paused)
         a.yaw += input.Turn * dt * 90;
     V2 f = forward(a.yaw);
-    V2 direction = map ? V2{} : f * input.Vertical + f.side() * input.Horizontal;
+    V2 direction = paused ? V2{} : f * input.Vertical + f.side() * input.Horizontal;
     pending += dt;
     while (pending >= ServerClock::Step)
     {
         pending -= ServerClock::Step;
-        WalkInput command = WalkInput::make(++sequence, direction, input.Jog, input.Sprint, wave && !map);
+        WalkInput command = WalkInput::make(++sequence, direction, input.Jog, input.Sprint, wave && !paused);
         wave = false;
         if (history.size() == 32)
             history.pop_front();
@@ -122,6 +192,10 @@ void StreetClient::draw(const Request& input)
     c.rect({18, 16, 300, 44}, ink, 235);
     c.label({32, 16, 176, 44}, game.household.profile.name, 19, paper);
     c.label({208, 16, 100, 44}, to_string(nearby.size()) + " nearby", 16, mint, true);
+    const auto& sim = game.sim;
+    const string clock = sim.today().dateLabel() + "   " + timeOf(sim.clock) + "   /   " + sim.weather.conditions();
+    c.rect({332, 16, 292, 44}, ink, 235);
+    c.label({332, 16, 292, 44}, clock, 17, paper, true);
     if (map)
     {
         // A north-up city preview. The physical avatar stays on the street.
@@ -143,8 +217,50 @@ void StreetClient::draw(const Request& input)
         c.rect(label, ink, 220);
         c.label(label, other.name, 16, mint, true);
     }
-    c.rect({w - 526, h - 58, 508, 40}, ink, 232);
-    c.label({w - 526, h - 58, 508, 40}, "G  Wave     V  Outfit     K  Colour     H  Hair     M  Map     Esc  Leave",
+    const auto& shops = game.shops;
+    if (shops.teaDistrict >= 0)
+    {
+        V2 door = shops.counter().point;
+        int price = game.city.catalog[shops.teaItem()].price;
+        float metres = (door - game.avatar.center).length() / Units;
+        string status = !sim.openNow() ? sim.service() : to_string(cups) + " left   /   Tk " + to_string(price);
+        if (phone)
+        {
+            float left = w - 374;
+            c.sheet({left, 84, 348, 400});
+            c.rect({left + 10, 94, 328, 80}, teal);
+            c.label({left + 26, 100, 296, 38}, game.household.profile.name, 24, paper);
+            c.label({left + 26, 138, 296, 26}, clock, 16, mint);
+            c.label({left + 26, 182, 296, 40}, "Tk " + to_string(funds) + "     /     Milk tea in bag   " + to_string(teas), 19);
+            c.label({left + 26, 226, 296, 32}, "Road 5 tong    " + to_string(int(metres)) + " m", 20, teal);
+            c.label({left + 26, 258, 296, 28}, status, 17);
+            c.label({left + 26, 286, 296, 28}, "Next batch   " + timeOf((sim.clock / 60 + 1) * 60), 17);
+            c.label({left + 26, 331, 296, 32}, "Energy   " + to_string(energy) + " / 100", 18);
+            c.label({left + 26, 363, 296, 32}, resting() ? "Resting" : "R   Rest for one game minute", 17, teal);
+            c.label({left, 425, 348, 32}, "P   Close phone", 17, ink, true);
+        }
+        else if (metres < 250)
+        {
+            c.rect({18, 70, 300, 62}, ink, 224);
+            c.label({32, 74, 276, 26}, "Road 5 tong    " + to_string(int(metres)) + " m", 17, mint);
+            c.label({32, 100, 276, 26}, (game.avatar.counterReach && sim.openNow() && cups ?
+                    "T   Buy milk tea   /   " : "") + status, 16, paper);
+            V2 tip = scene.project(at(door, game.city.streetHeight(door) + .64f)) * (1 / menus.ui);
+            if (tip.X >= 0 && tip.Y >= 0 && tip.X < w && tip.Y < h)
+                c.pin(tip, 34);
+        }
+    }
+    int id = neighbour();
+    string note = resting() ? "Resting   /   " + to_string((restUntil - lastTick + 15) / 16) + " seconds" :
+                  scene.seconds < messageUntil ? message :
+                  id >= 0 && !phone ? "F   Greet " + game.population.people[id].name : "";
+    if (!note.empty())
+    {
+        c.rect({w / 2 - 320, h - 114, 640, 40}, ink, 232);
+        c.label({w / 2 - 320, h - 114, 640, 40}, note, 17, mint, true);
+    }
+    c.rect({w - 626, h - 58, 608, 40}, ink, 232);
+    c.label({w - 626, h - 58, 608, 40}, "G  Wave     V  Outfit     K  Colour     H  Hair     P  Phone     M  Map     Esc  Leave",
             16, paper, true);
 }
 } // namespace Dhaka

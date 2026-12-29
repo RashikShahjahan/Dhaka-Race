@@ -31,6 +31,7 @@ def init():
     places = json.loads((ROOT / 'Data/City/places.json').read_text())['places']
     # Seed once. Never truncate or regenerate the registry on server startup.
     schema = (ROOT / 'Online/schema.sql').read_text()
+    schema += (ROOT / 'Online/m5.sql').read_text()
     sql(schema + """
         INSERT INTO dhaka.places(kind,name)
         SELECT kind,name FROM jsonb_to_recordset(:'places'::jsonb) AS p(kind text, name text);

@@ -61,7 +61,8 @@ def engine(port):
               and resumed['schedule_minute'] == resumed['minute'], 'World did not resume')
         probe('beta', unchanged)
         again = probe('alpha', f'Character {a} name=Nadia home=Banasree design=7 funds=2480 bag=[milk-tea]', order)
-        check(again == receipt and sql('SELECT count(*) FROM dhaka.receipts') == '1', 'Duplicate order')
+        check(again == receipt and sql('SELECT count(*) FROM dhaka.receipts') == '1'
+              and sql('SELECT sum(sold) FROM dhaka.tea_batches') == '1', 'Duplicate order')
         server.stop()
         print('M3 Unreal authenticated restart and purchase replay passed')
     finally:
@@ -89,15 +90,18 @@ def native(binary, directory):
     sql("UPDATE dhaka.tickets SET expires=now()-interval '1 second'")
     run('first', original, expired, ticket('other', 'alpha'), ticket(world, 'alpha'),
         ticket(world, 'alpha'), ticket(world, 'beta'), ticket(world, 'alpha'))
+    run('recover', alternate, ticket(world, 'alpha'))
     # Simulated downtime crosses exactly one midnight. No need to wait two hours.
     sql("UPDATE dhaka.worlds SET saved_at=now()-interval '7680 seconds' WHERE world='m3-native'")
     run('resume', alternate, ticket(world, 'beta'), ticket(world, 'alpha'))
     check(sql('SELECT count(*) FROM dhaka.receipts') == '2', 'Replay charged twice')
+    sql("UPDATE dhaka.worlds SET saved_at=now()-interval '3840 seconds' WHERE world='m3-native'")
     # Break only receipt insertion, after the wallet debit and bag write.
     sql("ALTER TABLE dhaka.receipts ADD CONSTRAINT reject_sale CHECK (false) NOT VALID")
     run('failure', alternate, ticket(world, 'alpha'))
     check(sql("SELECT funds FROM dhaka.characters WHERE character_id=:'id'", id=a) == '2460'
-          and sql('SELECT count(*) FROM dhaka.inventory') == '2', 'Failed order was not rolled back')
+          and sql('SELECT count(*) FROM dhaka.inventory') == '2'
+          and sql('SELECT sum(sold) FROM dhaka.tea_batches') == '2', 'Failed order was not rolled back')
     print('M3 PostgreSQL rollback passed')
 
 

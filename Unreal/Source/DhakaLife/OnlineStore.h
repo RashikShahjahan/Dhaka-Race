@@ -35,5 +35,6 @@ class OnlineStore
     std::map<string, std::unique_ptr<PlayerState>> players;
     void save(const string& id, const PlayerState& actor);
     void saveClock();
+    void saveBatch(int sold);
 };
 } // namespace Dhaka

@@ -29,6 +29,25 @@ struct Walker
     Clip clip() const { return walking ? Clip::Walk : wave ? Clip::Wave : Clip::Idle; }
 };
 
+// Only presentation data travels to the viewer. Routes, passenger lists,
+// decisions and private histories stay on the server.
+struct StreetPerson
+{
+    int id = 0, shop = -1;
+    V2 pos{}, facing{}, bike{}, bikeDir{};
+    JourneyStage leg = JourneyStage::None;
+    Clip clip = Clip::Idle;
+    Gesture gesture = Gesture::None;
+    float progress = 0, distance = 0;
+    bool umbrella = false;
+};
+struct StreetFrame
+{
+    vector<Vehicle> traffic{};
+    vector<StreetPerson> people{};
+    static StreetFrame around(const PlayerState& viewer);
+};
+
 // Bound both the backlog and the work per server tick. A lost packet can
 // be recovered from the next batch. Silence brakes instead of coasting.
 struct WalkSession
@@ -37,8 +56,11 @@ struct WalkSession
     int64_t acknowledged = 0;
     int wave = 0;
     std::deque<WalkInput> queue{};
+    int64_t restUntil = 0;
+    bool rest(int64_t tick);
+    string greet(int id);
     bool submit(WalkInput input);
-    void step();
+    void step(int64_t tick = 0);
     Walker snapshot() const;
     bool dress(Look look);
 };
@@ -59,7 +81,15 @@ struct StreetClient
         float remaining = 0;
     };
     std::map<int, Remote> nearby{};
-    bool map = false, wave = false;
+    bool map = false, phone = false, wave = false;
+    int64_t lastStreet = -1, restUntil = 0;
+    int funds = 0, teas = 0, cups = 0, energy = 0;
+    string message{};
+    float messageUntil = 0;
+    bool resting() const { return restUntil > lastTick; }
+    void notify(const string& text);
+    int neighbour() const;
+    void environment(int64_t tick, StreetFrame frame);
 
     void receive(int64_t tick, int64_t ack, const vector<Walker>& players);
     void update(const Request& input, const std::function<void(WalkInput)>& send);

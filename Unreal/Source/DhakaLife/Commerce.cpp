@@ -1,4 +1,5 @@
 #include "Simulation.h"
+#include <stdexcept>
 
 namespace Dhaka
 {
@@ -164,11 +165,23 @@ void PlayerState::businessMinute()
         sellTea(-1, true);
 }
 
+void Shops::enableRoadTea()
+{
+    for (int i = 0; i < int(city.places.size()); ++i)
+        if (city.places[i].kind == "district" && city.places[i].name == "Banasree")
+        {
+            teaDistrict = i;
+            if (counter().id >= 0 && teaItem() >= 0 && city.catalog.at(teaItem()).id == "milk-tea")
+                return;
+        }
+    throw std::runtime_error("Missing Banasree tea counter");
+}
+
 int Shops::remainingStock(const Prompt& target, int item) const
 {
     auto it = sold.find({target.id, target.sign, item});
     const auto& category = city.catalog[item].category;
-    int capacity = category == "apparel" || category == "gifts" || category == "flowers" ? 2 : 5;
+    int capacity = category == "apparel" || category == "gifts" || category == "flowers" ? 2 : Cups;
     return std::max(0, capacity - (it == sold.end() ? 0 : it->second));
 }
 

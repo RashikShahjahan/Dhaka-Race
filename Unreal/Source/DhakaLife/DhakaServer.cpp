@@ -1,5 +1,7 @@
 #include "DhakaMode.h"
 #include "OnlineStore.h"
+#include "StreetPacket.h"
+#include "Stage.h"
 #include "Banasree.h"
 #include "GameFramework/GameSession.h"
 #include "Dom/JsonObject.h"
@@ -102,6 +104,18 @@ class FDhakaServer
         for (const auto& Person : City.population.people)
             Schedule = Schedule * 31u + Person.wake + 1440u * Person.first.start;
         Json->SetNumberField(TEXT("schedule"), Schedule);
+        uint32 Journeys = 0;
+        for (int Id : City.population.travellers)
+        {
+            auto Pos = City.population.people[Id].pos;
+            Journeys = Journeys * 31u + Id + uint32(int(Pos.X * 100)) + uint32(int(Pos.Y * 100));
+        }
+        Json->SetNumberField(TEXT("journeys"), Journeys);
+        if (Store)
+        {
+            Json->SetNumberField(TEXT("tea_hour"), City.sim.clock / 60);
+            Json->SetNumberField(TEXT("cups"), City.shops.cups());
+        }
         FString Text;
         FJsonSerializer::Serialize(Json, TJsonWriterFactory<>::Create(&Text));
         const FString Temporary = StatusPath + TEXT(".tmp");
@@ -161,8 +175,25 @@ class FDhakaServer
                 if (Other.Key != Recipient.Key &&
                     (Other.Value->player.origin() - Recipient.Value->player.origin()).length() <= 16)
                     Visible.Add(Pose(*Other.Value));
-            CastChecked<ADhakaController>(Recipient.Key)->ClientStreet(Clock.completed,
-                Recipient.Value->acknowledged, Visible);
+            auto* Controller = CastChecked<ADhakaController>(Recipient.Key);
+            const auto& Actor = Recipient.Value->player;
+            const auto& House = Actor.household;
+            FDhakaPocket Pocket;
+            Pocket.Funds = House.budget.funds;
+            Pocket.Teas = std::count(House.bag.begin(), House.bag.end(), City.shops.teaItem());
+            Pocket.Cups = City.shops.cups();
+            Pocket.Energy = uint8(House.family[0].energy);
+            Pocket.RestUntil = Recipient.Value->restUntil;
+            Controller->ClientStreet(Clock.completed, Recipient.Value->acknowledged, Visible, Pocket);
+            auto Frame = Dhaka::StreetFrame::around(Actor);
+            TArray<uint8> Bytes;
+            FMemoryWriter Writer(Bytes);
+            DhakaStreet::Serialize(Writer, Frame);
+            for (int Offset = 0; Offset < Bytes.Num(); Offset += DhakaStreet::Chunk)
+            {
+                TArray<uint8> Part(Bytes.GetData() + Offset, FMath::Min(DhakaStreet::Chunk, Bytes.Num() - Offset));
+                Controller->ClientEnvironment(Clock.completed, Offset, Bytes.Num(), Part);
+            }
         }
     }
 
@@ -172,16 +203,16 @@ class FDhakaServer
             return;
         const auto Days = City.completedDays;
         const int Minute = City.sim.clock;
+        const int Stock = Store ? City.shops.cups() : 0;
         const int64 Previous = Clock.completed;
         Clock.update(DeltaSeconds, [this](float Minutes)
         {
             for (auto& Entry : Walkers)
-                Entry.Value->step();
+                Entry.Value->step(Clock.completed + 1);
             City.advance(Minutes);
         });
-        if (Previous != Clock.completed)
-            PublishStreet();
-        if (Store && Minute != City.sim.clock)
+
+        if (Store && (Minute != City.sim.clock || Stock != City.shops.cups()))
         {
             try
             {
@@ -192,6 +223,8 @@ class FDhakaServer
                 return Fail(Error);
             }
         }
+        if (Previous != Clock.completed)
+            PublishStreet();
         if (Days != City.completedDays)
             UE_LOG(LogDhakaServer, Display, TEXT("Midnight in %s at minute %d"), *Instance, City.sim.clock);
         if (Clock.completed - LastReport < Dhaka::ServerClock::Rate && Days == City.completedDays)
@@ -308,7 +341,7 @@ void ADhakaServerMode::BuyTea(ADhakaController* Controller, const FGuid& Request
     if (!Server || Server->Stopping || !Request.IsValid())
         return;
     const auto* Id = Server->Characters.Find(Controller);
-    if (!Id)
+    if (!Id || !Server->Walkers.Contains(Controller))
         return;
     try
     {
@@ -394,10 +427,6 @@ void ADhakaController::ClientCharacter_Implementation(const FString& Id, const F
         return;
     UE_LOG(LogDhakaServer, Display, TEXT("Character %s name=%s home=%s design=%d funds=%d bag=[%s]"),
            *Id, *Name, *Home, Design, Funds, *FString::Join(Bag, TEXT(",")));
-    FString Purchase;
-    FGuid Request;
-    if (FParse::Value(FCommandLine::Get(), TEXT("DhakaBuyTea="), Purchase) && FGuid::Parse(Purchase, Request))
-        ServerBuyTea(Request);
 }
 
 void ADhakaController::ServerBuyTea_Implementation(FGuid Request)
@@ -409,6 +438,29 @@ void ADhakaController::ServerBuyTea_Implementation(FGuid Request)
 void ADhakaController::ClientTeaReceipt_Implementation(FGuid Request, const FString& Receipt, const FString& Item,
                                                        int32 Price, int32 Balance, int64 Tick)
 {
+    if (Stage && Stage->OnlineView && Stage->Order == Request)
+    {
+        if ((Stage->WalkTest == 5 || Stage->WalkTest == 6) && Stage->Orders == 2 &&
+            !Receipt.IsEmpty() && Stage->Reunion < 0)
+        {
+            UE_LOG(LogDhakaServer, Display, TEXT("M5 dropped=%s receipt=%s balance=%d tick=%lld"),
+                   *Request.ToString(), *Receipt, Balance, Tick);
+            Stage->Waved = true;
+            Stage->Reunion = Stage->OnlineView->lastTick + 8;
+            return;
+        }
+        Stage->Waiting = false;
+        ++Stage->Orders;
+        auto& View = *Stage->OnlineView;
+        View.notify(!Receipt.IsEmpty() ? "Milk tea packed   /   Tk " + Dhaka::to_string(Price) :
+                    !View.cups ? "Sold out" : !Stage->Game.sim.openNow() ? "Counter closed" :
+                    "Check your distance, wallet and bag");
+        if (Stage->WalkTest)
+            UE_LOG(LogDhakaServer, Display, TEXT("M5 order=%s receipt=%s balance=%d tick=%lld"),
+                   *Request.ToString(), *Receipt, Balance, Tick);
+        if (Stage->WalkTest == 4)
+            Stage->Game.quit = true;
+    }
     if (FParse::Param(FCommandLine::Get(), TEXT("DhakaProbe")))
         UE_LOG(LogDhakaServer, Display, TEXT("Order %s receipt=%s item=%s price=%d balance=%d tick=%lld"),
                *Request.ToString(), *Receipt, *Item, Price, Balance, Tick);
@@ -417,7 +469,8 @@ void ADhakaController::ClientTeaReceipt_Implementation(FGuid Request, const FStr
 void ADhakaController::ClientJoinedCity_Implementation(const FString& Instance, int64 CompletedTick)
 {
     UE_LOG(LogDhakaServer, Display, TEXT("Joined city instance %s at tick %lld"), *Instance, CompletedTick);
-    if (FParse::Param(FCommandLine::Get(), TEXT("DhakaProbe")))
+    if (FParse::Param(FCommandLine::Get(), TEXT("DhakaProbe")) &&
+        !FParse::Param(FCommandLine::Get(), TEXT("DhakaWalk")))
     {
         FTimerHandle Timer;
         GetWorldTimerManager().SetTimer(Timer, []() { FPlatformMisc::RequestExit(false); }, 3.f, false);
@@ -450,4 +503,33 @@ void ADhakaController::ServerDress_Implementation(uint8 Design, uint8 Dye, uint8
     if (auto* Mode = GetWorld()->GetAuthGameMode<ADhakaServerMode>())
         if (auto* Session = Mode->WalkerFor(this))
             Session->dress({Design, Dye, Hair});
+}
+
+void ADhakaController::ServerRest_Implementation()
+{
+    if (auto* Mode = GetWorld()->GetAuthGameMode<ADhakaServerMode>())
+        if (auto* Session = Mode->WalkerFor(this))
+        {
+            const auto& Sim = Session->player.sim;
+            int64 TickNumber = int64(Sim.clock - 480) * Dhaka::ServerClock::TicksPerMinute +
+                               int64(Sim.fraction * Dhaka::ServerClock::TicksPerMinute);
+            if (!Session->rest(TickNumber))
+                ClientNotice(TEXT("Stand still to rest"));
+        }
+}
+
+void ADhakaController::ServerGreet_Implementation(int32 Resident)
+{
+    if (auto* Mode = GetWorld()->GetAuthGameMode<ADhakaServerMode>())
+        if (auto* Session = Mode->WalkerFor(this))
+        {
+            auto Reply = Session->greet(Resident);
+            ClientNotice(UTF8_TO_TCHAR(Reply.c_str()));
+        }
+}
+
+void ADhakaController::ClientNotice_Implementation(const FString& Message)
+{
+    if (Stage && Stage->OnlineView)
+        Stage->OnlineView->notify(TCHAR_TO_UTF8(*Message));
 }

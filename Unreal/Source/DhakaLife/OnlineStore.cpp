@@ -113,10 +113,27 @@ OnlineStore::OnlineStore(CitySimulation& simulation, ServerClock& time, const st
     city.sim.clock = std::max(480, target / 1440 * 1440);
     city.completedDays = city.sim.clock / 1440;
     city.start(data);
-    while (city.sim.clock < target)
+    city.shops.enableRoadTea();
+    const int previous = 480 + int(saved / rate);
+    // Reconstruct the timetable, then restore the actual shared inventory
+    // before simulating any *new* unattended orders in this batch.
+    while (city.sim.clock < previous)
         city.minute();
+    auto batch = db->query("SELECT sold FROM dhaka.tea_batches WHERE world=$1 AND hour=$2",
+                           {world, to_string(city.sim.clock / 60)});
+    if (!batch.empty())
+        city.shops.sold[city.shops.teaKey()] = std::stoi(batch.front()[0]);
+    db->query("BEGIN");
+    while (city.sim.clock < target)
+    {
+        if (city.sim.clock % 60 == 59)
+            saveBatch(Shops::Cups - city.shops.cups());
+        city.minute();
+    }
     city.advance(float(clock.completed % rate) / rate);
-    checkpoint();
+    saveBatch(Shops::Cups - city.shops.cups());
+    saveClock();
+    db->query("COMMIT");
 }
 
 OnlineStore::~OnlineStore() = default;
@@ -190,9 +207,21 @@ void OnlineStore::save(const string& id, const PlayerState& actor)
         throw std::runtime_error("Character missing during checkpoint");
 }
 
+void OnlineStore::saveBatch(int sold)
+{
+    // The world lock serializes both kinds of buyer. Never roll back a
+    // previous debit when checkpointing a reconstructed street.
+    if (db->query("INSERT INTO dhaka.tea_batches AS b(world,hour,sold) VALUES ($1,$2,$3) "
+                  "ON CONFLICT(world,hour) DO UPDATE SET sold=excluded.sold "
+                  "WHERE b.sold<=excluded.sold RETURNING sold",
+                  {world, to_string(city.sim.clock / 60), to_string(sold)}).empty())
+        throw std::runtime_error("Stale tea counter");
+}
+
 void OnlineStore::checkpoint()
 {
     db->query("BEGIN");
+    saveBatch(Shops::Cups - city.shops.cups());
     for (auto& [id, actor] : players)
         save(id, *actor);
     saveClock();
@@ -217,22 +246,28 @@ OnlineStore::Receipt OnlineStore::buyTea(const string& id, const string& request
         const auto& r = prior.front();
         return {r[0], r[1], std::stoi(r[2]), std::stoi(r[3]), std::stoll(r[4])};
     }
-    int index = itemIndex(city.city, "milk-tea");
+    auto& shops = city.shops;
+    if (!city.sim.openNow() || !shops.atCounter(players.at(id)->origin()) || !shops.cups())
+        return {};
+    int index = shops.teaItem();
     const auto& tea = city.city.catalog[index];
     if (tea.price <= 0 || h.budget.available() < tea.price || h.bag.size() >= Household::Capacity)
         return {};
     int balance = h.budget.funds - tea.price;
     db->query("BEGIN");
     saveClock();
+    saveBatch(Shops::Cups - shops.cups() + 1);
     if (db->query("UPDATE dhaka.characters SET funds=$3 WHERE character_id=$1 AND world=$2 AND funds=$4 "
                   "RETURNING funds", {id, world, to_string(balance), to_string(h.budget.funds)}).empty())
         throw std::runtime_error("Wallet changed outside the server");
     db->query("INSERT INTO dhaka.inventory(character_id,slot,item) VALUES ($1,$2,$3)",
               {id, to_string(h.bag.size()), tea.id});
-    auto sale = db->query("INSERT INTO dhaka.receipts(character_id,request_id,item,price,balance,tick) "
-                          "VALUES ($1,$2,$3,$4,$5,$6) RETURNING receipt_id",
-                          {id, request, tea.id, to_string(tea.price), to_string(balance), to_string(clock.completed)});
+    auto sale = db->query("INSERT INTO dhaka.receipts(character_id,request_id,item,price,balance,tick,tea_hour) "
+                          "VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING receipt_id",
+                          {id, request, tea.id, to_string(tea.price), to_string(balance), to_string(clock.completed),
+                           to_string(city.sim.clock / 60)});
     db->query("COMMIT");
+    ++shops.sold[shops.teaKey()];
     h.budget.funds = balance;
     h.bag.push_back(index);
     return {sale[0][0], tea.id, tea.price, balance, clock.completed};

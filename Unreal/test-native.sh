@@ -27,6 +27,7 @@ case "${1:-}" in
         "$work/test"
         exit 0 ;;
     ""|--population) test_source=Tests/Native.cpp ;;
+    --m5) test_source=Tests/Street.cpp ;;
     --m4) test_source=Tests/Walking.cpp ;;
     --m1) test_source=Tests/SharedCity.cpp ;;
     --traffic) test_source=Tests/Traffic.cpp ;;
@@ -37,7 +38,7 @@ case "${1:-}" in
     --benchmark) test_source=Tests/Benchmark.cpp ;;
     --audio) test_source=Tests/Soundscape.cpp; preview=DhakaSoundscape; python3 soundscape.py ;;
     --g18) test_source=Tests/Atmosphere.cpp; preview=DhakaAtmosphere; python3 soundscape.py ;;
-    *) echo "Usage: $0 [--systems|--m1|--m2|--m3|--m4|--g1|--g10|--g16|--g17|--g18|--traffic|--benchmark|--audio|--population]" >&2; exit 2 ;;
+    *) echo "Usage: $0 [--systems|--m1|--m2|--m3|--m4|--m5|--g1|--g10|--g16|--g17|--g18|--traffic|--benchmark|--audio|--population]" >&2; exit 2 ;;
 esac
 python3 bake.py
 if [[ "$test_source" == Tests/Native.cpp ]]; then python3 lead_models.py; fi

@@ -82,6 +82,8 @@ void CitySimulation::minute(bool moveBuses, PlayerId worker, int onShift)
     for (auto& [key, actor] : players)
         if (actor->household.solo())
             actor->household.utilityMinute();
+    if (shops.teaDistrict >= 0 && sim.clock % 60 == 0)
+        shops.sold.erase(shops.teaKey());
     population.supplyMinute();
     for (auto& [key, actor] : players)
         if (actor->household.pending() < 0)

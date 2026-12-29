@@ -39,7 +39,26 @@ bool WalkSession::submit(WalkInput input)
     return true;
 }
 
-void WalkSession::step()
+bool WalkSession::rest(int64_t tick)
+{
+    if (restUntil || player.avatar.walking)
+        return false;
+    restUntil = tick + ServerClock::TicksPerMinute;
+    return true;
+}
+
+string WalkSession::greet(int id)
+{
+    const auto& group = player.world.population;
+    if (restUntil || size_t(id) >= group.people.size())
+        return "Unavailable";
+    const auto& person = group.people[id];
+    if (person.activity != Travel || person.journey.riding() || (person.pos - player.origin()).length() > 1)
+        return "Too far away";
+    return player.greetResident(id);
+}
+
+void WalkSession::step(int64_t tick)
 {
     WalkInput input;
     if (!queue.empty())
@@ -47,6 +66,16 @@ void WalkSession::step()
         input = queue.front();
         queue.pop_front();
         acknowledged = input.sequence;
+    }
+    if (restUntil)
+    {
+        input.buttons = 0;
+        if (tick >= restUntil)
+        {
+            auto& member = player.household.family[0];
+            member.energy = std::min(100.f, member.energy + 5);
+            restUntil = 0;
+        }
     }
     input.apply(player.avatar, player.world.transport, wave, &player.household.family[0]);
     player.gesturing = wave > 0;
@@ -66,5 +95,61 @@ bool WalkSession::dress(Look look)
         return false;
     player.household.looks[0] = look;
     return true;
+}
+
+StreetFrame StreetFrame::around(const PlayerState& viewer)
+{
+    const auto& world = viewer.world;
+    const auto& population = world.population;
+    StreetFrame frame;
+    for (const auto& car : world.transport.traffic)
+        if ((car.pos - viewer.origin()).length() <= 20)
+            frame.traffic.push_back(car);
+    // One rendered vehicle per service. Public lines occupy IDs above the
+    // two ambient corridors per resident. Riders never spawn another bus.
+    int line = 0;
+    for (const auto& bus : world.transport.buses)
+    {
+        Vehicle service;
+        service.model = 30 + line % 6;
+        service.route = int(population.people.size()) * 2 + line++;
+        service.pos = world.city.busPosition(bus, service.dir);
+        service.riders = bus.riders;
+        service.driver = bus.driver;
+        if ((service.pos - viewer.origin()).length() <= 20)
+            frame.traffic.push_back(service);
+    }
+    for (int id : population.travellers)
+    {
+        const auto& p = population.people[id];
+        if ((p.pos - viewer.origin()).length() > 14 || p.journey.leg == JourneyStage::OnBus)
+            continue;
+        auto action = population.residentAction(id, viewer.actorId);
+        StreetPerson person;
+        person.id = id;
+        person.pos = p.pos;
+        person.facing = p.dir;
+        person.leg = p.journey.leg;
+        person.distance = p.journey.distance;
+        person.clip = action.clip;
+        person.gesture = action.gesture;
+        person.progress = action.progress;
+        person.umbrella = population.residentUmbrella(id);
+        auto mind = population.nearby.find(p.companion >= 0 ? p.companion : id);
+        if (mind != population.nearby.end())
+        {
+            person.shop = mind->second.shop;
+            if (action.clip != Clip::Walk)
+                person.facing = mind->second.facing;
+        }
+        if (person.leg == JourneyStage::Bargain)
+        {
+            const auto& path = p.journey.path();
+            int sign = p.journey.direction();
+            person.bike = world.city.followStreet(path, sign > 0 ? 0 : path.length(), sign, TravelWay::Lane, person.bikeDir);
+        }
+        frame.people.push_back(person);
+    }
+    return frame;
 }
 } // namespace Dhaka

@@ -372,7 +372,7 @@ bool FDhakaStage::Start()
             Game.loadData(TCHAR_TO_UTF8(*(Runtime / TEXT("Dhaka.dhk"))));
             Game.city.buildUmbrellas();
             Game.sim.culture = true;
-            Game.population.planDay();
+            Game.shops.enableRoadTea();
         }
         catch (const std::exception& Error)
         {

@@ -141,16 +141,23 @@ class Server:
         env['DHAKA_TICKET'] = token
         return env
 
-    def walk(self, token, log, replay=0, lag=False, render=True):
+    def walk(self, token, log, replay=0, lag=False, render=True, packaged=False):
         switches = [s for s in COMMON if not render or s not in ('-nullrhi', '-nosound', '-unattended')]
-        command = [EDITOR, PROJECT, f'127.0.0.1:{self.port}', '-game', *switches,
-                   '-DhakaWalk', '-DhakaProfile=M4', '-windowed', '-ResX=1152', '-ResY=720', f'-abslog={log}']
+        launcher = [ROOT / 'PlayPackaged.command'] if packaged else [EDITOR, PROJECT]
+        command = [*launcher, f'127.0.0.1:{self.port}', '-game', *switches,
+                   '-DhakaWalk', '-DhakaProfile=M4', '-windowed', '-ResX=1152', '-ResY=720']
         if replay:
             command.extend([f'-DhakaWalkTest={replay}', '-forcelogflush', '-ExecCmds=t.MaxFPS 30'])
             if render:
                 command.extend(['-RenderOffscreen', '-nosound', '-unattended'])
         if lag:
             command.append('-DhakaWalkLag')
+        if packaged:
+            # Cooked Mac games redirect absolute log paths to the user directory.
+            with log.open('wb') as output:
+                return subprocess.Popen([*command, '-stdout', '-FullStdOutLogOutput'], cwd=ROOT,
+                                        env=self.client_env(token), stdout=output, stderr=subprocess.STDOUT)
+        command.append(f'-abslog={log}')
         return subprocess.Popen(command, cwd=ROOT, env=self.client_env(token), stdout=subprocess.DEVNULL,
                                 stderr=subprocess.STDOUT)
 
@@ -159,7 +166,7 @@ class Server:
         command = [EDITOR, PROJECT, f'127.0.0.1:{self.port}', '-game', *COMMON,
                    '-DhakaProbe', f'-abslog={self.client_log}']
         if purchase:
-            command.append(f'-DhakaBuyTea={purchase}')
+            command.extend(['-DhakaWalk', '-DhakaWalkTest=4', '-ExecCmds=t.MaxFPS 30', f'-DhakaBuyTea={purchase}'])
         subprocess.run(command, cwd=ROOT, env=env, stdout=subprocess.DEVNULL,
                        stderr=subprocess.STDOUT, timeout=60, check=True)
         log = self.client_log.read_text(errors='replace')
@@ -221,6 +228,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=['build', 'build-target', 'start', 'status', 'stop', 'restart', 'test', 'probe', 'walk'])
     parser.add_argument('--port', type=int)
+    parser.add_argument('--packaged', action='store_true', help='walk using the staged Mac client')
     parser.add_argument('--durable', action='store_true', help='start a PostgreSQL world')
     parser.add_argument('--buy-tea', type=uuid.UUID, metavar='REQUEST_UUID')
     parser.add_argument('--world', default='dhaka')
@@ -244,7 +252,7 @@ def main():
             token = os.environ.get('DHAKA_TICKET')
             check(token and server.status().get('durable') and server.status().get('state') == 'running',
                   'Set DHAKA_TICKET for a running durable server')
-            with server.walk(token, SAVED / f'{port}-walk-{os.getpid()}.log') as client:
+            with server.walk(token, SAVED / f'{port}-walk-{os.getpid()}.log', packaged=args.packaged) as client:
                 check(client.wait() == 0, 'Walking client failed')
             return
         if args.action == 'probe':

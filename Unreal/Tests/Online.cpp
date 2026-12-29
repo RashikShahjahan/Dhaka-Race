@@ -35,6 +35,23 @@ int main(int argc, char** argv)
         std::cout << name << " at " << home << " index " << h.profile.district << ", Tk " << funds
                   << ", bag " << count << std::endl;
     };
+    auto orderHere = [&](const string& key)
+    {
+        auto& avatar = store.player(a).avatar;
+        auto spawn = avatar.center;
+        avatar.center = city.shops.counter().point;
+        try
+        {
+            auto result = store.buyTea(a, key);
+            avatar.center = spawn;
+            return result;
+        }
+        catch (...)
+        {
+            avatar.center = spawn;
+            throw;
+        }
+    };
     if (mode == "first")
     {
         bool locked = false;
@@ -58,7 +75,8 @@ int main(int argc, char** argv)
         assert(store.login(used) == a);
         assert(store.login(ticket()).empty()); // fresh ticket for occupied character
         assert(store.login(ticket()) == b && city.roster().size() == 2);
-        auto receipt = store.buyTea(a, order);
+        assert(store.buyTea(a, order).id.empty());
+        auto receipt = orderHere(order);
         assert(!receipt.id.empty() && receipt.balance == 2480 && receipt.price == 20);
         const float food = store.player(a).household.family[0].food;
         for (int n = 0; n < ServerClock::TicksPerMinute; ++n)
@@ -72,15 +90,29 @@ int main(int argc, char** argv)
         store.logout(a);
         assert(store.login(used).empty() && city.roster().empty());
         assert(store.login(ticket()) == a);
-        assert(store.buyTea(a, second).balance == 2460);
+        assert(orderHere(second).balance == 2460);
         // Drop the process before any logout, checkpoint or destructor.
         std::_Exit(0);
+    }
+    else if (mode == "recover")
+    {
+        assert(store.login(ticket()) == a && city.shops.cups() == 3);
+        assert(store.buyTea(a, second).balance == 2460 && city.shops.cups() == 3);
+        auto& h = store.player(a).household;
+        h.bag.resize(Household::Capacity, city.shops.teaItem());
+        assert(orderHere(string(32, '4')).id.empty() && city.shops.cups() == 3);
+        h.bag.resize(2);
+        h.budget.funds = 19;
+        assert(orderHere(string(32, '5')).id.empty() && city.shops.cups() == 3);
+        h.budget.funds = 2460;
+        store.logout(a);
     }
     else if (mode == "resume")
     {
         assert(city.completedDays == 1 && city.sim.clock >= 1440 && city.population.scheduleMinute == city.sim.clock);
         assert(store.login(ticket()) == b && store.login(ticket()) == a);
-        assert(store.buyTea(a, order).balance == 2480);
+        assert(!city.sim.openNow() && orderHere(string(32, '6')).id.empty());
+        assert(store.buyTea(a, order).balance == 2480 && city.shops.cups() == 5);
         verify(b, "Karim", "Adabar", 10, 2500, 0);
         verify(a, "Nadia", "Banasree", 7, 2460, 2);
         assert(store.player(a).household.profile.district != std::stoi(argv[5]));
@@ -94,13 +126,13 @@ int main(int argc, char** argv)
         bool failed = false;
         try
         {
-            store.buyTea(a, string(32, '3'));
+            orderHere(string(32, '3'));
         }
         catch (const std::runtime_error&)
         {
             failed = true;
         }
-        assert(failed);
+        assert(failed && city.shops.cups() == 5);
         verify(a, "Nadia", "Banasree", 7, 2460, 2);
     }
 }

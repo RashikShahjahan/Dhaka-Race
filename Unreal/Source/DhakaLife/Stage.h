@@ -12,6 +12,7 @@ class UInstancedStaticMeshComponent;
 class ADhakaController;
 class ADhakaHud;
 struct FDhakaWalker;
+struct FDhakaPocket;
 class ACameraActor;
 class UDirectionalLightComponent;
 class UExponentialHeightFogComponent;
@@ -63,6 +64,14 @@ class FDhakaStage
     ADhakaController& Owner;
     Dhaka::Game Game;
     TUniquePtr<Dhaka::StreetClient> OnlineView;
+    friend class ADhakaController;
+    TArray<uint8> Incoming;
+    int64 IncomingTick = -1;
+    FGuid Order;
+    int Orders = 0;
+    bool Waiting = false;
+    void BuyTea();
+    void TestCounter();
     uint16 OlderMove = 0, LastMove = 0;
     int32 WalkTest = 0;
     int64 Meeting = -1, Reunion = -1;
@@ -194,7 +203,7 @@ class FDhakaStage
   public:
     explicit FDhakaStage(ADhakaController& InOwner) : Owner(InOwner) {}
     bool Start();
-    void ReceiveStreet(int64 TickNumber, int64 Ack, const TArray<FDhakaWalker>& Players);
+    void ReceiveStreet(int64 TickNumber, int64 Ack, const TArray<FDhakaWalker>& Players, const FDhakaPocket& Pocket);
     void Stop();
     void Tick(float Dt);
     void Paint(ADhakaHud& Hud);

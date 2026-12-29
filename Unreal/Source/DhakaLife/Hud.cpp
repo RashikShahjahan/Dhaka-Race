@@ -21,10 +21,22 @@ void FDhakaStage::Poll()
     {
         if (Press(EKeys::Escape))
             Game.quit = true;
+        if (Press(EKeys::P) && !OnlineView->map)
+            OnlineView->phone = !OnlineView->phone;
+        if (OnlineView->phone)
+        {
+            if (Press(EKeys::R) && !OnlineView->resting())
+                Owner.ServerRest();
+            return;
+        }
         if (Press(EKeys::M))
             OnlineView->map = !OnlineView->map;
-        if (OnlineView->map)
+        if (OnlineView->map || OnlineView->resting())
             return;
+        if (Press(EKeys::T) && (Waiting || Game.avatar.counterReach))
+            BuyTea();
+        if (Press(EKeys::F) && OnlineView->neighbour() >= 0)
+            Owner.ServerGreet(OnlineView->neighbour());
         Input.Turn = float(Held(EKeys::E)) - float(Held(EKeys::Q));
         if (Owner.GetMousePosition(Input.X, Input.Y))
         {
