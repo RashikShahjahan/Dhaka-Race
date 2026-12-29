@@ -75,6 +75,7 @@ void CitySimulation::minute(bool moveBuses, PlayerId worker, int onShift)
         for (auto& [key, actor] : players)
             actor->household.closeDay();
         population.planDay();
+        ++completedDays;
     }
     transport.commuteMinute();
     for (auto& [key, actor] : players)

@@ -6,7 +6,7 @@ Dhaka Life is an open-ended, offline life simulator. Create one character, choos
 
 Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation and controls, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
 
-**[Persistent online world, M1–M14](#persistent-online-world).** M1 runs one city with up to two players in the native test. The Mac game remains offline. M2 adds a dedicated server. The [first online playtest](#first-online-playtest) follows two players to a Banasree tea counter and back after a server restart.
+**[Persistent online world, M1–M14](#persistent-online-world).** M1 separates the city from individual players. [M2 runs a headless Unreal server](Unreal/README.md#m2-dedicated-server) with a local connection test. The playable Mac game remains offline. The [first online playtest](#first-online-playtest) follows two players to a Banasree tea counter and back after a server restart.
 
 ## Starting a new game
 
@@ -304,13 +304,15 @@ Split [Game](Unreal/Source/DhakaLife/Life.h) into shared city state, per-player 
 
 **Pass when** a native test advances one city with zero, one and two players. Opening a map or changing one player's outfit leaves the other player's location, inventory and controls untouched. Both offline save modes still reload.
 
-**Implemented in native C++.** The [M1 test](Unreal/Tests/SharedCity.cpp) runs two local views in one process. They share traffic, resident schedules and counter stock. They can walk independently, change clothes and open the map. The city continues to midnight after both leave. [Run the checks](Unreal/README.md#m1-shared-city) with `./Unreal/test-native.sh --m1`. Player IDs last for the session. Network connections and persistent accounts remain future work.
+**Implemented in native C++.** The [M1 test](Unreal/Tests/SharedCity.cpp) runs two local views in one process. They share traffic, resident schedules and counter stock. They can walk independently, change clothes and open the map. The city continues to midnight after both leave. [Run the checks](Unreal/README.md#m1-shared-city) with `./Unreal/test-native.sh --m1`. Player IDs last for the session.
 
 #### M2 — Run a dedicated server
 
 Add an Unreal server build and a documented start, stop and restart procedure. Load the baked city without a local [controller or stage](Unreal/Source/DhakaLife/DhakaMode.cpp), viewport, audio or GPU. Run the simulation at a fixed rate and expose the world ID, build, clock, connected count and last completed tick.
 
 **Pass when** an unattended server crosses midnight with no clients, advances resident schedules and completes a daily rollover once. Connect and disconnect a test client without resetting the city or starting a second simulation.
+
+**Verified in Unreal's dedicated server mode on Mac.** The [server](Unreal/Source/DhakaLife/DhakaServer.cpp) advances at 16 fixed steps per second. The [loopback test](Unreal/server.py) crossed midnight with 12,614 named residents, recorded one rollover, connected a separate Unreal client and kept the same city ticking after logout. A deliberate restart began a fresh day at 08:00. The installed UE 5.9 distribution supports this test through `UnrealEditor -server`. Compiling the [standalone server target](Unreal/Source/DhakaLifeServer.Target.cs) still needs a server-capable engine build.
 
 #### M3 — Accounts, characters and durable saves
 

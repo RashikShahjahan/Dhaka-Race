@@ -833,6 +833,35 @@ Run `./test-native.sh --m1` from this directory. The [shared city test](Tests/Sh
 
 Keep the city at a stable address and destroy its players and views first. Use a single simulation thread. The city tracks active players in ID order. When a player opens the map, nearby traffic continues around their street position. In offline mode, `Game` owns the simulation and retains the existing camera previews, time controls and DhakaNative10 autosave. Run `./test-native.sh` for solo and household reloads and `./test-native.sh --g10` for the dry and rainy day trips.
 
+### M2 dedicated server
+
+The [Mac launcher](server.py) runs Unreal in dedicated server mode on loopback. The game port is UDP 7777. The server has no local player, viewport, rendering, audio or offline save. Its only client so far is a connection test. Accounts and durable world storage are planned for M3. **Restarting creates a fresh city at 08:00.**
+
+From the `Unreal` directory, use the same Xcode and UE 5.9 installation as the Mac game. Set `UE_ROOT` if the engine is outside `/Users/Shared/Epic Games/UE_5.9`. Build once and repeat after changing C++ or city data.
+
+```sh
+python3 server.py build
+python3 server.py start --world dhaka
+python3 server.py status
+python3 server.py restart
+python3 server.py stop
+```
+
+The build bakes `Content/Runtime/Dhaka.dhk` and compiles the editor module. Start launches a background `UnrealEditor -server -nullrhi -nosound` process and waits for completed ticks. Add the same `--port` to each command to use a different port. Stop sends a local request addressed to the current instance and waits for the port to be released. Restart keeps the world name and changes the instance ID.
+
+Check `Saved/Server/7777.log` for startup errors. The server publishes `Saved/Server/7777.json` every second and on joins, departures and shutdown. Status reports the world name, instance, game module build fingerprint, engine build, process ID, port, connection counts and last completed tick. The clock is `minute + fraction` since day zero. For example, minute 1440 is the first midnight. If an active report is over five seconds old, the status command marks it stale.
+
+The [server game mode](Source/DhakaLife/DhakaServer.cpp) loads one `CitySimulation`. A login adds one session player and logout releases it. The [clock](Source/DhakaLife/ServerClock.h) advances 16 times a second, with 128 ticks per game minute. Each frame can process eight steps and carries any remaining time forward.
+
+```sh
+./test-native.sh --m2
+python3 server.py test
+```
+
+The [native test](Tests/Server.cpp) links without presentation code. It checks delayed frames, stock replenishment and resident schedules across midnight. The Unreal test uses a separate port (17777), starts at 23:59 and waits for the empty city to cross midnight. A second Unreal process connects, receives the server instance and tick by RPC, then exits. The test checks continued ticks, one rollover and the same instance through logout, restarts at 08:00 and stops both processes.
+
+**Standalone server build.** The installed Mac distribution rejects `TargetType.Server`. With a server-capable source build, set `UE_ROOT` to that checkout and run `python3 server.py build-target` to compile [DhakaLifeServer](Source/DhakaLifeServer.Target.cs). This command compiles the target only. Cooking and staging a standalone server have not been verified on this machine. The commands above use the editor executable in dedicated mode.
+
 ### Native systems
 
 [LifeTypes.h](Source/DhakaLife/LifeTypes.h) defines shared records. [Game.cpp](Source/DhakaLife/Game.cpp) coordinates local startup and frame updates. Traffic advances to each minute boundary before households advance. At midnight the city closes the resident day, replenishes shops, settles household bills and builds new schedules. [Controls.cpp](Source/DhakaLife/Controls.cpp) directs input and changes between street, map and apartment views. [Player.cpp](Source/DhakaLife/Player.cpp) handles foot movement, indoor collision and the start of vehicle transfers.

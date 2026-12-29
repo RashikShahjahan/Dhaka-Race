@@ -9,6 +9,11 @@ simulation=("$src"/{Simulation,City,Culture,Infrastructure,Streetscape,Skyline,N
 compiler=(xcrun clang++ -std=c++20 -O2 -Wall -Wextra -Werror -I"$src")
 preview=
 case "${1:-}" in
+    --m2)
+        python3 bake.py
+        "${compiler[@]}" "${simulation[@]}" Tests/Server.cpp -lz -o "$work/test"
+        "$work/test" Content/Runtime/Dhaka.dhk
+        exit 0 ;;
     --systems)
         "${compiler[@]}" "${simulation[@]}" Tests/Systems.cpp -lz -o "$work/test"
         "$work/test"
@@ -23,7 +28,7 @@ case "${1:-}" in
     --benchmark) test_source=Tests/Benchmark.cpp ;;
     --audio) test_source=Tests/Soundscape.cpp; preview=DhakaSoundscape; python3 soundscape.py ;;
     --g18) test_source=Tests/Atmosphere.cpp; preview=DhakaAtmosphere; python3 soundscape.py ;;
-    *) echo "Usage: $0 [--systems|--m1|--g1|--g10|--g16|--g17|--g18|--traffic|--benchmark|--audio|--population]" >&2; exit 2 ;;
+    *) echo "Usage: $0 [--systems|--m1|--m2|--g1|--g10|--g16|--g17|--g18|--traffic|--benchmark|--audio|--population]" >&2; exit 2 ;;
 esac
 python3 bake.py
 if [[ "$test_source" == Tests/Native.cpp ]]; then python3 lead_models.py; fi

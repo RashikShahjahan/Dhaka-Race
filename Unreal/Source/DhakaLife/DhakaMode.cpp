@@ -231,7 +231,9 @@ ADhakaController::ADhakaController()
 void ADhakaController::BeginPlay()
 {
     Super::BeginPlay();
-    if (!IsLocalController())
+    // Joining a server must never bootstrap the offline game, including
+    // the temporary entry map while a probe is establishing a connection.
+    if (!IsLocalController() || GetNetMode() != NM_Standalone || FParse::Param(FCommandLine::Get(), TEXT("DhakaProbe")))
         return;
     SetInputMode(FInputModeGameAndUI()
                      .SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock)
