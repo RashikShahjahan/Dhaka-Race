@@ -6,7 +6,7 @@ Dhaka Life is an open-ended, offline life simulator. Create one character, choos
 
 Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation and controls, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
 
-**[Persistent online world, M1–M14](#persistent-online-world).** M1 separates the city from individual players. [M2 runs a headless Unreal server](Unreal/README.md#m2-dedicated-server) with a local connection test. [M3 adds PostgreSQL saves](Unreal/README.md#m3-accounts-and-durable-saves) for authenticated test clients. [M4 adds a playable walking client](Unreal/README.md#m4-walking-together) on loopback. [M5 shares the street and tea counter](Unreal/README.md#m5-shared-streets-and-tea). [M6 opens three Road 5 flats](Unreal/README.md#m6-road-5-apartments) with leases, private storage and guest keys. [M7 connects Road 5 and Hatirjheel](Unreal/README.md#m7-shared-vehicles-and-public-transport) by sedan, hired rickshaw and public bus. [M8 adds savings, shopping and player trades](Unreal/README.md#m8-banking-inventory-and-trade) with private receipts. Normal Mac launches still open the offline game. The [first online playtest](#first-online-playtest) follows two players to a Banasree tea counter and back after a server restart.
+**[Persistent online world, M1–M14](#persistent-online-world).** M1 separates the city from individual players. [M2 runs a headless Unreal server](Unreal/README.md#m2-dedicated-server) with a local connection test. [M3 adds PostgreSQL saves](Unreal/README.md#m3-accounts-and-durable-saves) for authenticated test clients. [M4 adds a playable walking client](Unreal/README.md#m4-walking-together) on loopback. [M5 shares the street and tea counter](Unreal/README.md#m5-shared-streets-and-tea). [M6 opens three Road 5 flats](Unreal/README.md#m6-road-5-apartments) with leases, private storage and guest keys. [M7 connects Road 5 and Hatirjheel](Unreal/README.md#m7-shared-vehicles-and-public-transport) by sedan, hired rickshaw and public bus. [M8 adds savings, shopping and player trades](Unreal/README.md#m8-banking-inventory-and-trade) with private receipts. [M9–M12](Unreal/README.md#online-city-services) add staffed businesses, private communication, events and moderation. [M13 and M14](docs/operations.md) have recovery and private release rehearsals. Public access remains closed. Normal Mac launches still open the offline game. The [first online playtest](#first-online-playtest) follows two players to a Banasree tea counter and back after a server restart.
 
 ## Starting a new game
 
@@ -370,11 +370,15 @@ Let players lease a tea stall, set prices, order supplies and hire residents or 
 
 **Pass when** an owner signs out before lunch, a worker serves a customer and a flooded road delays replenishment. The returning owner can explain the day's profit from the statement. Restart during payroll and verify each completed shift pays once.
 
+**Implemented and tested with PostgreSQL.** A [staffed Road 5 stall](docs/business.md) made 13 sales while its owner was away for lunch. A flooded supply road delayed the noon delivery to 15:00. The [test](Unreal/Tests/Business.cpp) interrupted payroll and verified one wage entry after recovery. It also checked player attendance and partial pay. Resident service runs on a schedule.
+
 #### M10 — Friends, messages and proximity voice
 
 Extend the phone with mutual contacts, invitations, offline messages and delivery status. Make nearby voice optional with distance and room boundaries. Provide mute, block and report controls wherever players can communicate.
 
 **Pass when** a friend receives an invitation after reconnecting, a stranger outside a private room cannot hear the conversation and blocking stops messages, invitations and voice across sessions.
+
+**Implemented and tested with a remaining device check.** [The phone](docs/community.md) supports mutual contacts, offline mail, invitations and opt-in push-to-talk. The [native test](Unreal/Tests/Community.cpp) verified attenuation, apartment boundaries and persistent blocking. Two rendered clients retrieved an invitation after a maintenance restart. Live microphone capture and listening on separate computers remain open.
 
 #### M11 — Shared events, sports and social activities
 
@@ -382,11 +386,15 @@ Use the city calendar for tournaments, festivals and dinner plans. Start with a 
 
 **Pass when** two players complete a match, a late spectator sees the correct score and a nearby stall responds to the crowd. Repeat with a disconnect. Record one result and let the rest of the city continue.
 
+**Implemented as turn-based phone games.** [The match checks](Unreal/Tests/Events.cpp) cover cricket, carrom, badminton, a late spectator, a single crowd sale, travel during play and results after disconnect. The [calendar](docs/events.md) supports tournament and festival visits and dinner in Banasree or Rampura. Both diners can [order and pay](docs/daily.md) at the counter.
+
 #### M12 — Administration, moderation and fair play
 
 Give moderators scoped tools to review reports, mute, remove or suspend players and reverse mistakes. Log who took each action and why. Check movement, access, purchases and rewards on the server. Limit repeated requests and provide a way to appeal.
 
 **Pass when** test accounts cannot grant themselves cash, enter a locked flat or claim a reward twice. Trace a report through review, enforcement, reconnect and reversal. Verify that ordinary players cannot use moderator actions.
+
+**Implemented and tested with PostgreSQL.** [Scoped roles and appeals](docs/community.md#case-review) cover report review, communication restrictions, removal, suspension and reversal. The [tests](Unreal/test_m10.py) verified failed audit writes roll back, suspension survives restart and ordinary players cannot moderate. The server limits movement, action and voice requests separately.
 
 #### M13 — Recovery, backups and capacity
 
@@ -394,8 +402,12 @@ Automate backups, restore into an isolated world and rehearse upgrades and rollb
 
 **Pass when** a full-day run, forced shutdown during a sale and backup restoration have recorded results. Reconcile committed transactions after crash recovery and measure recovery time and data loss for a backup restore. Publish the tested hardware, performance limits and highest passing player count before setting a public cap.
 
+**Recovery and native capacity measured.** The [measurements and runbook](docs/operations.md) cover an accelerated 24-hour game day, a forced shutdown during a sale, two restored snapshots, an M8 upgrade and rollback, and 0–32 simulated players. Two rendered clients ran on one Mac. Larger packaged groups and a real-time soak remain untested. No public limit has been certified.
+
 #### M14 — Public persistent world
 
 Open one world to invited players first. Provide account recovery, a starting home, an introduction to work and transport, server status, maintenance notices and a support route. Set admission limits from M13. Rehearse a release with existing characters and document when to stop admissions or roll back.
 
 **Pass when** new and returning players complete the [online playtest](#first-online-playtest) and the [ordinary day](#first-playable-milestone) across a maintenance restart. Verify homes, jobs, contacts, receipts and vehicles. Open public access within the measured limit after checking backups, moderation coverage and rollback readiness. Treat larger populations as future load tests.
+
+**Private rehearsal passed on one Mac.** [Release controls](Unreal/release.py) provide invitation checks, a two-player rehearsal limit, account recovery, maintenance notices and a support route. Two [packaged clients](Unreal/test_m14.py) retained a friendship, unread invitation, dinner plan and lease across maintenance. The [native checks](Unreal/Tests/Release.cpp) verified the business, receipts and sedan ownership. [Home and meal tests](Unreal/Tests/Daily.cpp) placed characters at the venues. The offline ordinary day passed in dry weather and rain. A complete online day by normal travel, separate-computer play, live voice, protected transport and staffed release approval remain open. Public access is closed.

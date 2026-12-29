@@ -233,8 +233,15 @@ void ADhakaController::BeginPlay()
     Super::BeginPlay();
     // Joining a server must never bootstrap the offline game, including
     // the temporary entry map while a probe is establishing a connection.
-    if (!IsLocalController() || GetNetMode() != NM_Standalone || FParse::Param(FCommandLine::Get(), TEXT("DhakaProbe")) ||
-        FParse::Param(FCommandLine::Get(), TEXT("DhakaWalk")))
+    if (!IsLocalController() || GetNetMode() != NM_Standalone)
+        return;
+    FString NativeAddress;
+    if (FParse::Value(FCommandLine::Get(), TEXT("-DhakaNative="), NativeAddress))
+    {
+        StartNative(NativeAddress);
+        return;
+    }
+    if (FParse::Param(FCommandLine::Get(), TEXT("DhakaProbe")) || FParse::Param(FCommandLine::Get(), TEXT("DhakaWalk")))
         return;
     SetInputMode(FInputModeGameAndUI()
                      .SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock)
@@ -250,11 +257,15 @@ void ADhakaController::BeginPlay()
 void ADhakaController::PlayerTick(float Dt)
 {
     Super::PlayerTick(Dt);
+    if ((Native || !NativeStatus.IsEmpty()) && !TickNative())
+        return;
     if (Stage)
         Stage->Tick(Dt);
 }
 void ADhakaController::EndPlay(const EEndPlayReason::Type Reason)
 {
+    EnableVoice(false);
+    CloseNative();
     if (Stage)
         Stage->Stop();
     Stage.Reset();
@@ -264,7 +275,9 @@ void ADhakaHud::DrawHUD()
 {
     Super::DrawHUD();
     const auto* PC = Cast<ADhakaController>(GetOwningPlayerController());
-    if (PC && PC->Stage)
+    if (PC && !PC->NativeStatus.IsEmpty())
+        DrawText(PC->NativeStatus, FLinearColor::White, 40, 40);
+    else if (PC && PC->Stage)
         PC->Stage->Paint(*this);
     else
         DrawText(TEXT("Dhaka runtime unavailable. See Output Log."), FLinearColor::White, 40, 40);
@@ -362,7 +375,7 @@ bool FDhakaStage::Start()
     }
 #endif
     Runtime = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Runtime"));
-    if (Owner.GetNetMode() == NM_Client)
+    if (Owner.GetNetMode() == NM_Client || Owner.Native)
     {
         // Only load geography and local decorative crowds. No Game::start,
         // local clock, save file or offline scripted commands on this path.

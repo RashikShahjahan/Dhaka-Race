@@ -6,15 +6,20 @@ public class DhakaLife : ModuleRules
     {
         bEnableExceptions = true;
         bUseUnity = false;
-        if (target.Platform == UnrealTargetPlatform.Mac && target.Type != TargetType.Game)
+        if (target.Type != TargetType.Game &&
+            (target.Platform == UnrealTargetPlatform.Mac || target.Platform == UnrealTargetPlatform.Linux))
         {
-            string pg = System.Environment.GetEnvironmentVariable("PG_INCLUDE") ?? "/opt/homebrew/opt/libpq/include";
-            if (!System.IO.File.Exists(System.IO.Path.Combine(pg, "libpq-fe.h")))
+            bool mac = target.Platform == UnrealTargetPlatform.Mac;
+            string pg = System.Environment.GetEnvironmentVariable("PG_INCLUDE") ??
+                        (mac ? "/opt/homebrew/opt/libpq/include" : "/usr/include/postgresql");
+            if (mac && !System.IO.File.Exists(System.IO.Path.Combine(pg, "libpq-fe.h")))
                 pg = "/Library/PostgreSQL/18/include";
             if (System.IO.File.Exists(System.IO.Path.Combine(pg, "libpq-fe.h")))
                 PrivateIncludePaths.Add(pg);
         }
         PublicSystemLibraries.Add("z");
+        if (target.Type != TargetType.Server)
+            PrivateDependencyModuleNames.AddRange(new string[] { "Voice", "SignalProcessing" });
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PublicDependencyModuleNames.AddRange(new string[] {
             "Core", "CoreUObject", "Engine", "InputCore", "AnimationCore", "AnimGraphRuntime", "ProceduralMeshComponent"

@@ -90,7 +90,7 @@ void StreetClient::receive(int64_t tick, int64_t ack, const vector<Walker>& play
         history.clear();
         nearby.clear();
         page = Closed;
-        building = map = phone = false;
+        building = map = services = phone = false;
         game.avatar.homeYaw = 0;
         if (unit)
         {
@@ -109,7 +109,7 @@ void StreetClient::receive(int64_t tick, int64_t ack, const vector<Walker>& play
         game.avatar.seat = self.seat;
         game.avatar.zoom = self.ride == Transit::Express ? 2.6f : self.ride ? 1.65f : .56f;
         page = Closed;
-        transportPanel = building = map = phone = false;
+        transportPanel = building = map = services = phone = false;
         if (!self.ride)
             notify("Back on the pavement   /   Z   Transport");
     }
@@ -305,7 +305,7 @@ void StreetClient::drawBuilding()
         line("Day " + to_string(homes.days + 1) + "   /   Tk " + to_string(homes.daily) + " daily   /   First two days free");
         line("Due   Tk " + to_string(homes.due) + "   /   Limit   Tk " + to_string(homes.daily * Cap) +
              (homes.due ? "     Y   Pay" : ""), teal);
-        line("Milk tea    Pantry " + to_string(homes.pantry) + " / 12     Bag " + to_string(teas));
+        line("Pantry " + to_string(homes.pantry) + " / 12     Milk tea in bag " + to_string(teas));
         if (unit)
             line("J   Store tea      U   Take tea");
         else if (gate && invitee)
@@ -352,6 +352,17 @@ void StreetClient::draw(const Request& input)
     const string clock = sim.today().dateLabel() + "   " + timeOf(sim.clock) + "   /   " + sim.weather.conditions();
     c.rect({332, 16, 292, 44}, ink, 235);
     c.label({332, 16, 292, 44}, clock, 17, paper, true);
+    if (voiceOn && !services)
+    {
+        c.rect({638, 16, 246, 44}, speaking ? teal : ink, 235);
+        c.label({638, 16, 246, 44}, speaking ? "Mic live" : speaker ? "Hearing " + to_string(speaker) :
+                "Voice   /   Hold Left Alt", 16, speaking ? gold : mint, true);
+    }
+    if (services)
+    {
+        drawServices();
+        return;
+    }
     if (map)
     {
         // A north-up city preview. The physical avatar stays on the street.
@@ -396,7 +407,8 @@ void StreetClient::draw(const Request& input)
             c.label({left + 26, 286, 296, 28}, "Next batch   " + timeOf((sim.clock / 60 + 1) * 60), 17);
             c.label({left + 26, 331, 296, 32}, "Energy   " + to_string(energy) + " / 100", 18);
             c.label({left + 26, 363, 296, 32}, resting() ? "Resting" : "R   Rest for one game minute", 17, teal);
-            c.label({left, 425, 348, 32}, "P   Close phone     I   Bag & bank", 17, ink, true);
+            c.label({left, 396, 348, 32}, "Enter   Work, friends & events", 18, teal, true);
+            c.label({left, 439, 348, 32}, "P   Close phone     I   Bag & bank", 17, ink, true);
         }
         else if (!page && !unit && !building && !transportPanel && !game.avatar.ride && shop == 1)
         {
@@ -668,3 +680,28 @@ void StreetClient::drawMarket()
     c.label({20, 432, 820, 36}, "1 – 4   Switch tab        I   Close", 16, paper, true);
 }
 } // namespace Dhaka
+
+namespace Dhaka
+{
+void StreetClient::drawServices()
+{
+    using namespace Ui;
+    Canvas c{game.menus};
+    c.x = game.scene.screen.X / game.menus.ui - 886;
+    c.y = (game.scene.screen.Y / game.menus.ui - 568) / 2;
+    c.sheet({0, 0, 854, 568});
+    c.rect({10, 10, 834, 62}, teal);
+    c.label({32, 12, 510, 58}, "Dhaka Life     /     City services", 24, paper);
+    scroll = std::clamp(scroll, 0, std::max(0, int(replies.size()) - 12));
+    const int end = std::min(scroll + 12, int(replies.size()));
+    if (replies.size() > 12)
+        c.label({570, 12, 270, 58}, "Scroll    " + to_string(scroll + 1) + " - " +
+                to_string(end) + " of " + to_string(replies.size()), 17, mint, true);
+    for (int i = scroll; i < end; ++i)
+        c.label({32, 86.f + 30 * (i - scroll), 790, 30}, replies[i], 17, i == 0 ? teal : ink);
+    c.rect({22, 462, 810, 50}, ink);
+    c.label({36, 462, 782, 50}, ">  " + (draft.size() > 72 ? draft.substr(draft.size() - 72) : draft) + "_", 18, mint);
+    c.label({24, 518, 806, 34}, "Enter   Send or view services      Tab   Recall      Up / down   Scroll      Esc   Back",
+            16, teal, true);
+}
+}

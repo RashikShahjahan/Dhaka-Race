@@ -12,7 +12,8 @@
 void ADhakaController::ClientStreet_Implementation(int64 TickNumber, int64 Acknowledged,
                                                   const TArray<FDhakaWalker>& Players, FDhakaPocket Pocket)
 {
-    if (Players.IsEmpty() || GetNetMode() != NM_Client || !FParse::Param(FCommandLine::Get(), TEXT("DhakaWalk")))
+    if (Players.IsEmpty() || (!Native && GetNetMode() != NM_Client) ||
+        !FParse::Param(FCommandLine::Get(), TEXT("DhakaWalk")))
         return;
     if (!Stage)
     {
@@ -27,7 +28,7 @@ void ADhakaController::ClientStreet_Implementation(int64 TickNumber, int64 Ackno
         SetInputMode(FInputModeGameAndUI().SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock)
                                           .SetHideCursorDuringCapture(false));
 #if DO_ENABLE_NET_TEST
-        if (FParse::Param(FCommandLine::Get(), TEXT("DhakaWalkLag")))
+        if (!Native && FParse::Param(FCommandLine::Get(), TEXT("DhakaWalkLag")))
         {
             FPacketSimulationSettings Settings;
             Settings.PktLag = 100;
@@ -118,6 +119,15 @@ void FDhakaStage::ReceiveStreet(int64 TickNumber, int64 Ack, const TArray<FDhaka
         View.receipts.emplace_back(TCHAR_TO_UTF8(*Line));
     OnlineView->teas = Pocket.Teas;
     OnlineView->energy = Pocket.Energy;
+    if (Pocket.VoiceEnabled && View.requestVoice)
+    {
+        Owner.EnableVoice(true);
+        View.requestVoice = false;
+    }
+    else if (!Pocket.VoiceEnabled && View.voiceOn)
+        Owner.EnableVoice(false);
+    if (FirstFrame && !WalkTest && !Homes.owned)
+        View.notify("P then Enter   /   Work, friends, events and city support");
     OnlineView->restUntil = Pocket.RestUntil;
     OnlineView->cups = Pocket.Cups;
     Game.shops.sold[Game.shops.teaKey()] = Dhaka::Shops::Cups - Pocket.Cups;
@@ -169,7 +179,48 @@ void FDhakaStage::WalkFrame(float Dt)
         return;
     try
     {
-        if (WalkTest >= 18)
+        if (WalkTest == 22 || WalkTest == 23)
+        {
+            // Both runs use the public phone RPC. On the second visit, read
+            // the invitation that was left unopened across maintenance.
+            auto& View = *OnlineView;
+            if (Meeting < 0 && !View.nearby.empty())
+            {
+                Meeting = View.lastTick;
+                View.phone = View.services = true;
+            }
+            const auto Elapsed = Meeting < 0 ? -1 : View.lastTick - Meeting;
+            const TCHAR* Requests[] = {TEXT("status"), TEXT("work"), TEXT("social"),
+                                       TEXT("play"), TEXT("nearby"), TEXT("day")};
+            if (Orders < UE_ARRAY_COUNT(Requests) && Elapsed >= Orders * 16)
+                Owner.ServerPhone(Requests[Orders++]);
+            if (Elapsed >= 96 && Orders == 6 && !View.nearby.empty())
+            {
+                const int Peer = View.nearby.begin()->first;
+                Owner.ServerPhone(WalkTest == 22 ? FString::Printf(TEXT("social add %d"), Peer) :
+                                  FString(TEXT("social friends")));
+                ++Orders;
+            }
+            if (Elapsed >= 128 && Orders == 7 && !View.nearby.empty())
+            {
+                if (WalkTest == 23)
+                    Owner.ServerPhone(TEXT("social inbox"));
+                else if (Game.household.profile.name == "Nadia")
+                {
+                    const int Peer = View.nearby.begin()->first;
+                    Owner.ServerPhone(FString::Printf(TEXT("social invite %d Tea after maintenance"), Peer));
+                    Owner.ServerPhone(FString::Printf(TEXT("play dinner %d rampura"), Peer));
+                    Owner.ServerHome(Dhaka::Housing::Claim, 1, 0);
+                }
+                ++Orders;
+            }
+            if (Elapsed > 144)
+                View.services = View.phone = false;
+            if (Elapsed > 32)
+                UE_LOG(LogTemp, Display, TEXT("M13 frame_ms=%.3f"), 1000 * Dt);
+            Game.quit = Elapsed > 192;
+        }
+        else if (WalkTest >= 18)
             TestMarket();
         else if (WalkTest >= 12)
             TestTransit();
@@ -181,6 +232,7 @@ void FDhakaStage::WalkFrame(float Dt)
             TestWalk();
         else
             Poll();
+        Owner.TickVoice(!OnlineView->services);
         OnlineView->update(Input, [this](Dhaka::WalkInput Move)
         {
             Owner.ServerWalk(Move.sequence, OlderMove, LastMove, Move.buttons);

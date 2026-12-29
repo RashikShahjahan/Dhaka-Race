@@ -4,6 +4,8 @@ Create a character, choose a home in one of 150 neighbourhoods and explore Dhaka
 
 ![Sadarghat in the morning](docs/street.png)
 
+**Online playtest.** Open [PlayOnline.command](Unreal/PlayOnline.command) on the configured operator Mac to join the [private Linux world](docs/operations.md#private-linux-world) over Tailscale. The Linux service runs the native city simulation with PostgreSQL. Its [online phone](Unreal/README.md#online-city-services) connects work, friends, meetings, sport and daily routines. Public access has not opened. Regular Mac launches stay offline.
+
 ## Play on Mac
 
 Open [DhakaLife.app](Unreal/Saved/StagedBuilds/Mac/DhakaLife.app) after packaging, or run [Play.command](Unreal/Play.command) with Unreal Engine installed. See the [Unreal guide](Unreal/README.md) for prerequisites, controls, saves and testing.

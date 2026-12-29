@@ -8,13 +8,27 @@ src=Source/DhakaLife
 simulation=("$src"/{Simulation,City,Culture,Infrastructure,Streetscape,Skyline,Navigation,Traffic,Commutes,Player,Population,Commerce,Household,Residents,Social,Weather}.cpp)
 compiler=(xcrun clang++ -std=c++20 -O2 -Wall -Wextra -Werror -I"$src")
 preview=
+# Friends and moderation share one test of cross-session enforcement.
+if [[ "${1:-}" == "--m12" ]]; then set -- --m10; fi
 case "${1:-}" in
-    --m3|--m6|--m7|--m8)
+    --m3|--m6|--m7|--m8|--m9|--m10|--m11|--m13|--m14|--day)
         python3 bake.py
         include=${PG_INCLUDE:-/opt/homebrew/opt/libpq/include}
         if [[ ! -f "$include/libpq-fe.h" ]]; then include=/Library/PostgreSQL/18/include; fi
         export DHAKA_LIBPQ=${DHAKA_LIBPQ:-"$include/../lib/libpq.5.dylib"}
-        if [[ "$1" == "--m8" ]]; then
+        if [[ "$1" == "--day" ]]; then
+            simulation+=("$src/Walking.cpp" Tests/Daily.cpp)
+        elif [[ "$1" == "--m9" ]]; then
+            simulation+=("$src/Walking.cpp" Tests/Business.cpp)
+        elif [[ "$1" == "--m10" ]]; then
+            simulation+=("$src/Walking.cpp" Tests/Community.cpp)
+        elif [[ "$1" == "--m11" ]]; then
+            simulation+=("$src/Walking.cpp" Tests/Events.cpp)
+        elif [[ "$1" == "--m13" ]]; then
+            simulation+=("$src/Walking.cpp" Tests/Capacity.cpp)
+        elif [[ "$1" == "--m14" ]]; then
+            simulation+=("$src/Walking.cpp" Tests/Release.cpp)
+        elif [[ "$1" == "--m8" ]]; then
             simulation+=(Tests/Market.cpp)
         elif [[ "$1" == "--m7" ]]; then
             simulation+=("$src/Walking.cpp" Tests/Transit.cpp)
@@ -47,7 +61,7 @@ case "${1:-}" in
     --benchmark) test_source=Tests/Benchmark.cpp ;;
     --audio) test_source=Tests/Soundscape.cpp; preview=DhakaSoundscape; python3 soundscape.py ;;
     --g18) test_source=Tests/Atmosphere.cpp; preview=DhakaAtmosphere; python3 soundscape.py ;;
-    *) echo "Usage: $0 [--systems|--m1|--m2|--m3|--m4|--m5|--m6|--m7|--m8|--g1|--g10|--g16|--g17|--g18|--traffic|--benchmark|--audio|--population]" >&2; exit 2 ;;
+    *) echo "Usage: $0 [--systems|--m1|--m2|--m3|--m4|--m5|--m6|--m7|--m8|--m9|--m10|--m11|--m12|--m13|--m14|--day|--g1|--g10|--g16|--g17|--g18|--traffic|--benchmark|--audio|--population]" >&2; exit 2 ;;
 esac
 python3 bake.py
 if [[ "$test_source" == Tests/Native.cpp ]]; then python3 lead_models.py; fi

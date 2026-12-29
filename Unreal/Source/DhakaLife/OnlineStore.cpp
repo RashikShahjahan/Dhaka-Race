@@ -1,5 +1,7 @@
 #include "OnlineStore.h"
 #include <cstdlib>
+#include <sstream>
+#include <charconv>
 #include <stdexcept>
 
 #if __has_include(<libpq-fe.h>) && __has_include(<dlfcn.h>)
@@ -38,7 +40,12 @@ struct OnlineStore::Database
     static void* library()
     {
         const char* path = std::getenv("DHAKA_LIBPQ");
-        void* handle = dlopen(path ? path : "libpq.5.dylib", RTLD_NOW | RTLD_LOCAL);
+#if defined(__linux__)
+        constexpr auto defaultLibrary = "libpq.so.5";
+#else
+        constexpr auto defaultLibrary = "libpq.5.dylib";
+#endif
+        void* handle = dlopen(path ? path : defaultLibrary, RTLD_NOW | RTLD_LOCAL);
         if (!handle)
             throw std::runtime_error("Cannot load PostgreSQL client. Set DHAKA_LIBPQ");
         return handle;
@@ -121,6 +128,7 @@ OnlineStore::OnlineStore(CitySimulation& simulation, ServerClock& time, const st
     city.shops.enableRoadTea();
     loadHomes();
     loadFleet();
+    loadCommunity();
     const int previous = 480 + int(saved / rate);
     // Reconstruct the timetable, then restore the actual shared inventory
     // before simulating any *new* unattended orders in this batch.
@@ -143,6 +151,9 @@ OnlineStore::OnlineStore(CitySimulation& simulation, ServerClock& time, const st
     syncStock(false);
     saveClock();
     db->query("COMMIT");
+    advanceBusiness();
+    advanceEvents();
+    refreshRelease();
 }
 
 OnlineStore::~OnlineStore() = default;
@@ -156,12 +167,13 @@ string OnlineStore::login(const string& ticket)
         "WHERE t.digest=sha256(convert_to($1,'UTF8')) AND t.expires>clock_timestamp() "
         "AND t.character_id=c.character_id AND c.world=$2 AND c.format=1 AND p.place_id=c.home "
         "RETURNING c.character_id,c.name,p.kind,p.name,c.design,c.dye,c.hair,c.funds,c.overdue,"
-        "c.food,c.energy,c.clean,c.social,c.joy,c.savings", {ticket, world});
+        "c.food,c.energy,c.clean,c.social,c.joy,c.savings,c.generation", {ticket, world});
     if (rows.empty())
         return {};
     const auto& r = rows.front();
     const string& id = r[0];
-    if (players.contains(id))
+    refreshRelease();
+    if (players.contains(id) || suspended(id) || !admitted(id))
         return {};
     int home = -1;
     const auto& places = city.city.places;
@@ -195,6 +207,7 @@ string OnlineStore::login(const string& ticket)
     for (auto& item : db->query("SELECT item FROM dhaka.inventory WHERE character_id=$1 ORDER BY slot", {id}))
         h.bag.push_back(itemIndex(city.city, item[0]));
     pending.insert(id);
+    generations[id] = r[15];
     players.emplace(id, std::move(actor));
     return id;
 }
@@ -243,6 +256,9 @@ void OnlineStore::checkpoint()
 
 void OnlineStore::logout(const string& id)
 {
+    leaveEvents(id);
+    leaveCommunity(id);
+    generations.erase(id);
     cancel(id);
     release(id);
     checkpoint();
@@ -254,6 +270,11 @@ void OnlineStore::logout(const string& id)
 int OnlineStore::batch(int shop, int item) const
 {
     const int minute = city.sim.clock;
+    // The Rampura dinner menu belongs to the Kitchen merchant. Its daily
+    // batches must be distinct from both Banasree batches, even at the
+    // 1,000,000,000-minute world limit (<1,390,000 Banasree batches).
+    if (shop == 2)
+        return 2000000 + minute / 1440;
     if (!shop && item == city.shops.teaItem())
         return minute / 60;
     // Other shelves reset at midnight. The district lunch van replaces
@@ -278,12 +299,13 @@ void OnlineStore::saveStock(int shop, int item, int sold)
 void OnlineStore::syncStock(bool restore)
 {
     auto& shops = city.shops;
-    for (int shop : {0, 1})
+    for (int shop : {0, 1, 2})
     {
-        const auto& door = Market::door(shops, shop);
-        for (int item : Market::menu(shops, shop))
+        const auto& door = shop == 2 ? city.city.suppliers.at(rampuraDistrict()).kitchen : Market::door(shops, shop);
+        const int dinnerDish = shop == 2 ? dinnerItem(2) : -1;
+        for (int item : city.city.shopAt(door.id, door.sign).stock)
         {
-            if (!shop && item == shops.teaItem())
+            if ((!shop && item == shops.teaItem()) || (shop == 2 && item != dinnerDish))
                 continue;
             const std::array<int, 3> key{door.id, door.sign, item};
             if (restore)
@@ -531,7 +553,12 @@ void OnlineStore::moveHome(const string& id, int unit)
         indoors[id] = unit;
     }
     else
+    {
         indoors.erase(id);
+        auto& member = player(id).household.family[0];
+        if (member.current() && (member.current()->kind == Sleep || member.current()->kind == Shower))
+            member.queue.clear();
+    }
 }
 
 string OnlineStore::homeAction(const string& id, Housing::Action action, int unit, int target)
@@ -596,6 +623,8 @@ string OnlineStore::homeAction(const string& id, Housing::Action action, int uni
         });
         if (it == players.end() || it->first == id || room(it->first) || !atGate(it->second->origin()))
             return "Guest must be at the gate";
+        if (!canContact(id, it->first))
+            return "Invitation unavailable";
         if (!flat.guests.contains(it->first) && flat.guests.size() >= MaxKeys)
             return "Revoke a key first";
         begin();
@@ -637,7 +666,8 @@ string OnlineStore::homeAction(const string& id, Housing::Action action, int uni
         const int tea = city.shops.teaItem();
         auto next = house.bag;
         auto found = std::find(next.begin(), next.end(), tea);
-        if (store ? found == next.end() : flat.pantry.empty())
+        auto stored = std::find(flat.pantry.begin(), flat.pantry.end(), tea);
+        if (store ? found == next.end() : stored == flat.pantry.end())
             return "No milk tea to move";
         if (store ? flat.pantry.size() >= 12 : next.size() >= Household::Capacity)
             return store ? "Pantry full" : "Bag full";
@@ -650,9 +680,9 @@ string OnlineStore::homeAction(const string& id, Housing::Action action, int uni
         }
         else
         {
-            if (db->query("DELETE FROM dhaka.pantry WHERE world=$1 AND unit=$2 AND slot=$3 AND item='milk-tea' RETURNING item",
-                          {world, number, to_string(flat.pantry.size() - 1)}).empty())
-                throw std::runtime_error("Missing tea during transfer");
+            auto pantry = flat.pantry;
+            pantry.erase(pantry.begin() + (stored - flat.pantry.begin()));
+            replacePantry(unit, pantry);
             next.push_back(tea);
         }
         replaceBag(id, next);
@@ -1073,6 +1103,8 @@ string OnlineStore::trade(const string& id, Market::Action action, int64_t versi
         if (it == players.end() || it->first == id || !closeEnough(id, it->first))
             return "Meet on the same pavement";
         const auto& peer = it->first;
+        if (!canContact(id, peer))
+            return "Invitation unavailable";
         if (deals.contains(id) || deals.contains(peer))
             return "Already trading";
         const auto expires = clock.completed + Seconds * ServerClock::Rate;
@@ -1156,4 +1188,12 @@ string OnlineStore::trade(const string& id, Market::Action action, int64_t versi
     cancel(id);
     return "Trade complete";
 }
+
+// Each feature shares the private database connection and the world's
+// transaction boundary. Keep libpq and its runtime loader local to this unit.
+#include "Business.inc"
+#include "Community.inc"
+#include "Events.inc"
+#include "Daily.inc"
+#include "Release.inc"
 } // namespace Dhaka

@@ -1089,6 +1089,25 @@ Press **I** on foot to open or close **Bag & money**. The panel stops your movem
 python3 test_m8.py --packaged
 ```
 
+### Online city services
+
+Use matching server and client builds. Start from the [private world guide](../docs/operations.md) for invitations, admission limits, upgrades, maintenance and recovery. A new character starts with their chosen district and Tk 2,500. Choose Banasree to start near the Road 5 gate. Press **B** to choose a vacant starting flat and review the rent.
+
+On foot, press **P** and then **Enter**. While travelling press **P** directly. Type a command and press **Enter**. Press **Tab** to recall it, **Up** or **Down** to scroll, or **Esc** to return. Use lowercase commands. An empty command shows the service directory. Closing the phone leaves the city running.
+
+| Command | What to try |
+| --- | --- |
+| `status` | Check the world, player count, maintenance message, home, unread mail and support route. |
+| `nearby` | Look up a player's number in your room or on the street. |
+| `work` | [Lease the second counter](../docs/business.md), hire staff, take a shift or read a statement. |
+| `social` | [Add a friend](../docs/community.md), read offline mail or opt into proximity voice. Mute, block, report and appeal here. |
+| `play` | [Invite a player](../docs/events.md) to cricket, carrom, badminton, a festival or dinner. Spectators can check scores. |
+| `day` | [Manage food and home routines](../docs/daily.md) or pay for your meal at a shared dinner. |
+
+All service requests use the authenticated character. Commands and messages stay private to the relevant clients. Per-controller limits allow ten actions, 32 movement packets and 25 voice packets per second with up to one second of burst credit each. The server checks location, roles and permissions. Voice starts off. When enabled, hold left Option to speak. Open services to stop transmission.
+
+Run `./test-native.sh` with `--m9`, `--m10`, `--m11`, `--m12`, `--m13`, `--m14` or `--day`. M10 and M12 share the same cross-session tests. See [capacity and recovery results](../docs/operations.md#verification) for measured limits. The M8 wallet calculation now also includes each character's `dhaka.stall_entries.wallet`. Rampura meals use the Kitchen till with a separate batch starting at 2,000,000 plus the day.
+
 ### Native systems
 
 [LifeTypes.h](Source/DhakaLife/LifeTypes.h) defines shared records. [Game.cpp](Source/DhakaLife/Game.cpp) coordinates local startup and frame updates. Traffic advances to each minute boundary before households advance. At midnight the city closes the resident day, replenishes shops, settles household bills and builds new schedules. [Controls.cpp](Source/DhakaLife/Controls.cpp) directs input and changes between street, map and apartment views. [Player.cpp](Source/DhakaLife/Player.cpp) handles foot movement, indoor collision and the start of vehicle transfers.

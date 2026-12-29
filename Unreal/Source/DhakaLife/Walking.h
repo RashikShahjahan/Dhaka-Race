@@ -95,6 +95,13 @@ struct StreetClient
     int64_t reviewed = 0;
     vector<int> bag{}, stock{};
     vector<string> receipts{};
+    bool requestVoice = false, voiceOn = false, speaking = false;
+    int speaker = 0;
+    bool services = false;
+    int scroll = 0;
+    string draft{}, previous{};
+    vector<string> replies{};
+    void drawServices();
     Market::Trade trade{};
     void selectPartner(bool next = false);
     void drawMarket();

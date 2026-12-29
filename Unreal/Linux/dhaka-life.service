@@ -1,0 +1,17 @@
+[Unit]
+Description=Dhaka Life invited city
+Wants=dhaka-postgres.service
+After=dhaka-postgres.service
+PartOf=dhaka-postgres.service
+[Service]
+WorkingDirectory=%h/.local/share/dhaka-life/game
+EnvironmentFile=%h/.local/share/dhaka-life/env
+ExecStartPre=%h/.local/share/dhaka-life/pg/usr/lib/postgresql/16/bin/pg_isready
+ExecStart=%h/.local/share/dhaka-life/game/Linux/dhaka-server ${DHAKA_BIND}
+Restart=on-failure
+RestartSec=10
+UMask=0077
+NoNewPrivileges=true
+LimitCORE=0
+[Install]
+WantedBy=default.target

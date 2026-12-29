@@ -1,0 +1,14 @@
+[Unit]
+Description=Private PostgreSQL for Dhaka Life
+[Service]
+Type=notify
+EnvironmentFile=%h/.local/share/dhaka-life/env
+ExecStart=%h/.local/share/dhaka-life/pg/usr/lib/postgresql/16/bin/postgres -D %h/.local/share/dhaka-life/db
+Restart=on-failure
+RestartSec=10
+KillSignal=SIGINT
+KillMode=mixed
+UMask=0077
+NoNewPrivileges=true
+[Install]
+WantedBy=default.target

@@ -10,10 +10,31 @@
 namespace Dhaka
 {
 // One database session per dedicated city. Only the authenticated controller
-// holds its character ID. Network requests never supply an actor or set a price.
+// holds its character ID. Clients supply intentions and quotes. The server checks prices and ownership.
 class OnlineStore
 {
   public:
+    vector<string> business(const string& id, const string& command);
+    void advanceBusiness();
+    void crowdSale(int minute);
+    vector<string> community(const string& id, const string& command);
+    bool canContact(const string& id, const string& peer) const;
+    bool suspended(const string& id) const;
+    bool removed(const string& id) const;
+    float voiceGain(const string& speaker, const string& listener) const;
+    vector<string> events(const string& id, const string& command);
+    void advanceEvents();
+    void leaveEvents(const string& id);
+    int rampuraDistrict() const;
+    vector<string> daily(const string& id, const string& command);
+    bool voiceEnabled(const string& id) const { return listeners.contains(id); }
+
+    vector<string> services(const string& id, const string& command);
+    void refreshRelease();
+    bool revoked(const string& id) const;
+    string mode = "development", notice, support;
+    int capacity = 0;
+
     struct Receipt
     {
         string id, item;
@@ -49,6 +70,42 @@ class OnlineStore
     int decor(int unit) const;
 
   private:
+    struct Stall
+    {
+        string holder, invitee, shift, employee, worker;
+        int throughDay, cash, stock, price, delivery, expiry, resident, started, until, attended;
+        int reserved() const { return shift.empty() ? 0 : 60; }
+    };
+    Stall stallState();
+    bool atStall(const string& id) const;
+    void stallEntry(int minute, const string& kind, int delta, int cups, const string& who = {},
+                    int resident = -1, const string& name = {}, const string& shift = {});
+    void stallInterval(const Stall& stall, int minute, bool crowd);
+    void settleShift(const Stall& stall, int minute, int attended);
+    vector<string> stallStatement(int day);
+    bool restoredStall = false;
+
+    void loadCommunity();
+    void leaveCommunity(const string& id);
+    string contact(const string& id, const string& target);
+    vector<string> moderation(const string& id, const string& command, const string& number, const string& reason);
+    std::set<std::pair<string, string>> quiet;
+    std::set<string> silenced, suspensions, kicks, listeners;
+
+    struct Fixture;
+    vector<Fixture> fixtures(const string& filter, const vector<string>& parameters);
+    bool atEvent(const string& id, const Fixture& f) const;
+    void saveEvent(const Fixture& f);
+    void serveCrowd();
+
+    int dinnerItem(int shop) const;
+    void replacePantry(int unit, const vector<int>& next);
+    void consumeFood(const string& id, int item, const string& event = {}, const string& receipt = {});
+    vector<string> dinner(const string& id, const string& event, const string& price);
+
+    bool admitted(const string& id);
+    std::map<string, string> generations;
+    std::set<string> invalidated;
     struct Shuttle
     {
         int bay = 1;

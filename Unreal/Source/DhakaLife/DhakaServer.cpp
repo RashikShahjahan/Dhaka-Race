@@ -1,4 +1,5 @@
 #include "DhakaMode.h"
+#include "NativeWire.h"
 #include "OnlineStore.h"
 #include "StreetPacket.h"
 #include "Stage.h"
@@ -7,6 +8,7 @@
 #include "Dom/JsonObject.h"
 #include "Engine/GameInstance.h"
 #include "Engine/NetDriver.h"
+#include "Engine/NetConnection.h"
 #include "Engine/World.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformProcess.h"
@@ -19,6 +21,11 @@
 #include <stdexcept>
 
 DEFINE_LOG_CATEGORY_STATIC(LogDhakaServer, Log, All);
+
+static std::string NativeRequest(FGuid Request)
+{
+    return TCHAR_TO_UTF8(*Request.ToString(EGuidFormats::Digits).ToLower());
+}
 
 // One per authoritative world. The roster borrows PlayerState objects, so
 // destroy the connections before releasing their simulation.
@@ -39,6 +46,8 @@ class FDhakaServer
     int32 Port = 0;
     int32 Joins = 0, Leaves = 0;
     int64 LastReport = 0;
+    TArray<double> UpdateMs;
+    double CheckpointMs = 0;
     bool Stopping = false, Failed = false;
 
     void Fail(const std::exception& Error)
@@ -113,6 +122,23 @@ class FDhakaServer
         Json->SetNumberField(TEXT("journeys"), Journeys);
         if (Store)
         {
+            Json->SetStringField(TEXT("admission"), UTF8_TO_TCHAR(Store->mode.c_str()));
+            Json->SetStringField(TEXT("notice"), UTF8_TO_TCHAR(Store->notice.c_str()));
+            Json->SetStringField(TEXT("support"), UTF8_TO_TCHAR(Store->support.c_str()));
+            Json->SetNumberField(TEXT("capacity"), Store->capacity);
+            Json->SetNumberField(TEXT("rss_mib"), FPlatformMemory::GetStats().UsedPhysical / 1048576.);
+            Json->SetNumberField(TEXT("checkpoint_ms"), CheckpointMs);
+            if (!UpdateMs.IsEmpty())
+            {
+                UpdateMs.Sort();
+                Json->SetNumberField(TEXT("update_p95_ms"), UpdateMs[(UpdateMs.Num() * 95 - 1) / 100]);
+                UpdateMs.Reset();
+            }
+            TArray<TSharedPtr<FJsonValue>> Bandwidth;
+            for (const auto& Entry : Walkers)
+                if (auto* Connection = CastChecked<ADhakaController>(Entry.Key)->GetNetConnection())
+                    Bandwidth.Add(MakeShared<FJsonValueNumber>(Connection->OutBytesPerSecond + Connection->InBytesPerSecond));
+            Json->SetArrayField(TEXT("connection_Bps"), Bandwidth);
             Json->SetNumberField(TEXT("tea_hour"), City.sim.clock / 60);
             Json->SetNumberField(TEXT("cups"), City.shops.cups());
         }
@@ -238,6 +264,7 @@ class FDhakaServer
             Pocket.Theirs.Confirmed = Trade.theirs.confirmed;
             Pocket.Teas = std::count(House.bag.begin(), House.bag.end(), City.shops.teaItem());
             Pocket.Cups = City.shops.cups();
+            Pocket.VoiceEnabled = Store->voiceEnabled(Id);
             Pocket.Energy = uint8(House.family[0].energy);
             Pocket.RestUntil = Recipient.Value->restUntil;
             Controller->ClientStreet(Clock.completed, Recipient.Value->acknowledged, Visible, Pocket);
@@ -259,6 +286,7 @@ class FDhakaServer
     {
         if (Stopping)
             return;
+        const double Started = FPlatformTime::Seconds();
         const auto Days = City.completedDays;
         const int Minute = City.sim.clock;
         const int Stock = Store ? City.shops.cups() : 0;
@@ -287,8 +315,25 @@ class FDhakaServer
                         CastChecked<ADhakaController>(Walker.Key)->ClientReceipts(Lines);
                     }
                 }
+                if (Minute != City.sim.clock)
+                {
+                    Store->advanceBusiness();
+                    Store->advanceEvents();
+                }
                 if (Minute != City.sim.clock || Stock != City.shops.cups())
+                {
+                    const double Before = FPlatformTime::Seconds();
                     Store->checkpoint();
+                    CheckpointMs = (FPlatformTime::Seconds() - Before) * 1000;
+                }
+                if (Clock.completed - LastReport >= Dhaka::ServerClock::Rate)
+                {
+                    const auto Notice = Store->notice;
+                    Store->refreshRelease();
+                    if (Notice != Store->notice && !Store->notice.empty())
+                        for (const auto& Walker : Walkers)
+                            CastChecked<ADhakaController>(Walker.Key)->ClientNotice(UTF8_TO_TCHAR(Store->notice.c_str()));
+                }
             }
             catch (const std::exception& Error)
             {
@@ -296,7 +341,10 @@ class FDhakaServer
             }
         }
         if (Previous != Clock.completed)
+        {
             PublishStreet();
+            UpdateMs.Add(1000 * (FPlatformTime::Seconds() - Started));
+        }
         if (Days != City.completedDays)
             UE_LOG(LogDhakaServer, Display, TEXT("Midnight in %s at minute %d"), *Instance, City.sim.clock);
         if (Clock.completed - LastReport < Dhaka::ServerClock::Rate && Days == City.completedDays)
@@ -347,8 +395,19 @@ void ADhakaServerMode::StartPlay()
 void ADhakaServerMode::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    if (Server)
-        Server->Update(DeltaSeconds);
+    if (!Server)
+        return;
+    Server->Update(DeltaSeconds);
+    if (Server->Store && !Server->Stopping)
+    {
+        // Logout can mutate the roster synchronously. Never kick in its iterator.
+        TArray<APlayerController*> Remove;
+        for (const auto& Entry : Server->Characters)
+            if (Server->Store->removed(Entry.Value) || Server->Store->revoked(Entry.Value))
+                Remove.Add(CastChecked<APlayerController>(Entry.Key));
+        for (auto* Player : Remove)
+            GameSession->KickPlayer(Player, FText::FromString(TEXT("Session ended. Contact world support.")));
+    }
 }
 
 void ADhakaServerMode::PostLogin(APlayerController* NewPlayer)
@@ -413,7 +472,7 @@ void ADhakaServerMode::BuyTea(ADhakaController* Controller, const FGuid& Request
     if (!Server || Server->Stopping || !Request.IsValid())
         return;
     const auto* Id = Server->Characters.Find(Controller);
-    if (!Id || !Server->Walkers.Contains(Controller))
+    if (!Id || !WalkerFor(Controller))
         return;
     try
     {
@@ -488,6 +547,13 @@ void ADhakaController::ClientRequestTicket_Implementation()
 
 void ADhakaController::ServerRedeemTicket_Implementation(const FString& Ticket, bool Walking)
 {
+    if (!Actions.take(FPlatformTime::Seconds()))
+        return;
+    if (Native)
+    {
+        Native->send(Dhaka::Wire::Type::Login, std::string(TCHAR_TO_UTF8(*Ticket)));
+        return;
+    }
     if (auto* Mode = GetWorld()->GetAuthGameMode<ADhakaServerMode>())
         Mode->Authenticate(this, Ticket, Walking);
 }
@@ -503,6 +569,13 @@ void ADhakaController::ClientCharacter_Implementation(const FString& Id, const F
 
 void ADhakaController::ServerBuyTea_Implementation(FGuid Request)
 {
+    if (!Actions.take(FPlatformTime::Seconds()))
+        return;
+    if (Native)
+    {
+        Native->send(Dhaka::Wire::Type::BuyTea, NativeRequest(Request));
+        return;
+    }
     if (auto* Mode = GetWorld()->GetAuthGameMode<ADhakaServerMode>())
         Mode->BuyTea(this, Request);
 }
@@ -553,14 +626,25 @@ Dhaka::WalkSession* ADhakaServerMode::WalkerFor(ADhakaController* Controller)
 {
     if (Server && !Server->Stopping)
         if (auto* Session = Server->Walkers.Find(Controller))
-            return Session->Get();
+        {
+            const auto& Id = Server->Characters.FindChecked(Controller);
+            if (!Server->Store->removed(Id) && !Server->Store->revoked(Id))
+                return Session->Get();
+        }
     return nullptr;
 }
 
 void ADhakaController::ServerWalk_Implementation(int64 Sequence, uint16 PreviousTwo, uint16 Previous, uint16 Current)
 {
+    if (!Movement.take(FPlatformTime::Seconds()))
+        return;
     if (Sequence <= 0)
         return;
+    if (Native)
+    {
+        Native->send(Dhaka::Wire::Type::Walk, Sequence, PreviousTwo, Previous, Current);
+        return;
+    }
     if (auto* Mode = GetWorld()->GetAuthGameMode<ADhakaServerMode>())
         if (auto* Session = Mode->WalkerFor(this))
         {
@@ -572,6 +656,13 @@ void ADhakaController::ServerWalk_Implementation(int64 Sequence, uint16 Previous
 
 void ADhakaController::ServerDress_Implementation(uint8 Design, uint8 Dye, uint8 Hair)
 {
+    if (!Actions.take(FPlatformTime::Seconds()))
+        return;
+    if (Native)
+    {
+        Native->send(Dhaka::Wire::Type::Dress, Design, Dye, Hair);
+        return;
+    }
     if (auto* Mode = GetWorld()->GetAuthGameMode<ADhakaServerMode>())
         if (auto* Session = Mode->WalkerFor(this))
             Session->dress({Design, Dye, Hair});
@@ -579,6 +670,13 @@ void ADhakaController::ServerDress_Implementation(uint8 Design, uint8 Dye, uint8
 
 void ADhakaController::ServerRest_Implementation()
 {
+    if (!Actions.take(FPlatformTime::Seconds()))
+        return;
+    if (Native)
+    {
+        Native->send(Dhaka::Wire::Type::Rest);
+        return;
+    }
     if (auto* Mode = GetWorld()->GetAuthGameMode<ADhakaServerMode>())
         if (auto* Session = Mode->WalkerFor(this))
         {
@@ -592,6 +690,13 @@ void ADhakaController::ServerRest_Implementation()
 
 void ADhakaController::ServerGreet_Implementation(int32 Resident)
 {
+    if (!Actions.take(FPlatformTime::Seconds()))
+        return;
+    if (Native)
+    {
+        Native->send(Dhaka::Wire::Type::Greet, Resident);
+        return;
+    }
     if (auto* Mode = GetWorld()->GetAuthGameMode<ADhakaServerMode>())
         if (auto* Session = Mode->WalkerFor(this))
         {
@@ -612,6 +717,13 @@ void ADhakaController::ClientNotice_Implementation(const FString& Message)
 
 void ADhakaController::ServerHome_Implementation(uint8 Action, uint8 Unit, int32 Target)
 {
+    if (!Actions.take(FPlatformTime::Seconds()))
+        return;
+    if (Native)
+    {
+        Native->send(Dhaka::Wire::Type::Home, Action, Unit, Target);
+        return;
+    }
     if (auto* Mode = GetWorld()->GetAuthGameMode<ADhakaServerMode>())
         Mode->HomeAction(this, Action, Unit, Target);
 }
@@ -635,6 +747,13 @@ void ADhakaServerMode::HomeAction(ADhakaController* Controller, uint8 Action, ui
 
 void ADhakaController::ServerRide_Implementation(uint8 Action, uint8 Destination, int32 Quote, FGuid Request)
 {
+    if (!Actions.take(FPlatformTime::Seconds()))
+        return;
+    if (Native)
+    {
+        Native->send(Dhaka::Wire::Type::Ride, Action, Destination, Quote, NativeRequest(Request));
+        return;
+    }
     if (auto* Mode = GetWorld()->GetAuthGameMode<ADhakaServerMode>())
         Mode->RideAction(this, Action, Destination, Quote, Request);
 }
@@ -665,6 +784,13 @@ void ADhakaController::ClientReceipts_Implementation(const TArray<FString>& Line
 void ADhakaController::ServerMarket_Implementation(uint8 Action, int32 Target, int32 Item, int32 Amount,
                                                     int64 Revision, FGuid Request)
 {
+    if (!Actions.take(FPlatformTime::Seconds()))
+        return;
+    if (Native)
+    {
+        Native->send(Dhaka::Wire::Type::Market, Action, Target, Item, Amount, Revision, NativeRequest(Request));
+        return;
+    }
     if (auto* Mode = GetWorld()->GetAuthGameMode<ADhakaServerMode>())
         Mode->MarketAction(this, Action, Target, Item, Amount, Revision, Request);
 }
@@ -697,5 +823,89 @@ void ADhakaServerMode::MarketAction(ADhakaController* Controller, uint8 Action, 
     catch (const std::exception& Error)
     {
         Server->Fail(Error);
+    }
+}
+
+void ADhakaController::ServerPhone_Implementation(const FString& Text)
+{
+    if (Text.Len() > 192 || !Actions.take(FPlatformTime::Seconds()))
+        return;
+    for (TCHAR Ch : Text)
+        if (Ch < 32 || Ch > 126)
+            return;
+    if (Native)
+    {
+        Native->send(Dhaka::Wire::Type::Phone, std::string(TCHAR_TO_UTF8(*Text)));
+        return;
+    }
+    if (auto* Mode = GetWorld()->GetAuthGameMode<ADhakaServerMode>())
+        Mode->PhoneAction(this, Text);
+}
+
+void ADhakaServerMode::PhoneAction(ADhakaController* Controller, const FString& Text)
+{
+    auto* Session = WalkerFor(Controller);
+    if (!Session)
+        return;
+    try
+    {
+        const auto& Id = Server->Characters.FindChecked(Controller);
+        TArray<FString> Lines;
+        if (Session->restUntil && (Text.StartsWith(TEXT("work")) || Text.StartsWith(TEXT("play")) || Text.StartsWith(TEXT("day"))))
+            Lines.Add(TEXT("Finish resting first"));
+        else
+            for (const auto& Line : Server->Store->services(Id, TCHAR_TO_UTF8(*Text)))
+                Lines.Add(UTF8_TO_TCHAR(Line.c_str()));
+        Controller->ClientPhone(Lines);
+    }
+    catch (const std::exception& Error)
+    {
+        Server->Fail(Error);
+    }
+}
+
+void ADhakaController::ClientPhone_Implementation(const TArray<FString>& Lines)
+{
+    if (!Stage || !Stage->OnlineView)
+        return;
+    auto& View = *Stage->OnlineView;
+    View.scroll = 0;
+    View.replies.clear();
+    for (const auto& Line : Lines)
+    {
+        if ((Stage->WalkTest == 22 || Stage->WalkTest == 23) && Stage->Orders <= 6)
+            UE_LOG(LogDhakaServer, Display, TEXT("Services %s"), *Line);
+        Dhaka::string Rest = TCHAR_TO_UTF8(*Line);
+        while (Rest.size() > 80)
+        {
+            size_t Split = Rest.rfind(' ', 80);
+            if (!Split || Split == Dhaka::string::npos)
+            {
+                Split = 80;
+                while ((Rest[Split] & 0xc0) == 0x80)
+                    --Split;
+            }
+            View.replies.push_back(Rest.substr(0, Split));
+            Rest.erase(0, Split + (Rest[Split] == ' '));
+        }
+        View.replies.push_back(Rest);
+    }
+}
+
+void ADhakaServerMode::RelayVoice(ADhakaController* Controller, const TArray<uint8>& Frame)
+{
+    if (Frame.Num() != 320 || !Controller->Speech.take(FPlatformTime::Seconds()))
+        return;
+    auto* Session = WalkerFor(Controller);
+    if (!Session)
+        return;
+    const auto& Id = Server->Characters.FindChecked(Controller);
+    for (const auto& Peer : Server->Walkers)
+    {
+        if (Peer.Key == Controller)
+            continue;
+        const float Gain = Server->Store->voiceGain(Id, Server->Characters.FindChecked(Peer.Key));
+        if (Gain > 0)
+            CastChecked<ADhakaController>(Peer.Key)->ClientVoice(int32(Session->player.actorId), Gain, Frame);
     }
 }

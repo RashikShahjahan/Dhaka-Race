@@ -39,7 +39,9 @@ def exercise():
     sql('DROP VIEW public.dependent')
     subprocess.run([*command, *reset], check=True)
     for table in ['accounts', 'worlds', 'characters', 'tickets', 'tea_batches', 'leases', 'pantry', 'vehicles', 'fares',
-                  'receipts', 'tills', 'shop_batches']:
+                  'receipts', 'tills', 'shop_batches', 'stalls', 'stall_entries', 'stall_shifts', 'events',
+                  'contacts', 'messages', 'reports', 'case_log', 'sanctions', 'moderators', 'invitations',
+                  'releases', 'recoveries', 'role_log', 'consumption']:
         check(sql(f'SELECT count(*) FROM dhaka.{table}') == '0', f'Unexpected rows in {table}')
     check(sql('SELECT count(*) FROM dhaka.units') == '3', 'Missing Road 5 units')
     check(sql('SELECT n FROM public.unrelated') == '1', 'Unrelated data changed')

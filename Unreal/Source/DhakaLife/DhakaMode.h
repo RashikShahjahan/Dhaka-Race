@@ -5,6 +5,7 @@
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
 #include "Sound/SoundWaveProcedural.h"
+#include "RequestBudget.h"
 #include "DhakaMode.generated.h"
 
 class FDhakaStage;
@@ -12,6 +13,7 @@ class FDhakaServer;
 class ADhakaController;
 namespace Dhaka
 {
+namespace Wire { struct Channel; struct Reader; }
 struct Overlay;
 struct WalkSession;
 class Soundscape;
@@ -139,6 +141,8 @@ struct FDhakaPocket
     UPROPERTY()
     uint8 Energy = 0;
     UPROPERTY()
+    bool VoiceEnabled = false;
+    UPROPERTY()
     int64 RestUntil = 0;
     UPROPERTY()
     uint8 Room = 0;
@@ -196,6 +200,8 @@ class ADhakaServerMode : public AGameModeBase
     virtual void PostLogin(APlayerController* NewPlayer) override;
     void Authenticate(ADhakaController* Controller, const FString& Ticket, bool Walking);
     Dhaka::WalkSession* WalkerFor(ADhakaController* Controller);
+    void PhoneAction(ADhakaController* Controller, const FString& Text);
+    void RelayVoice(ADhakaController* Controller, const TArray<uint8>& Frame);
     void MarketAction(ADhakaController* Controller, uint8 Action, int32 Target, int32 Item, int32 Amount, int64 Revision, FGuid Request);
     void RideAction(ADhakaController* Controller, uint8 Action, uint8 Destination, int32 Quote, FGuid Request);
     void HomeAction(ADhakaController* Controller, uint8 Action, uint8 Unit, int32 Target);
@@ -213,6 +219,30 @@ class ADhakaController : public APlayerController
     GENERATED_BODY()
   public:
     ADhakaController();
+    Dhaka::RequestBudget Actions{10}, Movement{32}, Speech{25};
+    // The native connection belongs only to a standalone local controller.
+    // Unreal network sessions keep using the regular replicated RPCs.
+    TSharedPtr<Dhaka::Wire::Channel> Native;
+    FString NativeStatus;
+    int NativeSocket = -1;
+    bool NativeConnected = false, NativeJoined = false;
+    double NativeDeadline = 0;
+    void StartNative(const FString& Address);
+    bool TickNative();
+    bool ReceiveNative(Dhaka::Wire::Reader& Message);
+    void CloseNative();
+    void FailNative(const TCHAR* Reason);
+    TSharedPtr<class FDhakaVoice> Proximity;
+    void EnableVoice(bool Enabled);
+    void TickVoice(bool AllowMic);
+    UFUNCTION(Server, Unreliable)
+    void ServerVoice(const TArray<uint8>& Frame);
+    UFUNCTION(Client, Unreliable)
+    void ClientVoice(int32 Speaker, float Gain, const TArray<uint8>& Frame);
+    UFUNCTION(Server, Reliable)
+    void ServerPhone(const FString& Text);
+    UFUNCTION(Client, Reliable)
+    void ClientPhone(const TArray<FString>& Lines);
     virtual void BeginPlay() override;
     virtual void PlayerTick(float DeltaSeconds) override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;

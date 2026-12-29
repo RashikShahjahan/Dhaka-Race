@@ -13,6 +13,12 @@ void FDhakaStage::Poll()
 {
     auto Held = [&](FKey Key) { return Owner.IsInputKeyDown(Key); };
     auto Press = [&](FKey Key) { return Owner.WasInputKeyJustPressed(Key); };
+    static const FKey Letters[] = {EKeys::A, EKeys::B, EKeys::C, EKeys::D, EKeys::E, EKeys::F, EKeys::G,
+                                   EKeys::H, EKeys::I, EKeys::J, EKeys::K, EKeys::L, EKeys::M, EKeys::N,
+                                   EKeys::O, EKeys::P, EKeys::Q, EKeys::R, EKeys::S, EKeys::T, EKeys::U,
+                                   EKeys::V, EKeys::W, EKeys::X, EKeys::Y, EKeys::Z};
+    static const FKey Digits[] = {EKeys::Zero, EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four,
+                               EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine};
     Input.Jog = Held(EKeys::LeftControl) || Held(EKeys::RightControl);
     Input.Sprint = Held(EKeys::LeftShift) || Held(EKeys::RightShift);
     Input.Horizontal = float(Held(EKeys::D) || Held(EKeys::Right)) - float(Held(EKeys::A) || Held(EKeys::Left));
@@ -21,6 +27,50 @@ void FDhakaStage::Poll()
     {
         using namespace Dhaka::Housing;
         auto& View = *OnlineView;
+        if (View.services)
+        {
+            Input.Horizontal = Input.Vertical = Input.Turn = 0;
+            if (Press(EKeys::Escape))
+            {
+                View.services = false;
+                View.draft.clear();
+                return;
+            }
+            if (Press(EKeys::Up) || Press(EKeys::MouseScrollUp)) --View.scroll;
+            if (Press(EKeys::Down) || Press(EKeys::MouseScrollDown)) ++View.scroll;
+            if (Press(EKeys::Tab))
+                View.draft = View.previous;
+            if (Press(EKeys::BackSpace) && !View.draft.empty())
+                View.draft.pop_back();
+            auto Type = [&](char Ch) { if (View.draft.size() < 192) View.draft += Ch; };
+            for (int I = 0; I < UE_ARRAY_COUNT(Letters); ++I)
+                if (Press(Letters[I]))
+                    Type((Input.Sprint ? 'A' : 'a') + I);
+            for (int I = 0; I < UE_ARRAY_COUNT(Digits); ++I)
+                if (Press(Digits[I]))
+                    Type('0' + I);
+            if (Press(EKeys::SpaceBar)) Type(' ');
+            if (Press(EKeys::Hyphen)) Type('-');
+            if (Press(EKeys::Period)) Type('.');
+            if (Press(EKeys::Comma)) Type(',');
+            if (Press(EKeys::Apostrophe)) Type(39);
+            if (Press(EKeys::Enter))
+            {
+                const FString Text = FString(UTF8_TO_TCHAR(View.draft.c_str())).TrimStartAndEnd();
+                TArray<FString> Words;
+                Text.ParseIntoArrayWS(Words);
+                if (Words.Num() >= 3 && Words[0] == TEXT("social") && Words[1] == TEXT("voice"))
+                {
+                    View.requestVoice = Words.Num() == 3 && Words[2] == TEXT("on");
+                    if (!View.requestVoice)
+                        Owner.EnableVoice(false);
+                }
+                Owner.ServerPhone(Text);
+                View.previous = View.draft;
+                View.draft.clear();
+            }
+            return;
+        }
         if (Press(EKeys::Escape))
             Game.quit = true;
         using Street = Dhaka::StreetClient;
@@ -90,6 +140,12 @@ void FDhakaStage::Poll()
             View.transportPanel = !View.transportPanel;
         if (View.transportPanel || Game.avatar.ride)
         {
+            if (Press(EKeys::P))
+            {
+                View.services = true;
+                Owner.ServerPhone(TEXT("status"));
+                return;
+            }
             namespace T = Dhaka::Transit;
             if (!Game.avatar.ride)
             {
@@ -148,6 +204,11 @@ void FDhakaStage::Poll()
             OnlineView->phone = !OnlineView->phone;
         if (OnlineView->phone)
         {
+            if (Press(EKeys::Enter))
+            {
+                View.services = true;
+                Owner.ServerPhone(TEXT("status"));
+            }
             if (Press(EKeys::R) && !OnlineView->resting())
                 Owner.ServerRest();
             return;
@@ -233,18 +294,12 @@ void FDhakaStage::Poll()
     for (int32 I = 0; I < UE_ARRAY_COUNT(Keys); I++)
         if (Keys[I] != EKeys::E && Press(Keys[I]))
             Send(1, I + 1);
-    static const FKey Letters[] = {EKeys::A, EKeys::B, EKeys::C, EKeys::D, EKeys::E, EKeys::F, EKeys::G,
-                                   EKeys::H, EKeys::I, EKeys::J, EKeys::K, EKeys::L, EKeys::M, EKeys::N,
-                                   EKeys::O, EKeys::P, EKeys::Q, EKeys::R, EKeys::S, EKeys::T, EKeys::U,
-                                   EKeys::V, EKeys::W, EKeys::X, EKeys::Y, EKeys::Z};
     if (Typing)
         for (int32 I = 0; I < UE_ARRAY_COUNT(Letters); I++)
             if (Press(Letters[I]))
                 Send(6, (Creating && Input.Sprint ? 'A' : 'a') + I);
     if (Creating)
     {
-        const FKey Digits[] = {EKeys::Zero, EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four,
-                               EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine};
         for (int32 I = 0; I < UE_ARRAY_COUNT(Digits); ++I)
             if (Press(Digits[I]))
                 Send(6, '0' + I);

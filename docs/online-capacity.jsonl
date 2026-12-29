@@ -1,0 +1,12 @@
+{"layout":"empty","players":0,"ticks":512,"p95_ms":0.320291,"max_ms":2.97996,"over_budget":0,"checkpoint_p95_ms":0.197583,"rss_mib":341.594,"login_p95_ms":0,"rejoin_ms":0,"street_Bps_per_player":0}
+{"layout":"road","players":2,"ticks":512,"p95_ms":0.438042,"max_ms":3.32737,"over_budget":0,"checkpoint_p95_ms":0.366875,"rss_mib":342.219,"login_p95_ms":0.640708,"rejoin_ms":0.231417,"street_Bps_per_player":13936}
+{"layout":"spread","players":2,"ticks":512,"p95_ms":0.621,"max_ms":3.70254,"over_budget":0,"checkpoint_p95_ms":0.538375,"rss_mib":342.188,"login_p95_ms":0.541083,"rejoin_ms":0.247833,"street_Bps_per_player":12484}
+{"layout":"road","players":3,"ticks":512,"p95_ms":0.455833,"max_ms":3.50062,"over_budget":0,"checkpoint_p95_ms":0.519958,"rss_mib":342.188,"login_p95_ms":0.544458,"rejoin_ms":0.248667,"street_Bps_per_player":14051}
+{"layout":"spread","players":3,"ticks":512,"p95_ms":0.784542,"max_ms":3.93733,"over_budget":0,"checkpoint_p95_ms":0.662375,"rss_mib":342.266,"login_p95_ms":0.559541,"rejoin_ms":0.278834,"street_Bps_per_player":12556}
+{"layout":"road","players":4,"ticks":512,"p95_ms":0.477959,"max_ms":3.786,"over_budget":0,"checkpoint_p95_ms":0.522458,"rss_mib":342.391,"login_p95_ms":0.661542,"rejoin_ms":0.288625,"street_Bps_per_player":14040}
+{"layout":"spread","players":4,"ticks":512,"p95_ms":1.05158,"max_ms":4.42087,"over_budget":0,"checkpoint_p95_ms":0.75875,"rss_mib":342.172,"login_p95_ms":0.657667,"rejoin_ms":0.2595,"street_Bps_per_player":15164}
+{"layout":"road","players":16,"ticks":512,"p95_ms":0.8655,"max_ms":4.82375,"over_budget":0,"checkpoint_p95_ms":1.39488,"rss_mib":342.953,"login_p95_ms":0.640125,"rejoin_ms":0.266125,"street_Bps_per_player":13999}
+{"layout":"spread","players":16,"ticks":512,"p95_ms":3.85292,"max_ms":8.09767,"over_budget":0,"checkpoint_p95_ms":1.51742,"rss_mib":342.531,"login_p95_ms":0.536916,"rejoin_ms":0.328333,"street_Bps_per_player":10686}
+{"layout":"road","players":32,"ticks":512,"p95_ms":1.60783,"max_ms":7.62875,"over_budget":0,"checkpoint_p95_ms":2.43637,"rss_mib":343.609,"login_p95_ms":0.278667,"rejoin_ms":0.323791,"street_Bps_per_player":15904}
+{"layout":"spread","players":32,"ticks":512,"p95_ms":12.7735,"max_ms":25.7797,"over_budget":0,"checkpoint_p95_ms":2.81575,"rss_mib":346.719,"login_p95_ms":0.245833,"rejoin_ms":0.467333,"street_Bps_per_player":13065}
+{"layout":"day","players":2,"ticks":184320,"p95_ms":0.625708,"max_ms":40.3015,"over_budget":0,"checkpoint_p95_ms":2.39867,"rss_mib":342.438,"login_p95_ms":0.64725,"rejoin_ms":0.9385,"street_Bps_per_player":4232}
