@@ -496,6 +496,9 @@ void Transport::promoteTraffic(PlayerState& actor, bool entering)
             if ((city.busPosition(service, dir) - v.pos).length() < 1.8f)
                 blocked = true;
         }
+        for (const auto& [key, other] : players)
+            if (other->sedan.model && (other->sedan.pos - v.pos).length() < (v.bus() ? 1.4f : 1.1f))
+                blocked = true;
         if (!blocked)
         {
             traffic.push_back(v);
@@ -765,20 +768,30 @@ void Transport::trafficStep(float dt, float time, bool local)
             if (along >= 0 && std::abs(lateral) < a.halfWidth + radius + .03f)
                 a.restrictTo(along - a.halfLength - radius - .12f, Brake::Pedestrian);
         };
+        // The vehicle remains an obstacle after parking, including for
+        // public services that keep running while the owner is indoors.
+        for (const auto& [key, actor] : players)
+        {
+            const auto& sedan = actor->sedan;
+            if (sedan.model)
+            {
+                V2 delta = sedan.pos - a.pos;
+                float parallel = std::abs(sedan.dir.dot(a.dir)), across = std::abs(sedan.dir.dot(a.dir.side()));
+                float span = a.halfLength + .39f * parallel + .175f * across;
+                float clearance = a.halfWidth + .175f * parallel + .39f * across + .03f;
+                float along = delta.dot(a.dir), lateral = delta.dot(a.dir.side());
+                if (std::abs(along) < span + .4f)
+                    beside(lateral, clearance);
+                if (along >= 0 && std::abs(lateral) < clearance)
+                    a.restrictTo(along - span - .10f, Brake::Queue);
+            }
+            if (local && actor->outdoors() && !actor->avatar.ride && !actor->avatar.driving &&
+                actor->avatar.riding < 0 && (!actor->offlineView ||
+                (actor->avatar.tracked < 0 && actor->avatar.bus < 0)))
+                avoid(actor->origin(), .1f);
+        }
         if (local)
         {
-            for (const auto& [key, actor] : players)
-            {
-                if (!actor->outdoors() || actor->avatar.ride)
-                    continue;
-                const auto& sedan = actor->sedan;
-                if (actor->avatar.driving)
-                    for (float offset : {-.23f, 0.f, .23f})
-                        avoid(sedan.pos + sedan.dir * offset, .17f);
-                else if (actor->avatar.riding < 0 && (!actor->offlineView ||
-                         (actor->avatar.tracked < 0 && actor->avatar.bus < 0)))
-                    avoid(actor->origin(), .1f);
-            }
             for (const auto& [id, mind] : population.nearby)
                 if (mind.task == Behaviour::Cross || mind.task == Behaviour::Walk ||
                     mind.task == Behaviour::SeekShelter || mind.task == Behaviour::LeaveShelter)

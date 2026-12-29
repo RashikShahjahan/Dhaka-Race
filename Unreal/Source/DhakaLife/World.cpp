@@ -544,11 +544,23 @@ void Scene::drawVehicle(int model, V2 point, V2 dir, float scale, const Driver& 
         V3 centre = at(point + dir * pose[i].z, pose[i].floor + hub.Y * scale);
         float roll = pose[i].bank;
         V3 upright = vertical * std::cos(roll) - horizontal * std::sin(roll);
-        auto& axle = draw(id, origin, yaw, size);
-        axle.X = horizontal * std::cos(roll) + vertical * std::sin(roll);
-        axle.Y = upright * std::cos(angle) + level * std::sin(angle);
-        axle.Z = level * std::cos(angle) - upright * std::sin(angle);
-        axle.Origin = centre - axle.Y * hub.Y - axle.Z * hub.Z;
+        V3 across = horizontal * std::cos(roll) + vertical * std::sin(roll);
+        auto wheel = [&](int part, float offset, float steer)
+        {
+            auto& axle = draw(part, origin, yaw, size);
+            V3 rolling = level * std::cos(steer) + across * std::sin(steer);
+            axle.X = across * std::cos(steer) - level * std::sin(steer);
+            axle.Y = upright * std::cos(angle) + rolling * std::sin(angle);
+            axle.Z = rolling * std::cos(angle) - upright * std::sin(angle);
+            axle.Origin = centre + (across - axle.X) * offset - axle.Y * hub.Y - axle.Z * hub.Z;
+        };
+        if (model == 38 && i == 1 && driver.steering != 0)
+        {
+            wheel(SedanLeftWheel, -halfTrack(mesh), driver.steering);
+            wheel(SedanRightWheel, halfTrack(mesh), driver.steering);
+        }
+        else
+            wheel(id, 0, 0);
     }
     // All body-mounted parts use the same basis, including the lit lenses.
     auto mounted = [&](int id, V3 p, V3 dimensions, float turn = 0.f)
@@ -930,7 +942,7 @@ void Scene::street()
         obstacles.push_back({p, {1, 0}, radius, radius});
     };
     if (avatar.onFoot())
-        personAt(avatar.center, .123f);
+        personAt(avatar.center, avatar.shoulderTight > .1f ? .235f : .123f);
     // Reserve the same space for visitors as for the local player. Let
     // decorative walkers pass around a close greeting on the pavement.
     for (const auto& other : visitors)
@@ -1269,6 +1281,7 @@ void Scene::street()
                                 && groupActive(group))
                                 drawGroup(index, occupied, obstacles, crowdLimit);
                         }
+        const size_t fixedObstacles = obstacles.size();
         struct Candidate
         {
             float distance;
@@ -1338,6 +1351,17 @@ void Scene::street()
             V2 beside = s.along.side() * (rightSide ? .225f : -.225f);
             candidates.push_back({dist, &w, point, facing, beside, clip});
         }
+        // Reserve the last valid position of each returning walker before
+        // admitting newcomers. A change in distance order must not let two
+        // people trade places in one frame.
+        std::map<int, V2> waiting;
+        for (const auto& [key, motion] : animations)
+            if (key.first == Role::Walker)
+                waiting.emplace(key.second, motion.origin.flat());
+        for (auto& c : candidates)
+            if (waiting.count(c.walker->id) ||
+                (c.walker->friendIndex >= 0 && waiting.count(walkers[c.walker->friendIndex].id)))
+                c.distance -= 2;
         std::sort(candidates.begin(), candidates.end(),
                   [](const auto& a, const auto& b) { return a.distance < b.distance; });
         for (const auto& c : candidates)
@@ -1348,9 +1372,60 @@ void Scene::street()
             V2 outward = c.beside.unit();
             auto place = [&](int id, V2& p)
             {
-                auto last = animations.find({Role::Walker, id});
-                float previous = last == animations.end() ? 0 : (last->second.origin.flat() - p).dot(outward);
-                return passOnPavement(city, obstacles, p, outward, previous) && roomFor(Role::Walker, p);
+                auto last = waiting.extract(id);
+                V2 origin = last.empty() ? p : last.mapped();
+                float previous = (origin - p).dot(outward);
+                bool found = passOnPavement(city, obstacles, p, outward, previous);
+                auto available = [&](V2 point)
+                {
+                    if (!roomFor(Role::Walker, point) ||
+                        (avatar.onFoot() && avatar.shoulderTight > .1f && (point - avatar.center).length() < .30f))
+                        return false;
+                    for (const auto& entry : waiting)
+                        if ((entry.second - point).length() < .145f)
+                            return false;
+                    return true;
+                };
+                if (last.empty() || frameDt <= 0)
+                    return found && available(p);
+
+                // Walk toward a new opening, or wait instead of jumping
+                // across another pedestrian when a lane closes.
+                V2 delta = p - origin;
+                float limit = std::min(.08f, frameDt * .58f);
+                if (delta.length() > limit)
+                    delta = delta.unit() * limit;
+                auto canStep = [&](V2 point)
+                {
+                    if (!available(point))
+                        return false;
+                    // The straight line to a passing lane can cut through
+                    // a bollard or the corner of a shop.
+                    for (size_t n = 0; n < fixedObstacles; ++n)
+                    {
+                        const auto& o = obstacles[n];
+                        V2 d = point - o.point;
+                        if (std::abs(d.dot(o.axis)) < o.depth + .056f &&
+                            std::abs(d.dot(o.axis.side())) < o.width + .056f)
+                            return false;
+                    }
+                    return true;
+                };
+                if (found && canStep(origin + delta))
+                {
+                    p = origin + delta;
+                    return true;
+                }
+                // Try the two diagonals before giving up the previous spot.
+                V2 side = delta.side();
+                for (float turn : {1.f, -1.f})
+                {
+                    p = origin + delta * .6f + side * (.8f * turn);
+                    if (canStep(p))
+                        return true;
+                }
+                p = origin;
+                return available(p);
             };
             V2 point = c.point;
             bool placed = place(w.id, point);
@@ -1359,10 +1434,16 @@ void Scene::street()
                 const Walker& companion = walkers[w.friendIndex];
                 V2 other = c.point + c.beside;
                 if (placed)
-                    personAt(point, .074f); // reserve while the second walker finds a gap
+                {
+                    personAt(point, .074f);
+                    occupied.push_back(point);
+                }
                 bool together = place(companion.id, other);
                 if (placed)
+                {
+                    occupied.pop_back();
                     obstacles.pop_back();
+                }
                 if (together)
                 {
                     if (placed && sim.weather.rain < .17f && c.clip == Clip::Walk && (other - point).length() < .36f)
@@ -1737,6 +1818,7 @@ void Scene::drawHall()
     }
     if (!household.solo())
         return;
+    detail(Apartment::Skyline, {}, &Apartment::Trim::skyline);
     // Ground the cutaway on a paved forecourt with a kerb beyond the gate.
     block(iron, -15, -3.65f, -8, 30, .26f, 30);
     block(plaster, -15, -3.39f, -8, 30, .36f, 25);

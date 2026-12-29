@@ -1,4 +1,5 @@
 #include "Banasree.h"
+#include "Apartment.h"
 #include "Pavement.h"
 #include "Proportions.h"
 #include "RoomLayout.h"
@@ -286,6 +287,9 @@ static void replay(const string& data, const string& save, const string& conditi
         run.input(game, input);
         game.tick(input);
         run.camera(game);
+        if (shoulders && condition == "day" && game.avatar.onFoot())
+            assert(std::any_of(game.scene.draws.begin(), game.scene.draws.end(), [](const Draw& d)
+                               { return d.character && d.actorKey.first == Role::Player; }));
         if (run.leg == StreetReplay::Gate || run.leg == StreetReplay::Drive || run.leg == StreetReplay::Return)
             for (const auto& draw : game.scene.draws)
             {
@@ -340,6 +344,9 @@ static void replay(const string& data, const string& save, const string& conditi
             {
                 const auto& a = game.avatar;
                 string shot = run.shot;
+                if (shot == "door")
+                    assert(std::any_of(game.scene.draws.begin(), game.scene.draws.end(), [](const Draw& d)
+                                       { return d.Id == Apartment::Skyline; }));
                 if (shot == "stairs")
                     assert(a.home.pos.Y < 0 && a.home.pos.Y > -3 && game.scene.camera.Forward.Y < -.4f);
                 if (shot == "counter" || shot == "dining")
@@ -377,6 +384,60 @@ static void replay(const string& data, const string& save, const string& conditi
         checkInteriorCamera(game);
     std::cout << (shoulders ? "Shoulder " : "Baseline ") << "Road 5 " << condition << " passed, " << run.frame << " frames, tea Tk " << run.paid
               << ", parked sedan and purchase restored" << std::endl;
+}
+
+// Hold the playable camera still. Only count nearby walkers whose torso
+// projects well inside the image, excluding normal frustum entry and exit.
+static void checkCrowd(const string& data, const string& condition)
+{
+    Game game;
+    game.start(data);
+    StreetReplay run;
+    run.shoulders = true;
+    run.begin(game, condition);
+    Request input{1440, 900};
+    do
+    {
+        run.input(game, input);
+        game.tick(input);
+    } while (!run.shot || string(run.shot) != "gate");
+    input = {1440, 900};
+    input.Dt = 1.f / 60;
+    struct Sample { V2 pos; bool central; };
+    std::map<int, Sample> older, previous;
+    int samples = 0;
+    for (int frame = 0; frame < 600; ++frame)
+    {
+        game.tick(input);
+        std::map<int, Sample> current;
+        bool player = false;
+        for (const auto& d : game.scene.draws)
+        {
+            if (!d.character)
+                continue;
+            player |= d.actorKey.first == Role::Player;
+            if (d.actorKey.first != Role::Walker)
+                continue;
+            int id = d.actorKey.second;
+            V2 pos = d.Origin.flat(), pixel = game.scene.project(d.Origin + d.Y * 1.2f);
+            bool central = pixel.X > 216 && pixel.X < 1224 && pixel.Y > 135 && pixel.Y < 765;
+            current[id] = {pos, central};
+            if (!central || (pos - game.avatar.center).length() > 3)
+                continue;
+            if (auto it = previous.find(id); it != previous.end())
+            {
+                ++samples;
+                assert((it->second.pos - pos).length() < .011f);
+            }
+            else
+                assert(!older.count(id) || !older.at(id).central);
+        }
+        assert(player);
+        older = std::move(previous);
+        previous = std::move(current);
+    }
+    assert(samples > 600);
+    std::cout << condition << " gate, " << samples << " continuous walker samples" << std::endl;
 }
 
 // Short movement samples in the four reference areas complement the
@@ -434,6 +495,8 @@ int main(int argc, char** argv)
     for (bool shoulders : {false, true})
         for (const char* condition : {"day", "sunset", "night", "rain"})
             replay(argv[1], argv[2], condition, shoulders);
+    for (const char* condition : {"day", "rain", "night"})
+        checkCrowd(argv[1], condition);
     checkShoulderSwap(argv[1], "day");
     checkShoulderSwap(argv[1], "rain");
     for (bool rain : {false, true})

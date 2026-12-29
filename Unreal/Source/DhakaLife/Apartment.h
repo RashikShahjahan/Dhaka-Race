@@ -12,7 +12,7 @@ constexpr int model(int palette, int upgrades)
     // Four decor purchases, packed in their original Studio order.
     return 500 + 16 * palette + (upgrades & 3) + ((upgrades & 24) >> 1);
 }
-constexpr int Windows = 548, Door = 549, Lift = 550, Gate = 551;
+constexpr int Windows = 548, Door = 549, Lift = 550, Gate = 551, Skyline = 999;
 constexpr int Teak = 0x8f5039, Honey = 0xe59b5e, Walnut = 0x633832, Brass = 0xf6b756;
 
 struct Joinery : InteriorKit
@@ -39,6 +39,30 @@ struct Joinery : InteriorKit
 struct Trim : Joinery
 {
     using Joinery::Joinery;
+
+    // Behind the river diorama, overlap two rows of distant roofs all
+    // around the landing. The bottom must reach below the ground floor.
+    void skyline()
+    {
+        constexpr int haze[] = {0x98a9ad, 0xa7b6b4, 0x93a6ac, 0xb6c0b9};
+        for (int side = 0; side < 4; ++side)
+            for (int i = -7; i <= 7; ++i)
+            {
+                unsigned seed = weatherSeed(1 + 15 * side + i + 7);
+                V2 f = forward(90.f * side);
+                V2 centre = f * (60.f + (i % 2) * 2) + f.side() * (9.f * i);
+                float roof = 3.2f + .65f * (seed % 6);
+                auto block = [&](float offset, float y, float width, float h, float depth, int colour)
+                {
+                    V2 p = centre + f.side() * offset;
+                    box(p.X, y, -p.Y, side % 2 ? depth : width, h, side % 2 ? width : depth, colour);
+                };
+                block(0, (roof - 13) * .5f, 9.2f, roof + 13, 1.5f, haze[(seed >> 8) % 4]);
+                block(0, roof, 9.4f, .19f, 1.7f, 0xc3cdc5);
+                if (seed & 128)
+                    block(2, roof + .59f, 1.3f, 1.1f, 1.2f, 0x778c90);
+            }
+    }
 
     void windows()
     {

@@ -656,6 +656,20 @@ V2 City::busPosition(const Bus& service, V2& dir) const
 
 namespace Dhaka
 {
+// Signed clearance on the best separating axis of the two oriented
+// footprints. Use the same conservative sedan bounds for bays and live traffic.
+static float sedanGap(V2 pos, V2 dir, V2 obstacle, V2 axis, float width, float length)
+{
+    V2 delta = pos - obstacle;
+    auto gap = [&](V2 a)
+    {
+        float car = .175f * std::abs(a.dot(dir.side())) + .39f * std::abs(a.dot(dir));
+        float other = width * std::abs(a.dot(axis.side())) + length * std::abs(a.dot(axis));
+        return std::abs(a.dot(delta)) - car - other;
+    };
+    return std::max({gap(dir), gap(dir.side()), gap(axis), gap(axis.side())});
+}
+
 // Each block indexes complete road verges, even if the bay straddles a tile.
 static bool overlapsParking(const City& city, V2 pos, V2 dir)
 {
@@ -670,14 +684,7 @@ static bool overlapsParking(const City& city, V2 pos, V2 dir)
         for (int j : {first, first + 1})
         {
             const auto& site = city.sites[j];
-            V2 d = pos - site.point, f = forward(site.yaw);
-            auto separate = [&](V2 axis)
-            {
-                float car = .175f * std::abs(axis.dot(dir.side())) + .39f * std::abs(axis.dot(dir));
-                float parked = .5f * (site.w * std::abs(axis.dot(f.side())) + site.d * std::abs(axis.dot(f)));
-                return std::abs(axis.dot(d)) > car + parked + .015f;
-            };
-            if (!separate(f) && !separate(f.side()) && !separate(dir) && !separate(dir.side()))
+            if (sedanGap(pos, dir, site.point, forward(site.yaw), site.w * .5f, site.d * .5f) <= .015f)
                 return true;
         }
     }
@@ -753,43 +760,141 @@ void Transport::publicService(V2 entrance)
 void PlayerState::drive(const Request& input)
 {
     const auto& population = world.population;
-    const auto& traffic = world.transport.traffic;
-    const auto& buses = world.transport.buses;
+    const auto& transport = world.transport;
     auto& motor = sedan.driver;
+    // Use the same contact patches as drawVehicle. The bumpers may
+    // overhang a kerb during a turn, but the wheels must stay on asphalt.
+    V2 patches[4];
+    for (int i : {0, 1})
+    {
+        const auto& axle = city.meshes.at(axleMesh(sedan.model, i));
+        float along = axle.pivot.Z * sedan.scale(), track = halfTrack(axle) * sedan.scale();
+        patches[2 * i] = {along, -track};
+        patches[2 * i + 1] = {along, track};
+    }
+    auto onRoad = [&](V2 pos, V2 dir)
+    {
+        for (V2 patch : patches)
+            if (!isAsphalt(city.streetHeight(pos + dir * patch.X + dir.side() * patch.Y)))
+                return false;
+        return isAsphalt(city.streetHeight(pos));
+    };
     float previous = motor.velocity;
     float dt = std::clamp(input.Dt, 0.f, .25f);
-    float target = input.Vertical * (input.Vertical < 0 ? 4.f : 16.f) * sim.weather.trafficFactor();
-    motor.braking = motor.velocity * input.Vertical < 0;
-    float change = dt * (motor.braking ? 12 : input.Vertical ? 6 : 4);
-    motor.velocity += std::clamp(target - motor.velocity, -change, change);
+    float grip = 1 - .26f * sim.weather.wetness;
+    motor.braking = previous * input.Vertical < 0;
+    // Brake to rest before engaging the opposite gear. Integrate only up
+    // to the target speed, then coast at that speed for the rest of the tick.
+    float target = motor.braking ? 0 : input.Vertical * (input.Vertical < 0 ? 4.f : 16.f) * sim.weather.trafficFactor();
+    float rate = motor.braking ? 12 * grip : input.Vertical ? 6 : 4;
+    float ramp = std::min(dt, std::abs(target - previous) / rate);
+    motor.velocity = previous + std::clamp(target - previous, -rate * dt, rate * dt);
+    if (std::abs(motor.velocity - target) < .0001f)
+        motor.velocity = target;
+    motor.steering = std::atan((patches[2].X - patches[0].X) * 88 * Rad * input.Horizontal);
     motor.indicator = int(input.Horizontal);
     motor.brake = motor.braking ? Brake::Queue : Brake::None;
-    float distance = motor.velocity * dt * Units;
-    int steps = std::max(1, int(std::ceil(std::abs(distance) / .04f)));
+    float distance = (motor.velocity * dt + (previous - motor.velocity) * .5f * ramp) * Units;
+    int steps = std::max(1, int(std::ceil(std::abs(distance) / .02f)));
     float step = distance / steps;
-    for (int i = 0; i < steps; ++i)
+    for (int i = 0; i < steps && step != 0; ++i)
     {
         V2 dir = forward(sedan.dir.yaw() + input.Horizontal * step * 88);
         V2 next = sedan.pos + dir * step;
-        V2 nose = next + dir * (step > 0 ? .32f : -.32f);
-        bool clear = isAsphalt(city.streetHeight(next)) && isAsphalt(city.streetHeight(nose)) &&
-                     !overlapsParking(city, next, dir);
+        if (!onRoad(next, dir))
+        {
+            // Scrub speed into the kerb and slide along the street. Ease the
+            // heading back toward the tangent instead of snapping to it.
+            const Street* road = nullptr;
+            // At a junction the highest strip under the centre may be
+            // perpendicular to the car. Follow the entry or exit lane
+            // still supporting the wheels instead.
+            float alignment = 0;
+            for (float z : {0.f, -.34f, .34f})
+            {
+                const Street* surface;
+                city.streetHeight(sedan.pos + sedan.dir * z, &surface);
+                if (surface && std::abs(sedan.dir.dot(surface->along)) > std::abs(alignment))
+                {
+                    road = surface;
+                    alignment = sedan.dir.dot(surface->along);
+                }
+            }
+            if (std::abs(alignment) < .25f)
+            {
+                motor.velocity = 0;
+                motor.braking = true;
+                break;
+            }
+            V2 tangent = road->along * (alignment < 0 ? -1.f : 1.f);
+            float turn = std::remainder(tangent.yaw() - sedan.dir.yaw(), 360.f);
+            float limit = std::abs(step) * 100;
+            dir = forward(sedan.dir.yaw() + std::clamp(turn, -limit, limit));
+            float loss = std::exp(-std::abs(step) * (1 + 4 * (1 - std::abs(alignment))));
+            motor.velocity *= loss;
+            step *= loss;
+            next = sedan.pos + tangent * (step * std::abs(alignment));
+            if (!onRoad(next, dir))
+            {
+                // At a bend either corner may meet the kerb first. Search
+                // both sides for the nearest legal centre, trying to keep
+                // the requested turn before falling back to a straight roll.
+                V2 normal = tangent.side();
+                if ((sedan.pos - road->start).dot(normal) > 0)
+                    normal = normal * -1;
+                auto fit = [&]()
+                {
+                    float reach = onRoad(sedan.pos, sedan.dir) ? std::abs(step) : .09f;
+                    int samples = std::max(1, int(std::ceil(reach / .004f)));
+                    V2 requested = forward(sedan.dir.yaw() + input.Horizontal * step * 88);
+                    for (int n = 0; n <= samples; ++n)
+                        for (float side : {1.f, -1.f})
+                        {
+                            V2 centre = next + normal * (side * reach * n / samples);
+                            for (V2 heading : {requested, dir, sedan.dir})
+                                if (onRoad(centre, heading))
+                                {
+                                    dir = heading;
+                                    next = centre;
+                                    return true;
+                                }
+                        }
+                    return false;
+                };
+                if (!fit())
+                {
+                    motor.velocity = 0;
+                    motor.braking = true;
+                    break;
+                }
+            }
+        }
         auto blocked = [&](V2 pos, V2 f, float width, float length)
         {
-            V2 delta = nose - pos;
-            return delta.dot(dir) * step > 0 && std::abs(delta.dot(f)) < length + .14f &&
-                   std::abs(delta.dot(f.side())) < width + .14f;
+            V2 delta = next - pos;
+            if (delta.dot(delta) > 4)
+                return false;
+            float gap = sedanGap(next, dir, pos, f, width, length);
+            // If another agent entered our margin, still allow backing out.
+            return gap < .005f && gap < sedanGap(sedan.pos, sedan.dir, pos, f, width, length);
         };
+        bool clear = !overlapsParking(city, next, dir);
         for (const auto& [id, mind] : population.nearby)
-            if (mind.task == Behaviour::Cross && blocked(population.people[id].pos, dir, .09f, .09f))
+        {
+            const auto& person = population.people[id];
+            // Allow a stride into the lane between population updates.
+            // Keep the margin independent of the road's compass bearing.
+            if (person.journey.leg != JourneyStage::OnBus && person.journey.leg != JourneyStage::Rickshaw &&
+                blocked(person.pos, dir, .10f + .16f * dt, .10f))
                 clear = false;
-        for (const auto& other : traffic)
+        }
+        for (const auto& other : transport.traffic)
         {
             auto size = city.meshes.at(other.model).size * (.5f * other.scale());
             if (blocked(other.pos, other.dir, size.X, size.Z))
                 clear = false;
         }
-        for (const auto& bus : buses)
+        for (const auto& bus : transport.buses)
         {
             V2 f;
             V2 point = city.busPosition(bus, f);
@@ -802,9 +907,9 @@ void PlayerState::drive(const Request& input)
             motor.braking = true;
             break;
         }
+        motor.rolling += std::copysign((next - sedan.pos).length(), step);
         sedan.dir = dir;
         sedan.pos = next;
-        motor.rolling += step;
     }
     // Match the ambient suspension without pitching violently on a collision.
     if (dt > 0)

@@ -532,6 +532,7 @@ struct Crossing
 enum class Signal { Uncontrolled, Red, Amber, Green };
 enum class Brake { None, Queue, Junction, Signal, Pedestrian, Stop, Weather, BlockedExit };
 constexpr int TrafficMotorcycle = 43;
+constexpr int SedanLeftWheel = 696, SedanRightWheel = 697;
 // The six bus bodies share one pair of axle meshes. Track is measured to
 // the centre of the tread, including single wheels on bikes and CNGs.
 inline int axleMesh(int model, int end)
@@ -551,6 +552,7 @@ struct Driver
     bool braking = false;
     bool schoolRun = false;
     float acceleration = 0; // filtered longitudinal acceleration for suspension pitch (m/s²)
+    float steering = 0; // front wheel angle in radians
     bool wantsHorn() const { return conflict > 0 && conflict >= patience; }
 };
 struct Vehicle

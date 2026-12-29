@@ -156,6 +156,7 @@ struct Scene
     vector<int> openedFlats{};
     void drawTransfer();
     void followCamera();
+    float streetClearance(V3 anchor, V3 ray) const;
     void clearOverhead(V3 anchor);
     void clearCrowd();
     void interiorCamera(int shell, V3 feet, float yaw, float zoom);

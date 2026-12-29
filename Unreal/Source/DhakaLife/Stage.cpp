@@ -1,6 +1,7 @@
 #include "Stage.h"
 #include "ProfilingDebugging/CsvProfiler.h"
 #include "CastPortrait.h"
+#include "Apartment.h"
 #include "StreetContact.h"
 #include "RHITypes.h"
 #include "RoomLayout.h"
@@ -181,7 +182,7 @@ void FDhakaStage::ReadGeometry(int32 Id)
     }
     // Batch traffic bodies, rolling axles, occupants and lamps as well as street furniture.
     if (!Dhaka::buildingModule(Id) && !Dhaka::streetAddition(Id) && Dhaka::streetModel(Id) > 23 && (Id < 30 || Id > 49) &&
-        (Id < 621 || Id > 695) && (Id < 900 || Id > 908) && (Id < 991 || Id > 998) &&
+        (Id < 621 || Id > Dhaka::SedanRightWheel) && (Id < 900 || Id > 908) && (Id < 991 || Id > 998) &&
         (Id < Dhaka::RoomLayout::Chair || Id > Dhaka::RoomLayout::TeaTable) &&
         (Id < Dhaka::Food::First || Id > Dhaka::Food::Last) &&
         (Id < Dhaka::Condenser || Id > Dhaka::FoodBox))
@@ -242,14 +243,13 @@ void FDhakaStage::ReadGeometry(int32 Id)
 
 // Spread the first street's runtime mesh builds over the walk downstairs.
 // A shortcut outside can still use the regular on-demand load for any missing part.
-void FDhakaStage::PrepareStreet()
+void FDhakaStage::PrepareStreet(bool Loading)
 {
     using namespace Dhaka;
-    if (!Game.avatar.inside || !Game.household.solo() || Game.menus.panel != Panel::None)
+    if (!Loading && (!Game.avatar.inside || !Game.household.solo() || Game.menus.panel != Panel::None))
         return;
     if (!StreetQueued)
     {
-        StreetQueued = true;
         const auto& CityData = Game.city;
         auto Queue = [&](int32 Id)
         {
@@ -258,61 +258,74 @@ void FDhakaStage::PrepareStreet()
             if (CityData.meshes.count(Id))
                 StreetMeshes.AddUnique(Id);
         };
-        // Both queues pop from the end. Give the street priority over the
-        // shared cafe props that would otherwise load together on entry.
-        for (int32 Id : {RoomLayout::Chair, RoomLayout::Cup, RoomLayout::Teapot, RoomLayout::Succulent,
-                         RoomLayout::Planter, RoomLayout::Foliage, RoomLayout::Jug, RoomLayout::CeramicVase,
-                         RoomLayout::TeaTable})
-            Queue(Id);
-        // Shared vehicles, trees, street furniture and shop fittings.
-        for (const auto& Entry : CityData.meshes)
+        if (Loading)
         {
-            const int32 Id = Entry.first;
-            if ((Id >= 30 && Id <= 49) || (Id >= 903 && Id <= GroceryBag) || (Id >= 621 && Id <= 695) ||
-                treeVariant(Id) || (Id >= 717 && Id <= 720) || (Id >= 817 && Id <= 820) ||
-                streetAddition(Id) || (Id >= Condenser && Id <= ReverseLamp) || Id == SetbackSlab)
-                Queue(Id);
-        }
-        const auto Home = Game.household.profile.entrance;
-        const int32 X = FMath::FloorToInt(Home.X / 16), Y = FMath::FloorToInt(Home.Y / 16);
-        for (int32 I = X - 2; I <= X + 2; ++I)
-            for (int32 J = Y - 2; J <= Y + 2; ++J)
+            // Building the shared meshes while the apartment is visible
+            // can grow the Mac Metal heap by 512 MiB in one frame. Upload
+            // these once during world loading, before the player can move.
+            for (int32 Id = 1; Id <= 20; ++Id)
+                if (CityData.images.count(Id))
+                    StreetTextures.AddUnique(Id);
+            StreetTextures.Add(-2);
+            // Shared vehicles, trees, street furniture and shop fittings.
+            for (const auto& Entry : CityData.meshes)
             {
-                auto BlockIt = CityData.blocks.find({I, J});
-                if (BlockIt == CityData.blocks.end())
-                    continue;
-                for (auto* Tile : BlockIt->second.roadOwners)
-                    StreetRoads.AddUnique(Tile);
-                for (int32 Index : BlockIt->second.sites)
-                {
-                    int32 Id = CityData.sites[Index].model;
-                    if (Id > 22)
-                        continue;
+                const int32 Id = Entry.first;
+                if ((Id >= 30 && Id <= 49) || (Id >= 903 && Id <= GroceryBag) || (Id >= 621 && Id <= Dhaka::SedanRightWheel) ||
+                    treeVariant(Id) || (Id >= 717 && Id <= 720) || (Id >= 817 && Id <= 820) ||
+                    streetAddition(Id) || (Id >= Condenser && Id <= ReverseLamp) || Id == SetbackSlab)
                     Queue(Id);
-                    if (Id > 16)
-                        continue;
-                    auto Plan = CityData.buildings[Index];
-                    Queue(700 + Id);
-                    Queue(800 + Id);
-                    for (int32 Level = 0; Level < 3; ++Level)
-                    {
-                        Queue(Plan.row(Level));
-                        if (int32 Detail = Plan.roofDetail(Level))
-                        {
-                            Queue(Detail);
-                            for (int32 Floor = 1; Floor < Plan.floors && Floor < 3; ++Floor)
-                                Queue(Plan.row(Level, Floor));
-                        }
-                    }
-                    Queue(Plan.roof());
-                    Queue(Plan.roof() + 10);
-                }
             }
-        Queue(26);
-        StreetTextures.Add(-2);
+        }
+        else
+        {
+            StreetQueued = true;
+            // Both queues pop from the end. Give the street priority over the
+            // shared cafe props that would otherwise load together on entry.
+            for (int32 Id : {RoomLayout::Chair, RoomLayout::Cup, RoomLayout::Teapot, RoomLayout::Succulent,
+                             RoomLayout::Planter, RoomLayout::Foliage, RoomLayout::Jug, RoomLayout::CeramicVase,
+                             RoomLayout::TeaTable})
+                Queue(Id);
+            const auto Home = Game.household.profile.entrance;
+            const int32 X = FMath::FloorToInt(Home.X / 16), Y = FMath::FloorToInt(Home.Y / 16);
+            for (int32 I = X - 2; I <= X + 2; ++I)
+                for (int32 J = Y - 2; J <= Y + 2; ++J)
+                {
+                    auto BlockIt = CityData.blocks.find({I, J});
+                    if (BlockIt == CityData.blocks.end())
+                        continue;
+                    for (auto* Tile : BlockIt->second.roadOwners)
+                        StreetRoads.AddUnique(Tile);
+                    for (int32 Index : BlockIt->second.sites)
+                    {
+                        int32 Id = CityData.sites[Index].model;
+                        if (Id > 22)
+                            continue;
+                        Queue(Id);
+                        if (Id > 16)
+                            continue;
+                        auto Plan = CityData.buildings[Index];
+                        Queue(700 + Id);
+                        Queue(800 + Id);
+                        for (int32 Level = 0; Level < 3; ++Level)
+                        {
+                            Queue(Plan.row(Level));
+                            if (int32 Detail = Plan.roofDetail(Level))
+                            {
+                                Queue(Detail);
+                                for (int32 Floor = 1; Floor < Plan.floors && Floor < 3; ++Floor)
+                                    Queue(Plan.row(Level, Floor));
+                            }
+                        }
+                        Queue(Plan.roof());
+                        Queue(Plan.roof() + 10);
+                    }
+                }
+            Queue(26);
+        }
     }
     // Texture decoding and mesh creation each finish atomically on the game thread.
-    const double Deadline = FPlatformTime::Seconds() + .0015;
+    const double Deadline = Loading ? TNumericLimits<double>::Max() : FPlatformTime::Seconds() + .0015;
     while (!StreetTextures.IsEmpty() && FPlatformTime::Seconds() < Deadline)
         ReadTexture(StreetTextures.Pop(EAllowShrinking::No));
     while (!StreetMeshes.IsEmpty() && FPlatformTime::Seconds() < Deadline)
@@ -405,9 +418,32 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
         const auto Wind = WindParameters();
         const auto Upright = FVector(Wind.R * .21f, Wind.G * .21f, 1);
         const float Open = FMath::SmoothStep(.10f, .27f, Game.sim.weather.rain);
+        // Keep the grip at the wrist. Tip the player's canopy away from
+        // the shoulder lens, lifting its near edge out of the sightline.
+        const float Side = D.actorKey.first == Dhaka::Role::Player ? Game.avatar.shoulderOffset : 0;
+        const FVector Tilt = Camera->GetActorRightVector() * (-.27f * Side);
         Transform.SetTranslation(Hand + Carrier->GetComponentTransform().TransformVector(FVector(-5, 0, -9)));
-        Transform.SetRotation(FRotationMatrix::MakeFromZ(Upright).ToQuat());
-        Transform.SetScale3D(FVector(Open, Open, .69) * (Carrier->GetComponentScale().Z / .195f));
+        Transform.SetRotation(FRotationMatrix::MakeFromZ(Upright + Tilt).ToQuat());
+        const double SizeFactor = Carrier->GetComponentScale().Z / .195;
+        double Spread = Open;
+        if (D.actorKey.first != Dhaka::Role::Player && Game.avatar.shoulderTight > .01f)
+        {
+            // Test the actual wrist pose. A passer-by outside the camera
+            // sweep can still push a 16.6 cm canopy through the lens.
+            const FVector Crown = Transform.TransformPositionNoScale(FVector(0, 0, 20 * SizeFactor));
+            const FVector Offset = Crown - Camera->GetActorLocation();
+            const double Depth = FVector::DotProduct(Offset, Camera->GetActorForwardVector());
+            // Fold the canopy smoothly while it crosses the near plane.
+            // Keep the shaft seated in the hand and distant umbrellas open.
+            if (Depth < 36 && Offset.SizeSquared() < 55 * 55)
+            {
+                const double Clearance = FMath::Max(Depth, Offset.Size() - 19);
+                Spread *= FMath::SmoothStep(12., 36., Clearance);
+                if (Spread < .01)
+                    return;
+            }
+        }
+        Transform.SetScale3D(FVector(Spread, Spread, .69) * SizeFactor);
     }
     if (!Meshes.Contains(D.Id))
         ReadGeometry(D.Id);
@@ -417,7 +453,7 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
     // Exterior variants share a model-specific finish even without an atlas.
     const bool VehicleFinish = D.Id == 21 || D.Id == 23 || D.Id == 49 || D.Id == 907 || D.Id == 908 ||
         (D.Id >= 30 && D.Id <= 46) ||
-        D.Id == 621 || (D.Id >= 630 && D.Id <= 643) || (D.Id >= 650 && D.Id <= 695);
+        D.Id == 621 || (D.Id >= 630 && D.Id <= 643) || (D.Id >= 650 && D.Id <= Dhaka::SedanRightWheel);
     const int32 Key = Outdoor ? 1000 + Model : VehicleFinish ? 3000 + D.Texture : D.Texture;
     const bool IsRoad = D.Id >= 1000;
     if (!IsRoad && !Materials.Contains(Key))
@@ -460,7 +496,7 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
             Part->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
         }
         Part->SetCanEverAffectNavigation(false);
-        Part->SetCastShadow(!D.Ground && D.Id < 1000);
+        Part->SetCastShadow(!D.Ground && D.Id < 1000 && D.Id != Dhaka::Apartment::Skyline);
         Part->RegisterComponent();
         M.Pool.Add(Part);
     }

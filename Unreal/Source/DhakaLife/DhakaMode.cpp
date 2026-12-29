@@ -462,6 +462,8 @@ bool FDhakaStage::Start()
     Game.levels = SavedLevels;
     SetupWorld();
     Materials.Add(-11, TStrongObjectPtr<UMaterialInterface>(UMaterialInstanceDynamic::Create(Glass, WorldRoot)));
+    if (FApp::CanEverRender() && !OnlineView)
+        PrepareStreet(true);
     if (SmokeFrame >= 0)
         CheckAnimation();
     return true;
@@ -2392,7 +2394,7 @@ void FDhakaStage::Tick(float Dt)
             {
                 return D.character || D.actorKey.first == Role::Shop || D.Id == GroceryBag ||
                        D.Id == 21 || (D.Id >= 27 && D.Id <= 49) ||
-                       (D.Id >= 621 && D.Id <= 695) || (D.Id >= 903 && D.Id <= 908) || D.Id == ReverseLamp;
+                       (D.Id >= 621 && D.Id <= Dhaka::SedanRightWheel) || (D.Id >= 903 && D.Id <= 908) || D.Id == ReverseLamp;
             });
             constexpr int Fleet[] = {TrafficMotorcycle, 30, 37, 36, TrafficMotorcycle, 30};
             constexpr int TransitFleet[] = {36, 30, 21, 36, 21, 30};

@@ -148,7 +148,7 @@ class FDhakaStage
     TArray<int32> StreetMeshes, StreetTextures;
     TArray<Dhaka::Block*> StreetRoads;
     bool StreetQueued = false;
-    void PrepareStreet();
+    void PrepareStreet(bool Loading = false);
     TMap<int32, TStrongObjectPtr<UMaterialInterface>> Materials;
     TArray<FLabel> Labels;
     FSound Sounds[Dhaka::Audio::Count];

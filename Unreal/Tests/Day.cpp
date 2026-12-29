@@ -217,6 +217,10 @@ struct Day
     void board()
     {
         auto& car = g.player.sedan;
+        // Cross the pavement after the first wave of dry traffic.
+        if (g.sim.weather.rain < .5f)
+            for (int i = 0; i < 15; ++i)
+                tick(.2f);
         move(car.pos + car.dir.side() * .37f, .055f);
         key(8);
         assert(a.driving);
@@ -229,6 +233,12 @@ struct Day
         auto& city = g.city;
         auto pos = [&]() { return car.pos * (1 / Units); };
         auto steering = [&]() { return std::remainder(car.dir.yaw() - Banasree::axis(1).yaw(), 360.f); };
+        // Let the approaching rickshaw clear the dry junction. In the
+        // monsoon we can pull out first and cruise more slowly.
+        bool raining = g.sim.weather.rain > .5f;
+        if (!raining)
+            for (int i = 0; i < 15; ++i)
+                tick(.2f);
         // Back onto Avenue 03, then pull forward to head west on Road 5.
         for (int i = 0; i < 140 && steering() < 86; ++i)
         {
@@ -282,9 +292,10 @@ struct Day
                     aim = aim + (road[j + 1] - road[j]).unit() * (9 - left);
                 // Pass the stopped queue on the two approach links and
                 // keep left on the wider road alongside the lake.
-                aim = aim + axis.side() * (j == 12 || j == 13 ? 4.12f : j >= 21 ? -7.9f : -1.85f);
+                float lane = j == 1 ? -1.85f : -2.25f;
+                aim = aim + axis.side() * (j == 12 || j == 13 ? 4.12f : j >= 21 ? -5.f : lane);
                 float delta = std::remainder((aim - pos()).yaw() - car.dir.yaw(), 360.f);
-                float target = std::min(14.f, std::sqrt(8 * left + 16));
+                float target = std::min(raining ? 8.f : 14.f, std::sqrt(8 * left + 16));
                 float pedal = std::min(1.f, target / (16 * g.sim.weather.trafficFactor()));
                 tick(.2f, pedal, std::clamp(delta / 32.f, -1.f, 1.f));
                 if (car.driver.velocity == 0)
@@ -326,7 +337,9 @@ struct Day
             // Relax the intermediate waypoint only, never the final door.
             if (stuck > 8 && diff.length() < 1.f && radius > .4f)
                 return;
-            float angle = stuck > 8 ? (stuck % 60 < 27 ? 77.f : -77.f) : 0;
+            // Give the walker enough time to get around a full car
+            // before trying the other side of a stopped queue.
+            float angle = stuck > 8 ? (stuck % 120 < 65 ? 77.f : -77.f) : 0;
             a.yaw = diff.yaw() + angle;
             tick(.1f, 1, 0, true);
             float remaining = (goal - a.center).length();

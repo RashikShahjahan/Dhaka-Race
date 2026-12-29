@@ -278,6 +278,18 @@ void City::loadData(const string& data, vector<Citizen>& people)
     }
     r.bytes(bones.data(), sizeof(bones));
     require(r.num() == 0x31444e45);
+    // The archive combines the two front tyres in a single rolling
+    // axle. Keep that draw for traffic and split the sedan for steering.
+    const auto& front = meshes.at(axleMesh(38, 1));
+    for (int id : {SedanLeftWheel, SedanRightWheel})
+    {
+        auto& wheel = meshes[id];
+        wheel = front;
+        wheel.tris.clear();
+        for (size_t t = 0; t < front.tris.size(); t += 3)
+            if ((front.verts[front.tris[t]].X < 0) == (id == SedanLeftWheel))
+                wheel.tris.insert(wheel.tris.end(), front.tris.begin() + t, front.tris.begin() + t + 3);
+    }
     mapSuppliers();
     dressStreets(signs);
     for (auto& s : sites)

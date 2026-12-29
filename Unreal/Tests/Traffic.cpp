@@ -1,6 +1,7 @@
 #include "Life.h"
 #include "Pavement.h"
 #include "Rickshaw.h"
+#include "Road5.h"
 #include "TrafficPreview.h"
 #include <cassert>
 #include <iostream>
@@ -132,6 +133,20 @@ static void streetTests()
     }
     seatingTests(g, kerb);
     g.avatar.center = {30, 30};
+    // Stepping out or going inside must not open the lane through a car.
+    for (bool inside : {false, true})
+    {
+        g.avatar.inside = inside;
+        g.player.sedan = vehicle(38, 125);
+        traffic = {vehicle(37, 90)};
+        traffic.front().driver.velocity = 6;
+        step(100);
+        auto& follower = traffic.front();
+        float separation = (g.player.sedan.pos - follower.pos).dot(follower.dir);
+        assert(separation > .76f && separation < 1 && follower.driver.velocity == 0);
+    }
+    g.avatar.inside = false;
+    g.player.sedan = {};
     for (int model : {TrafficMotorcycle, 21})
     {
         // Only the motorcycle fits between these two queues.
@@ -319,6 +334,119 @@ static void sharedLinkTest()
     assert(traffic[0].distance > 115 && traffic[1].distance < 100);
 }
 
+static void drivingTests(Game& g)
+{
+    auto& car = g.player.sedan;
+    V2 start = Banasree::street(-65, -2), dir = Banasree::axis(-1);
+    Request input;
+    auto reset = [&]()
+    {
+        car = Vehicle{0, 38};
+        car.pos = start;
+        car.dir = dir;
+        g.sim.weather = weatherAt(431);
+        g.transport.traffic.clear();
+        g.transport.buses.clear();
+        g.population.nearby.clear();
+        input = {};
+        input.Dt = 1.f / 60;
+        input.Vertical = 1;
+    };
+    for (int sign : {-1, 1})
+        for (bool across : {false, true})
+        {
+            reset();
+            input.Vertical = sign;
+            Vehicle other{0, 38};
+            other.pos = start + dir * (1.5f * sign);
+            other.dir = across ? dir.side() : dir;
+            g.transport.traffic.push_back(other);
+            for (int n = 0; n < 360; ++n)
+                g.player.drive(input);
+            auto size = g.city.meshes.at(38).size * car.scale();
+            float gap = (other.pos - car.pos).dot(dir) * sign - .5f * (size.Z + (across ? size.X : size.Z));
+            assert(gap >= 0 && gap < .06f && car.driver.velocity == 0);
+            input.Vertical = -sign;
+            for (int n = 0; n < 30; ++n)
+                g.player.drive(input);
+            assert(car.driver.velocity * sign < 0);
+        }
+    // The nose of a turning car can project into the lane even with
+    // both centres well apart. Also check a genuine near miss.
+    for (float offset : {.40f, .65f})
+    {
+        reset();
+        Vehicle other{0, 38};
+        other.pos = start + dir * 1.5f + dir.side() * offset;
+        other.dir = (dir + dir.side()).unit();
+        g.transport.traffic.push_back(other);
+        input.Dt = .25f;
+        car.driver.velocity = 16;
+        for (int n = 0; n < 7; ++n)
+            g.player.drive(input);
+        if (offset < .5f)
+            assert(car.driver.velocity == 0 && (other.pos - car.pos).dot(dir) > .39f);
+        else
+            assert(car.driver.velocity == 16 && (car.pos - other.pos).dot(dir) > .5f);
+    }
+    // A resident steps into the lane while looking for shelter.
+    reset();
+    g.sim.weather.rain = g.sim.weather.wetness = 1;
+    g.population.nearby[0].task = Behaviour::SeekShelter;
+    car.driver.velocity = 8;
+    input.Dt = .1f;
+    for (int n = 0; n < 24; ++n)
+    {
+        g.population.people[0].pos = start + dir * 1.3f + dir.side() * (.38f - .014f * n);
+        g.player.drive(input);
+    }
+    assert(car.driver.velocity == 0 && (g.population.people[0].pos - car.pos).dot(dir) > .48f);
+    for (auto task : {Behaviour::Cross, Behaviour::Walk, Behaviour::SeekShelter, Behaviour::LeaveShelter})
+    {
+        reset();
+        auto& person = g.population.people[0];
+        person.journey = {};
+        person.pos = start + dir * 1.5f;
+        g.population.nearby[0].task = task;
+        for (int n = 0; n < 180; ++n)
+            g.player.drive(input);
+        float gap = (person.pos - car.pos).dot(dir);
+        assert(gap > .48f && gap < .56f && car.driver.velocity == 0);
+    }
+    for (int fps : {10, 30, 60, 120})
+        for (bool wet : {false, true})
+        {
+            reset();
+            g.sim.weather.wetness = wet ? 1 : 0;
+            car.driver.velocity = 16;
+            input.Vertical = -1;
+            input.Dt = 1.f / fps;
+            for (int i = 0; i < 2 * fps && car.driver.velocity > 0; ++i)
+                g.player.drive(input);
+            float expected = 16 * 16 / (24.f * (wet ? .74f : 1.f));
+            assert(car.driver.velocity == 0 && std::abs(car.driver.rolling / Units - expected) < .02f);
+        }
+    for (int side : {-1, 1})
+    {
+        reset();
+        car.pos = Banasree::street(-65, 0);
+        car.driver.velocity = 8;
+        input.Horizontal = side;
+        for (int n = 0; n < 120; ++n)
+        {
+            g.player.drive(input);
+            assert(car.driver.velocity > 0);
+            for (int axle : {0, 1})
+            {
+                const auto& wheels = g.city.meshes.at(axleMesh(38, axle));
+                V2 hub = car.pos + car.dir * (wheels.pivot.Z * car.scale());
+                for (int sign : {-1, 1})
+                    assert(isAsphalt(g.city.streetHeight(hub + car.dir.side() * (sign * halfTrack(wheels) * car.scale()))));
+            }
+        }
+    }
+}
+
 static void parkingTests(Game& g)
 {
     auto& city = g.city;
@@ -474,6 +602,34 @@ static void drawTests(const char* data)
         assert(draws[0].Id == 600 + model);
         const bool printed = (model >= 30 && model <= 35) || (model >= 37 && model <= 42);
         assert(draws[0].Texture == (printed ? 30 : 0));
+        if (model == 38)
+        {
+            const auto straight = draws[2];
+            const auto& front = g.city.meshes.at(axleMesh(38, 1));
+            assert(g.city.meshes.at(SedanLeftWheel).tris.size() + g.city.meshes.at(SedanRightWheel).tris.size()
+                   == front.tris.size());
+            for (float turn : {-.48f, .48f})
+            {
+                d.steering = turn;
+                d.rolling = .37f;
+                render();
+                for (int i : {0, 1})
+                {
+                    const auto& wheel = draws[2 + i];
+                    assert(wheel.Id == (i ? SedanRightWheel : SedanLeftWheel));
+                    auto centre = [&](const Draw& part)
+                    {
+                        return part.Origin + part.X * ((i ? 1.f : -1.f) * halfTrack(front))
+                               + part.Y * (front.pivot.Y + front.size.Y * .5f) + part.Z * front.pivot.Z;
+                    };
+                    V3 offset = centre(wheel) - centre(straight);
+                    assert(offset.dot(offset) < 1e-8f);
+                    assert(std::abs(wheel.X.dot(straight.Z) + std::sin(turn)) < .001f);
+                }
+            }
+            d = {};
+            render();
+        }
         auto original = draws[1];
         auto& axle = g.city.meshes.at(original.Id);
         auto hub = [&](const Draw& draw)
@@ -559,6 +715,7 @@ static void drawTests(const char* data)
     g.avatar.transfer = {};
     parkingTests(g);
     pickupTests(g);
+    drivingTests(g);
 }
 
 int main(int argc, char** argv)

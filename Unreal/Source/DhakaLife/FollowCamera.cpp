@@ -163,6 +163,32 @@ void Scene::followCamera()
     ray = (ray + at(right * (length * side))) * (1 / std::sqrt(1 + side * side));
     if (focus > 0)
         view(anchor, avatar.yaw - 20 * focus * avatar.shoulderOffset, pitch, span, false);
+    Boom boom{anchor, ray, .035f, streetClearance(anchor, ray)};
+    // A narrow post can catch just the shoulder ray. Sweep alternatives
+    // before retracting into the player. Restore the shoulder gradually.
+    if (boom.fraction * length < .20f && std::abs(side) > .01f && focus == 0)
+    {
+        const float original = avatar.shoulderOffset;
+        for (float offset : {0.f, -side})
+        {
+            V3 alternate = (camera.Position - anchor + at(right * (length * offset))) *
+                           (1 / std::sqrt(1 + offset * offset));
+            float clearance = streetClearance(anchor, alternate);
+            if (clearance > boom.fraction)
+            {
+                boom.ray = alternate;
+                boom.fraction = clearance;
+                avatar.shoulderOffset = original * (offset / side);
+                if (clearance * length >= .20f)
+                    break;
+            }
+        }
+    }
+    camera.Position = boom.resolve(avatar.armLength, frameDt);
+}
+
+float Scene::streetClearance(V3 anchor, V3 ray) const
+{
     Boom boom{anchor, ray, .035f};
     for (int x = -1; x <= 1; ++x)
         for (int y = -1; y <= 1; ++y)
@@ -231,7 +257,7 @@ void Scene::followCamera()
     const auto& parked = player.sedan;
     if (parked.model)
         boom.box(parked.pos, parked.dir, city.meshes.at(parked.model).size * parked.scale(), .04f);
-    camera.Position = boom.resolve(avatar.armLength, frameDt);
+    return boom.fraction;
 }
 
 // Use this frame's actual pedestrians after pavement avoidance and pairing.
