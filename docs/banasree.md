@@ -1184,3 +1184,21 @@ All 1,577 daylight and 1,786 rain replay records matched within each pair except
 Without profiling, M4 daylight recorded 13.37 ms outdoor p95 and no pauses over 50 ms. Three High rain runs with three compression workers met the route, driving and memory budgets and matched all replay records outside timing and memory. The first run with sharing recorded 25.73 ms outdoor p95 with pauses of 141 and 66 ms on frames 354 and 642. The control recorded 25.47 ms with no pauses over 50 ms. The repeat with sharing recorded 24.81 ms with pauses of 53 and 179 ms on frames 548 and 904. Frames 354 and 642 took 14.90 and 20.74 ms on the repeat. The pauses on foot remain unresolved.
 
 A separate profiled pair with three workers measured 38.99% background CPU with sharing off and 38.88% with it on. Median outdoor character CPU fell from 2.60 to 1.93 ms and p95 fell from 5.00 to 3.77 ms. Outdoor frame p95 went from 25.54 to 26.77 ms. Each launch had one outdoor interval above 50 ms. The control took 54.03 ms at the corner. The shared run took 139.92 ms on drive frame 1106, with 3.93 ms in character drawing and zero shared walkers on the aligned sample. The profile does not identify the cause of the earlier walking pauses.
+
+## Mac shadow culling
+
+Mac now sets `r.Shadow.RadiusThreshold=0.065`. Unreal skips drawing objects with small projected bounds into dynamic shadow maps earlier as the camera moves away. Their visible meshes remain. The shadow map resolution, cascade ranges, light counts and contact shadows are unchanged. A small object’s shadow can disappear sooner, especially in motion.
+
+The following Road 5 shoulder replays used the High profile at 1440 × 900 on a 16 GiB M4. Each row compares one packaged Development run before and one after with `--gpu-stats`. Times are outdoor median / p95 in milliseconds. Shadow depth is the GPU cost of drawing shadow maps, one part of each frame.
+
+| Condition | Shadow depth before | Shadow depth after | Frame before | Frame after | Background CPU before → after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Day | 2.08 / 3.26 | 1.67 / 2.83 | 13.08 / 14.32 | 12.72 / 14.32 | 17.02% → 19.01% |
+| Rain | 3.01 / 4.77 | 2.39 / 3.77 | 17.62 / 21.05 | 16.37 / 19.66 | 16.93% → 11.88% |
+| Night | 3.44 / 5.00 | 3.18 / 4.37 | 16.18 / 18.75 | 16.34 / 18.19 | 10.48% → 11.68% |
+
+All 4,945 replay records matched within pairs outside timing and peak memory. No run switched to reduced effects. Shadow depth improved in all three conditions. Overall median frame time improved in daylight and rain and rose slightly at night. Background load varied between launches, so the frame time changes cannot be attributed entirely to shadow culling.
+
+Across nine matched gate, pavement and driving screenshots, the largest mean absolute pixel difference was 0.017% of full scale at the rainy gate. Still images cannot rule out shadow popping. The only outdoor pause over 50 ms in the table was 69.87 ms at that gate on frame 270. A repeat took 27.78 ms there and 51.71 ms on drive frame 1305. It switched to reduced effects twice, so its 2.03 ms median shadow depth is excluded from the comparison.
+
+Unprofiled M4 sunset had one 74.24 ms driving frame and no pauses over 50 ms on repeat. With three compression workers, two unprofiled High rain runs met the route, driving and memory budgets at 46.93% and 41.11% estimated background CPU. Both switched to reduced effects four times. Outdoor p95 was 36.69 and 27.13 ms, with 13 and 2 frames over 50 ms respectively. The longest pause was 160.03 ms on the return walk. The cause of these intermittent stalls remains unresolved.

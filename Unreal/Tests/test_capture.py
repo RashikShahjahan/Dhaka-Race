@@ -352,6 +352,16 @@ class CaptureTest(unittest.TestCase):
                 self.assertNotIn('done', engine['legs'])
                 self.assertEqual(csv.field_size_limit(), limit)
 
+    def test_outdoor_shadow_timing(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'engine.csv'
+            path.write_text('FrameTime,GameThreadTime,RenderThreadTime,GPUTime,GPU/ShadowDepths\n'
+                            '11,1,2,10,9\n12,1,2,10,8\n13,1,2,10,2\n14,1,2,10,3\n15,1,2,10,6\n16,1,2,10,10\n')
+            rows = [dict(frame=i, leg=leg, ms=i + 10 if i != 2 else '')
+                    for i, leg in enumerate(('apartment', 'gate', 'drive', 'drive', 'return', 'done'), 1)]
+            engine = capture['engine_stats'](path, rows)
+            self.assertEqual(engine['outdoor_shadow_depth'], dict(samples=3, median_ms=3, p95_ms=6))
+
     def test_engine_stats_reject_mismatched_profile(self):
         rows = [dict(frame=str(i), leg='drive', ms='11') for i in range(1, 25)]
         with TemporaryDirectory() as tmp:

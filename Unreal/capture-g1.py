@@ -28,6 +28,8 @@ PROFILES = {'M4': ('75.0', '1'), 'High': ('100.0', '0')}
 BUDGETS = {'M4': (25, 33.33), 'High': (40, 50)}
 SHOTS = ('apartment', 'gate', 'handoff', 'counter', 'pavement', 'dining', 'driver', 'driver-next', 'drive')
 SHOULDER_SHOTS = ('portrait', 'apartment', 'door', 'stairs', *SHOTS[1:])
+ON_FOOT = frozenset(('gate', 'walk', 'handoff', 'corner', 'board', 'return'))
+OUTDOOR = ON_FOOT | {'drive'}
 ENGINE_TIMES = ('GameThreadTime', 'RenderThreadTime', 'GPUTime', 'GPU/ShadowDepths')
 
 
@@ -123,9 +125,7 @@ def slow_frames(rows):
 
 def outdoor_stats(rows, *, on_foot=False):
     """Pool measured street frames, keeping indoor and shutdown spikes in the route report."""
-    legs = {'gate', 'walk', 'handoff', 'corner', 'board', 'return'}
-    if not on_foot:
-        legs.add('drive')
+    legs = ON_FOOT if on_foot else OUTDOOR
     street = [r for r in rows if r['leg'] in legs and r['ms']]
     result = stats(street)
     times = sorted(float(r['ms']) for r in street)
@@ -179,7 +179,13 @@ def engine_stats(path, rows):
             legs[leg]['GameThread/DhakaDrawPerson'] = percentiles(s['GameThread/DhakaDrawPerson'] for s in samples)
         if 'DhakaSharedPoses' in crowd:
             legs[leg]['shared_walkers_median'] = statistics.median(s['DhakaSharedPoses'] for s in samples)
-    return dict(frame_offset=offset, median_error_ms=round(error, 4), legs=legs)
+    # Pool individual aligned samples so short legs don't outweigh the drive.
+    shadow = [sample['GPU/ShadowDepths'] for leg, samples in sections.items()
+              if leg in OUTDOOR for sample in samples]
+    result = dict(frame_offset=offset, median_error_ms=round(error, 4), legs=legs)
+    if shadow:
+        result['outdoor_shadow_depth'] = dict(samples=len(shadow), **percentiles(shadow))
+    return result
 
 
 def budget_misses(profile, route, drive, peak_bytes):
@@ -431,6 +437,8 @@ def run_replays(args, out):
             print(result['route'], result['peak_mib'], 'MiB', flush=True)
             print('Outdoors', result['outdoor'], flush=True)
             print('Outdoors on foot', result['outdoor_on_foot'], flush=True)
+            if 'outdoor_shadow_depth' in result.get('engine', {}):
+                print('Outdoor GPU shadow depth', result['engine']['outdoor_shadow_depth'], flush=True)
             if 'return' in result['legs']:
                 print('Return walk', result['legs']['return'], flush=True)
             if 'reduced_effects_intervals' in result:
