@@ -2,6 +2,7 @@
 #include "DhakaAnim.h"
 #include "DhakaPersonMesh.h"
 #include "Cast.h"
+#include "CastPose.h"
 #include "Stairs.h"
 #include "StreetDetail.h"
 #include "Misc/App.h"
@@ -234,14 +235,15 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     const bool WasDistant = Person.WalkerPose != INDEX_NONE;
     int32 Pose = INDEX_NONE;
     bool Defer = false;
+    const float Depth = (D.Origin - Scene.camera.Position).dot(Scene.camera.Forward);
+    const float Span = 2 * Depth * FMath::Tan(FMath::DegreesToRadians(.5f * Scene.camera.Fov));
+    const float Pixels = !Scene.camera.Ortho && Span > 0 ? Scene.screen.Y * 1.8f * D.Y.Y / Span : MAX_flt;
+    const float Detail = Dhaka::Cast::detail(Pixels, Player);
     if (ActorRole == Dhaka::Role::Walker && !NewAction &&
         (Motion.clip == Dhaka::Clip::Walk || Motion.clip == Dhaka::Clip::Idle) &&
         Motion.carry == Person.Carry && Motion.bag == Person.Bag &&
         Game.menus.panel == Dhaka::Panel::None && !Scene.camera.Ortho)
     {
-        const float Depth = (D.Origin - Scene.camera.Position).dot(Scene.camera.Forward);
-        const float Span = 2 * Depth * FMath::Tan(FMath::DegreesToRadians(.5f * Scene.camera.Fov));
-        const float Pixels = Span > 0 ? Scene.screen.Y * 1.8f * D.Y.Y / Span : MAX_flt;
         Background = StreetLoad.busy && Pixels < 112;
         if (!WalkerPoses.IsEmpty())
             Pose = Dhaka::WalkerPoses::select(ActorRole, Motion, Pixels, WasDistant);
@@ -264,6 +266,8 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
         Person.WalkerPose = Pose;
         if (!WasDistant)
         {
+            Person.Material->SetVectorParameterValue(TEXT("Expression"), FLinearColor::Transparent);
+            Person.Expressive = false;
             Person.Material->SetVectorParameterValue(TEXT("HeadUp"), FLinearColor::Transparent);
             Person.Material->SetVectorParameterValue(TEXT("HeadSide"), FLinearColor::Transparent);
         }
@@ -434,6 +438,15 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
         Delta = .4f;
     // Component ticking is disabled. Consume the renderer's screen-size
     // selection here before refreshing the bones for the selected LOD.
+    if (RigPreview && ActorRole == Role::Resident)
+    {
+        const int Shot = (SmokeFrame - 1) / 20;
+        // Pin each LOD in the last pair for a like-for-like silhouette comparison.
+        Mesh->SetForcedLOD(Shot == 4 ? 2 : Shot == 5 ? 1 : 0);
+        if (SmokeFrame % 20 == 16)
+            UE_LOG(LogTemp, Display, TEXT("Dhaka G26 shot %d resident %d design %d pixels %.1f detail %.3f LOD %d"),
+                   Shot, D.actorKey.second, D.Id - 50, Pixels, Detail, Mesh->GetForcedLOD());
+    }
     Mesh->UpdateLODStatus();
     Mesh->TickAnimation(Delta, false);
     Mesh->RefreshBoneTransforms();
@@ -471,27 +484,28 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
             UE_LOG(LogTemp, Error, TEXT("Dhaka passenger missed the bench or footboard"));
     }
 
-    // Curl fingers independently around a handle or phone. Leave the
-    // palm open for the saucer and forehead wipe. Clear a pooled grip.
+    // A pooled hand may still have the previous actor's grip, even
+    // after a run of shared poses where displacement was disabled.
     if (GeneratedCast)
     {
-        auto FingerPose = [&](int Side, FName Joint, FName Palm, FName Up, double Amount)
+        auto FingerPose = [&](int Side, FName Joint, FName Palm, FName Up, FName Curls)
         {
-            if (!Changed && Amount < .001 && PreviousBody.Grip[Side] < .001 && !PreviousBody.Waving)
+            const bool Open = Side && (Body.Wiping || ActorRole == Role::Shop || Motion.clip == Clip::Order);
+            const auto Fingers = Dhaka::Cast::fingers(Side, Motion.carry, Body.Grip[Side], Open,
+                                                   Body.Waving, Motion.activityTime) * Detail;
+            const bool Active = FMath::Abs(Fingers.thumb) > .001f || Fingers.spread > .001f;
+            if (!Active && !Person.Flexed[Side])
                 return;
+            Person.Flexed[Side] = Active;
             const FTransform Hand = Mesh->GetSocketTransform(Joint);
             const FVector Inward = Hand.GetScaledAxis(EAxis::Y) * (Side ? -1. : 1.);
             const FVector Vertical = Hand.GetScaledAxis(EAxis::Z);
-            Person.Material->SetVectorParameterValue(Palm, FLinearColor(Inward.X, Inward.Y, Inward.Z, Amount));
-            Person.Material->SetVectorParameterValue(Up, FLinearColor(Vertical.X, Vertical.Y, Vertical.Z, 0));
+            Person.Material->SetVectorParameterValue(Palm, FLinearColor(Inward.X, Inward.Y, Inward.Z, Fingers.thumb));
+            Person.Material->SetVectorParameterValue(Up, FLinearColor(Vertical.X, Vertical.Y, Vertical.Z, Fingers.spread));
+            Person.Material->SetVectorParameterValue(Curls, FLinearColor(Fingers.index, Fingers.middle, Fingers.ring, Fingers.little));
         };
-        FingerPose(0, TEXT("hand_l"), TEXT("LeftPalm"), TEXT("LeftUp"), Body.Grip[0]);
-        double Curl = Body.Grip[1] * (Motion.carry == Carry::Umbrella ? 1. : .75);
-        if (Body.Wiping || ActorRole == Role::Shop || Motion.clip == Clip::Order)
-            Curl = 0;
-        if (Body.Waving)
-            Curl = .09 * (1. + FMath::Sin(Motion.activityTime * 12.));
-        FingerPose(1, TEXT("hand_r"), TEXT("RightPalm"), TEXT("RightUp"), Curl);
+        FingerPose(0, TEXT("hand_l"), TEXT("LeftPalm"), TEXT("LeftUp"), TEXT("LeftFingers"));
+        FingerPose(1, TEXT("hand_r"), TEXT("RightPalm"), TEXT("RightUp"), TEXT("RightFingers"));
     }
 
     // Drive only the selected speaker's mouth from the dialogue playhead.
@@ -531,11 +545,18 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
         Glance = Expression == 1 ? -.28f : 0.f;
         Mouth = Expression == 3 ? .85f : 0.f;
     }
+    if (GeneratedCast && (Detail > 0 || Person.Expressive))
+    {
+        const auto Face = Dhaka::Cast::expression(Smile, Mouth, Glance, Blink);
+        Person.Material->SetVectorParameterValue(TEXT("Expression"),
+            FLinearColor(Face.leftBrow, Face.rightBrow, Face.squint, Face.jaw) * Detail);
+        Person.Expressive = Detail > 0;
+    }
     Person.Material->SetVectorParameterValue(TEXT("HeadUp"), Direction(EAxis::Z, Mouth));
     Person.Material->SetVectorParameterValue(TEXT("HeadSide"), Direction(EAxis::Y, Smile));
     Person.Material->SetVectorParameterValue(TEXT("Motion"),
         FLinearColor(Motion.phase, Motion.clip == Clip::Walk ? 1 + Motion.jog + Motion.sprint : 0,
-                     Transform.GetScale3D().Z, 0));
+                     Transform.GetScale3D().Z, Detail));
     // Keep the same gaze in close-ups and gameplay. Compensate for the
     // new resting pitch so the eyes still settle on the action.
     if (Lead || GeneratedCast)
@@ -620,14 +641,16 @@ void FDhakaStage::CheckAnimation()
     {
         if (!GeneratedCast)
             return;
-        FLinearColor L, R;
+        FLinearColor L, R, Curls;
         auto* Paint = People.at(Probe.actorKey).Material;
         if (!Paint->GetVectorParameterValue(FMaterialParameterInfo(TEXT("LeftPalm")), L) ||
             !Paint->GetVectorParameterValue(FMaterialParameterInfo(TEXT("RightPalm")), R) ||
+            !Paint->GetVectorParameterValue(FMaterialParameterInfo(TEXT("RightFingers")), Curls) ||
+            !Curls.Equals(RightAmount != 0 ? FLinearColor(.5f, .68f, .74f, .87f) : FLinearColor::Transparent) ||
             !FMath::IsNearlyEqual(L.A, LeftAmount) || !FMath::IsNearlyEqual(R.A, RightAmount))
             UE_LOG(LogTemp, Error, TEXT("Dhaka finger pose check failed"));
     };
-    CheckGrip(1, .75f);
+    CheckGrip(.88f, -.385f);
     State.carry = Dhaka::Carry::None;
     State.bag = false;
     State.jog = State.sprint = 1;
@@ -701,9 +724,16 @@ void FDhakaStage::CheckAnimation()
             FVector::Dist(Socket(TEXT("hand_r")).GetLocation(), FVector(-23, 23, 116)) > 2 ||
             Socket(TEXT("hand_l")).GetLocation().Y > -32)
             UE_LOG(LogTemp, Error, TEXT("Dhaka distant stride or grip check failed"));
-        Probe.Origin.Z = 2;
+        Probe.Origin.Z = 1.5f;
         Walker.phase = .5f;
+        Walker.smile = .5f;
         DrawPerson(Probe, FTransform(Base));
+        FLinearColor Digits, Face;
+        if (!Person.Material->GetVectorParameterValue(FMaterialParameterInfo(TEXT("RightFingers")), Digits) ||
+            !Digits.Equals(FLinearColor(.85f, .98f, 1, .94f)) ||
+            !Person.Material->GetVectorParameterValue(FMaterialParameterInfo(TEXT("Expression")), Face) ||
+            !FMath::IsNearlyEqual(Face.B, .5f))
+            UE_LOG(LogTemp, Error, TEXT("Dhaka nearby finger or cheek controls failed"));
         if (Person.WalkerPose != INDEX_NONE || Mesh->GetForcedLOD() || !Mesh->EvaluateWorldPositionOffset() ||
             CastChecked<UDhakaAnim>(Mesh->GetAnimInstance())->StrideTime != .5f)
             UE_LOG(LogTemp, Error, TEXT("Dhaka nearby animation restoration failed"));

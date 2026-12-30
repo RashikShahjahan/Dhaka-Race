@@ -99,6 +99,8 @@ class FDhakaStage
         Dhaka::Carry Carry = Dhaka::Carry::None;
         bool Bag = false;
         bool Saucer = false;
+        bool Flexed[2]{};
+        bool Expressive = false;
     };
     TStrongObjectPtr<UClass> PersonBlueprint;
     TArray<TStrongObjectPtr<USkeletalMesh>> Wardrobe, Leads;
@@ -192,6 +194,7 @@ class FDhakaStage
     FString ReplayCondition, ReplayRows;
     bool GeneratedCast = true;
     bool LineupPreview = false;
+    bool RigPreview = false;
     bool FittingPreview = false;
     bool PortraitPreview = false;
     bool CastingPreview = false;

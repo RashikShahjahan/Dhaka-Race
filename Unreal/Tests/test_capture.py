@@ -23,10 +23,25 @@ with patch.object(sys, 'path', [str(capture['ROOT']), *sys.path]):
     identity = runpy.run_path(str(capture['ROOT'] / 'capture-g15.py'))
     guide = runpy.run_path(str(capture['ROOT'] / 'capture-g10.py'))
     animation = runpy.run_path(str(capture['ROOT'] / 'capture-g8.py'))
+    rig = runpy.run_path(str(capture['ROOT'] / 'capture-g26.py'))
     showcase = runpy.run_path(str(capture['ROOT'] / 'capture-g19.py'))
 
 
 class CaptureTest(unittest.TestCase):
+    def test_resident_approach_checks_identity_blend_and_lods(self):
+        with TemporaryDirectory() as folder:
+            log = Path(folder) / 'Resident.log'
+            rows = ''.join(f'Dhaka G26 shot {i} resident 0 design 12 pixels {px} detail {weight} LOD {lod}\n'
+                           for i, (px, weight, lod) in enumerate(zip(
+                               (95, 160, 290, 750, 2000, 2000), (0, .42, 1, 1, 1, 1), '000021')))
+            log.write_text(rows)
+            self.assertEqual(len(rig['resident_records'](log)), 6)
+            for old, new in [('design 12', 'design 13'), ('detail 0.42', 'detail 0'),
+                             ('LOD 2', 'LOD 1'), ('pixels 2000', 'pixels 1999')]:
+                log.write_text(rows.replace(old, new, 1))
+                with self.assertRaises(ValueError):
+                    rig['resident_records'](log)
+
     def test_showcase_uses_simulated_time_and_reports_camera_changes(self):
         row = dict(leg='corner', minute='480', width='1440', height='900', percent='100.0',
                    performance='0', rain='0', wetness='0', puddles='0', fog='0', x='10', people='23')

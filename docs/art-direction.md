@@ -4,6 +4,18 @@
 
 *Concept art for [the graphics roadmap](../ROADMAP.md#graphics-roadmap). G1 established the palette and shop canopies. G2 brought in softer light and painted surfaces. G3 changed character shapes. G4 and G5 carried the rounded edges and painted details into buildings and transport. G6 extended them to the street and waterfront. G7 brought them indoors, down to the flower on a teacup. In G8, watch that cup change hands. In G9, look for the flower again on the phone and bag.*
 
+## G26 characters and rig
+
+[Slide between G25 and G26](g26/index.html). Start with Maya’s smile. The outer corners of her eyes turn up, her cheeks lift and three small freckles sit beneath each eye. When [Rafi speaks](g26/rafi-G26.jpg), his brow rises under the loose lock on his forehead. His beard follows the wider jaw.
+
+| G25 · Maya | G26 · Same expression and camera |
+| --- | --- |
+| [![Maya smiling in the kitchen before the character pass](g26/maya-G25.jpg)](g26/maya-G25.jpg) | [![Maya with a centre part, lifted cheeks and a narrower chin](g26/maya-G26.jpg)](g26/maya-G26.jpg) |
+
+Compare the same resident’s [distant mesh](g26/resident-Distant.jpg) and [detailed mesh](g26/resident-Detailed.jpg) at portrait scale. Follow the centre part down to the small lock beside each ear. The distant hair has angular edges at this magnification. The red bindi, gold earrings, neckline and eye spacing carry through the change.
+
+Look for the staggered fingertips around the [phone](g26/phone-G26.jpg), then [watch the hands turn up at the counter](g26/motion.mp4). The camera cuts to a rickshaw and a conversation over dinner. See [the pose checks and Road 5 measurements](banasree.md#g26-characters-and-rig).
+
 ## G25 street surfaces
 
 [Slide between G24 and G25](g25/index.html). Start at the flower shop. A strip of darker asphalt runs up the right side of the street. On the pavement, cracks stop at individual slabs. The blue doors, short ramp and two runs of concrete lids still line up in the [rain](g25/gateRain-G25.jpg).

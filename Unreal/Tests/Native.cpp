@@ -12,6 +12,7 @@
 #include "../Source/DhakaRig/Studio.h"
 #include "../Source/DhakaRig/Leads.h"
 #include "CastPortrait.h"
+#include "CastPose.h"
 #include <cassert>
 #include <chrono>
 #include <fstream>
@@ -24,18 +25,23 @@ static void validateCast(int design, const Mesh& model)
 {
     const auto count = model.verts.size();
     assert(count && model.weights.size() == count && model.normals.size() == count);
-    assert(model.colors.size() == count && model.dye.size() == count);
+    assert(model.colors.size() == count && model.dye.size() == count && model.uv.size() == count);
     assert(!model.tris.empty() && model.tris.size() % 3 == 0);
     for (int index : model.tris)
         assert(size_t(index) < count);
     int joints[16]{}, finishes[Cast::Cotton + 1]{};
     int digits[2][5]{};
+    int palmPoles[2]{};
+    float thumbDepth = 100;
+    const float angle = Cast::fingers(1, Carry::Phone, 1, false, false, 0).thumb;
     bool sharedHem = false;
     float hem = 200, trouserTop = 0;
     float crown = 0, chin = 200, floor = 200;
     for (size_t i = 0; i < count; ++i)
     {
         const auto n = model.normals[i], p = model.verts[i];
+        const auto sweep = model.uv[i];
+        assert(std::abs(sweep.X) <= 1 && sweep.Y >= 0 && sweep.Y <= 1);
         assert(std::abs(n.dot(n) - 1) < .002f && std::isfinite(p.dot(p)));
         int sum = 0;
         for (auto w : model.weights[i])
@@ -47,6 +53,13 @@ static void validateCast(int design, const Mesh& model)
         }
         assert(sum == 2047);
         int part = int(model.dye[i].X);
+        if (part == Cast::Skin && !model.dye[i].Y && (model.weights[i][0] >> 11) == 8 + (p.X > 0))
+        {
+            const V3 centre{.187f, .708f, -.014f};
+            const V3 delta = V3{std::abs(p.X), p.Y, p.Z} - centre;
+            if (delta.dot(delta) < 1.e-12f)
+                ++palmPoles[p.X > 0];
+        }
         if (part == Cast::Trim)
             hem = std::min(hem, 100 * p.Y);
         if (part == Cast::Cotton && (model.weights[i][0] >> 11) >= 10)
@@ -58,6 +71,17 @@ static void validateCast(int design, const Mesh& model)
             assert(finger >= 0 && finger < 5);
             assert(model.weights[i][0] == (8 + side) * 2048 + 2047);
             ++digits[side][finger];
+            if (finger == 4 && side)
+            {
+                // Mirror the web pivot in CastShape.ush. Express the pad in
+                // phone coordinates with the wrist at 1.9 and case at -.4 rad.
+                float x = p.Z * 100 + 3, z = p.Y * 100 - 79;
+                float back = x * std::cos(angle) - z * std::sin(angle) - 3;
+                float up = x * std::sin(angle) + z * std::cos(angle) - 3.4f;
+                float depth = back * std::cos(2.3f) + up * std::sin(2.3f) +
+                              4 * std::cos(.4f) - 3 * std::sin(.4f);
+                thumbDepth = std::min(thumbDepth, depth);
+            }
         }
         if (part == Cast::Trim && (model.weights[i][1] & 2047) && (model.weights[i][2] & 2047))
         {
@@ -83,6 +107,8 @@ static void validateCast(int design, const Mesh& model)
     for (auto part : {Cast::Skin, Cast::Face, Cast::Hair, Cast::Main, Cast::Trim})
         assert(finishes[part] > 0);
     assert((finishes[Cast::Apron] > 0) == (design >= FirstVendor));
+    assert(palmPoles[0] >= 6 && palmPoles[1] >= 6);
+    assert(std::abs(thumbDepth - .8f) < .05f); // outer glass surface
     // A small overlap covers the join without pushing trousers through
     // the tunic as the thigh swings past the pelvis.
     assert(sharedHem && trouserTop > hem + 3 && trouserTop < hem + 8);
@@ -102,6 +128,17 @@ static void validateCast(int design)
     validateCast(design, distant);
     assert(distant.tris.size() * 4 < full.tris.size());
     assert(distant.verts.size() * 4 < full.verts.size());
+    // Both tessellations include the same eight meridians at every
+    // authored skull ring. No shape, paint or bone change on approach.
+    for (int j = 0; j <= 10; ++j)
+        for (int i = 0; i < 8; ++i)
+        {
+            int a = j * 5 * 80 + i * 10, b = j * 24 + i * 3;
+            assert(full.dye[a].X == float(Cast::Face) && distant.dye[b].X == float(Cast::Face));
+            assert(full.dye[a].Y == distant.dye[b].Y && full.weights[a] == distant.weights[b]);
+            const V3 delta = full.verts[a] - distant.verts[b];
+            assert(delta.dot(delta) < 1.e-10f);
+        }
     if (design < FirstVendor)
     {
         Look look{design / 2, 0, 0};
@@ -115,6 +152,26 @@ static void validateCast(int design)
         // Garment colour changes must leave the face and hair intact.
         assert(std::equal(silver.bytes.begin()+40*192*4, silver.bytes.end(), dyed.bytes.begin()+40*192*4));
     }
+}
+
+static void validateCastPose()
+{
+    assert(Cast::detail(80, true) == 1 && Cast::detail(112, false) == 0);
+    assert(Cast::detail(168, false) == .5f && Cast::detail(224, false) == 1);
+    auto smile = Cast::expression(1, 0, -.27f, 0);
+    auto speak = Cast::expression(0, 1, 0, 0);
+    assert(smile.squint == 1 && smile.leftBrow > smile.rightBrow);
+    assert(speak.jaw > smile.jaw && speak.leftBrow < speak.rightBrow);
+    assert(Cast::expression(1, 0, 0, 1).squint == 0);
+    auto phone = Cast::fingers(1, Carry::Phone, 1, false, false, 0);
+    auto handle = Cast::fingers(1, Carry::Umbrella, 1, false, false, 0);
+    auto bag = Cast::fingers(0, Carry::Phone, 1, false, false, 0);
+    assert(phone.index < phone.middle && phone.middle < phone.ring && phone.ring < phone.little);
+    assert(phone.thumb < 0 && bag.thumb > 0 && bag.thumb < handle.thumb && phone.index < handle.index);
+    auto wave = Cast::fingers(1, Carry::None, 0, false, true, 0);
+    assert(wave.spread > phone.spread && wave.little > wave.index);
+    auto palm = Cast::fingers(1, Carry::None, 1, true, false, 0);
+    assert(!palm.index && !palm.middle && !palm.ring && !palm.little && !palm.thumb && !palm.spread);
 }
 
 static void validateShopfronts(Game& g)
@@ -3623,6 +3680,7 @@ int main(int argc, char** argv)
     validateIdleGaze();
     validateDinnerExpressions();
     validateCharacterControls();
+    validateCastPose();
     validateAnimation(g);
     validateWaterView(g);
     assert(detailLevel(400, 2) == 0 && detailLevel(200, 0) == 1 && detailLevel(100, 0) == 2);

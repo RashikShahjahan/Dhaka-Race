@@ -284,6 +284,35 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G26 characters and rig
+
+[Compare the faces and hands](../docs/g26/index.html) or [watch the saucer change hands](../docs/g26/motion.mp4). The [Road 5 notes](../docs/banasree.md#g26-characters-and-rig) cover pose checks and frame times.
+
+[Cast.h](Source/DhakaLife/Cast.h) builds both meshes for each of the 58 designs. The low three bits of the face tag select the original features. Higher bits pick the face shape in [Cast.ush](Cast.ush) and [CastPortrait.h](Source/DhakaLife/CastPortrait.h). UV1 follows the hair and fingers. The skeletal meshes regenerate with the Mac build. The shared skeleton, animation graph, wardrobe indices and save format stay the same.
+
+[CastPose.h](Source/DhakaLife/CastPose.h) sets the two brows, cheek compression, jaw, five finger curls and spread. [People.cpp](Source/DhakaLife/People.cpp) samples head and wrist axes after IK. [CastShape.ush](CastShape.ush) uses those axes for vertex displacement. To adjust the phone grip, tune the finger values in the pose. Keep the wrist target and phone placement together. Serving and wiping use the open hand.
+
+Players keep full controls. For the nearby cast, detail fades in from 112 to 224 pixels of projected standing height. The distant walk and idle cache still uses 384 poses. The G26 preview approaches one resident in four steps, then holds the same close camera and expression for the distant and detailed meshes. The G3 preview covers the whole wardrobe and the G8 replay checks the moving hands, stairs and passenger.
+
+Run from this directory with fresh output folders. Capture the first two galleries on the previous package. Omit `--before Saved/G25/timing` if those measurements are unavailable.
+
+```sh
+python3 capture-g3.py --output Saved/G26/before
+python3 capture-g8.py --output Saved/G26/before8
+python3 -m unittest discover -s Tests -p 'test_*.py'
+./test-native.sh
+./test-native.sh --g1
+./test-native.sh --g10
+./build-mac.sh --package
+python3 capture-g26.py Saved/G26/resident
+python3 capture-g3.py --output Saved/G26/after
+python3 capture-g8.py --motion --output Saved/G26/after8
+python3 capture-g15.py --output Saved/G26/districts
+python3 capture-g19.py Saved/G26/motion --condition day
+python3 capture-g1.py --shoulders --before Saved/G25/timing --output Saved/G26/timing
+python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --repeat 2 --output Saved/G26/load
+```
+
 ### G25 street surfaces
 
 [Compare G24 and G25](../docs/g25/index.html) at the crossing, drain and shop entrances in daylight and rain. [Watch the drive](../docs/g25/day.mp4) for the changing road finish beneath the sedan. The [Road 5 notes](../docs/banasree.md#g25-street-surfaces) cover contact, clearance and performance.

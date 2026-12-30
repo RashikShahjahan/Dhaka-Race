@@ -12,7 +12,10 @@ inline Tint portraitInk(float x, float y, int features, Tint skin, Tint hair)
         return hair;
     if ((features & 4) && x * x + (y - 158) * (y - 158) < 1.4f)
         return rgb(0xb31c2b);
-    float u = x - 7.4f, v = y - 151;
+    const int shape = features >> 3;
+    const float spacing = shape == 2 ? -.48f : shape == 3 ? .38f : 0.f;
+    constexpr float lift[] = {.43f, .16f, .62f, -.17f};
+    float u = x - 7.4f - spacing, v = y - 151 - lift[shape] * u / 3.6f;
     if (std::abs(u) < 3.9f && std::abs(v - 6 + .064f * u * u) < .84f)
         return rgb(0x37212b);
     if (u * u + 1.2f * v * v < 15)
@@ -23,7 +26,7 @@ inline Tint portraitInk(float x, float y, int features, Tint skin, Tint hair)
             return rgb(v < -1.2f ? 0x623021 : 0x21141c);
         return rgb(v > 2.5f ? 0x281923 : 0xfff5e5);
     }
-    if (x < 4.7f && y < 142 + .05f * x * x && y > 139 + .18f * x * x)
+    if (x < (shape == 1 ? 5.22f : shape == 3 ? 4.29f : 4.7f) && y < 142 + .05f * x * x && y > 139 + .18f * x * x)
         return rgb(y > 141 + .07f * x * x ? 0xfff6ec : 0x872231);
     return skin;
 }

@@ -20,6 +20,10 @@ if (part==1 || part==2)
     {
         float x=abs(Local.y), y=Local.z-165, depth=-Local.x;
         float male=style&1;
+        int shape=style>>3;
+        float lift=shape==0 ? .43 : shape==1 ? .16 : shape==2 ? .62 : -.17;
+        float spacing=shape==2 ? -.48 : shape==3 ? .38 : 0;
+        float detail=1-smoothstep(.34,1.38,width);
         float front=smoothstep(5.5,12,depth);
         float happy=saturate(Smile);
         float blush=exp(-.061*(x-10.6)*(x-10.6)-.1*(y+4.52)*(y+4.52))*front;
@@ -28,6 +32,14 @@ if (part==1 || part==2)
         float nose=y+3.8;
         c*=1-.20*front*exp(-.21*x*x-1.3*(nose+1.56)*(nose+1.56));
         c+=float3(.16,.083,.045)*front*exp(-.95*x*x-2.4*(nose-.42)*(nose-.42));
+        c*=1-.23*front*detail*exp(-4*(x-1.08)*(x-1.08)-8*(nose+.84)*(nose+.84));
+        if (shape==0 || shape==3)
+        {
+            float dot1=length(float2(x-10.35,nose-.21));
+            float dot2=length(float2(x-11.63,nose-.52));
+            float dot3=length(float2(x-10.96,nose+.49));
+            c*=1-.25*front*detail*(1-smoothstep(.11,.33,min(dot1,min(dot2,dot3))));
+        }
         if (style&2)
         {
             float border=-13.25+5.4*smoothstep(3.6,16.4,x)+7*smoothstep(15,18.2,x);
@@ -42,13 +54,13 @@ if (part==1 || part==2)
         // An arched lid closes over the iris. Move both pupils together,
         // including their reflected pinpoints, and lift the cheeks on a smile.
         float side=sign(Local.y);
-        float2 orbit=float2(x-7.38-.48*Variation.x,y);
-        float u=orbit.x/(3.67-.19*male);
+        float2 orbit=float2(x-7.38-spacing-.88*Variation.x,y);
+        float u=orbit.x/(3.67-.15*male+.32*Variation.y);
         float arch=sqrt(saturate(1-u*u));
         float blink=saturate(Gaze.z);
-        float v=orbit.y-.14*u;
-        float lower=(-2.91+.77*happy+.21*male)*arch;
-        float upper=(3.57-.34*male)*arch;
+        float v=orbit.y-lift*u;
+        float lower=(-2.81+.58*happy+.4*Expression.z+.21*male)*arch;
+        float upper=(3.54-.32*male-.36*Expression.z+(shape==2 ? -.4 : .1))*arch;
         float closed=.91*arch-.36;
         upper=lerp(upper,closed,blink);
         lower=lerp(lower,closed,blink);
@@ -57,7 +69,8 @@ if (part==1 || part==2)
         float eye=zone*smoothstep(-aa,aa,aperture)*(1-smoothstep(.86,1,blink));
         float2 q=float2(side*(orbit.x+.26)-Gaze.x*4.35,v-.36-Gaze.y*5.8);
         float r=length(q*float2(1,.84));
-        float3 iris=lerp(float3(.024,.008,.004),float3(.21,.069,.014),saturate(-q.y*.54));
+        float3 iris=lerp(float3(.024,.008,.004),float3(.31,.104,.022),saturate(-q.y*.54));
+        iris*=1+.16*detail*sin(32*atan2(q.y,q.x+.0001)+2*r);
         iris=lerp(float3(.007,.003,.008),iris,smoothstep(1.43,1.88,r)*(1-smoothstep(2.19,2.69,r)));
         float shine=1-smoothstep(.51-aa,.56+aa,length(q-float2(-.86,1.12)));
         shine+=.72*(1-smoothstep(.21-aa,.26+aa,length(q-float2(.96,-1.14))));
@@ -67,22 +80,37 @@ if (part==1 || part==2)
         c=lerp(c,eyeball,eye);
         float lash=1-smoothstep(.27-aa,.36+aa,abs(v-upper));
         float browU=orbit.x/3.91;
-        float browY=6.08-.51*male-1.16*browU*browU+.33*happy+.24*side*Voice;
+        float browY=6.08-.51*male-(shape==1 ? .69 : 1.34)*browU*browU;
+        browY+=(side<0 ? Expression.x : Expression.y)*.77+.42*Variation.y;
         float brow=length(float2(3.91*max(0,abs(browU)-.74),v-browY));
-        float weight=(.64+.21*male)*(1-.47*smoothstep(.24,1,browU));
+        float weight=(.61+.2*male)*(1-.64*smoothstep(.12,1,browU));
+        float fold=1-smoothstep(.06,.24,abs(v-upper-.79));
+        c*=1-.24*detail*fold*arch*zone*(1-blink);
         c=lerp(c,ink,max(lash*zone,front*(1-smoothstep(weight-aa,weight+aa,brow))));
         // A simple ink curve at rest opens into a grin or a speaking mouth.
-        float t=x/(3.66+1.06*happy);
+        float t=x/(3.66+1.06*happy+(shape==1 ? .52 : shape==3 ? -.41 : 0)+.72*Variation.y);
         float arc=saturate(1-t*t);
         float seam=y+9.23-(.57+1.15*Smile)*t*t;
-        float open=(.14+1.28*happy+1.12*Voice)*arc;
+        float open=(.14+1.15*happy+.87*Voice+.24*Jaw)*arc;
         float gap=min(.31+.41*open-seam,.27+1.39*open+seam);
         float mouth=front*smoothstep(-aa,aa,min(gap,4*(1-t)));
         float3 lips=lerp(float3(.093,.009,.014),float3(.51,.071,.084),smoothstep(.68,1.15,-seam)*arc);
         float teeth=smoothstep(.39,.92,open)*smoothstep(-.12-aa,-.12+aa,seam);
+        float lip=exp(-2.8*(seam+.52+1.39*open)*(seam+.52+1.39*open))*arc;
+        c+=front*lip*float3(.076,.009,.008);
         c=lerp(c,lerp(lips,float3(.98,.82,.66),teeth),mouth);
     }
-    if (part==1) c*=palmLight;
+    if (part==1)
+    {
+        if (style>0 && style<5)
+        {
+            float nail=length(float2(1.42*(1-sign(Local.y)*Sweep.x), (Sweep.y-.235)*8));
+            c=lerp(c,c*float3(1.18,1.05,1.08)+float3(.085,.032,.025),
+                   (1-smoothstep(.68,1,nail))*(1-smoothstep(.12,.45,width)));
+            c*=1-.14*smoothstep(.55,.89,Sweep.y);
+        }
+        c*=palmLight;
+    }
     float soft=part==2 ? .57 : .31;
     OutEMISSIVE_COLOR=daylight*soft*(c*(.89+.17*n.z)+rim*float3(.058,.023,.009));
     OutSPECULAR=.095;
@@ -92,7 +120,13 @@ if (part==3)
 {
     float3 hair=Tinted>.5 ? Hair.rgb : c;
     float arc=pow(saturate(dot(n,normalize(ViewDir+float3(-.31,-.37,.86)))),5);
-    c=hair*(.78+.24*n.z)+float3(.052,.035,.035)*arc;
+    // Small strokes follow each swept lock. Filter them out as the lock
+    // shrinks, leaving the broad painted highlight at street distance.
+    float flow=Sweep.x+.095*sin(5*Sweep.y+Sweep.x);
+    float strokes=pow(saturate(.5+.5*cos(flow*27)),5);
+    float fine=1-smoothstep(.024,.13,fwidth(flow));
+    float glint=arc*(.72+.36*cos(flow*8)+.67*strokes*fine);
+    c=hair*(.79+.23*n.z+.21*strokes*fine)+float3(.078,.049,.038)*glint;
     OutEMISSIVE_COLOR=daylight*(.48*c+rim*float3(.022,.012,.018));
     OutROUGHNESS=.59-.13*Wetness;
     OutSPECULAR=.16;

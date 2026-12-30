@@ -292,7 +292,7 @@ int32 UDhakaRigCommandlet::Main(const FString& Params)
             for (int I = 0; I < Dhaka::DesignCount; ++I)
             {
                 const auto Distant = Dhaka::Cast::build(I, true);
-                SaveOutfit(Dhaka::Cast::build(I), FString::Printf(TEXT("SK_Cast_%02d"), I), Rig, Skin, false, &Distant);
+                SaveOutfit(Dhaka::Cast::build(I), FString::Printf(TEXT("SK_Cast_%02d"), I), Rig, Skin, true, &Distant);
             }
             UE_LOG(LogTemp, Display, TEXT("Generated %d original characters"), Dhaka::DesignCount);
             return 0;

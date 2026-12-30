@@ -129,6 +129,9 @@ struct Character
                 V3 du = point(u + .0005f, v) - point(u - .0005f, v);
                 V3 dv = point(u, v + .0005f) - point(u, v - .0005f);
                 vertex(p, normal(cross(dv, du)), paint, weights(p));
+                // UV1 follows the sweep, including around the seam. Paint the
+                // strands and nails in rest space so they follow articulation.
+                mesh.uv.push_back({std::sin(Circle * u), t});
                 if (!j || !i)
                     continue;
                 int a = start + j * stride + i, b = a - 1;
@@ -212,25 +215,42 @@ struct Character
     void head()
     {
         auto skull = [](V3) { return Binding{2}; };
-        // A broad cheek below the temples and a soft chin, with the bridge
-        // and button nose modelled directly in the surface.
+        // The upper bits also select eye and mouth shapes in the material
+        // and on the phone. Keep the same landmarks at both resolutions.
+        const int shape = (look * 3 + man + look / 4) % 4;
+        constexpr float jaw[] = {-.075f, .097f, -.13f, .045f};
+        constexpr float cheeks[] = {.028f, -.034f, -.008f, .048f};
+        constexpr float bridge[] = {.78f, 1.18f, .96f, 1.08f};
         const vector<V3> profile = {{.01f, 134.4f, .01f}, {7, 135.2f, 8},      {13, 137.9f, 14},
                                     {17.1f, 142, 17},     {18.8f, 147, 18.4f}, {18.5f, 153, 18.8f},
                                     {18.3f, 159, 18.5f},  {16.3f, 165, 16},    {11.8f, 169.6f, 11.8f},
                                     {6, 172, 6},          {.01f, 173, .01f}};
         int features = (man ? 1 : 0) | (man && (!look || (look % 3 == 2 && look % 4 != 2)) ? 2 : 0) |
-                       (!man && (vendor || look % 2 == 0) ? 4 : 0);
+                       (!man && (vendor || look % 2 == 0) ? 4 : 0) | (shape << 3);
         patch(
-            distant ? 20 : 64, distant ? 10 : 40, {skin.colour, Face, features},
+            distant ? 24 : 80, distant ? 10 : 50, {skin.colour, Face, features},
             [&](float u, float t)
             {
                 V3 r = curve(profile, t);
-                float x = r.X * std::sin(Circle * u) * (1 + .022f * (look % 4 - 1));
-                float z = -r.Z * std::cos(Circle * u) - 1.8f * (1 - smooth(134, 155, r.Y));
-                float h = r.Y - 147.2f;
-                if (z < -12)
-                    z -= 2.46f * std::exp(-.26f * x * x - .32f * h * h) +
-                         .54f * std::exp(-.38f * x * x - .056f * (h - 2) * (h - 2));
+                // Spend more samples on the front, especially around the nose.
+                float a = Circle * u - .48f * std::sin(Circle * u);
+                float lower = 1 - smooth(139, 148, r.Y);
+                float cheek = smooth(139, 145, r.Y) * (1 - smooth(145, 155, r.Y));
+                float x = r.X * std::sin(a) * (1 + .012f * (look % 4 - 1) + jaw[shape] * lower + cheeks[shape] * cheek);
+                float z = -r.Z * std::cos(a) - 1.8f * (1 - smooth(134, 155, r.Y));
+                if (z < -7)
+                {
+                    auto bump = [&](float centre, float height, float w, float h)
+                    {
+                        float dx = (std::abs(x) - centre) / w, dy = (r.Y - height) / h;
+                        return std::exp(-dx * dx - dy * dy);
+                    };
+                    float nose = 2.06f * bump(0, 147.2f, 1.78f, 1.54f) +
+                                 bridge[shape] * bump(0, 149, 1.36f, 3.8f) + .53f * bump(1.62f, 146.6f, .83f, .85f);
+                    float orbit = .53f * bump(7.4f, 156, 4.2f, 1.8f) - .68f * bump(7.4f, 151.6f, 4.1f, 2.85f);
+                    float lips = .52f * bump(0, 142, 4.2f, 1.6f) + .37f * bump(0, 138.2f, 4.1f, 1.3f);
+                    z -= smooth(7, 13, -z) * (nose + orbit + lips + .98f * bump(9.5f, 146, 5.1f, 3.4f));
+                }
                 return V3{x, r.Y, z};
             },
             skull);
@@ -301,6 +321,13 @@ struct Character
                 p.X *= flip;
             strand(hair, 2, path, radius, depth, true, {0, 0, 1}, 14);
         };
+        // Smaller locks break the edge of each large mass. The distant
+        // cap and fringe keep their full silhouette without these wisps.
+        auto wisp = [&](const vector<V3>& path, float radius)
+        {
+            if (!distant)
+                curl(path, radius, radius * .82f);
+        };
         const bool bun = !man && (vendor || look % 3 == 0);
         if (man && look % 3 == 1)
         {
@@ -311,6 +338,12 @@ struct Character
                 oval({5.6f * i, 172.8f - 1.33f * d, -5.5f + .34f * d}, {6.5f, 6.4f, 7.2f}, hair, 2, 14, 10);
                 oval({5.48f * i, 165.7f - .63f * d + .77f * std::sin(4.f * i), -14.f + .78f * d},
                      {5.35f, 5.94f, 6.3f}, hair, 2, 14, 10);
+                if (std::abs(i) < 3)
+                {
+                    float x = 5.48f * i, y = 165.7f - .63f * d, z = -14.f + .78f * d;
+                    wisp({{x-4,y+2,z-3}, {x-1,y+4,z-5}, {x+3,y+1,z-5.3f},
+                          {x+2,y-4,z-5}, {x-1,y-5,z-4}, {x-2,y-2,z-5}}, 1.46f);
+                }
             }
         }
         else if (man && look % 3 == 2)
@@ -320,6 +353,8 @@ struct Character
                  6.75f, 7);
             curl({{-16, 159, -9}, {-9, 164, -14}, {0, 166, -15}, {9, 168, -14}, {17, 173, -11}}, 3.35f, 4.45f);
             curl({{5, 165, -13}, {12, 165, -12}, {17, 162, -9}, {19, 154, -4}}, 3.63f, 4.73f);
+            wisp({{-16, 158, -10}, {-8, 162, -18}, {2, 163, -19}, {13, 169, -16}, {17, 174, -12}}, 1.26f);
+            wisp({{-8, 172, -12}, {0, 177, -9}, {12, 177, -5}, {18, 170, -2}}, 1.58f);
         }
         else if (bun || (!man && look % 3 == 1))
         {
@@ -330,6 +365,9 @@ struct Character
                      5.24f, 6.f);
                 curl({{0, 168, -13}, {4 * s, 164, -16}, {11 * s, 161, -14}, {17 * s, 157, -9}, {18 * s, 151, -4}},
                      2.87f, 3.48f);
+                wisp({{0,166,-15}, {4*s,163,-19}, {12*s,159,-17}, {16*s,155,-12}, {17*s,150,-8}}, 1.13f);
+                wisp({{2*s,170,-15}, {8*s,170,-18}, {16*s,164,-12}, {20*s,155,-6}}, 1.46f);
+                wisp({{16*s,158,-8}, {19*s,154,-8}, {18*s,149,-7}, {19*s,146,-6}}, .89f);
             }
         }
         else
@@ -340,6 +378,10 @@ struct Character
                  4.28f);
             curl({{5, 165, -11}, {10, 168, -12}, {16, 164, -9}, {19, 157, -4}, {18, 152, -2}}, 4.6f, 5.3f);
             curl({{0, 167, -15}, {-4, 164, -17}, {-9, 162, -16.4f}, {-12, 159, -15}}, 1.17f, 1.53f);
+            wisp({{5,166,-15}, {-2,164,-19}, {-7,160,-18}, {-9,157,-16}}, 1.42f);
+            wisp({{7,166,-13}, {0,171,-17}, {-11,169,-15}, {-18,161,-8}}, 1.72f);
+            wisp({{6,166,-13}, {11,164,-17}, {16,159,-12}, {18,151,-7}}, 1.25f);
+            wisp({{-12,170,-9}, {-4,176,-10}, {4,177,-9}, {8,174,-8}}, .98f);
         }
         if (bun)
         {
@@ -411,19 +453,33 @@ struct Character
                 loft(x, 0, {Gold, Metal}, {{4.14f, y - .58f, 4.8f}, {4.68f, y, 5.04f}, {4.25f, y + .58f, 4.8f}},
                      bend, 14);
             }
-        // The wrist is at 71.4 cm. Serving.h measures the saucer grip
-        // from this joint. Four fingertips curl towards the thumb.
-        oval({x, 66, -1.4f}, {3.27f, 6.8f, 4.72f}, skin, hand, 14, 10);
+        // Keep the heel of the palm at the old wrist. The inner pads
+        // support the dish 3 cm above the pivot when rolled palm up.
+        loft(x, -1.4f, skin, {{0,59.8f,0}, {2.37f,61,3.82f}, {3,63.8f,4.67f},
+                              {3.09f,66.4f,4.58f}, {2.91f,70,3.7f}, {2.7f,72,3.12f}},
+             [hand](V3) { return Binding{hand}; }, 16);
+        oval({x - 1.32f*s, 65.5f, -3.45f}, {1.88f, 3.87f, 2.38f}, skin, hand);
         for (int i = 0; i < 4; ++i)
         {
-            float z = -4.48f + 2.03f * i, y = 56.8f + .46f * (i - 1) * (i - 1);
-            strand({skin.colour, Skin, i + 1}, hand,
-                   {{x, 64, z}, {x, 61.4f, z}, {x - .52f * s, y + .9f, z}, {x - 1.43f * s, y, z}}, 1.22f, 1.13f,
-                   true, {0, 0, 1}, 8);
+            float z = -4.58f + 2.13f * i, y = 55.72f + .43f * (i - 1) * (i - 1);
+            float width = i == 3 ? .88f : 1.f;
+            // Rounded pads, two knuckles and a shallow relaxed curl. UV1
+            // runs from the fingertip to the web between the fingers.
+            const vector<V3> rings = {{0,y,0}, {.87f,y+.58f,.91f}, {.98f,y+1.48f,.97f},
+                                      {.95f,y+2.1f,.94f}, {1.09f,60.36f,1.02f}, {1.34f,62.5f,1.09f},
+                                      {.85f,64.4f,.82f}};
+            patch(distant ? 4 : 10, distant ? 4 : 12, {skin.colour, Skin, i + 1},
+                  [&](float u, float t)
+                  {
+                      V3 r = curve(rings, t);
+                      float bend = 1 - smooth(y, 62.5f, r.Y);
+                      return V3{x - s * (1.22f * bend + .14f * i) + r.X * width * std::sin(Circle*u),
+                                r.Y, z - r.Z * width * std::cos(Circle*u)};
+                  }, [hand](V3) { return Binding{hand}; });
         }
         strand({skin.colour, Skin, 5}, hand,
-               {{x, 69, -3}, {x - .64f * s, 66, -5.22f}, {x - 1.61f * s, 63, -6.1f}, {x - 2.17f * s, 61, -5}},
-               1.92f, 1.83f, true);
+               {{x, 69, -3}, {x - .94f * s, 66, -5.12f}, {x - 1.7f * s, 63, -6.25f},
+                {x - 2.72f * s, 61, -6.3f}, {x - 3.23f * s, 60.5f, -6}}, 1.61f, 1.51f, true);
     }
 
     float hemHeight() const { return vendor ? 71 : look % 3 == 1 ? 79 : man ? 67 : 63; }

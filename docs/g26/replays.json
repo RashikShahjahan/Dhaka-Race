@@ -1,0 +1,55 @@
+{
+  "package_sha256": {
+    "DhakaLife": "e87bb022b0d90aa9c419daca5c687fa49d5466c157f0ccf97619f0826ca8f1ed",
+    "Dhaka.dhk": "129acbfc31614d4ab86bfc279620fc22178d156e1ae4c43ee97bc359f04e0df8",
+    "DhakaLife-Mac.pak": "7361b6a6d60894d1101a3dfb057945dfc37018a83f4305421e27af960c9fed3f",
+    "DhakaLife-Mac.ucas": "ed86c4d4fe821cf96ad3eee8969490f15252ae3c116ca733b39fdcf31b515fcf",
+    "DhakaLife-Mac.utoc": "7acde75b697eafe052027db0300d461423dc00ccde2c3f45d82c622ca8b3389b",
+    "global.ucas": "f152297d40d7e18a6cb0293ad2c3ecfad20f3cafdba899ccf4aa8c103ebb6857",
+    "global.utoc": "d8a22d7476cc23c337df04cb8ddf748f0dbcd5a475677c82483fb170c86e706c"
+  },
+  "comparisons": {
+    "G19-day-right": {
+      "frames": 1577,
+      "seconds": 114.05,
+      "chapters": {
+        "portrait": 0.75,
+        "apartment": 1.35,
+        "door": 6.25,
+        "stairs": 10.25,
+        "gate": 14.55,
+        "handoff": 24.05,
+        "counter": 28.05,
+        "pavement": 37.7,
+        "junction": 46.7,
+        "dining": 56.35,
+        "driver": 74.6,
+        "driver-next": 74.65,
+        "drive": 81.75
+      },
+      "camera_positions_changed": 0,
+      "differences": {}
+    },
+    "G25-day-right": {
+      "frames": 1577,
+      "seconds": 114.05,
+      "chapters": {
+        "portrait": 0.75,
+        "apartment": 1.35,
+        "door": 6.25,
+        "stairs": 10.25,
+        "gate": 14.55,
+        "handoff": 24.05,
+        "counter": 28.05,
+        "pavement": 37.7,
+        "junction": 46.7,
+        "dining": 56.35,
+        "driver": 74.6,
+        "driver-next": 74.65,
+        "drive": 81.75
+      },
+      "camera_positions_changed": 0,
+      "differences": {}
+    }
+  }
+}

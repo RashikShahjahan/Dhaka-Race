@@ -1486,3 +1486,32 @@ All eight standard runs met the [profile budgets](#provisional-budgets-for-the-n
 Of 12,522 measured intervals, 1,023 exceeded 16.67 ms. Four exceeded 33.33 ms, one on foot and three driving. None exceeded 50 ms. High retained full effects throughout. Each route p95 was within 0.2 ms of [G24](#g24-packaged-performance). See the [performance records](g25/performance.csv) for separate walking and driving counts and estimated background CPU load.
 
 With three CPU workers running continuously, both High monsoon runs passed. Walking and driving p95 were 18.37 and 18.79 ms on the first run, then 19.53 and 22.11 ms on the second. Peak memory was 3,924 and 3,929 MiB. The second run switched to reduced effects once and recorded a 39.27 ms driving frame. Neither run exceeded 50 ms. All G25 packaged launches completed on the first attempt.
+
+## G26 characters and rig
+
+[Compare G25 with G26](g26/index.html) on the same High cameras. The last comparison shows the two G26 meshes at the same magnification. The [resident approach](../Unreal/capture-g26.py) uses the wardrobe backdrop and resident 0 from the population. Design 8 stayed in the same turquoise outfit at all six stops. The additional expression and finger controls rose from zero at 95 pixels of projected height to 41% at 162 pixels and full weight at 288 pixels. In the enlarged distant mesh, the parting is wider and the bob has sharper corners. Checking whether a player recognizes this resident on the street still needs a human playtest.
+
+Across the 58 designs, the generator produced 26,176–34,676 triangles per detailed mesh and 2,680–4,160 per distant mesh. The native check matched 88 points on each face across the two meshes, including their feature tags and bone weights. It saved a Jade outfit with Copper hair, cleared the look and restored all three appearance indices. The wardrobe replay captured the same 103 views as G25, including walking, sitting and reaching in every design. The packaged animation check switched outfits on one component, released a phone and bag, then brought a distant walker with a bag and umbrella back to individual animation.
+
+[Watch the landing, stairs, counter, ride and dinner](g26/motion.mp4). The clip uses 220 frames at 20 fps. The High replay matched G25 on all 15 shot records and 128 movement measurements. All 60 planted-foot samples were within 0.5 cm of the tread targets. At the [shared grip](g26/saucer-G26.jpg), the larger of the two wrist-offset errors was 0.006 cm for six samples. The [passenger](g26/ride-G26.jpg) stayed at 58.8 cm pelvis height for 40 frames. These checks measure socket and joint positions. The [phone close-up](g26/phone-G26.jpg) shows the fingers wrapping around the case. A separate native test checks the thumb against the glass in the full phone pose.
+
+The G15 cameras matched G25 for time, weather, traffic and framing in all 16 views across Banasree, Old Dhaka, Gulshan and Hatirjheel. Native checks passed at 201 spawns and on both approaches to all 300 Local guide storefronts. Both Road 5 cameras completed all four conditions. The dry and rainy full-day tests slept at home and reloaded at 06:00 with Tk 862 and Tk 957 respectively.
+
+### G26 packaged performance
+
+All eight standard runs met the [profile budgets](#provisional-budgets-for-the-next-graphics-pass) on the 16 GiB Apple M4 at 1440 × 900. All 13,042 steps matched G19 and G25 outside frame time and peak memory. The separate [daylight recording](g26/replays.json) matched both earlier recordings over 1,577 steps. The table uses milliseconds for frame times and separates outdoor walking from driving.
+
+| Profile and weather | Median | Route p95 | Foot p95 | Drive p95 | Longest | Peak MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4 day | 8.70 | 9.47 | 9.74 | 9.25 | 26.81 | 3,876 |
+| High day | 13.18 | 14.31 | 14.57 | 14.23 | 31.80 | 3,932 |
+| M4 sunset | 10.32 | 11.68 | 11.86 | 11.77 | 35.66 | 3,884 |
+| High sunset | 16.60 | 18.77 | 18.35 | 19.91 | 47.95 | 3,942 |
+| M4 night | 9.65 | 10.91 | 10.91 | 11.29 | 29.48 | 3,901 |
+| High night | 15.61 | 17.61 | 17.51 | 18.01 | 37.60 | 3,936 |
+| M4 monsoon | 8.65 | 10.93 | 11.69 | 9.23 | 26.25 | 3,961 |
+| High monsoon | 14.15 | 20.00 | 20.18 | 20.01 | 25.34 | 3,991 |
+
+Compared with [G25](#g25-packaged-performance), route p95 increased by 0.25–1.73 ms and peak memory rose by 43–54 MiB. High monsoon left 105 MiB under the 4,096 MiB limit. Of 12,522 measured intervals, 1,629 exceeded 16.67 ms. Five exceeded 33.33 ms, two walking and three driving. None exceeded 50 ms. High retained full effects in every standard run. The [performance records](g26/performance.csv) include separate thresholds for walking and driving.
+
+With three CPU workers running throughout High monsoon, both repeats passed. Walking and driving p95 were 24.59 and 25.37 ms on the first run, then 26.86 and 25.38 ms on the second. Reduced effects engaged twice and four times respectively. Peak memory reached 4,046 and 4,019 MiB. The first run left only 50 MiB of headroom. Three intervals exceeded 33.33 ms on the first run and seven on the second. Neither run exceeded 50 ms. All packaged launches on the final build finished on the first attempt.

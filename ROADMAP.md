@@ -2,7 +2,7 @@
 
 Dhaka Life is an open-ended, offline life simulator. Create one character, choose a home in Dhaka and decide how to spend the day. The city keeps moving while you sleep, work, visit friends or spend an afternoon driving around.
 
-**[G25 street surfaces](docs/art-direction.md#g25-street-surfaces) is in the Mac build.** [Compare the crossing, drains and shops](docs/g25/index.html) in daylight and rain or [walk and drive along Road 5](docs/g25/day.mp4) beside the G24 recording. See the [packaged measurements](docs/banasree.md#g25-street-surfaces). Finding the tea shop without the HUD still needs a human playtest. [G26–G35](#graphics-development-order) continue the hand-painted look across the city. See [G1–G18](#graphics-history) for earlier work and measurements.
+**[G26 characters and rig](docs/art-direction.md#g26-characters-and-rig) is in the Mac build.** [Compare faces, hands and detail levels](docs/g26/index.html) or [watch the tea handoff, ride and dinner](docs/g26/motion.mp4). See the [packaged checks](docs/banasree.md#g26-characters-and-rig). Recognizing a familiar resident and finding the tea shop without the HUD still need human playtests. [G27–G35](#graphics-development-order) continue the hand-painted look across the city. See [G1–G18](#graphics-history) for earlier work and measurements.
 
 Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation and controls, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
 
@@ -173,7 +173,7 @@ Aim for the visual polish of *The Legend of Zelda: Breath of the Wild* in a hand
 
 ### Graphics development order
 
-**Next up is G26, characters and rig.** Use the G19 recordings and the [G24 and G25 comparison](docs/g25/day.mp4) to judge the street in motion. Keep the existing Unreal renderer, city bake and C++ simulation. Preserve controls, saves, interaction distances, traffic rules and shared online state throughout.
+**Next up is G27, clothing.** Use the G19 recordings and the [G24 and G25 comparison](docs/g25/day.mp4) to judge the street in motion. Keep the existing Unreal renderer, city bake and C++ simulation. Preserve controls, saves, interaction distances, traffic rules and shared online state throughout.
 
 #### G19 Banasree showcase
 
@@ -204,7 +204,7 @@ Review the whole route together after G23. Compare the new canopy with the [G18 
 | --- | --- | --- |
 | [G24 · Architecture](Unreal/README.md#g24-architecture) | Plaster, brick, concrete, grilles, shutters and glass have distinct finishes. Water marks follow downpipes, steps show wear and windows vary by room. | Walk past adjacent lots. Wear follows the structure, windows suggest occupied rooms and repeating patterns stay unobtrusive. |
 | [G25 · Street surfaces](Unreal/README.md#g25-street-surfaces) | Repairs break up the asphalt. Uneven paving meets chipped kerbs and iron grilles. Crates, notices and tools reflect the nearby trade. | Find the crossing, drain and shop entrance in sun and rain. Check wheel contact and room for two walkers to pass. |
-| G26 · Characters and rig | Sculpt distinct faces, hair and hands. Add facial and finger controls for the player and nearby cast, retaining cheaper distant poses. | Approach a familiar resident. Check likeness through detail changes and verify existing outfits, saved appearances, seated poses and grips. |
+| [G26 · Characters and rig](Unreal/README.md#g26-characters-and-rig) | Four face shapes, swept locks and shaped hands share the existing skeleton. Nearby characters move their brows, cheeks, jaw and fingers. Distant walkers keep the cheaper shared poses. | Approach a familiar resident. Check likeness through detail changes and verify existing outfits, saved appearances, seated poses and grips. |
 | G27 · Clothing | Build layered sarees, panjabis and everyday outfits with painted folds, borders and seams. Refine how hair, hems and scarves respond to movement and gusts. | Turn, climb stairs, sit and ride a rickshaw. Check for clipping, sliding patterns and fabric that moves through seats or hands. |
 | G28 · Acting and movement | Refine starts, stops, turns and foot placement. Coordinate speech, gaze, brows, fingers and weight shifts during exchanges. | Replay the [stairs, handoff, ride and dinner](Unreal/README.md#g8-animation) at normal speed and frame by frame. Check planted feet, shared saucer contact and listener reactions. |
 | G29 · Vehicles | Paint original rickshaw panels and refine hood curves, upholstery, glazing, lamps and wheel detail across the fleet. | Board, ride, pass and park. Check passenger fit, wheel motion, brake lights, mirrors and sightlines from the driver’s seat. |

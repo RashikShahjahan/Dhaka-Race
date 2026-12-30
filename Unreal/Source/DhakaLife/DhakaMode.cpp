@@ -336,7 +336,8 @@ bool FDhakaStage::StartLocal()
     if (AnimationPreview)
         ReplayCondition = TEXT("day");
     FittingPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaFitting"));
-    LineupPreview = FittingPreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaLineup"));
+    RigPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaG26"));
+    LineupPreview = RigPreview || FittingPreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaLineup"));
     PortraitPreview = LineupPreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaPortraits"));
     CastingPreview = PortraitPreview && !LineupPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaCasting"));
     ExpressionPreview = CastingPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaExpressions"));
@@ -1057,14 +1058,14 @@ void FDhakaStage::Tick(float Dt)
                 Game.menus.open(Dhaka::Panel::Wardrobe);
                 const int Shot = (SmokeFrame - 1) / 20;
                 const int First = 4 * (FittingPreview ? Shot / 3 : Shot);
-                if (First >= Dhaka::DesignCount)
+                if (RigPreview ? Shot >= 6 : First >= Dhaka::DesignCount)
                     Game.quit = true;
                 else if (SmokeFrame % 20 == 16)
                 {
                     const TCHAR* Poses[] = {TEXT("Walk"), TEXT("Sit"), TEXT("Order")};
                     const TCHAR* Pose = FittingPreview ? Poses[Shot % 3] : TEXT("Lineup");
                     FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
-                        FString::Printf(TEXT("%s-%02d.png"), Pose, First), false, false);
+                        FString::Printf(TEXT("%s-%02d.png"), RigPreview ? TEXT("Resident") : Pose, RigPreview ? Shot : First), false, false);
                 }
             }
             else if (PortraitPreview)
@@ -2405,7 +2406,22 @@ void FDhakaStage::Tick(float Dt)
                    Game.sim.clock, Game.sim.weather.rain, int32(Game.transport.traffic.size()),
                    C.Position.X, C.Position.Y, C.Position.Z, C.Forward.X, C.Forward.Y, C.Forward.Z);
         }
-        if (LineupPreview)
+        if (RigPreview && !Game.quit)
+        {
+            using namespace Dhaka;
+            auto& Scene = Game.scene;
+            std::erase_if(Scene.draws, [](const Draw& D) { return D.character; });
+            const int Shot = (SmokeFrame - 1) / 20;
+            constexpr float Sizes[] = {8.5f, 5.f, 2.8f, 1.05f, .38f, .38f};
+            const ActorKey Key{Role::Resident, 0};
+            Scene.actor(Key, Game.population.people[0].design, {0, 0, -1.6f}, 12, 1, Clip::Idle, 0);
+            // Hold the performance constant so only the rendering changes.
+            auto& State = Scene.animations.at(Key);
+            State.blink = State.eyeSide = State.headPitch = State.headYaw = State.activityTime = 0;
+            State.smile = .5f;
+            Scene.view({0, Shot < 4 ? .91f : 1.49f, -1.6f}, 0, 2, Sizes[Shot], false);
+        }
+        else if (LineupPreview)
         {
             // Fit four complete silhouettes in the wardrobe camera. Reuse
             // components between shots to exercise model and dye changes.

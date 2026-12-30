@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Faces of Dhaka · Dhaka Life</title>
+<style>
+*{box-sizing:border-box}
+body{margin:1.5rem auto;padding:0 1rem;max-width:1100px;background:#fff6e2;color:#2b2941;font:16px/1.5 system-ui}
+header,nav,footer{display:flex;align-items:center;gap:.6rem 1rem;flex-wrap:wrap}
+h1{font:600 clamp(2rem,4vw,3.2rem) Georgia,serif;margin:0 auto 0 0}
+nav{margin:1rem 0}
+small{color:#755438;font-weight:600;letter-spacing:.07em}
+button,select{font:inherit;border:1px solid #b6a48e;border-radius:.45rem;background:#fffbef;padding:.42rem .75rem;cursor:pointer;color:inherit;max-width:100%}
+button{background:#12574c;color:#fff;border-color:#12574c}
+button:hover{background:#194339}
+label{display:flex;align-items:center;gap:.6rem;min-width:0}
+figure{margin:0;position:relative;overflow:hidden;background:#2b2941;--split:50%;border-radius:.6rem}
+img{display:block;width:100%;aspect-ratio:8/5}
+#old{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+figure:after{content:'';position:absolute;left:var(--split);top:0;height:100%;width:2px;background:#fff6e2}
+footer{flex-wrap:nowrap;padding-top:.7rem;font-weight:650}
+input{accent-color:#12574c;flex:1;min-width:0;cursor:ew-resize}
+a{color:#12574c;text-underline-offset:.16em}
+#note{flex:1;margin:0;min-width:min(100%,17em)}
+section{display:grid;grid-template-columns:repeat(4,1fr);gap:.6rem}
+section img{border-radius:.4rem}
+section a{font-size:.88rem}
+@media(max-width:720px){#note{flex-basis:100%}label{flex:1}header{display:block}select{min-width:0}section{grid-template-columns:repeat(2,1fr)}}
+</style>
+<header><h1>Faces of Dhaka</h1><small>DHAKA LIFE &nbsp; / &nbsp; MAC HIGH &nbsp; / &nbsp; 1440 × 900</small></header>
+<nav aria-label="Character comparisons">
+<label>View <select id="view">
+<optgroup label="Expressions">
+<option value="maya" data-note="Compare the centre part, the contour of the jaw and the lift beneath the eyes.">Maya smiles</option>
+<option value="blink" data-note="Watch where the lids meet when the eyes close.">Maya blinks</option>
+<option value="rafi" data-note="Look for the loose forelock, separate brows and the shape of the chin.">Rafi speaks</option>
+<option value="glance" data-note="Compare the brow and eye on each side of the nose.">Rafi looks away</option>
+</optgroup>
+<optgroup label="Hands and outfits">
+<option value="phone" data-note="Follow the fingers around the case and compare the curls above the brow.">Phone grip</option>
+<option value="saucer" data-note="Both wrists turn palm up. Check the base of the saucer against the hands.">Shared saucer</option>
+<option value="wardrobe" data-note="Compare the first four looks, from the jasmine bun to the round spectacles.">Wardrobe</option>
+<option value="sit" data-note="Check the fingers over the lap and the hems above the knees.">Seated poses</option>
+<option value="ride" data-note="Check the passenger’s hands, the bench and the footboard.">Cycle ride</option>
+<option value="reply" data-note="Check the two profiles in the shade across the dinner table.">Dinner</option>
+</optgroup>
+<option value="resident" data-note="Both sides show G26. The camera stays close to reveal the difference between the two meshes.">Resident detail levels</option>
+</select></label>
+<button id="toggle" type="button">Toggle view</button>
+<p id="note" aria-live="polite"></p>
+</nav>
+<figure><img id="now" alt=""><img id="old" alt=""></figure>
+<footer><a id="before">G25</a><input id="split" type="range" aria-label="Amount of left image visible" value="50"><a id="after">G26</a></footer>
+<p>Slide left for the detailed view. Open either label for the full image. <a href="motion.mp4">Watch the handoff, ride and dinner</a> · <a href="performance.csv">Frame times</a></p>
+<h2>Approaching the same resident</h2>
+<section aria-label="Approach in the wardrobe viewer">
+<a href="approach-0.jpg"><img src="approach-0.jpg" alt="Distant silhouette">Across the street</a>
+<a href="approach-1.jpg"><img src="approach-1.jpg" alt="Midway through the transition">Approaching</a>
+<a href="approach-2.jpg"><img src="approach-2.jpg" alt="Full expression controls">Nearby</a>
+<a href="approach-3.jpg"><img src="approach-3.jpg" alt="Full height view">Full height</a>
+</section>
+<script>
+const get = id => document.getElementById(id)
+function reveal(value) {
+    get('split').value = value
+    document.querySelector('figure').style.setProperty('--split',value+'%')
+}
+function update() {
+    const option = get('view').selectedOptions[0]
+    const labels = option.value === 'resident' ? ['Distant','Detailed'] : ['G25','G26']
+    for (const [key,link,version] of [['old','before',labels[0]],['now','after',labels[1]]]) {
+        get(link).textContent = version
+        get(link).href = get(key).src = option.value+'-'+version+'.jpg'
+        get(key).alt = option.textContent+' · '+version
+    }
+    get('note').textContent = option.dataset.note
+    reveal(50)
+}
+get('view').onchange = update
+get('toggle').onclick = () => reveal(get('split').value >= 50 ? 0 : 100)
+get('split').oninput = event => reveal(event.target.value)
+update()
+</script>
+</html>

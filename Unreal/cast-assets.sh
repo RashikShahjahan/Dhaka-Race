@@ -23,7 +23,7 @@ paint_materials_current() {
             return 1
         fi
     done
-    [[ ! Cast.ush -nt Content/Dhaka/M_Cast.uasset &&
+    [[ ! CastShape.ush -nt Content/Dhaka/M_Cast.uasset && ! Cast.ush -nt Content/Dhaka/M_Cast.uasset &&
        ! PlayerSurface.ush -nt Content/Dhaka/M_Player.uasset &&
        ! PlayerShape.ush -nt Content/Dhaka/M_Player.uasset ]]
 }
