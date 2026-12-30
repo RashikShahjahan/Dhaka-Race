@@ -153,6 +153,9 @@ void FDhakaStage::DrawWeather()
     RoadFinish->SetScalarParameterValue(TEXT("Night"), Night);
     const float Bloom = Dhaka::Atmosphere::flowers(Game.sim);
     const float Shops = Dhaka::Atmosphere::shopLight(Game.sim, Night);
+    const auto& View = Game.scene.camera;
+    const float TreeFocus = Game.avatar.driving && !View.Ortho ?
+        100.f * (Dhaka::at(Game.avatar.center, .33f) - View.Position).dot(View.Forward) : 0.f;
     for (auto& Pair : Materials)
     {
         if (Pair.Key == -10) continue;
@@ -164,6 +167,8 @@ void FDhakaStage::DrawWeather()
             Material->SetScalarParameterValue(TEXT("Flowering"), Bloom);
             Material->SetScalarParameterValue(TEXT("ShopLight"), Shops);
             Material->SetVectorParameterValue(TEXT("Wind"), Wind);
+            if (Pair.Key == 1017 || Pair.Key == 1018)
+                Material->SetScalarParameterValue(TEXT("TreeFocusCM"), TreeFocus);
             Material->SetScalarParameterValue(TEXT("FlowTime"), Game.scene.seconds);
         }
     }

@@ -9,7 +9,8 @@ from capture_views import CONTAINER, DISTRICTS, ROOT, VIEWS, capture, district_r
 
 FURNITURE = {987: 'Fruit cart', 985: 'Bicycle', 986: 'Bench and planter', 988: 'Noticeboard and bin',
              982: 'Building supplies', 22: 'Pole and cables'}
-PLANTING = ('Rain tree, mango, mast tree and krishnachura', 'Palm, fan palm and coconut')
+PLANTING = ('Rain tree, mango, mast tree and krishnachura', 'Khejur, tal and coconut',
+            'Banyan, mahogany and bakul', 'Grass and fallen krishnachura flowers')
 WEATHER = ('Fair', 'Monsoon', 'Lightning', 'Fog')
 
 
@@ -38,7 +39,7 @@ def main():
         out.mkdir(parents=True)
     print(out.resolve(), flush=True)
     furniture = {f'Street-{i}': name for i, name in FURNITURE.items()}
-    trees = {f'Planting-{80*wet + 40*i + 7 + 30*t:03d}': f'{species} · {sky} · +{t} s'
+    trees = {f'Planting-{40*len(PLANTING)*wet + 40*i + 7 + 30*t:03d}': f'{species} · {sky} · +{t} s'
              for wet, sky in enumerate(('Daylight', 'Monsoon')) for i, species in enumerate(PLANTING) for t in (0, 1)}
     weather = {f'Weather-{name}': name for name in WEATHER}
     districts = {f'District-{i}-{frame}': f'{name} · {view}'

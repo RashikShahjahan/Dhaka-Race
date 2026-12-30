@@ -362,8 +362,9 @@ def street_modules(folder):
                          'Builders', 'Bicycle', 'BenchPot', 'FruitCart', 'NoticeBin', 'Pole', 'Lines')}
 
 
-# Interleaved levels for each species. IDs 882..896 follow the building kit.
-SPECIES = ('Mango', 'MastTree', 'Krishnachura', 'FanPalm', 'Coconut')
+# Keep 897..899 for construction storeys. Match TreeMeshes in LifeTypes.h.
+SPECIES = dict(Mango=882, MastTree=885, Krishnachura=888, FanPalm=891, Coconut=894,
+               Banyan=600, Mahogany=603, Bakul=606)
 
 
 def models(data, places):
@@ -428,10 +429,12 @@ def models(data, places):
                 append(600 + level * 100 + model, f'{name}_lod{level}', lod)
 
     append(23, 'Launch', glb(folder/'Launch.glb', workshop=True))
-    for kind, name in enumerate(SPECIES):
+    for name, first in SPECIES.items():
         for level in range(3):
             asset = name+str(level)
-            append(882+kind*3+level, asset, glb(folder/(asset+'.glb'), workshop=True))
+            append(first+level, asset, glb(folder/(asset+'.glb'), workshop=True))
+    for model, name in ((609, 'Verge'), (610, 'Petals')):
+        append(model, name, glb(folder/(name+'.glb'), workshop=True))
     for part in buildings.modules(building_part):
         append(*part)
     for part in atmosphere.modules():

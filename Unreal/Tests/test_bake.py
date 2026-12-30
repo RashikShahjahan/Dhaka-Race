@@ -52,13 +52,17 @@ class BakeTest(unittest.TestCase):
                     leaves.append(tag == 79)
                     self.assertEqual(tag == 79, u < -2.5)
                     if tag == 79:
-                        if name in ('RainTree','Palm','Coconut'):
-                            self.assertTrue(-4 <= u <= -3)
-                            self.assertTrue(.5 <= v <= 1 if name == 'RainTree' else 0 <= v <= .5)
+                        if u >= -4:
+                            self.assertIn(name, ('RainTree','Mahogany','Palm','Coconut'))
+                            self.assertLessEqual(u, -3)
+                            self.assertTrue(.5 <= v <= 1 if name in ('RainTree','Mahogany') else 0 <= v <= .5)
                         else:
                             self.assertTrue(-6 <= u <= -5 and 0 <= v <= 1)
                             tile = int(u >= -5.5)+2*int(v < .5)
-                            self.assertIn(tile,dict(Mango=[0],MastTree=[1],FanPalm=[2],Krishnachura=[0,3])[name])
+                            # The mahogany's climber uses the mango tile.
+                            allowed = dict(Mango=[0], Mahogany=[0], Banyan=[0], Bakul=[0],
+                                           MastTree=[1], FanPalm=[2], Krishnachura=[0,3])
+                            self.assertIn(tile, allowed[name])
                 self.assertTrue(any(leaves) and not all(leaves))
                 for a,b,c in struct.iter_unpack('<3I',mesh[5]):
                     self.assertTrue(leaves[a] == leaves[b] == leaves[c])

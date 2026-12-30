@@ -336,13 +336,20 @@ struct Site
     }
 };
 // The baker reserves 701..720 and 801..820 for compact street meshes.
-// The five additional species each have consecutive near, mid and far IDs.
-constexpr int FirstTree = 882;
-inline bool treeVariant(int id) { return id >= FirstTree && id < FirstTree + 15; }
+// Each entry starts a near / middle / far trio. Preserve the G6 mesh IDs.
+enum TreeSpecies { MangoTree, Debdaru, Krishnachura, TalPalm, Coconut, Banyan, Mahogany, Bakul };
+constexpr std::array TreeMeshes{882, 885, 888, 891, 894, 600, 603, 606};
+constexpr int Verge = 609, FallenFlowers = 610;
+inline bool groundCover(int id) { return id == Verge || id == FallenFlowers; }
+inline bool treeVariant(int id)
+{
+    return (id >= TreeMeshes[MangoTree] && id < TreeMeshes[Coconut]+3) ||
+           (id >= TreeMeshes[Banyan] && id < TreeMeshes[Bakul]+3);
+}
 inline int streetModel(int id)
 {
     if (treeVariant(id))
-        return id < FirstTree + 9 ? 17 : 18;
+        return id >= TreeMeshes[TalPalm] && id < TreeMeshes[Coconut]+3 ? 18 : 17;
     return (id >= 701 && id <= 720) || (id >= 801 && id <= 820) ? id % 100 : id;
 }
 inline uint8_t detailLevel(float pixels, uint8_t previous)

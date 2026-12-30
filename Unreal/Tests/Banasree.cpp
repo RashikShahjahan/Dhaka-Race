@@ -219,21 +219,31 @@ static void checkShowcase(const string& data, const string& condition)
     const auto& stop = city.localStops.at(tea.id).front();
     assert(stop.tea && stop.staffed && stop.width > 1.6f && stop.rail > .83f);
     assert((stop.handoff - Banasree::street(79.60f, 13.17f)).length() < .001f);
-    auto tree = [&](float along, float offset)
+    auto tree = [&](V2 point)
     {
         auto it = std::find_if(city.sites.begin(), city.sites.end(), [&](const Site& s)
-        { return s.model == 17 && (s.point - Banasree::street(along, offset)).length() < .01f; });
+        { return s.model == 17 && (s.point - point).length() < .01f; });
         assert(it != city.sites.end());
         return city.treeKind[it - city.sites.begin()];
     };
-    assert(tree(61.24f, 27.28f) == 1 && tree(90.13f, 4.89f) == 2 && tree(22.34f, 11.52f) == 2);
+    assert(tree(Banasree::street(61.24f, 27.28f)) == Debdaru);
+    assert(tree(Banasree::street(90.13f, 4.89f)) == Krishnachura);
+    assert(tree(Banasree::street(22.34f, 11.52f)) == Krishnachura);
+    assert(tree(V2{1589.487f, 848.907f} * Units) == Krishnachura);
     Request input{1440, 900};
-    bool gate = false, exchange = false, cycle = false;
+    bool gate = false, exchange = false, cycle = false, petals = false;
     while (!game.quit)
     {
         run.input(game, input);
         game.tick(input);
         run.camera(game);
+        for (const auto& d : game.scene.draws)
+            if (groundCover(d.Id))
+            {
+                assert(d.Origin.Y == TerrainHeight || d.Origin.Y == PavingHeight);
+                assert(city.streetHeight(d.Origin.flat()) == d.Origin.Y);
+                petals |= d.Id == FallenFlowers;
+            }
         if (run.leg == StreetReplay::Corner)
             for (const auto& d : game.scene.draws)
                 if (d.Id == 621)
@@ -288,7 +298,7 @@ static void checkShowcase(const string& data, const string& condition)
         if (shot == "junction")
         {
             assert(run.leg == StreetReplay::Corner && game.avatar.shoulder == -1);
-            assert(gate && exchange && (condition != "day" || cycle));
+            assert(gate && exchange && petals && (condition != "day" || cycle));
             return;
         }
     }
@@ -435,6 +445,7 @@ static void replay(const string& data, const string& save, const string& conditi
     int shots = 0, contacts = 0;
     bool sawFrame = false, sawPlaster = false;
     bool ramp = false, covers = false, rack = false, wires = false;
+    int passingTree = 0;
     V3 lastEye{};
     Request input{1440, 900};
     while (!game.quit)
@@ -445,6 +456,18 @@ static void replay(const string& data, const string& save, const string& conditi
         if (shoulders && condition == "day" && game.avatar.onFoot())
             assert(std::any_of(game.scene.draws.begin(), game.scene.draws.end(), [](const Draw& d)
                                { return d.character && d.actorKey.first == Role::Player; }));
+        // The old footprint cutaway removed the whole krishnachura as the
+        // car approached the awning. Keep drawing it through the pass.
+        if (run.leg == StreetReplay::Drive && game.avatar.driving)
+        {
+            const V2 tree = Banasree::street(90.13f, 4.89f);
+            if ((game.avatar.center - tree).length() < 1.3f)
+            {
+                assert(std::any_of(game.scene.draws.begin(), game.scene.draws.end(), [&](const Draw& d)
+                                   { return streetModel(d.Id) == 17 && (d.Origin.flat() - tree).length() < .01f; }));
+                ++passingTree;
+            }
+        }
         if (run.leg == StreetReplay::Gate || run.leg == StreetReplay::Drive || run.leg == StreetReplay::Return)
             for (const auto& draw : game.scene.draws)
             {
@@ -522,6 +545,7 @@ static void replay(const string& data, const string& save, const string& conditi
         }
     }
     assert(sawFrame && sawPlaster);
+    assert(passingTree > 10);
     assert(ramp && covers && rack && wires);
     assert(condition != "day" || contacts >= 6);
     assert(shots == (shoulders ? 12 : 9) && game.avatar.inside && run.paid == c.catalog[item].price);

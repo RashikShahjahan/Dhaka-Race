@@ -814,6 +814,8 @@ void City::dressStreets(const std::map<string, int>& signs)
             continue;
         const auto& area = neighbourhoods[district];
         const auto& mix = area.planting;
+        const auto& name = places[district].name;
+        const bool lake = name == "Hatirjheel" || name == "Gulshan" || name == "Dhanmondi";
         for (int j : block.sites)
         {
             const auto& s = sites[j];
@@ -826,18 +828,39 @@ void City::dressStreets(const std::map<string, int>& signs)
                 continue;
             }
             int pick = seed % 100;
-            treeKind[j] = s.model == 17 ? (pick < mix[0] ? -1 : pick < mix[1] ? 0 : pick < mix[2] ? 1 : 2)
-                                         : (pick < mix[3] ? -1 : pick < mix[4] ? 3 : 4);
+            if (s.model == 18)
+            {
+                treeKind[j] = pick < mix[3] ? -1 : pick < mix[4] ? TalPalm : Coconut;
+                continue;
+            }
+            // Keep the low Debdaru skirt paired with its camera clearance.
+            // The new mix only subdivides the taller broadleaf sites.
+            if (pick >= mix[1] && pick < mix[2])
+            {
+                treeKind[j] = Debdaru;
+                continue;
+            }
+            const int local = (seed >> 16) % 100;
+            const int timber = lake ? 29 : 16;
+            const int fig = timber + (lake || name == "Ramna" ? 9 : 4);
+            const int compact = fig + (area.edge == AvenueHedge ? 20 : 9);
+            treeKind[j] = local < timber ? Mahogany : local < fig ? Banyan : local < compact ? Bakul :
+                          pick < mix[0] ? -1 : pick < mix[1] ? MangoTree : Krishnachura;
         }
     }
     // Frame Shital with a narrow mast behind the west wall and flowering
     // krishnachura at the east kerb. The flatter crown over Avenue 03
     // leaves a longer view down the walking lane. Keep all trunk footprints.
-    struct Planting { float along, offset; int8_t species; };
-    constexpr Planting planting[] = {{61.24f, 27.28f, 1}, {90.13f, 4.89f, 2}, {22.34f, 11.52f, 2}};
-    for (auto [along, offset, species] : planting)
+    // Retain the Gulshan krishnachura used for the seasonal comparison.
+    struct Planting { V2 point; TreeSpecies species; };
+    const Planting planting[] = {
+        {Banasree::street(61.24f, 27.28f), Debdaru},
+        {Banasree::street(90.13f, 4.89f), Krishnachura},
+        {Banasree::street(22.34f, 11.52f), Krishnachura},
+        {V2{1589.487f, 848.907f} * Units, Krishnachura}
+    };
+    for (auto [p, species] : planting)
     {
-        V2 p = Banasree::street(along, offset);
         auto tile = blocks.find({int(std::floor(p.X / 16)), int(std::floor(p.Y / 16))});
         if (tile == blocks.end()) continue;
         for (int j : tile->second.sites)

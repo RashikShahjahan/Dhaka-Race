@@ -94,7 +94,8 @@ Open [Dhaka.blend](Dhaka.blend) for the two rickshaws, the façade modules, tea 
 | TeaTable, CafeChair | Flowered tables and piped chairs in tea houses and restaurants. |
 | Sofa, Settee, TravelBench | Lobby sofa with loose cushions, two-seat bank and salon settee, three-seat travel agency bench. |
 | Vendor0, Vendor1 | Shop staff on the pavement and behind café counters, using ABP_Person. |
-| Palm, RainTree, Mango, MastTree, Krishnachura, FanPalm, Coconut | Suffixes 0, 1 and 2 select near, medium and far geometry. The original tree bounds still drive layout. |
+| Palm, RainTree, Mango, MastTree, Krishnachura, FanPalm, Coconut, Banyan, Mahogany, Bakul | Suffixes 0, 1 and 2 select near, medium and far geometry. The original tree bounds still drive layout. |
+| Verge, Petals | Two ground patches with the same grass. The second adds fallen krishnachura blossoms. |
 
 ## G7 seating
 
@@ -174,7 +175,9 @@ python3 Unreal/bake.py
 
 [canopy.py](canopy.py) draws the leaf atlas and places branches and foliage at three distances. Finish 79 uses U from −4 to −3. This maps to the left half of Canopy.tga, with rain trees above and palm leaflets below. [botany.py](botany.py) also uses U from −6 to −5 for four tiles in the right half of the atlas. They hold mango and mast tree leaves, fan palm blades and flower clusters. Bark keeps U = −2.
 
-The rounded parts of a G6 crown are closed meshes with finish 80 and U = −2. They keep their silhouette when the small leaf sprays fade in the distance. [Exterior.py](../../Unreal/Exterior.py) anchors each finish 79 spray at the bottom of its half-height tile, except for the two feather palms, where the fronds grow from left to right. Inset both ends of the UVs to keep the free tips inside the tile. Run `python3 Unreal/Tests/test_canopy.py` to check the wind anchors, closed volumes and normalized trunk footprints. The [street gallery](../../Unreal/README.md#g6-streets-and-weather) shows both groups in daylight and monsoon wind.
+G23 uses open fans of cutout leaves. Change tier heights, spread and colours in `CROWNS`. Keep the outer corners of every distant spray in both closer meshes. The near mesh folds the centre of the fan and adds fine branchlets. [Exterior.py](../../Unreal/Exterior.py) anchors finish 79 at the bottom of its half-height tile, except for the feather palms where the fronds grow from left to right. Finish 81 marks grass blades in the tree material. Keep fallen flowers below 10 local centimetres to pin them to the ground.
+
+Run `python3 Unreal/Tests/test_canopy.py` to check the shared leaf positions, atlas coordinates, wind anchors and normalized trunk footprints. The [street gallery](../../Unreal/README.md#g6-streets-and-weather) shows all three groups in daylight and monsoon wind.
 
 [fleet.py](fleet.py) fits the six car and van bodies to their existing dimensions. [cabin.py](cabin.py) builds seats, steering wheels, consoles, mirrors, belts and trim. [streetscape.py](../../Unreal/streetscape.py) fits out bus and CNG interiors at bake time. [occupants.py](occupants.py) builds seated figures with eye-level origins and the working lights. [coaches.py](coaches.py) builds buses and the motorcycle. [launch.py](launch.py) builds the double-deck passenger boat.
 

@@ -849,6 +849,36 @@ void Scene::drawNature(const Site& s, Draw support)
     }
 }
 
+// Fit a small patch beside the trunk. On a kerb, bias it towards level
+// paving so the flowers cannot hang in the air above the road.
+static void drawVerge(Scene& scene, V2 p, float yaw, int kind, float pixels)
+{
+    const Street* street = nullptr;
+    float floor = scene.city.streetHeight(p, &street);
+    if (floor != TerrainHeight && floor != PavingHeight)
+        return;
+    const bool flowers = kind == Krishnachura;
+    const V2 side = street ? street->along.side() : V2{1,0};
+    const float radius = flowers ? .23f : .145f;
+    auto fits = [&](V2 centre)
+    {
+        for (float x : {-radius, radius})
+            for (float y : {-radius, radius})
+                if (scene.city.streetHeight(centre + side*x + side.side()*y) != floor)
+                    return false;
+        return true;
+    };
+    if (!fits(p))
+    {
+        if (!street) return;
+        if (fits(p + side*radius)) p = p + side*radius;
+        else if (fits(p - side*radius)) p = p - side*radius;
+        else return;
+    }
+    float scale = (flowers ? .133f : .16f) * std::min(1.f, (pixels - 125) / 80);
+    scene.draw(flowers ? FallenFlowers : Verge, at(p, floor), yaw, {scale,scale,scale});
+}
+
 void Scene::street()
 {
     bool wide = avatar.zoom >= 10;
@@ -1177,7 +1207,11 @@ void Scene::street()
                     continue;
                 if (wide && s.model > 18)
                     continue;
-                if (s.model != 21 && !pavementSurface(s.model) && (!avatar.onFoot() || avatar.armLength < .09f) &&
+                // A crown can overhang the car while its trunk is still well
+                // ahead. Keep it casting shade and cut away only the foliage
+                // between the chase camera and the car in the tree material.
+                const bool drivingTree = avatar.driving && (s.model == 17 || s.model == 18);
+                if (!drivingTree && s.model != 21 && !pavementSurface(s.model) && (!avatar.onFoot() || avatar.armLength < .09f) &&
                     blocked(s.point, s.w, s.d, s.yaw))
                     continue;
                 if (avatar.onFoot() && menus.panel == Panel::None)
@@ -1249,9 +1283,11 @@ void Scene::street()
                                          {s.w*breadth/size.X,s.h*stature/size.Y,s.d*breadth/size.Z});
                         const int level = city.siteDetail[j];
                         if (kind >= 0)
-                            tree.Id = FirstTree + 3*kind + level;
+                            tree.Id = TreeMeshes[kind] + level;
                         else if (level)
                             tree.Id += 600 + 100*level;
+                        if (!wide && pixels > 125)
+                            drawVerge(*this, s.point, yaw, kind, pixels);
                     }
                     else
                         site(s.model, s.point, s.yaw, {s.w, s.h, s.d}, city.siteDetail[j]);

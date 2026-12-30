@@ -4,6 +4,22 @@
 
 *Concept art for [the graphics roadmap](../ROADMAP.md#graphics-roadmap). G1 established the palette and shop canopies. G2 brought in softer light and painted surfaces. G3 changed character shapes. G4 and G5 carried the rounded edges and painted details into buildings and transport. G6 extended them to the street and waterfront. G7 brought them indoors, down to the flower on a teacup. In G8, watch that cup change hands. In G9, look for the flower again on the phone and bag.*
 
+## G23 vegetation
+
+[Compare the Gulshan tree with G18](g23/index.html). Follow the forks past the blue Natun Bazaar sign. The branches now separate into fans of green with patches of sky and orange flowers between them. Check the [same view in rain](g23/gulshan-rain.jpg). Open the wind studies in the viewer and switch frames to see the leaves and grass move one second apart.
+
+| G18 · Gulshan | G23 · Same tree at 11 am |
+| --- | --- |
+| [![Solid green lobes above the shops](g18-05.jpg)](g18-05.jpg) | [![Krishnachura branches and leaves broken up by sky](g23/gulshan.jpg)](g23/gulshan.jpg) |
+
+On Road 5, start at the mangoes over the left pavement. A vine coils up the trunk beside the drain. Across the lane the krishnachura spreads over the awning, leaving the tea house sign clear. [Watch G19 on the left and G23 on the right](g23/day.mp4). Look for the rickshaw at the junction and the view between the trees from the driver's seat.
+
+| Road 5 · Daylight | Road 5 · Monsoon |
+| --- | --- |
+| [![Mango and krishnachura above Road 5](g23/banasree.jpg)](g23/banasree.jpg) | [![The same trees over the wet street](g23/banasree-rain.jpg)](g23/banasree-rain.jpg) |
+
+The [Dhaka planting references](../MODEL_CREDITS.md#g23-vegetation) informed the silhouettes and the neighbourhood mix. The tall, narrow debdaru contrasts with the mango. The banyan has short hanging roots under its outer limbs. Look for the lower arch of the coconut fronds beside the upright tal fans. In the [ground study](g23/grass-day-0.jpg), follow the edge of the shadow past the grass and the fallen flowers. See the [motion and performance checks](banasree.md#g23-vegetation).
+
 ## G22 sky and distance
 
 [Slide between G21 and G22](g22/index.html) at the same hour and camera angle. Start at Hatirjheel at noon. Follow the yellow tower up to the blue trim on its roof. Above it, the tallest cloud has a cream crown and a cool, broken underside. A thinner bank sits lower over the water.

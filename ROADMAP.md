@@ -2,7 +2,7 @@
 
 Dhaka Life is an open-ended, offline life simulator. Create one character, choose a home in Dhaka and decide how to spend the day. The city keeps moving while you sleep, work, visit friends or spend an afternoon driving around.
 
-**[G22 sky and distance](docs/art-direction.md#g22-sky-and-distance) is in the Mac build.** [Compare Road 5 and Hatirjheel](docs/g22/index.html) at four hours in dry weather and monsoon rain. See the [packaged measurements](docs/banasree.md#g22-sky-and-distance). Player recognition with the HUD hidden still needs a human playtest. [G23–G35](#graphics-development-order) continue the hand-painted look across the city. See [G1–G18](#graphics-history) for earlier work and measurements.
+**[G23 vegetation](docs/art-direction.md#g23-vegetation) is in the Mac build.** [Compare the trees](docs/g23/index.html) in Gulshan and Banasree or [watch Road 5](docs/g23/day.mp4) from the gate to the drive. See the [packaged measurements](docs/banasree.md#g23-vegetation). Finding the tea shop without the HUD still needs a human playtest. [G24–G35](#graphics-development-order) continue the hand-painted look across the city. See [G1–G18](#graphics-history) for earlier work and measurements.
 
 Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation and controls, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
 
@@ -173,7 +173,7 @@ Aim for the visual polish of *The Legend of Zelda: Breath of the Wild* in a hand
 
 ### Graphics development order
 
-**Next up is G23, vegetation.** Use the G19 recordings to judge changes through G23. Review the street in motion before moving on to the buildings, cast and vehicles. Keep the existing Unreal renderer, city bake and C++ simulation. Preserve controls, saves, interaction distances, traffic rules and shared online state throughout.
+**Next up is G24, architecture.** Use the G19 recordings and the G23 walk and drive to judge the street in motion. Keep the existing Unreal renderer, city bake and C++ simulation. Preserve controls, saves, interaction distances, traffic rules and shared online state throughout.
 
 #### G19 Banasree showcase
 
@@ -194,7 +194,7 @@ G19 is ready for review when a player can find the stall with the HUD hidden, se
 | [G20 · Painterly shading](Unreal/README.md#g20-painterly-shading) | Skin, cloth, plaster, foliage, glass and metal share colour and weather controls with separate transitions between light and shade. | Turn from sun into shade. Skin tones stay recognizable, brass catches the light and matte walls stay quiet behind Bangla lettering. |
 | [G21 · Lighting and shadows](Unreal/README.md#g21-lighting-and-shadows) | Warm sunlight and cool skylight change with the hour. Shop walls reflect colour onto the pavement and soft shadows follow shoes, tyres and the saucer. | Walk from the flat to the counter at noon and sunset. Faces remain readable beneath the awning and feet, tyres and the saucer stay grounded. |
 | [G22 · Sky and distance](Unreal/README.md#g22-sky-and-distance) | Two painted cloud banks drift beneath a high veil. The hour and weather set the horizon colour, haze and skyline contrast. | Look down Road 5 and across Hatirjheel. Near traffic, middle-distance buildings and the far bank separate clearly as the weather changes. |
-| G23 · Vegetation | Replace solid crowns with irregular branches, layered leaf clusters and backlit edges. Vary mango, banyan, coconut and krishnachura silhouettes. Add vines, verge plants and fallen flowers. | Follow a gust through branches, leaves and grass. Dappled shadows move across the pavement without flicker or sudden changes in crown shape on the drive. |
+| [G23 · Vegetation](Unreal/README.md#g23-vegetation) | Ten Dhaka tree species have branching limbs, layered leaves and backlit edges. Vines climb the trunks and fallen krishnachura flowers sit among the verge plants. | Follow a gust through branches, leaves and grass. Dappled shadows move across the pavement without flicker or sudden changes in crown shape on the drive. |
 
 Review the whole route together after G23. Compare the new canopy with the [G18 trees](docs/g18-05.jpg) and repeat the G19 playtest. Resolve any loss of visibility or frame pacing before adding more detail.
 

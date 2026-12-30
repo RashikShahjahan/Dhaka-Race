@@ -1370,3 +1370,55 @@ Of 6,261 measured intervals per profile, M4 exceeded 16.67 ms on 254 and 33.33 m
 M4 daylight had two long frames on the corner and three in the drive. The longest took 138.32 ms. On repeat the route p95 fell to 13.69 ms and the longest frame took 28.95 ms. Estimated background CPU also fell from 30% to 11%.
 
 With three background workers, High monsoon reached 29.47 ms route p95, 27.82 ms on foot and 33.04 ms driving, with four intervals of reduced effects. A 53.61 ms corner frame and three consecutive driving frames over 50 ms, peaking at 146.89 ms, show that intermittent stalls remain under load.
+
+## G23 vegetation
+
+[Compare the Gulshan krishnachura with G18](g23/index.html) and switch to Road 5 for the gate, junction and drive. The gate and junction compare against the G19 showcase. The driving still uses G22 to isolate the vegetation change from the earlier lighting and sky work.
+
+### What grew where
+
+The game keeps all 175,677 tree sites. The species mix draws on [Dhaka field surveys](../MODEL_CREDITS.md#g23-vegetation). The counts below come from the loaded game city. Trees are placed procedurally, so these counts describe the game only.
+
+| Broadleaf | Sites | Broadleaf | Sites | Palm | Sites |
+| --- | ---: | --- | ---: | --- | ---: |
+| Rain tree | 35,270 | Mahogany | 14,626 | Coconut | 13,359 |
+| Mango | 32,364 | Bakul | 9,508 | Deshi khejur | 10,407 |
+| Debdaru | 30,395 | Banyan | 3,619 | Tal | 9,961 |
+| Krishnachura | 16,168 | | | | |
+
+[Check the gallery](g23/index.html) one second apart using **Switch frames**. The dry grass study holds the camera and clock still. In the [image measurements](g23/gust.csv), the grass region had 13,476 pixels change by at least four grey levels, the shadow edge had 1,026 and the sunlit ground had none. The rectangles are in pixels from the top left of the original 1440 × 900 PNGs. The gallery uses compressed copies. Two frames show movement but cannot rule out flicker throughout the drive.
+
+The [export checks](../Unreal/Tests/test_canopy.py) compare the positions and texture coordinates of every far leaf vertex with both nearer levels. All ten species passed. The two trunk footprints matched the original bounds within 0.000001 in normalized coordinates. The largest distant mesh uses 496 triangles. Small twigs, folds, fruit and vines can still disappear at distance.
+
+### Playable route
+
+The native checks covered all 201 spawns, every planted lot at three levels of detail, both approaches to 300 guide doors, the shoulder swap and dry and rainy full-day trips through reload. The packaged M4 counter checks found both participants at every tea counter and kitchen. All 300 camera records matched G22, as did the 16 High district records from Banasree, Old Dhaka, Gulshan and Hatirjheel. A player still needs to try finding the tea house with the HUD hidden.
+
+[Watch G19 and G23 side by side](g23/day.mp4). The daylight clip uses 00:13–00:27, 00:41–00:50 and 01:14–01:30 of the two recordings. At the gate the mango leaves frame the sign across the street. Both faces and the cup are visible from either shoulder at the handoff. At 00:14 the clip cuts to the junction, where the crowd and then a bus briefly hide the rickshaw. At 00:23 look through the windscreen, then watch the gaps between the branches as the camera pulls back. The driver's eye is a replay inspection view.
+
+At 00:32 in the clip, watch the krishnachura above the striped awning. In G19 the whole tree disappears when its crown overlaps the car. In G23 it stays in view and casts a shadow as the nearest leaves fade. This also held up when stepping through the six frames around the old cut. The [native regression test](../Unreal/Tests/Banasree.cpp) checks that the tree stays in the scene as the car passes.
+
+The [recording comparison](g23/replays.json) matched G19 step for step in daylight, sunset, night, monsoon and rainy evening. The opposite shoulder also matched in daylight. The left shoulder check saves the handoff still and trace only. The five full recordings use the right shoulder.
+
+### G23 packaged performance
+
+All eight standard runs met the [frame-time and memory budgets](#provisional-budgets-for-the-next-graphics-pass) at 1440 × 900 on a 16 GiB Apple M4. The 13,042 steps matched G19 and G22 on every field except frame time and peak memory. The original G1 driving checkpoints still differ. Times below are in milliseconds.
+
+| Profile and condition | Median | Route p95 | Foot p95 | Drive p95 | Over 50 ms | Peak MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4 daylight | 11.91 | 19.60 | 21.09 | 18.40 | 1 | 3,867 |
+| High daylight | 15.68 | 17.86 | 18.35 | 17.82 | 2 | 3,876 |
+| M4 sunset | 11.17 | 14.56 | 15.39 | 13.58 | 0 | 3,835 |
+| High sunset | 19.49 | 22.83 | 22.98 | 23.45 | 0 | 3,884 |
+| M4 night | 10.75 | 13.06 | 13.28 | 13.27 | 0 | 3,798 |
+| High night | 17.80 | 21.00 | 21.69 | 20.74 | 0 | 3,842 |
+| M4 monsoon | 10.15 | 14.81 | 15.62 | 14.46 | 0 | 3,903 |
+| High monsoon | 16.23 | 23.28 | 23.19 | 23.76 | 0 | 3,938 |
+
+Of 6,261 measured intervals per profile, M4 exceeded 16.67 ms on 234 and 33.33 ms on four. High exceeded these thresholds on 3,276 and five respectively and reduced effects once in daylight. See the [frame times](g23/performance.csv) and [intervals over 50 ms](g23/stalls.csv).
+
+All three long frames in the standard runs occurred at the gate in daylight. M4 recorded 99.28 ms while the video encoder was running. High recorded 64.27 and 59.77 ms after it stopped. On isolated repeats, route p95 fell to 11.98 ms on M4 and 16.69 ms on High. Neither repeat had a frame over 50 ms. Estimated background CPU fell from 43% to 6% for M4 and from 14% to 7% for High.
+
+With three background workers, High monsoon reached 25.11 ms route p95, 26.23 ms on foot and 25.44 ms driving. Effects were reduced five times. Two frames exceeded 50 ms, one at the gate (58.15 ms) and one on the walk home (106.20 ms). The earlier build before the chase camera change (`initial/load`) had four stalls under the same test, peaking at 127.19 ms in the apartment. Both builds show intermittent pauses under load.
+
+One weather preview exited before logging with code −11 and passed on automatic retry. This was a startup failure, separate from frame timing.

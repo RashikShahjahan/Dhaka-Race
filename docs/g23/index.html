@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dhaka Life · Trees of Dhaka</title>
+<style>
+*{box-sizing:border-box}
+body{margin:2rem auto;padding:0 1rem;max-width:1240px;background:#fff6e2;color:#2b2941;font:16px/1.5 system-ui}
+header,nav,footer{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem}
+h1{font:600 clamp(1.8rem,4vw,3rem) Georgia,serif;margin:0 auto 0 0}
+nav{margin:1rem 0}
+select{font:inherit;color:inherit;background:#fffbef;border:1px solid #9e8d78;padding:.35rem;border-radius:.4rem}
+label{display:flex;align-items:center;gap:.45rem}label[hidden]{display:none}
+figure{position:relative;overflow:hidden;margin:0;border-radius:.6rem;background:#2b2941;--split:50%}
+img{display:block;width:100%;aspect-ratio:8/5}
+#old{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+figure:after{content:"";position:absolute;left:var(--split);top:0;height:100%;width:2px;background:#fff6e2;pointer-events:none}
+footer{flex-wrap:nowrap;padding:1rem 0;font-weight:650}
+input{flex:1;min-width:0;accent-color:#116354}
+a{color:#116354}
+select{max-width:100%}
+button{background:#116354;color:#fff6e2;border:none;border-radius:.4rem;padding:.55rem .9rem;font:inherit;cursor:pointer}
+@media(max-width:560px){label{width:100%}select{max-width:82%}}
+</style>
+<header><h1>Trees of Dhaka</h1>Dhaka Life · Mac High · 1440 × 900</header>
+<nav aria-label="Vegetation comparisons">
+<label>View <select id="view">
+<optgroup label="Street comparisons">
+<option value="gulshan">Gulshan · krishnachura</option>
+<option value="gate">Road 5 · gate</option>
+<option value="drive">Road 5 · drive</option>
+<option value="junction">Avenue 03 · junction</option>
+<option value="evening">Shital Tea House · rain</option>
+</optgroup>
+<optgroup label="One second of wind">
+<option value="trees">Roadside trees</option>
+<option value="palms">Palms</option>
+<option value="shade">Shade trees</option>
+<option value="grass">Grass and fallen flowers</option>
+</optgroup>
+</select></label>
+<label id="sky" hidden>Weather <select id="weather"><option value="day">Dry</option><option value="rain">Monsoon</option></select></label>
+<button id="switch" type="button">Switch frames</button>
+</nav>
+<figure><img id="now" alt=""><img id="old" alt=""></figure>
+<footer><a id="before"></a><input aria-label="Amount of first frame visible" type="range" id="split" value="50"><a id="after"></a></footer>
+<p id="note"></p>
+<p>Slide left to see the entire second image. Select either label for the full capture.</p>
+<p><a href="day.mp4">Watch the Road 5 walk and drive</a> · <a href="performance.csv">Frame times</a></p>
+<script>
+const el = id => document.getElementById(id)
+const streets = {
+    gulshan: ['G18','../g18-05.jpg','Look through the branches to the tower behind the orange flowers.'],
+    gate: ['G19','../g19/day-gate.jpg','Look for the mangoes above the player and the green tea house sign across the street.'],
+    drive: ['G22','drive-old.jpg','Follow the gap between the trees over the sedan.'],
+    junction: ['G19','../g19/day-junction.jpg','Check the view of the rickshaw beyond the shop.'],
+    evening: ['G19','../g19/evening-gate.jpg','Look for the shop sign and stripes above the umbrellas.']
+}
+const planting = {
+    trees: 'From left to right, rain tree, mango, debdaru and krishnachura.',
+    palms: 'From left to right, deshi khejur, tal and coconut.',
+    shade: 'From left to right, banyan, mahogany and bakul. Look for the aerial roots on the left.',
+    grass: 'Watch the grass bend around the trunk. Compare the moving edge of the shadow with the fallen flowers.'
+}
+function split(value) {
+    el('split').value = value
+    document.querySelector('figure').style.setProperty('--split',value+'%')
+}
+function update() {
+    const key = el('view').value
+    const street = streets[key]
+    const file = key+'-'+el('weather').value
+    el('sky').hidden = Boolean(street)
+    el('before').textContent = street ? street[0] : 'Start'
+    el('after').textContent = street ? 'G23' : '+1 second'
+    el('before').href = el('old').src = street ? street[1] : file+'-0.jpg'
+    el('after').href = el('now').src = street ? key+'.jpg' : file+'-1.jpg'
+    const title = el('view').selectedOptions[0].textContent
+    el('old').alt = title+' · '+el('before').textContent
+    el('now').alt = title+' · '+el('after').textContent
+    el('note').textContent = street ? street[2] : planting[key]
+    split(street ? 50 : 100)
+}
+el('view').onchange = el('weather').onchange = update
+el('switch').onclick = () => split(el('split').value >= 50 ? 0 : 100)
+el('split').oninput = event => split(event.target.value)
+update()
+</script>
+</html>

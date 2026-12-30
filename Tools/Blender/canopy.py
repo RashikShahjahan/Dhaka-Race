@@ -1,5 +1,5 @@
 """Procedural branch sprays and feather palm fronds for the shared tree meshes."""
-from math import cos, sin, pi, tau, hypot
+from math import cos, sin, pi, tau, hypot, atan2
 from random import Random
 from pathlib import Path
 import struct
@@ -29,8 +29,7 @@ def leaf_atlas(path):
                 rgb = (132,170,177) if stem else (161,207,192)
                 k = (ix + iy*n)*4
                 pixels[k:k+4] = bytes([*(min(255, int(c*f)) for c in rgb),255])
-    # Rounded paired leaflets on a fan of branchlets. The crown meshes
-    # already carry the mass of the tree, so leave space between sprays.
+    # Overlap fans of paired leaflets in depth. Leave gaps for sunlight.
     secondary = False
     for j in range(9):
         a = (j-4)*.31
@@ -102,7 +101,7 @@ def tuft(b, centre, angle, width, length, tilt, colour, tile, fold=0):
     x,y,z = centre
     def point(u,v):
         r = length*v*cos(tilt)
-        return (x-width*u*sin(angle)+r*cos(angle), y+length*v*sin(tilt)-fold*abs(u),
+        return (x-width*u*sin(angle)+r*cos(angle), y+length*v*sin(tilt)+fold*(1-abs(u))*v,
                 z+width*u*cos(angle)+r*sin(angle))
     def coord(u,v):
         if tile is None:  # Rain tree, top left half
@@ -115,54 +114,58 @@ def tuft(b, centre, angle, width, length, tilt, colour, tile, fold=0):
               [coord(u,1),coord(v,1),coord(v,0),coord(u,0)])
 
 
-def cluster(b, centre, radius, height, angle, colour, lod):
-    # Closed volumes keep the scalloped silhouette when the small sprays
-    # mip out. Share vertices and shade with the smooth ellipsoid normal.
-    x,y,z = centre
-    sides, rings = ((9,4),(6,3),(5,2))[lod]
-    first = len(b.xyz)//12
-    def vertex(u,v,w):
-        b.xyz.extend(struct.pack('<3f',x+radius*u,y+height*v,z+radius*w))
-        ny = v*radius/height
-        d = hypot(u,ny,w)
-        b.normals.extend(struct.pack('<3f',u/d,ny/d,w/d))
-        b.colours.extend(round(c*(.97+.14*v)) for c in colour.to_bytes(3,'big'))
-        b.colours.append(80)
-        b.uv.extend(struct.pack('<2f',-2,0))
-    vertex(0,-1,0)
-    for j in range(rings):
-        lat = pi*((j+1)/(rings+1)-.5)
-        # Compensate for the smaller inscribed polygon at long distances.
-        r = cos(lat)*(1,1.03,1.12)[lod]
+def limb(b, root, elbow, tip, radius, lod):
+    """Taper one continuous sleeve along a crooked limb. Keep the bend at distance."""
+    sides = (7, 4, 3)[lod]
+    dx, dy, dz = (v-u for u,v in zip(root,tip))
+    length = hypot(dx,dy,dz)
+    a = atan2(dz,dx)
+    last = None
+    bark = (0x654337,0x74503e,0x825940,0x624436)
+    for (x,y,z),r in zip((root,elbow,tip),(radius,.71*radius,.19*radius)):
+        row = []
         for i in range(sides):
-            a = angle+tau*(i+.5*(j%2))/sides
-            vertex(r*cos(a),sin(lat),r*sin(a))
-    vertex(0,1,0)
-    def tri(a,b_,c):
-        b.faces.extend(struct.pack('<3I',a,b_,c))
-    top = first+1+sides*rings
-    for i in range(sides):
-        n = (i+1)%sides
-        tri(first,first+1+i,first+1+n)
-        for j in range(rings-1):
-            low = first+1+j*sides
-            high = low+sides
-            if j%2:
-                tri(low+i,high+i,high+n)
-                tri(low+i,high+n,low+n)
-            else:
-                tri(low+i,high+i,low+n)
-                tri(low+n,high+i,high+n)
-        tri(top,top-sides+n,top-sides+i)
+            u,v = r*cos(tau*i/sides),r*sin(tau*i/sides)/length
+            row.append((x-u*sin(a)-v*dy*cos(a),y+v*hypot(dx,dz),z+u*cos(a)-v*dy*sin(a)))
+        if last:
+            b.strip(last+last[:1],row+row[:1],(bark*2)[:sides])
+        last = row
 
 
-def fit_crown(b, start, anchor, bounds):
+def cluster(b, centre, radius, height, angle, palette, lod, tile):
+    """Three interleaved whorls. The same stems, tips and UVs survive every LOD."""
+    x,y,z = centre
+    for k in range(11):
+        a = angle+2.39996*k
+        c,s = cos(a),sin(a)
+        tier = k%3
+        tilt = (-.62,.04,.91)[tier]+.23*sin(4*a)
+        if tile == 1:  # pendant Debdaru leaves
+            tilt = -1.13+.31*sin(3*a) if tier != 2 else .83
+        reach = radius*cos(tilt)
+        lift = height*sin(tilt)
+        length = hypot(reach,lift)*(1.04+.12*sin(7*a))
+        width = radius*(.51+.12*cos(3*a))
+        if tile is None:
+            width *= 1.22
+        tint = palette[tier+(k%4==0)]
+        tuft(b,centre,a,width,length,atan2(lift,reach),tint,tile,
+             -.09*height if lod == 0 else 0)
+        if lod < 2 and k%2 == 0:
+            # Fine branchlets split inside the fan. Keep them inside its outline.
+            fork = (x+.47*reach*c,y+.46*lift,z+.47*reach*s)
+            tuft(b,fork,a+.51,width*.57,length*.54,tilt-.29,palette[tier],tile)
+            if lod == 0:
+                b.tube(centre,fork,.027,0x785239,3)
+
+
+def fit_crown(b, start, anchor, bounds, reference=None):
     # City::loadData normalises the foot of models 17 and 18 against the whole
     # mesh. Fit only the new crown to the existing local envelope, leaving
     # the trunk, root collar and normalised collision footprint unchanged.
     points = list(struct.iter_unpack('<3f',b.xyz[start:]))
     scales = []
-    for axis,c,(lo,hi) in zip(zip(*points),anchor,bounds):
+    for axis,c,(lo,hi) in zip(zip(*(reference or points)),anchor,bounds):
         scales.append((1 if lo is None else (lo-c)/(min(axis)-c), (hi-c)/(max(axis)-c)))
     for i,point in enumerate(points):
         offset = start+i*12
@@ -174,7 +177,6 @@ def fit_crown(b, start, anchor, bounds):
 
 
 def crown(b, level):
-    from palette import paint as P
     # Stable scaffolding and crown centres across all three draw distances.
     rng = Random(134)
     if level == 0:
@@ -200,41 +202,29 @@ def crown(b, level):
         rise = 2.48+.11*i+.26*sin(3.32*i)
         origin = (.085*rise,rise,.095*sin(1.5*rise))
         tip = (x,h,z)
-        if level == 0:
-            elbow = (.25+x*.27+.24*sin(i),rise+.63+.38*sin(i*3.21)**2,z*.23+.3*cos(i))
-            fork = (.18+x*.63,h-1.54,z*.61+.36*sin(i))
-            b.tube(origin,elbow,.146-.004*i,0x654132,7)
-            b.tube(elbow,fork,.108-.002*i,0x745038,6)
-            b.tube(fork,tip,.076,0x78513c,5)
-        else:
-            b.tube(origin,tip,.102,0x6a4735,5-level)
-        tint = (P.Leaf,0x67934f,0x569361,0x7aa852,0x93b865)[i%3+(i>=7)+(i==11)]
-        radius = 1.83+.22*cos(4*i)
-        height = 1.32+.17*sin(7*i)
-        cluster(b,tip,radius,height,a,tint,level)
-        for j in range((10,5,2)[level]):
-            t = j*2.399+a
-            tilt = .78*sin(i+2.3*j)
-            d = radius*.81*cos(tilt)
-            at = (x+d*cos(t),h+.82*height*sin(tilt),z+d*sin(t))
-            tuft(b,at,t,.66,.83,tilt,(0x75a857,0x92bd65,P.Lime)[(i+j)%3],None)
+        fork = (.18+x*.63,h-1.54,z*.61+.36*sin(i))
+        limb(b,origin,fork,tip,.166-.005*i,level)
+        cluster(b,tip,2.10+.22*cos(4*i),1.58+.17*sin(7*i),a,
+                (0x38745b,0x5b924b,0x78a84f,0x9cbc5d),level,None)
     fit_crown(b,start,(.3,4,0),((-4.47333956,5.46580458),(None,9.78887939),(-5.06856155,4.46024752)))
 
 
-def fronds(b, level):
+def palm_sprays(b, level, coconut):
     from palette import paint as P
-    start = len(b.xyz)
     for i in range(17):
-        a = i*2.399
+        a = i*2.399+.14*sin(5*i)
         length = 4.83-.126*i
+        if coconut:
+            length *= 1.08+.13*sin(4*i)
         def p(t,w=0):
             # Rounded arches fall away from a shared bud. The sides hang
             # below the rib and taper at the tip without collapsing to it.
-            w *= 1.04-.41*t*t
+            w *= (.85 if coconut else 1.04)-.41*t*t
+            drop = 3.43 if coconut else 2.47
             return (.62+cos(a)*length*t-sin(a)*w,
-                    9.25+(.56+.23*i)*t+1.74*sin(t*pi)-2.47*t*t-.42*abs(w),
+                    9.25+(.56+.23*i)*t+1.74*sin(t*pi)-drop*t*t-.42*abs(w),
                     sin(a)*length*t+cos(a)*w)
-        steps = (9,5,3)[level]
+        steps = (9,6,3)[level]
         tint = (0x72a052,P.Leaf,0x91b966,0x599466,0x5b8043)[i%5]
         for k in range(steps):
             u,v = k/steps,(k+1)/steps
@@ -244,7 +234,23 @@ def fronds(b, level):
                 spray(b,[p(u),p(v),p(v,side),p(u,side)],tint,[(l,.75),(r,.75),(r,y),(l,y)])
             if not level:
                 b.tube(p(u),p(v),.047-.032*u,0x99ab52,3)
-    fit_crown(b,start,(.62,9.25,0),((-3.95284724,5.52965641),(None,12.36793518),(-4.75233698,4.36580658)))
+
+
+def fronds(b, level, coconut=False):
+    from streetscape import StreetKit
+    start = len(b.xyz)
+    palm_sprays(b,level,coconut)
+    if coconut:
+        return
+    # Fit all levels against the same envelope. The far mesh omits ribs and
+    # some arch samples, which otherwise changes even the shared tip positions.
+    reference = None
+    if level:
+        near = StreetKit()
+        palm_sprays(near,0,False)
+        reference = struct.iter_unpack('<3f',near.xyz)
+    fit_crown(b,start,(.62,9.25,0),
+              ((-3.95284724,5.52965641),(None,12.36793518),(-4.75233698,4.36580658)),reference)
 
 
 if __name__ == '__main__':

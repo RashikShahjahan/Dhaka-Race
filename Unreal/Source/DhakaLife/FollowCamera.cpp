@@ -215,7 +215,7 @@ float Scene::streetClearance(V3 anchor, V3 ray) const
                 // Mast trees have a narrow skirt of leaves almost down to
                 // eye level. Keep its lower tiers out of the lens while
                 // retaining the original trunk footprint for pedestrians.
-                if (s.model == 17 && !city.treeKind.empty() && city.treeKind[j] == 1)
+                if (s.model == 17 && !city.treeKind.empty() && city.treeKind[j] == Debdaru)
                     boom.box(s.point, forward(s.yaw), {.35f * s.w, .87f * s.h, .35f * s.d}, .13f * s.h);
                 // A shoulder turn can put the lens under the projecting
                 // cloth before the boom ever reaches the shop wall.

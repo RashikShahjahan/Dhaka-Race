@@ -195,7 +195,7 @@ void FDhakaStage::ReadGeometry(int32 Id)
             M.Headlamp = FVector(Lenses.Max.X + 1, 0, Lenses.GetCenter().Z);
     }
     // Batch traffic bodies, rolling axles, occupants and lamps as well as street furniture.
-    if (!Dhaka::buildingModule(Id) && !Dhaka::streetAddition(Id) && Dhaka::streetModel(Id) > 23 && (Id < 30 || Id > 49) &&
+    if (!Dhaka::groundCover(Id) && !Dhaka::buildingModule(Id) && !Dhaka::streetAddition(Id) && Dhaka::streetModel(Id) > 23 && (Id < 30 || Id > 49) &&
         (Id < 621 || Id > Dhaka::SedanRightWheel) && (Id < 900 || Id > 908) && (Id < 991 || Id > 998) &&
         (Id < Dhaka::RoomLayout::Chair || Id > Dhaka::RoomLayout::TeaTable) &&
         (Id < Dhaka::Food::First || Id > Dhaka::Food::Last) &&
@@ -298,7 +298,7 @@ void FDhakaStage::PrepareStreet(bool Loading)
             {
                 const int32 Id = Entry.first;
                 if ((Id >= 30 && Id <= 49) || (Id >= 903 && Id <= GroceryBag) || (Id >= 621 && Id <= Dhaka::SedanRightWheel) ||
-                    treeVariant(Id) || (Id >= 717 && Id <= 720) || (Id >= 817 && Id <= 820) ||
+                    treeVariant(Id) || groundCover(Id) || (Id >= 717 && Id <= 720) || (Id >= 817 && Id <= 820) ||
                     streetAddition(Id) || (Id >= Condenser && Id <= ReverseLamp) || Id == SetbackSlab)
                     Queue(Id);
             }
@@ -489,7 +489,8 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
     if (!Meshes.Contains(D.Id))
         ReadGeometry(D.Id);
     auto& M = Meshes.FindChecked(D.Id);
-    const int32 Model = (Dhaka::streetAddition(D.Id) || Dhaka::buildingModule(D.Id)) ? Dhaka::Frontage : Dhaka::streetModel(D.Id);
+    const int32 Model = Dhaka::groundCover(D.Id) ? 17 :
+        (Dhaka::streetAddition(D.Id) || Dhaka::buildingModule(D.Id)) ? Dhaka::Frontage : Dhaka::streetModel(D.Id);
     const bool Outdoor = Model == Dhaka::Frontage || (Model >= 1 && Model <= 20) || (D.Ground && D.Texture == -2);
     // Exterior variants share a model-specific finish even without an atlas.
     const bool VehicleFinish = D.Id == 21 || D.Id == 23 || D.Id == 49 || D.Id == 907 || D.Id == 908 ||

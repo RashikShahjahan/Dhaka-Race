@@ -1,0 +1,10 @@
+series,profile,condition,frame,leg,ms
+timing,M4,day,277,gate,99.2754
+timing,High,day,282,gate,64.2716
+timing,High,day,283,gate,59.7652
+initial/load,High,rain,163,apartment,127.1949
+initial/load,High,rain,1333,drive,53.6957
+initial/load,High,rain,1535,return,55.4279
+initial/load,High,rain,1555,return,63.0142
+load,High,rain,269,gate,58.1505
+load,High,rain,1629,return,106.2013

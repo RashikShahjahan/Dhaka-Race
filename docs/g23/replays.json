@@ -1,0 +1,139 @@
+{
+  "package_sha256": {
+    "DhakaLife": "d24b25ab02bb008156da9d46e195d507670086fdb8582404f9814eb4a9877c8b",
+    "Dhaka.dhk": "a6d618c6b785c8ad5c56a90868f822ee88f25a5ef4aafb0785834621fad314bb",
+    "DhakaLife-Mac.pak": "f9e5392fc6e7be836a7b3a1703051efa04632727b00546b34bc510d8a94a1b92",
+    "DhakaLife-Mac.ucas": "90b62c129cd9efbc335658ac75e6db5bf4d66dbf7b972298da9808aca3f82812",
+    "DhakaLife-Mac.utoc": "997643f3fde73bb37e2b217744a3c8f913dac6301eb7cecd5c1d58dbf267dae1",
+    "global.ucas": "f152297d40d7e18a6cb0293ad2c3ecfad20f3cafdba899ccf4aa8c103ebb6857",
+    "global.utoc": "d8a22d7476cc23c337df04cb8ddf748f0dbcd5a475677c82483fb170c86e706c"
+  },
+  "comparisons": {
+    "day-left": {
+      "frames": 1577,
+      "seconds": 114.05,
+      "chapters": {
+        "portrait": 0.75,
+        "apartment": 1.35,
+        "door": 6.25,
+        "stairs": 10.25,
+        "gate": 14.55,
+        "handoff": 24.05,
+        "counter": 28.05,
+        "pavement": 37.7,
+        "junction": 46.7,
+        "dining": 56.35,
+        "driver": 74.6,
+        "driver-next": 74.65,
+        "drive": 81.75
+      },
+      "camera_positions_changed": 0,
+      "differences": {}
+    },
+    "day-right": {
+      "frames": 1577,
+      "seconds": 114.05,
+      "chapters": {
+        "portrait": 0.75,
+        "apartment": 1.35,
+        "door": 6.25,
+        "stairs": 10.25,
+        "gate": 14.55,
+        "handoff": 24.05,
+        "counter": 28.05,
+        "pavement": 37.7,
+        "junction": 46.7,
+        "dining": 56.35,
+        "driver": 74.6,
+        "driver-next": 74.65,
+        "drive": 81.75
+      },
+      "camera_positions_changed": 0,
+      "differences": {}
+    },
+    "night-right": {
+      "frames": 1582,
+      "seconds": 114.55,
+      "chapters": {
+        "portrait": 0.75,
+        "apartment": 1.35,
+        "door": 6.25,
+        "stairs": 10.25,
+        "gate": 14.55,
+        "handoff": 24.05,
+        "counter": 28.05,
+        "pavement": 37.7,
+        "junction": 46.7,
+        "dining": 56.85,
+        "driver": 75.1,
+        "driver-next": 75.15,
+        "drive": 82.25
+      },
+      "camera_positions_changed": 0,
+      "differences": {}
+    },
+    "rain-right": {
+      "frames": 1786,
+      "seconds": 125.15,
+      "chapters": {
+        "portrait": 0.75,
+        "apartment": 1.35,
+        "door": 6.25,
+        "stairs": 10.25,
+        "gate": 14.55,
+        "handoff": 24.15,
+        "counter": 28.15,
+        "pavement": 37.8,
+        "junction": 46.8,
+        "dining": 57.55,
+        "driver": 77.0,
+        "driver-next": 77.05,
+        "drive": 89.35
+      },
+      "camera_positions_changed": 0,
+      "differences": {}
+    },
+    "rain-evening-right": {
+      "frames": 1786,
+      "seconds": 125.15,
+      "chapters": {
+        "portrait": 0.75,
+        "apartment": 1.35,
+        "door": 6.25,
+        "stairs": 10.25,
+        "gate": 14.55,
+        "handoff": 24.15,
+        "counter": 28.15,
+        "pavement": 37.8,
+        "junction": 46.8,
+        "dining": 57.55,
+        "driver": 77.0,
+        "driver-next": 77.05,
+        "drive": 89.35
+      },
+      "camera_positions_changed": 0,
+      "differences": {}
+    },
+    "sunset-right": {
+      "frames": 1576,
+      "seconds": 113.95,
+      "chapters": {
+        "portrait": 0.75,
+        "apartment": 1.35,
+        "door": 6.25,
+        "stairs": 10.25,
+        "gate": 14.55,
+        "handoff": 24.05,
+        "counter": 28.05,
+        "pavement": 37.7,
+        "junction": 46.7,
+        "dining": 56.25,
+        "driver": 74.5,
+        "driver-next": 74.55,
+        "drive": 81.65
+      },
+      "camera_positions_changed": 0,
+      "differences": {}
+    }
+  }
+}

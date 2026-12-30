@@ -3533,7 +3533,7 @@ int main(int argc, char** argv)
             int kind = g.city.treeKind[j];
             for (int level = 0; level < 3; ++level)
             {
-                int id = kind < 0 ? s.model + (level ? 600 + 100 * level : 0) : FirstTree + 3 * kind + level;
+                int id = kind < 0 ? s.model + (level ? 600 + 100 * level : 0) : TreeMeshes[kind] + level;
                 assert(streetModel(id) == s.model && !g.city.meshes.at(id).tris.empty());
             }
         }
@@ -3630,7 +3630,7 @@ int main(int argc, char** argv)
     }
     for (const auto& [id, mesh] : g.city.meshes)
     {
-        int base = treeVariant(id) ? id-(id-FirstTree)%3 : streetModel(id);
+        int base = treeVariant(id) ? id-id%3 : streetModel(id);
         if (base == id)
             continue;
         assert(!mesh.tris.empty() && mesh.tris.size() < g.city.meshes.at(base).tris.size());
@@ -4058,7 +4058,7 @@ int main(int argc, char** argv)
     std::array<int, 5> wallParts{};
     bool evicted = false;
     int levels[3]{};
-    int varieties[5]{};
+    int varieties[TreeMeshes.size()]{};
     for (int i = 0; i < int(g.city.places.size()); ++i)
     {
         g.explore(i);
@@ -4153,9 +4153,11 @@ int main(int argc, char** argv)
             int full = base;
             if (treeVariant(d.Id))
             {
-                ++varieties[(d.Id-FirstTree)/3];
-                level = (d.Id-FirstTree)%3;
+                level = d.Id % 3;
                 full = d.Id-level;
+                auto species = std::find(TreeMeshes.begin(), TreeMeshes.end(), full);
+                assert(species != TreeMeshes.end());
+                ++varieties[species - TreeMeshes.begin()];
             }
             fullTriangles += g.city.meshes.at(full).tris.size() / 3;
             drawnTriangles += g.city.meshes.at(d.Id).tris.size() / 3;

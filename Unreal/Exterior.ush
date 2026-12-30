@@ -1,18 +1,27 @@
 // Model follows the base street IDs in models.py.
 if (Model == 17 || Model == 18) {
-    // Rounded crowns and their leaf sprays share the same wash. Skip the
-    // wall noise on the whole tree, including the shadowed underside.
+    // Bark, grass and foliage share one instanced street material.
     OutROUGHNESS = .82-.18*Weather.g;
     OutNORMAL = float3(0,0,1);
     OutMETALLIC = 0;
     OutEMISSIVE_COLOR = 0;
     bool leaves = Coords.x < -2.5;
-    if (!leaves && round(Finish*255) != 80)
+    if (!leaves && round(Finish*255) != 81)
         return Tint.rgb*(.91-.1*Weather.g);
-    float3 foliage = pow(saturate(Tint.rgb),1.28)*lerp(.77,.94,BuildingSeed)*(1-.095*Weather.g);
+    // A slow spatial wash avoids a colour jump when the bounds of the
+    // instanced mesh change as fine twigs disappear.
+    float wash = .86+.078*sin(dot(PositionCM.xy,float2(.0031,.0047)));
+    float3 foliage = pow(saturate(Tint.rgb),1.28)*wash*(1-.095*Weather.g);
+    float transmission = 0;
     if (leaves) {
         float2 tile = float2(.5*(Coords.x+(Coords.x < -4.5 ? 7 : 4)),1-Coords.y);
-        float3 spray = Texture2DSample(Leaves,LeavesSampler,tile).rgb;
+        float4 sampleLeaf = Texture2DSample(Leaves,LeavesSampler,tile);
+        float3 spray = sampleLeaf.rgb;
+        // A warm wash along the sunward edge of a blade. Use the filtered
+        // cutout and painted veins so the rim softens with the same mip.
+        float behind = smoothstep(.12,.92,-dot(EyeDir,PaintSun));
+        float edge = saturate(1.5*(1-sampleLeaf.a)+.58*spray.g);
+        transmission = behind*edge*Strength*(1-.73*Weather.r);
         // Tile 3 carries both coral and saffron krishnachura clusters.
         bool flower = Coords.x > -5.5 && Coords.x < -5 && Coords.y < .5;
         if (flower)
@@ -20,7 +29,7 @@ if (Model == 17 || Model == 18) {
         foliage *= lerp(float3(1,1,1),spray,.31)*(lerp(float3(.83,1,.79),float3(1.4,.8,.72),flower ? Flowering : 0));
     }
     foliage *= washPaint.leaves();
-    OutEMISSIVE_COLOR = foliage*.075*(1-Night);
+    OutEMISSIVE_COLOR = (foliage*.075 + transmission*float3(.27,.22,.045))*(1-Night);
     return foliage;
 }
 // All detail levels use the same world-space grain.

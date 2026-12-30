@@ -1797,7 +1797,7 @@ void FDhakaStage::Tick(float Dt)
             int32 Index = Frame / 40;
             if (Frame == 10)
                 FAssetCompilingManager::Get().FinishAllCompilation();
-            if (Frame >= TreeStart + 160)
+            if (Frame >= TreeStart + 320)
                 Game.quit = true;
             else if (Frame >= TreeStart)
             {
@@ -1805,7 +1805,7 @@ void FDhakaStage::Tick(float Dt)
                 // wind field one second apart, first in sun, then in rain.
                 if (Frame == TreeStart)
                     Game.explore(Game.city.home);
-                Game.sim.clock = Frame < TreeStart + 80 ? 480 : 67149;
+                Game.sim.clock = Frame < TreeStart + 160 ? 480 : 67149;
                 Game.scene.seconds = (Frame - TreeStart) % 40 / 30.f;
                 if (Frame % 40 == 7 || Frame % 40 == 37)
                     FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
@@ -2291,17 +2291,28 @@ void FDhakaStage::Tick(float Dt)
             // their animation keys leave the scene.
             Scene.animations.clear();
             Scene.lights.clear();
-            bool Palms = (SmokeFrame - 1 - TreeStart) / 40 % 2;
-            constexpr int Broadleaf[] = {17, FirstTree, FirstTree + 3, FirstTree + 6};
-            constexpr int Palm[] = {18, FirstTree + 9, FirstTree + 12};
+            int Group = (SmokeFrame - 1 - TreeStart) / 40 % 4;
+            bool Palms = Group == 1;
+            constexpr int Groups[][4] = {
+                {17, TreeMeshes[MangoTree], TreeMeshes[Debdaru], TreeMeshes[Krishnachura]},
+                {18, TreeMeshes[TalPalm], TreeMeshes[Coconut]},
+                {TreeMeshes[Banyan], TreeMeshes[Mahogany], TreeMeshes[Bakul]},
+                {TreeMeshes[Krishnachura]}
+            };
             V2 Centre = Game.avatar.center;
-            int Count = Palms ? UE_ARRAY_COUNT(Palm) : UE_ARRAY_COUNT(Broadleaf);
+            int Count = Group == 3 ? 1 : Group ? 3 : 4;
             for (int I = 0; I < Count; ++I)
             {
                 V2 Spot = Centre + V2{(I - .5f * (Count - 1)) * 2.f, 0};
-                Scene.draw(Palms ? Palm[I] : Broadleaf[I], at(Spot, TerrainHeight), 0, {.19f, .19f, .19f});
+                int Id = Groups[Group][I];
+                Scene.draw(Id, at(Spot, TerrainHeight), 0, {.19f, .19f, .19f});
+                Scene.draw(Id == TreeMeshes[Krishnachura] ? FallenFlowers : Verge,
+                           at(Spot, TerrainHeight), 0, {.19f, .19f, .19f});
             }
-            Scene.view(at(Centre, Palms ? 1.2f : .95f), 0, 10, Palms ? 2.05f : 2.75f, false);
+            if (Group == 3)
+                Scene.view(at(Centre, .1f), 0, 27, .33f, false);
+            else
+                Scene.view(at(Centre, Palms ? 1.2f : .95f), 0, 10, Palms ? 2.05f : 2.75f, false);
         }
         else if (StreetPreview && PreviewSite >= 0 && !Game.quit)
         {

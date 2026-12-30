@@ -113,29 +113,46 @@ for pin in outputs:
     name = str(pin.get_editor_property('output_name'))
     connect(surface, name[3:], name)
 # Keep the shadow/depth pass independent of the surface noise and lighting.
+sources['TreeFocusCM'] = node(u.MaterialExpressionScalarParameter, 2670, parameter_name='TreeFocusCM', default_value=0.)
+sources['ViewDepth'] = node(u.MaterialExpressionPixelDepth, 2810)
 mask = shader(310, 'Atlas cutout', """
+    // Clear the chase camera progressively as it passes under a crown.
+    // The screen pattern stays fixed and the full tree still casts shade.
+    #if !SHADOW_DEPTH_SHADER
+    if ((Model == 17 || Model == 18) && TreeFocusCM > 35) {
+        float show = smoothstep(.84*TreeFocusCM,1.08*TreeFocusCM,ViewDepth);
+        float pattern = frac(52.982*frac(dot(floor(Parameters.SvPosition.xy),float2(.06711,.00584))));
+        if (show <= pattern) return 0;
+    }
+    #endif
     if ((Model == 17 || Model == 18) && Coords.x < -2.5)
         return saturate(1.42*Texture2DSample(Leaves,LeavesSampler,float2(.5*(Coords.x+(Coords.x < -4.5 ? 7 : 4)),1-Coords.y)).a);
     if (Coords.x < -1) return 1;
     return Texture2DSample(Palette, PaletteSampler, float2(Coords.x,1-Coords.y)).a;
-""", ['Coords', 'Palette', 'Model', 'Leaves'], types.CMOT_FLOAT1, [])
+""", ['Coords', 'Palette', 'Model', 'Leaves', 'TreeFocusCM', 'ViewDepth'], types.CMOT_FLOAT1, [])
 connect(mask, 'OPACITY_MASK')
 sources['Time'] = sources['FlowTime']
 sources['Local'] = node(u.MaterialExpressionPreSkinnedPosition, 1830)
 sway = shader(650, 'Tree and awning wind', """
     if (Model == 17 || Model == 18) {
-        // All planted sites start at world Z = 0. Bend in proportion to
-        // planted height so small and tall trees respond to the same gust.
+        // A moving front in world centimetres. Share it across plant sizes,
+        // instanced draws, shadow views and every level of detail.
+        float wave = dot(PositionCM.xy, float2(-.0037,.0046)) - Time*2.15;
+        float gust = smoothstep(-.6,.95,sin(wave));
+        float ripple = sin(3.4*wave + .027*Local.z + .035*Local.y);
+        if (round(Finish*255) == 81) {
+            float blade = smoothstep(0,39,Local.z);
+            return float3(Wind.xy,-.18*Wind.z)*blade*(.44+2.9*gust+.55*ripple);
+        }
         float crown = smoothstep(42, Model == 18 ? 1100 : 790, Local.z);
-        float wave = dot(PositionCM.xy, float2(-.0024,.0031)) - Time*2.15;
-        float bend = max(PositionCM.z,0)*crown*(.027+.036*sin(wave));
+        float bend = max(PositionCM.z,0)*crown*(.012+.062*gust);
         float3 offset = float3(Wind.xy*bend,0);
-        if (Coords.x < -2.5) {
-            // Fronds grow horizontally through the palm tile. The other
-            // sprays grow vertically from the bottom of each half-tile.
+        if (Coords.x < -2.5 && Local.z > 10) {
+            // Fronds grow along U. Other sprays grow up the half-tile.
+            // Ground petals stay pinned, even in a storm.
             float tip = Coords.x >= -4 && Coords.y < .5 ? Coords.x+4 : frac(Coords.y*2);
-            float flutter = sin(3.4*wave + .027*Local.z + .035*Local.y);
-            offset += float3(Wind.xy,Wind.z*.68)*smoothstep(.04,.96,tip)*flutter*2.4;
+            float flutter = (1.3+2.1*gust)*ripple + 1.1*gust;
+            offset += float3(Wind.xy,Wind.z*.68)*smoothstep(.04,.96,tip)*flutter;
         }
         return offset;
     }
@@ -153,7 +170,7 @@ sway = shader(650, 'Tree and awning wind', """
     }
     canopy *= step(0, Coords.x);
     return float3(Wind.xy*canopy*4, Wind.z*canopy*flutter*6);
-""", ['Model', 'Coords', 'PositionCM', 'Local', 'Wind', 'Time'], types.CMOT_FLOAT3, [])
+""", ['Model', 'Coords', 'PositionCM', 'Local', 'Wind', 'Time', 'Finish'], types.CMOT_FLOAT3, [])
 connect(sway, 'WORLD_POSITION_OFFSET')
 edit.recompile_material(material)
 if not assets.save_loaded_asset(material, False):

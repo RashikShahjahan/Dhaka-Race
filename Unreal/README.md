@@ -284,6 +284,33 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G23 vegetation
+
+Ten species share two collision footprints. [Streetscape.cpp](Source/DhakaLife/Streetscape.cpp) chooses trees by planted position and district. The three Road 5 trees framing the tea shop and junction and the Gulshan krishnachura in the G18 study keep their species. The map, save format and planted positions are unchanged.
+
+Use the [Blender regeneration commands](../Tools/Blender/README.md#regenerating-the-shared-trees-and-traffic) after editing branches or leaves. Preserve the mesh IDs in `TreeMeshes` and [models.py](models.py). The new broadleaf meshes occupy 600–608. Models 609 and 610 are instanced ground patches. They sit on paving or terrain, with a lateral adjustment at kerbs. The weather material inputs drive the branches, free tips and grass through one wave in world space. The cutout used for the colour pass also casts the moving shadows.
+
+The chase camera used to hide an entire tree when its crown overlapped the car in plan view. [World.cpp](Source/DhakaLife/World.cpp) keeps trees in the driving scene. [WeatherRender.cpp](Source/DhakaLife/WeatherRender.cpp) supplies the distance along the view to the car in centimetres. [Exterior.py](Exterior.py) fades the foreground with a fixed screen pattern as the car passes under a branch. The shadow pass keeps the full tree. Check the flowering tree above the awning near 01:23 in the full daylight recording.
+
+Run these checks from this directory with fresh capture folders. Compare the Gulshan view in `air/day/G18-05.png` with the [old crown](../docs/g18-05.jpg). In the nursery gallery, check the trunk base, then the leaf tips and the shadow on the ground one second later. For the walking camera, use the [G19 recorder](#g19-banasree-showcase) and the [packaged results](../docs/banasree.md#g23-vegetation).
+
+```sh
+python3 -m unittest Tests.test_canopy Tests.test_bake.BakeTest.test_workshop
+./test-native.sh
+./test-native.sh --g1
+./test-native.sh --g10
+./build-mac.sh --package
+python3 capture-g6.py --output Saved/G23/nursery
+python3 capture-g18.py --output Saved/G23/air
+python3 capture-g15.py --output Saved/G23/districts
+python3 capture-g10.py --profile M4 --output Saved/G23/counters
+python3 capture-g1.py --shoulders --output Saved/G23/timing
+python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G23/load
+python3 capture-g19.py Saved/G23/motion
+python3 capture-g19.py Saved/G23/motion --condition day --left
+python3 capture-g19.py Saved/G23/motion --condition rain-evening
+```
+
 ### G22 sky and distance
 
 [CloudBanks.py](CloudBanks.py) draws a repeatable 360° strip of rounded cloud towers, broken bases and thin streaks. The red channel controls the outline, green carries broad light and shade, and blue picks out the upper edges. [WeatherMaterials.py](WeatherMaterials.py) imports it as `T_CloudBanks` and embeds [Sky.ush](Sky.ush) in `M_WeatherClouds`. The Mac build and editor launcher check both assets for stale inputs.
@@ -420,7 +447,7 @@ Each gallery under `Saved/G7` has 21 room views, three tabletop studies and eigh
 
 ### G6 streets and weather
 
-See the [G6 screenshots](../docs/art-direction.md#g6-in-the-game) and [Road 5 results](../docs/banasree.md#g6-streets-and-weather). To repeat the visual checks from this directory, rebuild the Mac game and capture the same 46 views on each graphics profile.
+See the [G6 screenshots](../docs/art-direction.md#g6-in-the-game) and [Road 5 results](../docs/banasree.md#g6-streets-and-weather). To repeat the visual checks from this directory, rebuild the Mac game and capture 54 views on each graphics profile.
 
 ```sh
 ./build-mac.sh --package
@@ -428,7 +455,7 @@ python3 capture-g6.py --profile High
 python3 capture-g6.py --profile M4
 ```
 
-Open the printed `index.html` under `Saved/G6`. Each run uses isolated game directories. The first six shots show the pavement kit at actual street sites. The next eight isolate the seven tree species on the terrain plane. Compare each pair one second apart for movement at the crown and frond tips. The weather sequence checks fair skies, monsoon rain, lightning and fog with the HUD visible. The 28 district views include the Gulshan and Old Dhaka pavements and the banks of Hatirjheel. Compare `District.csv` with the [G4 camera records](../docs/g4-districts.csv).
+Open the printed `index.html` under `Saved/G6`. Each run uses isolated game directories. The first six shots show the pavement kit at actual street sites. The next 16 isolate the ten tree species and a close view of the grass and fallen flowers on the terrain plane. Compare each pair one second apart for movement at the crown and frond tips. The weather sequence checks fair skies, monsoon rain, lightning and fog with the HUD visible. The 28 district views include the Gulshan and Old Dhaka pavements and the banks of Hatirjheel. Compare `District.csv` with the [G4 camera records](../docs/g4-districts.csv).
 
 The [road material](Road.ush) uses street width and the drainage seed from the same road mesh as before. A wet film darkens the paving. Shallow pools have light rims and rings when it rains. The darker flood colour follows [the simulation's depth calculation](Source/DhakaLife/Weather.cpp), including the rise at a kerb. Paint and kerbs retain contrast through standing water. [WeatherRender.cpp](Source/DhakaLife/WeatherRender.cpp) samples the surface at impact and spreads the droplets farther in deeper water. The effect shares the existing rain and tyre spray budget.
 
