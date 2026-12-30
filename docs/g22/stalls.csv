@@ -1,0 +1,10 @@
+series,profile,condition,frame,leg,ms
+timing,M4,day,616,corner,50.2843
+timing,M4,day,675,corner,138.3222
+timing,M4,day,1238,drive,50.8103
+timing,M4,day,1239,drive,62.4352
+timing,M4,day,1258,drive,132.7918
+load,High,rain,548,corner,53.6119
+load,High,rain,1248,drive,146.8946
+load,High,rain,1249,drive,53.0716
+load,High,rain,1250,drive,56.009

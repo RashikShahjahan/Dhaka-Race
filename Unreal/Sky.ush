@@ -1,0 +1,57 @@
+// View rays in Unreal axes. The canvas moves with the eye, so neither
+// the cloud shapes nor the horizon inherit the camera's translation.
+float3 ray = -Eye;
+float up = saturate(ray.z);
+float facing = saturate(dot(ray, Sun));
+float glow = facing*facing;
+glow *= glow;
+float shower = .72*Rain + .28*Storm;
+float veil = saturate(.52*Coverage + .48*shower);
+float warmth = Dusk * (1 - veil);
+
+// Long washes of colour, with a narrow band of warm light under the blue.
+float3 zenith = lerp(float3(.006,.011,.041), float3(.045,.26,.59), Day);
+zenith = lerp(zenith, float3(.088,.15,.32), warmth);
+zenith = lerp(zenith, lerp(float3(.014,.021,.05),float3(.105,.17,.27),Day), veil);
+float3 middle = lerp(float3(.019,.035,.087), float3(.105,.39,.78), Day);
+middle = lerp(middle, float3(.40,.206,.31), warmth);
+middle = lerp(middle, lerp(float3(.029,.04,.076),float3(.21,.32,.45),Day), veil);
+float3 sky = lerp(Horizon, middle, smoothstep(0,.29,up));
+sky = lerp(sky, zenith, smoothstep(.18,.76,up));
+sky += glow * (1-veil) * (float3(.34,.31,.21)*Day + float3(.77,.26,.07)*warmth);
+sky += smoothstep(.99918,.99944,facing) * (1-veil) * Day * float3(3.8,2.8,1.5);
+
+// Use explicit LOD at the longitude seam. A light crosswind distorts the
+// edge of the painted banks without moving the horizon or rotating the sun.
+float longitude = atan2(ray.y,ray.x) * .15915494 + .5;
+float drift = dot(Drift.xy,float2(.083,.058));
+float2 uv = float2(longitude-drift,up);
+float2 plane = ray.xy/(.28+up) - Drift.xy;
+float noise = sqrt(Texture2DSample(NoiseMap,NoiseMapSampler,plane*.26).g);
+float tooth = sqrt(Texture2DSample(NoiseMap,NoiseMapSampler,plane*1.26).g);
+uv += float2(.003,.013)*(noise-.5) + float2(.0016,.008)*(tooth-.5);
+
+float3 shade = lerp(float3(.016,.024,.063),float3(.245,.415,.69),Day);
+float3 cream = lerp(float3(.083,.11,.19),float3(1.48,1.41,1.24),Day);
+shade = lerp(shade,float3(.31,.19,.32),warmth);
+cream = lerp(cream,float3(1.75,.63,.265),warmth);
+shade *= 1-.72*shower;
+cream *= 1-.77*shower;
+float3 farPaint = sqrt(Texture2DSampleLevel(Banks,BanksSampler,
+                         float2(uv.x+.37+.56*drift,uv.y*2.12+.045),0).rgb);
+float distant = smoothstep(.18,.55,farPaint.r)*smoothstep(.0,.06,up)*(1-smoothstep(.22,.38,up));
+sky = lerp(sky,lerp(shade,cream,farPaint.g),distant*(.26+.22*Coverage));
+float3 paint = sqrt(Texture2DSampleLevel(Banks,BanksSampler,
+                      float2(uv.x,uv.y/(1+.37*Coverage)),0).rgb);
+float mask = smoothstep(.42-.35*Coverage,.72-.42*Coverage,paint.r);
+float light = smoothstep(.20,.82,paint.g+.15*(noise-.5));
+float3 bank = lerp(shade,cream,.17*light+.44*smoothstep(.36,.46,light)
+                   +.23*smoothstep(.74,.87,light)+.16*paint.b);
+sky = lerp(sky,bank,mask*(.73+.27*Coverage)*smoothstep(.04,.12,up)*(1-smoothstep(.55,.85,up))*(1-.32*Mist));
+
+// A slower, higher veil fills the gaps as the monsoon rolls in.
+float cover = smoothstep(.93-.67*Coverage,1.08-.61*Coverage,.74*noise+.26*tooth);
+float3 ceiling = lerp(shade,cream,.41*(1-noise)+.14*tooth);
+sky = lerp(sky,ceiling,cover*(.26+.62*shower)*smoothstep(.06,.42,up));
+sky += Flash*float3(.52,.68,1)*(.48+.52*noise);
+return lerp(Horizon,sky,smoothstep(0,.065,up)*(1-.74*Mist));

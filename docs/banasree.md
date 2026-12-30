@@ -1330,3 +1330,43 @@ Each profile recorded 6,261 measured intervals. M4 exceeded 16.67 ms on 382 inte
 With three CPU workers active, the first High monsoon launch ended in `SIGBUS` after 1.62 seconds, before recording any replay steps. The Mac crash report places the fault on `PSOPrecompilePool #7` in the Metal driver's compute pipeline creation call from `FMetalComputeShader::GetPipeline`. This stack differs from the earlier AppKit memory tracker failures. The cause remains open. The same package completed all 1,786 steps on relaunch at 52.68% estimated background CPU. Route p95 was 29.14 ms, walking p95 was 31.16 ms, driving p95 was 25.65 ms and peak memory was 3,831 MiB. High switched to reduced effects four times. Eight frames exceeded 50 ms, with a maximum of 81.85 ms at the corner.
 
 On the first M4 return walks, sunset frame 1327 took 186.03 ms and monsoon frame 1620 took 186.33 ms. Neither pause recurred. Both daylight profiles, M4 sunset and M4 monsoon completed repeats with no intervals over 33.33 ms. Background CPU was lower on each repeat. The initial stalls remain unresolved.
+
+## G22 sky and distance
+
+[Compare 16 matched views](g22/index.html) from Mac High at 1440 × 900. The first build adds the two inspection cameras to G21. The second uses the finished G22 sky and haze. [Dry](g22/day.csv) and [rain](g22/rain.csv) camera records matched across both builds and the G22 M4 pass, including game minute, rain and local traffic count. Each weather pair shares a local hour and lens. Changing the date can change the crowd, sunrise and sunset.
+
+The first sky pass put too much light on the distant façades, especially at sunset. Reducing the density and cooling the fog tint brought the roof trim back against the clouds. The table compares patches from the lossless noon frames. Each cell is the 90th percentile minus the 10th percentile of 8-bit greyscale brightness. A wider spread means more local contrast.
+
+| Patch | G21 dry | First pass dry | G22 dry | G22 monsoon |
+| --- | ---: | ---: | ---: | ---: |
+| Road 5 bus | 121 | 103 | 113 | 97 |
+| Hatirjheel shopfront | 78 | 57 | 72 | 59 |
+| Yellow tower | 50 | 34 | 46 | 33 |
+| Far pink tower | 41 | 25 | 35 | 19 |
+
+The sample rectangles in pixels from the top left are (574, 522, 200, 53) in view 03, then (1220, 456, 202, 80), (883, 292, 103, 211) and (530, 401, 112, 125) in view 04, each given as x, y, width, height. These readings include reflections and changes in lighting. They measure individual patches and cannot establish how easily a person can navigate the street.
+
+In the [district checks](../Unreal/README.md#g22-sky-and-distance), the Old Dhaka signs stay distinct under the trees. On the Gulshan avenue the gap between the two glass towers remains visible in rain. On M4 the same clouds and skyline appear above Hatirjheel with a simpler water reflection. The initial M4 pass with the HUD visible found both participants at 150 tea counters and 150 kitchens. Native tests passed all 201 spawns, 600 approaches and the full-day trips through reload in dry weather and rain. Unaided recognition with the HUD hidden still needs a player test.
+
+[Watch G19 and G22 side by side](g22/sunset.mp4). The clip starts at 00:36 in the walk and cuts at 00:16 to the drive starting at 01:14 in the original recordings. Look through the windscreen at the peach strip between the roofs before the camera pulls back. Buildings and trees hide most of the sky here. The fixed lakeside views give a clearer comparison of the cloud shapes. All 1,576 steps in the full sunset recordings match in the [replay comparison](g22/replays.json). The city archive is byte-identical to G19.
+
+### G22 packaged performance
+
+All eight standard runs met the [existing budgets](#provisional-budgets-for-the-next-graphics-pass) on the 16 GiB Apple M4. The 13,042 steps matched G19 and G21 on every field except elapsed frame time and peak memory. The original G1 driving checkpoints still differ. The table gives milliseconds for the route, outdoor walking and driving at 1440 × 900.
+
+| Profile and condition | Median | Route p95 | Foot p95 | Drive p95 | Over 50 ms | Peak MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4 daylight | 10.98 | 19.52 | 22.51 | 19.50 | 5 | 3,827 |
+| High daylight | 14.78 | 16.90 | 17.09 | 16.75 | 0 | 3,866 |
+| M4 sunset | 10.49 | 15.75 | 16.69 | 14.64 | 0 | 3,849 |
+| High sunset | 18.45 | 21.73 | 21.51 | 22.95 | 0 | 3,883 |
+| M4 night | 9.80 | 14.39 | 16.14 | 11.84 | 0 | 3,823 |
+| High night | 16.91 | 19.75 | 20.28 | 19.44 | 0 | 3,865 |
+| M4 monsoon | 9.92 | 14.33 | 14.64 | 14.39 | 0 | 3,829 |
+| High monsoon | 15.88 | 23.57 | 23.77 | 23.89 | 0 | 3,929 |
+
+Of 6,261 measured intervals per profile, M4 exceeded 16.67 ms on 254 and 33.33 ms on 16. High exceeded those thresholds on 2,728 and two respectively. High switched to reduced effects once in monsoon rain. No launch failed during these checks. See the [performance records](g22/performance.csv) and [frames over 50 ms](g22/stalls.csv).
+
+M4 daylight had two long frames on the corner and three in the drive. The longest took 138.32 ms. On repeat the route p95 fell to 13.69 ms and the longest frame took 28.95 ms. Estimated background CPU also fell from 30% to 11%.
+
+With three background workers, High monsoon reached 29.47 ms route p95, 27.82 ms on foot and 33.04 ms driving, with four intervals of reduced effects. A 53.61 ms corner frame and three consecutive driving frames over 50 ms, peaking at 146.89 ms, show that intermittent stalls remain under load.

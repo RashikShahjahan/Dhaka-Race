@@ -35,3 +35,9 @@ exterior_material_current() {
        ! Exterior.ush -nt "$material" && ! Exterior.py -nt "$material" &&
        ! Data/Art/Canopy.tga -nt "$material" ]]
 }
+
+weather_materials_current() {
+    local clouds=Content/Dhaka/M_WeatherClouds.uasset banks=Content/Dhaka/T_CloudBanks.uasset
+    [[ -s "$clouds" && -s "$banks" && -s Content/Dhaka/M_WeatherParticles.uasset &&
+       ! Sky.ush -nt "$clouds" && ! WeatherMaterials.py -nt "$clouds" && ! CloudBanks.py -nt "$banks" ]]
+}

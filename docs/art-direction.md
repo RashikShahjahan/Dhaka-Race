@@ -4,6 +4,20 @@
 
 *Concept art for [the graphics roadmap](../ROADMAP.md#graphics-roadmap). G1 established the palette and shop canopies. G2 brought in softer light and painted surfaces. G3 changed character shapes. G4 and G5 carried the rounded edges and painted details into buildings and transport. G6 extended them to the street and waterfront. G7 brought them indoors, down to the flower on a teacup. In G8, watch that cup change hands. In G9, look for the flower again on the phone and bag.*
 
+## G22 sky and distance
+
+[Slide between G21 and G22](g22/index.html) at the same hour and camera angle. Start at Hatirjheel at noon. Follow the yellow tower up to the blue trim on its roof. Above it, the tallest cloud has a cream crown and a cool, broken underside. A thinner bank sits lower over the water.
+
+| Dry weather | Monsoon |
+| --- | --- |
+| [![Sunlit towers across Hatirjheel beneath a bank of white clouds](g22/lake-noon-day.jpg)](g22/lake-noon-day.jpg) | [![The same towers under a lower-looking grey cloud bank](g22/lake-noon-rain.jpg)](g22/lake-noon-rain.jpg) |
+| [![Sun setting over the pink tower and violet cloud shadows](g22/lake-sunset-day.jpg)](g22/lake-sunset-day.jpg) | [![Dark clouds above the waterfront at the same hour in rain](g22/lake-sunset-rain.jpg)](g22/lake-sunset-rain.jpg) |
+| [![Bus crossing Road 5 at noon](g22/road-noon-day.jpg)](g22/road-noon-day.jpg) | [![Bus behind the umbrellas and a wet road](g22/road-noon-rain.jpg)](g22/road-noon-rain.jpg) |
+
+At 18:18 the wall facing the water still holds some blue in the shade. The brightest peach belongs to the sky. Compare the [winter dawn](g22/lake-dawn-day.jpg), when the last palms almost disappear, with [night](g22/lake-night-day.jpg), when the rows of lit windows describe the bank.
+
+On Road 5, check the bus windows against the paler trees behind them. The bus briefly hides the far side of the junction. [Watch the walk and drive at sunset](g22/sunset.mp4) with G19 on the left and G22 on the right. The [capture notes](banasree.md#g22-sky-and-distance) explain the two cameras and the contrast checks.
+
 ## G21 lighting and shadows
 
 [Walk from the flat to Shital Tea House](g21/walk.mp4) at noon on the left and sunset on the right. At 00:15 the bus crosses the noon view. Look under its front wheel for the small dark patch inside the much larger shadow. The sign comes back into view as the bus passes. At sunset, watch the shoes of the pedestrians on the opposite pavement.

@@ -143,6 +143,40 @@ static void checkSaucer(const Game& game, int site, bool shoulders)
         checkSightline(game, cup->Origin + V3{0, .02f, 0});
 }
 
+static void checkDistance()
+{
+    auto sample = [](float day, float high, Weather w)
+    {
+        const auto light = Atmosphere::streetLight(day, high, w);
+        return Atmosphere::distanceLight(day, 4 * day * (1 - day), light, w);
+    };
+    auto clear = sample(1, 1, weatherAt(720));
+    auto storm = sample(1, 1, weatherAt(84240));
+    auto sunset = sample(.55f, 0, weatherAt(1098));
+    auto dark = sample(0, 0, weatherAt(1350));
+    auto fog = sample(.6f, 0, weatherAt(353200));
+    assert(clear.horizon.Z > clear.horizon.X && sunset.horizon.X > sunset.horizon.Z);
+    assert(clear.haze.X < clear.horizon.X && sunset.haze.X < .7f * sunset.horizon.X);
+    assert(sunset.dusk > .9f && !clear.dusk && !dark.dusk);
+    assert(dark.horizon.Z < storm.horizon.Z && storm.horizon.Z < clear.horizon.Z);
+    assert(storm.horizon.Z > storm.horizon.X && fog.falloff > storm.falloff);
+
+    // Horizontal ray at ground level in UE's exponential height fog.
+    // Check contrast remaining on a car, the next block and the far bank.
+    auto contrast = [](const Atmosphere::DistanceLight& air, float metres)
+    {
+        float path = std::max(0.f, metres * Units * 100 - air.start);
+        return std::max(1 - air.opacity, std::exp2(-std::log(2.f) * air.density * path / 1000));
+    };
+    for (auto air : {clear, storm, sunset, dark, fog})
+    {
+        assert(contrast(air, 20) == 1);
+        assert(contrast(air, 100) < 1 && contrast(air, 100) > contrast(air, 300) + .1f);
+        assert(contrast(air, 300) > .25f);
+    }
+    assert(contrast(clear, 300) > contrast(storm, 300) && contrast(storm, 300) > contrast(fog, 300));
+}
+
 static void checkLighting()
 {
     Weather clear{};
@@ -713,6 +747,7 @@ int main(int argc, char** argv)
     checkShoulderSwap(argv[1], "day");
     checkShoulderSwap(argv[1], "rain");
     checkLighting();
+    checkDistance();
     checkShowcase(argv[1], "noon");
     checkShowcase(argv[1], "sunset");
     checkShowcase(argv[1], "day");

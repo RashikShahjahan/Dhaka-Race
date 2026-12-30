@@ -49,6 +49,33 @@ inline StreetLight streetLight(float day, float high, const Weather& w)
             day * (.18f + .65f * clear)};
 }
 
+// The street, distant geometry and painted sky share one horizon.
+// Start distance is in Unreal centimetres (eight per map metre).
+struct DistanceLight
+{
+    V3 horizon, haze;
+    float dusk, start, density, falloff, opacity;
+};
+
+inline DistanceLight distanceLight(float day, float twilight, const StreetLight& light, const Weather& w)
+{
+    auto mix = [](V3 a, V3 b, float t) { return a + (b - a) * t; };
+    const float dusk = std::min(1.f, .86f * twilight + .49f * light.lowSun);
+    const float mist = std::max(w.fog, w.haze);
+    const float rain = std::max(w.rain, w.storm);
+    V3 horizon = mix({.56f,.79f,.96f}, {.32f,.46f,.64f}, .32f*w.cloud + .68f*rain);
+    horizon = mix({.044f,.064f,.128f}, horizon, day);
+    horizon = mix(horizon, {.95f,.47f,.29f}, dusk * (1 - .78f*w.cloud) * (1 - rain));
+    horizon = mix(horizon, {.79f,.74f,.70f}, w.fog * day);
+    horizon = horizon + V3{.20f,.28f,.40f} * w.flash;
+    // The buildings scatter less light than the open sky. Carry some
+    // cool shade through the warmest hour so the roofline stays distinct.
+    const V3 haze = mix(horizon, {.15f,.21f,.33f}, (.24f*day + .35f*dusk) * (1 - w.fog));
+    return {horizon, haze, dusk, 310 - 126 * mist,
+            .14f + .054f * twilight + .16f * w.haze + .085f * rain + .47f * w.fog,
+            .20f + .61f * w.fog, .61f + .064f * twilight + .19f * mist + .09f * w.fog};
+}
+
 inline float runoff(const Weather& w)
 {
     return w.wetness * (.78f * w.rain + .22f * w.puddles);

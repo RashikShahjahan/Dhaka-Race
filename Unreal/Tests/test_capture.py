@@ -16,6 +16,7 @@ with patch.object(sys, 'path', [str(capture['ROOT']), *sys.path]):
     streets = runpy.run_path(str(capture['ROOT'] / 'capture-g6.py'))
     interiors = runpy.run_path(str(capture['ROOT'] / 'capture-g7.py'))
     from capture_views import district_records, verify_cameras
+    distance = runpy.run_path(str(capture['ROOT'] / 'capture-g22.py'))
     air = runpy.run_path(str(capture['ROOT'] / 'capture-g18.py'))
     life = runpy.run_path(str(capture['ROOT'] / 'capture-g17.py'))
     skyline = runpy.run_path(str(capture['ROOT'] / 'capture-g16.py'))
@@ -136,6 +137,11 @@ class CaptureTest(unittest.TestCase):
         for dry, wet in zip(air['MINUTES']['day'], air['MINUTES']['rain']):
             self.assertEqual(dry % 1440, wet % 1440)
 
+    def test_distance_hours(self):
+        self.check_hours(distance, 'G22')
+        for dry, wet in zip(distance['MINUTES']['day'], distance['MINUTES']['rain']):
+            self.assertEqual(dry % 1440, wet % 1440)
+
     def check_hours(self, gallery, series):
         shots, minutes = gallery['SHOTS'], gallery['MINUTES']
         with TemporaryDirectory() as tmp:
@@ -146,7 +152,7 @@ class CaptureTest(unittest.TestCase):
                 log.write_text(''.join(
                     f'District {name} frame {i} minute {minutes[condition][(i-1)//2]} rain {rain} traffic 25 '
                     f'eye {i} 0.23 3 forward 1 0 0\n' for i, name in enumerate(shots.values(), 1)))
-                self.assertEqual(len(district_records(log, shots, series)), 12)
+                self.assertEqual(len(district_records(log, shots, series)), 2 * len(minutes[condition]))
             verify_cameras(Path(tmp), minutes)
             log.write_text(log.read_text().replace(f"minute {minutes['rain'][0]}", f"minute {minutes['rain'][1]}"))
             district_records(log, shots, series)

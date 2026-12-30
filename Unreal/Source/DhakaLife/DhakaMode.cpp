@@ -174,8 +174,21 @@ static constexpr int32 AtmosphereMinutes[][2] = {
 };
 static_assert(std::size(AtmosphereViews) == 2 * std::size(AtmosphereMinutes));
 
+// Repeat the same two lenses at dawn, noon, sunset and night. Look west
+// along Road 5 and over the water from the G18 Hatirjheel promenade.
+static constexpr FStreetView RoadView{TEXT("Road 5"), 66, -3, .41f, 180, -5, .56f};
+static constexpr FStreetView BankView{TEXT("Hatirjheel"), 1189.354f, 3944.557f, .67f, -105, -6, .8f, true};
+static constexpr FStreetView DistanceViews[] = {
+    RoadView, BankView, RoadView, BankView, RoadView, BankView, RoadView, BankView
+};
+static constexpr int32 DistanceMinutes[][2] = {
+    {353200,69520}, {720,84240}, {1098,68778}, {1350,47430}
+};
+static_assert(std::size(DistanceViews) == 2 * std::size(DistanceMinutes));
+
 static TConstArrayView<FStreetView> StreetPassViews(int32 Pass)
 {
+    if (Pass == 22) return DistanceViews;
     if (Pass == 18) return AtmosphereViews;
     if (Pass == 17) return LifeViews;
     if (Pass == 16) return SkylineViews;
@@ -308,7 +321,8 @@ bool FDhakaStage::StartLocal()
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
-    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG18")) ? 18 :
+    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG22")) ? 22 :
+                 FParse::Param(FCommandLine::Get(), TEXT("DhakaG18")) ? 18 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG17")) ? 17 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG16")) ? 16 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG15")) ? 15 :
@@ -1013,10 +1027,11 @@ void FDhakaStage::Tick(float Dt)
                     }
                     if (StreetPass >= 17)
                     {
-                        const auto& Minutes = StreetPass == 18 ? AtmosphereMinutes : LifeMinutes;
+                        const auto* Minutes = StreetPass == 22 ? DistanceMinutes :
+                                              StreetPass == 18 ? AtmosphereMinutes : LifeMinutes;
                         Game.sim.clock = Minutes[Index / 2][ReplayCondition == TEXT("rain") ? 1 : 0];
                         Game.sim.weather = Dhaka::weatherAt(Game.sim.clock);
-                        Game.scene.seconds = StreetPass == 18 ? 2.f : Index == 8 ? 3.69f : Index == 9 ? 1.12f : 0.f;
+                        Game.scene.seconds = StreetPass >= 18 ? 2.f : Index == 8 ? 3.69f : Index == 9 ? 1.12f : 0.f;
                         Game.population.planDay();
                         Game.population.updatePeople();
                     }

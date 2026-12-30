@@ -284,6 +284,33 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G22 sky and distance
+
+[CloudBanks.py](CloudBanks.py) draws a repeatable 360° strip of rounded cloud towers, broken bases and thin streaks. The red channel controls the outline, green carries broad light and shade, and blue picks out the upper edges. [WeatherMaterials.py](WeatherMaterials.py) imports it as `T_CloudBanks` and embeds [Sky.ush](Sky.ush) in `M_WeatherClouds`. The Mac build and editor launcher check both assets for stale inputs.
+
+[WeatherRender.cpp](Source/DhakaLife/WeatherRender.cpp) centres a single unlit shell on the outdoor camera. The shader reads the view direction, samples the strip at two heights and drift rates, and uses the existing road noise for the changing cloud cover. The sun follows the same direction as the street shadows. Unreal’s sky atmosphere still supplies the skylight. The shell stays out of interiors and the overhead map.
+
+[Atmosphere.h](Source/DhakaLife/Atmosphere.h) derives the exponential height fog tint from the horizon, cooling the light scattered over distant blocks. The first 23–39 map metres stay clear, depending on humidity and winter fog. [Banasree.cpp](Tests/Banasree.cpp) checks the remaining contrast on level sightlines at 20, 100 and 300 map metres. These are model checks. Inspect the [captured views](../docs/art-direction.md#g22-sky-and-distance) for the combined effect of lighting, materials and fog.
+
+Run from this directory with fresh capture paths.
+
+```sh
+python3 -m unittest discover -s Tests
+./test-native.sh
+./test-native.sh --g1
+./test-native.sh --g10
+./build-mac.sh --package
+python3 capture-g22.py --output Saved/G22/after
+python3 capture-g22.py --profile M4 --output Saved/G22/m4
+python3 capture-g15.py --output Saved/G22/districts
+python3 capture-g10.py --profile M4 --output Saved/G22/counters
+python3 capture-g19.py Saved/G22/motion --condition sunset
+python3 capture-g1.py --shoulders --output Saved/G22/timing
+python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G22/load
+```
+
+Open each G22 gallery’s `index.html`. The two inspection cameras hold their poses at 06:40, 12:00, 18:18 and 22:30. Each monsoon shot uses a different calendar date at the same local time. The capture checks camera coordinates, traffic presence, clock, rain and save isolation. Use the [Road 5 results](../docs/banasree.md#g22-sky-and-distance) for the continuous route with the playable cameras.
+
 ### G21 lighting and shadows
 
 The outdoor camera uses solar elevation and the current cloud, rain and fog from [Atmosphere.h](Source/DhakaLife/Atmosphere.h). [DhakaMode.cpp](Source/DhakaLife/DhakaMode.cpp) warms direct light, cools the sky fill and lifts the character light at twilight. [WeatherRender.cpp](Source/DhakaLife/WeatherRender.cpp) grades highlights and shadows separately over the seasonal colour. The flat, wardrobe and overhead map keep neutral gains for those two ranges.

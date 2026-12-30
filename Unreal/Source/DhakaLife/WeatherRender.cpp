@@ -68,9 +68,13 @@ void FDhakaStage::SetupWeather()
         CloudMaterial = UMaterialInstanceDynamic::Create(CloudAsset, WorldRoot);
         Clouds = NewEffect(CloudMaterial);
         Clouds->SetTranslucentSortPriority(-4);
-        constexpr int32 Span = 50000;
-        Clouds->CreateMeshSection(0, {{-Span, -Span, 0}, {Span, -Span, 0}, {Span, Span, 0}, {-Span, Span, 0}},
-                                  {0, 1, 2, 0, 2, 3}, {}, {}, {}, {}, false);
+        // Sample by view direction on a closed shell beyond the street
+        // draw radius. No low cloud plane to intersect towers or tall cameras.
+        constexpr int32 S = 50000;
+        Clouds->CreateMeshSection(0, {{-S,-S,-S}, {S,-S,-S}, {S,S,-S}, {-S,S,-S},
+                                      {-S,-S,S}, {S,-S,S}, {S,S,S}, {-S,S,S}},
+                                  {0,1,2, 0,2,3, 4,6,5, 4,7,6, 0,4,5, 0,5,1,
+                                   1,5,6, 1,6,2, 2,6,7, 2,7,3, 3,7,4, 3,4,0}, {}, {}, {}, {}, false);
     }
     Precipitation = NewEffect(ParticleMaterial.Get());
     WeatherVertices.SetNumZeroed(MaxQuads * 4);
@@ -106,28 +110,27 @@ void FDhakaStage::SetWeatherLighting(float Day, float Twilight, bool Outdoors)
     const double Gold = .35 * Light.sun + .65 * Light.lowSun;
     Post.ColorGainHighlights = FVector4(1 + .17 * Gold, 1 + .028 * Gold, 1 - .21 * Gold, 1);
     Post.ColorSaturation = FVector4(1, 1, 1, Outdoors ? 1.055 - .14 * Look : 1.025);
-    // Keep the foreground clear, then separate distant blocks in humid air.
-    const float DayRain = Day * W.rain;
-    const float Mist = W.haze * (.65f + .35f * Twilight);
-    Fog->SetFogDensity(.067f + .09f * Twilight + .29f * Mist + .15f * W.rain - .085f * DayRain + .51f * W.fog);
-    Fog->SetFogHeightFalloff(.22f + .65f * W.fog);
-    Fog->SetStartDistance(FMath::Lerp(432.f, 130.f, FMath::Max(W.fog, Mist)));
-    Fog->SetFogMaxOpacity(.62f + .36f * FMath::Max(W.fog, W.haze));
-    const auto Noon = FMath::Lerp(FLinearColor(.69f, .80f, .91f), FLinearColor(.61f, .70f, .81f), W.cloud);
-    const auto RainSky = FMath::Lerp(Noon, FLinearColor(.29f, .38f, .54f), DayRain);
-    auto Haze = FMath::Lerp(RainSky, FLinearColor(.87f, .84f, .80f), W.fog);
-    Haze = FMath::Lerp(FLinearColor(.048f, .059f, .126f), Haze, Day);
-    Fog->SetFogInscatteringColor(FMath::Lerp(Haze + FLinearColor(.2f, .28f, .4f) * W.flash,
-                                              FLinearColor(.92f, .48f, .32f), .45f * Twilight * (1-W.cloud)));
+    const auto Air = Dhaka::Atmosphere::distanceLight(Day, Twilight, Light, W);
+    const FLinearColor Horizon(Air.horizon.X, Air.horizon.Y, Air.horizon.Z);
+    Fog->SetFogDensity(Air.density);
+    Fog->SetFogHeightFalloff(Air.falloff);
+    Fog->SetStartDistance(Air.start);
+    Fog->SetFogMaxOpacity(Air.opacity);
+    Fog->SetFogInscatteringColor(FLinearColor(Air.haze.X, Air.haze.Y, Air.haze.Z));
     Fog->SetVisibility(Outdoors);
     if (Clouds)
     {
-        Clouds->SetVisibility(Outdoors && W.cloud > .13f);
+        Clouds->SetVisibility(Outdoors);
         if (Clouds->IsVisible())
         {
+            CloudMaterial->SetVectorParameterValue(TEXT("Horizon"), Horizon);
+            CloudMaterial->SetVectorParameterValue(TEXT("Sun"), PaintSun);
+            CloudMaterial->SetScalarParameterValue(TEXT("Dusk"), Air.dusk);
+            CloudMaterial->SetScalarParameterValue(TEXT("Rain"), W.rain);
+            CloudMaterial->SetScalarParameterValue(TEXT("Mist"), W.fog);
             CloudMaterial->SetScalarParameterValue(TEXT("Day"), Day);
             CloudMaterial->SetScalarParameterValue(TEXT("Coverage"), W.cloud);
-            CloudMaterial->SetScalarParameterValue(TEXT("Storm"), FMath::Max(W.storm, W.rain * .53f));
+            CloudMaterial->SetScalarParameterValue(TEXT("Storm"), W.storm);
             CloudMaterial->SetScalarParameterValue(TEXT("Flash"), W.flash);
         }
     }
@@ -169,8 +172,7 @@ void FDhakaStage::DrawWeather()
     CloudDrift += FVector2D(Wind.R, Wind.G) * (Dt * .012);
     if (Clouds && Clouds->IsVisible())
     {
-        const FVector Eye = Camera->GetActorLocation();
-        Clouds->SetWorldLocation(FVector(Eye.X, Eye.Y, 3700));
+        Clouds->SetWorldLocation(Camera->GetActorLocation());
         CloudMaterial->SetVectorParameterValue(TEXT("Drift"), FLinearColor(CloudDrift.X, CloudDrift.Y, 0, 0));
     }
 

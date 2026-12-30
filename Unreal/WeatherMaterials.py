@@ -1,5 +1,10 @@
 """Author the unlit cloud and precipitation materials."""
+from pathlib import Path
+import runpy
+
 import unreal as u
+
+root = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
 
 assets = u.EditorAssetLibrary
 tools = u.AssetToolsHelpers.get_asset_tools()
@@ -38,57 +43,54 @@ def save():
         raise RuntimeError('Cannot save ' + current.get_name())
 
 
-current = material('M_WeatherParticles')
-vertex = node(u.MaterialExpressionVertexColor)
-exposure = node(u.MaterialExpressionMultiply, 220)
-gain = node(u.MaterialExpressionConstant, 380, r=1.95)
-for source, target in ((vertex, 'A'), (gain, 'B')):
-    if not edit.connect_material_expressions(source, '', exposure, target):
-        raise RuntimeError('Cannot connect particle colour')
-property_pin(exposure, '', 'EMISSIVE_COLOR')
-property_pin(vertex, 'A', 'OPACITY')
-save()
+# The particle graph is independent of the sky shaders.
+if not assets.does_asset_exist(folder + '/M_WeatherParticles'):
+    current = material('M_WeatherParticles')
+    vertex = node(u.MaterialExpressionVertexColor)
+    exposure = node(u.MaterialExpressionMultiply, 220)
+    gain = node(u.MaterialExpressionConstant, 380, r=1.95)
+    for source, target in ((vertex, 'A'), (gain, 'B')):
+        if not edit.connect_material_expressions(source, '', exposure, target):
+            raise RuntimeError('Cannot connect particle colour')
+    property_pin(exposure, '', 'EMISSIVE_COLOR')
+    property_pin(vertex, 'A', 'OPACITY')
+    save()
+
+
+source = root / 'Saved' / 'T_CloudBanks.tga'
+runpy.run_path(str(root / 'CloudBanks.py'))['cloud_banks'](source)
+task = u.AssetImportTask()
+for key, value in dict(filename=str(source), destination_path=folder, automated=True,
+                       replace_existing=True, save=True).items():
+    task.set_editor_property(key, value)
+tools.import_asset_tasks([task])
+banks = assets.load_asset(folder + '/T_CloudBanks')
+if not banks:
+    raise RuntimeError('Cannot import cloud banks')
 
 current = material('M_WeatherClouds')
+# Horizon already includes the fog tint. Applying vertex fog to the
+# backdrop again would wash out the entire sky, including the zenith.
+current.set_editor_property('use_translucency_vertex_fog', False)
 inputs = dict(
-    World=node(u.MaterialExpressionWorldPosition, -720),
-    Eye=node(u.MaterialExpressionCameraVectorWS, -540),
-    Coverage=node(u.MaterialExpressionScalarParameter, -360, parameter_name='Coverage'),
-    Day=node(u.MaterialExpressionScalarParameter, -180, parameter_name='Day'),
-    Storm=node(u.MaterialExpressionScalarParameter, 0, parameter_name='Storm'),
-    Flash=node(u.MaterialExpressionScalarParameter, 180, parameter_name='Flash'),
-    Drift=node(u.MaterialExpressionVectorParameter, 360, parameter_name='Drift'),
-    NoiseMap=node(u.MaterialExpressionTextureObject, 540, texture=assets.load_asset(folder + '/T_RoadNoise')))
+    Eye=node(u.MaterialExpressionCameraVectorWS, -1080),
+    Horizon=node(u.MaterialExpressionVectorParameter, -900, parameter_name='Horizon'),
+    Sun=node(u.MaterialExpressionVectorParameter, -720, parameter_name='Sun'),
+    Drift=node(u.MaterialExpressionVectorParameter, -540, parameter_name='Drift'),
+    Banks=node(u.MaterialExpressionTextureObject, -360, texture=banks),
+    NoiseMap=node(u.MaterialExpressionTextureObject, -180, texture=assets.load_asset(folder + '/T_RoadNoise')))
+for i, key in enumerate(('Day', 'Dusk', 'Coverage', 'Rain', 'Storm', 'Mist', 'Flash')):
+    inputs[key] = node(u.MaterialExpressionScalarParameter, i * 180, parameter_name=key)
 pins = []
 for key in inputs:
     pin = u.CustomInput()
     pin.set_editor_property('input_name', key)
     pins.append(pin)
-opacity = u.CustomOutput()
-opacity.set_editor_property('output_name', 'CloudOpacity')
-opacity.set_editor_property('output_type', u.CustomMaterialOutputType.CMOT_FLOAT1)
-clouds = node(u.MaterialExpressionCustom, inputs=pins, additional_outputs=[opacity],
-              description='Wind-driven monsoon cloud deck', output_type=u.CustomMaterialOutputType.CMOT_FLOAT3,
-              code="""
-    float2 uv = World.xy*.000028 - Drift.xy;
-    float broad = sqrt(saturate(Texture2DSample(NoiseMap,NoiseMapSampler,uv).g));
-    float body = sqrt(saturate(Texture2DSample(NoiseMap,NoiseMapSampler,1.83*uv+.312).g));
-    // Large silhouettes with a light edge, even when the storm fills the sky.
-    float density = .69*broad+.31*body;
-    float base = lerp(.74,.34,Coverage);
-    float edge = smoothstep(base,base+.09,density);
-    CloudOpacity = edge * smoothstep(.009,.19,abs(Eye.z)) * smoothstep(.13,.54,Coverage);
-    float lighting = smoothstep(base+.02,base+.31,density);
-    float3 dark = lerp(float3(.025,.028,.065),float3(.44,.52,.68),Day);
-    float3 light = lerp(float3(.097,.104,.176),float3(1,.925,.81),Day);
-    float dusk = 4*Day*(1-Day);
-    light = lerp(light,float3(1,.57,.35),dusk*(1-Storm));
-    dark *= lerp(1,.43,Storm);
-    return lerp(light,dark,lighting)*lerp(1,.63,Coverage) + Flash*float3(.62,.75,1)*(.54+.46*lighting);
-""")
+clouds = node(u.MaterialExpressionCustom, inputs=pins, description='Painted sky and drifting banks',
+              output_type=u.CustomMaterialOutputType.CMOT_FLOAT3, code=(root / 'Sky.ush').read_text())
 for key, source in inputs.items():
     if not edit.connect_material_expressions(source, '', clouds, key):
         raise RuntimeError('Cannot connect cloud ' + key)
 property_pin(clouds, '', 'EMISSIVE_COLOR')
-property_pin(clouds, 'CloudOpacity', 'OPACITY')
+property_pin(node(u.MaterialExpressionConstant, 1350, r=1.0), '', 'OPACITY')
 save()

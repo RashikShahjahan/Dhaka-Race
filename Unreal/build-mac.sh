@@ -53,11 +53,9 @@ if ! exterior_material_current; then
     "$editor" "$project" -run=pythonscript -AllowCommandletRendering -script="$PWD/Exterior.py" -unattended -nop4 -stdout
     exterior_material_current
 fi
-clouds=Content/Dhaka/M_WeatherClouds.uasset
-precipitation=Content/Dhaka/M_WeatherParticles.uasset
-if [[ ! -s "$clouds" || ! -s "$precipitation" || WeatherMaterials.py -nt "$clouds" || WeatherMaterials.py -nt "$precipitation" ]]; then
+if ! weather_materials_current; then
     "$editor" "$project" -run=pythonscript -AllowCommandletRendering -script="$PWD/WeatherMaterials.py" -unattended -nop4 -stdout
-    test -s "$clouds" && test -s "$precipitation"
+    weather_materials_current
 fi
 if [[ "${1:-}" == "--package" ]]; then
     "$ue/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun -project="$project" -platform=Mac -clientconfig=Development \
