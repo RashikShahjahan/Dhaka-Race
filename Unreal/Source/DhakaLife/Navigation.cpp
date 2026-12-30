@@ -2,6 +2,7 @@
 #include "Transit.h"
 #include <span>
 #include <stdexcept>
+#include <unordered_set>
 
 namespace Dhaka
 {
@@ -12,8 +13,10 @@ static float asphaltHeight(float width) { return .022f + .017f * width; }
 // Divided avenues can have separate centre lines less than one road width
 // apart. Trim only the facing edges, leaving a slim paved median. Use the
 // existing block index so this search stays local even at the edge of a tile.
-static V2 roadSides(const City& city, V2 p, V2 dir, float width)
+static V2 roadSides(const City& city, V2 p, V2 dir, float width, int flags, float& oppositeLane)
 {
+    constexpr float halfMedian = .042f;
+    oppositeLane = 0;
     V2 sides{width, width};
     if (width <= .5f)
         return sides;
@@ -30,8 +33,19 @@ static V2 roadSides(const City& city, V2 p, V2 dir, float width)
         if (std::abs(gap) < .36f)
             continue;
         float& side = gap < 0 ? sides.X : sides.Y;
-        side = std::min(side, std::max(.18f, std::abs(gap) * .5f - .042f));
+        float inner = std::max(.18f, std::abs(gap) * .5f - halfMedian);
+        if (inner < side)
+        {
+            side = inner;
+            // Cross the median, then move a quarter of the way across
+            // the opposite carriageway to the centre of its inner lane.
+            float offset = inner + 2 * halfMedian + .25f * (inner + other.width);
+            oppositeLane = city.edges[j + 2] == flags ? std::copysign(offset, gap) : 0;
+        }
     }
+    // Parallel links on both sides do not identify a unique partner.
+    if (sides.X < width && sides.Y < width)
+        oppositeLane = 0;
     return sides;
 }
 
@@ -103,7 +117,7 @@ void City::buildStreets()
         {
             int node = edges[i + k], other = edges[i + 1 - k];
             auto& links = graph[node];
-            s.widths[k] = roadSides(*this, k ? s.end : s.start, s.along, s.width);
+            s.widths[k] = roadSides(*this, k ? s.end : s.start, s.along, s.width, edges[i + 2], s.oppositeLane[k]);
             s.divided |= std::min(s.widths[k].X, s.widths[k].Y) < s.width;
             // Use the same centimetre quantisation as Road.ush.
             s.setback[k] = links.size() >= 3 ? std::round(100 * (junctionWidth[node] + .14f)) * .01f : 0;
@@ -148,6 +162,45 @@ void City::buildStreets()
             }
             block.surfaceOffsets[cell + 1] = int(block.surfaceEdges.size());
         }
+    }
+    // Two unrelated parallel streets can clip the ends of a long link.
+    // Only pair it when the interpolated lane is paved along its length.
+    for (auto& s : streets)
+    {
+        if (!s.carriagewayDirection())
+            continue;
+        int steps = 10 * std::max(1, int(std::ceil(s.length / 5)));
+        for (int i = 0; i <= steps; ++i)
+        {
+            float t = float(i) / steps;
+            V2 axis = s.start + (s.end - s.start) * t;
+            float offset = s.oppositeLane[0] * (1 - t) + s.oppositeLane[1] * t;
+            V2 centre = axis + s.along.side() * offset;
+            V2 edge = s.along.side() * .18f;
+            if (!isAsphalt(streetHeight(centre)) || !isAsphalt(streetHeight(centre + edge)) ||
+                !isAsphalt(streetHeight(centre - edge)))
+            {
+                s.oppositeLane[0] = s.oppositeLane[1] = 0;
+                break;
+            }
+        }
+    }
+    // A two-way stretch between one-way segments would make return
+    // traffic cut across the median. Only infer directions on consistent
+    // corridors. Short junction connectors can fit inside the turn trims.
+    // Edge flags encode the road name, class and bridge status.
+    std::unordered_set<int> mixed;
+    for (size_t i = 0; i < streets.size(); ++i)
+    {
+        const auto& s = streets[i];
+        if (s.width > .5f && !s.carriagewayDirection() && s.length > 2 * (s.width + .4f))
+            mixed.insert(edges[3*i + 2]);
+    }
+    for (size_t i = 0; i < streets.size(); ++i)
+    {
+        auto& s = streets[i];
+        if (s.carriagewayDirection() && mixed.contains(edges[3*i + 2]))
+            s.oppositeLane[0] = s.oppositeLane[1] = 0;
     }
 }
 
@@ -572,11 +625,15 @@ struct Leg
         float offset;
         if (way == TravelWay::Lane)
         {
-            // One inferred left-hand lane in each direction. The painted
-            // centre line moves with the two kerbs on asymmetric streets.
+            // Routes are bidirectional even when each carriageway has its
+            // own graph edge. Keep through traffic in the outer left lane
+            // and place the reverse leg in the far side's inner lane.
             int direction = reversed ? -sign : sign;
-            offset = (widths.Y - widths.X) * .5f -
-                     direction * ((widths.X + widths.Y) * .25f - street.parkingWidth(direction) * .5f);
+            if (street.carriagewayDirection() == -direction)
+                offset = street.oppositeLane[0] * (1 - f) + street.oppositeLane[1] * f;
+            else
+                offset = (widths.Y - widths.X) * .5f -
+                         direction * ((widths.X + widths.Y) * .25f - street.parkingWidth(direction) * .5f);
         }
         else
         {
@@ -785,7 +842,9 @@ Vehicle City::parkedSedan(V2 entrance) const
             {
                 sedan.model = 38;
                 sedan.pos = pos;
-                sedan.dir = s.along * sign;
+                // Both kerbs face the same way on a divided road.
+                int direction = s.carriagewayDirection();
+                sedan.dir = s.along * (direction ? direction : sign);
                 best = score;
             }
         }

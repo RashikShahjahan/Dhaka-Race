@@ -299,6 +299,102 @@ static void streetTests()
     assert(traffic.front().driver.aggression != aggression && traffic.front().driver.patience != patience);
 }
 
+static void dividedTrafficTest(const City& city)
+{
+    // Gulshan, by the junction with the two staggered side roads. These
+    // independently mapped carriageways have different segment lengths.
+    for (auto [a, b] : {std::pair{807, 12389}, std::pair{785, 925}})
+    {
+        V2 start = city.nodes[a] * Units, end = city.nodes[b] * Units;
+        V2 along = (end - start).unit();
+        for (bool reverse : {false, true})
+        {
+            Route road = reverse ? city.path(b, a) : city.path(a, b);
+            assert(road.nodes.size() == 2);
+            for (int i = 1; i < 10; ++i)
+            {
+                float t = i * .1f;
+                V2 axis = start + (end - start) * t;
+                for (int sign : {-1, 1})
+                {
+                    V2 dir;
+                    V2 pos = city.followStreet(road, road.length() * (reverse ? 1 - t : t), sign, TravelWay::Lane, dir);
+                    float offset = (pos - axis).dot(along.side());
+                    // This side's outer lane is left of its mapped axis.
+                    // The reverse trip must be entirely beyond the median.
+                    assert(dir.dot(along) > 0 ? offset < 0 : offset > .75f);
+                    for (float x : {-.18f, 0.f, .18f})
+                        assert(isAsphalt(city.streetHeight(pos + dir.side() * x)));
+                }
+            }
+        }
+    }
+}
+
+static void turnaroundTest()
+{
+    Game g;
+    auto& city = g.city;
+    // Both links stored eastwards. Traffic on the southern side must
+    // travel west even though the graph stores the reverse direction.
+    city.nodes = {{0, 0}, {200, 0}, {0, 14}, {200, 14}};
+    city.edges = {0, 1, 3, 2, 3, 3};
+    city.buildStreets();
+    city.prepareTraffic();
+    city.meshes[21].size = {.387f, .59f, .81f};
+    city.meshes[37].size = {.39f, .365f, .85f};
+    g.avatar.center = {30, 30};
+    g.population.people.resize(1);
+    auto& p = g.population.people.front();
+    p.primary = city.path(0, 1);
+    p.local = city.path(1, 0);
+    auto south = city.path(2, 3);
+    V2 dir;
+    assert(city.followStreet(south, 100, 1, TravelWay::Lane, dir).Y < .5f);
+    assert(city.followStreet(south, 100, -1, TravelWay::Lane, dir).Y > 1.12f);
+    auto& traffic = g.transport.traffic;
+    auto add = [&](int route, int model, float distance, int sign)
+    {
+        Vehicle v{route, model, sign, distance};
+        v.pos = city.followStreet(g.population.corridorRoute(route), distance, sign, TravelWay::Lane, v.dir);
+        traffic.push_back(v);
+    };
+    add(0, 37, 200, 1);
+    add(1, 21, 3, 1);
+    traffic[1].driver.dwell = 2;
+    for (int i = 0; i < 80; ++i)
+    {
+        g.transport.trafficStep(.125f, i * .125f, true);
+        const auto& taxi = traffic[0];
+        const auto& cycle = traffic[1];
+        if (i < 16)
+            assert(taxi.sign == 1);
+        if (taxi.sign < 0)
+            assert(taxi.pos.X - cycle.pos.X > .67f);
+    }
+    assert(traffic[0].sign < 0 && traffic[0].distance < 200);
+}
+
+static void parallelStreetTest()
+{
+    // Keep ordinary two-way routing when the parallel link belongs to
+    // another road or when a substantial two-way stretch interrupts a pair.
+    for (bool separate : {false, true})
+    {
+        Game g;
+        auto& city = g.city;
+        city.nodes = {{0, 0}, {200, 0}, {0, 14}, {200, 14}, {400, 0}};
+        city.edges = {0, 1, 3, 2, 3, 3 | (int(separate) << 8)};
+        if (!separate)
+            city.edges.insert(city.edges.end(), {1, 4, 3});
+        city.buildStreets();
+        assert(city.streets[0].divided && !city.streets[0].carriagewayDirection());
+        V2 dir;
+        V2 pos = city.followStreet(city.path(0, 1), 100, -1, TravelWay::Lane, dir);
+        assert(dir.X < 0 && pos.Y > 0 && pos.Y < .5f);
+    }
+}
+
 static void sharedLinkTest()
 {
     Game g;
@@ -578,6 +674,7 @@ static void drawTests(const char* data)
 {
     Game g;
     g.start(data);
+    dividedTrafficTest(g.city);
     auto& scene = g.scene;
     auto& draws = scene.draws;
     auto count = [&](int id)
@@ -723,6 +820,8 @@ int main(int argc, char** argv)
     assert(argc == 2);
     streetTests();
     sharedLinkTest();
+    turnaroundTest();
+    parallelStreetTest();
     drawTests(argv[1]);
     std::cout << "Traffic behaviour and vehicle draw checks passed\n";
 }

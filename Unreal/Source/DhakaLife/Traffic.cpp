@@ -496,6 +496,9 @@ void Transport::promoteTraffic(PlayerState& actor, bool entering)
             if ((city.busPosition(service, dir) - v.pos).length() < 1.8f)
                 blocked = true;
         }
+        for (const auto& [id, cycle] : hired)
+            if ((cycle.pos - v.pos).length() < (v.bus() ? 1.4f : 1.1f))
+                blocked = true;
         for (const auto& [key, other] : players)
             if (other->sedan.model && (other->sedan.pos - v.pos).length() < (v.bus() ? 1.4f : 1.1f))
                 blocked = true;
@@ -878,6 +881,7 @@ void Transport::trafficStep(float dt, float time, bool local)
         a.lateral = low <= high ? std::clamp(a.lateral, low, high) : shift;
     }
 
+    vector<Agent*> turnarounds;
     const float settle = 1 - std::exp(-dt * 5.f);
     for (auto& a : vehicles)
     {
@@ -950,15 +954,7 @@ void Transport::trafficStep(float dt, float time, bool local)
             if (a.service)
                 arrive(*a.service);
             else
-            {
-                a.sign *= -1;
-                bool returning = driver.schoolRun && a.sign < 0;
-                if (driver.schoolRun && !returning)
-                    a.car->riders = 0;
-                driver = {};
-                driver.schoolRun = returning;
-                driver.dwell = 2;
-            }
+                turnarounds.push_back(&a);
         }
         if (a.car)
         {
@@ -973,6 +969,49 @@ void Transport::trafficStep(float dt, float time, bool local)
                 a.hire->shift = driver.shift;
             }
         }
+    }
+    // Across a median the return lane can have its own queue.
+    // Check the final poses, including any return lanes already claimed
+    // this step. A blocked driver waits at the terminus and retries.
+    for (Agent* a : turnarounds)
+    {
+        V2 dir;
+        V2 pos = city.followStreet(a->route, a->distance, -a->sign, TravelWay::Lane, dir);
+        auto overlaps = [&](V2 point, V2 axis, float length, float width)
+        {
+            V2 delta = point - pos;
+            float parallel = std::abs(dir.dot(axis)), across = std::abs(dir.side().dot(axis));
+            return std::abs(delta.dot(dir)) < a->halfLength + parallel * length + across * width + .075f &&
+                   std::abs(delta.dot(dir.side())) < a->halfWidth + parallel * width + across * length + .025f;
+        };
+        bool paired = city.streets[a->street].carriagewayDirection() != 0;
+        bool occupied = paired && std::any_of(vehicles.begin(), vehicles.end(), [&](const Agent& b)
+        {
+            if (&b == a)
+                return false;
+            if (b.car)
+                return overlaps(b.car->pos, b.car->dir, b.halfLength, b.halfWidth);
+            V2 axis;
+            V2 point = city.busPosition(*b.service, axis);
+            return overlaps(point, axis, b.halfLength, b.halfWidth);
+        });
+        for (const auto& [key, actor] : players)
+        {
+            const auto& car = actor->sedan;
+            if (car.model && overlaps(car.pos, car.dir, .39f, .175f))
+                occupied = true;
+        }
+        if (occupied)
+            continue;
+        a->sign *= -1;
+        a->car->pos = pos;
+        a->car->dir = dir;
+        bool returning = a->driver.schoolRun && a->sign < 0;
+        if (a->driver.schoolRun && !returning)
+            a->car->riders = 0;
+        a->driver = {};
+        a->driver.schoolRun = returning;
+        a->driver.dwell = 2;
     }
 }
 

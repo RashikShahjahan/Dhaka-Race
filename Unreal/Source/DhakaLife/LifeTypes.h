@@ -363,6 +363,12 @@ struct Street
     V2 start, end, along, widths[2];
     float length, width, slope[2], setback[2];
     bool divided;
+    // Signed offsets to the inner lane across a continuous median.
+    float oppositeLane[2]{};
+    int carriagewayDirection() const
+    {
+        return oppositeLane[0] * oppositeLane[1] > 0 ? (oppositeLane[0] > 0 ? 1 : -1) : 0;
+    }
     uint8_t basinSeed = 0;
     // Two consecutive sites share a bay on one side of the link.
     int8_t parkingSide = 0;
