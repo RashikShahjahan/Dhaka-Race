@@ -94,6 +94,7 @@ class FDhakaStage
         int32 Design = -1;
         uint64 Colors = 0;
         float PendingPoseTime = 0;
+        int32 WalkerPose = INDEX_NONE;
         Dhaka::Carry Carry = Dhaka::Carry::None;
         bool Bag = false;
     };
@@ -101,6 +102,8 @@ class FDhakaStage
     TArray<TStrongObjectPtr<USkeletalMesh>> Wardrobe, Leads;
     std::map<Dhaka::ActorKey, FPerson> People;
     TArray<FPerson> SparePeople;
+    TArray<TArray<FTransform>> WalkerPoses;
+    void PrepareWalkerPoses();
     USkeletalMeshComponent* NewPersonMesh();
     void PrepareCrowd(double Deadline);
     bool LoadPeople();

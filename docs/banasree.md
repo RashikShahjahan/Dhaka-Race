@@ -1165,3 +1165,22 @@ The same number of compression workers does not ensure identical contention. Est
 In a separate four-worker profile, the lighter passes stayed active for all 240 return frames. Character drawing averaged 3.40 ms and the renderer submitted no extra road views on that leg. Its 120.67 ms profiler shutdown frame was recorded under `done`. The next two launches overlapped clamshell sleep, dark wake and maintenance sleep in the Mac power log. They recorded 59 and 2 return stalls, peaking at 363.99 and 174.79 ms respectively. They are excluded from the uninterrupted series above. The following awake run at 51.76% estimated background CPU recorded one 58.63 ms outbound walk frame and no return or driving stalls.
 
 One earlier attempt at the five-run series stopped on its second launch before gameplay. The Mac crash report recorded an access violation on a background worker creating a Metal render pipeline. The cause is unresolved. The table uses the complete restarted series.
+
+## Distant pedestrian poses
+
+The generated cast shares 384 poses sampled from the existing animation graph during startup. Each walk and idle cycle has 48 samples for each combination of bag and umbrella. A pavement walker enters the cache below 96 projected pixels and leaves at 112 pixels. Each keeps their own position, heading, clothing and phase. The renderer uses the lower-detail mesh, level pavement and simplified facial and cloth motion while sharing. Hand sockets still drive props. A changed prop, new action, close view or interaction restores individual evaluation. Players, named residents, vendors and riders keep the regular path.
+
+On the 16 GiB M4 at 1440 × 900, each profiled High pair used the same Mac Development package with and without `--full-poses`. The figures pool the measured outdoor frames within one launch per row. Character CPU is the game-thread time in `DhakaDrawPerson` across **all** characters. Shared counts are median walkers per frame. GPU time overlaps the game thread.
+
+| Route | Sharing | Shared | Character CPU median / p95 (ms) | GPU median (ms) | Frame median / p95 (ms) | Background CPU |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Day | Off | 0 | 2.36 / 2.81 | 13.41 | 13.54 / 15.00 | 20.76% |
+| Day | On | 36 | 1.86 / 2.67 | 13.54 | 13.70 / 15.30 | 17.34% |
+| Rain | Off | 0 | 1.81 / 2.44 | 17.67 | 17.45 / 20.56 | 9.11% |
+| Rain | On | 51 | 1.10 / 1.65 | 17.43 | 17.40 / 20.47 | 13.70% |
+
+All 1,577 daylight and 1,786 rain replay records matched within each pair except timing and peak memory. The median outdoor count was 113 characters. No profiled run used reduced effects or exceeded 50 ms outdoors. Both rain runs paused at profiler shutdown on frame 1774 (143 ms off, 181 ms on). The earlier package measured 1.76 ms character CPU in daylight and 1.54 ms in rain, with different background load. These comparisons show savings in the paired character timings with substantial variation between launches. They do not establish a general FPS increase.
+
+Without profiling, M4 daylight recorded 13.37 ms outdoor p95 and no pauses over 50 ms. Three High rain runs with three compression workers met the route, driving and memory budgets and matched all replay records outside timing and memory. The first run with sharing recorded 25.73 ms outdoor p95 with pauses of 141 and 66 ms on frames 354 and 642. The control recorded 25.47 ms with no pauses over 50 ms. The repeat with sharing recorded 24.81 ms with pauses of 53 and 179 ms on frames 548 and 904. Frames 354 and 642 took 14.90 and 20.74 ms on the repeat. The pauses on foot remain unresolved.
+
+A separate profiled pair with three workers measured 38.99% background CPU with sharing off and 38.88% with it on. Median outdoor character CPU fell from 2.60 to 1.93 ms and p95 fell from 5.00 to 3.77 ms. Outdoor frame p95 went from 25.54 to 26.77 ms. Each launch had one outdoor interval above 50 ms. The control took 54.03 ms at the corner. The shared run took 139.92 ms on drive frame 1106, with 3.93 ms in character drawing and zero shared walkers on the aligned sample. The profile does not identify the cause of the earlier walking pauses.

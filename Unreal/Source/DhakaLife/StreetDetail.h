@@ -1,8 +1,38 @@
 #pragma once
+#include "LifeTypes.h"
 #include <cmath>
 
 namespace Dhaka
 {
+// Four combinations of left-hand bag and right-hand umbrella, for each
+// of the two looping clips. Keep the stride tied to distance travelled.
+namespace WalkerPoses
+{
+constexpr int Samples = 48;
+constexpr int Count = 2 * 2 * 2 * Samples;
+
+inline int index(bool walking, bool bag, bool umbrella, float cycle)
+{
+    const int variant = 4 * int(walking) + 2 * int(bag) + int(umbrella);
+    const int sample = int((cycle - std::floor(cycle)) * Samples + .5f) % Samples;
+    return variant * Samples + sample;
+}
+
+inline int select(Role role, const Animation& motion, float pixels, bool alreadyDistant)
+{
+    // Hysteresis keeps a walker near the boundary from switching every
+    // frame. Preserve individual poses during gestures, turns and blends.
+    const bool walk = motion.clip == Clip::Walk;
+    if (role != Role::Walker || !(pixels > 0 && pixels < (alreadyDistant ? 112 : 96)) ||
+        (!walk && motion.clip != Clip::Idle) || motion.walk != float(walk) ||
+        motion.carry == Carry::Phone || motion.reach || motion.wiping || motion.speech ||
+        motion.step || motion.stairs || std::abs(motion.pivot) > .05f)
+        return -1;
+    return index(walk, motion.bag, motion.carry == Carry::Umbrella,
+                 walk ? motion.phase : motion.activityTime / 6.f);
+}
+} // namespace WalkerPoses
+
 // Track missed 40 Hz frames across the whole street, including a change
 // from driving to walking. A single cut or loading hitch is not a trend.
 struct StreetLoad

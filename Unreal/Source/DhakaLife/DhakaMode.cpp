@@ -461,6 +461,8 @@ bool FDhakaStage::Start()
     LoadLevel(TEXT("EffectsVolume"), SavedLevels.effects);
     Game.levels = SavedLevels;
     SetupWorld();
+    if (GeneratedCast && FApp::CanEverRender() && !FParse::Param(FCommandLine::Get(), TEXT("DhakaFullPoses")))
+        PrepareWalkerPoses();
     Materials.Add(-11, TStrongObjectPtr<UMaterialInterface>(UMaterialInstanceDynamic::Create(Glass, WorldRoot)));
     if (FApp::CanEverRender() && !OnlineView)
         PrepareStreet(true);

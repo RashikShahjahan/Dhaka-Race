@@ -490,9 +490,62 @@ static void checkDistricts(const string& data, bool rain)
     assert(sampled == 4);
 }
 
+static void checkWalkerPoses()
+{
+    using namespace WalkerPoses;
+    Animation motion;
+    auto pose = [&](float pixels = 60, bool distant = false)
+    {
+        return WalkerPoses::select(Role::Walker, motion, pixels, distant);
+    };
+    // Every clip and hand configuration has its own entire cycle.
+    std::array<bool, Count> seen{};
+    for (bool walk : {false, true})
+        for (bool bag : {false, true})
+            for (bool umbrella : {false, true})
+            {
+                motion.clip = walk ? Clip::Walk : Clip::Idle;
+                motion.walk = float(walk);
+                motion.bag = bag;
+                motion.carry = umbrella ? Carry::Umbrella : Carry::None;
+                for (int i = 0; i < Samples; ++i)
+                {
+                    motion.phase = float(i) / Samples;
+                    motion.activityTime = 6 * motion.phase;
+                    const int id = pose();
+                    assert(id >= 0 && id < Count && !seen[id]);
+                    seen[id] = true;
+                }
+            }
+    motion.phase = .999f;
+    const int wrap = pose();
+    motion.phase = 0;
+    assert(pose() == wrap);
+    assert(pose(95) == wrap && pose(96) == -1);
+    assert(pose(111, true) == wrap && pose(112, true) == -1);
+    assert(pose(0, true) == -1);
+    for (Role role : {Role::Player, Role::Remote, Role::Resident, Role::Shop, Role::StreetLife})
+        assert(WalkerPoses::select(role, motion, 30, true) == -1);
+    motion.reach = .2f;
+    assert(pose() == -1);
+    motion.reach = 0;
+    motion.carry = Carry::Phone;
+    assert(pose() == -1);
+    motion.carry = Carry::None;
+    motion.walk = .9f;
+    assert(pose() == -1);
+    motion.walk = 0;
+    motion.clip = Clip::Browse;
+    assert(pose() == -1);
+    motion.clip = Clip::Idle;
+    motion.pivot = .8f;
+    assert(pose() == -1);
+}
+
 int main(int argc, char** argv)
 {
     assert(argc == 3);
+    checkWalkerPoses();
     // A 100 ms walking step can arrive in a 30 ms rendered frame. Never
     // carry work across a real hitch, a backwards clock or a long jump.
     assert(reuseStreetFrame(.03, .1f));

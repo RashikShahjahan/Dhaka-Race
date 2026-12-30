@@ -286,7 +286,21 @@ class CaptureTest(unittest.TestCase):
                 command = run.call_args.args[0]
                 self.assertEqual('-DhakaOriginals' in command, originals)
                 self.assertIn('-DhakaShoulders', command)
+                self.assertNotIn('-DhakaFullPoses', command)
                 self.assertFalse(any(arg.startswith('-csv') for arg in command))
+            capture['capture'](Path(tmp) / 'control', 'High', 'rain', full_poses=True)
+            self.assertIn('-DhakaFullPoses', run.call_args.args[0])
+
+    def test_walker_profile(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'engine.csv'
+            path.write_text('FrameTime,GameThreadTime,RenderThreadTime,GPUTime,GPU/ShadowDepths,'
+                            'GameThread/DhakaDrawPerson,DhakaSharedPoses\n'
+                            '12,3,6,8,1,1.2,\n14,4,8,9,1,1.6,64\n')
+            rows = [dict(frame=1, leg='walk', ms=12), dict(frame=2, leg='walk', ms=14)]
+            walk = capture['engine_stats'](path, rows)['legs']['walk']
+            self.assertEqual(walk['shared_walkers_median'], 32)
+            self.assertEqual(walk['GameThread/DhakaDrawPerson'], dict(median_ms=1.4, p95_ms=1.6))
 
     def test_gpu_stats_capture(self):
         header = 'EVENTS,FrameTime,GameThreadTime,RenderThreadTime,GPUTime,GPU/ShadowDepths\n'

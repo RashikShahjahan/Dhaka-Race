@@ -144,11 +144,14 @@ def engine_stats(path, rows):
             reader = csv.DictReader(file)
             if not set(fields).issubset(reader.fieldnames or []):
                 raise ValueError(f'Missing Unreal timing columns in {path}')
+            crowd = [key for key in ('GameThread/DhakaDrawPerson', 'DhakaSharedPoses')
+                     if key in reader.fieldnames]
             for frame, row in enumerate(reader, 1):
                 if row['FrameTime'] == 'FrameTime':  # repeated header, then metadata
                     break
                 if all(row[key] for key in fields):
                     sample = {key: float(row[key]) for key in fields}
+                    sample.update({key: float(row[key] or 0) for key in crowd})
                     if all(math.isfinite(v) and v >= 0 for v in sample.values()):
                         engine[frame] = sample
     finally:
@@ -171,6 +174,11 @@ def engine_stats(path, rows):
     legs = {leg: dict(samples=len(samples),
                       **{key: percentiles(s[key] for s in samples) for key in ENGINE_TIMES})
             for leg, samples in sections.items()}
+    for leg, samples in sections.items():
+        if 'GameThread/DhakaDrawPerson' in crowd:
+            legs[leg]['GameThread/DhakaDrawPerson'] = percentiles(s['GameThread/DhakaDrawPerson'] for s in samples)
+        if 'DhakaSharedPoses' in crowd:
+            legs[leg]['shared_walkers_median'] = statistics.median(s['DhakaSharedPoses'] for s in samples)
     return dict(frame_offset=offset, median_error_ms=round(error, 4), legs=legs)
 
 
@@ -234,6 +242,7 @@ def summarize(folder, profile, condition, shoulders=False):
     route_stats, drive_stats = stats(rows), stats(drive)
     result = dict(hardware=hardware.group(1), profile=profile, condition=condition,
                   originals='-DhakaOriginals' in log,
+                  full_poses='-DhakaFullPoses' in log,
                   peak_mib=round(peak / 2**20), budget_misses=budget_misses(profile, route_stats, drive_stats, peak),
                   route=route_stats, drive=drive_stats, outdoor=outdoor_stats(rows),
                   outdoor_on_foot=outdoor_stats(rows, on_foot=True), legs=leg_stats(rows), views=views,
@@ -253,7 +262,8 @@ def summarize(folder, profile, condition, shoulders=False):
     return result
 
 
-def capture(folder, profile, condition, shoulders=False, originals=False, gpu_stats=False, audio=False):
+def capture(folder, profile, condition, shoulders=False, originals=False, gpu_stats=False, audio=False,
+            full_poses=False):
     # The signed Mac game can only write inside its own app container.
     container = Path.home() / 'Library/Containers/com.YourCompany.DhakaLife/Data/Library/Application Support/Epic/DhakaLife'
     container.mkdir(parents=True, exist_ok=True)
@@ -270,6 +280,8 @@ def capture(folder, profile, condition, shoulders=False, originals=False, gpu_st
             command.append('-DhakaShoulders')
         if originals:
             command.append('-DhakaOriginals')
+        if full_poses:
+            command.append('-DhakaFullPoses')
         if gpu_stats:
             frames = 1775 if condition == 'rain' else 1570
             command.extend(['-csvGpuStats', f'-csvCaptureFrames={frames}', '-csvCompression=0'])
@@ -373,6 +385,7 @@ def main():
     parser.add_argument('--condition', choices=CONDITIONS)
     parser.add_argument('--shoulders', action='store_true', help='Use the playable shoulder camera and G2 checkpoints')
     parser.add_argument('--originals', action='store_true', help='Use the Studio heads in the same packaged build')
+    parser.add_argument('--full-poses', action='store_true', help='Disable the shared walker pose cache for comparison')
     parser.add_argument('--audio', action='store_true', help='Record the game mix and report its peak before WAV conversion')
     parser.add_argument('--gpu-stats', action='store_true', help='Save Unreal CPU and GPU timings by route section')
     parser.add_argument('--cpu-workers', type=int, choices=range(5), default=0,
@@ -408,10 +421,13 @@ def run_replays(args, out):
         for profile in ([args.profile] if args.profile else PROFILES):
             folder = out / f'{profile}-{condition}'
             print(folder.name, flush=True)
-            capture(folder, profile, condition, args.shoulders, args.originals, args.gpu_stats, args.audio)
+            capture(folder, profile, condition, args.shoulders, args.originals, args.gpu_stats, args.audio,
+                    args.full_poses)
             result = summarize(folder, profile, condition, args.shoulders)
             if result['originals'] != args.originals:
                 raise ValueError('Unexpected character selection in game log')
+            if result['full_poses'] != args.full_poses:
+                raise ValueError('Unexpected walker pose selection in game log')
             print(result['route'], result['peak_mib'], 'MiB', flush=True)
             print('Outdoors', result['outdoor'], flush=True)
             print('Outdoors on foot', result['outdoor_on_foot'], flush=True)

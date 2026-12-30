@@ -239,6 +239,8 @@ To investigate [stalls on foot](../docs/banasree.md#outdoor-stalls-on-foot), add
 
 Under sustained street load, High temporarily reduces lighting and reflection passes at the selected resolution. Check `reduced_effects_intervals` for how often that happened. In profiled runs, `DhakaStreetBusy` marks the affected frames and `DhakaDeferredPoses` counts background poses held for one frame. `GameThread/DhakaCaptureMirror` measures only frames that submit a new mirrored view.
 
+To measure distant pedestrians, run `python3 capture-g1.py --shoulders --condition rain --profile High --gpu-stats` and repeat with `--full-poses` to disable pose sharing in the same package. The control retains the existing one-frame deferral policy. Compare `GameThread/DhakaDrawPerson` under `engine.legs` in each summary. It covers game-thread work for all characters. Where available, `shared_walkers_median` gives the median number using the pose cache per frame. The raw counter is `DhakaSharedPoses`. Check the gate, pavement and driver images for matching clothes, silhouettes and carried props.
+
 For a visible replay, use `./PlayPackaged.command -DhakaG1=day -DhakaProfile=M4`. Replace `day` with `sunset`, `night` or `rain`. The script controls the player, hides the HUD and quits on completion. Direct replays reuse the packaged game's `Saved/G1` folder. They never load or write a household. The camera at the tea handoff and the driver’s eye are inspection views available during the replay only.
 
 ### Shoulder camera playtest

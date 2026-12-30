@@ -1,5 +1,6 @@
 #include "Stage.h"
 #include "DhakaAnim.h"
+#include "DhakaPersonMesh.h"
 #include "Cast.h"
 #include "Stairs.h"
 #include "StreetDetail.h"
@@ -53,13 +54,67 @@ bool FDhakaStage::LoadPeople()
 
 USkeletalMeshComponent* FDhakaStage::NewPersonMesh()
 {
-    auto* Mesh = NewObject<USkeletalMeshComponent>(WorldRoot);
+    auto* Mesh = NewObject<UDhakaPersonMesh>(WorldRoot);
     Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Mesh->SetCanEverAffectNavigation(false);
     Mesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
     Mesh->SetBoundsScale(1.6f);
     Mesh->SetLightingChannels(true, true, false);
     return Mesh;
+}
+
+static void SetCarryTargets(FDhakaBody& Body, bool Bag, Dhaka::Carry Carry)
+{
+    if (Bag)
+    {
+        Body.Grip[0] = 1;
+        Body.Target[0] = FVector(-5 - 8 * FMath::Sin(2 * UE_DOUBLE_PI * Body.Phase), -36, 89);
+    }
+    if (Carry != Dhaka::Carry::None)
+    {
+        Body.Phone = Carry == Dhaka::Carry::Phone;
+        Body.Grip[1] = 1;
+        Body.Wrist[1] = Body.Phone ? 1.9 : 1.55;
+        Body.Target[1] = Body.Phone ? FVector(-35, 12, 129) : FVector(-23, 23, 116);
+    }
+}
+
+void FDhakaStage::PrepareWalkerPoses()
+{
+    // Sample the cooked graph once on level pavement, including the cast
+    // proportions and two-handed IK. No extra components survive loading.
+    using namespace Dhaka::WalkerPoses;
+    auto* Mesh = NewPersonMesh();
+    Mesh->SetVisibility(false);
+    Mesh->SetSkeletalMesh(Wardrobe[0].Get());
+    Mesh->SetAnimInstanceClass(PersonBlueprint.Get());
+    Mesh->RegisterComponent();
+    Mesh->SetComponentTickEnabled(false);
+    auto* Anim = CastChecked<UDhakaAnim>(Mesh->GetAnimInstance());
+    Anim->Grounded = true;
+    WalkerPoses.SetNum(Count);
+    for (bool Walk : {false, true})
+        for (bool Bag : {false, true})
+            for (bool Umbrella : {false, true})
+                for (int I = 0; I < Samples; ++I)
+                {
+                    const float Cycle = float(I) / Samples;
+                    Anim->Action = int32(Walk ? Dhaka::Clip::Walk : Dhaka::Clip::Idle);
+                    Anim->StrideTime = Walk ? Cycle : 0;
+                    Anim->ActivityTime = Cycle * 6;
+                    auto& Body = Anim->Body;
+                    Body = {};
+                    Body.GeneratedCast = true;
+                    Body.Walk = float(Walk);
+                    Body.Phase = Anim->StrideTime;
+                    Body.Lean = .03f;
+                    SetCarryTargets(Body, Bag, Umbrella ? Dhaka::Carry::Umbrella : Dhaka::Carry::None);
+                    // Settle the blend before saving the first sample.
+                    Mesh->TickAnimation(I ? 1.f / Samples : .4f, false);
+                    Mesh->RefreshBoneTransforms();
+                    WalkerPoses[index(Walk, Bag, Umbrella, Cycle)] = Mesh->GetComponentSpaceTransforms();
+                }
+    Mesh->DestroyComponent();
 }
 
 void FDhakaStage::PrepareCrowd(double Deadline)
@@ -167,6 +222,9 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     const float Pending = Changed ? 0.f : Person.PendingPoseTime;
     Person.PendingPoseTime = 0;
     bool Background = false;
+    const bool WasDistant = Person.WalkerPose != INDEX_NONE;
+    int32 Pose = INDEX_NONE;
+    bool Defer = false;
     if (ActorRole == Dhaka::Role::Walker && !NewAction &&
         (Motion.clip == Dhaka::Clip::Walk || Motion.clip == Dhaka::Clip::Idle) &&
         Motion.carry == Person.Carry && Motion.bag == Person.Bag &&
@@ -176,14 +234,41 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
         const float Span = 2 * Depth * FMath::Tan(FMath::DegreesToRadians(.5f * Scene.camera.Fov));
         const float Pixels = Span > 0 ? Scene.screen.Y * 1.8f * D.Y.Y / Span : MAX_flt;
         Background = StreetLoad.busy && Pixels < 112;
-        if (Pending == 0 && ((Scene.roadFrame + D.actorKey.second) & 1) &&
-            Dhaka::deferWalkerPose(FApp::GetDeltaTime(), Scene.animationDt, Motion.phase - Anim->StrideTime,
-                                   Pixels, StreetLoad.busy))
+        if (!WalkerPoses.IsEmpty())
+            Pose = Dhaka::WalkerPoses::select(ActorRole, Motion, Pixels, WasDistant);
+        Defer = !WasDistant && Pending == 0 && ((Scene.roadFrame + D.actorKey.second) & 1) &&
+                Dhaka::deferWalkerPose(FApp::GetDeltaTime(), Scene.animationDt, Motion.phase - Anim->StrideTime,
+                                       Pixels, StreetLoad.busy);
+    }
+    if (WasDistant != (Pose != INDEX_NONE))
+    {
+        // Fine finger, hair and fabric displacement is subpixel at this size.
+        Mesh->SetEvaluateWorldPositionOffset(WasDistant);
+        Mesh->SetForcedLOD(WasDistant ? 0 : 2);
+        Mesh->UpdateLODStatus();
+    }
+    if (Pose != INDEX_NONE)
+    {
+        CSV_CUSTOM_STAT_GLOBAL(DhakaSharedPoses, 1, ECsvCustomStatOp::Accumulate);
+        if (Person.WalkerPose != Pose)
+            CastChecked<UDhakaPersonMesh>(Mesh)->PublishWalkerPose(WalkerPoses[Pose]);
+        Person.WalkerPose = Pose;
+        if (!WasDistant)
         {
-            CSV_CUSTOM_STAT_GLOBAL(DhakaDeferredPoses, 1, ECsvCustomStatOp::Accumulate);
-            Person.PendingPoseTime = Scene.animationDt;
-            return;
+            Person.Material->SetVectorParameterValue(TEXT("HeadUp"), FLinearColor::Transparent);
+            Person.Material->SetVectorParameterValue(TEXT("HeadSide"), FLinearColor::Transparent);
         }
+        Person.Material->SetVectorParameterValue(TEXT("Gaze"), FLinearColor(0, 0, 0, 1 - Night));
+        Person.Material->SetScalarParameterValue(TEXT("Wetness"), Motion.clothes.wet);
+        Person.Material->SetScalarParameterValue(TEXT("Mud"), Motion.clothes.mud);
+        return;
+    }
+    Person.WalkerPose = INDEX_NONE;
+    if (Defer)
+    {
+        CSV_CUSTOM_STAT_GLOBAL(DhakaDeferredPoses, 1, ECsvCustomStatOp::Accumulate);
+        Person.PendingPoseTime = Scene.animationDt;
+        return;
     }
     Person.Carry = Motion.carry;
     Person.Bag = Motion.bag;
@@ -234,19 +319,8 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     Body.Step = Motion.step;
     Body.Waving = GeneratedCast && Motion.clip == Clip::Wave;
     Body.Seated = GeneratedCast && Motion.clip == Clip::Sit;
-    if (Motion.bag)
-    {
-        Body.Grip[0] = 1;
-        Body.Target[0] = FVector(-5 - 8 * FMath::Sin(2 * UE_DOUBLE_PI * Motion.phase), -36, 89);
-    }
-    if (Motion.carry != Carry::None)
-    {
-        Body.Phone = Motion.carry == Carry::Phone;
-        Body.Grip[1] = 1;
-        Body.Wrist[1] = Body.Phone ? 1.9 : 1.55;
-        Body.Target[1] = Body.Phone ? FVector(-35, 12, 129) : FVector(-23, 23, 116);
-    }
-    else if (Motion.reach > 0)
+    SetCarryTargets(Body, Motion.bag, Motion.carry);
+    if (Motion.carry == Carry::None && Motion.reach > 0)
     {
         Body.Grip[1] = Motion.reach;
         Body.Wiping = Motion.wiping;
@@ -258,7 +332,7 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     }
     // Raising the phone continues while the city clock is paused. Keep
     // contact targets locked through the stride once the hand has arrived.
-    if (!Fresh && Game.scene.frameDt > 0 && Motion.reach == 0)
+    if (!Fresh && !WasDistant && Game.scene.frameDt > 0 && Motion.reach == 0)
     {
         double Weight = 1 - FMath::Exp(-17. * (Game.scene.frameDt + Pending));
         for (int Side = 0; Side < 2; ++Side)
@@ -295,7 +369,7 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
         const double Scale = Transform.GetScale3D().Z;
         const double Base = Transform.GetLocation().Z;
         const bool Reset =
-            Changed || !WasGrounded || FVector::Dist(Previous.GetLocation(), Transform.GetLocation()) > 60 * Scale;
+            Changed || WasDistant || !WasGrounded || FVector::Dist(Previous.GetLocation(), Transform.GetLocation()) > 60 * Scale;
         const double Alpha = Reset ? 1 : 1 - FMath::Exp(-28. * (Game.scene.animationDt + Pending));
         for (int Side = 0; Side < 2; ++Side)
         {
@@ -346,6 +420,8 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     // A newly visible guard or walking pair may reuse a seated component.
     // Settle its initial pose without skipping later waves and changes of pace.
     if (Fresh && ActorRole == Role::StreetLife)
+        Delta = .4f;
+    if (WasDistant && !Changed && !NewAction)
         Delta = .4f;
     // Component ticking is disabled. Consume the renderer's screen-size
     // selection here before refreshing the bones for the selected LOD.
@@ -440,11 +516,11 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     if (ExpressionPreview && (Lead || GeneratedCast) && SmokeFrame > 0)
     {
         // Exercise the endpoints with the usual animated mesh and lights.
-        const int Pose = ((SmokeFrame - 1) / 20) % 4;
-        Smile = Pose == 0 ? 1.f : .1f;
-        Blink = Pose == 2 ? 1.f : 0.f;
-        Glance = Pose == 1 ? -.28f : 0.f;
-        Mouth = Pose == 3 ? .85f : 0.f;
+        const int Expression = ((SmokeFrame - 1) / 20) % 4;
+        Smile = Expression == 0 ? 1.f : .1f;
+        Blink = Expression == 2 ? 1.f : 0.f;
+        Glance = Expression == 1 ? -.28f : 0.f;
+        Mouth = Expression == 3 ? .85f : 0.f;
     }
     Person.Material->SetVectorParameterValue(TEXT("HeadUp"), Direction(EAxis::Z, Mouth));
     Person.Material->SetVectorParameterValue(TEXT("HeadSide"), Direction(EAxis::Y, Smile));
@@ -589,5 +665,42 @@ void FDhakaStage::CheckAnimation()
     Mesh->DestroyComponent();
     People.erase(Probe.actorKey);
     Game.scene.animations.erase(Probe.actorKey);
+    if (!WalkerPoses.IsEmpty())
+    {
+        // Exercise the actual cooked socket transforms and a return to the
+        // full graph, including the forced mesh and material state.
+        TGuardValue<Dhaka::Camera> View(Game.scene.camera, {{}, {0, 0, 1}, {0, 1, 0}, 45, 0, 0, 0});
+        TGuardValue<Dhaka::V2> Screen(Game.scene.screen, {1440, 900});
+        TGuardValue<Dhaka::Panel> Menu(Game.menus.panel, Dhaka::Panel::None);
+        Probe.actorKey = {Dhaka::Role::Walker, -1};
+        Probe.Y = {0, .195f, 0};
+        Probe.Origin = {0, 0, 8};
+        auto& Walker = Game.scene.animations[Probe.actorKey];
+        Walker.clip = Clip::Walk;
+        Walker.walk = 1;
+        Walker.carry = Dhaka::Carry::Umbrella;
+        Walker.bag = true;
+        DrawPerson(Probe, FTransform(Base));
+        auto& Person = People.at(Probe.actorKey);
+        Mesh = Person.Mesh;
+        DrawPerson(Probe, FTransform(Base));
+        const auto Foot = Socket(TEXT("foot_l")).GetLocation();
+        Walker.phase = .25f;
+        DrawPerson(Probe, FTransform(Base));
+        if (Person.WalkerPose == INDEX_NONE || Mesh->GetForcedLOD() != 2 || Mesh->EvaluateWorldPositionOffset() ||
+            FVector::Dist(Foot, Socket(TEXT("foot_l")).GetLocation()) < 20 ||
+            FVector::Dist(Socket(TEXT("hand_r")).GetLocation(), FVector(-23, 23, 116)) > 2 ||
+            Socket(TEXT("hand_l")).GetLocation().Y > -32)
+            UE_LOG(LogTemp, Error, TEXT("Dhaka distant stride or grip check failed"));
+        Probe.Origin.Z = 2;
+        Walker.phase = .5f;
+        DrawPerson(Probe, FTransform(Base));
+        if (Person.WalkerPose != INDEX_NONE || Mesh->GetForcedLOD() || !Mesh->EvaluateWorldPositionOffset() ||
+            CastChecked<UDhakaAnim>(Mesh->GetAnimInstance())->StrideTime != .5f)
+            UE_LOG(LogTemp, Error, TEXT("Dhaka nearby animation restoration failed"));
+        Mesh->DestroyComponent();
+        People.erase(Probe.actorKey);
+        Game.scene.animations.erase(Probe.actorKey);
+    }
     Game.scene.animationDt = 0;
 }
