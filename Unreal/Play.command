@@ -9,10 +9,9 @@ if [[ ! -x "$editor" ]]; then
     exit 1
 fi
 source ./cast-assets.sh
-if ! cast_meshes_current ||
+if ! cast_meshes_current || ! paint_materials_current || ! exterior_material_current ||
    [[ ! -f Binaries/Mac/libUnrealEditor-DhakaLife.dylib || ! -f Binaries/Mac/libUnrealEditor-DhakaRig.dylib ||
       ! -f Content/Dhaka/People/ABP_Person.uasset || ! -f Content/Dhaka/M_WeatherParticles.uasset ||
-      ! -s Content/Dhaka/M_Cast.uasset || Cast.ush -nt Content/Dhaka/M_Cast.uasset ||
       ! -f Content/Dhaka/M_WeatherClouds.uasset ]]; then
     ./build-mac.sh
 else

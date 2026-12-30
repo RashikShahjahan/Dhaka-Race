@@ -1,5 +1,6 @@
 """Build the instanced exterior material using the road kit's seamless noise."""
 from pathlib import Path
+import runpy
 import unreal as u
 
 root = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
@@ -62,6 +63,10 @@ sources = dict(
                    texture=u.load_asset('/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture')),
     ScreenUV=node(u.MaterialExpressionScreenPosition, 1540))
 sources['Finish'] = sources['Tint']
+paint_inputs = runpy.run_path(str(root / 'SurfacePaint.py'))['paint_inputs'](material)
+sources.update({name: expr for name, (expr, _) in paint_inputs.items()})
+outputs_by_input = {'Finish': 'A', 'ScreenUV': 'ViewportUV'}
+outputs_by_input.update({name: pin for name, (_, pin) in paint_inputs.items()})
 types = u.CustomMaterialOutputType
 outputs = []
 for prop, kind in [('ROUGHNESS', types.CMOT_FLOAT1), ('NORMAL', types.CMOT_FLOAT3),
@@ -83,7 +88,7 @@ def shader(y, name, code, pins, kind, extra):
                            additional_outputs=extra).items():
         expr.set_editor_property(key, value)
     for key in pins:
-        output = {'Finish': 'A', 'ScreenUV': 'ViewportUV'}.get(key, '')
+        output = outputs_by_input.get(key, '')
         if not edit.connect_material_expressions(sources[key], output, expr, key):
             raise RuntimeError('Cannot connect ' + key)
     return expr
@@ -100,7 +105,8 @@ sources['BuildingSeed'] = node(u.MaterialExpressionVertexInterpolator, 2090)
 if not edit.connect_material_expressions(seed, '', sources['BuildingSeed'], ''):
     raise RuntimeError('Cannot interpolate building seed')
 
-surface = shader(-300, 'Exterior finishes', (root / 'Exterior.ush').read_text(), sources,
+paint_code = (root / 'Paint.ush').read_text()
+surface = shader(-300, 'Exterior finishes', paint_code + (root / 'Exterior.ush').read_text(), sources,
                  types.CMOT_FLOAT3, outputs)
 connect(surface, 'BASE_COLOR')
 for pin in outputs:

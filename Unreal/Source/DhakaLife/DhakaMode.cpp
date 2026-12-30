@@ -1,5 +1,6 @@
 #include "DhakaMode.h"
 #include "Atmosphere.h"
+#include "Palette.h"
 #include "Stage.h"
 #include "AnimationPreview.h"
 #include "InteriorPreview.h"
@@ -657,6 +658,19 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
     }
     const float Cloud = Outdoors ? Weather.cloud : .32f;
     Sun->SetWorldRotation(FRotator(-10 - 60 * FMath::Abs(Elevation), Azimuth, 0));
+    // A common world-space key for the painted colour planes. Leave cast
+    // shadows and light visibility to Unreal, including under the awnings.
+    const FVector Key = -Sun->GetForwardVector();
+    PaintSun = FLinearColor(Key.X, Key.Y, Key.Z, .32f + .68f * Day * (1 - .7f * Cloud));
+    auto Swatch = [](int RGB)
+    {
+        const auto C = Dhaka::rgb(RGB);
+        const auto Linear = FLinearColor::FromSRGBColor(FColor(C.R, C.G, C.B));
+        return Linear / FMath::Max3(Linear.R, Linear.G, Linear.B);
+    };
+    static const FLinearColor Ink = Swatch(Dhaka::Palette::Ink), River = Swatch(Dhaka::Palette::River);
+    PaintShade = FMath::Lerp(Ink, River, Outdoors ? Weather.rain : 0.f);
+    PaintShade.A = Outdoors ? Weather.wetness : 0.f;
     Sun->SetIntensity(FMath::Lerp(.46f, 3.55f + High * 1.58f, Day) * (1 - .68f * Cloud) * (Window ? 1-.43f*Day : 1) +
                       (Outdoors ? 4.8f * Weather.flash : 0));
     // Broaden shadows near the horizon and soften direct sun under cloud.

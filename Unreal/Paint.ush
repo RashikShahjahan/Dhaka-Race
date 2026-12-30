@@ -1,0 +1,65 @@
+// Shared by the lit surface nodes and translucent glazing. Form is the
+// interpolated world normal before grain, weave or mortar. Keep these
+// large colour planes independent of the camera and of the texture mip.
+struct FStreetPaint
+{
+    float facing;
+    float strength;
+    float3 cool;
+
+    // A warm half tone crosses the cheek before the broad light plane.
+    // Multiply the complexion so the deepest skin never gets a grey veil.
+    float3 skin()
+    {
+        float halfTone = smoothstep(-.42,.14,facing);
+        float light = smoothstep(.10,.62,facing);
+        float3 shade = float3(.87,.79,.81) + .07*cool;
+        float3 warm = float3(1.05,.95,.91);
+        return lerp(1,lerp(lerp(shade,warm,halfTone),float3(1.12,1.07,1.01),light),strength);
+    }
+
+    // Two soft steps on folds, without a view-dependent sheen.
+    float3 cotton()
+    {
+        float fold = smoothstep(-.19,.06,facing);
+        float light = smoothstep(.37,.58,facing);
+        return lerp(1,lerp(.65+.21*cool,1.,fold)+light*float3(.12,.085,.035),strength);
+    }
+
+    float3 plaster()
+    {
+        return lerp(1,lerp(.86+.12*cool,float3(1.035,1.012,.98),
+                          smoothstep(-.55,.68,facing)),strength);
+    }
+
+    float3 leaves()
+    {
+        float3 green = lerp(float3(.52,.67,.59)+.24*cool,float3(.96,1.04,.97),
+                            smoothstep(-.28,.07,facing));
+        return lerp(1,lerp(green,float3(1.38,1.21,.84),smoothstep(.42,.63,facing)),strength);
+    }
+
+    // Reflection crosses a soft horizon and a narrow break in the sky.
+    // Keep the same band on panes and both levels of vehicle glass.
+    float3 window(float3 ray)
+    {
+        float sky = smoothstep(.02,.36,ray.z);
+        float band = 1-smoothstep(.018,.087,abs(ray.z-.21));
+        return (.045*cool + sky*float3(.046,.085,.11) + .11*band)*strength;
+    }
+
+    // A broad amber reflection below a short cream catch. These go into
+    // the lit colour so the hardware can still fall into cast shadow.
+    float3 brass(float3 pigment, float3 ray)
+    {
+        float plane = smoothstep(-.12,.12,facing);
+        float gleam = 1-smoothstep(.035,.15,abs(ray.z-.35));
+        float3 gold = pigment*lerp(float3(.82,.67,.57),float3(1.14,1.05,.88),plane);
+        return lerp(pigment,gold+float3(.40,.29,.13)*gleam,strength);
+    }
+};
+FStreetPaint washPaint;
+float3 paintNormal = Form * rsqrt(max(dot(Form,Form),.00001));
+washPaint.facing = dot(paintNormal,PaintSun);
+washPaint.strength = Strength;
+washPaint.cool = PaintShade;

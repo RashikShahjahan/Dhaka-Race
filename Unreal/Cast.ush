@@ -1,7 +1,7 @@
 // UV0 is constant within each patch. See Cast::Finish. Bind coordinates
 // are in cm with +Z up and -X towards the camera in a front portrait.
 float3 c=Pigment.rgb;
-float3 n=normalize(Form);
+float3 n=paintNormal;
 float rim=pow(1-saturate(dot(n,ViewDir)),3);
 float width=length(fwidth(Local));
 float aa=clamp(.43*width,.045,.58);
@@ -15,6 +15,7 @@ OutEMISSIVE_COLOR=0;
 if (part==1 || part==2)
 {
     c*=float3(.89,1.,1.12)*(1+.24*Variation.z);
+    c*=washPaint.skin();
     if (part==2)
     {
         float x=abs(Local.y), y=Local.z-165, depth=-Local.x;
@@ -98,7 +99,8 @@ if (part==3)
 }
 if (part==6)
 {
-    OutROUGHNESS=.36;
+    c=washPaint.brass(c,reflect(-ViewDir,n));
+    OutROUGHNESS=.31-.04*Wetness;
     OutSPECULAR=.48;
     OutEMISSIVE_COLOR=c*.17*daylight;
     return c;
@@ -141,8 +143,9 @@ if (part>=4)
         float hem=abs(Local.z-76.5);
         c=lerp(c,float3(.96,.57,.13),1-smoothstep(.47,.68,hem));
     }
-    c*=1+.034*weave-.19*Wetness;
-    OutROUGHNESS=.84-.14*Wetness;
+    c*=washPaint.cotton()*(1+.034*weave-.19*Wetness);
+    OutROUGHNESS=.90-.14*Wetness;
+    OutSPECULAR=.11+.045*Wetness;
 }
 OutEMISSIVE_COLOR=c*.054*daylight;
 return lerp(c,float3(.13,.064,.03),Mud*(1-smoothstep(3.2,13,Local.z)));

@@ -19,14 +19,10 @@ if [[ ! -f "$road" || ! -f Content/Dhaka/T_RoadNoise.uasset || RoadMaterial.py -
     "$editor" "$project" -run=pythonscript -AllowCommandletRendering -script="$PWD/RoadMaterial.py" -unattended -nop4 -stdout
     test -f "$road" && test -f Content/Dhaka/T_RoadNoise.uasset
 fi
-if [[ ! -f Content/Dhaka/M_Glazing.uasset || ! -f Content/Dhaka/M_Person.uasset || ! -f Content/Dhaka/M_Dhaka.uasset ||
-      ! -s Content/Dhaka/T_LeadWoman.uasset || ! -s Content/Dhaka/T_LeadMan.uasset ||
-      ! -s Content/Dhaka/M_Cast.uasset || Cast.ush -nt Content/Dhaka/M_Cast.uasset ||
-      ! -s Content/Dhaka/M_Player.uasset || Materials.py -nt Content/Dhaka/M_Player.uasset ||
-      PlayerSurface.ush -nt Content/Dhaka/M_Player.uasset || PlayerShape.ush -nt Content/Dhaka/M_Player.uasset ]]; then
+source ./cast-assets.sh
+if ! paint_materials_current || [[ ! -s Content/Dhaka/T_LeadWoman.uasset || ! -s Content/Dhaka/T_LeadMan.uasset ]]; then
     "$editor" "$project" -run=pythonscript -AllowCommandletRendering -script="$PWD/Materials.py" -unattended -nop4 -stdout
-    test -s Content/Dhaka/M_Cast.uasset
-    test -s Content/Dhaka/M_Player.uasset && test -f Content/Dhaka/M_Glazing.uasset && test -f Content/Dhaka/M_Person.uasset && test -f Content/Dhaka/M_Dhaka.uasset
+    paint_materials_current
 fi
 for texture in Woman Man; do
     test -s "Content/Dhaka/T_Lead$texture.uasset"
@@ -44,7 +40,6 @@ if [[ ! -e "$people/SK_Lead_00.uasset" && ! -e "$people/SK_Lead_01.uasset" ]]; t
 fi
 # SK_Cast files are generated outputs. Never replace the shared skeleton,
 # hand-edited animation graph or earlier wardrobe during a cast rebuild.
-source ./cast-assets.sh
 if ! cast_meshes_current; then
     "$editor" "$project" -run=DhakaRig -Cast -unattended -nop4 -nosound -stdout -NullRHI
 fi
@@ -54,10 +49,9 @@ for asset in "${cast[@]}" SK_Lead_0{0,1} SKEL_Person ABP_Person A_{Idle,Walk,Sle
         exit 1
     fi
 done
-exterior=Content/Dhaka/M_Exterior.uasset
-if [[ ! -f "$exterior" || Exterior.py -nt "$exterior" || Exterior.ush -nt "$exterior" || Data/Art/Canopy.tga -nt "$exterior" || ! -s Content/Dhaka/Canopy.uasset ]]; then
+if ! exterior_material_current; then
     "$editor" "$project" -run=pythonscript -AllowCommandletRendering -script="$PWD/Exterior.py" -unattended -nop4 -stdout
-    test -f "$exterior"
+    exterior_material_current
 fi
 clouds=Content/Dhaka/M_WeatherClouds.uasset
 precipitation=Content/Dhaka/M_WeatherParticles.uasset

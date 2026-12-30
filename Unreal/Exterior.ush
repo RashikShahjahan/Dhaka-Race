@@ -19,6 +19,7 @@ if (Model == 17 || Model == 18) {
             foliage = lerp(float3(.13,.31,.065),foliage,Flowering);
         foliage *= lerp(float3(1,1,1),spray,.31)*(lerp(float3(.83,1,.79),float3(1.4,.8,.72),flower ? Flowering : 0));
     }
+    foliage *= washPaint.leaves();
     OutEMISSIVE_COLOR = foliage*.075*(1-Night);
     return foliage;
 }
@@ -135,7 +136,7 @@ float wallMask = ((building && !signBand && Coords.y<.91) || tag==72 || tag==76)
 // Painted plaster has broad washes and a narrow damp edge at pavement
 // level. Give exposed brick a softer mortar line, never over signage.
 float dampBase = wallMask*(1-smoothstep(.012,.09+.04*patch.g,pos.z));
-float3 wall = base*(1+.066*stain-.11*dampBase*(.25+.75*Weather.g));
+float3 wall = base*(1+.045*stain-.11*dampBase*(.25+.75*Weather.g));
 float2 cells = uv*float2(16,35);
 cells.x += .5*fmod(abs(floor(cells.y)),2);
 float2 edge = abs(frac(cells)-.5);
@@ -144,10 +145,18 @@ float bond = tag == 76 ? detail : (Model>=14 && Model<=16 ? .46*detail*wallMask 
 float fired = frac(52.982*frac(dot(floor(cells),float2(.06711,.00584))));
 float3 brick = (tag==76 ? base : float3(.57,.217,.128))*(.92+.16*fired);
 wall = lerp(wall,lerp(brick,float3(.62,.42,.29),.5*mortar),bond);
+// Leave printed bands, the emissive lenses and the atlas cutouts alone.
+float3 reflectedRay = reflect(-EyeDir,paintNormal);
+if (tag == 74)
+    wall = washPaint.brass(wall,reflectedRay);
+else if (metal > 0)
+    wall *= .86+.23*smoothstep(-.11,.18,washPaint.facing)*Strength;
+else
+    wall *= lerp(1,washPaint.plaster(),wallMask);
 float3 unitFace = face/max(length(face),1.e-12);
 float grazing = pow(1-saturate(dot(unitFace,abs(EyeDir))),3);
 float3 glass = base*float3(.78,.94,1.02)+float3(.024,.058,.087)*(1-Night);
-glass += float3(.058,.105,.16)*grazing*(1-.86*Night);
+glass += (float3(.058,.105,.16)*grazing + washPaint.window(reflectedRay)*(.5+.5*grazing))*(1-.86*Night);
 // Recess shadows, fabric folds and partially drawn blinds sit in local
 // window space. Their frequency fades out before the slats become subpixel.
 float2 border = min(paneUV,1-paneUV);
@@ -171,7 +180,8 @@ if (pane) {
 // clearer highlight, even on a wet facade.
 float2 mortarSlope = sign(frac(cells)-.5)*smoothstep(.36,.46,edge)*(1-mortar);
 float rough = lerp(.83,.59,Weather.g)+.038*stain;
-OutROUGHNESS = lerp(lerp(rough,tag==74 ? .36 : .51,metal),.22,glazing);
+rough = lerp(rough,.92-.105*Damp+.018*stain,wallMask);
+OutROUGHNESS = lerp(lerp(rough,tag==74 ? .32-.05*Damp : .51,metal),.22-.04*Damp,glazing);
 OutMETALLIC = metal*(tag==74 ? .70 : .38);
 float2 surface = .054*bumps + mortarSlope*bond*.12;
 OutNORMAL = normalize(float3(surface*(1-glazing),1));
@@ -187,7 +197,7 @@ OutEMISSIVE_COLOR = Night*glazing*glow*lit*falloff*(.62+.55*frac(room*3.1));
 if (signBand) {
     float letters = smoothstep(.19,.71,max(texel.g,.65*texel.r));
     OutEMISSIVE_COLOR = ShopLight*base*(.34+.76*letters)*(.88+.24*BuildingSeed);
-    OutROUGHNESS = .66+.038*stain;
+    OutROUGHNESS = .84+.018*stain;
 }
 if (Finish < .002) OutEMISSIVE_COLOR = base*(.8+2.5*Night);
 return lerp(wall*(1-Weather.g*(.075+.11*wallMask)),glass,glazing);

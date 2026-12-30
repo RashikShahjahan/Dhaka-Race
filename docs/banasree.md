@@ -1264,3 +1264,34 @@ Each profile had 6,261 measured intervals across the four standard runs. M4 exce
 With three CPU workers, High monsoon met the budgets at 42.13% estimated background CPU. The route median was 15.78 ms, walking p95 was 31.02 ms and driving p95 was 26.79 ms. Peak memory reached 3,910 MiB. Seven intervals exceeded 50 ms, including 181.58 ms on drive frame 1072.
 
 The first M4 sunset return walk paused for 179.29 and 135.63 ms on frames 1411 and 1412. On repeat the longest return interval was 24.93 ms, but four intervals at the corner exceeded 50 ms, reaching 182.34 ms on frame 731. The repeat still met the route, driving and memory limits. The cause of these intermittent pauses remains unresolved.
+
+## G20 painterly shading
+
+[Watch the same walk and drive](g20/day.mp4) with G19 on the left and G20 on the right. The daylight film runs for 114.05 seconds at 20 fps. Pause at the gate at 00:15, the handoff at 00:24 and the approach to Avenue 03 at 01:15. The [still comparisons](art-direction.md#g20-painterly-shading) include the opposite shoulder and a separate evening storm.
+
+The three High captures matched the corresponding G19 recordings on all 4,940 steps. Camera position, orientation, field of view, clock, weather, traffic, moving vehicles, character counts, checkpoint names and step lengths agreed. The [package hashes and chapter times](g20/replays.json) identify the new build. The city archive matches the [G19 build](g19/builds.json) byte for byte.
+
+On the daylight High handoff, the shadow under the customer's sleeve is deeper and the upper edge stays bright. In the rectangle from (842, 509) to (916, 550), the 5th–95th percentile range of the per-pixel RGB average expanded from 186–216 to 173–217. On the teal panel above the cup, from (594, 268) to (824, 380), the range stayed narrow at 72–75 in G19 and 76–80 in G20. These samples use the lossless 1440 × 900 captures, with top-left origin and exclusive right and bottom edges. They describe those two patches only. Finding the shop unaided with the HUD hidden still needs a player test.
+
+The native suite checked street detail and traffic at 201 spawns, 300 Local guide storefronts and 600 approaches. The Road 5 checks verified the canopy, screen, lantern and cup finish codes, the saucer and wrist positions, the Tk 20 purchase, parking and reload. See the [material and replay instructions](../Unreal/README.md#g20-painterly-shading).
+
+### G20 packaged performance
+
+All eight standard runs met the [route, driving and memory budgets](#provisional-budgets-for-the-next-graphics-pass) on a 16 GiB Apple M4 at 1440 × 900. Timings in milliseconds come from separate runs with adaptive effects enabled. Each run matched its G19 profile and weather across every step, 13,042 in total, excluding only frame time and memory.
+
+| Profile and condition | Median | Route p95 | Foot p95 | Drive p95 | Over 50 ms | Peak MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4 daylight | 8.37 | 9.44 | 9.64 | 9.22 | 0 | 3,875 |
+| High daylight | 12.42 | 13.94 | 14.25 | 13.55 | 0 | 3,852 |
+| M4 sunset | 9.76 | 11.47 | 11.47 | 11.75 | 0 | 3,809 |
+| High sunset | 17.05 | 19.57 | 19.17 | 20.83 | 0 | 3,866 |
+| M4 night | 9.28 | 11.35 | 11.49 | 11.44 | 0 | 3,837 |
+| High night | 16.45 | 18.75 | 18.90 | 19.07 | 0 | 3,863 |
+| M4 monsoon | 9.15 | 13.84 | 14.24 | 14.28 | 1 | 3,846 |
+| High monsoon | 16.24 | 23.47 | 23.62 | 23.89 | 0 | 3,919 |
+
+High kept full effects throughout the standard runs. Route p95 was lower in all eight comparisons with [G19](#g19-packaged-performance). Background CPU was also lower in every pair, so the difference cannot be attributed to the shader changes alone. See the [performance records](g20/performance.csv) for background load, long frames and the stress test.
+
+With three background workers, High monsoon met the budgets at 38.99% estimated background CPU. Route p95 was 26.99 ms, driving p95 was 27.01 ms and peak memory was 3,895 MiB. High switched to reduced effects three times. Gate frame 270 took 53.92 ms and driving frame 1246 took 199.15 ms. Intermittent stalls under load remain unresolved.
+
+The first M4 monsoon run paused for 72.01 ms at frame 1776, after returning home. That pause did not recur on repeat, but driving frames 1236 and 1237 took 84.92 and 75.20 ms. The repeat still met the budgets with route p95 of 14.88 ms and driving p95 of 14.80 ms. Both extra runs matched all 1,786 steps of their corresponding G19 routes.

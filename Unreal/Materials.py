@@ -1,7 +1,11 @@
 """Run inside Unreal Editor to author the game's shared surface material."""
 from pathlib import Path
+import runpy
 import unreal as u
 
+source = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
+paint_inputs = runpy.run_path(str(source / 'SurfacePaint.py'))['paint_inputs']
+paint_code = (source / 'Paint.ush').read_text()
 assets = u.EditorAssetLibrary
 edit = u.MaterialEditingLibrary
 tools = u.AssetToolsHelpers.get_asset_tools()
@@ -10,8 +14,8 @@ assets.make_directory(folder)
 lettering = folder + '/Lettering'
 if not assets.does_asset_exist(lettering):
     task = u.AssetImportTask()
-    source = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_content_dir())) / 'Runtime' / 'Lettering.png'
-    task.set_editor_property('filename', str(source))
+    lettering_file = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_content_dir())) / 'Runtime' / 'Lettering.png'
+    task.set_editor_property('filename', str(lettering_file))
     task.set_editor_property('destination_path', folder)
     task.set_editor_property('automated', True)
     task.set_editor_property('save', True)
@@ -42,6 +46,9 @@ def link(src, pin, dest, target):
         raise RuntimeError(f'Failed to connect {src} {pin} to {dest} {target}')
 
 def custom(y, target, code, inputs, vector=False, outputs=(), rgb_emission=False):
+    if target == 'BASE_COLOR':
+        inputs.update(paint_inputs(material))
+        code = paint_code + code
     extra = []
     for name in outputs:
         pin = u.CustomOutput()
@@ -110,35 +117,47 @@ custom(-540,'BASE_COLOR',"""
     OutMETALLIC=0;
     OutROUGHNESS=.82+.045*wash.y;
     OutNORMAL=normalize(float3(.055*bump,1));
-    if(tag==201) {
-        float3 n=cross(ddx(WorldPos),ddy(WorldPos));
-        n/=max(length(n),.000001);
-        float edge=pow(1-saturate(abs(dot(n,Eye))),4);
-        // A soft sky band follows the curvature of the windshield.
-        float3 ray=reflect(-Eye,n);
-        float sky=smoothstep(-.07,.42,ray.z);
-        float3 haze=lerp(float3(.028,.06,.09),float3(.43,.64,.77),sky);
-        float band=exp(-14*abs(ray.z-.19));
-        base=base*.48+(haze*(.21+.56*edge)+band*.036)*(1-.88*Night);
-        OutROUGHNESS=.18;
+    float3 reflected=reflect(-Eye,paintNormal);
+    if(tag==81 || tag==120 || tag==30) {
+        base*=washPaint.cotton();
+        OutROUGHNESS=.90-.12*Damp;
+        if(tag==81) base*=1-.15*Damp;
+    } else if(tag==82) {
+        // Satin paint on the serving screen. Keep the broad centre quiet.
+        base*=washPaint.plaster()*(1+.042*wash.y);
+        OutNORMAL=normalize(float3(.017*bump,1));
+        OutROUGHNESS=.57-.06*Damp;
+    } else if(tag==201) {
+        float edge=pow(1-saturate(abs(dot(paintNormal,Eye))),4);
+        float3 haze=float3(.025,.054,.078)+washPaint.window(reflected);
+        base=base*.48+haze*(.61+1.8*edge)*(1-.88*Night);
+        OutROUGHNESS=.21-.055*Damp;
         OutNORMAL=normalize(float3(.018*bump,1));
     } else if(tag==75) {
-        OutMETALLIC=.64;
-        OutROUGHNESS=.37+.045*wash.y;
+        base=washPaint.brass(base,reflected);
+        OutMETALLIC=.54;
+        OutROUGHNESS=.33+.035*wash.y-.05*Damp;
     } else if(tag==247 && Vehicle>.5) {
         base*=.92+.08*wash.y;
         OutROUGHNESS=.84;
     } else if(tag==244 && Vehicle>.5) {
         base=base*.64+float3(.014,.013,.022);
         OutROUGHNESS=.82;
+    } else if(tag==245 && Vehicle<.5) {
+        // A high window reflected in the glaze. Use the curved surface,
+        // not the noise normal, to keep it continuous over the painted rim.
+        float glint=1-smoothstep(.03,.16,abs(reflected.z-.56));
+        base=base*washPaint.plaster()+float3(.49,.46,.38)*glint*Strength;
+        OutROUGHNESS=.235;
+        OutNORMAL=float3(0,0,1);
     } else if(tag==245) {
         // A satin enamel body and a thin, pale rim on curved fenders.
         float3 n=cross(ddx(WorldPos),ddy(WorldPos));
         n/=max(length(n),.000001);
         float rim=pow(1-saturate(abs(dot(n,Eye))),3);
-        base=lerp(base,float3(1,.91,.75),Vehicle*.085*rim);
-        OutMETALLIC=Vehicle*.075;
-        OutROUGHNESS=lerp(.38,.46,Vehicle)+.025*wash.y;
+        base=lerp(base,float3(1,.91,.75),.085*rim);
+        OutMETALLIC=.075;
+        OutROUGHNESS=.46+.025*wash.y-.095*Damp;
         OutNORMAL=float3(0,0,1);
     }
     return base;
@@ -174,7 +193,6 @@ u.log('Dhaka material built')
 # two dye regions, with the original vertex colours as the default.
 # The close view shares the crowd's input graph, dye masks and animation.
 # Only the player's compiled material includes the extra shading and sculpt.
-source = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
 detail = (source / 'PlayerSurface.ush').read_text()
 sculpt = (source / 'PlayerShape.ush').read_text()
 def lead_texture(filename):
@@ -234,9 +252,6 @@ for player in (False, True):
         face['Expression'] = (side,'A')
         face['Voice'] = (up,'A')
         # Keep the broad planes of the face separate from the procedural texture.
-        form = node(u.MaterialExpressionVertexInterpolator, -800, 2720)
-        link(node(u.MaterialExpressionVertexNormalWS, -1350, 2720), '', form, '')
-        face['Form'] = (form,'')
         face['ViewDir'] = (node(u.MaterialExpressionCameraVectorWS, -1100, 2920),'')
         for idx, filename in enumerate(('T_LeadWoman.jpg', 'T_LeadMan.jpg')):
             image = node(u.MaterialExpressionTextureObject, -1440, 3060+idx*240,
@@ -321,6 +336,8 @@ for player in (False, True):
         OutNORMAL=normalize(float3(.04*bump+.014*fabric*weave
             +float2(.032*locks*strands+.065*fabric*drape,.088*folds*fabric),1));
     """ + (detail if player else '') + """
+        c*=lerp(1,washPaint.skin(),skin*(1-locks));
+        c*=lerp(1,washPaint.cotton(),fabric*(1-locks));
         // Bind-pose coordinates keep the mud line attached through each stride.
         float fleck=.5+.25*sin(Local.x*2.1+Local.y)+.25*cos(Local.y*3.7+Local.z);
         float shoe=1-smoothstep(4,11,Local.z-5*fleck*Mud);
@@ -386,18 +403,14 @@ material.set_editor_property('shading_model', u.MaterialShadingModel.MSM_UNLIT)
 material.set_editor_property('used_with_instanced_static_meshes', True)
 night = node(u.MaterialExpressionScalarParameter, -1050, 0, parameter_name='Night')
 eye = node(u.MaterialExpressionCameraVectorWS, -1050, 200)
-normal = node(u.MaterialExpressionVertexInterpolator, -820, 400)
-link(node(u.MaterialExpressionVertexNormalWS, -1050, 400),'', normal,'')
-custom(120,'EMISSIVE_COLOR',"""
-    float3 n=normalize(GlassNormal);
-    float3 r=reflect(-ViewDir,n);
-    float grazing=pow(1-saturate(abs(dot(n,ViewDir))),4);
+custom(120,'EMISSIVE_COLOR',paint_code + """
+    float3 r=reflect(-ViewDir,paintNormal);
+    float grazing=pow(1-saturate(abs(dot(paintNormal,ViewDir))),4);
     float sky=smoothstep(.01,.52,r.z);
-    float horizon=exp(-9*abs(r.z-.215));
     OutOPACITY=.21+.105*sky+.51*grazing;
-    float3 mist=lerp(float3(.025,.051,.078),float3(.15,.255,.33),sky);
-    return (mist+.11*horizon)*(1-.91*Night);
-""",dict(GlassNormal=(normal,''),ViewDir=(eye,''),Night=(night,'')),True,('OPACITY',))
+    float3 mist=lerp(float3(.021,.04,.058),float3(.11,.17,.22),sky);
+    return (mist+washPaint.window(r)*(1+.25*Damp))*(1-.91*Night);
+""",dict(ViewDir=(eye,''),Night=(night,''),**paint_inputs(material)),True,('OPACITY',))
 edit.recompile_material(material)
 if not assets.save_loaded_asset(material,False):
     raise RuntimeError('Failed to save '+glass_path)
@@ -415,10 +428,8 @@ material.set_editor_property('used_with_skeletal_mesh', True)
 local = node(u.MaterialExpressionPreSkinnedPosition, -1370, -450)
 position = node(u.MaterialExpressionVertexInterpolator, -980, -450)
 link(local, '', position, '')
-normal = node(u.MaterialExpressionVertexInterpolator, -980, -240)
-link(node(u.MaterialExpressionVertexNormalWS, -1370, -240), '', normal, '')
 paint = node(u.MaterialExpressionTextureCoordinate, -1100, 40)
-inputs = dict(Local=(position, ''), Form=(normal, ''), Tag=(paint, ''),
+inputs = dict(Local=(position, ''), Tag=(paint, ''),
               Pigment=(node(u.MaterialExpressionVertexColor, -1100, 220), ''),
               ViewDir=(node(u.MaterialExpressionCameraVectorWS, -1100, 390), ''))
 for i, (name, alpha) in enumerate((('Cloth','Dyed'), ('Trim',None), ('Hair','Tinted'),

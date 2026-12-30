@@ -4,6 +4,22 @@
 
 *Concept art for [the graphics roadmap](../ROADMAP.md#graphics-roadmap). G1 established the palette and shop canopies. G2 brought in softer light and painted surfaces. G3 changed character shapes. G4 and G5 carried the rounded edges and painted details into buildings and transport. G6 extended them to the street and waterfront. G7 brought them indoors, down to the flower on a teacup. In G8, watch that cup change hands. In G9, look for the flower again on the phone and bag.*
 
+## G20 painterly shading
+
+In the [daylight film](g20/day.mp4), G19 is on the left and G20 on the right. Start at 00:15 as the player steps out from under the trees. Look at the cool undersides of the crowns, the pale plaster around the windows and the lettering above the shop. At 00:24, follow the shadow along the customer's lilac sleeve to the two hands under the saucer.
+
+| G19 | G20 |
+| --- | --- |
+| [![G19 view from the gate](g19/day-gate.jpg)](g19/day-gate.jpg) | [![Deeper green under the trees and the tea house across the road](g20/day-gate.jpg)](g20/day-gate.jpg) |
+| [![G19 exchange under the awning](g19/day-handoff.jpg)](g19/day-handoff.jpg) | [![Warm cheek tones and a band of violet shade on the customer's sleeve](g20/day-handoff.jpg)](g20/day-handoff.jpg) |
+| [![G19 rainy evening exchange](g19/evening-handoff.jpg)](g19/evening-handoff.jpg) | [![Evening light on the saucer, hands and bangles](g20/evening-handoff.jpg)](g20/evening-handoff.jpg) |
+
+**At the counter.** A soft warm band follows the cheeks and hands as they turn. Cotton has a more distinct fold shadow. The brass bangles catch short flecks of light, and the smooth saucer picks up a pale reflection on either side of the cup. From the [opposite shoulder](g20/day-left.jpg), the rim still separates from the painted wood. Both faces are visible. The flower on the side of the cup is small and easiest to see from the right.
+
+**From the street.** The [driver's view](g20/day-driver.jpg) shows the change from matte plaster to blue glass. The trees retain their G19 silhouettes. At the [rainy gate](g20/evening-gate.jpg), the sign stays visible above the umbrellas, which can cover most of the stripes. Under the awning the customer's face is still quite dark in the evening. Check the reach of the lanterns and reflected light in G21.
+
+[Paint.ush](../Unreal/Paint.ush) sets the colour transitions for all six materials. Cloud softens them, and rain shifts the shade from Ink toward River. The [replay notes](banasree.md#g20-painterly-shading) cover the matching cameras and timing checks.
+
 ## G19 Road 5 studies
 
 On the way out of the apartment, look for the tea stall before looking at the phone. On the way back, find the gate from the moving sedan. These are the two long views that should hold the block together. The close view belongs to the people passing the cup.

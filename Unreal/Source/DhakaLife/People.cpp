@@ -173,6 +173,8 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
         Person.Material = UMaterialInstanceDynamic::Create(Player ? PlayerSkin.Get() : Skin.Get(), Person.Mesh);
         Person.Design = -1;
     }
+    // The shared pose and deferred paths also need this frame's light.
+    SetPaint(Person.Material);
     auto* Mesh = Person.Mesh;
     const FTransform Previous = Mesh->GetComponentTransform();
     Mesh->SetWorldTransform(Transform);

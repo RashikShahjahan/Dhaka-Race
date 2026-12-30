@@ -12,3 +12,26 @@ cast_meshes_current() {
         fi
     done
 }
+
+# Paint.ush is embedded in each material. Check every output so an
+# interrupted editor run cannot leave the street on two different ramps.
+paint_materials_current() {
+    local material
+    for material in Content/Dhaka/M_{Dhaka,Person,Player,Glazing,Cast}.uasset; do
+        if [[ ! -s "$material" || Materials.py -nt "$material" ||
+              Paint.ush -nt "$material" || SurfacePaint.py -nt "$material" ]]; then
+            return 1
+        fi
+    done
+    [[ ! Cast.ush -nt Content/Dhaka/M_Cast.uasset &&
+       ! PlayerSurface.ush -nt Content/Dhaka/M_Player.uasset &&
+       ! PlayerShape.ush -nt Content/Dhaka/M_Player.uasset ]]
+}
+
+exterior_material_current() {
+    local material=Content/Dhaka/M_Exterior.uasset
+    [[ -s "$material" && -s Content/Dhaka/Canopy.uasset &&
+       ! Paint.ush -nt "$material" && ! SurfacePaint.py -nt "$material" &&
+       ! Exterior.ush -nt "$material" && ! Exterior.py -nt "$material" &&
+       ! Data/Art/Canopy.tga -nt "$material" ]]
+}

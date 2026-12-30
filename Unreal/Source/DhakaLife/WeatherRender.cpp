@@ -126,6 +126,12 @@ void FDhakaStage::SetWeatherLighting(float Day, float Twilight, bool Outdoors)
     }
 }
 
+void FDhakaStage::SetPaint(UMaterialInstanceDynamic* Material) const
+{
+    Material->SetVectorParameterValue(TEXT("PaintSun"), PaintSun);
+    Material->SetVectorParameterValue(TEXT("PaintShade"), PaintShade);
+}
+
 void FDhakaStage::DrawWeather()
 {
     const auto& W = Game.sim.weather;
@@ -138,15 +144,19 @@ void FDhakaStage::DrawWeather()
     const float Bloom = Dhaka::Atmosphere::flowers(Game.sim);
     const float Shops = Dhaka::Atmosphere::shopLight(Game.sim, Night);
     for (auto& Pair : Materials)
+    {
+        if (Pair.Key == -10) continue;
+        auto* Material = CastChecked<UMaterialInstanceDynamic>(Pair.Value.Get());
+        SetPaint(Material);
         if ((Pair.Key >= 1001 && Pair.Key <= 1026) || Pair.Key == 1000 + Dhaka::Frontage)
         {
-            auto* Material = CastChecked<UMaterialInstanceDynamic>(Pair.Value.Get());
             Material->SetVectorParameterValue(TEXT("Weather"), Finish);
             Material->SetScalarParameterValue(TEXT("Flowering"), Bloom);
             Material->SetScalarParameterValue(TEXT("ShopLight"), Shops);
             Material->SetVectorParameterValue(TEXT("Wind"), Wind);
             Material->SetScalarParameterValue(TEXT("FlowTime"), Game.scene.seconds);
         }
+    }
     const float Dt = FMath::Max(0.f, Game.scene.seconds - PreviousWeatherTime);
     PreviousWeatherTime = Game.scene.seconds;
     CloudDrift += FVector2D(Wind.R, Wind.G) * (Dt * .012);

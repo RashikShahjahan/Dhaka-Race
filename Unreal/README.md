@@ -269,6 +269,21 @@ Each recording includes package hashes, the street geometry and checkpoint detai
 
 Movie capture locks the requested display profile so that screenshot readback cannot trigger reduced effects. The silent films play at 20 fps. For GPU and frame pacing measurements, run `python3 capture-g1.py --shoulders` separately with normal adaptive effects.
 
+### G20 painterly shading
+
+[Paint.ush](Paint.ush) defines the colour transitions. [SurfacePaint.py](SurfacePaint.py) connects the same world normal and two parameters to the cast, both earlier character materials, props, vehicle glazing and exteriors. `PaintSun` carries the direction toward the sun and the strength of the colour change. `PaintShade` blends the Ink and River swatches as rain falls. Its alpha tracks outdoor wetness. Clothing continues to dry on each character's own schedule.
+
+Keep finish values constant across each triangle. In `M_Dhaka`, 81 selects canopy fabric, 82 painted wood and 75 brass. Finish 245 selects smooth glaze on props and satin paint on vehicles. The exterior material has its own codes, including 74 for brass and 77 for printed panels. The surface shader leaves the cutout masks and shadow passes alone.
+
+To compare against retained G19 captures, run these commands from `Unreal` with a fresh output directory. Open `Saved/G20/timing/index.html` and select the earlier build in the comparison menu. Check the gate lettering, the seller's cheek and bangles, the customer's sleeve and the cup rim. Use the [showcase recorder](#g19-banasree-showcase) for a moving comparison.
+
+```sh
+./test-native.sh --g1
+./build-mac.sh --package
+python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/timing
+python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
+```
+
 ### Shoulder camera playtest
 
 Run `python3 capture-g1.py --shoulders` for the same route under `Saved/G2`. Add `--condition day` for a shorter comparison. For a visible run use `./PlayPackaged.command -DhakaG1=day -DhakaProfile=M4 -DhakaShoulders`. The replay selects the right shoulder at home and the left on leaving the tea shop. It keeps the playable view during the outdoor handoff and adds a close-up of the player, the apartment doorway and the stairs. The driving views are unchanged. For the nine shared shots, `baseline_changes` in `summary.json` lists differences from G1 in timing, weather, traffic, character count and display geometry. It checks camera position and orientation on the drive only.

@@ -1,0 +1,76 @@
+{
+  "package_sha256": {
+    "DhakaLife": "14e35df64f55be3a9b693f686b98aafb88a46c989cf4c666c739e6fb0911e644",
+    "Dhaka.dhk": "85f1e2e2417e30944ed1bae18a54e54ce6a67bbea005c8907ae60905327b53ba",
+    "DhakaLife-Mac.pak": "f683fc4ec1b7995638472238a8e0a8c9ad429e774a3d4391c8dd4a56577e529b",
+    "DhakaLife-Mac.ucas": "14d1b4ed5a83961f3fe33e4cb43ba774faec536a1778d62b29b761f7d29c3751",
+    "DhakaLife-Mac.utoc": "62d7ab852e56e75fed6c395d541ee6c5d52b309aa257b41bd66396fc655e57cd",
+    "global.ucas": "f152297d40d7e18a6cb0293ad2c3ecfad20f3cafdba899ccf4aa8c103ebb6857",
+    "global.utoc": "d8a22d7476cc23c337df04cb8ddf748f0dbcd5a475677c82483fb170c86e706c"
+  },
+  "comparisons": {
+    "day-right": {
+      "frames": 1577,
+      "seconds": 114.05,
+      "chapters": {
+        "portrait": 0.75,
+        "apartment": 1.35,
+        "door": 6.25,
+        "stairs": 10.25,
+        "gate": 14.55,
+        "handoff": 24.05,
+        "counter": 28.05,
+        "pavement": 37.7,
+        "junction": 46.7,
+        "dining": 56.35,
+        "driver": 74.6,
+        "driver-next": 74.65,
+        "drive": 81.75
+      },
+      "camera_positions_changed": 0,
+      "differences": {}
+    },
+    "day-left": {
+      "frames": 1577,
+      "seconds": 114.05,
+      "chapters": {
+        "portrait": 0.75,
+        "apartment": 1.35,
+        "door": 6.25,
+        "stairs": 10.25,
+        "gate": 14.55,
+        "handoff": 24.05,
+        "counter": 28.05,
+        "pavement": 37.7,
+        "junction": 46.7,
+        "dining": 56.35,
+        "driver": 74.6,
+        "driver-next": 74.65,
+        "drive": 81.75
+      },
+      "camera_positions_changed": 0,
+      "differences": {}
+    },
+    "rain-evening-right": {
+      "frames": 1786,
+      "seconds": 125.15,
+      "chapters": {
+        "portrait": 0.75,
+        "apartment": 1.35,
+        "door": 6.25,
+        "stairs": 10.25,
+        "gate": 14.55,
+        "handoff": 24.15,
+        "counter": 28.15,
+        "pavement": 37.8,
+        "junction": 46.8,
+        "dining": 57.55,
+        "driver": 77.0,
+        "driver-next": 77.05,
+        "drive": 89.35
+      },
+      "camera_positions_changed": 0,
+      "differences": {}
+    }
+  }
+}

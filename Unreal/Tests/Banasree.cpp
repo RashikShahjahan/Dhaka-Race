@@ -197,7 +197,27 @@ static void checkShowcase(const string& data, const string& condition)
             checkSaucer(game, tea.id, true);
             auto& screen = city.meshes.at(Banasree::TeaScreen);
             assert(screen.verts.size() == screen.colors.size() && screen.uv.size() == screen.verts.size());
-            for (int index : screen.tris) assert(size_t(index) < screen.verts.size());
+            // A finish is flat across the triangle. Interpolating a tag
+            // would select unrelated materials as the camera turns.
+            auto finishes = [&](int id, int first, int second)
+            {
+                const auto& m = city.meshes.at(id);
+                bool a = false, b = false;
+                assert(m.colors.size() == m.verts.size() && m.tris.size() % 3 == 0);
+                for (size_t i = 0; i < m.tris.size(); ++i)
+                {
+                    assert(size_t(m.tris[i]) < m.colors.size());
+                    int tag = m.colors[m.tris[i]].A;
+                    assert(tag == m.colors[m.tris[i - i % 3]].A);
+                    a |= tag == first;
+                    b |= tag == second;
+                }
+                assert(a && b);
+            };
+            finishes(Banasree::TeaScreen, 82, 75);
+            finishes(streetProfile(city.places[stop.district]).canopy, 81, 82);
+            finishes(ServingLantern, 75, 0);
+            finishes(RoomLayout::Cup, 245, 75);
             exchange = true;
         }
         if (shot == "junction")

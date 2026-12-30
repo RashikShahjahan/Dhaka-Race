@@ -25,7 +25,7 @@
         OutROUGHNESS=.80-.26*threadMask-.11*Wetness;
         OutSPECULAR=.27+.22*threadMask;
         OutEMISSIVE_COLOR=0;
-        return lerp(red,gold,threadMask)*(1+.032*weave.x*weave.y+.075*bump.x-.23*Wetness);
+        return washPaint.cotton()*lerp(red,gold,threadMask)*(1+.032*weave.x*weave.y+.075*bump.x-.23*Wetness);
     }
     if (FaceUV.x<-.5 && fabric>.5 && Dye.x>=0) {
         bool navy = FaceUV.x < -1.5;
@@ -61,7 +61,7 @@
         OutROUGHNESS=.79-.2*embroidery-.19*Wetness;
         OutSPECULAR=.26+.13*embroidery;
         OutEMISSIVE_COLOR=0;
-        return clothColour*(1+.027*weave.x*weave.y+.062*bump.x+.14*pleat-.23*Wetness);
+        return washPaint.cotton()*clothColour*(1+.027*weave.x*weave.y+.062*bump.x+.14*pleat-.23*Wetness);
     }
     if (Dye.x < -7.5) {
         OutNORMAL=float3(0,0,1);
@@ -217,7 +217,7 @@
         float bindi = length(float2(x,h-164.12));
         colour = lerp(colour,float3(.269,.008,.017),front*(1-male)*(1-smoothstep(.151,.212+aa,bindi)));
 
-        float3 albedo = lerp(colour,hairTone,hairWeight);
+        float3 albedo = lerp(colour*washPaint.skin(),hairTone,hairWeight);
         OutEMISSIVE_COLOR = daylight*(albedo*(.915+.072*n.z)+sheen*float3(.027,.014,.011));
         OutSPECULAR = .064+.097*hairWeight;
         OutROUGHNESS = .72-.21*hairWeight-.084*Wetness;

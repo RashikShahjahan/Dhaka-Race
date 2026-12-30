@@ -283,7 +283,7 @@ void Scene::apartment()
 }
 namespace
 {
-void appendBox(Mesh& mesh, V3 p, float w, float h, float depth, int color)
+void appendBox(Mesh& mesh, V3 p, float w, float h, float depth, int color, int finish = 255)
 {
     auto face = [&](V3 p, V3 u, V3 v, V3 normal, Tint color)
     {
@@ -299,12 +299,12 @@ void appendBox(Mesh& mesh, V3 p, float w, float h, float depth, int color)
             mesh.tris.push_back(start + i);
     };
     V3 x{w, 0, 0}, y{0, h, 0}, z{0, 0, depth};
-    face(p, x, y, {0, 0, -1}, rgb(color));
-    face(p + z, x, y, {0, 0, 1}, rgb(color));
-    face(p, z, y, {-1, 0, 0}, rgb(color));
-    face(p + x, z, y, {1, 0, 0}, rgb(color));
-    face(p, x, z, {0, -1, 0}, rgb(color));
-    face(p + y, x, z, {0, 1, 0}, rgb(color));
+    face(p, x, y, {0, 0, -1}, rgb(color, finish));
+    face(p + z, x, y, {0, 0, 1}, rgb(color, finish));
+    face(p, z, y, {-1, 0, 0}, rgb(color, finish));
+    face(p + x, z, y, {1, 0, 0}, rgb(color, finish));
+    face(p, x, z, {0, -1, 0}, rgb(color, finish));
+    face(p + y, x, z, {0, 1, 0}, rgb(color, finish));
 }
 
 Mesh schoolBoard()
@@ -362,6 +362,9 @@ Mesh garland(int style)
 
 // Local -Z faces the street. Scale the cloth across one shop bay while
 // keeping the hanging brass lanterns the same size on narrow premises.
+// M_Dhaka uses the finish byte independently of dye and texture.
+constexpr int CanvasFinish = 81, WoodFinish = 82, BrassFinish = 75;
+
 Mesh stripedCanopy(const StreetProfile& profile)
 {
     Mesh mesh;
@@ -371,8 +374,8 @@ Mesh stripedCanopy(const StreetProfile& profile)
     {
         float x = -.5f + j * bay;
         int first = int(mesh.verts.size());
-        appendBox(mesh, {x, 0, -.36f}, bay, .012f, .36f, profile.cloth);
-        appendBox(mesh, {x + .37f * bay, .001f, -.361f}, .26f * bay, .012f, .36f, profile.trim);
+        appendBox(mesh, {x, 0, -.36f}, bay, .012f, .36f, profile.cloth, CanvasFinish);
+        appendBox(mesh, {x + .37f * bay, .001f, -.361f}, .26f * bay, .012f, .36f, profile.trim, CanvasFinish);
         // Pitch the fabric and its normals about the front rail.
         for (int k = first; k < int(mesh.verts.size()); ++k)
         {
@@ -401,7 +404,7 @@ Mesh stripedCanopy(const StreetProfile& profile)
                     mesh.uv.push_back({-2, 0});
                 }
                 for (int tint : {colour, colour, Palette::Mango, Palette::Mango})
-                    mesh.colors.push_back(rgb(tint));
+                    mesh.colors.push_back(rgb(tint, CanvasFinish));
                 if (i)
                     for (int a : {k - 4, k - 2})
                         mesh.tris.insert(mesh.tris.end(), {a, a + 4, a + 1, a + 1, a + 4, a + 5});
@@ -412,7 +415,7 @@ Mesh stripedCanopy(const StreetProfile& profile)
         scallop(.63f, 1, 3, profile.cloth);
     }
     for (float x : {-.47f, .46f})
-        appendBox(mesh, {x, -.018f, -.35f}, .01f, .02f, .35f, 0x5d4434);
+        appendBox(mesh, {x, -.018f, -.35f}, .01f, .02f, .35f, 0x5d4434, WoodFinish);
     return mesh;
 }
 
@@ -425,9 +428,9 @@ Mesh lantern()
     appendBox(m, {-.023f, -.121f, -.023f}, .046f, .068f, .046f, 0xffd685);
     std::fill(m.colors.begin() + start, m.colors.end(), rgb(0xffd685, 0));
     for (float y : {-.131f, -.057f})
-        appendBox(m, {-.028f, y, -.028f}, .056f, .012f, .056f, 0x95682e);
+        appendBox(m, {-.028f, y, -.028f}, .056f, .012f, .056f, 0x95682e, BrassFinish);
     for (float x : {-.025f, .020f})
-        appendBox(m, {x, -.121f, -.025f}, .005f, .067f, .005f, 0x704427);
+        appendBox(m, {x, -.121f, -.025f}, .005f, .067f, .005f, 0x704427, BrassFinish);
     return m;
 }
 
@@ -437,14 +440,14 @@ Mesh teaScreen()
 {
     Mesh m;
     m.size = {.54f, .43f, .034f};
-    appendBox(m, {-.26f, .045f, .014f}, .52f, .413f, .02f, 0x204746);
+    appendBox(m, {-.26f, .045f, .014f}, .52f, .413f, .02f, 0x204746, WoodFinish);
     for (float side : {-1.f, 1.f})
     {
         const float x = side * .244f;
-        appendBox(m, {x-.026f, .045f, .002f}, .052f, .417f, .018f, 0x703e30);
-        appendBox(m, {x-.021f, .06f, 0}, .042f, .384f, .004f, Palette::Bottle);
+        appendBox(m, {x-.026f, .045f, .002f}, .052f, .417f, .018f, 0x703e30, WoodFinish);
+        appendBox(m, {x-.021f, .06f, 0}, .042f, .384f, .004f, Palette::Bottle, WoodFinish);
         for (float edge : {-.022f, .019f})
-            appendBox(m, {x+edge, .06f, 0}, .003f, .384f, .005f, 0xe7b163);
+            appendBox(m, {x+edge, .06f, 0}, .003f, .384f, .005f, 0xe7b163, BrassFinish);
         for (float y : {.108f, .25f, .392f})
         {
             // Painted almond-shaped petals around a brass centre.
@@ -456,18 +459,18 @@ Mesh teaScreen()
                 {
                     m.verts.push_back({x+p.X, y+p.Y, -.001f});
                     m.normals.push_back({0, 0, -1});
-                    m.colors.push_back(rgb(k % 2 ? Palette::Butter : Palette::Coral));
+                    m.colors.push_back(rgb(k % 2 ? Palette::Butter : Palette::Coral, WoodFinish));
                     m.uv.push_back({-2, 0});
                 }
                 for (int i : {0, 1, 2, 0, 2, 3}) m.tris.push_back(first + i);
             }
-            appendBox(m, {x-.003f, y-.003f, -.003f}, .006f, .006f, .004f, Palette::Mango);
+            appendBox(m, {x-.003f, y-.003f, -.003f}, .006f, .006f, .004f, Palette::Mango, BrassFinish);
         }
     }
     for (float y : {.058f, .435f})
     {
-        appendBox(m, {-.218f, y-.011f, .005f}, .436f, .022f, .012f, 0x703e30);
-        appendBox(m, {-.218f, y, .003f}, .436f, .003f, .004f, 0xe7b163);
+        appendBox(m, {-.218f, y-.011f, .005f}, .436f, .022f, .012f, 0x703e30, WoodFinish);
+        appendBox(m, {-.218f, y, .003f}, .436f, .003f, .004f, 0xe7b163, BrassFinish);
     }
     return m;
 }
