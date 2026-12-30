@@ -27,6 +27,28 @@ inline float shopLight(const SimulationClock& sim, float night)
     return sim.openNow() ? sky : .13f * night;
 }
 
+// Outdoor grading follows solar elevation, including seasonal changes in
+// day length. Overcast skies suppress amber light but still light the walls.
+struct StreetLight
+{
+    float sun, lowSun, blueHour, bounce;
+
+    float reflected(V2 outward, V2 toSun) const
+    {
+        // Keep the horizontal projection of the sun unnormalised. At
+        // noon even a south-facing wall receives mostly skylight.
+        return bounce * (.36f + .64f * std::max(0.f, outward.dot(toSun)));
+    }
+};
+
+inline StreetLight streetLight(float day, float high, const Weather& w)
+{
+    const float clear = (1 - .78f * w.cloud) * (1 - .75f * w.rain) * (1 - .65f * w.fog);
+    const float sun = day * clear;
+    return {sun, sun * (1 - high), 4 * day * (1 - day) * (1 - .6f * w.rain),
+            day * (.18f + .65f * clear)};
+}
+
 inline float runoff(const Weather& w)
 {
     return w.wetness * (.78f * w.rain + .22f * w.puddles);

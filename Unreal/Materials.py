@@ -216,6 +216,26 @@ def lead_texture(filename):
     return texture
 
 
+# World units are centimetres. The flat foot occupies the inner 28/74
+# of the disc. Let the rim cast a much softer shadow on curled fingers.
+def saucer_inputs(world):
+    disc = node(u.MaterialExpressionVectorParameter, -1760, 740, parameter_name='Saucer',
+                default_value=u.LinearColor(0,0,0,0))
+    return dict(Disc=(disc,''), RadiusCM=(disc,'A'), PixelCM=(world,''))
+
+
+saucer_code = """
+    float palmLight=1;
+    if (RadiusCM>.001) {
+        float3 d=(PixelCM-Disc)/RadiusCM;
+        float reach=1-smoothstep(.03,.44,abs(d.z));
+        float radial=dot(d.xy,d.xy);
+        float shade=.38*(1-smoothstep(.08,.35,radial))+.22*(1-smoothstep(.14,1,radial));
+        palmLight-=reach*shade*smoothstep(0,.6,RadiusCM);
+    }
+"""
+
+
 for player in (False, True):
     name = 'M_Player' if player else 'M_Person'
     skin_path = folder + '/' + name
@@ -261,7 +281,7 @@ for player in (False, True):
     position = node(u.MaterialExpressionVertexInterpolator, -800, 950)
     link(local, '', position, '')
     grain = node(u.MaterialExpressionTextureObject, -1100, 1920, texture=noise)
-    custom(-300,'BASE_COLOR',"""
+    custom(-300,'BASE_COLOR',saucer_code + """
         float3 c=pow(saturate(Base.rgb),1.58);
         if (Enabled > .5) {
             if (Dye.x > .5) c=Cloth.rgb;
@@ -341,9 +361,10 @@ for player in (False, True):
         // Bind-pose coordinates keep the mud line attached through each stride.
         float fleck=.5+.25*sin(Local.x*2.1+Local.y)+.25*cos(Local.y*3.7+Local.z);
         float shoe=1-smoothstep(4,11,Local.z-5*fleck*Mud);
-        return lerp(c,float3(.116,.056,.021)*(.6+.7*fleck),Mud*shoe);
+        OutEMISSIVE_COLOR*=palmLight;
+        return palmLight*lerp(c,float3(.116,.056,.021)*(.6+.7*fleck),Mud*shoe);
     """,dict(Base=(vertex,''),Region=(vertex,'A'),Dye=(dye,''),Cloth=(cloth,''),Enabled=(cloth,'A'),Trim=(trim,''),Wetness=(wet,''),
-             Traits=(variation,''),PrintSeed=(variation,'A'),Mud=(mud,''),Local=(position,''),Hair=(hair,''),Recolour=(hair,'A'),Grain=(grain,''),**gaze,**face),
+             Traits=(variation,''),PrintSeed=(variation,'A'),Mud=(mud,''),Local=(position,''),Hair=(hair,''),Recolour=(hair,'A'),Grain=(grain,''),**saucer_inputs(world),**gaze,**face),
            True,('ROUGHNESS','NORMAL','SPECULAR','EMISSIVE_COLOR'),rgb_emission=True)
     custom(350,'WORLD_POSITION_OFFSET',"""
         float fabric = saturate(max(Dye.x,Dye.y));
@@ -445,7 +466,8 @@ for i, (name, alpha) in enumerate((('Cloth','Dyed'), ('Trim',None), ('Hair','Tin
         inputs[name] = (param, '')
 for i, name in enumerate(('Wetness', 'Mud')):
     inputs[name] = (node(u.MaterialExpressionScalarParameter, -1140, 2220+i*160, parameter_name=name), '')
-custom(0, 'BASE_COLOR', (source / 'Cast.ush').read_text(), inputs, True,
+inputs.update(saucer_inputs(node(u.MaterialExpressionWorldPosition, -1760, 1020)))
+custom(0, 'BASE_COLOR', saucer_code + (source / 'Cast.ush').read_text(), inputs, True,
        ('ROUGHNESS','SPECULAR','EMISSIVE_COLOR'), rgb_emission=True)
 # The head and wrist axes come from the evaluated skeleton in world space.
 grips = {}

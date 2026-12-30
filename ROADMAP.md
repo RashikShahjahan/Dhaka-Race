@@ -2,7 +2,7 @@
 
 Dhaka Life is an open-ended, offline life simulator. Create one character, choose a home in Dhaka and decide how to spend the day. The city keeps moving while you sleep, work, visit friends or spend an afternoon driving around.
 
-**[G20 painterly shading](docs/art-direction.md#g20-painterly-shading) is in the Mac build.** Compare [G19 and G20 on Road 5](docs/g20/day.mp4) and review the [packaged measurements](docs/banasree.md#g20-painterly-shading). Player recognition with the HUD hidden still needs a human playtest. [G21–G35](#graphics-development-order) continue the hand-painted look across the city. See [G1–G18](#graphics-history) for earlier work and measurements.
+**[G21 lighting and shadows](docs/art-direction.md#g21-lighting-and-shadows) is in the Mac build.** Watch the [noon and sunset walks](docs/g21/walk.mp4) and review the [packaged measurements](docs/banasree.md#g21-lighting-and-shadows). Player recognition with the HUD hidden still needs a human playtest. [G22–G35](#graphics-development-order) continue the hand-painted look across the city. See [G1–G18](#graphics-history) for earlier work and measurements.
 
 Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation and controls, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
 
@@ -173,7 +173,7 @@ Aim for the visual polish of *The Legend of Zelda: Breath of the Wild* in a hand
 
 ### Graphics development order
 
-**Next up is G21, lighting and shadows.** Use the G19 recordings to judge changes through G23. Review the street in motion before moving on to the buildings, cast and vehicles. Keep the existing Unreal renderer, city bake and C++ simulation. Preserve controls, saves, interaction distances, traffic rules and shared online state throughout.
+**Next up is G22, sky and distance.** Use the G19 recordings to judge changes through G23. Review the street in motion before moving on to the buildings, cast and vehicles. Keep the existing Unreal renderer, city bake and C++ simulation. Preserve controls, saves, interaction distances, traffic rules and shared online state throughout.
 
 #### G19 Banasree showcase
 
@@ -192,7 +192,7 @@ G19 is ready for review when a player can find the stall with the HUD hidden, se
 | Phase | What to build | What to check in play |
 | --- | --- | --- |
 | [G20 · Painterly shading](Unreal/README.md#g20-painterly-shading) | Skin, cloth, plaster, foliage, glass and metal share colour and weather controls with separate transitions between light and shade. | Turn from sun into shade. Skin tones stay recognizable, brass catches the light and matte walls stay quiet behind Bangla lettering. |
-| G21 · Lighting and shadows | Balance warm sun with cool shade, reflected wall colour, soft contact shadows and colour grading by time of day. | Walk from the flat to the counter at noon and sunset. Faces remain readable beneath the awning and feet, tyres and the saucer stay grounded. |
+| [G21 · Lighting and shadows](Unreal/README.md#g21-lighting-and-shadows) | Warm sunlight and cool skylight change with the hour. Shop walls reflect colour onto the pavement and soft shadows follow shoes, tyres and the saucer. | Walk from the flat to the counter at noon and sunset. Faces remain readable beneath the awning and feet, tyres and the saucer stay grounded. |
 | G22 · Sky and distance | Paint layered skies and cloud shapes. Tie distant colour, haze and skyline contrast to the hour and weather. | Look down Road 5 and across Hatirjheel. Near traffic, middle-distance buildings and the far bank separate clearly as the weather changes. |
 | G23 · Vegetation | Replace solid crowns with irregular branches, layered leaf clusters and backlit edges. Vary mango, banyan, coconut and krishnachura silhouettes. Add vines, verge plants and fallen flowers. | Follow a gust through branches, leaves and grass. Dappled shadows move across the pavement without flicker or sudden changes in crown shape on the drive. |
 

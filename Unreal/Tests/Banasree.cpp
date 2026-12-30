@@ -1,4 +1,6 @@
 #include "Banasree.h"
+#include "Atmosphere.h"
+#include "StreetContact.h"
 #include "Apartment.h"
 #include "Pavement.h"
 #include "Proportions.h"
@@ -141,6 +143,33 @@ static void checkSaucer(const Game& game, int site, bool shoulders)
         checkSightline(game, cup->Origin + V3{0, .02f, 0});
 }
 
+static void checkLighting()
+{
+    Weather clear{};
+    clear.cloud = clear.rain = clear.fog = 0;
+    auto noon = Atmosphere::streetLight(1, 1, clear);
+    auto evening = Atmosphere::streetLight(.5f, 0, clear);
+    auto night = Atmosphere::streetLight(0, 0, clear);
+    assert(noon.sun == 1 && !noon.lowSun && !noon.blueHour);
+    assert(evening.lowSun > 0 && evening.blueHour == 1 && !night.bounce);
+    assert(evening.reflected({1, 0}, {1, 0}) > evening.reflected({-1, 0}, {1, 0}));
+    clear.rain = clear.cloud = 1;
+    auto storm = Atmosphere::streetLight(.5f, 0, clear);
+    assert(storm.lowSun < evening.lowSun && storm.bounce < evening.bounce && storm.bounce > 0);
+
+    StreetContact map({0, 0});
+    auto pixel = [&](int x, int y) { return map.pixels[(256 + y) * map.Side + 256 + x]; };
+    map.shoe({0, 0}, {1, 0}, .195f, 0);
+    map.shoe({0, 1}, {1, 0}, .195f, .13f);
+    map.shoe({0, 2}, {1, 0}, .195f, .25f);
+    assert(pixel(0, 0) > 190 && pixel(0, 0) > pixel(0, 64) && pixel(0, 64) > 0 && !pixel(0, 128));
+    assert(pixel(0, 2) > 0 && pixel(0, 2) < pixel(0, 0) && !pixel(0, 4));
+    map.tyre({0, -1}, {1, 0}, .05f);
+    map.tyre({0, -2}, {1, 0}, .15f);
+    assert(pixel(0, -64) > 180 && pixel(3, -64) > 0 && pixel(3, -64) < pixel(0, -64));
+    assert(!pixel(0, -59) && pixel(0, -123) > 0);
+}
+
 static void checkShowcase(const string& data, const string& condition)
 {
     Game game;
@@ -192,6 +221,8 @@ static void checkShowcase(const string& data, const string& condition)
         }
         if (shot == "handoff")
         {
+            if (condition == "noon")
+                assert(std::abs(game.sim.clock + game.sim.fraction - 720) < 2);
             assert(game.avatar.shoulder == -1);
             checkCounterView(game, tea.id);
             checkSaucer(game, tea.id, true);
@@ -681,6 +712,9 @@ int main(int argc, char** argv)
         checkCrowd(argv[1], condition);
     checkShoulderSwap(argv[1], "day");
     checkShoulderSwap(argv[1], "rain");
+    checkLighting();
+    checkShowcase(argv[1], "noon");
+    checkShowcase(argv[1], "sunset");
     checkShowcase(argv[1], "day");
     checkShowcase(argv[1], "rain");
     for (bool rain : {false, true})

@@ -1170,7 +1170,8 @@ void Scene::street()
                                    : s.point - forward(s.yaw) * (.5f * s.d + .22f);
                     if ((door - avatar.center).length() < 12)
                         lights.push_back({at(door, s.model >= 8 && s.model <= 16 ? .75f : .59f), 2.85f,
-                                          Fixture::Shop, s.model, busy && busy->staffed ? 1.f : s.awning() ? .83f : .55f});
+                                          Fixture::Shop, s.model, busy && busy->staffed ? 1.f : s.awning() ? .83f : .55f,
+                                          forward(s.yaw) * -1});
                 }
                 if (!visible(s.point, std::max(s.w, s.d)) || (followingIndoors && (s.point - lot).length() < 4.2f))
                     continue;

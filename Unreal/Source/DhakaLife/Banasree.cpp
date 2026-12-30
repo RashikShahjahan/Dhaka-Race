@@ -28,13 +28,14 @@ void StreetReplay::begin(Game& g, const string& condition)
         throw std::runtime_error("Missing Road 5 restaurant");
     // Walking downstairs advances the apartment clock by about 46 minutes.
     if (condition == "day") g.sim.clock = 431;
+    else if (showcase && condition == "noon") g.sim.clock = 672;
     else if (condition == "sunset") g.sim.clock = 1052;
     else if (condition == "night") g.sim.clock = 1172;
     else if (condition == "rain") g.sim.clock = 67149;
     // The benchmark rain falls in the afternoon. Use a separate storm
     // just after sunset, while the tea counter is still serving.
     else if (showcase && condition == "rain-evening") g.sim.clock = 68768;
-    else throw std::runtime_error("Expected day, sunset, night or rain");
+    else throw std::runtime_error("Unknown Road 5 replay condition");
     g.sim.weather = weatherAt(g.sim.clock);
     // The fresh game already has 08:00 commuters. Never carry those trips
     // across a clock jump (especially backwards into the early morning).

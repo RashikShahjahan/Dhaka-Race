@@ -15,6 +15,25 @@ struct StreetContact
     explicit StreetContact(V2 focus)
         : centre{std::round(focus.X * Density) / Density, std::round(focus.Y * Density) / Density} {}
 
+    // The tight core falls away before the softer penumbra. A raised shoe
+    // should lose its contact even when the opposite shoe is on a kerb.
+    void shoe(V2 ankle, V2 facing, float scale, float lift)
+    {
+        V2 sole = ankle + facing * (.045f * scale);
+        float ground = std::clamp(1 - 4 * lift, 0.f, 1.f);
+        if (!ground) return;
+        stamp(sole, facing, (.29f + lift) * scale, (.42f + lift) * scale, .46f * ground);
+        stamp(sole, facing, .165f * scale, .265f * scale, .91f * ground * ground);
+    }
+
+    void tyre(V2 hub, V2 facing, float radius)
+    {
+        // A small minimum keeps a bicycle tread wider than one texel.
+        float width = std::clamp(.72f * radius, .037f, .085f);
+        stamp(hub, facing, width * 1.85f, width * 2.6f, .50f);
+        stamp(hub, facing, width, width * 1.55f, .94f);
+    }
+
     void stamp(V2 pos, V2 axis, float across, float along, float opacity)
     {
         V2 p = (pos - centre) * Density + V2{Side * .5f - .5f, Side * .5f - .5f};

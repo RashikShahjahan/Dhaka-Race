@@ -98,6 +98,13 @@ void FDhakaStage::SetWeatherLighting(float Day, float Twilight, bool Outdoors)
                    : W.season == Dhaka::Season::PostMonsoon ? FVector4(1.035, 1.02, .972, 1)
                    : FVector4(.987, 1.018, 1.03, 1);
     Post.ColorGain = Outdoors ? FMath::Lerp(Gain, FVector4(.95, 1.01, 1.065, 1), Look) : FVector4(1, 1, 1, 1);
+    // Split the grade by luminance. Preserve the seasonal midtones and
+    // leave the flat, wardrobe and overhead map at neutral channel gains.
+    const auto& Light = StreetLighting;
+    const double Cool = .52 * Light.sun + .43 * Light.blueHour + (Outdoors ? .24 * (1 - Day) : 0.);
+    Post.ColorGainShadows = FVector4(1 - .14 * Cool, 1 + .015 * Cool, 1 + .19 * Cool, 1);
+    const double Gold = .35 * Light.sun + .65 * Light.lowSun;
+    Post.ColorGainHighlights = FVector4(1 + .17 * Gold, 1 + .028 * Gold, 1 - .21 * Gold, 1);
     Post.ColorSaturation = FVector4(1, 1, 1, Outdoors ? 1.055 - .14 * Look : 1.025);
     // Keep the foreground clear, then separate distant blocks in humid air.
     const float DayRain = Day * W.rain;

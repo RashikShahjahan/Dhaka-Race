@@ -86,6 +86,18 @@ void FDhakaStage::ReadTexture(int32 Id)
             const float Peak = FMath::Max3(Sum.R, Sum.G, Sum.B);
             if (Peak > 0)
                 SignColours.Add(Id, FLinearColor(Sum.R / Peak, Sum.G / Peak, Sum.B / Peak));
+
+            // Average the masonry below the sign, avoiding the central
+            // doorway. Bright painted surfaces return more light than glass.
+            FLinearColor Wall = FLinearColor::Black;
+            for (int32 Y = 0; Y < 12; ++Y)
+                for (int32 X = 0; X < 24; ++X)
+                {
+                    const float U = (X + .5f) / 36 + (X >= 12 ? 1.f / 3 : 0.f);
+                    Wall += Image.GetOnePixelLinear(int32(Image.SizeX * U),
+                                                    int32(Image.SizeY * (.26f + (Y + .5f) * .055f)));
+                }
+            WallColours.Add(Id, Wall / (24.f * 12));
         }
     }
     else
@@ -397,7 +409,20 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
             if (!(Miss < .5 && Level > .999))
                 UE_LOG(LogTemp, Error, TEXT("Dhaka saucer contact check failed"));
         }
-        Transform.SetTranslation(FMath::Lerp(Offer, Take, FMath::SmoothStep(Meet, Release, Beat)));
+        const FVector Centre = FMath::Lerp(Offer, Take, FMath::SmoothStep(Meet, Release, Beat));
+        Transform.SetTranslation(Centre);
+        if (D.Id == Dhaka::RoomLayout::Cup)
+        {
+            // TeaCup has a 7.4 cm rim. Project the same world-space disc
+            // onto both palms, following the actual socket through transfer.
+            const FLinearColor Disc(Centre.X, Centre.Y, Centre.Z, 7.4f * Scale.Z);
+            for (int Offset : {0, 1})
+            {
+                auto& Person = People.at({Dhaka::Role::Shop, D.actorKey.second + Offset});
+                Person.Material->SetVectorParameterValue(TEXT("Saucer"), Disc);
+                Person.Saucer = true;
+            }
+        }
     }
     if (D.Id == Dhaka::Satchel || D.Id == Dhaka::Lanyard || D.Id == Dhaka::GuardCap)
     {
@@ -582,8 +607,7 @@ void FDhakaStage::UpdateStreetContact()
                 const FVector Foot = Mesh->GetSocketLocation(Bone);
                 V2 Sole{float(Foot.Y * .01), float(-Foot.X * .01)};
                 float Lift = FMath::Clamp((float(Foot.Z * .01) - Game.city.streetHeight(Sole)) / Scale - .089f, 0.f, .25f);
-                Field->stamp(Sole + Facing * (.045f * Scale), Facing, (.185f + Lift) * Scale,
-                             (.29f + Lift) * Scale, .82f * (1 - 4 * Lift));
+                Field->shoe(Sole, Facing, Scale, Lift);
             }
         }
         else if (D.Id == 621 || (D.Id >= 630 && D.Id <= 600 + TrafficMotorcycle))
@@ -592,14 +616,19 @@ void FDhakaStage::UpdateStreetContact()
             const auto Facing = D.Z.flat().unit();
             float W = Size.X * D.X.flat().length(), L = Size.Z * D.Z.flat().length();
             Field->stamp(P, Facing, W * .81f, L * .73f, .74f);
-            // Use the same hub offsets and track as the rotating wheels.
+            // drawVehicle banks and pitches the body independently of
+            // the rigid axles. Rebuild their level basis before stamping.
+            const float Scale = FMath::Sqrt(D.X.dot(D.X));
+            const V2 Along = D.X.flat().unit().side() * -1;
             for (int I : {0, 1})
             {
                 const auto& Axle = Game.city.meshes.at(axleMesh(D.Id - 600, I));
-                float Track = halfTrack(Axle);
-                for (int Sign : {-1, 1})
-                    Field->stamp(P + D.Z.flat() * Axle.pivot.Z + D.X.flat() * (Sign * Track),
-                                 Facing, .077f, .115f, .88f);
+                const V2 Hub = P + Along * (Scale * Axle.pivot.Z);
+                const float Track = halfTrack(Axle) * Scale;
+                const float Radius = .5f * Axle.size.Y * Scale;
+                Field->tyre(Hub - Along.side() * Track, Along, Radius);
+                if (Track > .01f)
+                    Field->tyre(Hub + Along.side() * Track, Along, Radius);
             }
         }
         else if (D.Id == UtilityPole || (D.Id >= 900 && D.Id <= 902))

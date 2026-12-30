@@ -499,6 +499,8 @@ void FDhakaStage::SetupWorld()
     Post.bOverride_ScreenSpaceReflectionQuality = true;
     Post.bOverride_BloomIntensity = true;
     Post.bOverride_ColorGain = true;
+    Post.bOverride_ColorGainShadows = true;
+    Post.bOverride_ColorGainHighlights = true;
     Post.bOverride_ColorSaturation = true;
 
     Owner.SetViewTarget(Camera);
@@ -646,6 +648,9 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
     const bool CloseView = Window || CastingPreview ||
         (!V.Ortho && Game.avatar.shoulder && (Game.avatar.inside || Game.avatar.room));
     Lens->PostProcessSettings.AmbientOcclusionIntensity = ReducedEffects ? 0.f : (CloseView ? .20f : .53f);
+    const bool Street = Outdoors && !V.Ortho;
+    StreetLighting = Street ? Dhaka::Atmosphere::streetLight(Day, High, Weather) : Dhaka::Atmosphere::StreetLight{};
+    const auto& Light = StreetLighting;
     const bool Fill = (Outdoors || Window) && !V.Ortho;
     PedestrianFill->SetVisibility(Fill);
     if (Fill)
@@ -654,7 +659,7 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
         PedestrianFill->SetLightColor(Window ? FMath::Lerp(FLinearColor(1,.87f,.78f), FLinearColor(1,.91f,.85f), Day) :
             FMath::Lerp(FLinearColor(.79f, .81f, 1), FLinearColor(1, .89f, .82f), Day));
         PedestrianFill->SetIntensity(Window ? FMath::Lerp(1.38f, 1.88f, Day) :
-            FMath::Lerp(.82f, .62f, Day) + .14f * Weather.cloud);
+            FMath::Lerp(.82f, .75f, Day) + .14f * Weather.cloud + .34f * Light.blueHour);
     }
     const float Cloud = Outdoors ? Weather.cloud : .32f;
     Sun->SetWorldRotation(FRotator(-10 - 60 * FMath::Abs(Elevation), Azimuth, 0));
@@ -675,23 +680,29 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
                       (Outdoors ? 4.8f * Weather.flash : 0));
     // Broaden shadows near the horizon and soften direct sun under cloud.
     const float Twilight = 4 * Day * (1 - Day);
-    Sun->SetLightSourceAngle(3.6f + 2.4f * Twilight + 6 * Cloud);
+    Sun->SetLightSourceAngle(3.6f + 2.4f * Twilight + 6 * Cloud + 2 * Light.lowSun);
     // Limit contrast in the cascaded shadow maps too. The contact map
     // still anchors feet and tyres even under a fully overcast sky.
     const float ShadeFill = Outdoors ? .06f + .31f * Cloud + .09f * Weather.haze : .13f + .22f * Cloud;
-    Sun->SetShadowAmount(1.f - Day * ShadeFill);
+    Sun->SetShadowAmount(1.f - Day * ShadeFill - .08f * Light.blueHour);
     const auto Warm = FMath::Lerp(Window ? FLinearColor(1,.84f,.70f) : FLinearColor(1,.54f,.29f),
                                    FLinearColor(1, .88f, .72f), High);
-    Sun->SetLightColor(FMath::Lerp(FMath::Lerp(FLinearColor(.47f, .55f, 1), Warm, Day),
-                                   FLinearColor(.61f, .77f, 1), Outdoors ? Weather.flash : 0));
+    auto Direct = FMath::Lerp(FLinearColor(.47f, .55f, 1), Warm, Day);
+    // Carry the last orange sunlight past the point where the blue
+    // skylight takes over. Do not warm the lightning flash.
+    Direct = FMath::Lerp(Direct, FLinearColor(1, .80f, .55f), .55f * Light.sun * High);
+    Direct = FMath::Lerp(Direct, FLinearColor(1, .46f, .19f), Light.lowSun);
+    Sun->SetLightColor(FMath::Lerp(Direct, FLinearColor(.61f, .77f, 1), Outdoors ? Weather.flash : 0));
     // Diffuse skylight replaces part of the direct light lost on overcast days.
     const float Ambient = Outdoors ? FMath::Lerp(2.22f, 1.52f, Day) * (1 + .20f * Cloud)
                                    : FMath::Lerp(1.85f, 1.24f, Day);
     // Bright rain clouds otherwise wash out light vehicles against flooded streets.
     Sky->SetIntensity(Ambient * (Outdoors ? 1.f - .32f * Day * Weather.rain : 1.f) +
                       (Outdoors ? .82f * Weather.flash : 0));
-    Sky->SetLightColor(FMath::Lerp(FLinearColor(.66f, .70f, 1), FLinearColor(1,.97f,.95f), Day));
-    SetWeatherLighting(Day, Twilight, Outdoors && !V.Ortho);
+    const auto AmbientTint = FMath::Lerp(FLinearColor(.66f, .70f, 1), FLinearColor(1,.97f,.95f), Day);
+    Sky->SetLightColor(FMath::Lerp(AmbientTint, FLinearColor(.72f, .85f, 1),
+                                    .67f * Light.sun + .24f * Light.blueHour));
+    SetWeatherLighting(Day, Twilight, Street);
     const float Hour = Minute / 60;
     if (!Sky->IsRealTimeCaptureEnabled() && FMath::Abs(Hour - LastSkyHour) > .5f)
     {
@@ -733,10 +744,13 @@ void FDhakaStage::ReadLights()
         return Pool[Count++];
     };
     const float ShopStrength = Dhaka::Atmosphere::shopLight(Game.sim, Night);
-    for (const auto& [P, Range, Kind, Atlas, Fade] : Lights)
+    const Dhaka::V2 ToSun{PaintSun.G, -PaintSun.R};
+    for (const auto& [P, Range, Kind, Atlas, Fade, WallNormal] : Lights)
     {
-        const float Power = Kind == Dhaka::Fixture::Shop ? ShopStrength : Strength;
-        if (Power * Fade <= 0)
+        const float Bounce = Kind == Dhaka::Fixture::Shop && Atlas >= 1 && Atlas <= 16
+            ? StreetLighting.reflected(WallNormal, ToSun) : 0.f;
+        float Power = Kind == Dhaka::Fixture::Shop ? ShopStrength : Strength;
+        if ((Power + Bounce) * Fade <= 0)
             continue;
         const bool Street = Kind == Dhaka::Fixture::Street;
         const bool Shop = Kind == Dhaka::Fixture::Shop;
@@ -750,6 +764,16 @@ void FDhakaStage::ReadLights()
                 ReadTexture(Atlas); // An off-camera shop may still light the pavement.
             if (const auto* Sign = SignColours.Find(Atlas))
                 Colour = FMath::Lerp(Colour, *Sign, .24f);
+            // Reuse the pooled cone and its distance fade. Mix in linear
+            // light before normalizing for the light component's RGB8 tint.
+            if (const auto* Wall = WallColours.Find(Atlas); Wall && Bounce > 0)
+            {
+                const auto Light = Colour * Power + *Wall * Sun->GetLightColor() * Bounce;
+                Power = FMath::Max3(Light.R, Light.G, Light.B);
+                if (Power > 0)
+                    Colour = FLinearColor(Light.R / Power, Light.G / Power, Light.B / Power);
+            }
+            if (Power <= 0) continue;
         }
         auto Illuminate = [&](UPointLightComponent* Light, float Weight)
         {
@@ -757,7 +781,7 @@ void FDhakaStage::ReadLights()
             Light->SetUseInverseSquaredFalloff(!Shop && !Street);
             Light->SetLightFalloffExponent(Shop ? 3.8f : 4.f);
             Light->SetLightColor(Colour);
-            Light->SetSpecularScale(Shop ? .18f : Street ? .32f : .48f);
+            Light->SetSpecularScale(Shop ? .18f * ShopStrength / Power : Street ? .32f : .48f);
             Light->SetSourceRadius(Street ? 18.f : Shop ? 22.f : 7.f);
             Light->SetSoftSourceRadius(Shop ? 28.f : Street ? 20.f : 9.f);
             Light->SetWorldLocation(FVector(P.Z, P.X, P.Y) * 100);

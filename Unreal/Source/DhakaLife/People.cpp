@@ -175,6 +175,13 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     }
     // The shared pose and deferred paths also need this frame's light.
     SetPaint(Person.Material);
+    // A pooled mesh can change roles or finish an exchange this frame.
+    // Only a visible cup drawn after both people can restore the shadow.
+    if (Person.Saucer)
+    {
+        Person.Material->SetVectorParameterValue(TEXT("Saucer"), FLinearColor::Transparent);
+        Person.Saucer = false;
+    }
     auto* Mesh = Person.Mesh;
     const FTransform Previous = Mesh->GetComponentTransform();
     Mesh->SetWorldTransform(Transform);

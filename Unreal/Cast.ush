@@ -82,6 +82,7 @@ if (part==1 || part==2)
         float teeth=smoothstep(.39,.92,open)*smoothstep(-.12-aa,-.12+aa,seam);
         c=lerp(c,lerp(lips,float3(.98,.82,.66),teeth),mouth);
     }
+    if (part==1) c*=palmLight;
     float soft=part==2 ? .57 : .31;
     OutEMISSIVE_COLOR=daylight*soft*(c*(.89+.17*n.z)+rim*float3(.058,.023,.009));
     OutSPECULAR=.095;

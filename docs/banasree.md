@@ -1295,3 +1295,38 @@ High kept full effects throughout the standard runs. Route p95 was lower in all 
 With three background workers, High monsoon met the budgets at 38.99% estimated background CPU. Route p95 was 26.99 ms, driving p95 was 27.01 ms and peak memory was 3,895 MiB. High switched to reduced effects three times. Gate frame 270 took 53.92 ms and driving frame 1246 took 199.15 ms. Intermittent stalls under load remain unresolved.
 
 The first M4 monsoon run paused for 72.01 ms at frame 1776, after returning home. That pause did not recur on repeat, but driving frames 1236 and 1237 took 84.92 and 75.20 ms. The repeat still met the budgets with route p95 of 14.88 ms and driving p95 of 14.80 ms. Both extra runs matched all 1,786 steps of their corresponding G19 routes.
+
+## G21 lighting and shadows
+
+[Noon and sunset](g21/walk.mp4) show the first 28 seconds of the same walk from the flat. The camera reaches the gate at 00:14.55 and the shared grip at 00:24.05. The noon handoff takes place at 11:59:45 on the game clock and the sunset handoff at 18:19:45. The noon run uses a new showcase start time. The standard daylight benchmark still visits the shop in the morning.
+
+The [G19 and G21 sunset comparison](g21/sunset.mp4) continues to the junction. Across the full recordings, the 1,576 sunset steps and 1,786 rainy evening steps matched G19 in all recorded camera, timing schedule, weather, traffic and character fields. The city archive is byte-identical to G19. The [recording details](g21/replays.json) separate those comparisons from the deliberate shoulder changes within G21. Switching shoulders also changed the number of people drawn on 48 noon frames. It did not change the clock or traffic.
+
+At noon and sunset both faces, the two hands and the rim are visible from either shoulder in the [handoff views](art-direction.md#g21-lighting-and-shadows). A bus briefly obscures the sign at the noon gate. The [rainy evening](g21/evening-handoff.jpg) is still the hardest case for the customer's face. The outline of his glasses and his eye remain visible, but the cheek is much darker than at sunset. Finding the shop unaided with the HUD hidden still needs a player test.
+
+The contact shadow is visible in the lossless High sunset captures. Directly under the saucer, the average RGB value fell from 113.5 in G20 to 95.0 in G21. Six pixels lower on the palm, it stayed close to 109. The two samples use x = 681–716, y = 464–467 and y = 470–473, inclusive, measured from the top left of the 1440 × 900 handoff. These readings describe only those two patches.
+
+The packaged animation check measured 60 planted-foot samples and six shared grips. The largest wrist error was 0.006 cm in rig space. The native [Road 5 tests](../Unreal/Tests/Banasree.cpp) cover the contact falloff, wall orientation, cloud response, noon clock, sightlines and grip. Citywide checks passed at 201 spawns, 300 storefronts and 600 approaches. The packaged M4 preview found both participants at all 150 tea counters and all 150 kitchens with the HUD visible. The full-day trips passed in dry weather and monsoon rain through return, sleep and reload.
+
+The High district preview recorded eight matched camera pairs in daylight and rain. In Old Dhaka the painted signs remain distinct from the walls. In Gulshan the wet road reflects the pale sky. At Hatirjheel the opposite bank is faint in the daylight haze, a useful view for G22. See the [build and replay commands](../Unreal/README.md#g21-lighting-and-shadows).
+
+### G21 packaged performance
+
+All eight standard Mac runs met the [route, driving and memory budgets](#provisional-budgets-for-the-next-graphics-pass). The 13,042 replay steps matched G19 and G20 on every recorded field except frame time and peak memory. The table uses milliseconds on a 16 GiB Apple M4 at 1440 × 900 with adaptive effects enabled. Foot p95 covers outdoor walking only.
+
+| Profile and condition | Median | Route p95 | Foot p95 | Drive p95 | Over 50 ms | Peak MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4 daylight | 11.05 | 19.84 | 23.33 | 18.17 | 5 | 3,835 |
+| High daylight | 14.72 | 19.35 | 20.75 | 16.70 | 2 | 3,850 |
+| M4 sunset | 10.73 | 18.50 | 20.24 | 20.55 | 3 | 3,843 |
+| High sunset | 18.16 | 23.17 | 24.47 | 23.34 | 3 | 3,880 |
+| M4 night | 10.33 | 16.13 | 17.81 | 13.60 | 0 | 3,820 |
+| High night | 17.03 | 20.31 | 20.90 | 20.31 | 0 | 3,844 |
+| M4 monsoon | 10.00 | 14.70 | 15.82 | 14.90 | 1 | 3,898 |
+| High monsoon | 15.62 | 22.28 | 22.40 | 22.44 | 3 | 3,910 |
+
+Each profile recorded 6,261 measured intervals. M4 exceeded 16.67 ms on 382 intervals and 33.33 ms on 19. High exceeded those thresholds on 2,748 and 24 intervals respectively. High switched to reduced effects once in daylight and once at sunset. Seven of the eight route p95 values rose from G20. Background CPU was higher in every pair, so these runs cannot isolate the cost of the lighting changes. The [performance records](g21/performance.csv) include background load and repeats. The [stall log](g21/stalls.csv) lists every interval over 50 ms.
+
+With three CPU workers active, the first High monsoon launch ended in `SIGBUS` after 1.62 seconds, before recording any replay steps. The Mac crash report places the fault on `PSOPrecompilePool #7` in the Metal driver's compute pipeline creation call from `FMetalComputeShader::GetPipeline`. This stack differs from the earlier AppKit memory tracker failures. The cause remains open. The same package completed all 1,786 steps on relaunch at 52.68% estimated background CPU. Route p95 was 29.14 ms, walking p95 was 31.16 ms, driving p95 was 25.65 ms and peak memory was 3,831 MiB. High switched to reduced effects four times. Eight frames exceeded 50 ms, with a maximum of 81.85 ms at the corner.
+
+On the first M4 return walks, sunset frame 1327 took 186.03 ms and monsoon frame 1620 took 186.33 ms. Neither pause recurred. Both daylight profiles, M4 sunset and M4 monsoon completed repeats with no intervals over 33.33 ms. Background CPU was lower on each repeat. The initial stalls remain unresolved.

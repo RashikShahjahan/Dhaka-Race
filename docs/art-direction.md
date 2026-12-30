@@ -4,6 +4,21 @@
 
 *Concept art for [the graphics roadmap](../ROADMAP.md#graphics-roadmap). G1 established the palette and shop canopies. G2 brought in softer light and painted surfaces. G3 changed character shapes. G4 and G5 carried the rounded edges and painted details into buildings and transport. G6 extended them to the street and waterfront. G7 brought them indoors, down to the flower on a teacup. In G8, watch that cup change hands. In G9, look for the flower again on the phone and bag.*
 
+## G21 lighting and shadows
+
+[Walk from the flat to Shital Tea House](g21/walk.mp4) at noon on the left and sunset on the right. At 00:15 the bus crosses the noon view. Look under its front wheel for the small dark patch inside the much larger shadow. The sign comes back into view as the bus passes. At sunset, watch the shoes of the pedestrians on the opposite pavement.
+
+| Noon | Sunset |
+| --- | --- |
+| [![Bus passing the gate in warm sunlight and blue shade](g21/noon-gate.jpg)](g21/noon-gate.jpg) | [![The evening crowd outside Shital Tea House](g21/sunset-gate.jpg)](g21/sunset-gate.jpg) |
+| [![Noon handoff from the right shoulder](g21/noon-handoff.jpg)](g21/noon-handoff.jpg) | [![Sunset handoff from the right shoulder](g21/sunset-handoff.jpg)](g21/sunset-handoff.jpg) |
+| [![Noon handoff from the left shoulder](g21/noon-left.jpg)](g21/noon-left.jpg) | [![Sunset handoff from the left shoulder](g21/sunset-left.jpg)](g21/sunset-left.jpg) |
+| [![Pale plaster and shaded asphalt at noon](g21/noon-pavement.jpg)](g21/noon-pavement.jpg) | [![Pink plaster and violet asphalt at sunset](g21/sunset-pavement.jpg)](g21/sunset-pavement.jpg) |
+
+Pause at 00:24. From the right shoulder the seller's eye and the flower on the cup are clearest. From the left, the customer's smile is easier to see. The small shadow directly below the saucer moves from the seller's fingers to the customer's as the weight changes hands.
+
+For a comparison with the same crowd, [watch G19 on the left and G21 on the right at sunset](g21/sunset.mp4). The walk continues past the counter to the corner. Compare the change in colour on the wall at 00:38 with the changes under the awning. The [replay notes](banasree.md#g21-lighting-and-shadows) describe the camera checks and timing runs.
+
 ## G20 painterly shading
 
 In the [daylight film](g20/day.mp4), G19 is on the left and G20 on the right. Start at 00:15 as the player steps out from under the trees. Look at the cool undersides of the crowns, the pale plaster around the windows and the lettering above the shop. At 00:24, follow the shadow along the customer's lilac sleeve to the two hands under the saucer.

@@ -147,6 +147,7 @@ struct Fixture
     Kind kind = Interior;
     int signAtlas = 0;
     float fade = 1;
+    V2 wallNormal{};
 };
 struct Mesh
 {

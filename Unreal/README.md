@@ -284,6 +284,31 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G21 lighting and shadows
+
+The outdoor camera uses solar elevation and the current cloud, rain and fog from [Atmosphere.h](Source/DhakaLife/Atmosphere.h). [DhakaMode.cpp](Source/DhakaLife/DhakaMode.cpp) warms direct light, cools the sky fill and lifts the character light at twilight. [WeatherRender.cpp](Source/DhakaLife/WeatherRender.cpp) grades highlights and shadows separately over the seasonal colour. The flat, wardrobe and overhead map keep neutral gains for those two ranges.
+
+Reflected light at the pavement is an approximation. [Stage.cpp](Source/DhakaLife/Stage.cpp) samples each facade atlas once, either side of the doorway and below the sign. Shop fixtures mix this wall colour with sunlight according to the wall's orientation and the weather. The contribution fades with the fixture and adds no specular highlight. The existing twelve outdoor light slots and two or four shadow slots still apply.
+
+[StreetContact.h](Source/DhakaLife/StreetContact.h) draws soft edges around a smaller dark patch under each shoe and tyre. The ankle height above the local surface controls the fade during a stride. The wheel patches follow the axle centres even when the body pitches under braking. At the counter, the character materials receive the final saucer position and radius in world centimetres. They darken the fingers closest to the foot of the dish. The stage clears that parameter when the exchange ends or another character reuses the mesh.
+
+Use a fresh output directory. The extra `noon` showcase starts in the flat at 11:12 and checks the gate and the handoff within two minutes of midday. The original `day` run remains a morning walk. Compare `sunset` with the [G19 recording](../docs/banasree.md#g19-banasree-showcase) and check the [G21 views](../docs/art-direction.md#g21-lighting-and-shadows) from both shoulders.
+
+```sh
+./test-native.sh --g1
+./build-mac.sh --package
+for hour in noon sunset; do
+    python3 capture-g19.py Saved/G21/after --condition "$hour"
+    python3 capture-g19.py Saved/G21/after --condition "$hour" --left
+done
+python3 capture-g19.py Saved/G21/after --condition rain-evening
+python3 capture-g8.py --profile High --output Saved/G21/grip
+python3 capture-g10.py --profile M4 --output Saved/G21/counters
+python3 capture-g15.py --profile High --output Saved/G21/districts
+python3 capture-g1.py --shoulders --output Saved/G21/timing
+python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G21/load
+```
+
 ### Shoulder camera playtest
 
 Run `python3 capture-g1.py --shoulders` for the same route under `Saved/G2`. Add `--condition day` for a shorter comparison. For a visible run use `./PlayPackaged.command -DhakaG1=day -DhakaProfile=M4 -DhakaShoulders`. The replay selects the right shoulder at home and the left on leaving the tea shop. It keeps the playable view during the outdoor handoff and adds a close-up of the player, the apartment doorway and the stairs. The driving views are unchanged. For the nine shared shots, `baseline_changes` in `summary.json` lists differences from G1 in timing, weather, traffic, character count and display geometry. It checks camera position and orientation on the drive only.

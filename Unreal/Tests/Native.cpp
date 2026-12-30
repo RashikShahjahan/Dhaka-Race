@@ -4091,7 +4091,8 @@ int main(int argc, char** argv)
                     {
                         const auto& shop = g.city.sites[id];
                         if (shop.model == light.signAtlas)
-                            matched |= (shop.point - forward(shop.yaw) * (.5f * shop.d + .22f) - door).length() < .001f;
+                            matched |= (shop.point - forward(shop.yaw) * (.5f * shop.d + .22f) - door).length() < .001f &&
+                                       (light.wallNormal + forward(shop.yaw)).length() < .0001f;
                     }
                 }
             assert(matched);

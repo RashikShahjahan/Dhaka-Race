@@ -47,6 +47,10 @@ def read_route(folder, profile, condition):
         raise ValueError('Missing moving traffic')
     if condition == 'rain' and any(float(r['rain']) < .7 for r in rows if r['leg'] == 'drive'):
         raise ValueError('Missing monsoon')
+    if condition == 'noon':
+        for row in rows:
+            if row['shot'] in ('gate', 'handoff') and not 718 <= float(row['minute']) <= 722:
+                raise ValueError('Expected the gate and handoff within two minutes of noon')
     if condition == 'rain-evening':
         for row in rows:
             if row['shot'] in ('gate', 'handoff') and not (
@@ -123,7 +127,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
     parser.add_argument('--profile', choices=G1['PROFILES'], default='High')
-    parser.add_argument('--condition', choices=(*G1['CONDITIONS'], 'rain-evening'))
+    parser.add_argument('--condition', choices=(*G1['CONDITIONS'], 'rain-evening', 'noon'))
     parser.add_argument('--left', action='store_true', help='Capture the opposite shoulder at the same exchange')
     parser.add_argument('--review', action='store_true', help='Compare existing before/ and after/ directories')
     args = parser.parse_args()

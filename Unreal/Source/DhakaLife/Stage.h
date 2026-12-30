@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Banasree.h"
+#include "Atmosphere.h"
 #include "StreetDetail.h"
 #include "AudioPreview.h"
 #include "UObject/StrongObjectPtr.h"
@@ -97,6 +98,7 @@ class FDhakaStage
         int32 WalkerPose = INDEX_NONE;
         Dhaka::Carry Carry = Dhaka::Carry::None;
         bool Bag = false;
+        bool Saucer = false;
     };
     TStrongObjectPtr<UClass> PersonBlueprint;
     TArray<TStrongObjectPtr<USkeletalMesh>> Wardrobe, Leads;
@@ -171,7 +173,8 @@ class FDhakaStage
     float Night = 0;
     FLinearColor PaintSun, PaintShade;
     void SetPaint(class UMaterialInstanceDynamic* Material) const;
-    TMap<int32, FLinearColor> SignColours;
+    Dhaka::Atmosphere::StreetLight StreetLighting{};
+    TMap<int32, FLinearColor> SignColours, WallColours;
     TArray<UPointLightComponent*> Fixtures;
     TArray<USpotLightComponent*> StreetFixtures, ShadowFixtures;
     void ReadLights();
