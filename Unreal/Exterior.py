@@ -94,16 +94,27 @@ def shader(y, name, code, pins, kind, extra):
     return expr
 
 
-# Read the instance centre in the vertex stage. Instance order can change
-# when the player turns, so a random number based on the draw index flickers.
-sources['Centre'] = node(u.MaterialExpressionObjectPositionWS, 1930)
+# Use the floor socket. The bounds change when a grille drops out at
+# distance, and instance order changes when the player turns.
+space = u.MaterialPositionTransformSource
+origin = node(u.MaterialExpressionConstant3Vector, 1850)
+sources['Centre'] = node(u.MaterialExpressionTransformPosition, 1930,
+                         transform_source_type=space.TRANSFORMPOSSOURCE_INSTANCE,
+                         transform_type=space.TRANSFORMPOSSOURCE_WORLD)
+if not edit.connect_material_expressions(origin, '', sources['Centre'], ''):
+    raise RuntimeError('Cannot transform floor socket')
 seed = shader(1110, 'Building seed', '''
-    return frac(dot(round(Centre.xyz*.01), float3(.7548777,.5698403,.43891)));
+    return frac(dot(round(Centre.xyz*.1), float3(.7548777,.5698403,.43891)));
 ''', ['Centre'], types.CMOT_FLOAT1, [])
 del sources['Centre']
 sources['BuildingSeed'] = node(u.MaterialExpressionVertexInterpolator, 2090)
 if not edit.connect_material_expressions(seed, '', sources['BuildingSeed'], ''):
     raise RuntimeError('Cannot interpolate building seed')
+
+local = node(u.MaterialExpressionPreSkinnedPosition, 1830)
+sources['KitCM'] = node(u.MaterialExpressionVertexInterpolator, 2170)
+if not edit.connect_material_expressions(local, '', sources['KitCM'], ''):
+    raise RuntimeError('Cannot interpolate facade coordinates')
 
 paint_code = (root / 'Paint.ush').read_text()
 surface = shader(-300, 'Exterior finishes', paint_code + (root / 'Exterior.ush').read_text(), sources,
@@ -132,7 +143,7 @@ mask = shader(310, 'Atlas cutout', """
 """, ['Coords', 'Palette', 'Model', 'Leaves', 'TreeFocusCM', 'ViewDepth'], types.CMOT_FLOAT1, [])
 connect(mask, 'OPACITY_MASK')
 sources['Time'] = sources['FlowTime']
-sources['Local'] = node(u.MaterialExpressionPreSkinnedPosition, 1830)
+sources['Local'] = local
 sway = shader(650, 'Tree and awning wind', """
     if (Model == 17 || Model == 18) {
         // A moving front in world centimetres. Share it across plant sizes,

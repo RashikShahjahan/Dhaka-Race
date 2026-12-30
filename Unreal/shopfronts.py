@@ -4,7 +4,7 @@ import struct
 from math import cos, sin, tau
 
 from palette import paint as P
-from streetscape import StreetKit, WOOD, IRON
+from streetscape import SHUTTER, StreetKit, WOOD, IRON
 
 # Shared with LifeTypes.h. The old 4x4 boards occupy the bottom quarter of
 # Shopfronts.png, followed by four rows of counter prints and eight of shop signs.
@@ -32,12 +32,17 @@ class Window(StreetKit):
         self.panel([(x+r*cos(i*tau/12), y-r*aspect*sin(i*tau/12), z) for i in range(12)], colour)
 
     def shutter(self, x, width, z, bottom, top, paint):
-        self.box(x, (bottom+top)/2, z, width, top-bottom, .05, paint)
+        start = len(self.xyz)
+        self.box(x, (bottom+top)/2, z, width, top-bottom, .05, (paint, SHUTTER))
         count = round((top-bottom)/.115)
         for i in range(count):
             y = top-(i+.5)*(top-bottom)/count
             self.panel([(x+a*width, y+b, z+c) for a,b,c in
-                        ((-.5,0,-.045),(-.5,.036,-.026),(.5,.036,-.026),(.5,0,-.045))], (0x91A7AB,71))
+                        ((-.5,0,-.045),(-.5,.036,-.026),(.5,.036,-.026),(.5,0,-.045))], (0x91A7AB,SHUTTER))
+        # Wear follows the guides and the pull, even on partly raised shutters.
+        # Negative U keeps the sheet and lips out of the bilingual print atlas.
+        for i, (a, b, _) in enumerate(struct.iter_unpack('<3f', self.xyz[start:]), start//12):
+            struct.pack_into('<2f', self.uv, i*8, -3.5+(a-x)/width, (b-bottom)/(top-bottom))
         self.box(x, bottom, z-.035, width, .075, .087, IRON)
         self.box(x, bottom+.08, z-.062, .28, .046, .055, BRASS)
 
@@ -220,7 +225,7 @@ def shop(index, trade, colour):
     goods.goods(trade)
     k.module(goods.arrays(),-side*.5)
     bottom = (.32,.61,1.06,1.38)[(index//2)%4]
-    k.shutter(side*1.18,.88,-.15,bottom,2.36,(0x516472,71))
+    k.shutter(side*1.18,.88,-.15,bottom,2.36,0x516472)
     for i in range(2):
         k.print_board((30+index%2) if i else 8+index%4,
                       side*(1.14+.053*i),1.94-.29*i,-.22-.012*i,.76,.38,side*(.08-.17*i))
@@ -264,7 +269,7 @@ def counters(model):
         # jewellery stands, flower pots and the tea handoff.
         edge = x+side*1.49
         bottom = 1.12+.17*((model+i)%4)
-        k.shutter(edge,.74,z+.3,bottom,2.16,(0x495663,71))
+        k.shutter(edge,.74,z+.3,bottom,2.16,0x495663)
         k.print_board(8+(model+i)%4,edge,1.92,z+.23,.66,.33,side*.07)
     return k
 

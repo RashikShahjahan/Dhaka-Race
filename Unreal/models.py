@@ -386,7 +386,9 @@ def models(data, places):
     def building_part(name):
         path = folder / (name + '.glb')
         try:
-            return glb(path, workshop=True)
+            mesh = glb(path, workshop=True)
+            buildings.classify_joinery(mesh[2])
+            return mesh
         except Exception as error:
             raise ValueError(f'Cannot bake {path}: {error}') from error
 

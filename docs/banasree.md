@@ -1422,3 +1422,32 @@ All three long frames in the standard runs occurred at the gate in daylight. M4 
 With three background workers, High monsoon reached 25.11 ms route p95, 26.23 ms on foot and 25.44 ms driving. Effects were reduced five times. Two frames exceeded 50 ms, one at the gate (58.15 ms) and one on the walk home (106.20 ms). The earlier build before the chase camera change (`initial/load`) had four stalls under the same test, peaking at 127.19 ms in the apartment. Both builds show intermittent pauses under load.
 
 One weather preview exited before logging with code −11 and passed on automatic retry. This was a startup failure, separate from frame timing.
+
+## G24 architecture
+
+[Compare ten views of G23 and G24](g24/index.html). The eight building and shop pairs use the same packaged High cameras from G11 and G13. The walking pair comes from the recording at 00:35.80. The [night drive](g24/night-G24.jpg) uses the High driving checkpoint. The full capture set also includes 16 dry and wet G15 views in Banasree, Old Dhaka, Gulshan and Hatirjheel. Their camera, time, rain and traffic records matched G23.
+
+The first pass put a line of identical dark lamps across the glass towers in Gulshan. In the [revised view](g24/gulshan-G24.jpg), the lamp position and size vary and some windows show plants, shelves or just sky. The room silhouettes are painted onto opaque windows. They give a sense of occupancy without adding occupants or changing the interior behind a playable door. The planter shapes still repeat and the finest detail fades on distant towers.
+
+[Watch G23 on the left and G24 on the right](g24/day.mp4). The daylight clip pairs 00:33–00:45 on foot with 01:16–01:28 in the car. Look for marks beside the pipe before the walker turns the corner, then check the windows above the sedan. The [full recording comparison](g24/replays.json) matched G19 and G23 for all 1,577 steps, excluding elapsed frame time and memory. The movie uses 20 frames per second and fixed effects. The timing runs below use adaptive effects without video capture.
+
+The [native checks](../Unreal/README.md#g24-architecture) covered 201 spawns, 600 approaches to 300 guide entrances, both Road 5 cameras and the dry and rainy full-day trips through reload. The bake tests check both return pipes and the step on all 16 ground floors, stable room coordinates through all three levels of detail and shutter coordinates across 32 shops and seven paired counter inserts. A player still needs to try finding Shital Tea House with the HUD hidden.
+
+### G24 packaged performance
+
+All eight standard runs met the [profile budgets](#provisional-budgets-for-the-next-graphics-pass) at 1440 × 900 on the 16 GiB Apple M4. The 13,042 recorded steps matched G19 and G23 on every field except frame time and peak memory. The older G1 camera and traffic differences remain. Times below are in milliseconds.
+
+| Profile and condition | Median | Route p95 | Foot p95 | Drive p95 | Over 50 ms | Peak MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4 daylight | 8.47 | 9.18 | 9.20 | 9.09 | 0 | 3,910 |
+| High daylight | 12.85 | 13.90 | 13.92 | 14.06 | 0 | 3,878 |
+| M4 sunset | 9.64 | 10.70 | 10.57 | 10.93 | 0 | 3,834 |
+| High sunset | 16.12 | 18.38 | 17.89 | 19.12 | 0 | 3,890 |
+| M4 night | 9.09 | 10.10 | 10.14 | 10.66 | 0 | 3,856 |
+| High night | 14.63 | 16.56 | 16.38 | 16.83 | 0 | 3,873 |
+| M4 monsoon | 8.30 | 9.27 | 9.32 | 9.19 | 0 | 3,890 |
+| High monsoon | 13.37 | 18.22 | 18.26 | 18.36 | 0 | 3,945 |
+
+Each profile had 6,261 measured intervals. M4 exceeded 16.67 ms on 22 and never exceeded 33.33 ms. High exceeded those thresholds on 1,054 and three respectively. High kept full effects throughout the standard runs. Estimated background CPU was lower than in the original G23 runs, so the faster times cannot be attributed to the new material alone. See the [frame times and load estimates](g24/performance.csv).
+
+With three background compression workers running continuously, High monsoon recorded 19.18 ms on foot and 22.31 ms driving at p95. The repeat reached 24.42 ms and 24.39 ms respectively. Peak memory rose from 3,930 to 4,020 MiB. The runs had one and three intervals over 33.33 ms respectively, with none over 50 ms and no reductions in effects. Neither run reproduced G23’s intermittent stalls. No packaged game launch failed during the final checks.

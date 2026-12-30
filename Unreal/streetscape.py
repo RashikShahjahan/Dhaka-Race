@@ -9,6 +9,8 @@ from palette import paint as P
 
 IRON, WOOD, STONE = 0x373639, 0x79422A, (0xBEAC91, 72)
 BRICK = (0xAD5439, 76)
+# M_Exterior finishes. Keep separate from ordinary plaster and painted steel.
+CONCRETE, SHUTTER, GRILLE = 83, 84, 85
 
 
 class Body:

@@ -10,7 +10,7 @@ ART = ROOT / 'Data/Art'
 sys.path.insert(0, str(ROOT))
 from models import street_modules
 from shopfronts import atlas_uv, shops, FIRST_SHOP, FIRST_COUNTER
-from streetscape import additions
+from streetscape import SHUTTER, additions
 
 
 class ShopfrontTest(unittest.TestCase):
@@ -53,6 +53,21 @@ class ShopfrontTest(unittest.TestCase):
             with self.subTest(name=name):
                 cells = self.prints(arrays)
                 points = list(struct.iter_unpack('<3f', arrays[0]))
+                # Sheet and folded lips share a single square. The bottom
+                # corners follow the pull, including both counter inserts.
+                sheet = [(x,y,u,v) for (x,y,z),tag,(u,v) in zip(
+                    points, arrays[2][3::4], struct.iter_unpack('<ff', arrays[3])) if tag == SHUTTER]
+                self.assertTrue(sheet)
+                sides = {x > 0 for x,y,u,v in sheet}
+                self.assertEqual(len(sides), 1 if model < FIRST_COUNTER else 2)
+                for side in sides:
+                    panel = [(x,y,u,v) for x,y,u,v in sheet if (x > 0) == side]
+                    xs,ys,us,vs = zip(*panel)
+                    for value, expected in zip((min(us),max(us),min(vs),max(vs)), (-4,-3,0,1)):
+                        self.assertAlmostEqual(value, expected, places=5)
+                    for x,y,u,v in panel:
+                        self.assertAlmostEqual(u+4, (x-min(xs))/(max(xs)-min(xs)), places=5)
+                        self.assertAlmostEqual(v, (y-min(ys))/(max(ys)-min(ys)), places=5)
                 if model < FIRST_COUNTER:
                     self.assertEqual({c for c in cells if c >= 32}, {32 + model - FIRST_SHOP})
                     self.assertTrue({30, 31} & cells)

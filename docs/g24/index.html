@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Road 5 · Dhaka Life</title>
+<style>
+*{box-sizing:border-box}
+body{margin:1.4rem auto;padding:0 1rem;max-width:1200px;background:#fff6e2;color:#2b2941;font:16px/1.5 system-ui}
+header,nav,footer{display:flex;align-items:center;gap:.6rem 1rem;flex-wrap:wrap}
+h1{font:600 clamp(1.9rem,4vw,3.2rem) Georgia,serif;margin:0 auto 0 0}
+nav{margin:1rem 0}
+small{color:#755438;font-weight:600;letter-spacing:.07em}
+button,select{font:inherit;border:1px solid #b6a48e;border-radius:.45rem;background:#fffbef;padding:.42rem .75rem;cursor:pointer;color:inherit;max-width:100%}
+button{background:#12574c;color:#fff;border-color:#12574c}
+button:hover{background:#194339}
+label{display:flex;align-items:center;gap:.6rem;min-width:0}
+figure{margin:0;position:relative;overflow:hidden;background:#2b2941;--split:50%;border-radius:.6rem}
+img{display:block;width:100%;aspect-ratio:8/5}
+#old{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+figure:after{content:'';position:absolute;left:var(--split);top:0;height:100%;width:2px;background:#fff6e2}
+footer{flex-wrap:nowrap;padding-top:.7rem;font-weight:650}
+input{accent-color:#12574c;flex:1;min-width:0;cursor:ew-resize}
+a{color:#12574c;text-underline-offset:.16em}
+#note{flex:1;margin:0;min-width:min(100%,17em)}
+@media(max-width:720px){#note{flex-basis:100%}label{flex:1}header{display:block}select{min-width:0}}
+</style>
+<header><h1>Behind the grilles</h1><small>DHAKA LIFE &nbsp; / &nbsp; MAC HIGH &nbsp; / &nbsp; 1440 × 900</small></header>
+<nav aria-label="Facade comparisons">
+<label>View <select id="view">
+<optgroup label="Road 5">
+<option value="garden" data-note="Look above the planters at the different curtains and the colour of the bricks between the windows.">Garden apartments</option>
+<option value="plaster" data-note="Compare the pale render between the grilles and the rooms visible behind the ironwork.">Weathered plaster</option>
+<option value="frame" data-note="Follow the joints up the brick infill to the open concrete frame.">Building site</option>
+<option value="drain" data-note="On the left, follow the pipe down the return wall to the pavement.">Walking past the drain</option>
+<option value="night" data-note="Look through the wires at the lamp on the left, then compare the light above the tea house.">Driving after dark</option>
+</optgroup>
+<optgroup label="At the entrance">
+<option value="cycles" data-note="Look at the worn edges of the roller shutter beneath the notice and the step beside the glass doors.">Cycle shop</option>
+<option value="florist" data-note="Compare the foot of the double doors with the concrete below the two counters.">Flower shop</option>
+</optgroup>
+<optgroup label="Across Dhaka">
+<option value="old" data-note="Check the effect of the grilles on the view of the rooms behind them.">Old Dhaka</option>
+<option value="gulshan" data-note="Compare the neighbours on either side of the garden balconies.">Gulshan</option>
+<option value="lake" data-note="Follow the rows of small windows around the water.">Hatirjheel</option>
+</optgroup>
+</select></label>
+<button id="toggle" type="button">Toggle view</button>
+<p id="note" aria-live="polite"></p>
+</nav>
+<figure><img id="now" alt=""><img id="old" alt=""></figure>
+<footer><a id="before">G23</a><input id="split" type="range" aria-label="Amount of G23 visible" value="50"><a id="after">G24</a></footer>
+<p>Slide left for G24 or open either label for the full image. <a href="day.mp4">Watch the walk and drive</a> with G23 on the left and G24 on the right. <a href="performance.csv">Frame times</a></p>
+<script>
+const get = id => document.getElementById(id)
+function reveal(value) {
+    get('split').value = value
+    document.querySelector('figure').style.setProperty('--split',value+'%')
+}
+function update() {
+    const option = get('view').selectedOptions[0]
+    for (const [key,link,version] of [['old','before','G23'],['now','after','G24']]) {
+        get(link).href = get(key).src = option.value+'-'+version+'.jpg'
+        get(key).alt = option.textContent+' · '+version
+    }
+    get('note').textContent = option.dataset.note
+    reveal(50)
+}
+get('view').onchange = update
+get('toggle').onclick = () => reveal(get('split').value >= 50 ? 0 : 100)
+get('split').oninput = event => reveal(event.target.value)
+update()
+</script>
+</html>

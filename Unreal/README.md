@@ -284,6 +284,29 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G24 architecture
+
+[Compare the facades](../docs/g24/index.html) at the G11 building cameras and G13 shop entrances. The [Road 5 comparison](../docs/g24/day.mp4) follows the walker past the downpipe, then the car between the balconies. See the [packaged results](../docs/banasree.md#g24-architecture).
+
+[buildings.py](buildings.py) identifies the Blender stone and steel swatches before the district repaint. [Exterior.ush](Exterior.ush) uses finish 83 for concrete, 84 for shop shutters and 85 for enamelled steel. Plaster, brick and glazing keep 72, 76 and 78. Preserve the tag on all corners of each triangle. [shopfronts.py](shopfronts.py) maps each shutter and its folded lips to U from −4 to −3 and V from the pull at 0 to the lintel at 1. Printed panels keep their positive atlas coordinates.
+
+[Exterior.py](Exterior.py) transforms the origin of each floor instance to world space to seed its rooms. The integer part of a pane’s V selects the bay within that floor. Keep the same bay order across detail levels. The surface receives the unscaled mesh position in centimetres. In Unreal, X runs into the lot, Y across it and Z up. If the Blender kit changes, check the return pipe at depth 5.87 and the 0.22-high step against the shader and [bake tests](Tests/test_bake.py).
+
+Run from this directory with new output folders. Check the editor and cook logs for shader failures because the Mac package can build with a fallback material. For a timed comparison, add `--before Saved/G23/timing` to the first `capture-g1.py` command if that folder is available.
+
+```sh
+python3 -m unittest discover -s Tests -p 'test_*.py'
+./test-native.sh
+./test-native.sh --g1
+./test-native.sh --g10
+./build-mac.sh --package
+python3 capture-g24.py Saved/G24/after
+python3 capture-g15.py --output Saved/G24/districts
+python3 capture-g19.py Saved/G24/motion --condition day
+python3 capture-g1.py --shoulders --output Saved/G24/timing
+python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --repeat 2 --output Saved/G24/load
+```
+
 ### G23 vegetation
 
 Ten species share two collision footprints. [Streetscape.cpp](Source/DhakaLife/Streetscape.cpp) chooses trees by planted position and district. The three Road 5 trees framing the tea shop and junction and the Gulshan krishnachura in the G18 study keep their species. The map, save format and planted positions are unchanged.

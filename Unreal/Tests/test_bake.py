@@ -17,6 +17,7 @@ import world
 from bake import appearance, bake, digest, FABRICS, TRIM
 from palette import paint, repaint
 import buildings
+from streetscape import CONCRETE, GRILLE
 from models import SPECIES, STREET, food_props, glb, shop_props, street_lods, street_modules, traffic_parts
 
 
@@ -438,7 +439,9 @@ class BakeTest(unittest.TestCase):
 
     def test_building_kit(self):
         def load(name):
-            return glb(ROOT/'Data/Art/Blender'/(name+'.glb'), workshop=True)
+            mesh = glb(ROOT/'Data/Art/Blender'/(name+'.glb'), workshop=True)
+            buildings.classify_joinery(mesh[2])
+            return mesh
 
         def bounds(mesh):
             xyz, normals, colors, uv, _, indices, _, _ = mesh
@@ -465,6 +468,17 @@ class BakeTest(unittest.TestCase):
             bottom,top = (.865,.932) if old else (.753,.903)
             for level in range(3):
                 mesh = buildings.assemble({name:base}, [(name,0,0,0,1)], level)
+                self.assertIn(CONCRETE, mesh[2][3::4])
+                # Verify the anchors for Exterior.ush on both returns and
+                # on the raised entry. A changed kit needs matching wear.
+                vertices = list(zip(struct.iter_unpack('<3f',mesh[0]), mesh[2][3::4]))
+                if level < 2:
+                    for side in (-1, 1):
+                        pipe = [z for (x,y,z),tag in vertices if tag == GRILLE and side*x > 7.28 and z > 5]
+                        self.assertAlmostEqual((min(pipe)+max(pipe))/2, 5.87, places=4)
+                step = [(x,z) for (x,y,z),tag in vertices
+                        if tag == CONCRETE and abs(y-.22) < .001 and z < -6]
+                self.assertTrue(any(x < -7 for x,z in step) and any(x > 7 for x,z in step))
                 uv = list(struct.iter_unpack('<2f',mesh[3]))
                 signs = [(round(u,4),round(v,4)) for u,v in uv if v > .75]
                 for left,right in bands:
@@ -519,6 +533,12 @@ class BakeTest(unittest.TestCase):
                         panes.setdefault(int(v), set()).add((u, v-int(v)))
                 self.assertEqual(len(panes), len(list(buildings.course(
                     list(buildings.FAMILIES)[variant//4], variant%4)))-1)
+                if level == 0:
+                    original_panes = panes
+                    self.assertIn(GRILLE, mesh[2][3::4])
+                else:
+                    self.assertEqual(panes, original_panes)
+                self.assertIn(CONCRETE, mesh[2][3::4])
                 for corners in panes.values():
                     self.assertEqual(corners, {(x, y) for x in (-4, -3) for y in (.0625, .9375)})
                 x, y, z = bounds(mesh)

@@ -4,6 +4,18 @@
 
 *Concept art for [the graphics roadmap](../ROADMAP.md#graphics-roadmap). G1 established the palette and shop canopies. G2 brought in softer light and painted surfaces. G3 changed character shapes. G4 and G5 carried the rounded edges and painted details into buildings and transport. G6 extended them to the street and waterfront. G7 brought them indoors, down to the flower on a teacup. In G8, watch that cup change hands. In G9, look for the flower again on the phone and bag.*
 
+## G24 architecture
+
+[Slide between G23 and G24](g24/index.html). Start at the garden apartments on Road 5. The green planters repeat across the front. Above them, a blind catches the morning light in one room while the next window reflects blue sky. Look for the paler edges of the bricks between the windows.
+
+| G23 · Gulshan | G24 · Same floor and camera |
+| --- | --- |
+| [![Blue glass around the garden balconies](g24/gulshan-G23.jpg)](g24/gulshan-G23.jpg) | [![Drawn curtains, plants and lamps behind the glass](g24/gulshan-G24.jpg)](g24/gulshan-G24.jpg) |
+
+In [Old Dhaka](g24/old-G24.jpg), follow the iron diamonds across the front of the building. The bright metal still outlines each diamond. The darker bars pick up a cooler highlight. At the [flower shop](g24/florist-G24.jpg) look below the handles for scuff marks on the double doors and a worn strip across the step.
+
+[Watch Road 5 from the pavement and the car](g24/day.mp4). G23 is on the left and G24 on the right. The camera passes a downpipe just beyond the tea shop. Watch how the stain widens below the lowest clip, then look across the street at the first floor. At 00:12 the view switches to the drive between the balconies. See the [playtest notes and frame times](banasree.md#g24-architecture).
+
 ## G23 vegetation
 
 [Compare the Gulshan tree with G18](g23/index.html). Follow the forks past the blue Natun Bazaar sign. The branches now separate into fans of green with patches of sky and orange flowers between them. Check the [same view in rain](g23/gulshan-rain.jpg). Open the wind studies in the viewer and switch frames to see the leaves and grass move one second apart.

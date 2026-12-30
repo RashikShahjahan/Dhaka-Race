@@ -6,7 +6,16 @@ import struct
 
 import rooftops
 from palette import paint as P
-from streetscape import StreetKit
+from streetscape import CONCRETE, GRILLE, STONE, StreetKit
+
+
+def classify_joinery(paint):
+    """Identify the Blender library's stone and steel before district repainting."""
+    swatches = {(*STONE[0].to_bytes(3, 'big'), STONE[1]): CONCRETE,
+                (0x35, 0x46, 0x4B, 71): GRILLE}
+    for i, rgba in enumerate(struct.iter_unpack('4B', paint)):
+        if rgba in swatches:
+            paint[4*i+3] = swatches[rgba]
 
 # Two bay counts followed by the original Blender wall and accent swatches.
 FAMILIES = {
@@ -278,7 +287,7 @@ def infill(kit, level, variant, side, bay, steps):
 def construction_row(level, variant):
     """An open concrete frame with partly laid brickwork above a working shop."""
     kit = StreetKit()
-    concrete = (0xACA192, 72)
+    concrete = (0xACA192, CONCRETE)
     kit.box(0, .095, 0, 15, .19, 15, concrete)
     # Carry the roof extension's column grid down to the slab.
     for z in (-6.53, 6.53):
@@ -343,8 +352,8 @@ def weathered_row(parts, level, variant):
 
 def rear_grille(kit, x, pattern):
     """Three welded designs between the sill and lintel of a Return bay."""
-    iron = (0x354B47, 71)
-    enamel = ((0xD3AC68, 0xACC3A4, 0xDB9258)[pattern], 71)
+    iron = (0x354B47, GRILLE)
+    enamel = ((0xD3AC68, 0xACC3A4, 0xDB9258)[pattern], GRILLE)
     for y in (.85, 1.26, 1.98, 2.40):
         kit.box(x, y, 7.69, 2.17, .045, .055, iron)
     for j in range(5):

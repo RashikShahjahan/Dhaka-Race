@@ -138,27 +138,115 @@ float room = frac(52.982*frac(dot(floor(rooms),float2(.06711,.00584))+BuildingSe
 float cool = smoothstep(.012,.061,texel.b-texel.r);
 float amber = smoothstep(.085,.34,texel.r-texel.b)*smoothstep(.076,.29,texel.g);
 float glazing = tag == 78 ? 1 : lobby ? saturate(cool+amber) : 0;
-float metal = Model == 20 || tag == 71 || tag == 74 ? 1 : 0;
-float upright = face.z < max(face.x,face.y) ? 1 : 0;
-float wallMask = ((building && !signBand && Coords.y<.91) || tag==72 || tag==76)
+// Work in the kit's own axes (Stage::Axis maps depth, width, height to
+// Unreal X,Y,Z). A rotated or stretched lot keeps level courses and the
+// same weather marks when it swaps detail meshes.
+float3 kit = KitCM*.01;
+float3 plane = abs(cross(ddx(kit),ddy(kit)));
+bool flank = plane.y > plane.x;
+float2 elevation = float2(flank ? kit.x : kit.y,kit.z);
+float upright = plane.z < max(plane.x,plane.y) ? 1 : 0;
+float2 span = fwidth(elevation);
+float closePaint = 1-smoothstep(.025,.14,max(span.x,span.y));
+float broken = .60*fine.g+.40*patch.g;
+float brush = smoothstep(.43,.50,broken)+.5*smoothstep(.61,.68,broken)-.78;
+
+// The rolls have their own local square, independent of the posters and
+// the height at which a shopkeeper has stopped the shutter.
+if (tag == 84) {
+    float2 sheet = float2(Coords.x+4,Coords.y);
+    float rail = min(sheet.x,1-sheet.x);
+    float grip = length((sheet-float2(.5,.06))*float2(1,1.85));
+    float scrape = 1-smoothstep(.05,.154,rail+.08*stain);
+    scrape += 1-smoothstep(.11,.28,grip+.16*stain);
+    float rust = saturate(scrape)*smoothstep(.38,.59,broken+.19*grain)*closePaint;
+    float3 enamel = base*(.90+.19*brush+.23*sheet.y);
+    enamel = lerp(enamel,float3(.28,.10,.047),rust*.83);
+    OutMETALLIC = .45-.3*rust;
+    OutROUGHNESS = .46+.27*rust-.09*Damp;
+    return enamel*(1-.12*Weather.g);
+}
+
+float metal = Model == 20 || tag == 71 || tag == 74 || tag == 85 ? 1 : 0;
+float wallMask = ((building && !signBand && Coords.y<.91) || tag==72 || tag==76 || tag==83)
                  ? (1-glazing)*upright : 0;
-// Painted plaster has broad washes and a narrow damp edge at pavement
-// level. Give exposed brick a softer mortar line, never over signage.
-float dampBase = wallMask*(1-smoothstep(.012,.09+.04*patch.g,pos.z));
-float3 wall = base*(1+.045*stain-.11*dampBase*(.25+.75*Weather.g));
-float2 cells = uv*float2(16,35);
-cells.x += .5*fmod(abs(floor(cells.y)),2);
+float3 wall = base*(1+.045*stain);
+float wear = 0;
+if (wallMask > 0 || tag == 83 || lobby) {
+    // Limewash and trowel marks. Cast concrete has cooler aggregate,
+    // uneven horizontal board joints and occasional dark air holes.
+    float3 wash = 1+brush*float3(.107,.09,.066)+.09*stain;
+    if (tag == 83) {
+        float joint = abs(frac(kit.z*2.5+.041*stain)-.5);
+        float seam = (1-smoothstep(.014,.056,joint))*upright;
+        float pits = smoothstep(.17,.32,-grain);
+        wash = float3(.91,.94,.98)*(.99+.16*brush-.17*seam*closePaint-.29*pits);
+    }
+    wall *= lerp(1,wash,tag==83 ? 1 : wallMask);
+
+    if (Model <= 16) {
+        // Ground returns have a downpipe at depth 5.87, with clips at
+        // .62, 1.68 and 2.82. Ochre tails and a wider damp foot stay on
+        // the backing wall, clear of glass, signs and the pipe itself.
+        float height = kit.z;
+        if (tag == 83 && flank && abs(kit.y) > 7.2) {
+            float foot = 1-smoothstep(.20,1.06,height);
+            float tail = (height < .62 ? .62 : height < 1.68 ? 1.68 : 2.82)-height;
+            float pipeDistance = abs(kit.x-5.87+.076*stain);
+            float trail = (1-smoothstep(.09,.28+.33*foot,pipeDistance+.10*brush))
+                          *smoothstep(-.08,.09,2.82-height)*(1-.33*saturate(tail));
+            wear = trail*saturate(.58+.29*brush+.32*foot);
+            wall *= 1-wear*float3(.33,.32,.48)*(.83+.45*Damp);
+        }
+        // A pale, rubbed path across the threshold below the double doors.
+        // The outside lip chips through to the darker cement underneath.
+        float jamb = Model >= 14 ? 1.96 : Model >= 8 ? 1.18 : 1.45;
+        float path = 1-smoothstep(jamb-.39,jamb+.32,abs(kit.y)+.26*brush);
+        if (tag == 83 && kit.x < -6 && height < .23) {
+            float chip = smoothstep(.48,.65,broken+.19*grain)*closePaint;
+            wall = lerp(wall,float3(.77,.63,.45),.46*path*(1-upright));
+            wall *= 1-path*.39*chip*upright;
+        }
+        if (building && !signBand) {
+            float kick = 1-smoothstep(.24,.60,height+.23*stain);
+            float touch = 1-smoothstep(.10,.43,length(float2(abs(kit.y)-.15,height-1.19)));
+            wear = saturate(path*kick+.65*touch)*smoothstep(.26,.62,broken+.21*grain);
+        }
+        if (building) wall = lerp(wall,float3(.26,.18,.12),.36*wear);
+        wall *= 1-.24*wallMask*(1-smoothstep(.04,.35+.17*brush,height));
+    }
+}
+
+// Half bond, with uneven fired faces and a pale upper arris. Fade the
+// joints by their projected width before they become subpixel.
+float2 cells = elevation*float2(2.94,20./2.71);
+cells.y -= .19*20./2.71;
+float bondFade = 1-smoothstep(.21,.92,max(span.x*2.94,span.y*20./2.71));
+cells.x += frac(floor(cells.y)*.5);
 float2 edge = abs(frac(cells)-.5);
-float mortar = smoothstep(.402,.498,max(edge.x,edge.y));
-float bond = tag == 76 ? detail : (Model>=14 && Model<=16 ? .46*detail*wallMask : 0);
-float fired = frac(52.982*frac(dot(floor(cells),float2(.06711,.00584))));
-float3 brick = (tag==76 ? base : float3(.57,.217,.128))*(.92+.16*fired);
-wall = lerp(wall,lerp(brick,float3(.62,.42,.29),.5*mortar),bond);
+float mortar = smoothstep(.416,.497,max(edge.x,edge.y)+.046*stain);
+float bond = tag == 76 ? upright : (Model>=14 && Model<=16 ? .46*wallMask : 0);
+if (bond > 0) {
+    float fired = frac(52.982*frac(dot(floor(cells),float2(.06711,.00584))+BuildingSeed))-.5;
+    float3 brick = tag==76 ? wall : float3(.57,.217,.128);
+    float3 clay = brick*(1+fired*float3(.36,.49,.57));
+    clay += .049*smoothstep(.29,.44,frac(cells.y)-.5)*(1-mortar);
+    float3 lime = lerp(brick,float3(.63,.51,.39),.62);
+    wall = lerp(wall,lerp(lerp(brick,lime,.15),lerp(clay,lime,mortar),bondFade),bond);
+}
+bond *= bondFade;
 // Leave printed bands, the emissive lenses and the atlas cutouts alone.
 float3 reflectedRay = reflect(-EyeDir,paintNormal);
 if (tag == 74)
     wall = washPaint.brass(wall,reflectedRay);
-else if (metal > 0)
+else if (tag == 85) {
+    // Blue-black enamel keeps a narrow sunward stroke. Warm primer
+    // shows through where rain collects along the lower bars.
+    float lower = 1-smoothstep(.55,1.39,kit.z);
+    float chip = smoothstep(.62,.74,broken+.12*grain)*(.27+.63*lower)*closePaint;
+    wall = lerp(wall*(.74+.19*brush),float3(.31,.108,.039),chip);
+    wall += float3(.095,.105,.092)*smoothstep(.27,.82,washPaint.facing)*Strength;
+} else if (metal > 0)
     wall *= .86+.23*smoothstep(-.11,.18,washPaint.facing)*Strength;
 else
     wall *= lerp(1,washPaint.plaster(),wallMask);
@@ -166,31 +254,78 @@ float3 unitFace = face/max(length(face),1.e-12);
 float grazing = pow(1-saturate(dot(unitFace,abs(EyeDir))),3);
 float3 glass = base*float3(.78,.94,1.02)+float3(.024,.058,.087)*(1-Night);
 glass += (float3(.058,.105,.16)*grazing + washPaint.window(reflectedRay)*(.5+.5*grazing))*(1-.86*Night);
-// Recess shadows, fabric folds and partially drawn blinds sit in local
-// window space. Their frequency fades out before the slats become subpixel.
+// The same room key selects decor at noon and after dark. A low-frequency
+// lining survives at distance while folds, slats and objects fade away.
 float2 border = min(paneUV,1-paneUV);
-float reveal = smoothstep(0,.105,min(border.x,border.y));
-float paneDetail = 1-smoothstep(.018,.075,max(fwidth(Coords.x),fwidth(Coords.y)));
-float pattern = frac(room*17.41);
-float blind = smoothstep(.82-.48*pattern,.84-.48*pattern,paneUV.y);
-float slat = .52+.12*cos(56.55*paneUV.y);
-float drape = 1-smoothstep(.08+.22*pattern,.105+.22*pattern,border.x);
-float folds = .61+.11*sin(36*paneUV.x);
-float shade = (pattern < .49 ? blind*slat : drape*folds)*paneDetail;
+float reveal = smoothstep(0,.115,min(border.x,border.y));
+float pixel = max(fwidth(Coords.x),fwidth(Coords.y)/.875);
+float paneDetail = 1-smoothstep(.018,.078,pixel);
 float transmission = 1;
 if (pane) {
-    float sky = smoothstep(.22,.85,paneUV.y+.28*EyeDir.z+.09*stain);
-    glass *= .73+.27*reveal;
-    glass += (1-Night)*float3(.105,.15,.185)*sky*(.7+.3*grazing);
-    glass = lerp(glass,float3(.32,.265,.187),shade*.56);
-    transmission = (.48+.52*reveal)*(1-.82*shade)*(.51+.69*paneUV.y);
+    float pattern = frac(room*17.41);
+    float fabric = frac(room*8.73);
+    float2 p = paneUV;
+    if (frac(room*27.3) < .5) p.x = 1-p.x;
+    float sky = smoothstep(.22,.85,p.y+.28*EyeDir.z+.09*stain);
+    glass *= (.57+.39*reveal)*(.74+.39*fabric);
+    glass += (1-Night)*float3(.075,.12,.155)*sky*(.7+.3*grazing);
+    float3 lining = fabric < .32 ? float3(.52,.24,.14) :
+                    fabric < .69 ? float3(.53,.42,.27) : float3(.085,.31,.31);
+    float shade = 0;
+    if (pattern < .34) {
+        float hem = .86-1.72*pattern;
+        shade = smoothstep(hem-.025,hem+.025,p.y)*(.76+.16*cos(56.55*p.y)*paneDetail);
+    } else if (pattern < .81) {
+        float tie = .095*smoothstep(.02,.56,abs(p.y-.39));
+        float left = .13+.28*fabric+tie;
+        float right = .92-.16*pattern-tie;
+        shade = (1-smoothstep(left-.025,left+.025,p.x)+smoothstep(right-.025,right+.025,p.x))
+                *(.74+.15*sin(47*p.x+4*tie)*paneDetail);
+    }
+    shade *= reveal*(.64+.36*paneDetail);
+    // Scatter independently of the blinds. Using successive multiples
+    // of the same room value left diagonal rows of identical lamps.
+    float key = frac(.137*floor(Coords.y)+BuildingSeed);
+    key *= key+19.19;
+    float prop = frac(key*key);
+    float size = .70+.37*frac(key*3.87);
+    float2 obj = (p-float2(.55+.24*frac(key*6.73),.14))/size;
+    float ink = 0;
+    if (prop < .105) {
+        // A tapered shade on a table lamp, with a separate stem and foot.
+        float x = abs(obj.x);
+        float shadeWidth = .124-.36*(obj.y-.27);
+        ink = (1-smoothstep(shadeWidth,shadeWidth+.018,x))
+              *smoothstep(.25,.275,obj.y)*(1-smoothstep(.41,.43,obj.y));
+        ink = max(ink,(1-smoothstep(.014,.032,x))*(1-smoothstep(.25,.28,obj.y)));
+        ink = max(ink,(1-smoothstep(.10,.12,x))*(1-smoothstep(.03,.06,obj.y)));
+    } else if (prop < .25) {
+        // A low bookshelf with a broken line of book spines.
+        float book = floor(p.x*13);
+        float h = .16+size*(.09+.14*frac(book*.618+room));
+        ink = (1-smoothstep(h,h+.026,p.y))*smoothstep(.14,.16,p.x)*(1-smoothstep(.46,.48,p.x));
+    } else if (prop < .41) {
+        // Three leaves fan out above a tapered pot on the sill.
+        float pot = 1-smoothstep(.074,.095,abs(obj.x)-.17*obj.y);
+        obj.y -= .13;
+        float2 leaf = float2(abs(obj.x)-obj.y*.66,obj.y-.11)*float2(23,9);
+        float2 tip = float2(obj.x,obj.y-.15)*float2(28,6);
+        float foliage = 1-smoothstep(.75,1.25,min(dot(leaf,leaf),dot(tip,tip)));
+        ink = max(pot*(1-smoothstep(-.02,.01,obj.y)),foliage);
+    }
+    ink = max(ink,(1-smoothstep(.13,.155,p.y))*step(prop,.41))*paneDetail*reveal;
+    glass = lerp(glass,float3(.028,.046,.055),(.42+.27*fabric)*ink);
+    glass = lerp(glass,lining,.68*shade*(1-.64*Night));
+    transmission = (.35+.65*reveal)*(1-.84*shade)*(1-.89*ink)*(.56+.64*p.y);
 }
+glass = lerp(glass,float3(.31,.24,.17),.38*wear);
 // Broad satin highlights on painted metal. Glass and brass keep a
 // clearer highlight, even on a wet facade.
 float2 mortarSlope = sign(frac(cells)-.5)*smoothstep(.36,.46,edge)*(1-mortar);
 float rough = lerp(.83,.59,Weather.g)+.038*stain;
 rough = lerp(rough,.92-.105*Damp+.018*stain,wallMask);
 OutROUGHNESS = lerp(lerp(rough,tag==74 ? .32-.05*Damp : .51,metal),.22-.04*Damp,glazing);
+OutROUGHNESS = lerp(OutROUGHNESS,.69,wear);
 OutMETALLIC = metal*(tag==74 ? .70 : .38);
 float2 surface = .054*bumps + mortarSlope*bond*.12;
 OutNORMAL = normalize(float3(surface*(1-glazing),1));

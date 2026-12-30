@@ -2,14 +2,14 @@
 import math
 import random
 
-from streetscape import IRON, WOOD, StreetKit, roof
+from streetscape import CONCRETE, IRON, WOOD, StreetKit, roof
 
 
 def construction(far):
     """Unfinished deck in place of the Frame family's finished parapet."""
     kit = StreetKit()
     box, tube = kit.box, kit.tube
-    cement, steel = (0xAFA291, 72), (0x6E3826, 71)
+    cement, steel = (0xAFA291, CONCRETE), (0x6E3826, 71)
     box(0, .11, 0, 15.12, .22, 15.12, cement)
     # The far row of columns has been poured and stripped. The near edge
     # still has tied starter bars projecting out of short column stubs.
