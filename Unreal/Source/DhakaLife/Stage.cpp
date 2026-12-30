@@ -3,6 +3,8 @@
 #include "CastPortrait.h"
 #include "Apartment.h"
 #include "StreetContact.h"
+#include "StreetDetail.h"
+#include "Misc/App.h"
 #include "RHITypes.h"
 #include "RoomLayout.h"
 #include "Serving.h"
@@ -200,6 +202,7 @@ void FDhakaStage::ReadGeometry(int32 Id)
         M.Colors.ContainsByPredicate([](FColor C) { return C.A == 201; });
     auto GlassGroup = Glazed ? Builder.AppendPolygonGroup(TEXT("Glazing")) : Group;
     TArray<FVertexInstanceID> Instances;
+    Instances.Reserve(M.Points.Num());
     for (int32 I = 0; I < M.Points.Num(); ++I)
     {
         auto Instance = Builder.AppendInstance(Builder.AppendVertex(M.Points[I]));
@@ -236,6 +239,12 @@ void FDhakaStage::ReadGeometry(int32 Id)
     M.Instances->SetMobility(EComponentMobility::Movable);
     M.Instances->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     M.Instances->SetCanEverAffectNavigation(false);
+    // Exterior.py bends only trees and awnings. Rigid facade modules
+    // share that material but never need its wind deformation.
+    const int32 Model = Dhaka::streetModel(Id);
+    if (Dhaka::buildingModule(Id) || Dhaka::streetAddition(Id) ||
+        (Model >= 8 && Model <= 16) || Model == 20)
+        M.Instances->SetEvaluateWorldPositionOffset(false);
     M.Instances->SetStaticMesh(Mesh);
     M.Instances->RegisterComponent();
     M.DiscardBuffers();
@@ -267,6 +276,11 @@ void FDhakaStage::PrepareStreet(bool Loading)
                 if (CityData.images.count(Id))
                     StreetTextures.AddUnique(Id);
             StreetTextures.Add(-2);
+            // A counter can introduce several detailed dishes in one frame.
+            // Build their shared meshes before gameplay, including drinks
+            // that first appear when the player sits down.
+            for (int32 Id = Food::First; Id <= Food::Last; ++Id)
+                Queue(Id);
             // Shared vehicles, trees, street furniture and shop fittings.
             for (const auto& Entry : CityData.meshes)
             {
@@ -345,6 +359,8 @@ void FDhakaStage::PrepareStreet(bool Loading)
         Game.scene.cachedRoads.push_back(Tile);
         DrawInstance({Tile->road, 0, 1, {}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}});
     }
+    if (!Loading)
+        PrepareCrowd(Deadline);
 }
 
 void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
@@ -645,7 +661,7 @@ void FDhakaStage::UpdateHeadlights()
         }
         Beams.Sort([](const FBeam& A, const FBeam& B) { return A.Distance < B.Distance; });
     }
-    const int32 Count = FMath::Min(Beams.Num(), Game.performanceMode ? 2 : 6);
+    const int32 Count = FMath::Min(Beams.Num(), ReducedEffects ? 2 : 6);
     while (Headlights.Num() < Count)
     {
         auto* Light = NewObject<USpotLightComponent>(WorldRoot);
@@ -680,8 +696,13 @@ void FDhakaStage::UpdateHeadlights()
 void FDhakaStage::UpdateReflections()
 {
     CSV_SCOPED_TIMING_STAT_GLOBAL(DhakaReflections);
+    auto& Post = Camera->GetCameraComponent()->PostProcessSettings;
+    Post.ScreenSpaceReflectionQuality = 70.f;
     if (Game.avatar.inside || Game.avatar.room || Game.menus.panel == Dhaka::Panel::Wardrobe || Game.avatar.zoom > 28)
+    {
+        LastReflectionTime = -1;
         return;
+    }
     auto* Terrain = CastChecked<UMaterialInstanceDynamic>(Materials.FindChecked(1026).Get());
     auto* Street = CastChecked<UMaterialInstanceDynamic>(Road.Get());
     const bool Enabled = !Game.performanceMode && !Game.scene.camera.Ortho;
@@ -689,11 +710,20 @@ void FDhakaStage::UpdateReflections()
     const auto& Weather = Game.sim.weather;
     // Daylight needs a capture only when pools have formed. Thin damp
     // asphalt uses sky lighting until shop signs come on.
-    const bool WetStreet = Enabled && (Weather.puddles > .08f || (Night > 0 && Weather.wetness > .01f));
+    // Under pressure use the road shader's sky and ripple fallback instead
+    // of rendering a second city view. A visible river still needs its view.
+    const bool WetStreet = Enabled && (!ReducedEffects || River) && (Weather.puddles > .08f || (Night > 0 && Weather.wetness > .01f));
+    // The mirror already supplies the glossy road image. Keep screen-space
+    // highlights without tracing the extra rough reflection rays as well.
+    if (WetStreet)
+        Post.ScreenSpaceReflectionQuality = 50.f;
     Terrain->SetScalarParameterValue(TEXT("MirrorEnabled"), River ? 1.f : 0.f);
     Street->SetScalarParameterValue(TEXT("MirrorEnabled"), WetStreet ? 1.f : 0.f);
     if (!River && !WetStreet)
+    {
+        LastReflectionTime = -1;
         return;
+    }
     if (!Reflection)
     {
         Reflection = NewObject<USceneCaptureComponent2D>(WorldRoot);
@@ -727,25 +757,40 @@ void FDhakaStage::UpdateReflections()
     Eye.Z = 200 * Plane - Eye.Z;
     Angle.Pitch *= -1;
     const float Fov = Camera->GetCameraComponent()->FieldOfView;
-    // Ripples still move every frame. Only reuse an image if the projection
-    // is unchanged, so the opposite bank stays registered while walking.
     // The test taxi moves while the simulation clock is paused.
     const float Now = LightingPreview ? SmokeFrame / 30.f : Game.scene.seconds;
-    if (Now >= LastReflectionTime && Now - LastReflectionTime < 1.f / 24 && Target->SizeY == Height &&
-        Reflection->GetComponentLocation().Equals(Eye, .001) &&
-        Reflection->GetComponentRotation().Equals(Angle, .001) && Fov == Reflection->FOVAngle)
-        return;
+    const float Age = Now - LastReflectionTime;
+    if (LastReflectionTime >= 0 && Age >= 0 && River == LastReflectionRiver &&
+        Weather.flash == LastReflectionFlash && Target->SizeY == Height && Fov == Reflection->FOVAngle)
+    {
+        const auto PreviousEye = Reflection->GetComponentLocation();
+        const auto PreviousAngle = Reflection->GetComponentRotation();
+        if (Age < 1.f / 24 && PreviousEye.Equals(Eye, .001) && PreviousAngle.Equals(Angle, .001))
+            return;
+        // Road.ush perturbs and blurs the mirror. Allow a single frame of
+        // reuse for small movements, with fresh ripples and SSR every frame.
+        // Keep the far bank registered exactly whenever water is visible.
+        if (!River && GFrameCounter == LastReflectionFrame + 1 &&
+            Dhaka::reuseStreetFrame(FApp::GetDeltaTime(), Age) &&
+            FVector::DistSquared(PreviousEye, Eye) <= 3.5 * 3.5 && PreviousAngle.Equals(Angle, .2))
+            return;
+    }
     if (Target->SizeY != Height)
         Target->ResizeTarget(512, Height);
     LastReflectionTime = Now;
+    LastReflectionFrame = GFrameCounter;
+    LastReflectionFlash = Weather.flash;
+    LastReflectionRiver = River;
     Reflection->SetWorldLocationAndRotation(Eye, Angle);
     Reflection->FOVAngle = Fov;
+    CSV_SCOPED_TIMING_STAT_GLOBAL(DhakaCaptureMirror);
     Reflection->CaptureScene();
 }
 
 void FDhakaStage::Consume()
 {
     CSV_SCOPED_TIMING_STAT_GLOBAL(DhakaConsume);
+    CSV_CUSTOM_STAT_GLOBAL(DhakaStreetBusy, int32(StreetLoad.busy), ECsvCustomStatOp::Set);
     PrepareStreet();
     for (auto It = People.begin(); It != People.end();)
     {

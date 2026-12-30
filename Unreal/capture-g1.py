@@ -121,6 +121,18 @@ def slow_frames(rows):
             for r in rows if r['ms'] and float(r['ms']) > 50]
 
 
+def outdoor_stats(rows, *, on_foot=False):
+    """Pool measured street frames, keeping indoor and shutdown spikes in the route report."""
+    legs = {'gate', 'walk', 'handoff', 'corner', 'board', 'return'}
+    if not on_foot:
+        legs.add('drive')
+    street = [r for r in rows if r['leg'] in legs and r['ms']]
+    result = stats(street)
+    times = sorted(float(r['ms']) for r in street)
+    result['p99_ms'] = round(times[math.ceil(.99 * len(times)) - 1], 2)
+    return result
+
+
 def engine_stats(path, rows):
     """Align Unreal's boot capture to measured replay frames using their wall-clock intervals."""
     fields = ('FrameTime', *ENGINE_TIMES)
@@ -223,7 +235,8 @@ def summarize(folder, profile, condition, shoulders=False):
     result = dict(hardware=hardware.group(1), profile=profile, condition=condition,
                   originals='-DhakaOriginals' in log,
                   peak_mib=round(peak / 2**20), budget_misses=budget_misses(profile, route_stats, drive_stats, peak),
-                  route=route_stats, drive=drive_stats, legs=leg_stats(rows), views=views,
+                  route=route_stats, drive=drive_stats, outdoor=outdoor_stats(rows),
+                  outdoor_on_foot=outdoor_stats(rows, on_foot=True), legs=leg_stats(rows), views=views,
                   slow_frames=slow_frames(rows),
                   baseline_changes=baseline_changes(views, condition) if shoulders else {})
     if (folder / 'DhakaMix.wav').is_file():
@@ -235,6 +248,8 @@ def summarize(folder, profile, condition, shoulders=False):
         result['engine'] = engine_stats(folder / 'engine.csv', rows)
     if (folder / 'load.json').is_file():
         result['load'] = json.loads((folder / 'load.json').read_text())
+    if profile == 'High' and 'Dhaka reduced effects ' in log:
+        result['reduced_effects_intervals'] = log.count('Dhaka reduced effects on')
     return result
 
 
@@ -360,9 +375,13 @@ def main():
     parser.add_argument('--originals', action='store_true', help='Use the Studio heads in the same packaged build')
     parser.add_argument('--audio', action='store_true', help='Record the game mix and report its peak before WAV conversion')
     parser.add_argument('--gpu-stats', action='store_true', help='Save Unreal CPU and GPU timings by route section')
-    parser.add_argument('--cpu-workers', type=int, choices=range(4), default=0,
-                        help='Run up to three background compression threads during the replay')
+    parser.add_argument('--cpu-workers', type=int, choices=range(5), default=0,
+                        help='Background compression threads. Use 3 for the standard load or 4 for extra contention')
+    parser.add_argument('--repeat', type=int, default=1,
+                        help='Repeat the route in fresh processes without stopping background workers')
     args = parser.parse_args()
+    if args.repeat < 1:
+        parser.error('--repeat must be positive')
     if args.before and not args.before.is_dir():
         parser.error('--before must point to an existing capture directory')
     base = ROOT / 'Saved' / ('G2' if args.shoulders else 'G1')
@@ -371,9 +390,16 @@ def main():
     if args.output:
         out.mkdir(parents=True)
     print(out.resolve(), flush=True)
-    (out / 'map.json').write_text(json.dumps(map_reference(), ensure_ascii=False, indent=2) + '\n')
+    reference = json.dumps(map_reference(), ensure_ascii=False, indent=2) + '\n'
     with background_work(args.cpu_workers, ROOT / 'Content/Runtime/Dhaka.dhk', out):
-        run_replays(args, out)
+        for index in range(args.repeat):
+            run = out
+            if args.repeat > 1:
+                run = out / f'run-{index + 1:02d}'
+                run.mkdir()
+                print(run, flush=True)
+            (run / 'map.json').write_text(reference)
+            run_replays(args, run)
 
 
 def run_replays(args, out):
@@ -387,6 +413,12 @@ def run_replays(args, out):
             if result['originals'] != args.originals:
                 raise ValueError('Unexpected character selection in game log')
             print(result['route'], result['peak_mib'], 'MiB', flush=True)
+            print('Outdoors', result['outdoor'], flush=True)
+            print('Outdoors on foot', result['outdoor_on_foot'], flush=True)
+            if 'return' in result['legs']:
+                print('Return walk', result['legs']['return'], flush=True)
+            if 'reduced_effects_intervals' in result:
+                print('Reduced effects intervals', result['reduced_effects_intervals'], flush=True)
             if 'load' in result:
                 print('Estimated background CPU', result['load']['background_pct'], '%', flush=True)
             if result['slow_frames']:

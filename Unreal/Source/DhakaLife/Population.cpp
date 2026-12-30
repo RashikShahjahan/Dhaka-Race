@@ -176,17 +176,39 @@ Visit visitAt(const Citizen& p, int t)
                                   : Visit{};
 }
 
-Activity activityAt(const Citizen& p, const Visit& v, int t)
+// When counting shifted schedules, report the first minute that could
+// change this answer. A new visit can override a meal or a night shift.
+Activity activityAt(const Citizen& p, const Visit& v, int t, int* until = nullptr)
 {
+    auto boundary = [&](int minute)
+    {
+        if (until && minute > t)
+            *until = std::min(*until, minute);
+    };
+    if (until)
+        for (const Visit* stop : {&p.previous, &p.first, &p.second})
+            if (stop->route)
+                boundary(stop->start);
     if (!v.route)
     {
+        boundary(p.bed);
+        boundary(p.wake);
+        boundary(p.dinner);
+        boundary(p.dinner + 30);
+        boundary(p.wake + 10);
+        boundary(p.wake + 30);
         bool rest = p.nights ? t >= p.bed && t < p.wake : t < p.wake || t >= p.bed;
         bool meal = (t >= p.dinner && t < p.dinner + 30) || (t >= p.wake + 10 && t < p.wake + 30);
         return rest ? Sleeping : meal ? Eating : Home;
     }
+    boundary(v.start + v.travel);
+    boundary(v.end() - v.travel);
+    boundary(v.end());
     if (t < v.start + v.travel || t >= v.end() - v.travel)
         return Travel;
     int lunch = v.start + v.travel + v.stay / 2;
+    boundary(lunch);
+    boundary(lunch + 25);
     if ((v.purpose == School || v.purpose == Working) && t >= lunch && t < lunch + 25)
         return Eating;
     return v.purpose;
@@ -252,8 +274,8 @@ void Population::updatePeople()
                 travellers.push_back(int(&p - people.data()));
             ++totals[p.activity];
         }
-        // Count each ID exactly once. Rows separated by 61 have the same
-        // timetable, so even large districts cost at most 61 checks per profile.
+        // Rows cycle through 61 successive minutes. Count each uninterrupted
+        // activity once, splitting at the wrap and weighting incomplete cycles.
         std::copy_n(totals, 8, fullTotals.begin());
         for (const auto& d : city.districts)
         {
@@ -262,10 +284,16 @@ void Population::updatePeople()
             {
                 const auto& p = people[d.profiles[j]];
                 int rows = (d.count - 1 - j) / n;
-                for (int row = 1; row <= std::min(rows, phases); ++row)
+                const int limit = std::min(rows, phases);
+                for (int row = 1; row <= limit;)
                 {
                     int minute = shiftedMinute(t, p.family, row);
-                    fullTotals[activityAt(p, visitAt(p, minute), minute)] += 1 + (rows - row) / phases;
+                    int until = std::min(t + phases / 2 + 1, minute + limit - row + 1);
+                    auto activity = activityAt(p, visitAt(p, minute), minute, &until);
+                    int span = until - minute;
+                    int extra = std::clamp(rows % phases - row + 1, 0, span);
+                    fullTotals[activity] += span * (rows / phases) + extra;
+                    row += span;
                 }
             }
         }

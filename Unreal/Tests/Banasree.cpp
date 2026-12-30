@@ -4,6 +4,7 @@
 #include "Proportions.h"
 #include "RoomLayout.h"
 #include "Serving.h"
+#include "StreetDetail.h"
 #include <cassert>
 #include <iostream>
 
@@ -492,6 +493,45 @@ static void checkDistricts(const string& data, bool rain)
 int main(int argc, char** argv)
 {
     assert(argc == 3);
+    // A 100 ms walking step can arrive in a 30 ms rendered frame. Never
+    // carry work across a real hitch, a backwards clock or a long jump.
+    assert(reuseStreetFrame(.03, .1f));
+    assert(reuseStreetFrame(.05, .05f));
+    assert(!reuseStreetFrame(.1, .05f));
+    assert(!reuseStreetFrame(.03, -.01f));
+    assert(!reuseStreetFrame(.03, .2f));
+    assert(deferWalkerPose(.03, .1f, .02f - .94f, 48));
+    assert(!deferWalkerPose(.03, .1f, .19f, 48));
+    assert(!deferWalkerPose(.03, .1f, .03f, 72));
+    assert(!deferWalkerPose(.03, 0, 0, 48));
+    StreetLoad load;
+    load.sample(.09);
+    for (int i = 0; i < 60; ++i)
+        load.sample(.017);
+    assert(!load.busy);
+    for (int i = 0; i < 22; ++i)
+        load.sample(i % 3 == 0 ? .04 : .02);
+    assert(load.busy);
+    assert(deferWalkerPose(.03, .1f, .21f, 96, load.busy));
+    assert(!deferWalkerPose(.03, .1f, .26f, 96, load.busy));
+    assert(!deferWalkerPose(.05, .1f, .21f, 96, load.busy));
+    assert(!deferWalkerPose(.03, .1f, .21f, 112, load.busy));
+    assert(!deferWalkerPose(.03, .1f, .01f, 144, load.busy));
+    // Gaining a few ms or having one quick frame must not flip the
+    // renderer back and forth on alternate frames.
+    for (int i = 0; i < 200; ++i)
+        load.sample(.022);
+    assert(load.busy);
+    for (int i = 0; i < 119; ++i)
+        load.sample(.016);
+    assert(load.busy);
+    load.sample(.016);
+    assert(!load.busy);
+    for (int i = 0; i < 20; ++i)
+        load.sample(.035);
+    assert(load.busy);
+    load.sample(0);
+    assert(!load.busy);
     for (bool shoulders : {false, true})
         for (const char* condition : {"day", "sunset", "night", "rain"})
             replay(argv[1], argv[2], condition, shoulders);

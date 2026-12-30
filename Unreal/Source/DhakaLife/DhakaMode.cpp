@@ -490,7 +490,6 @@ void FDhakaStage::SetupWorld()
     Post.bOverride_ScreenSpaceReflectionMaxRoughness = true;
     Post.ScreenSpaceReflectionMaxRoughness = .48f;
     Post.bOverride_ScreenSpaceReflectionQuality = true;
-    Post.ScreenSpaceReflectionQuality = 70.f;
     Post.bOverride_BloomIntensity = true;
     Post.bOverride_ColorGain = true;
     Post.bOverride_ColorSaturation = true;
@@ -639,7 +638,7 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
     // Preserve some contact under the chin without blackening the eye sockets.
     const bool CloseView = Window || CastingPreview ||
         (!V.Ortho && Game.avatar.shoulder && (Game.avatar.inside || Game.avatar.room));
-    Lens->PostProcessSettings.AmbientOcclusionIntensity = Game.performanceMode ? 0.f : (CloseView ? .20f : .53f);
+    Lens->PostProcessSettings.AmbientOcclusionIntensity = ReducedEffects ? 0.f : (CloseView ? .20f : .53f);
     const bool Fill = (Outdoors || Window) && !V.Ortho;
     PedestrianFill->SetVisibility(Fill);
     if (Fill)
@@ -689,7 +688,7 @@ void FDhakaStage::ReadLights()
     // Scene::street sorts outdoor fixtures by distance, then appends any
     // interior light. Fade shadows before two lights trade places in the pool.
     const auto& Lights = Game.scene.lights;
-    const size_t Limit = Game.performanceMode ? 2 : 4;
+    const size_t Limit = ReducedEffects ? 2 : 4;
     const float Cutoff = Lights.size() > Limit && Lights[Limit].kind != Dhaka::Fixture::Interior
                              ? (Lights[Limit].position.flat() - Game.avatar.center).length()
                              : 12.f;
@@ -869,15 +868,25 @@ void FDhakaStage::UpdateAudio(float Dt)
 
 void FDhakaStage::ApplyDisplaySettings()
 {
+    // Adapt the passes only. Keep the player's scale and saved profile
+    // intact, and carry the street budget across vehicle entry and exit.
+    const bool Street = !Game.avatar.inside && !Game.avatar.room && !Game.scene.camera.Ortho &&
+                        Game.menus.panel == Dhaka::Panel::None && !MapOnly;
+    StreetLoad.sample(Street ? FApp::GetDeltaTime() : 0.);
     if (!AppliedPercent || Game.performanceMode != SavedPerformance)
+        UE_LOG(LogTemp, Display, TEXT("Dhaka performance mode %s"), Game.performanceMode ? TEXT("on") : TEXT("off"));
+    const bool Fast = Game.performanceMode || StreetLoad.busy;
+    if (!AppliedPercent || Fast != ReducedEffects)
     {
-        const bool Fast = Game.performanceMode;
+        ReducedEffects = Fast;
         auto& Post = Camera->GetCameraComponent()->PostProcessSettings;
         Post.ScreenSpaceReflectionIntensity = Fast ? 0.f : 62.f;
         Post.BloomIntensity = Fast ? 0.f : .24f;
-        Sun->SetDynamicShadowDistanceMovableLight(Fast ? 3500 : 9500);
+        // The perspective street only draws out to 42 units. Allow room
+        // for the camera offset and fade, keeping all three High cascades.
+        Sun->SetDynamicShadowDistanceMovableLight(Fast ? 3500 : (PLATFORM_MAC ? 5200 : 9500));
         Sun->SetDynamicShadowCascades(Fast ? 2 : 3);
-        UE_LOG(LogTemp, Display, TEXT("Dhaka performance mode %s"), Fast ? TEXT("on") : TEXT("off"));
+        UE_LOG(LogTemp, Display, TEXT("Dhaka reduced effects %s"), Fast ? TEXT("on") : TEXT("off"));
     }
     if (Game.renderScale != SavedScale || Game.performanceMode != SavedPerformance)
     {

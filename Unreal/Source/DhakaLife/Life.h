@@ -113,6 +113,8 @@ struct StreetGroup
 
 struct Scene
 {
+    static constexpr size_t crowdLimit = 112;
+    static constexpr int outfits[] = {4, 5, 8, 9, 10, 11, 12, 15, 18, 21, 24, 25, 32, 29, 46, 49};
     City& city;
     const SimulationClock& sim;
     Player& avatar;

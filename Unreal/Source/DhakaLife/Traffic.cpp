@@ -714,6 +714,17 @@ void Transport::trafficStep(float dt, float time, bool local)
             owner = int(&a - vehicles.data());
     }
 
+    // Every driver sees the same pedestrian positions in this substep.
+    // Gather once in resident order so ties keep the same brake reason.
+    vector<V2> pedestrians;
+    if (local && !vehicles.empty())
+    {
+        pedestrians.reserve(population.nearby.size());
+        for (const auto& [id, mind] : population.nearby)
+            if (mind.task == Behaviour::Cross || mind.task == Behaviour::Walk ||
+                mind.task == Behaviour::SeekShelter || mind.task == Behaviour::LeaveShelter)
+                pedestrians.push_back(population.people[id].pos);
+    }
     vector<Gap> gaps;
     size_t first = 0;
     for (auto* agent : ordered)
@@ -790,13 +801,8 @@ void Transport::trafficStep(float dt, float time, bool local)
                 (actor->avatar.tracked < 0 && actor->avatar.bus < 0)))
                 avoid(actor->origin(), .1f);
         }
-        if (local)
-        {
-            for (const auto& [id, mind] : population.nearby)
-                if (mind.task == Behaviour::Cross || mind.task == Behaviour::Walk ||
-                    mind.task == Behaviour::SeekShelter || mind.task == Behaviour::LeaveShelter)
-                    avoid(population.people[id].pos, .09f);
-        }
+        for (V2 point : pedestrians)
+            avoid(point, .09f);
         while (first < vehicles.size() && ordered[first]->pos.X < a.pos.X - 4)
             ++first;
         for (size_t j = first; j < vehicles.size() && ordered[j]->pos.X <= a.pos.X + 4; ++j)

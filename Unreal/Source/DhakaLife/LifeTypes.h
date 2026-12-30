@@ -392,6 +392,10 @@ struct Block
     vector<int> sites, edges, corridors, ownedEdges, ramps;
     vector<Overpass> spans;
     vector<Block*> roadOwners;
+    // Dense blocks only. Each range preserves the source edge order.
+    static constexpr int SurfaceSide = 4;
+    std::array<int, SurfaceSide * SurfaceSide + 1> surfaceOffsets{};
+    vector<int> surfaceEdges;
     int road = 0;
     uint64_t lastDraw = 0;
 };

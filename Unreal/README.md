@@ -235,6 +235,10 @@ To diagnose a slow section, run `python3 capture-g1.py --shoulders --condition n
 
 For the [loaded monsoon check](../docs/banasree.md#high-monsoon-under-load), run `python3 capture-g1.py --shoulders --condition rain --profile High --cpu-workers 3`. With `--gpu-stats`, the raw file also records `GameThread/DhakaConsume` and its nested timings for drawing people, changing outfits, loading geometry, weather and reflection capture. The reflection counter measures CPU submission time. Use the GPU pass timings to assess rendering cost.
 
+To investigate [stalls on foot](../docs/banasree.md#outdoor-stalls-on-foot), add `--repeat 3` to the loaded monsoon command. The same compression workers run throughout the series. Each launch writes its own `run-01`, `run-02` or `run-03` directory. Compare `legs.return` in each `summary.json` with `outdoor_on_foot`, which pools the gate, walk, handoff, corner, board and return legs. Check `drive` separately and keep `slow_frames` for pauses at indoor transitions. Use `--cpu-workers 4` for a separate stress series.
+
+Under sustained street load, High temporarily reduces lighting and reflection passes at the selected resolution. Check `reduced_effects_intervals` for how often that happened. In profiled runs, `DhakaStreetBusy` marks the affected frames and `DhakaDeferredPoses` counts background poses held for one frame. `GameThread/DhakaCaptureMirror` measures only frames that submit a new mirrored view.
+
 For a visible replay, use `./PlayPackaged.command -DhakaG1=day -DhakaProfile=M4`. Replace `day` with `sunset`, `night` or `rain`. The script controls the player, hides the HUD and quits on completion. Direct replays reuse the packaged game's `Saved/G1` folder. They never load or write a household. The camera at the tea handoff and the driver’s eye are inspection views available during the replay only.
 
 ### Shoulder camera playtest

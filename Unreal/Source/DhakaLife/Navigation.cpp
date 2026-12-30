@@ -1,10 +1,12 @@
 #include "Pavement.h"
 #include "Transit.h"
+#include <span>
 #include <stdexcept>
 
 namespace Dhaka
 {
 constexpr float Pavement = .738f;
+constexpr float StreetEndMargin = 3.f;
 static float asphaltHeight(float width) { return .022f + .017f * width; }
 
 // Divided avenues can have separate centre lines less than one road width
@@ -118,6 +120,35 @@ void City::buildStreets()
                 s.slope[k] = k ? -slope : slope;
         }
     }
+
+    // Kerbs, feet and wheels query the same small patches repeatedly.
+    // In dense blocks, bin the existing streetHeight broad phase into
+    // 4x4 cells. Project the entire cell onto both street axes, including
+    // the same end margin and a little slack for world-space rounding.
+    constexpr int side = Block::SurfaceSide;
+    constexpr float size = 16.f / side;
+    for (auto& [key, block] : blocks)
+    {
+        block.surfaceEdges.clear();
+        if (block.edges.size() < 12)
+            continue;
+        for (int cell = 0; cell < side * side; ++cell)
+        {
+            V2 centre{key.first * 16 + (cell % side + .5f) * size,
+                      key.second * 16 + (cell / side + .5f) * size};
+            for (int edge : block.edges)
+            {
+                const auto& s = streets[edge / 3];
+                V2 d = centre - s.start;
+                float extent = .5f * size * (std::abs(s.along.X) + std::abs(s.along.Y)) + .01f;
+                float t = d.dot(s.along);
+                if (t >= -StreetEndMargin - extent && t <= s.length + StreetEndMargin + extent &&
+                    std::abs(d.dot(s.along.side())) <= s.width + Pavement + extent)
+                    block.surfaceEdges.push_back(edge);
+            }
+            block.surfaceOffsets[cell + 1] = int(block.surfaceEdges.size());
+        }
+    }
 }
 
 V2 Street::corner(int k, int side, bool paving) const
@@ -138,9 +169,26 @@ static Footprint footprint(const Street& s, bool paving)
             s.corner(1, 1, paving), s.corner(0, 1, paving)};
 }
 
-static void subtractFootprint(vector<Polygon>& pieces, const Footprint& cut)
+// Reuse the high-water mark of a tile's clipping buffers. Only the first
+// count polygons are live. Two scratch polygons alternate as the inside
+// of each cut, so even complex junctions can grow without a vertex limit.
+struct PavementClipper
 {
-    for (int j = int(pieces.size()) - 1; j >= 0; --j)
+    vector<Polygon> pieces{1};
+    Polygon inside, next;
+    int count = 0;
+
+    void reset(const Footprint& apron)
+    {
+        pieces[0].assign(apron.begin(), apron.end());
+        count = 1;
+    }
+    void subtract(const Footprint& cut);
+};
+
+void PavementClipper::subtract(const Footprint& cut)
+{
+    for (int j = count - 1; j >= 0; --j)
     {
         auto& piece = pieces[j];
         auto separated = [&](V2 a, V2 b)
@@ -151,14 +199,18 @@ static void subtractFootprint(vector<Polygon>& pieces, const Footprint& cut)
         if (separated(cut[0], cut[1]) || separated(cut[1], cut[2]) ||
             separated(cut[2], cut[3]) || separated(cut[3], cut[0]))
             continue;
-        Polygon inside = std::move(piece);
-        if (j != int(pieces.size()) - 1)
-            piece = std::move(pieces.back());
-        pieces.pop_back();
+        inside.swap(piece);
+        --count;
+        if (j != count)
+            piece.swap(pieces[count]);
         for (int k = 0; k < 4 && inside.size() >= 3; ++k)
         {
             V2 origin = cut[k], inward = (cut[(k + 1) % 4] - origin).side();
-            Polygon next, outside;
+            if (count == int(pieces.size()))
+                pieces.emplace_back();
+            auto& outside = pieces[count];
+            outside.clear();
+            next.clear();
             V2 prev = inside.back();
             float d = inward.dot(prev - origin);
             for (V2 p : inside)
@@ -178,8 +230,8 @@ static void subtractFootprint(vector<Polygon>& pieces, const Footprint& cut)
                 d = e;
             }
             if (outside.size() >= 3)
-                pieces.push_back(std::move(outside));
-            inside = std::move(next);
+                ++count;
+            inside.swap(next);
         }
     }
 }
@@ -195,6 +247,7 @@ void City::roadMesh(Block& b)
     mesh.uv.reserve(vertices);
     mesh.roadSize.reserve(vertices);
     mesh.tris.reserve(vertices * 2);
+    PavementClipper clipper;
     vector<int> nearby;
     for (int i : b.ownedEdges)
     {
@@ -234,8 +287,8 @@ void City::roadMesh(Block& b)
 
         // The carriageway always wins, even over a neighbouring link's verge.
         // Give overlapping pavements to the earlier link to avoid coplanar tiles.
-        vector<Polygon> pieces{Polygon(apron.begin(), apron.end())};
-        subtractFootprint(pieces, road);
+        clipper.reset(apron);
+        clipper.subtract(road);
         nearby.clear();
         const Block* previous = nullptr;
         int steps = int(std::ceil(s.length / 4));
@@ -243,13 +296,18 @@ void City::roadMesh(Block& b)
         {
             V2 p = s.start + (s.end - s.start) * (float(k) / steps);
             const auto& block = blocks.at({int(std::floor(p.X / 16)), int(std::floor(p.Y / 16))});
-            if (&block != previous)
-                nearby.insert(nearby.end(), block.edges.begin(), block.edges.end());
+            if (previous && &block != previous)
+                nearby.insert(nearby.end(), previous->edges.begin(), previous->edges.end());
             previous = &block;
         }
-        std::sort(nearby.begin(), nearby.end());
-        nearby.erase(std::unique(nearby.begin(), nearby.end()), nearby.end());
-        for (int other : nearby)
+        // buildStreets already emits unique edges in order within one block.
+        if (!nearby.empty())
+        {
+            nearby.insert(nearby.end(), previous->edges.begin(), previous->edges.end());
+            std::sort(nearby.begin(), nearby.end());
+            nearby.erase(std::unique(nearby.begin(), nearby.end()), nearby.end());
+        }
+        for (int other : nearby.empty() ? previous->edges : nearby)
         {
             if (other == i)
                 continue;
@@ -257,11 +315,12 @@ void City::roadMesh(Block& b)
             V2 delta = (t.start + t.end - s.start - s.end) * .5f;
             float reach = (s.length + t.length) * .5f + 5;
             if (delta.dot(delta) <= reach * reach)
-                subtractFootprint(pieces, footprint(t, other < i));
+                clipper.subtract(footprint(t, other < i));
         }
 
-        for (const auto& piece : pieces)
+        for (int j = 0; j < clipper.count; ++j)
         {
+            const auto& piece = clipper.pieces[j];
             int first = int(mesh.verts.size());
             for (V2 p : piece)
             {
@@ -303,12 +362,24 @@ float City::streetHeight(V2 p, const Street** surface) const
     float height = TerrainHeight;
     if (it == blocks.end())
         return height;
-    for (int i : it->second.edges)
+    const auto& block = it->second;
+    std::span<const int> candidates(block.edges);
+    if (!block.surfaceEdges.empty())
+    {
+        constexpr int side = Block::SurfaceSide;
+        int x = int(std::floor(p.X * (side / 16.f))) - it->first.first * side;
+        int y = int(std::floor(p.Y * (side / 16.f))) - it->first.second * side;
+        int cell = y * side + x;
+        const auto& offsets = block.surfaceOffsets;
+        candidates = std::span<const int>(block.surfaceEdges).subspan(offsets[cell], offsets[cell + 1] - offsets[cell]);
+    }
+    for (int i : candidates)
     {
         const Street& s = streets[i / 3];
         V2 delta = p - s.start;
         float t = delta.dot(s.along);
-        if (std::abs(delta.dot(s.along.side())) > s.width + Pavement || t < -3 || t > s.length + 3)
+        if (std::abs(delta.dot(s.along.side())) > s.width + Pavement ||
+            t < -StreetEndMargin || t > s.length + StreetEndMargin)
             continue;
         auto contains = [&](bool paving)
         {

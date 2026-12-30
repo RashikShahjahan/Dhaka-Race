@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Banasree.h"
+#include "StreetDetail.h"
 #include "AudioPreview.h"
 #include "UObject/StrongObjectPtr.h"
 #include "Engine/Texture2D.h"
@@ -89,13 +90,19 @@ class FDhakaStage
         class USkeletalMeshComponent* Mesh = nullptr;
         class UMaterialInstanceDynamic* Material = nullptr;
         bool Player = false;
+        bool Unused = true;
         int32 Design = -1;
         uint64 Colors = 0;
+        float PendingPoseTime = 0;
+        Dhaka::Carry Carry = Dhaka::Carry::None;
+        bool Bag = false;
     };
     TStrongObjectPtr<UClass> PersonBlueprint;
     TArray<TStrongObjectPtr<USkeletalMesh>> Wardrobe, Leads;
     std::map<Dhaka::ActorKey, FPerson> People;
     TArray<FPerson> SparePeople;
+    USkeletalMeshComponent* NewPersonMesh();
+    void PrepareCrowd(double Deadline);
     bool LoadPeople();
     void CheckAnimation();
     void DrawPerson(const Dhaka::Draw& D, const FTransform& Transform);
@@ -112,7 +119,12 @@ class FDhakaStage
     FString PhotoPath;
     ACameraActor* Camera = nullptr;
     USceneCaptureComponent2D* Reflection = nullptr;
+    Dhaka::StreetLoad StreetLoad;
+    bool ReducedEffects = false;
     float LastReflectionTime = -1;
+    float LastReflectionFlash = 0;
+    uint64 LastReflectionFrame = 0;
+    bool LastReflectionRiver = false;
     void UpdateReflections();
     AActor* WorldRoot = nullptr;
     UDirectionalLightComponent* Sun = nullptr;

@@ -250,6 +250,29 @@ static void validateRoads(Game& g)
     assert(posts == 0);
     for (int count : owners)
         assert(count == 1);
+    // Compare every indexed cell against the original ordered block scan,
+    // including exact boundaries in blocks with negative coordinates.
+    int indexed = 0;
+    for (auto& [key, block] : g.city.blocks)
+    {
+        if (block.surfaceEdges.empty())
+            continue;
+        ++indexed;
+        vector<int> saved;
+        constexpr float step = 16.f / Block::SurfaceSide;
+        for (float x = 0; x < 16; x += step / 2)
+            for (float y = 0; y < 16; y += step / 2)
+            {
+                V2 point{16.f * key.first + x, 16.f * key.second + y};
+                const Street *actual, *expected;
+                float height = g.city.streetHeight(point, &actual);
+                saved.swap(block.surfaceEdges);
+                float reference = g.city.streetHeight(point, &expected);
+                saved.swap(block.surfaceEdges);
+                assert(height == reference && actual == expected);
+            }
+    }
+    assert(indexed > 0);
     const int first = g.city.nextRoad;
     for (int i = 0; i < int(g.city.edges.size());)
     {

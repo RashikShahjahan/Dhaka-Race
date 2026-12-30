@@ -1050,3 +1050,118 @@ The first run paused for 143.18 ms while boarding and 141.22 ms while driving. T
 Without extra workers, one of the 12,526 measured intervals across the eight standard runs exceeded 50 ms. High monsoon took 70.17 ms on drive frame 1281. On the final repeat that frame took 28.41 ms, with two other intervals above 50 ms and a maximum of 58.85 ms. The repeat matched G17 outside timing and memory. Its route and driving 95th percentiles were 27.12 and 29.10 ms, with 3,870 MiB peak memory.
 
 From `Unreal`, use `python3 capture-g1.py --shoulders --before Saved/G17/citywide --output Saved/G18/citywide` for the comparison if the G17 capture is available. For the loaded repeat use `python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G18/loaded`. Use a new output directory for each run.
+
+## Street loading and simulation performance
+
+On an Apple M4 with 16 GiB of memory, the largest CPU savings came from reusing pavement clipping buffers, indexing streets inside dense blocks and counting groups of residents whose activity stays the same across neighbouring timetable offsets. Drivers now share a list of pedestrian positions within each traffic step.
+
+### Native tick time
+
+The figures below are medians of three runs per build, alternating the original build (`fac8331`) and the changes on the same city archive. Run `./test-native.sh --benchmark` from `Unreal` to repeat the six scenarios. A tick includes the simulation and draw list. Unreal rendering and GPU time are measured separately.
+
+| Scenario | Mean before (ms) | Mean after (ms) | 95th before (ms) | 95th after (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Street | 0.473 | 0.456 | 0.634 | 0.612 |
+| Map | 0.231 | 0.235 | 0.323 | 0.296 |
+| Apartment | 0.475 | 0.376 | 2.686 | 1.304 |
+| All 201 spawns | 9.584 | 6.451 | 19.232 | 12.398 |
+| Dense traffic | 0.551 | 0.529 | 0.724 | 0.722 |
+| Fast forward | 1.764 | 1.658 | 4.717 | 3.450 |
+
+All six benchmark checksums matched. Separate comparisons matched the generated geometry for all 140,255 road links and the activity totals at every minute of days 0, 5 and 116. The native tests also compare street height and the chosen road against a full block scan. The systems test compares shifted activity counts with individual schedules through a full day.
+
+### Road 5 frame times
+
+These Mac Development captures used `capture-g1.py --shoulders --gpu-stats` at 1440 × 900. The builds used identical graphics settings, city data and replay inputs. The 3,363 replay records matched outside timing and memory. Shared food meshes now build during initial loading, which the route timer excludes. Trees and awnings retain wind animation while rigid facades skip vertex displacement.
+
+| Profile | Build | Route median (ms) | Route 95th (ms) | Drive 95th (ms) | Peak MiB | Background CPU |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| M4 day | Before | 8.48 | 9.52 | 9.17 | 3,815 | 10.29% |
+| M4 day | After | 8.56 | 10.37 | 9.97 | 3,830 | 9.11% |
+| High rain | Before | 19.11 | 20.99 | 21.28 | 3,950 | 8.33% |
+| High rain | After | 20.43 | 23.22 | 24.13 | 3,961 | 11.68% |
+
+Peak game-thread mesh creation across the counter and dining sections fell from 10.29 to 0.41 ms in daylight and from 10.11 to 0.32 ms in rain. The slowest daylight dining frame fell from 14.80 to 9.02 ms. The rain dining frame rose from 19.49 to 20.39 ms. GPU time dominated the outdoor route. Both profiled runs met the budgets, but neither demonstrated a whole-route speedup. Two intervals exceeded 50 ms across the four captures, both at the end of the route, before in daylight (53.33 ms) and after in rain (57.28 ms).
+
+Three High rain runs with three compression workers also overlapped other work on the Mac. All three missed the 50 ms route and driving limits. The first overlapped compilation, the second overlapped packaging and the third overlapped a separate night replay that launched midway through the route. These measurements include contention from those jobs.
+
+| Other work | Background CPU | Route 95th (ms) | Drive 95th (ms) | Longest (ms) | Frames over 50 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Compilation | 81.11% | 264.45 | 456.21 | 4,309.42 | 193 |
+| Packaging | 56.48% | 51.32 | 57.03 | 107.70 | 94 |
+| Night replay | 52.69% | 111.42 | 210.21 | 1,899.88 | 416 |
+
+## Outdoor frame times under load
+
+The Mac renderer now batches visibility work in larger groups and limits directional shadow maps to 1,024 pixels per side. High still uses three cascades, with a range of 52 world units to cover the 42-unit perspective street and the camera offset. M4 keeps its two cascades and 35-unit range.
+
+While the mirrored wet street is active, screen-space reflections use fewer rays. Small camera movements can reuse one frame of the blurred road reflection. Ripples, highlights and the main view still update every frame. The reuse allowance ends at 3.5 Unreal units of camera travel or 0.2 degrees of rotation per axis. It never applies to a moving river view, a field-of-view change or a lightning change.
+
+Background walkers under 72 pixels tall can reuse one pose on alternating frames. Movement continues every frame and the next bone update includes the elapsed time. A new outfit, action or carried prop triggers an immediate update. The crowd limit, traffic simulation, rain and scene resolution stay the same.
+
+From `Unreal`, run `python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3` in separate launches without other builds or games running. The `outdoor` entry in `summary.json` pools the measured gate, walk, handoff, corner, board, drive and return intervals. Its p99 measures the slow tail of those frames. The route still includes the indoor sections and shutdown. Use a separate launch with `--gpu-stats` for pass timings.
+
+On the 16 GiB Apple M4 at 1440 × 900, the profiled High monsoon drive without added workers went from 20.52 to 16.37 ms median GPU time. Median shadow depth fell from 4.85 to 3.22 ms and screen-space reflections from 0.75 to 0.34 ms. Outdoor p95 fell from 22.96 to 19.36 ms. The revised run peaked at 4,094 MiB and had one 68.95 ms interval at profiler shutdown on frame 1774. The two builds matched on all 1,786 camera and simulation records, excluding time spent rendering and peak memory.
+
+Each row below covers 1,334 measured outdoor frames with three compression workers and profiling off. Times are milliseconds. The baseline includes the earlier simulation, mesh and instance optimizations.
+
+| Run | Background CPU | Outdoor median | Outdoor p95 | Outdoor p99 | Worst outdoor | Outdoor >50 ms | Drive >50 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before 1 | 41.15% | 20.77 | 23.80 | 25.87 | 54.20 | 1 | 0 |
+| Before 2 | 39.80% | 30.57 | 44.49 | 57.42 | 183.27 | 31 | 19 |
+| After 1 | 40.49% | 20.84 | 32.04 | 37.38 | 43.82 | 0 | 0 |
+| After 2 | 40.99% | 25.59 | 45.94 | 54.62 | 86.75 | 40 | 9 |
+| After 3 | 37.43% | 24.67 | 37.20 | 41.93 | 51.65 | 1 | 1 |
+| After 4 | 37.95% | 24.47 | 35.61 | 43.75 | 60.86 | 6 | 1 |
+
+The first two runs per build had similar background load. Pooled driving p95 improved from 40.35 to 36.92 ms. The worst outdoor pause more than halved, but outdoor stalls increased from 32 to 40, mostly outside the drive. All four revised runs met the route, driving and memory limits. A separate loaded trace still showed render-thread waits for visibility work and 31 outdoor stalls. The two later controls had lighter background load. Disabling the separate RHI thread in two comparable trials raised the outdoor median from 24.52 to 26.38 ms and p99 from 42.16 to 43.29 ms, so the launcher keeps the standard thread configuration.
+
+The final M4 daylight and night runs without added workers had no stalls over 50 ms. Outdoor p95 was 14.38 and 15.90 ms respectively, up from 13.39 and 12.67 ms in the earlier captures. Both matched the earlier replay data outside timing and memory. The High monsoon gains do not establish a speedup on every profile.
+
+## Outdoor stalls on foot
+
+The walking replay advances the simulation by 100 ms per step. The previous 50–51 ms simulation limits caused a full crowd pose update and a new wet-road view on every walking step, even when the game displayed frames 20 ms apart. The renderer now checks the displayed frame interval separately. It can reuse a single frame through a 100 ms simulation step if the frame interval stays at or below 1/15 second. Walkers with more than an eighth of a stride of movement get an immediate pose update. The existing proximity, prop and camera checks still apply.
+
+The first street view can introduce more than 100 people. While the player is inside the apartment the game now prepares up to two hidden, unticked character components per frame using time left in the 1.5 ms street preparation budget. They share the regular spare pool. An early exit can still create missing characters immediately.
+
+On the 16 GiB M4, the three-worker High monsoon trace recorded 7.81 ms changing outfits on the first street frame before the change and 1.49 ms after. At four workers the same measurement fell from 9.97 to 1.27 ms. The revised renderer submitted 441 mirror captures across 784 timed outdoor frames on foot in the three-worker trace. Each of the four-worker and three-worker traces was a separate launch from the budget runs.
+
+These Road 5 series each pool three consecutive unprofiled launches at 1440 × 900. Each includes 2,352 on-foot intervals and 1,650 driving intervals. The `outdoor_on_foot` report counts gate, walk, handoff, corner, board and return. Frame 267 introduces the crowd but still carries the apartment label, so it stays in the full-route figures. All 1,786 replay records per launch matched outside timing and memory.
+
+| Build and series | Workers | On-foot median (ms) | On-foot p95 (ms) | On-foot p99 (ms) | On-foot >50 ms | Driving >50 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before | 3 | 18.60 | 20.89 | 22.64 | 0 | 2 |
+| Revised, initial | 3 | 17.56 | 21.53 | 25.06 | 0 | 0 |
+| Before | 4 | 19.30 | 22.89 | 28.74 | 2 | 1 |
+| Revised, initial | 4 | 21.08 | 41.50 | 52.12 | 37 | 29 |
+| Revised, sustained load | 3 | 23.26 | 40.32 | 58.40 | 45 | 25 |
+
+The original and revised series ran at different times. The reduction in first-frame outfit work did not translate into a consistent reduction in stalls. On the first revised four-worker series 30 of the 37 on-foot stalls were on the return leg. In two later four-worker repeats, 12 and 51 on-foot frames exceeded 50 ms. The second repeat reached 273.25 ms and missed the driving budget. A further run overlapped compilation of a system diagnostic and had 83 on-foot stalls, so it is excluded from the comparison. No changes to worker priority, worker count, Metal submission or occlusion buffering from the trials were retained.
+
+## Sustained load on the return walk
+
+The 240 timed steps home follow 550 driving intervals. After the car stops the street still has moving traffic and a full crowd. The earlier three-worker series recorded 26 of its 45 outdoor walking stalls on those last 240 steps per run. The hot four-worker trace showed the render thread waiting for other tasks during long frames. Staggering more poses and reusing the road mirror for a second frame had little effect on its own. Three paired launches recorded 51 return stalls before that experiment and 48 after it, with more stalls elsewhere on foot.
+
+The renderer now carries its recent frame history across leaving a vehicle. A frame over 25 ms adds four points and a quicker frame takes one away. At 16 points, High uses two shorter shadow cascades, fewer local lights, and the sky and ripple shading for wet roads. It skips the extra road view, screen-space reflections, ambient occlusion and bloom. The river keeps its own reflected view. The display setting, scene resolution, simulated rain, traffic and crowd are unchanged. Recovery takes 120 frames at or below 20 ms, with a 16-frame penalty for each new miss up to the original 120. Going indoors or opening a menu resets the history.
+
+During pressure, ordinary background walkers below 144 pixels can reuse one pose while their transform still updates. Below 112 pixels, the renderer uses the analytical street surface for both feet and allows up to a quarter stride between evaluations on frames up to 40 ms. A new action, prop change or nearby walker still gets the full update.
+
+For a sustained run, use `python3 capture-g1.py --shoulders --condition rain --profile High --cpu-workers 4 --repeat 5` from `Unreal`. Each launch uses fresh temporary saves and the same compression workers keep running between launches. Inspect `legs.return`, `outdoor_on_foot`, `drive` and `reduced_effects_intervals` in each run's `summary.json`. The last field counts how many times High switched to lighter passes.
+
+The packaged M4 measurements below use High monsoon at 1440 × 900 and 100% scene scale. The earlier four-worker control consisted of three launches interleaved with the pose and mirror experiment. Each revised series ran consecutively. Values pool measured intervals across launches. Each launch includes 240 return intervals, 784 on foot including the return, and 550 driving.
+
+| Series | Workers | Return p95 (ms) | Return p99 (ms) | Return max (ms) | Return >50 ms | On foot >50 ms | Driving >50 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Earlier, three sustained runs | 3 | 46.16 | 68.83 | 100.36 | 26 | 45 | 25 |
+| Earlier, three controls | 4 | 51.64 | 78.24 | 100.00 | 51 | 115 | 137 |
+| Adaptive, five runs | 4 | 24.56 | 29.49 | 34.06 | 0 | 0 | 0 |
+| Adaptive, last three of those five | 4 | 24.62 | 31.53 | 34.06 | 0 | 0 | 0 |
+| Adaptive, following three runs | 3 | 25.26 | 31.53 | 37.74 | 0 | 0 | 0 |
+
+All eight adaptive launches met the route, driving and memory budgets. Each matched all 1,786 records of the earlier sustained replay outside frame time and memory, including the camera, traffic and crowd. The existing driver checkpoint differences against the original G1 reference remain. Peak memory was 3,961 MiB. The four-worker series switched to reduced effects 3, 0, 1, 4 and 6 times respectively. The following three-worker series switched 6, 8 and 7 times. Changes to shadows and wet-road reflections may be visible at those transitions.
+
+The same number of compression workers does not ensure identical contention. Estimated background CPU in the final three four-worker launches was 43–44% compared with 51–57% in the earlier controls. The three-worker series saw 34–35% compared with 42–44% earlier. These are measured outcomes on one Mac. The differences cannot be attributed entirely to the renderer.
+
+In a separate four-worker profile, the lighter passes stayed active for all 240 return frames. Character drawing averaged 3.40 ms and the renderer submitted no extra road views on that leg. Its 120.67 ms profiler shutdown frame was recorded under `done`. The next two launches overlapped clamshell sleep, dark wake and maintenance sleep in the Mac power log. They recorded 59 and 2 return stalls, peaking at 363.99 and 174.79 ms respectively. They are excluded from the uninterrupted series above. The following awake run at 51.76% estimated background CPU recorded one 58.63 ms outbound walk frame and no return or driving stalls.
+
+One earlier attempt at the five-run series stopped on its second launch before gameplay. The Mac crash report recorded an access violation on a background worker creating a Metal render pipeline. The cause is unresolved. The table uses the complete restarted series.

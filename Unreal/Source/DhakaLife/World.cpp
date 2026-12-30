@@ -934,7 +934,6 @@ void Scene::street()
         festival = city.gathering(calendar.festival, avatar.center);
     int minute = sim.clock % 1440;
     float time = minute + sim.fraction;
-    constexpr int outfits[] = {4, 5, 8, 9, 10, 11, 12, 15, 18, 21, 24, 25, 32, 29, 46, 49};
     vector<V2> occupied;
     vector<PavementObstacle> obstacles;
     auto personAt = [&](V2 p, float radius)
@@ -952,7 +951,6 @@ void Scene::street()
         if (between.length() < 1.2f && between.length() > .12f)
             obstacles.push_back({avatar.center + between * .5f, between.unit(), .13f, between.length() * .5f});
     }
-    constexpr size_t crowdLimit = 112;
     auto roomFor = [&](Role role, V2 pos)
     {
         if (!visible(pos, 1) || (pos - avatar.center).length() > 12 || occupied.size() >= crowdLimit ||

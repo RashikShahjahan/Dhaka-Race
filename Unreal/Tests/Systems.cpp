@@ -6,8 +6,51 @@
 
 using namespace Dhaka;
 
+static void checkShiftedSchedules()
+{
+    CitySimulation world;
+    auto& city = world.city;
+    auto& population = world.population;
+    city.nodes = {{0, 0}, {60, 0}};
+    city.edges = {0, 1, 3};
+    city.buildStreets();
+    city.districts.push_back({0, 319, {0, 1}});
+    population.people.resize(2);
+    for (auto& p : population.people)
+    {
+        p.primary = city.path(0, 1);
+        p.companion = -1;
+        p.dinner = 1170;
+    }
+    auto& day = population.people[0];
+    day.family = 60;
+    day.bed = 1290;
+    day.wake = 390;
+    day.first = {&day.primary, School, 445, 5, 305};
+    day.second = {&day.primary, Visiting, 1165, 5, 15};
+    auto& night = population.people[1];
+    night.family = 75;
+    night.nights = true;
+    night.bed = 410;
+    night.wake = 850;
+    night.previous = {&night.primary, Working, -140, 8, 490};
+    night.first = {&night.primary, Working, 1300, 8, 490};
+    // Exercise partial cycles, different family wraps, overlapping meals
+    // and visits, and shifted minutes on both sides of midnight.
+    for (int t = 0; t < 1440; ++t)
+    {
+        world.sim.clock = t;
+        population.updatePeople();
+        std::array<int, 8> expected{};
+        for (int id = 0; id < city.districts.front().count; ++id)
+            ++expected[population.localActivity(0, id)];
+        assert(population.fullTotals == expected);
+    }
+}
+
 int main()
 {
+    checkShiftedSchedules();
     static_assert(!std::is_copy_constructible_v<Household>);
     CitySimulation world;
     PlayerState player{world};

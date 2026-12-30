@@ -25,6 +25,42 @@ with patch.object(sys, 'path', [str(capture['ROOT']), *sys.path]):
 
 
 class CaptureTest(unittest.TestCase):
+    def test_repeat_keeps_workers_running_across_launches(self):
+        main = capture['main']
+        with TemporaryDirectory() as tmp, patch('builtins.print'):
+            root = Path(tmp)
+            out = root / 'series'
+            archive = root / 'Content/Runtime/Dhaka.dhk'
+            archive.parent.mkdir(parents=True)
+            archive.write_bytes(b'city')
+            runs = []
+
+            def record(args, folder):
+                self.assertFalse((out / 'background.json').exists())
+                self.assertTrue((folder / 'map.json').is_file())
+                runs.append(folder.name)
+
+            with patch.dict(main.__globals__, ROOT=root, map_reference=dict, run_replays=record), \
+                    patch.object(sys, 'argv', ['capture-g1.py', '--cpu-workers', '1', '--repeat', '3',
+                                               '--output', str(out)]):
+                main()
+            self.assertEqual(runs, ['run-01', 'run-02', 'run-03'])
+            self.assertEqual(len(json.loads((out / 'background.json').read_text())['compressions']), 1)
+
+    def test_outdoor_tail_pools_measured_street_frames(self):
+        rows = [dict(leg='drive', ms='18') for _ in range(98)]
+        rows.extend(dict(leg=leg, ms=ms) for leg, ms in [
+            ('gate', ''), ('corner', '50'), ('board', '74'), ('dining', '115'), ('done', '150')])
+        self.assertEqual(capture['outdoor_stats'](rows), {
+            'samples': 100, 'median_ms': 18, 'p95_ms': 18, 'p99_ms': 50,
+            'max_ms': 74, 'stalls_over_50ms': 1,
+        })
+        self.assertEqual(capture['stats'](rows)['stalls_over_50ms'], 3)
+        self.assertEqual(capture['outdoor_stats'](rows, on_foot=True), {
+            'samples': 2, 'median_ms': 62, 'p95_ms': 74, 'p99_ms': 74,
+            'max_ms': 74, 'stalls_over_50ms': 1,
+        })
+
     def test_slow_frames_keep_bursts_and_shutdown_separate(self):
         rows = [dict(frame=str(i), leg=leg, ms=ms) for i, (leg, ms) in enumerate([
             ('gate', ''), ('board', '50'), ('drive', '50.001'), ('drive', '64'), ('done', '52')])]
