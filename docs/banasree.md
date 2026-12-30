@@ -1202,3 +1202,65 @@ All 4,945 replay records matched within pairs outside timing and peak memory. No
 Across nine matched gate, pavement and driving screenshots, the largest mean absolute pixel difference was 0.017% of full scale at the rainy gate. Still images cannot rule out shadow popping. The only outdoor pause over 50 ms in the table was 69.87 ms at that gate on frame 270. A repeat took 27.78 ms there and 51.71 ms on drive frame 1305. It switched to reduced effects twice, so its 2.03 ms median shadow depth is excluded from the comparison.
 
 Unprofiled M4 sunset had one 74.24 ms driving frame and no pauses over 50 ms on repeat. With three compression workers, two unprofiled High rain runs met the route, driving and memory budgets at 46.93% and 41.11% estimated background CPU. Both switched to reduced effects four times. Outdoor p95 was 36.69 and 27.13 ms, with 13 and 2 frames over 50 ms respectively. The longest pause was 160.03 ms on the return walk. The cause of these intermittent stalls remains unresolved.
+
+## G19 Banasree showcase
+
+Watch the same 200 metres of Road 5 in the Mac Development build. Each film plays the starting street on the **left** and the revised street on the **right**. Both sides start in the apartment, cross to Shital Tea House, stop for tea, walk to Avenue 03, visit the restaurant, drive east and return home on foot.
+
+| High at 1440 × 900 | Recorded steps per build | Film length | What to watch |
+| --- | ---: | ---: | --- |
+| [Daylight](g19/day.mp4) | 1,577 | 1:54 | Look for the canopy at 0:15, the cup at 0:24 and the painted rickshaw at 0:47. |
+| [Sunset](g19/sunset.mp4) | 1,576 | 1:54 | Follow the west wall from 0:34 until the crossing opens up. |
+| [Night](g19/night.mp4) | 1,582 | 1:55 | Compare the fascia with the pavement. The outdoor exchange pauses for supper. The player still buys tea indoors. |
+| [Monsoon](g19/rain.mp4) | 1,786 | 2:05 | Check umbrella clearance at the gate, then follow the kerb through the windshield. |
+
+The films show every scripted step without cuts. The walk uses 100 ms steps and most other actions use 50 ms steps. Playback holds each for two or one frames respectively at 20 fps. Each side of the paired copy is 640 × 400. The [recorder and review instructions](../Unreal/README.md#g19-banasree-showcase) cover the full-resolution movies, 13 stills per route, per-frame logs and synchronized viewer. The recordings are silent and use a fixed effects profile. Measure frame times separately.
+
+The starting build adds the recorder to revision `651ea04` before the scenery edits. See the [package and city hashes](g19/builds.json) and [checkpoint records](g19/checkpoints.csv). Across all 6,521 paired steps the clock, weather, route legs, camera directions, visible character counts and moving and total traffic counts matched. The counts do not establish identical pedestrian positions.
+
+The following camera moved differently on 782 steps, mostly along the pavement and on the return walk. Position changed on 202 daylight, 191 sunset, 143 night and 246 monsoon steps. Among the named checkpoints, only the pavement view in each condition and the rainy junction view changed position. The gate, tea exchange and driver views line up across builds.
+
+### What changed on the walk
+
+| Starting build | G19 |
+| --- | --- |
+| [![Original canopy from the gate](g19/before-gate.jpg)](g19/before-gate.jpg) | [![Wider canopy and higher sign](g19/day-gate.jpg)](g19/day-gate.jpg) |
+| [![The original sign above the handoff](g19/before-handoff.jpg)](g19/before-handoff.jpg) | [![Cup against the new tea screen](g19/day-handoff.jpg)](g19/day-handoff.jpg) |
+| [![Avenue 03 before the changes](g19/before-junction.jpg)](g19/before-junction.jpg) | [![Avenue 03 with the painted rickshaw behind pedestrians](g19/day-junction.jpg)](g19/day-junction.jpg) |
+
+At the gate, the nine green and butter stripes span 94% of the shop width, up from 75%. [Two Banasree lot overrides](../Unreal/Data/City/world.json) raise the shop lintel and narrow the building beside the walk west. The designer’s height multiplier is 1.20. The shop still has one upper floor. Its address, doorway, serving positions and stock are unchanged. On the [opposite shoulder](g19/day-left.jpg), check that the screen’s painted flowers sit beside the faces and leave the centre clear.
+
+The three replanted trees keep their original bases. Look for the mast tree behind the wall and the flatter krishnachura crowns beside the shop and the junction. Watch the painted rickshaw through the moving crowd. It belongs to the normal traffic simulation. Its position changes with the hour. A bus can temporarily cover the crossing.
+
+### Playtest and clearance
+
+- **Footage review.** In daylight the large lettering clears the faces and both camera sides show the cup. The west wall finishes earlier, though it still occupies much of the left edge during part of the walk. In the [driver’s-eye view](g19/day-driver.jpg) the kerbs lead into the shallow bend across Avenue 03. The existing replay uses an inspection camera behind the windshield on approach and returns to the ordinary driving view at the junction.
+- **Human playtest pending.** Start without the HUD or a pin. Ask a player to find the tea stall, swap shoulders while watching the cup and describe where Road 5 continues at the junction. Record where they hesitate and whether they rely on the shop name, stripes or lanterns. The scripted route already knows the destination.
+- **Automated checks.** The native route tests cover the gate framing, both faces and shared grip, tree locations, pavement access, live traffic, tea purchase and parked sedan after reload. The citywide checks passed at 201 spawns, 450 apartment entrances and 600 shop approaches. Both dry and rainy full-day trips passed the overnight reload.
+
+### Next visual checks
+
+Compare the [two lighting studies](art-direction.md#g19-road-5-studies). In G20, separate matte cotton, smooth painted wood and glazed china in the shade. In G21, give the lanterns and reflected wall light more influence over faces and hands. In G22, soften background signs and upper floors with distance while preserving the far kerb. In G23, break up the solid crown edges and their shadows without covering the nine stripes.
+
+### G19 packaged performance
+
+All eight standard shoulder replays met the [existing profile budgets](#provisional-budgets-for-the-next-graphics-pass) on a 16 GiB Apple M4 at 1440 × 900. The table gives whole-route median and 95th percentile, outdoor walking and driving 95th percentiles, and the number of measured intervals longer than 50 ms. Times are milliseconds. These are unprofiled runs with adaptive effects enabled.
+
+| Profile and condition | Median | Route p95 | Foot p95 | Drive p95 | Over 50 ms | Peak MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4 daylight | 9.18 | 15.38 | 16.35 | 11.96 | 0 | 3,878 |
+| High daylight | 14.53 | 17.37 | 18.23 | 15.47 | 0 | 3,857 |
+| M4 sunset | 11.15 | 15.40 | 16.22 | 14.25 | 2 | 3,798 |
+| High sunset | 18.33 | 22.82 | 23.12 | 22.65 | 3 | 3,851 |
+| M4 night | 12.01 | 17.78 | 19.72 | 16.86 | 6 | 3,809 |
+| High night | 16.50 | 23.56 | 24.38 | 23.82 | 11 | 3,847 |
+| M4 monsoon | 10.37 | 14.93 | 15.03 | 15.74 | 0 | 3,817 |
+| High monsoon | 14.66 | 24.87 | 28.46 | 22.69 | 9 | 3,920 |
+
+The eight replays matched the corresponding G19 High recordings on all 13,042 steps for camera, simulation clock, weather, character count and traffic. The original G1 driver checkpoint differences remain. High switched to reduced effects zero times in daylight, twice at sunset and five times each at night and in rain. The [performance records](g19/performance.csv) include counts above 16.67 and 33.33 ms, the longest interval and estimated background CPU load.
+
+Each profile had 6,261 measured intervals across the four standard runs. M4 exceeded 33.33 ms on 12 intervals and High on 47. Both profiles had stalls, so the percentile results alone do not establish uninterrupted 30 fps.
+
+With three CPU workers, High monsoon met the budgets at 42.13% estimated background CPU. The route median was 15.78 ms, walking p95 was 31.02 ms and driving p95 was 26.79 ms. Peak memory reached 3,910 MiB. Seven intervals exceeded 50 ms, including 181.58 ms on drive frame 1072.
+
+The first M4 sunset return walk paused for 179.29 and 135.63 ms on frames 1411 and 1412. On repeat the longest return interval was 24.93 ms, but four intervals at the corner exceeded 50 ms, reaching 182.34 ms on frame 731. The repeat still met the route, driving and memory limits. The cause of these intermittent pauses remains unresolved.

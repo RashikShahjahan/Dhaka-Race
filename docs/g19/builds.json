@@ -1,0 +1,103 @@
+{
+  "builds_sha256": {
+    "before": {
+      "DhakaLife": "441f0c4c91a6c0b2b4ede459635854a125a6fa45c7b3edb0777db97d1aa10de4",
+      "DhakaLife-Mac.pak": "65dc1b1f075c5914f468f0a2367cb8ea7beb332e27168fd1fdb2d00edc8671dc",
+      "DhakaLife-Mac.ucas": "b298a172575b37e815cd622c514cfe019be25fb18870d527d7643babd4977063",
+      "DhakaLife-Mac.utoc": "c9bf2bab59d61ea32b3052949ba211da8ae6d9860cfc8a1dfc6b641c9a4c1a2c",
+      "global.ucas": "f152297d40d7e18a6cb0293ad2c3ecfad20f3cafdba899ccf4aa8c103ebb6857",
+      "global.utoc": "d8a22d7476cc23c337df04cb8ddf748f0dbcd5a475677c82483fb170c86e706c",
+      "Dhaka.dhk": "8735987a7e0036cadb46867f26d8a1bfd1206d97058e757743dbf54b61933344"
+    },
+    "after": {
+      "DhakaLife": "b3463235e3061faa56c3aa8bc5b952c37b75a94a4489b81de0a71165b6628be1",
+      "Dhaka.dhk": "85f1e2e2417e30944ed1bae18a54e54ce6a67bbea005c8907ae60905327b53ba",
+      "DhakaLife-Mac.pak": "65dc1b1f075c5914f468f0a2367cb8ea7beb332e27168fd1fdb2d00edc8671dc",
+      "DhakaLife-Mac.ucas": "b298a172575b37e815cd622c514cfe019be25fb18870d527d7643babd4977063",
+      "DhakaLife-Mac.utoc": "c9bf2bab59d61ea32b3052949ba211da8ae6d9860cfc8a1dfc6b641c9a4c1a2c",
+      "global.ucas": "f152297d40d7e18a6cb0293ad2c3ecfad20f3cafdba899ccf4aa8c103ebb6857",
+      "global.utoc": "d8a22d7476cc23c337df04cb8ddf748f0dbcd5a475677c82483fb170c86e706c"
+    }
+  },
+  "route": {
+    "source": "© OpenStreetMap contributors, ODbL 1.0",
+    "units": "local metres east and south",
+    "road": "Road 5",
+    "links": [
+      [
+        [
+          2882.0,
+          4139.0
+        ],
+        [
+          3114.0,
+          4231.0
+        ]
+      ],
+      [
+        [
+          3114.0,
+          4231.0
+        ],
+        [
+          3254.0,
+          4275.0
+        ]
+      ]
+    ],
+    "crossings": {
+      "Avenue 03": [
+        [
+          [
+            3099.0,
+            4271.0
+          ],
+          [
+            3114.0,
+            4231.0
+          ]
+        ],
+        [
+          [
+            3114.0,
+            4231.0
+          ],
+          [
+            3130.0,
+            4186.0
+          ]
+        ]
+      ],
+      "Road 4/A": [
+        [
+          [
+            3242.0,
+            4319.0
+          ],
+          [
+            3254.0,
+            4275.0
+          ]
+        ],
+        [
+          [
+            3254.0,
+            4275.0
+          ],
+          [
+            3270.0,
+            4230.0
+          ]
+        ]
+      ]
+    },
+    "restaurant": {
+      "x": 3093,
+      "z": 4240,
+      "bn": "",
+      "name": "Delic Dish",
+      "type": "tea",
+      "category": "Restaurant"
+    }
+  }
+}

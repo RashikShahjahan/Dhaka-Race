@@ -6,6 +6,7 @@
 #include "RoomLayout.h"
 #include "Food.h"
 #include "Rickshaw.h"
+#include "Road5.h"
 #include "Serving.h"
 #include "Pavement.h"
 
@@ -430,6 +431,47 @@ Mesh lantern()
     return m;
 }
 
+// Shital's sliding door. Keep a single quiet field behind the two palms
+// and repeat the cup's flower only at the edges of the serving window.
+Mesh teaScreen()
+{
+    Mesh m;
+    m.size = {.54f, .43f, .034f};
+    appendBox(m, {-.26f, .045f, .014f}, .52f, .413f, .02f, 0x204746);
+    for (float side : {-1.f, 1.f})
+    {
+        const float x = side * .244f;
+        appendBox(m, {x-.026f, .045f, .002f}, .052f, .417f, .018f, 0x703e30);
+        appendBox(m, {x-.021f, .06f, 0}, .042f, .384f, .004f, Palette::Bottle);
+        for (float edge : {-.022f, .019f})
+            appendBox(m, {x+edge, .06f, 0}, .003f, .384f, .005f, 0xe7b163);
+        for (float y : {.108f, .25f, .392f})
+        {
+            // Painted almond-shaped petals around a brass centre.
+            for (int k = 0; k < 8; ++k)
+            {
+                V2 a = forward(45.f * k);
+                int first = int(m.verts.size());
+                for (V2 p : {a*.002f, a*.011f - a.side()*.004f, a*.019f, a*.011f + a.side()*.004f})
+                {
+                    m.verts.push_back({x+p.X, y+p.Y, -.001f});
+                    m.normals.push_back({0, 0, -1});
+                    m.colors.push_back(rgb(k % 2 ? Palette::Butter : Palette::Coral));
+                    m.uv.push_back({-2, 0});
+                }
+                for (int i : {0, 1, 2, 0, 2, 3}) m.tris.push_back(first + i);
+            }
+            appendBox(m, {x-.003f, y-.003f, -.003f}, .006f, .006f, .004f, Palette::Mango);
+        }
+    }
+    for (float y : {.058f, .435f})
+    {
+        appendBox(m, {-.218f, y-.011f, .005f}, .436f, .022f, .012f, 0x703e30);
+        appendBox(m, {-.218f, y, .003f}, .436f, .003f, .004f, 0xe7b163);
+    }
+    return m;
+}
+
 void drawCanopies(Scene& scene, int site)
 {
     auto& city = scene.city;
@@ -445,6 +487,12 @@ void drawCanopies(Scene& scene, int site)
             city.meshes.emplace(profile.canopy, stripedCanopy(profile));
         const float width = stop.width, rail = stop.rail;
         V2 door = city.guideDoor(stop).point;
+        if (stop.tea && Banasree::teaHouse(s))
+        {
+            if (!city.meshes.count(Banasree::TeaScreen))
+                city.meshes.emplace(Banasree::TeaScreen, teaScreen());
+            scene.draw(Banasree::TeaScreen, at(door + f * .12f), s.yaw);
+        }
         scene.draw(profile.canopy, at(door + f * .18f, rail), s.yaw, {width, 1, 1});
         if (scene.actions.game.shops.localPick(stop, scene.sim).busy)
         {

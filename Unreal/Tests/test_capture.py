@@ -22,9 +22,27 @@ with patch.object(sys, 'path', [str(capture['ROOT']), *sys.path]):
     identity = runpy.run_path(str(capture['ROOT'] / 'capture-g15.py'))
     guide = runpy.run_path(str(capture['ROOT'] / 'capture-g10.py'))
     animation = runpy.run_path(str(capture['ROOT'] / 'capture-g8.py'))
+    showcase = runpy.run_path(str(capture['ROOT'] / 'capture-g19.py'))
 
 
 class CaptureTest(unittest.TestCase):
+    def test_showcase_uses_simulated_time_and_reports_camera_changes(self):
+        row = dict(leg='corner', minute='480', width='1440', height='900', percent='100.0',
+                   performance='0', rain='0', wetness='0', puddles='0', fog='0', x='10', people='23')
+        before = [dict(row, frame='1', shot='', step_s='0.1000'),
+                  dict(row, frame='2', shot='junction', step_s='0.0500')]
+        after = [dict(before[0], people='24'), dict(before[1], x='11')]
+        result = showcase['compare'](before, after)
+        self.assertEqual(result['chapters']['junction'], .1)
+        self.assertEqual(result['seconds'], .15)
+        self.assertEqual(result['camera_positions_changed'], 1)
+        self.assertEqual(result['differences'], {'people': 1, 'x': 1})
+        for key in ('frame', 'leg', 'step_s', 'minute', 'rain', 'shot', 'percent'):
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'mismatch'):
+                showcase['compare'](before, [after[0], dict(after[1], **{key: 'changed'})])
+        with self.assertRaisesRegex(ValueError, 'lengths'):
+            showcase['compare'](before, after[:1])
+
     def test_repeat_keeps_workers_running_across_launches(self):
         main = capture['main']
         with TemporaryDirectory() as tmp, patch('builtins.print'):

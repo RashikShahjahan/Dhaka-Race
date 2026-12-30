@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Road 5 · Before and after</title>
+<style>
+*{box-sizing:border-box}body{background:#f6f3e8;color:#163e37;font:16px/1.5 system-ui;margin:0;padding:3vw}
+main{max-width:1700px;margin:auto}header,nav,footer,.pair,.controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid #bacaba;padding-bottom:16px}
+h1{font:normal clamp(28px,4vw,56px)/1.2 Georgia,serif;margin:.15em 0}
+small,figcaption{font-weight:650;letter-spacing:.09em;text-transform:uppercase;font-size:12px}
+figure{flex:1 1 420px;min-width:0;margin:0}figcaption{display:flex;justify-content:space-between;margin:18px 0 6px}
+video{background:#15332c;display:block;width:100%;aspect-ratio:1.6;border-radius:4px}
+select,button{font:inherit;border:1px solid #9eb4a8;background:transparent;border-radius:6px;color:inherit;padding:7px 14px;cursor:pointer}
+button:hover,select:hover{border-color:#193c31}#play{background:#116354;color:white;min-width:80px}
+.controls{margin:20px 0}input{flex:1;min-width:80px;accent-color:#116354}output{font-variant-numeric:tabular-nums}
+nav{gap:6px}nav button{font-size:14px}a{color:#116354}footer{border-top:1px solid #bacaba;margin-top:24px;font-size:14px}
+#note{max-width:75ch;font-size:14px}
+</style>
+<main>
+<header><div><small>Dhaka Life &nbsp; / &nbsp; G19 &nbsp; / &nbsp; __PROFILE__</small><h1>Road 5, Banasree</h1></div>
+<select id="weather" aria-label="Condition"><option value="day">Daylight</option><option value="sunset">Sunset</option><option value="night">Night</option><option value="rain">Monsoon</option></select></header>
+<div class="pair">
+<figure><figcaption>Before <a href="#" id="oldLink">Open film</a></figcaption><video muted playsinline id="old"></video></figure>
+<figure><figcaption>After <a href="#" id="newLink">Open film</a></figcaption><video muted playsinline id="updated"></video></figure>
+</div>
+<div class="controls"><button id="play">Play</button><input type="range" min="0" step=".05" value="0" aria-label="Playback time"><output></output></div>
+<nav aria-label="Jump to a view"></nav>
+<p id="note"></p>
+<footer><p>Silent replay · 1440 × 900 · 20 fps playback · 50 or 100 ms per simulation step</p>
+<a href="comparison.json">Frame comparison</a></footer>
+</main>
+<script>
+const routes=__ROUTES__;
+const get=s=>document.querySelector(s);
+const films=[get('#old'),get('#updated')], slider=get('input'), play=get('#play'), weather=get('#weather');
+const time=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+function pause(){films.forEach(v=>v.pause()); play.textContent='Play'}
+function seek(t){films.forEach(v=>v.currentTime=t); slider.value=t; get('output').textContent=time(t)+' / '+time(slider.max)}
+function load(){
+  pause();
+  const route=routes[weather.value];
+  slider.max=route.seconds;
+  ['before','after'].forEach((s,i)=>{
+    const root=s+'/__PROFILE__-'+weather.value+'/right/';
+    films[i].poster=root+'gate.jpg';
+    films[i].src=root+'road5.mp4';
+    get(i?'#newLink':'#oldLink').href=films[i].src;
+  });
+  get('nav').replaceChildren();
+  for(const [id,label] of Object.entries({apartment:'Apartment',gate:'Gate',handoff:'Tea stall',counter:'Counter',pavement:'Pavement',junction:'Avenue 03',driver:'Driver’s eye',drive:'Drive'})){
+    const b=document.createElement('button');
+    b.textContent=label; b.onclick=()=>{pause();seek(route.chapters[id])}; get('nav').append(b);
+  }
+  seek(route.chapters.gate);
+  const changes=Object.keys(route.differences).filter(k=>!['x','y','z'].includes(k));
+  const camera=route.camera_positions_changed;
+  get('#note').textContent=route.frames+' paired steps. '+(camera?'Camera position changed on '+camera+' steps. ':'')+
+    (changes.length?'Other differences include '+changes.join(', ')+'.':'Crowd counts, traffic and weather match throughout.')+
+    ' The driver’s eye is a replay inspection view. At night the outdoor tea exchange pauses for supper.';
+}
+play.onclick=async()=>{
+  if(!films[0].paused){pause();return}
+  if(films[0].ended)seek(0);
+  try{await Promise.all(films.map(v=>v.play()));play.textContent='Pause'}
+  catch{pause();get('#note').textContent='Playback failed. Check that both films are available beside the report.'}
+};
+slider.oninput=()=>seek(+slider.value);
+films[0].ontimeupdate=()=>{
+  const t=films[0].currentTime;
+  slider.value=t; get('output').textContent=time(t)+' / '+time(slider.max);
+  if(!films[0].paused&&Math.abs(films[1].currentTime-t)>.1)films[1].currentTime=t;
+};
+films[0].onended=pause;
+weather.onchange=load;load();
+</script>
+</html>

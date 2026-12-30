@@ -17,5 +17,12 @@ inline V2 street(float metres, float right)
     auto f = axis(metres);
     return (Junction + f * metres + f.side() * right) * Units;
 }
+// Shital's single shop bay. Tie the fittings to the lot, independently
+// of the player's home, current camera and order in the baked city.
+inline constexpr int TeaScreen = 959;
+inline bool teaHouse(const Site& site)
+{
+    return site.model == 5 && (site.point - street(79.60f, 25.29f)).length() < .01f;
+}
 }
 }

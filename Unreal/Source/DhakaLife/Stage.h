@@ -192,6 +192,7 @@ class FDhakaStage
     bool CastingPreview = false;
     bool ExpressionPreview = false;
     Dhaka::StreetReplay Replay;
+    FDelegateHandle ShowcaseCapture;
     double ReplayStart = 0;
     int32 SkipUntil = 0;
     void RecordStreetFrame(double Start);

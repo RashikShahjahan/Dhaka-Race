@@ -245,6 +245,30 @@ To measure distant pedestrians, run `python3 capture-g1.py --shoulders --conditi
 
 For a visible replay, use `./PlayPackaged.command -DhakaG1=day -DhakaProfile=M4`. Replace `day` with `sunset`, `night` or `rain`. The script controls the player, hides the HUD and quits on completion. Direct replays reuse the packaged game's `Saved/G1` folder. They never load or write a household. The camera at the tea handoff and the driver’s eye are inspection views available during the replay only.
 
+### G19 Banasree showcase
+
+Use [capture-g19.py](capture-g19.py) to compare two packaged builds on the [same walk and drive](../docs/banasree.md#g19-banasree-showcase). Install FFmpeg with libx264 and ffprobe. Use a new comparison directory for each pair. First run these commands with the starting build installed.
+
+```sh
+python3 capture-g19.py Saved/G19/before
+python3 capture-g19.py Saved/G19/before --condition day --left
+```
+
+After making changes and running `./build-mac.sh --package`, record the second build and open `Saved/G19/index.html`.
+
+```sh
+python3 capture-g19.py Saved/G19/after
+python3 capture-g19.py Saved/G19/after --condition day --left
+python3 capture-g19.py Saved/G19/after --condition rain-evening
+python3 capture-g19.py Saved/G19 --review
+```
+
+The default High run records daylight, sunset, night and afternoon monsoon rain. Use `--profile M4` on every command for the Performance profile. The separate `rain-evening` study visits the counter just after sunset. The `--left` run switches shoulders before the exchange and saves only the handoff still. All runs use a temporary user directory and the ordinary Road 5 controls. The replay hides the HUD and uses the existing driver’s-eye inspection view on approach to Avenue 03.
+
+Each recording includes package hashes, the street geometry and checkpoint details in `record.json`. The full `frames.csv` records the camera, clock, weather, visible character count, traffic and simulation step. The player holds a 100 ms walk step for two frames and a 50 ms step for one. The comparison rejects mismatched timing, weather, dimensions or route legs and counts differences in camera and population fields. Keep both folders beside the HTML page when moving the report.
+
+Movie capture locks the requested display profile so that screenshot readback cannot trigger reduced effects. The silent films play at 20 fps. For GPU and frame pacing measurements, run `python3 capture-g1.py --shoulders` separately with normal adaptive effects.
+
 ### Shoulder camera playtest
 
 Run `python3 capture-g1.py --shoulders` for the same route under `Saved/G2`. Add `--condition day` for a shorter comparison. For a visible run use `./PlayPackaged.command -DhakaG1=day -DhakaProfile=M4 -DhakaShoulders`. The replay selects the right shoulder at home and the left on leaving the tea shop. It keeps the playable view during the outdoor handoff and adds a close-up of the player, the apartment doorway and the stairs. The driving views are unchanged. For the nine shared shots, `baseline_changes` in `summary.json` lists differences from G1 in timing, weather, traffic, character count and display geometry. It checks camera position and orientation on the drive only.

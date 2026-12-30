@@ -269,7 +269,7 @@ def summarize(folder, profile, condition, shoulders=False):
 
 
 def capture(folder, profile, condition, shoulders=False, originals=False, gpu_stats=False, audio=False,
-            full_poses=False):
+            full_poses=False, showcase=None):
     # The signed Mac game can only write inside its own app container.
     container = Path.home() / 'Library/Containers/com.YourCompany.DhakaLife/Data/Library/Application Support/Epic/DhakaLife'
     container.mkdir(parents=True, exist_ok=True)
@@ -284,6 +284,10 @@ def capture(folder, profile, condition, shoulders=False, originals=False, gpu_st
             command.append('-nosound')
         if shoulders:
             command.append('-DhakaShoulders')
+        if showcase:
+            command.append('-DhakaG19')
+            if showcase == 'left':
+                command.append('-DhakaLeftHandoff')
         if originals:
             command.append('-DhakaOriginals')
         if full_poses:

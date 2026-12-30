@@ -31,6 +31,9 @@ void StreetReplay::begin(Game& g, const string& condition)
     else if (condition == "sunset") g.sim.clock = 1052;
     else if (condition == "night") g.sim.clock = 1172;
     else if (condition == "rain") g.sim.clock = 67149;
+    // The benchmark rain falls in the afternoon. Use a separate storm
+    // just after sunset, while the tea counter is still serving.
+    else if (showcase && condition == "rain-evening") g.sim.clock = 68768;
     else throw std::runtime_error("Expected day, sunset, night or rain");
     g.sim.weather = weatherAt(g.sim.clock);
     // The fresh game already has 08:00 commuters. Never carry those trips
@@ -131,6 +134,7 @@ void StreetReplay::input(Game& g, Request& r)
     case Handoff:
         a.yaw = g.city.sites[tea.id].yaw;
         if (!shoulders) a.shoulder = 1;
+        if (elapsed == 1 && leftHandoff) key(18);
         if (elapsed == 1) g.scene.seconds += 7 - handoffBeat(g.scene.seconds, tea.id);
         if (elapsed == 22) shot = "handoff";
         if (elapsed == 46)
@@ -174,7 +178,8 @@ void StreetReplay::input(Game& g, Request& r)
         else r.Vertical = -1;
         break;
     case Corner:
-        if (elapsed == 1 && shoulders) key(18);
+        if (elapsed == 1 && shoulders && !leftHandoff) key(18);
+        if (showcase && elapsed == 155) shot = "junction";
         if (elapsed == 65) shot = "pavement";
         if (along > 12) walk(street(11, 7));
         else if (along > -9) walk(street(-10, 7));

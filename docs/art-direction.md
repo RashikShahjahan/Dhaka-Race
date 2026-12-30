@@ -4,6 +4,36 @@
 
 *Concept art for [the graphics roadmap](../ROADMAP.md#graphics-roadmap). G1 established the palette and shop canopies. G2 brought in softer light and painted surfaces. G3 changed character shapes. G4 and G5 carried the rounded edges and painted details into buildings and transport. G6 extended them to the street and waterfront. G7 brought them indoors, down to the flower on a teacup. In G8, watch that cup change hands. In G9, look for the flower again on the phone and bag.*
 
+## G19 Road 5 studies
+
+On the way out of the apartment, look for the tea stall before looking at the phone. On the way back, find the gate from the moving sedan. These are the two long views that should hold the block together. The close view belongs to the people passing the cup.
+
+### Daylight
+
+| From the gate | At the counter |
+| --- | --- |
+| [![Daylight view across Road 5](g19/day-gate.jpg)](g19/day-gate.jpg) | [![The daylight tea exchange](g19/day-handoff.jpg)](g19/day-handoff.jpg) |
+
+**Gate.** Start with the nine butter stripes on bottle green. Follow the scalloped edge to the Bangla name and the opening below. Keep a broad shadow across the near pavement and leave a bright wedge of road pointing to the shop. Use the narrow mast tree behind the west wall as a vertical accent. Let the flatter krishnachura canopy spread over the eastern kerb, with a gap for the shop silhouette.
+
+**Counter.** The eye should go from the seller’s face to the rim of the cup and on to the customer. Keep the space behind the wrists a single dark teal. Put warm brass, coral flowers and timber at the edges. Save the brightest small highlight for glazed china. Check the [other shoulder](g19/day-left.jpg) at the same instant.
+
+### Rainy evening
+
+| From the gate | At the counter |
+| --- | --- |
+| [![Road 5 in the evening storm](g19/evening-gate.jpg)](g19/evening-gate.jpg) | [![Tea service in the evening storm](g19/evening-handoff.jpg)](g19/evening-handoff.jpg) |
+
+**Gate.** Let cool sky light join the road and distant buildings into one blue-grey shape. Break reflections at the kerb and give the two lanterns a warmer, shorter reflection. Leave the entrance easy to pick out between passing umbrellas. Keep each crossing readable even when the wet-road mirror is off.
+
+**Counter.** Aim a small pool of amber light at the faces and hands. Keep the underside of the awning dark enough to separate hair from the sign. Keep rain beyond the shelter edge. A lit sign should still leave room for the much smaller cream cup to stand out.
+
+### Colour and distance
+
+Use the [shared swatches](../Unreal/Source/DhakaLife/Swatches.inl) as paint colours before lighting. Bottle green (#116354) and butter (#ffdf94) identify the shop. Cream (#fff3d9) carries the highlights. Mango (#ffb63e) and coral (#f76b53) belong on small details. Shift shade toward ink (#2b2941) and rain toward river blue (#39779d). Protect skin tones when grading the scene.
+
+Keep the cup rim, fingers and painted petals distinct at arm’s length. Across the road, simplify them into a counter, a pair of figures and a striped canopy. By Avenue 03, lose window grilles and leaf tips before losing the gap between buildings, the line of the kerb or the curved hood of a rickshaw. The images document the first playable pass. The lighting and distance targets guide G20–G23.
+
 ## What the player should notice
 
 From the other side of the road, the canopy should tell you where to get tea. At the counter, the seller’s smile and the cup should draw your eye. At arm’s length, a painted flower on the cup can echo a rickshaw panel outside. Keep the area behind the hands and faces quiet.

@@ -9,6 +9,8 @@
 #include "Rickshaw.h"
 #include "Soundscape.h"
 #include "UnrealClient.h"
+#include "ImageUtils.h"
+#include "ImageCore.h"
 #include "Audio.h"
 #include "AudioDeviceManager.h"
 #include "AudioMixerDevice.h"
@@ -326,6 +328,8 @@ bool FDhakaStage::StartLocal()
     if (PortraitPreview && ReplayCondition.IsEmpty())
         ReplayCondition = TEXT("day");
     Replay.shoulders = FParse::Param(FCommandLine::Get(), TEXT("DhakaShoulders"));
+    Replay.showcase = !ReplayCondition.IsEmpty() && Replay.shoulders && FParse::Param(FCommandLine::Get(), TEXT("DhakaG19"));
+    Replay.leftHandoff = Replay.showcase && FParse::Param(FCommandLine::Get(), TEXT("DhakaLeftHandoff"));
     AudioSmoke = FParse::Param(FCommandLine::Get(), TEXT("DhakaAudioSmoke"));
     if (!ReplayCondition.IsEmpty() || AudioSmoke)
         SmokeFrame = 0;
@@ -874,7 +878,9 @@ void FDhakaStage::ApplyDisplaySettings()
     // intact, and carry the street budget across vehicle entry and exit.
     const bool Street = !Game.avatar.inside && !Game.avatar.room && !Game.scene.camera.Ortho &&
                         Game.menus.panel == Dhaka::Panel::None && !MapOnly;
-    StreetLoad.sample(Street ? FApp::GetDeltaTime() : 0.);
+    // Readback and JPEG encoding are outside gameplay. Hold the requested
+    // profile for the whole movie and measure performance in a separate run.
+    StreetLoad.sample(Street && !Replay.showcase ? FApp::GetDeltaTime() : 0.);
     if (!AppliedPercent || Game.performanceMode != SavedPerformance)
         UE_LOG(LogTemp, Display, TEXT("Dhaka performance mode %s"), Game.performanceMode ? TEXT("on") : TEXT("off"));
     const bool Fast = Game.performanceMode || StreetLoad.busy;
@@ -2579,6 +2585,8 @@ void FDhakaStage::Tick(float Dt)
 }
 void FDhakaStage::Stop()
 {
+    if (ShowcaseCapture.IsValid())
+        UGameViewportClient::OnScreenshotCaptured().Remove(ShowcaseCapture);
     // Save synchronously before a scripted replay exits. Measure the floating
     // point master before conversion so the WAV cannot hide clipped peaks.
     if (FParse::Param(FCommandLine::Get(), TEXT("DhakaRecordAudio")))
@@ -2627,16 +2635,32 @@ void FDhakaStage::RecordStreetFrame(double Start)
     {
         if (!IFileManager::Get().MakeDirectory(*Folder, true))
             throw std::runtime_error("Cannot create G1 output directory");
+        if (Replay.showcase)
+        {
+            const FString Motion = Folder / TEXT("Motion");
+            if (!IFileManager::Get().MakeDirectory(*Motion, true))
+                throw std::runtime_error("Cannot create G19 motion directory");
+            ShowcaseCapture = UGameViewportClient::OnScreenshotCaptured().AddLambda(
+                [this, Motion](int32 Width, int32 Height, const TArray<FColor>& Pixels)
+                {
+                    TArray64<uint8> JPEG;
+                    const FString Path = Motion / FString::Printf(TEXT("%04d.jpg"), Replay.frame);
+                    if (!FImageUtils::CompressImage(JPEG, TEXT("jpg"), FImageView(Pixels.GetData(), Width, Height), 94) ||
+                        !FFileHelper::SaveArrayToFile(JPEG, *Path))
+                        UE_LOG(LogTemp, Error, TEXT("Cannot save %s"), *Path);
+                });
+        }
         ReplayRows.Reserve(512 * 1024);
         ReplayRows = TEXT("frame,leg,shot,minute,rain,wetness,puddles,fog,traffic,moving,people,")
-                     TEXT("x,y,z,fx,fy,fz,ux,uy,uz,vfov,width,height,percent,performance,peak_bytes,ms\n");
+                     TEXT("x,y,z,fx,fy,fz,ux,uy,uz,vfov,width,height,percent,performance,peak_bytes,");
+        ReplayRows += Replay.showcase ? TEXT("step_s,ms\n") : TEXT("ms\n");
         UE_LOG(LogTemp, Display, TEXT("G1 hardware %s / %s / %llu bytes"),
                *FPlatformMisc::GetCPUBrand(), *FPlatformMisc::GetPrimaryGPUBrand(),
                uint64(FPlatformMemory::GetConstants().TotalPhysical));
     }
     else
     {
-        if (Replay.frame > SkipUntil)
+        if (Replay.frame > SkipUntil && !Replay.showcase)
             ReplayRows.Appendf(TEXT("%.4f"), (Start - ReplayStart) * 1000);
         ReplayRows += TEXT("\n");
     }
@@ -2651,7 +2675,9 @@ void FDhakaStage::RecordStreetFrame(double Start)
     if (Replay.frame <= 35 || Replay.shot)
         SkipUntil = Replay.frame + 3;
     const FString Shot = Replay.shot ? UTF8_TO_TCHAR(Replay.shot) : TEXT("");
-    if (Replay.shot)
+    if (Replay.showcase && (!Replay.leftHandoff || Shot == TEXT("handoff")))
+        FScreenshotRequest::RequestScreenshot(Folder / TEXT("motion.jpg"), false, false);
+    else if (Replay.shot && !Replay.showcase)
         FScreenshotRequest::RequestScreenshot(Folder / (Shot + TEXT(".png")), false, false);
     const auto& W = Game.sim.weather;
     const auto& C = Game.scene.camera;
@@ -2668,4 +2694,6 @@ void FDhakaStage::RecordStreetFrame(double Start)
                        C.Position.X, C.Position.Y, C.Position.Z, C.Forward.X, C.Forward.Y, C.Forward.Z,
                        C.Up.X, C.Up.Y, C.Up.Z, C.Fov, Input.Width, Input.Height, Scale->GetFloat(),
                        int32(Game.performanceMode), uint64(FPlatformMemory::GetStats().PeakUsedPhysical));
+    if (Replay.showcase)
+        ReplayRows.Appendf(TEXT("%.4f,"), Input.Dt);
 }

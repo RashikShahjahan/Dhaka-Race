@@ -516,7 +516,8 @@ void fitCounter(const City& city, int site, Storefront& stop)
     const float base = city.meshes.at(s.model).size.Y;
     const float unit = s.h / (base + 3.2f * plan.floors + city.meshes.at(plan.roof()).size.Y);
     const bool split = city.stores[s.model].size() > 1;
-    stop.width = s.w * (split ? .31f : .75f);
+    // Let the nine stripes span the full shop sign at the Road 5 gate.
+    stop.width = s.w * (split ? .31f : Banasree::teaHouse(s) ? .94f : .75f);
     stop.rail = s.model <= 7 ? (split ? 3.55f : base - .14f) * unit + .095f
                              : (base - 1.23f) * unit - .095f;
 
@@ -828,6 +829,20 @@ void City::dressStreets(const std::map<string, int>& signs)
             treeKind[j] = s.model == 17 ? (pick < mix[0] ? -1 : pick < mix[1] ? 0 : pick < mix[2] ? 1 : 2)
                                          : (pick < mix[3] ? -1 : pick < mix[4] ? 3 : 4);
         }
+    }
+    // Frame Shital with a narrow mast behind the west wall and flowering
+    // krishnachura at the east kerb. The flatter crown over Avenue 03
+    // leaves a longer view down the walking lane. Keep all trunk footprints.
+    struct Planting { float along, offset; int8_t species; };
+    constexpr Planting planting[] = {{61.24f, 27.28f, 1}, {90.13f, 4.89f, 2}, {22.34f, 11.52f, 2}};
+    for (auto [along, offset, species] : planting)
+    {
+        V2 p = Banasree::street(along, offset);
+        auto tile = blocks.find({int(std::floor(p.X / 16)), int(std::floor(p.Y / 16))});
+        if (tile == blocks.end()) continue;
+        for (int j : tile->second.sites)
+            if (sites[j].model == 17 && (sites[j].point - p).length() < .01f)
+                treeKind[j] = species;
     }
 }
 } // namespace Dhaka

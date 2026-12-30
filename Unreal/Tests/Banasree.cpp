@@ -141,6 +141,75 @@ static void checkSaucer(const Game& game, int site, bool shoulders)
         checkSightline(game, cup->Origin + V3{0, .02f, 0});
 }
 
+static void checkShowcase(const string& data, const string& condition)
+{
+    Game game;
+    game.start(data);
+    StreetReplay run;
+    run.shoulders = run.showcase = run.leftHandoff = true;
+    run.begin(game, condition);
+    const auto& city = game.city;
+    const auto& tea = city.guideDoor({city.home, true});
+    const auto& lot = city.sites[tea.id];
+    assert(Banasree::teaHouse(lot));
+    assert((tea.point - Banasree::street(79.60f, 13.73f)).length() < .001f);
+    const auto& stop = city.localStops.at(tea.id).front();
+    assert(stop.tea && stop.staffed && stop.width > 1.6f && stop.rail > .83f);
+    assert((stop.handoff - Banasree::street(79.60f, 13.17f)).length() < .001f);
+    auto tree = [&](float along, float offset)
+    {
+        auto it = std::find_if(city.sites.begin(), city.sites.end(), [&](const Site& s)
+        { return s.model == 17 && (s.point - Banasree::street(along, offset)).length() < .01f; });
+        assert(it != city.sites.end());
+        return city.treeKind[it - city.sites.begin()];
+    };
+    assert(tree(61.24f, 27.28f) == 1 && tree(90.13f, 4.89f) == 2 && tree(22.34f, 11.52f) == 2);
+    Request input{1440, 900};
+    bool gate = false, exchange = false, cycle = false;
+    while (!game.quit)
+    {
+        run.input(game, input);
+        game.tick(input);
+        run.camera(game);
+        if (run.leg == StreetReplay::Corner)
+            for (const auto& d : game.scene.draws)
+                if (d.Id == 621)
+                {
+                    auto pixel = game.scene.project(d.Origin + V3{0, .21f, 0});
+                    cycle |= pixel.X > 0 && pixel.X < input.Width && pixel.Y > 0 && pixel.Y < input.Height;
+                }
+        if (!run.shot) continue;
+        string shot = run.shot;
+        if (shot == "gate")
+        {
+            for (float edge : {-.5f, .5f})
+            {
+                V2 p = tea.point + forward(lot.yaw).side() * (stop.width * edge);
+                V2 pixel = game.scene.project(at(p, stop.rail));
+                assert(pixel.X > 0 && pixel.X < input.Width && pixel.Y > 0 && pixel.Y < input.Height);
+            }
+            gate = true;
+        }
+        if (shot == "handoff")
+        {
+            assert(game.avatar.shoulder == -1);
+            checkCounterView(game, tea.id);
+            checkSaucer(game, tea.id, true);
+            auto& screen = city.meshes.at(Banasree::TeaScreen);
+            assert(screen.verts.size() == screen.colors.size() && screen.uv.size() == screen.verts.size());
+            for (int index : screen.tris) assert(size_t(index) < screen.verts.size());
+            exchange = true;
+        }
+        if (shot == "junction")
+        {
+            assert(run.leg == StreetReplay::Corner && game.avatar.shoulder == -1);
+            assert(gate && exchange && (condition != "day" || cycle));
+            return;
+        }
+    }
+    assert(false && "Missing G19 junction checkpoint");
+}
+
 static void checkShoulderSwap(const string& data, const string& condition)
 {
     Game game;
@@ -592,6 +661,8 @@ int main(int argc, char** argv)
         checkCrowd(argv[1], condition);
     checkShoulderSwap(argv[1], "day");
     checkShoulderSwap(argv[1], "rain");
+    checkShowcase(argv[1], "day");
+    checkShowcase(argv[1], "rain");
     for (bool rain : {false, true})
         checkDistricts(argv[1], rain);
 }

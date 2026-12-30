@@ -2,7 +2,7 @@
 
 Dhaka Life is an open-ended, offline life simulator. Create one character, choose a home in Dhaka and decide how to spend the day. The city keeps moving while you sleep, work, visit friends or spend an afternoon driving around.
 
-**[G18 atmosphere and sound](docs/banasree.md#g18-atmosphere-and-sound) is in the Mac build.** G1–G10 established the artwork, camera and citywide checks. [G11–G18](#graphics-development-order) focus on what makes a street recognizable as Dhaka. Use Banasree, Old Dhaka, Gulshan and Hatirjheel as reference areas.
+**[G19, the Banasree showcase](#g19-banasree-showcase), is in the Mac build.** Review the [paired Road 5 recordings](docs/banasree.md#g19-banasree-showcase) and [daylight and rainy evening studies](docs/art-direction.md#g19-road-5-studies). Player recognition with the HUD hidden still needs a human playtest. [G20–G35](#graphics-development-order) will refine the hand-painted look on these 200 metres before taking it across all 150 neighbourhoods. See [G1–G18](#graphics-history) for earlier work and measurements.
 
 Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation and controls, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
 
@@ -165,13 +165,70 @@ Extend those connections to waste collection, construction, healthcare, educatio
 
 ## Graphics roadmap
 
-Make Dhaka feel like a bustling miniature city. From across the street, the player should recognize a tong by its scalloped canopy, a rickshaw by its curved hood and a familiar neighbour by their hair and clothes. Up close, let small details carry the scene, like a painted flower on a cup, a curl of steam and a customer's smile.
+Aim for the visual polish of *The Legend of Zelda: Breath of the Wild* in a hand-painted Dhaka. Judge it by how easily players find their way, how light and weather change a familiar street and how convincingly people move through it. From across the road, players should recognize a tong by its scalloped canopy, a rickshaw by its curved hood and a familiar neighbour by their hair and clothes. At the counter, the seller’s expression and the flowered cup should draw the eye.
 
 ![A tea seller passes a flowered cup to a smiling customer under a striped awning, with a painted rickshaw and balconies along the street](docs/tea-stall-concept.png)
 
-*Tea stall concept art generated from the [current handoff](docs/g2-counter-day.png) and [Rafi’s portrait](docs/g2-panjabi-day.png). Use it as a guide to proportions, colour and mood. It shows the intended direction for the game.*
+*Tea stall concept art based on the [G2 handoff](docs/g2-counter-day.png) and [Rafi’s portrait](docs/g2-panjabi-day.png). Compare it with the [playable shoulder view from G8](docs/g8-shoulder-handoff.jpg). Look at the light on the faces, the shade beneath the awning and the view down the street.*
 
 ### Graphics development order
+
+**Next up is G20, painterly shading.** Use the G19 recordings to judge changes through G23. Review the street in motion before moving on to the buildings, cast and vehicles. Keep the existing Unreal renderer, city bake and C++ simulation. Preserve controls, saves, interaction distances, traffic rules and shared online state throughout.
+
+#### G19 Banasree showcase
+
+**First playable pass.** The nine-stripe canopy spans more of Shital Tea House. A taller ground floor lifts the sign above the exchange, and a teal screen frames the cup. The shorter wall on the westward walk reveals Avenue 03 earlier. See [what changed and what still needs review](docs/banasree.md#g19-banasree-showcase).
+
+Use the existing [Road 5 route](docs/banasree.md) as a playable test street. Leave the furnished apartment, walk beneath the trees to the tea stall, watch the cup change hands, pass a painted rickshaw at the junction, then drive and walk home. Keep the normal cameras, crowds and traffic active.
+
+1. **Record the starting point.** Capture the current packaged build in daylight, sunset, night and monsoon rain. Save uninterrupted footage and matching stills at the apartment, gate, counter, junction and driver’s seat. Record the build, profile, route, camera, time, weather and crowd so the comparison can be repeated.
+2. **Set the visual targets.** Add daylight and rainy evening studies to the [art direction guide](docs/art-direction.md). Show where the eye should go at the gate and counter. Define the street palette, the shapes of lit and shaded areas, the tree silhouettes and how detail fades with distance.
+3. **Build a first playable pass.** Use the existing shop, planting and lot controls to frame the canopy from the gate, clear the backdrop behind the hands and reveal the junction beyond the stall. Keep the walking and driving paths clear. Record the same route again and identify what still needs work in G20–G23.
+
+G19 is ready for review when a player can find the stall with the HUD hidden, see both faces and the cup from either shoulder and follow the turn from the driver’s seat. Record the playtest result separately from automated clearance checks. Keep the before-and-after footage alongside the [Road 5 measurements](docs/banasree.md).
+
+#### G20–G23 Light and landscape
+
+| Phase | What to build | What to check in play |
+| --- | --- | --- |
+| G20 · Painterly shading | Give skin, cloth, plaster, foliage, glass and metal distinct transitions between light and shade. Share colour and weather controls across materials. | Turn from sun into shade. Skin tones stay recognizable, brass catches the light and matte walls stay quiet behind Bangla lettering. |
+| G21 · Lighting and shadows | Balance warm sun with cool shade, reflected wall colour, soft contact shadows and colour grading by time of day. | Walk from the flat to the counter at noon and sunset. Faces remain readable beneath the awning and feet, tyres and the saucer stay grounded. |
+| G22 · Sky and distance | Paint layered skies and cloud shapes. Tie distant colour, haze and skyline contrast to the hour and weather. | Look down Road 5 and across Hatirjheel. Near traffic, middle-distance buildings and the far bank separate clearly as the weather changes. |
+| G23 · Vegetation | Replace solid crowns with irregular branches, layered leaf clusters and backlit edges. Vary mango, banyan, coconut and krishnachura silhouettes. Add vines, verge plants and fallen flowers. | Follow a gust through branches, leaves and grass. Dappled shadows move across the pavement without flicker or sudden changes in crown shape on the drive. |
+
+Review the whole route together after G23. Compare the new canopy with the [G18 trees](docs/g18-05.jpg) and repeat the G19 playtest. Resolve any loss of visibility or frame pacing before adding more detail.
+
+#### G24–G29 Street materials, people and transport
+
+| Phase | What to build | What to check in play |
+| --- | --- | --- |
+| G24 · Architecture | Paint reusable plaster, exposed brick, concrete, grilles, shutters and glass. Place stains below drains and wear around doors. | Walk past adjacent lots. Wear follows the structure, windows suggest occupied rooms and repeating patterns stay unobtrusive. |
+| G25 · Street surfaces | Vary patched asphalt, uneven paving, kerb edges and drainage. Group delivery crates, posters and repair materials around the places that use them. | Find the crossing, drain and shop entrance in sun and rain. Check wheel contact and room for two walkers to pass. |
+| G26 · Characters and rig | Sculpt distinct faces, hair and hands. Add facial and finger controls for the player and nearby cast, retaining cheaper distant poses. | Approach a familiar resident. Check likeness through detail changes and verify existing outfits, saved appearances, seated poses and grips. |
+| G27 · Clothing | Build layered sarees, panjabis and everyday outfits with painted folds, borders and seams. Refine how hair, hems and scarves respond to movement and gusts. | Turn, climb stairs, sit and ride a rickshaw. Check for clipping, sliding patterns and fabric that moves through seats or hands. |
+| G28 · Acting and movement | Refine starts, stops, turns and foot placement. Coordinate speech, gaze, brows, fingers and weight shifts during exchanges. | Replay the [stairs, handoff, ride and dinner](Unreal/README.md#g8-animation) at normal speed and frame by frame. Check planted feet, shared saucer contact and listener reactions. |
+| G29 · Vehicles | Paint original rickshaw panels and refine hood curves, upholstery, glazing, lamps and wheel detail across the fleet. | Board, ride, pass and park. Check passenger fit, wheel motion, brake lights, mirrors and sightlines from the driver’s seat. |
+
+#### G30–G35 Weather, cameras and citywide rollout
+
+| Phase | What to build | What to check in play |
+| --- | --- | --- |
+| G30 · Monsoon and water | Connect roof runoff, puddles, tyre spray, foot splashes and rippling reflections to rain, wind and water depth. | Compare [Old Dhaka in rain](docs/g18-09-rain.jpg), Road 5 and the waterfront. Flood depth and lane edges remain legible when reflections scale back. |
+| G31 · Interiors and night | Shape pools of light around counters, apartment windows and street lamps. Let warm light spill onto the pavement and fade at closing. | Enter and leave a shop after dark. Check faces, food, steps and passing traffic through the exposure change. |
+| G32 · Crowd composition | Vary clothing groups, stride timing, idle gestures and the spacing of visible groups within their existing paths. | Watch a school rush and an evening adda. Keep doors, crossings and the serving gesture visible while preserving simulated attendance and routes. |
+| G33 · Camera and composition | Refine shoulder framing, obstruction handling and transitions between walking, conversations and vehicles. | Repeat G19 with both shoulders and the HUD on and off. Walls, umbrellas and nearby heads should clear the view smoothly. Retain player camera control. |
+| G34 · Neighbourhood rollout | Extend the approved kits through district profiles. Contrast Banasree’s planted lanes, Old Dhaka’s markets, Gulshan’s avenues and Hatirjheel’s open waterfront before expanding to all 150 neighbourhoods. | Repeat the [HUD-free recognition test](docs/g15.html) with players. Run all 201 spawn checks and test both approaches to all 300 Local guide entrances. |
+| G35 · Final polish | Tune instancing, shared textures, distance detail, shadow transitions and effect scaling. Fix clipping, repetition and stalls found on the full-day trip. | Run the [visual playtest](#visual-playtest), compare the final footage with G19 and publish timing, memory, unresolved defects and player feedback for both profiles. |
+
+#### Performance and review
+
+Run the [visual playtest](#visual-playtest) throughout. Build reusable assets and try them on Road 5 first. For shared changes that already affect the whole city, check Old Dhaka, Gulshan and Hatirjheel in the same build. Keep camera changes separate from simulation changes in replay comparisons.
+
+On the 16 GiB M4 at 1440 × 900, aim for a stable **30 fps** in normal play and **60 fps** where practical. Track 33.33 ms and 16.67 ms frame times separately from the [existing profile budgets](docs/banasree.md#provisional-budgets-for-the-next-graphics-pass). The current High budget allows a 50 ms 95th percentile, so passing it alone cannot establish smooth 30 fps. Keep peak process memory within 4,096 MiB per profile.
+
+Report walking and driving separately, including intervals over 50 ms, startup failures and switches to reduced effects. Repeat High monsoon under sustained CPU load and retain the first result alongside repeats. The [latest shadow tests](docs/banasree.md#mac-shadow-culling) still show intermittent stalls on the return walk.
+
+### Graphics history
 
 **[G18](Unreal/README.md#g18-atmosphere-and-sound) brings winter haze, seasonal flowers and street animals to Dhaka.** Look for mynas along Hatirjheel, a sleeping dog in Gulshan and a tabby in Banasree. In Old Dhaka the market quiets and the shop lights dim after closing. The [listening route](docs/banasree.md#listening-route) compares mornings, evenings and monsoon runoff.
 
@@ -231,7 +288,7 @@ All eight [G12 Mac runs](docs/banasree.md#g12-packaged-performance) met the timi
 
 G1 brought shared swatches to buildings, shop canopies, vehicle paint, clothing and the HUD. G2 added softer shadows, warm fill light and matte finishes across the city. See the [daylight and rainy night captures](docs/art-direction.md#g2-in-the-game).
 
-Work through shared assets, generators and materials. When the rickshaw changes, every street that uses it gets the new model. Keep neighbourhood differences in the building, planting and shop profiles. Run the [visual playtest](#visual-playtest) throughout.
+The original G1–G18 plan is preserved below for comparison with the shipped artwork and playtest results.
 
 | Phase | Focus | What to build and check |
 | --- | --- | --- |
@@ -263,7 +320,7 @@ Work through shared assets, generators and materials. When the rickshaw changes,
 
 ### Visual playtest
 
-Keep the [Road 5 baseline](docs/banasree.md), [shoulder replay](Unreal/README.md#shoulder-camera-playtest) and [character comparisons](docs/g2-casting.html). The G1 and G2 labels in those captures and tools refer to the earlier rendering and camera work. The phases above start a new sequence.
+Keep the [Road 5 baseline](docs/banasree.md), [shoulder replay](Unreal/README.md#shoulder-camera-playtest) and [character comparisons](docs/g2-casting.html). The G1 and G2 labels in those tools refer to the earlier rendering and camera work. Use the G19 footage as the visual baseline for G20–G35.
 
 1. **Compare neighbourhoods.** Reuse the 200-metre Banasree route for the apartment, tea handoff and drive. Add repeatable views of dense shopfronts in Old Dhaka, an avenue in Gulshan and the waterfront at Hatirjheel. Record camera, time, weather and traffic so each change can be compared with the previous build.
 2. **Check the whole city.** Run the [native checks](Unreal/README.md#citywide-rendering) across all 201 spawn points. Check both Local guide entrances in every neighbourhood. Walk and drive through the sample areas, watching for blocked paths, missing artwork, sudden changes in detail and camera clipping. Inspect the HUD in normal play as the Road 5 replay hides it.
