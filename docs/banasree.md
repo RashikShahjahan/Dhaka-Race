@@ -1451,3 +1451,38 @@ All eight standard runs met the [profile budgets](#provisional-budgets-for-the-n
 Each profile had 6,261 measured intervals. M4 exceeded 16.67 ms on 22 and never exceeded 33.33 ms. High exceeded those thresholds on 1,054 and three respectively. High kept full effects throughout the standard runs. Estimated background CPU was lower than in the original G23 runs, so the faster times cannot be attributed to the new material alone. See the [frame times and load estimates](g24/performance.csv).
 
 With three background compression workers running continuously, High monsoon recorded 19.18 ms on foot and 22.31 ms driving at p95. The repeat reached 24.42 ms and 24.39 ms respectively. Peak memory rose from 3,930 to 4,020 MiB. The runs had one and three intervals over 33.33 ms respectively, with none over 50 ms and no reductions in effects. Neither run reproduced G23’s intermittent stalls. No packaged game launch failed during the final checks.
+
+## G25 street surfaces
+
+[Compare 15 packaged views](g25/index.html) at the same G12, G13 and G14 cameras. At the [flower shop in rain](g25/gateRain-G25.jpg), the ramp still points to the blue doors. A walker hides the near end of the [drain](g25/drainRain-G25.jpg), leaving the iron grille visible. In [Gulshan](g25/gulshan-G25.jpg), the new patch stops short of the ramp. The separate G15 check matched G24 on camera, clock, rain and traffic in all 16 views of Banasree, Old Dhaka, Gulshan and Hatirjheel.
+
+The [zebra stripes](g25/crossing-G25.jpg) remain visible in the [monsoon](g25/crossingRain-G25.jpg), though the brightest reflection washes out part of the stripe nearest the kerb. Across three stripes the paint averaged 103–110 levels brighter than the next gap in dry weather and 21–69 in rain. G24 gave 105–109 and 22–69 respectively. Recognizing the crossing while playing still needs a human test.
+
+To repeat that comparison, use the 1440 × 900 High PNGs from [capture-g25.py](../Unreal/capture-g25.py). In each G14-Filter image take the mean of the 8-bit RGB channels over 10 × 10 squares starting at (225, 262), (153, 291) and (90, 320) from the top left. Subtract the mean of the same square 22 pixels lower.
+
+### Contact and clearance
+
+The [native Road 5 test](../Unreal/Tests/Banasree.cpp) reconstructed the four tyre centres from the submitted wheel transforms during the drive. All four stayed over asphalt. Each hub height matched the road height plus the rolling radius within 0.001 street units in both camera runs for daylight, sunset, night and rain. The paving relief is visual. The ramps and the floor under the tyres keep their original heights.
+
+Two opposing paths 0.17 units apart cleared the gate, both drains, fruit cart and building supplies. Each path allows for a walker of radius 0.071. The test measures available space. Live crowd behaviour can still affect the gap. [Citywide checks](../Unreal/Tests/Native.cpp) passed at all 201 spawns and on both approaches to all 300 Local guide entrances. The dry and rainy [day trips](../Unreal/Tests/Day.cpp) both passed through the overnight reload.
+
+[Watch the walk and drive](g25/day.mp4) with G24 on the left and G25 on the right. The first 12 seconds follow the paving between the wall and the crowd from 00:33 in the full recordings. The second half starts at 01:13, looking through the windscreen before the camera pulls back over the crossing. The [recording comparison](g25/replays.json) matched G19 and G24 for all 1,577 daylight steps outside timing and memory. The film uses fixed effects at 20 fps. The timing runs below use adaptive effects without recording video.
+
+### G25 packaged performance
+
+All eight standard runs met the [profile budgets](#provisional-budgets-for-the-next-graphics-pass) on the 16 GiB Apple M4 at 1440 × 900. The 13,042 recorded steps matched G19 and G24 across all fields except frame time and peak memory. The earlier differences against G1 remain in the driving checkpoints and moving traffic. Times below are in milliseconds. Foot p95 covers outdoor walking.
+
+| Profile and weather | Median | Route p95 | Foot p95 | Drive p95 | Longest | Peak MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4 day | 8.46 | 9.22 | 9.14 | 9.08 | 22.96 | 3,833 |
+| High day | 12.88 | 13.98 | 14.03 | 14.10 | 30.39 | 3,885 |
+| M4 sunset | 9.66 | 10.63 | 10.60 | 10.95 | 28.71 | 3,838 |
+| High sunset | 16.02 | 18.19 | 17.61 | 19.23 | 37.93 | 3,896 |
+| M4 night | 9.10 | 10.06 | 10.09 | 10.35 | 28.54 | 3,857 |
+| High night | 14.68 | 16.57 | 16.43 | 16.90 | 38.63 | 3,882 |
+| M4 monsoon | 8.34 | 9.20 | 9.20 | 8.94 | 21.74 | 3,908 |
+| High monsoon | 13.46 | 18.29 | 18.31 | 18.37 | 26.73 | 3,946 |
+
+Of 12,522 measured intervals, 1,023 exceeded 16.67 ms. Four exceeded 33.33 ms, one on foot and three driving. None exceeded 50 ms. High retained full effects throughout. Each route p95 was within 0.2 ms of [G24](#g24-packaged-performance). See the [performance records](g25/performance.csv) for separate walking and driving counts and estimated background CPU load.
+
+With three CPU workers running continuously, both High monsoon runs passed. Walking and driving p95 were 18.37 and 18.79 ms on the first run, then 19.53 and 22.11 ms on the second. Peak memory was 3,924 and 3,929 MiB. The second run switched to reduced effects once and recorded a 39.27 ms driving frame. Neither run exceeded 50 ms. All G25 packaged launches completed on the first attempt.

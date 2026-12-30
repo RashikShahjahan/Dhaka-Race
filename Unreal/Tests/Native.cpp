@@ -316,7 +316,10 @@ static void validateRoads(Game& g)
                 if (m.roadSize[k].X < 0)
                     assert(m.roadSize[k].X == -w && m.verts[k].Y == PavingHeight && m.normals[k].Y == 1);
                 else
+                {
+                    assert(std::abs(m.roadSize[k].Y) == w && m.uv[k].X == m.verts[k].Y);
                     assert(m.normals[k].Y == 0 && (m.verts[k].Y == PavingHeight || m.verts[k].Y == TerrainHeight));
+                }
             }
         }
         assert(k == n);

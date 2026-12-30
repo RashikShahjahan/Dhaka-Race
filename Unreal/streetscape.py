@@ -334,6 +334,39 @@ def motorbike():
     return kit
 
 
+def delivery_crate(b, x, y, z, colour, stock):
+    """Slatted returnable box with a handhold and a top row of produce."""
+    b.box(x, y+.13, z, .585, .26, .32, 0x422F32)
+    for dy in (.056, .151, .257):
+        b.box(x, y+dy, z, .64, .074, .352, colour)
+    for side in (-1, 1):
+        b.box(x+side*.274, y+.16, z-.177, .046, .32, .032, colour)
+        b.box(x+side*.201, y+.305, z-.17, .235, .076, .038, colour)
+    b.box(x, y+.354, z, .65, .044, .368, colour)
+    if stock:
+        for i in (-1, 0, 1):
+            b.tube((x+i*.19,y+.307,z), (x+i*.19,y+.416,z), .092, stock, 7)
+            b.box(x+i*.19, y+.424, z, .077, .02, .043, P.Leaf)
+
+
+def loaded_cart(module):
+    b = StreetKit()
+    b.module(module)
+    # Beneath the handles, between the cart axle and the trestle.
+    delivery_crate(b, .302, 0, -.281, P.Peacock, P.Mango)
+    return b.arrays()
+
+
+def mason_supplies(module):
+    b = StreetKit()
+    b.module(module)
+    # A pointed mortar trowel laid across the top cement sack.
+    b.panel([(.49,.51,-.34),(.65,.51,-.088),(.764,.51,-.282)], (0x94AAA5,74))
+    b.tube((.696,.518,-.19),(.754,.568,-.16),.016,IRON)
+    b.tube((.754,.568,-.16),(.979,.588,-.042),.035,P.Hibiscus,7)
+    return b.arrays()
+
+
 def drain_covers():
     """Three mismatched precast lids and a slotted iron replacement."""
     b = StreetKit()
@@ -350,12 +383,21 @@ def drain_covers():
                  for y, r in ((.13, 1), (h-.19, 1), (h, .94))]
         b.strip(rings[0]+rings[0][:1], rings[1]+rings[1][:1], [0x817568]*5)
         b.strip(rings[1]+rings[1][:1], rings[2]+rings[2][:1], [0xE1D0B6]*5)
-        b.panel(rings[2], colour)
+        b.panel(rings[2], (colour, CONCRETE))
         for z in (-.263, .263):
             b.box(x, h-.04, z, .053, .09, .061, 0x524844)
+    # Rust collects where the slats meet the frame. Leave the void
+    # between ribs dark enough to see through the rain film.
     for i in range(7):
-        b.box(.265+.036*i, .46, 0, .019, .58, .85, 0x526162)
-    b.box(.373, .51, 0, .244, .55, .081, 0x758284)
+        x = .265+.036*i
+        b.box(x, .46, 0, .019, .58, .85, (0x526162,74))
+        for z in (-.38,.38):
+            b.box(x, .749, z, .019, .019, .078, 0x995338)
+    b.box(.373, .51, 0, .244, .55, .081, (0x758284,74))
+    for z in (-.447,.447):
+        b.box(.373,.616,z,.251,.22,.098,IRON)
+        for x in (.273,.472):
+            b.box(x,.749,z,.022,.046,.059,(0xC18F58,74))
     return b
 
 
@@ -533,11 +575,11 @@ def additions(atlas, modules):
     tea.module(modules['TradeSign'], 0, 1.965, -.55)
     yield 980, 'tea', tea.arrays()
     yield 981, 'motorbike', motorbike().arrays()
-    yield 982, 'Builders', modules['Builders']
+    yield 982, 'Builders', mason_supplies(modules['Builders'])
     yield 983, 'cistern', roof(False).arrays()
     yield 984, 'extension', roof(True).arrays()
     for i, name in enumerate(('Bicycle', 'BenchPot', 'FruitCart', 'NoticeBin', 'Pole'), 985):
-        yield i, name, modules[name]
+        yield i, name, loaded_cart(modules[name]) if name == 'FruitCart' else modules[name]
     yield 990, 'Lines', bundled_lines(modules['Lines']).arrays()
     yield 552, 'DrainCovers', drain_covers().arrays()
     yield 553, 'GarageRamp', garage_ramp().arrays()

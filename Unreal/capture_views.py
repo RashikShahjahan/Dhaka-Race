@@ -76,7 +76,7 @@ def capture(out, name, flags, shots, profile='High'):
         if 'LogTemp: Error:' in text or 'Failed to compile Material' in text or not all(c in text for c in checks):
             raise ValueError(f'Check character and animation setup in {log}')
         if any(flag in flags for flag in ('-DhakaPortraits', '-DhakaLineup', '-DhakaFitting', '-DhakaG8',
-                                         '-DhakaG11', '-DhakaG13', '-DhakaG14', '-DhakaG15', '-DhakaG16',
+                                         '-DhakaG11', '-DhakaG12', '-DhakaG13', '-DhakaG14', '-DhakaG15', '-DhakaG16',
                                          '-DhakaG17', '-DhakaG18', '-DhakaG22')):
             if any(Path(userdir).rglob('*.sav')):
                 raise ValueError(f'Preview wrote a save. See {log}')

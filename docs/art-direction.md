@@ -4,6 +4,18 @@
 
 *Concept art for [the graphics roadmap](../ROADMAP.md#graphics-roadmap). G1 established the palette and shop canopies. G2 brought in softer light and painted surfaces. G3 changed character shapes. G4 and G5 carried the rounded edges and painted details into buildings and transport. G6 extended them to the street and waterfront. G7 brought them indoors, down to the flower on a teacup. In G8, watch that cup change hands. In G9, look for the flower again on the phone and bag.*
 
+## G25 street surfaces
+
+[Slide between G24 and G25](g25/index.html). Start at the flower shop. A strip of darker asphalt runs up the right side of the street. On the pavement, cracks stop at individual slabs. The blue doors, short ramp and two runs of concrete lids still line up in the [rain](g25/gateRain-G25.jpg).
+
+| G24 · Gulshan | G25 · Same street and camera |
+| --- | --- |
+| [![Cool paving and a round cover in smooth asphalt](g25/gulshan-G24.jpg)](g25/gulshan-G24.jpg) | [![Patched asphalt, iron cover and chipped blue paving](g25/gulshan-G25.jpg)](g25/gulshan-G25.jpg) |
+
+Look below the counter at [Mama’s Tong](g25/tong-G25.jpg) for three returnable crates and a parcel. In the [cycle workshop](g25/repair-G25.jpg), the same space holds spare tubes and a red toolbox. The [mason’s trowel](g25/mason-G25.jpg) rests on the cement sacks beside the stack of bricks.
+
+[Watch G24 on the left and G25 on the right](g25/day.mp4). Follow the paving past the walker’s feet, then check the asphalt from the driver’s seat. The [Road 5 playtest](banasree.md#g25-street-surfaces) covers tyre contact, space for walkers and frame times.
+
 ## G24 architecture
 
 [Slide between G23 and G24](g24/index.html). Start at the garden apartments on Road 5. The green planters repeat across the front. Above them, a blind catches the morning light in one room while the next window reflects blue sky. Look for the paler edges of the bricks between the windows.

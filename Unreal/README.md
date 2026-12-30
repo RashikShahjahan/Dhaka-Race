@@ -284,6 +284,31 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G25 street surfaces
+
+[Compare G24 and G25](../docs/g25/index.html) at the crossing, drain and shop entrances in daylight and rain. [Watch the drive](../docs/g25/day.mp4) for the changing road finish beneath the sedan. The [Road 5 notes](../docs/banasree.md#g25-street-surfaces) cover contact, clearance and performance.
+
+[Road.ush](Road.ush) uses the existing noise texture for grit, chips and cracks. Each link seeds its own patches. Paving varies by course, block and district. Slab tilt affects the shading only. [Navigation.cpp](Source/DhakaLife/Navigation.cpp) supplies signed half-width in UV1.y on vertical faces so the kerb paint wraps around each edge. Horizontal surfaces retain their original length and width coordinates. The shader shares the 3.37 spacing and side offset with `fitDrains` in [Streetscape.cpp](Source/DhakaLife/Streetscape.cpp). Road 5 also has two hand-placed runs of lids.
+
+[streetscape.py](streetscape.py) adds a crate beneath the cart handles and a trowel on the cement sacks. [shopfronts.py](shopfronts.py) fits deliveries, spare tubes and tools under the display sill. Keep these within the original mesh bounds because the lot fitter measures them before placing neighbouring shops. Notices reuse the Bangla atlas.
+
+Run from this directory. Take the first set on the previous staged build before packaging. Use fresh output folders. Omit `--before Saved/G24/timing` when the earlier timing runs are unavailable.
+
+```sh
+python3 capture-g25.py Saved/G25/before
+python3 -m unittest discover -s Tests -p 'test_*.py'
+./test-native.sh
+./test-native.sh --traffic
+./test-native.sh --g1
+./test-native.sh --g10
+./build-mac.sh --package
+python3 capture-g25.py Saved/G25/after
+python3 capture-g15.py --output Saved/G25/districts
+python3 capture-g19.py Saved/G25/motion --condition day
+python3 capture-g1.py --shoulders --before Saved/G24/timing --output Saved/G25/timing
+python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --repeat 2 --output Saved/G25/load
+```
+
 ### G24 architecture
 
 [Compare the facades](../docs/g24/index.html) at the G11 building cameras and G13 shop entrances. The [Road 5 comparison](../docs/g24/day.mp4) follows the walker past the downpipe, then the car between the balconies. See the [packaged results](../docs/banasree.md#g24-architecture).

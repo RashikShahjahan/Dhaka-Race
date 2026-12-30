@@ -344,6 +344,27 @@ static void checkPavement(Game& game)
         return *it;
     };
     V2 kerb = street(52.86f, -4.5f), out = axis(1).side() * -1;
+    // Two player-sized tracks, in opposite directions, with clearance
+    // between .071-radius bodies and from both sides of the pavement.
+    auto pass = [&](float x)
+    {
+        V2 edge = street(x, -4.5f);
+        for (float sign : {-1.f, 1.f})
+        {
+            V2 lane = edge + out * (.25f + sign * .085f);
+            V2 step = axis(1) * (sign * .04f);
+            V2 start = lane - step * 10;
+            for (int i = 0; i <= 20; ++i)
+            {
+                V2 p = start + step * i;
+                for (float side : {-.071f, .071f})
+                    assert(c.streetHeight(p + out * side) == PavingHeight);
+                assert((game.transport.walk(start, step * i) - p).length() < .001f);
+            }
+        }
+    };
+    for (float x : {46.f, 52.86f, 59.7f, 95.f, 114.f})
+        pass(x);
     find(GarageRamp, kerb - out * .055f);
     for (float x : {46.f, 59.7f})
         find(DrainCovers, street(x, -6.1f));
@@ -404,6 +425,37 @@ static void checkRoofSockets(Game& game)
     scene.draws.clear();
 }
 
+// Reconstruct each hub from the submitted wheel transform, including
+// steering and spin. A body-centre sample would miss a tyre on a kerb.
+static void checkTyres(const Game& game)
+{
+    const auto& car = game.player.sedan;
+    for (int end : {0, 1})
+    {
+        int id = axleMesh(car.model, end);
+        const auto& mesh = game.city.meshes.at(id);
+        float radius = mesh.size.Y * .5f;
+        for (float side : {-1.f, 1.f})
+        {
+            float offset = side * halfTrack(mesh);
+            V2 target = car.pos + (car.dir * mesh.pivot.Z + car.dir.side() * offset) * car.scale();
+            int part = end && car.driver.steering != 0 ? (side < 0 ? SedanLeftWheel : SedanRightWheel) : id;
+            bool grounded = false;
+            for (const auto& d : game.scene.draws)
+            {
+                if (d.Id != part) continue;
+                V3 hub = d.Origin + d.X * offset + d.Y * (mesh.pivot.Y + radius) + d.Z * mesh.pivot.Z;
+                if ((hub.flat() - target).length() > .001f) continue;
+                float floor = game.city.streetHeight(hub.flat());
+                assert(isAsphalt(floor));
+                grounded = std::abs(hub.Y - radius * car.scale() - floor) < .001f;
+                break;
+            }
+            assert(grounded);
+        }
+    }
+}
+
 static void replay(const string& data, const string& save, const string& condition, bool shoulders)
 {
     Game game;
@@ -460,6 +512,7 @@ static void replay(const string& data, const string& save, const string& conditi
         // car approached the awning. Keep drawing it through the pass.
         if (run.leg == StreetReplay::Drive && game.avatar.driving)
         {
+            checkTyres(game);
             const V2 tree = Banasree::street(90.13f, 4.89f);
             if ((game.avatar.center - tree).length() < 1.3f)
             {

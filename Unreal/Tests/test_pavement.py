@@ -6,10 +6,24 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from models import glb
+from models import glb, street_modules
+from streetscape import additions
 
 
 class PavementTest(unittest.TestCase):
+    def test_loads_stay_inside_original_bounds(self):
+        modules = street_modules(ROOT/'Data/Art/Blender')
+        for _, name, arrays in additions(b'', modules):
+            if name not in ('Builders', 'FruitCart'):
+                continue
+            with self.subTest(name=name):
+                original = modules[name][0]
+                self.assertTrue(arrays[0].startswith(original))
+                self.assertGreater(len(arrays[0]), len(original))
+                def bounds(xyz):
+                    return [(min(axis), max(axis)) for axis in zip(*struct.iter_unpack('<3f', xyz))]
+                self.assertEqual(bounds(arrays[0]), bounds(original))
+
     def test_street_kit(self):
         # City::dressStreets uses the exported bounds to accept or reject a
         # location. Check both ends so an off-centre origin cannot slip through.

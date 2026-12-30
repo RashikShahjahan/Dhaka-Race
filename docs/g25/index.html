@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Road 5 · Dhaka Life</title>
+<style>
+*{box-sizing:border-box}
+body{margin:1.4rem auto;padding:0 1rem;max-width:1200px;background:#fff6e2;color:#2b2941;font:16px/1.5 system-ui}
+header,nav,footer{display:flex;align-items:center;gap:.6rem 1rem;flex-wrap:wrap}
+h1{font:600 clamp(1.9rem,4vw,3.2rem) Georgia,serif;margin:0 auto 0 0}
+nav{margin:1rem 0}
+small{color:#755438;font-weight:600;letter-spacing:.07em}
+button,select{font:inherit;border:1px solid #b6a48e;border-radius:.45rem;background:#fffbef;padding:.42rem .75rem;cursor:pointer;color:inherit;max-width:100%}
+button{background:#12574c;color:#fff;border-color:#12574c}
+button:hover{background:#194339}
+label{display:flex;align-items:center;gap:.6rem;min-width:0}
+figure{margin:0;position:relative;overflow:hidden;background:#2b2941;--split:50%;border-radius:.6rem}
+img{display:block;width:100%;aspect-ratio:8/5}
+#old{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+figure:after{content:'';position:absolute;left:var(--split);top:0;height:100%;width:2px;background:#fff6e2}
+footer{flex-wrap:nowrap;padding-top:.7rem;font-weight:650}
+input{accent-color:#12574c;flex:1;min-width:0;cursor:ew-resize}
+a{color:#12574c;text-underline-offset:.16em}
+#note{flex:1;margin:0;min-width:min(100%,17em)}
+@media(max-width:720px){#note{flex-basis:100%}label{flex:1}header{display:block}select{min-width:0}}
+</style>
+<header><h1>Along the kerb</h1><small>DHAKA LIFE &nbsp; / &nbsp; MAC HIGH &nbsp; / &nbsp; 1440 × 900</small></header>
+<nav aria-label="Street comparisons">
+<label>View <select id="view">
+<optgroup label="Road 5">
+<option value="gate" data-note="Follow the joints in the kerb to the ramp below the blue doors. Look for the asphalt patch on the right.">Flower shop</option>
+<option value="gateRain" data-note="Look through the reflections for the ramp and the two drain covers.">Flower shop in rain</option>
+<option value="drain" data-note="Check the ends of the grate and the edges of the paving stones.">Underfoot</option>
+<option value="drainRain" data-note="Check the exposed grille beyond the pedestrian and the water at the foot of the kerb.">Underfoot in rain</option>
+<option value="fruit" data-note="Look below the tray for a teal crate behind the wheel.">Cart delivery</option>
+<option value="mason" data-note="Look for the red handle of the trowel on the cement sacks.">Building supplies</option>
+</optgroup>
+<optgroup label="Traffic">
+<option value="crossing" data-note="Compare the bands of paint and the kerb beyond the motorcycle.">Zebra crossing</option>
+<option value="crossingRain" data-note="Check the stripes and the yellow edge line through the surface water.">Crossing in rain</option>
+<option value="tyres" data-note="Look beneath the wheels of the two cars and along the yellow line.">Tyre contact</option>
+</optgroup>
+<optgroup label="Shopfronts">
+<option value="tong" data-note="Three crates and a parcel sit beneath the jars. The shutter leaves the doorway clear.">Tea stall</option>
+<option value="repair" data-note="Spare tubes and a toolbox sit below the bicycle.">Cycle workshop</option>
+<option value="coaching" data-note="Find the admissions notice on the shutter beside the school sign.">Coaching centre</option>
+</optgroup>
+<optgroup label="Across Dhaka">
+<option value="lalbagh" data-note="Compare the sealed cracks below the rickshaws and the clay paving behind them.">Lalbagh</option>
+<option value="gulshan" data-note="Check the cool blue paving and the inspection cover in the road.">Gulshan</option>
+<option value="lake" data-note="Look through the ripples at the edge of the footpath.">Hatirjheel in rain</option>
+</optgroup>
+</select></label>
+<button id="toggle" type="button">Toggle view</button>
+<p id="note" aria-live="polite"></p>
+</nav>
+<figure><img id="now" alt=""><img id="old" alt=""></figure>
+<footer><a id="before">G24</a><input id="split" type="range" aria-label="Amount of G24 visible" value="50"><a id="after">G25</a></footer>
+<p>Slide left for G25 or open either label for the full image. <a href="day.mp4">Watch the walk and drive</a> with G24 on the left and G25 on the right. <a href="performance.csv">Frame times</a></p>
+<script>
+const get = id => document.getElementById(id)
+function reveal(value) {
+    get('split').value = value
+    document.querySelector('figure').style.setProperty('--split',value+'%')
+}
+function update() {
+    const option = get('view').selectedOptions[0]
+    for (const [key,link,version] of [['old','before','G24'],['now','after','G25']]) {
+        get(link).href = get(key).src = option.value+'-'+version+'.jpg'
+        get(key).alt = option.textContent+' · '+version
+    }
+    get('note').textContent = option.dataset.note
+    reveal(50)
+}
+get('view').onchange = update
+get('toggle').onclick = () => reveal(get('split').value >= 50 ? 0 : 100)
+get('split').oninput = event => reveal(event.target.value)
+update()
+</script>
+</html>

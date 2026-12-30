@@ -4,7 +4,7 @@ import struct
 from math import cos, sin, tau
 
 from palette import paint as P
-from streetscape import SHUTTER, StreetKit, WOOD, IRON
+from streetscape import SHUTTER, StreetKit, WOOD, IRON, delivery_crate
 
 # Shared with LifeTypes.h. The old 4x4 boards occupy the bottom quarter of
 # Shopfronts.png, followed by four rows of counter prints and eight of shop signs.
@@ -13,6 +13,13 @@ FIRST_COUNTER = 452
 BRASS = (P.Mango, 74)
 LIGHT = (P.Butter, 0)
 GOODS = (P.Saffron, P.Cream, P.Rose, P.Lagoon, P.Lime, P.Papaya)
+# Existing Bangla atlas cells. Keep notices on the raised shutter,
+# away from the shop name, service opening and neighbouring doorway.
+NOTICES = {'books': 8, 'stationery': 8, 'coaching': 11, 'print': 9,
+           'photo': 10, 'sari': 10, 'flowers': 10}
+DELIVERIES = {'fruit': P.Mango, 'juice': P.Lime, 'grocery': P.Coral,
+              'tong': None, 'dairy': None, 'bakery': None}
+REPAIRS = ('cycle', 'hardware', 'paint')
 
 
 def atlas_uv(arrays):
@@ -28,6 +35,42 @@ def atlas_uv(arrays):
 
 
 class Window(StreetKit):
+    def storage(self, trade):
+        # Recess the plinth behind the front rail. All stock fits under
+        # the original sill, including on the narrowest pavement kiosks.
+        self.box(0,.52,-.056,2.25,.80,.09,IRON)
+        self.box(0,.157,-.22,2.25,.095,.41,WOOD)
+        if trade in DELIVERIES:
+            for i, x in enumerate((-.713,0,.713)):
+                colour = (P.Peacock, P.Chai, P.Hibiscus)[i]
+                delivery_crate(self, x, .205, -.305, colour, DELIVERIES[trade])
+                if i == 1 and not DELIVERIES[trade]:
+                    self.box(x,.72,-.305,.56,.278,.314,P.Papaya)
+                    self.box(x,.72,-.467,.096,.278,.019,P.Cream)
+            return
+        # Spare tubes bound together, or nested tins with enamel bands.
+        if trade == 'cycle':
+            for i, x in enumerate((-.76,-.66,-.56)):
+                for j in range(12):
+                    def point(a):
+                        return (x+.31*cos(a), .553+.31*sin(a), -.20-.096*i)
+                    self.tube(point(j*tau/12), point((j+1)*tau/12), .042,
+                              P.Butter if j in (2,8) else P.Ink, 5)
+        else:
+            for i, x in enumerate((-.86,-.47)):
+                for y, top, c in ((.205,.28,IRON),(.28,.59,(P.River,P.Saffron)[i]),
+                                  (.59,.65,P.Butter),(.65,.702,IRON)):
+                    self.tube((x,y,-.302),(x,top,-.302),.177,c,9)
+        # A shallow red toolbox and a rack of spanners or brushes.
+        self.box(.432,.389,-.302,1.17,.37,.376,P.Hibiscus)
+        self.box(.432,.554,-.302,1.21,.071,.396,IRON)
+        self.box(.432,.44,-.49,.34,.092,.029,BRASS)
+        for i in range(5):
+            x = -.014+.222*i
+            y = .70+.041*(i%3)
+            self.tube((x,.57,-.33),(x+.052,y,-.33),.024,WOOD)
+            self.box(x+.052,y,-.33,.124,.09,.074,P.Mint if trade=='paint' else (0xB4C2BC,74))
+
     def disc(self, x, y, z, r, colour, aspect=1):
         self.panel([(x+r*cos(i*tau/12), y-r*aspect*sin(i*tau/12), z) for i in range(12)], colour)
 
@@ -218,17 +261,25 @@ def shop(index, trade, colour):
     box(0,1.34,-.023,3.31,2.18,.035,P.Ink)
     for x in (-1.68,1.68,side*.68):
         box(x,1.26,-.16,.11,2.37,.31,trim)
-    box(-side*.5,.55,-.17,2.25,.77,.33,WOOD)
+    storage = trade in DELIVERIES or trade in REPAIRS
+    if storage:
+        kit = Window()
+        kit.storage(trade)
+        k.module(kit.arrays(),-side*.5)
+    else:
+        box(-side*.5,.55,-.17,2.25,.77,.33,WOOD)
+        box(-side*.5,.56,-.35,2.03,.49,.04,colour)
     box(-side*.5,.92,-.22,2.32,.08,.41,trim)
-    box(-side*.5,.56,-.35,2.03,.49,.04,colour)
     goods = Window()
     goods.goods(trade)
     k.module(goods.arrays(),-side*.5)
     bottom = (.32,.61,1.06,1.38)[(index//2)%4]
     k.shutter(side*1.18,.88,-.15,bottom,2.36,0x516472)
-    for i in range(2):
-        k.print_board((30+index%2) if i else 8+index%4,
-                      side*(1.14+.053*i),1.94-.29*i,-.22-.012*i,.76,.38,side*(.08-.17*i))
+    if trade in NOTICES:
+        k.print_board(NOTICES[trade],side*1.15,1.95,-.238,.77,.37,side*.068)
+    k.print_board(31 if trade in ('pharmacy','optician') else 30,
+                  side*1.19,1.64 if trade in NOTICES and bottom < 1.38 else 1.72,
+                  -.252,.72,.324,-side*.07)
     tin = trade in ('tong','pitha','juice','cycle','spices','pots')
     fabric = trade in ('bakery','flowers','nursery','sari','bags','fruit','tailor','dairy')
     # Recess the fascia above the tin. Service shops have a flush lightbox.
@@ -237,12 +288,15 @@ def shop(index, trade, colour):
     k.print_board(32+index,0,2.91,z-.01,3.43,1)
     if tin:
         k.tin(3.55)
-        for i in range(8):
-            box(-side*.5+(i-3.5)*.272,.56,-.376,.24,.49,.052,WOOD if i%2 else P.Chai)
-        for y in (.33,.79):
-            box(-side*.5,y,-.41,2.22,.051,.047,BRASS)
+        if not storage:
+            for i in range(8):
+                box(-side*.5+(i-3.5)*.272,.56,-.376,.24,.49,.052,WOOD if i%2 else P.Chai)
+            for y in (.33,.79):
+                box(-side*.5,y,-.41,2.22,.051,.047,BRASS)
     elif fabric:
         k.cloth(7 if index%2 else 9, colour)
+        if storage:
+            return k
         for i in (-1,0,1):
             x = -side*.5+.62*i
             k.panel([(x-.24,.56,-.379),(x,.73,-.379),(x+.24,.56,-.379),(x,.39,-.379)],trim)
@@ -250,8 +304,9 @@ def shop(index, trade, colour):
     else:
         box(0,2.36,-.24,3.53,.09,.54,colour)
         box(0,2.30,-.36,2.75,.041,.06,LIGHT)
-        for y in (.41,.69):
-            box(-side*.5,y,-.38,1.85,.028,.023,trim)
+        if not storage:
+            for y in (.41,.69):
+                box(-side*.5,y,-.38,1.85,.028,.023,trim)
     return k
 
 

@@ -14,6 +14,32 @@ from streetscape import SHUTTER, additions
 
 
 class ShopfrontTest(unittest.TestCase):
+    def test_pavement_stock_and_notices(self):
+        # Windows also serve as freestanding solid kiosks. Changing their
+        # bounds can displace neighbouring sites, even in a distant district.
+        for model, trade, arrays in shops(ART / 'Trades.json'):
+            with self.subTest(trade=trade):
+                for name, cell in [('books', 8), ('print', 9), ('flowers', 10),
+                                   ('coaching', 11), ('pharmacy', 31)]:
+                    if trade == name:
+                        self.assertIn(cell, self.prints(arrays))
+                if trade in ('tong', 'juice', 'cycle'):
+                    size = (3.55, 3.365, 1.452855)
+                elif trade in ('fruit', 'dairy', 'bakery'):
+                    size = (3.52, 3.365, 1.42)
+                elif trade in ('grocery', 'hardware', 'paint'):
+                    size = (3.53, 3.365, 1.34)
+                else:
+                    continue
+                points = list(struct.iter_unpack('<3f', arrays[0]))
+                for axis, span in zip(zip(*points), size):
+                    self.assertAlmostEqual(max(axis)-min(axis), span, delta=.0001)
+                # Stock is visible below the sill, clear of the hatch.
+                side = 1 if (model-FIRST_SHOP) % 2 else -1
+                stock = [side*x for x,y,z in points if z < -.43 and y < .88]
+                self.assertTrue(stock)
+                self.assertTrue(all(-1.63 < x < .63 for x in stock))
+
     def prints(self, arrays):
         xyz, normals, colours, uv, _, indices, _, _ = atlas_uv(arrays)
         n = len(xyz) // 12

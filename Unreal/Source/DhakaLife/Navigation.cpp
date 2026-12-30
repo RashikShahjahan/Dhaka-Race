@@ -307,13 +307,15 @@ void City::roadMesh(Block& b)
         const Street& s = streets[i / 3];
         Tint info{uint8_t(std::round(s.setback[0] * 100)), uint8_t(std::round(s.setback[1] * 100)),
                   s.basinSeed, uint8_t(s.style)};
-        auto vertex = [&](V2 p, float h, V3 normal, float width, float u)
+        auto vertex = [&](V2 p, float h, V3 normal, float width, float u, float faceWidth = 0)
         {
             mesh.verts.push_back(at(p, h));
             mesh.normals.push_back(normal);
             mesh.colors.push_back(info);
             mesh.uv.push_back({u, (p - s.start).dot(s.along)});
-            mesh.roadSize.push_back({width, s.divided ? -s.length : s.length});
+            // Vertical faces use signed half-width instead of length so
+            // their paint and joints wrap down from the correct kerb.
+            mesh.roadSize.push_back({width, width == 0 ? faceWidth : (s.divided ? -s.length : s.length)});
         };
         auto fan = [&](int first)
         {
@@ -393,10 +395,11 @@ void City::roadMesh(Block& b)
                 if ((p - a).length() > .0001f && streetHeight((a + p) * .5f + outward * .001f) != PavingHeight)
                 {
                     int side = int(mesh.verts.size());
-                    vertex(a, PavingHeight, at(outward), 0, PavingHeight);
-                    vertex(p, PavingHeight, at(outward), 0, PavingHeight);
-                    vertex(p, TerrainHeight, at(outward), 0, TerrainHeight);
-                    vertex(a, TerrainHeight, at(outward), 0, TerrainHeight);
+                    float faceWidth = std::copysign(s.width, ((a + p) * .5f - s.start).dot(s.along.side()));
+                    vertex(a, PavingHeight, at(outward), 0, PavingHeight, faceWidth);
+                    vertex(p, PavingHeight, at(outward), 0, PavingHeight, faceWidth);
+                    vertex(p, TerrainHeight, at(outward), 0, TerrainHeight, faceWidth);
+                    vertex(a, TerrainHeight, at(outward), 0, TerrainHeight, faceWidth);
                     fan(side);
                 }
                 a = p;
