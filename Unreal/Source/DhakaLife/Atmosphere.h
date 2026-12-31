@@ -21,10 +21,78 @@ inline bool perched(const Site& s, const SimulationClock& sim)
            s.treeSeed() % (s.model == LakeRail ? 4 : 6) == 3;
 }
 
+// Service ends after the last inclusive trading minute. Leave time to
+// clear the counter, including during prayer and iftar breaks. Evaluate
+// from city time so a pause, clock jump or reconnect has the same result.
+inline float shopPower(const SimulationClock& sim)
+{
+    const auto day = sim.today();
+    const float minute = sim.clock % 1440 + sim.fraction;
+    auto ramp = [](float minutes)
+    {
+        float t = std::clamp(minutes / 8.f, 0.f, 1.f);
+        return t * t * (3 - 2 * t);
+    };
+    if (minute < day.opens)
+        return ramp(minute - day.opens + 8);
+    if (day.pause.live(sim.clock % 1440))
+        return 1 - ramp(std::min(minute - day.pause.start, day.pause.end - minute));
+    return 1 - ramp(minute - (day.closes + 1));
+}
+
 inline float shopLight(const SimulationClock& sim, float night)
 {
     float sky = night + (1 - night) * (.33f * sim.weather.rain + .3f * std::max(0.f, sim.weather.cloud - .6f));
-    return sim.openNow() ? sky : .13f * night;
+    return std::lerp(.13f * night, sky, shopPower(sim));
+}
+
+// Stops relative to the project's fixed exposure. Adapt faster into a
+// bright room than out onto the street. Passing headlights and lightning
+// never change the meter. Keep the first view of a loaded save settled.
+struct DoorwayExposure
+{
+    float stops = 0;
+    bool ready = false;
+
+    float update(float dt, float night, bool flat, bool shop, float power)
+    {
+        const float target = -night * (shop ? .34f * power : flat ? .12f : 0.f);
+        const float tau = target < stops ? .19f : .36f;
+        stops = ready && night > 0 ? std::lerp(stops, target, 1 - std::exp(-dt / tau)) : target;
+        ready = true;
+        return stops;
+    }
+};
+
+// Direction is in the same Y-up frame as the emitting geometry. Only
+// the outdoor cones can borrow a shadow slot. The point lights stay soft.
+struct Cone
+{
+    V3 direction;
+    float inner, outer, intensity;
+};
+
+inline Cone cone(const Fixture& light, float night)
+{
+    switch (light.kind)
+    {
+    case Fixture::Counter:
+        // Cross the two beams at the exchange, just in front of the clerk.
+        return {{-light.position.X * .68f, -1.55f, -.44f}, 25, 60, 5.8f};
+    case Fixture::Table:
+        return {{0, -1, 0}, 19, 48, 4.6f};
+    case Fixture::Window:
+        return {{0, -1, -.68f}, 15, 43, 2.15f};
+    case Fixture::Stair:
+        return {{.58f, -2, .4f}, 21, 53, 2.35f};
+    case Fixture::Shop:
+        // Carry the existing daytime wall bounce straight down. At night
+        // tip the beam across the threshold towards the kerb.
+        return {at(light.wallNormal * (.48f * night), -1), 52 - 24 * night,
+                79 - 11 * night, 2.15f + 1.3f * night};
+    default:
+        return {{0, -1, 0}, 26, 61, 3.65f};
+    }
 }
 
 // Outdoor grading follows solar elevation, including seasonal changes in

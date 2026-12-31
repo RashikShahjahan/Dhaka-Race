@@ -17,6 +17,7 @@ with patch.object(sys, 'path', [str(capture['ROOT']), *sys.path]):
     interiors = runpy.run_path(str(capture['ROOT'] / 'capture-g7.py'))
     from capture_views import district_records, verify_cameras
     distance = runpy.run_path(str(capture['ROOT'] / 'capture-g22.py'))
+    night = runpy.run_path(str(capture['ROOT'] / 'capture-g31.py'))
     water = runpy.run_path(str(capture['ROOT'] / 'capture-g30.py'))
     air = runpy.run_path(str(capture['ROOT'] / 'capture-g18.py'))
     life = runpy.run_path(str(capture['ROOT'] / 'capture-g17.py'))
@@ -29,6 +30,22 @@ with patch.object(sys, 'path', [str(capture['ROOT']), *sys.path]):
 
 
 class CaptureTest(unittest.TestCase):
+    def test_closing_uses_same_camera_and_ends_service_before_dimming(self):
+        with TemporaryDirectory() as folder:
+            log = Path(folder) / 'night.log'
+            rows = ''
+            for i, name in enumerate(night['VIEWS']):
+                minute = night['MINUTES'][i//2]
+                rows += (f'District {name} frame {i+1} minute {minute} rain 0 traffic 3 eye 1 2 3 forward 1 0 0\n'
+                         f'G31 view {i+1} open {int(minute <= 1310)} power {(1, .5, 0, 1, 1)[i//2]}\n')
+            log.write_text(rows)
+            self.assertEqual(len(night['night_records'](log)), 10)
+            for wrong in (rows.replace('open 0', 'open 1'), rows.replace('power 0.5', 'power 0.1'),
+                          rows.replace('eye 1', 'eye 2', 1), rows.replace('view 6', 'view 5')):
+                log.write_text(wrong)
+                with self.assertRaises(ValueError):
+                    night['night_records'](log)
+
     def test_water_checks_depth_runoff_and_dry_views(self):
         read = water['water_records']
         dry = ''.join(f'G30 view {i} depth 0.00 cm streams 0\n' for i in range(1, 9))

@@ -141,8 +141,15 @@ void FDhakaStage::ReadGeometry(int32 Id)
         M.Points.Add(Axis(V) * 100);
     for (auto V : Source.normals)
         M.Normals.Add(Axis(V));
+    // Trade windows share M_Exterior with the street lamps and bridge
+    // fittings. Mark only their display bulbs for the closing fade.
+    const bool Display = Id >= Dhaka::FirstShopWindow && Id <= Dhaka::LastCounter;
     for (auto C : Source.colors)
+    {
+        if (Display && !C.A)
+            C.A = 203;
         M.Colors.Add(ColorOf(C));
+    }
     for (auto V : Source.uv)
         M.UV.Add(UVOf(V));
     M.Triangles.Append(Source.tris.data(), int32(Source.tris.size()));

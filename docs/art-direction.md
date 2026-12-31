@@ -4,6 +4,18 @@
 
 *Concept art for [the graphics roadmap](../ROADMAP.md#graphics-roadmap). G1 established the palette and shop canopies. G2 brought in softer light and painted surfaces. G3 changed character shapes. G4 and G5 carried the rounded edges and painted details into buildings and transport. G6 extended them to the street and waterfront. G7 brought them indoors, down to the flower on a teacup. In G8, watch that cup change hands. In G9, look for the flower again on the phone and bag.*
 
+## G31 interiors and night
+
+[Watch the night walk and compare the two profiles](g31/index.html) · [Road 5 checks](banasree.md#g31-interiors-and-night)
+
+| Shital Tea House · 21:50 | Shital Tea House · 21:59 |
+| --- | --- |
+| ![Warm light reaches across the paving below the awning](g31/high-1.jpg) | ![The paving returns to blue after service ends](g31/high-5.jpg) |
+
+At closing, watch the paving just below the teal screen. The amber patch fades back to blue. The shop name stays readable, and the apartment windows above the street stay lit.
+
+Inside, the two shades above the till share a pool of light. The ones above the tables each pick out a separate place to sit. At [dinner](g31/high-supper.jpg), look for the small lights on the far roofs above the diners. Keep the brass rim of the table, the plates and the hands brighter than those windows.
+
 ## G30 monsoon and water
 
 [Compare the two profiles and watch the walk and drive](g30/index.html) · [Replay notes and timings](banasree.md#g30-monsoon-and-water)

@@ -162,6 +162,9 @@ void FDhakaStage::DrawWeather()
         if (Pair.Key == -10) continue;
         auto* Material = CastChecked<UMaterialInstanceDynamic>(Pair.Value.Get());
         SetPaint(Material);
+        // The fitted room shells use the untextured vertex paint instance.
+        if (Pair.Key == 0 && Game.avatar.room)
+            Material->SetScalarParameterValue(TEXT("ShopPower"), Dhaka::Atmosphere::shopPower(Game.sim));
         if ((Pair.Key >= 1001 && Pair.Key <= 1026) || Pair.Key == 1000 + Dhaka::Frontage)
         {
             Material->SetVectorParameterValue(TEXT("Weather"), Finish);

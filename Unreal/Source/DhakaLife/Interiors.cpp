@@ -57,6 +57,8 @@ bool waitingRoom(Layout layout)
 
 // Batch each fitted room into one immutable, vertex-painted mesh. Stage owns
 // its buffers after first use, so a city of shops only costs one mesh per layout.
+constexpr V2 pendants[] = {{2.18f, 1.84f}, {3.06f, -.85f}};
+
 struct Fittings : InteriorKit
 {
     using InteriorKit::InteriorKit;
@@ -243,7 +245,7 @@ struct Fittings : InteriorKit
     {
         float x = side * 4.77f;
         box(x + side * .09f, 2.04f, z, .16f, 1.3f, 1.94f, wood);
-        box(x, 2.04f, z, .062f, 1.18f, 1.76f, Palette::Sky, 0);
+        box(x, 2.04f, z, .062f, 1.18f, 1.76f, Palette::Sky, 202);
         for (int j = -1; j <= 1; ++j)
         {
             float p = z + j * .44f;
@@ -258,7 +260,7 @@ struct Fittings : InteriorKit
         {
             float a = j / 12.f, b = (j + 1) / 12.f;
             quad(arch(a, .86f), arch(a, .96f), arch(b, .96f), arch(b, .86f), {-side, 0, 0}, wood);
-            quad(arch(a, .08f), arch(a, .86f), arch(b, .86f), arch(b, .08f), {-side, 0, 0}, Palette::Mint, 0);
+            quad(arch(a, .08f), arch(a, .86f), arch(b, .86f), arch(b, .08f), {-side, 0, 0}, Palette::Mint, 202);
             if (j % 3 == 0 && j > 0)
                 tube(arch(a, 0), arch(a, .91f), .022f, brass, 75, 6);
         }
@@ -342,15 +344,15 @@ struct Fittings : InteriorKit
                      {x - .093f, .002f, z}, {0, 1, 0}, i % 2 ? honey : accent);
             }
             // Painted bell shades with glowing porcelain diffusers.
-            for (float z : {1.84f, -.85f})
+            for (auto shade : pendants)
             {
-                float x = s * (z > 0 ? 2.18f : 3.06f);
+                float x = s * shade.X, z = shade.Y;
                 round(x, 3.14f, z, .016f, .016f, .7f, dark, 255, 6);
                 round(x, 3.085f, z, .09f, .064f, .096f, brass, 75);
                 round(x, 2.945f, z, .274f, .105f, .16f, accent, 245, 16);
                 round(x, 2.823f, z, .332f, .274f, .122f, accent, 245, 16);
                 round(x, 2.789f, z, .337f, .337f, .038f, brass, 75, 16);
-                oval({x, 2.8f, z}, {.25f, .101f, .25f}, Butter, 0);
+                oval({x, 2.8f, z}, {.25f, .101f, .25f}, Butter, 203);
             }
         }
         box(0, .007f, -3.36f, 2.23f, .013f, 1.2f, accent, 120);
@@ -477,7 +479,13 @@ void Scene::drawRoom()
                 fruit(Lemon, islandZ, .965f + layer * .181f, 4, 3, .155f, 2.05f);
         }
     }
-    lights = {{{-2.1f, 2.72f, 1.7f}, 5}, {{2.1f, 2.72f, 1.7f}, 5}, {{0, 2.8f, -1.8f}, 5}};
+    // Set the light just below each porcelain shade. Leave the middle
+    // aisle in cooler skylight, with a small return off the counter.
+    for (float side : {-1.f, 1.f})
+        for (auto shade : pendants)
+            lights.push_back({{side * shade.X, 2.67f, shade.Y}, 4.6f,
+                              shade.Y > 0 ? Fixture::Counter : Fixture::Table});
+    lights.push_back({{0, 2.32f, counterFront - .28f}, 3.5f});
     V2 pos = avatar.room.pos;
     bool serving = std::abs(pos.X) < 2.7f && pos.Y < .22f;
     bool acting = !avatar.walking && seconds < avatar.gestureUntil;

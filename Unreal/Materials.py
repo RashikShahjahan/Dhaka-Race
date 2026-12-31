@@ -81,6 +81,7 @@ paint = node(u.MaterialExpressionTextureObjectParameter, -1200, 220, parameter_n
              texture=u.load_asset('/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture'))
 letters = node(u.MaterialExpressionTextureObject, -1200, 460, texture=atlas)
 night = node(u.MaterialExpressionScalarParameter, -1200, 710, parameter_name='Night', default_value=0.)
+service = node(u.MaterialExpressionScalarParameter, -1200, 1900, parameter_name='ShopPower', default_value=1.)
 vehicle = node(u.MaterialExpressionScalarParameter, -1200, 1680, parameter_name='Vehicle', default_value=0.)
 common = dict(Finish=(vertex,'A'),Coords=(uv,''),Palette=(paint,''))
 # Mesh coordinates travel with the body, even for spinning rims and hand props.
@@ -127,10 +128,11 @@ custom(-540,'BASE_COLOR',"""
         base*=washPaint.plaster()*(1+.042*wash.y);
         OutNORMAL=normalize(float3(.017*bump,1));
         OutROUGHNESS=.57-.06*Damp;
-    } else if(tag==201) {
+    } else if(tag==201 || tag==202) {
         float edge=pow(1-saturate(abs(dot(paintNormal,Eye))),4);
         float3 haze=float3(.025,.054,.078)+washPaint.window(reflected);
         base=base*.48+haze*(.61+1.8*edge)*(1-.88*Night);
+        if(tag==202) base*=1-.75*Night;
         OutROUGHNESS=.21-.055*Damp;
         OutNORMAL=normalize(float3(.018*bump,1));
     } else if(tag==75) {
@@ -186,12 +188,29 @@ custom(450,'EMISSIVE_COLOR',"""
     // lights must remain clearly visible during the day too.
     if(tag==1)
         return light*(.09+6.4*Night);
+    if(tag==202) {
+        // Paint the far roofs directly on the cutaway panes. Local axes
+        // keep the pattern continuous through the fanlight and its bars.
+        float2 plane=float2(Local.x+Local.y,Local.z)*.01;
+        float block=floor(plane.x*2.2);
+        float roof=1.65+.57*frac(52.982*frac(block*.06711));
+        float sky=smoothstep(roof-.012,roof+.012,plane.y);
+        float2 grid=plane*float2(8.8,6.5);
+        float2 edge=abs(frac(grid)-.5);
+        float room=frac(52.982*frac(dot(floor(grid),float2(.06711,.00584))));
+        float lit=step(.68,room)*(1-smoothstep(.16,.27,max(edge.x,.72*edge.y)));
+        lit*=1-smoothstep(.17,.65,length(fwidth(grid)));
+        float3 dusk=lerp(float3(.014,.023,.065)+lit*float3(.63,.31,.09),
+                         float3(.058,.119,.245),sky);
+        return lerp(light*.36,dusk,Night);
+    }
+    if(tag==203)return light*(.26+ShopPower*(.54+2.5*Night));
     if(tag==0)return light*(.8+2.5*Night);
     if(tag>=10 && tag<18)return light*(.25+.9*Night);
     float3 p=Texture2DSample(Palette,PaletteSampler,float2(Coords.x,1-Coords.y)).rgb;
     float windowMask=smoothstep(.035,.16,p.b-p.r)*(1-smoothstep(.13,.34,p.g));
     return float3(1,.46,.13)*windowMask*Night*step(0,Coords.x);
-""",dict(**common,Tint=(vertex,''),Night=(night,'')),True)
+""",dict(**common,Tint=(vertex,''),Night=(night,''),Local=(position,''),ShopPower=(service,'')),True)
 edit.recompile_material(material)
 if not assets.save_loaded_asset(material,False):
     raise RuntimeError('Failed to save '+path)

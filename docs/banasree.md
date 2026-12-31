@@ -1658,3 +1658,53 @@ The first two High rain stress runs combined three background compression worker
 After the native tests ended, the M4 night repeat peaked at 18.04 ms while driving. Neither rain repeat had a frame over 33.33 ms. The High rain repeat measured 21.21 ms walking and 21.80 ms driving at p95, with no switches to reduced effects. The repeats used the updated client with the long-frame heel strike correction and online spray. The last build changed only the inspection view of the crossing. The gallery uses the G19 recording from the first build, cut at 15–23 seconds and 80–88 seconds. Its 1,786 frames matched the High timing replay except for the extra junction shot marker and performance measurements.
 
 With just the three compression workers, the next two High rain runs recorded **zero frames over 50 ms**. Walking p95 was 25.34 and 26.26 ms, driving p95 was 25.26 and 24.15 ms. The worst intervals reached 47.17 and 38.43 ms. High switched to reduced effects seven and five times. Peak memory was 4,030 and 3,906 MiB. These runs met the budgets but still missed some 30 fps deadlines. The earlier stalls remain unexplained. All timed runs launched successfully.
+
+## G31 interiors and night
+
+[Walk to Shital Tea House after dark](g31/index.html) · [Fixed cameras](g31/cameras.csv) · [Frame times](g31/performance.csv) · [Reproduce the checks](../Unreal/README.md#g31-interiors-and-night)
+
+### From the apartment to tea
+
+In the [flat](g31/high-apartment.jpg), the three windows pick up a cool skyline. A separate light reaches across the [stair treads](g31/high-stairs.jpg). During a power cut the flat loses its local lights and the two original landing lights remain. The native check follows the lift through that cut.
+
+At [Shital Tea House](g31/high-counter.jpg) the two shades nearest the clerk aim inwards. The till and the cup share the light while the shelves behind them fall into shade. Farther down Road 5, the [tables at Hotel Neelima](g31/high-dining.jpg) have their own pools of light. The [two diners](g31/high-supper.jpg) come from the separate G7 seated view at 19:00. The lights in the glass are painted into the panes.
+
+On the night replay the player paid Tk 20, left the shop, visited the restaurant, drove home and parked. The camera takes longer to adjust on the way back into the street. The exposure change depends on elapsed frame time, the room and the light level. A passing headlamp cannot change the target. The native check reverses the transition midway and compares the response at 30 and 60 frames per second.
+
+### Closing time
+
+The ten inspection views matched across High and M4, including the camera, weather and traffic counts. At the shop and market the clock changes while the cameras stay fixed.
+
+| Local time | Service | Pendant power | Shop light on the street |
+| --- | --- | ---: | ---: |
+| 21:50 | Last minute of service | 100% | 100% |
+| 21:55 | Closed for four minutes | 50% | 56.5% |
+| 21:59 | Closed for eight minutes | 0% | 13% |
+
+The percentages describe the lighting controls at full night. The street retains a little light at the entrance. The [native test](../Unreal/Tests/Banasree.cpp) checks all 365 days including early openings, late festival closings, Friday prayers and iftar. The [capture test](../Unreal/capture-g31.py) rejects a camera shift, a missing stage of the fade or a shop still taking orders after hours.
+
+### G31 packaged performance
+
+The eight normal shoulder replays matched G30 on all **13,028 recorded frames** across both profiles. The comparison used every frame field except elapsed milliseconds and peak memory, including time of day, weather, camera transforms, traffic and people counts. The 16 GiB M4 ran at 1440 × 900. Each cell gives the 95th percentile in milliseconds for outdoor walking and driving respectively. Walking includes stops and the return leg.
+
+| Profile | Day | Sunset | Night | Monsoon |
+| --- | ---: | ---: | ---: | ---: |
+| M4 | 10.62 / 9.82 | 12.43 / 12.78 | 12.47 / 13.44 | 12.88 / 14.08 |
+| High | 15.48 / 15.19 | 20.90 / 23.18 | 18.63 / 19.74 | 23.44 / 22.62 |
+
+All eight met their profile budgets. Peak memory reached 4,004 MiB. At night one M4 driving interval reached 42.23 ms. High had no outdoor intervals over 33.33 ms at night, though 416 walking and 220 driving intervals exceeded 16.67 ms. Neither night run had a stall over 50 ms.
+
+The first High monsoon run had two consecutive intervals over 50 ms after leaving the tea shop. Frames 563 and 564 took 141.78 and 51.81 ms on the walk to the junction. The one interval of reduced effects occurred earlier, during the outdoor exchange.
+
+Both High monsoon runs with three background compression workers met the profile budgets and missed individual 30 fps deadlines. The first run had two stalls over 50 ms on foot and two driving. The second had three on foot, one driving and one in the apartment. The longest was 143.34 ms on the walk to the car. High switched to reduced effects four and three times respectively.
+
+| High monsoon | Walk p95 | Drive p95 | Peak memory | Estimated background CPU |
+| --- | ---: | ---: | ---: | ---: |
+| First run | 23.44 ms | 22.62 ms | 4,004 MiB | 9.64% |
+| Three workers · first | 27.76 ms | 28.04 ms | 3,894 MiB | 40.46% |
+| Three workers · second | 29.43 ms | 29.23 ms | 3,914 MiB | 41.88% |
+| Repeat without workers | 23.50 ms | 24.40 ms | 4,000 MiB | 10.47% |
+
+On the repeat without workers, the two stalls by the shop did not recur. One interval reached 52.27 ms on the return walk at frame 1567. High switched to reduced effects twice. All timed runs launched successfully. The cause of the intermittent monsoon stalls remains open.
+
+The [36-second clip](g31/tea.mp4) follows the High shoulder replay at its scripted pace. Entry is at 25.25 seconds and exit at 31.25 seconds. The existing scene cut remains at each doorway. After stepping outside the player turns towards the junction, where the crowd briefly obscures the traffic. All 1,576 frames in the full recording matched the High night timing run apart from the additional junction marker, recording step duration and performance measurements. The 24 G7 room views also matched their previous camera positions, times, prompts and seats.

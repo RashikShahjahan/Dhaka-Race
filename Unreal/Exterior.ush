@@ -354,5 +354,6 @@ if (signBand) {
     OutEMISSIVE_COLOR = ShopLight*base*(.34+.76*letters)*(.88+.24*BuildingSeed);
     OutROUGHNESS = .84+.018*stain;
 }
+if (tag == 203) OutEMISSIVE_COLOR = base*(.8*(1-Night)+3.3*ShopLight);
 if (Finish < .002) OutEMISSIVE_COLOR = base*(.8+2.5*Night);
 return lerp(wall*(1-Weather.g*(.075+.11*wallMask)),glass,glazing);

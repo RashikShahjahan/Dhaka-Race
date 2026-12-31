@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>After dark · Dhaka Life</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1600px;padding:3vw 4vw 4rem;background:#151c2c;color:#ffefd4;font:16px/1.55 system-ui}
+a{color:#ffcc83;text-underline-offset:.2em}
+header,section,footer{border-top:1px solid #485368;padding-top:1.25rem;margin-top:2.75rem}
+header{margin-top:0;border:none}
+small{color:#ffcc83;letter-spacing:.14em;text-transform:uppercase;font-weight:650}
+h1,h2{font:normal clamp(2rem,4vw,3.3rem)/1.05 Georgia,serif;margin:.35em 0}
+h1{font-size:clamp(3rem,6vw,6rem)}
+p{max-width:75ch;color:#dae1ec;margin:.55rem 0 1.25rem}
+nav{display:flex;flex-wrap:wrap;gap:.56rem;margin:1.2rem 0}
+button{border-radius:2rem;padding:.48rem 1rem;border:1px solid #818ca3;background:none;font:inherit;color:inherit;cursor:pointer}
+button:hover,button:focus-visible{border-color:#ffcc83}
+button[aria-pressed=true]{background:#ffcc83;color:#151c2c;border-color:#ffcc83}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:1.3rem}
+figure{margin:0;min-width:0}figcaption{padding-top:.45rem}
+img,video{display:block;width:100%;aspect-ratio:8/5;object-fit:cover;border-radius:.5rem;background:#212d42}
+video{max-width:1152px}
+@media(max-width:720px){.pair{grid-template-columns:1fr}button{padding:.38rem .72rem}}
+</style>
+<header>
+<small>Dhaka Life &nbsp; / &nbsp; G31 &nbsp; / &nbsp; Mac</small>
+<h1>After dark</h1>
+<p>Walk down the apartment stairs and head to Shital Tea House on Road 5. Watch the light on the counter as you enter, then follow the kerb as you step back outside.</p>
+<video controls playsinline preload="metadata" poster="high-handoff.jpg" src="tea.mp4"></video>
+<nav aria-label="Jump to a moment" id="chapters">
+<button data-start="9">Stairs</button>
+<button data-start="23">Enter the shop</button>
+<button data-start="27">Buy tea</button>
+<button data-start="30">Back to the street</button>
+</nav>
+</header>
+<section>
+<h2>Last orders</h2>
+<p>Compare Shital Tea House and the Old Dhaka market as the shops close. Watch the paving under the awnings and the light that stays on in the street. The people and traffic change with the clock.</p>
+<nav aria-label="Trading hours" id="hours">
+<button data-value="1" aria-pressed="true">21:50 · Last sale</button>
+<button data-value="3" aria-pressed="false">21:55 · Half power</button>
+<button data-value="5" aria-pressed="false">21:59 · Closed</button>
+</nav>
+<nav aria-label="Street graphics profile" id="profiles">
+<button data-value="high" aria-pressed="true">High</button>
+<button data-value="m4" aria-pressed="false">M4</button>
+</nav>
+<div class="pair" id="shops"></div>
+</section>
+<section>
+<h2>From home to the counter</h2>
+<p>Compare matched High views before and after the lighting change. Look for blue light at the windows, the edges of the stair treads and the colour of the food under the brass shades.</p>
+<nav aria-label="Indoor views" id="rooms">
+<button data-value="apartment" aria-pressed="true">Apartment</button>
+<button data-value="stairs" aria-pressed="false">Stairs</button>
+<button data-value="handoff" aria-pressed="false">Tea stall</button>
+<button data-value="counter" aria-pressed="false">Counter</button>
+<button data-value="dining" aria-pressed="false">Dining room</button>
+<button data-value="supper" aria-pressed="false">Dinner for two</button>
+<button data-value="driver" aria-pressed="false">Driver’s seat</button>
+</nav>
+<div class="pair" id="comparison"></div>
+</section>
+<section>
+<h2>Across the city at 20:20</h2>
+<p>Follow the pools of street light along the road and look for silhouettes against the shops and apartment windows.</p>
+<div class="pair" id="street"></div>
+</section>
+<footer><a href="cameras.csv">Camera records</a> &nbsp; · &nbsp; <a href="performance.csv">Walking and driving times</a> &nbsp; · &nbsp; <a href="../banasree.md#g31-interiors-and-night">Replay notes</a></footer>
+<script>
+function pair(id, views) {
+  const target = document.getElementById(id);
+  target.replaceChildren(...views.map(([src, label]) => {
+    const figure = document.createElement('figure'), link = document.createElement('a');
+    const img = new Image(), caption = document.createElement('figcaption');
+    img.src = link.href = src + '.jpg';
+    img.alt = caption.textContent = label;
+    link.append(img);
+    figure.append(link, caption);
+    return figure;
+  }));
+}
+const selected = id => document.querySelector('#' + id + ' [aria-pressed=true]');
+function street() {
+  const start = Number(selected('hours').dataset.value);
+  const profile = selected('profiles').dataset.value;
+  const view = (i, name) => [profile + '-' + i, name + ' · ' + selected('profiles').textContent];
+  pair('shops', [view(start, 'Shital Tea House'), view(start+1, 'Old Dhaka market')]);
+  pair('street', ['Road 5', 'Hatirjheel', 'Gulshan', 'Old Dhaka'].map((name,i) => view(i+7, name)));
+}
+function interior() {
+  const name = selected('rooms');
+  pair('comparison', [['before-' + name.dataset.value, 'G30 · ' + name.textContent],
+                      ['high-' + name.dataset.value, 'G31 · ' + name.textContent]]);
+}
+for (const jump of document.querySelectorAll('[data-start]')) jump.onclick = () => {
+  const film = document.querySelector('video');
+  film.currentTime = Number(jump.dataset.start);
+  film.play();
+};
+for (const nav of document.querySelectorAll('section nav')) {
+  for (const button of nav.children) button.onclick = () => {
+    selected(nav.id).setAttribute('aria-pressed','false');
+    button.setAttribute('aria-pressed','true');
+    if (nav.id === 'rooms') interior();
+    else street();
+  };
+}
+street();
+interior();
+</script>
+</html>

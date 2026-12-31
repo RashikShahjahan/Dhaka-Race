@@ -141,7 +141,7 @@ struct Audio
 };
 struct Fixture
 {
-    enum Kind { Interior, Street, Shop };
+    enum Kind { Interior, Street, Shop, Counter, Table, Window, Stair };
     V3 position;
     float range;
     Kind kind = Interior;

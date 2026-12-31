@@ -201,8 +201,20 @@ static constexpr int32 WaterMinutes[][2] = {
 };
 static_assert(std::size(WaterViews) == 2 * std::size(WaterMinutes));
 
+// Repeat the same two thresholds across the last sale, clean-up and
+// lock-up. Keep the inspection cameras out of the timed shoulder replay.
+static constexpr FStreetView NightViews[] = {
+    WaterViews[3], AtmosphereViews[9], WaterViews[3], AtmosphereViews[9],
+    WaterViews[3], AtmosphereViews[9], RoadView, BankView,
+    {TEXT("Gulshan lamps"), 1598.032f, 935.999f, .35f, 163, 8, .68f, true},
+    AtmosphereViews[8]
+};
+static constexpr int32 NightMinutes[] = {1310, 1315, 1319, 1220, 1220};
+static_assert(std::size(NightViews) == 2 * std::size(NightMinutes));
+
 static TConstArrayView<FStreetView> StreetPassViews(int32 Pass)
 {
+    if (Pass == 31) return NightViews;
     if (Pass == 30) return WaterViews;
     if (Pass == 22) return DistanceViews;
     if (Pass == 18) return AtmosphereViews;
@@ -337,7 +349,8 @@ bool FDhakaStage::StartLocal()
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
-    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG30")) ? 30 :
+    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG31")) ? 31 :
+                 FParse::Param(FCommandLine::Get(), TEXT("DhakaG30")) ? 30 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG22")) ? 22 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG18")) ? 18 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG17")) ? 17 :
@@ -515,6 +528,8 @@ void FDhakaStage::SetupWorld()
     Camera = World->SpawnActor<ACameraActor>();
     Camera->GetCameraComponent()->bConstrainAspectRatio = false;
     auto& Post = Camera->GetCameraComponent()->PostProcessSettings;
+    BaseExposure = Post.AutoExposureBias;
+    Post.bOverride_AutoExposureBias = true;
     Post.bOverride_AmbientOcclusionIntensity = true;
     Post.bOverride_ScreenSpaceReflectionIntensity = true;
     Post.bOverride_AmbientOcclusionRadius = true;
@@ -612,11 +627,15 @@ void FDhakaStage::SetupWorld()
     }
 }
 
+static FVector StageAxis(Dhaka::V3 P)
+{
+    return FVector(P.Z, P.X, P.Y);
+}
+
 void FDhakaStage::SetCamera(const Dhaka::Camera& V)
 {
-    auto Axis = [](Dhaka::V3 P) { return FVector(P.Z, P.X, P.Y); };
-    Camera->SetActorLocationAndRotation(Axis(V.Position) * 100,
-                                        FRotationMatrix::MakeFromXZ(Axis(V.Forward), Axis(V.Up)).Rotator());
+    Camera->SetActorLocationAndRotation(StageAxis(V.Position) * 100,
+                                        FRotationMatrix::MakeFromXZ(StageAxis(V.Forward), StageAxis(V.Up)).Rotator());
     auto* Lens = Camera->GetCameraComponent();
     Lens->bOverrideAspectRatioAxisConstraint = true;
     Lens->AspectRatioAxisConstraint = AspectRatio_MaintainXFOV;
@@ -633,8 +652,8 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
         {
             if (!D.character || D.actorKey.first != Dhaka::Role::Family || D.actorKey.second != Game.household.selected)
                 continue;
-            FVector Target = Axis(D.Origin + D.Y * 1.532f) * 100;
-            FVector Aim = Axis(D.Z + D.X * (Game.household.selected ? .11f : -.08f)).GetSafeNormal();
+            FVector Target = StageAxis(D.Origin + D.Y * 1.532f) * 100;
+            FVector Aim = StageAxis(D.Z + D.X * (Game.household.selected ? .11f : -.08f)).GetSafeNormal();
             FVector Eye = Target - Aim * 132 + FVector(0,0,10);
             Camera->SetActorLocationAndRotation(Eye, (Target - Eye).Rotation());
             Lens->SetFieldOfView(2 * FMath::RadiansToDegrees(FMath::Atan(Aspect * .195f)));
@@ -664,6 +683,12 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
             if (Pair.Key != -10)
                 CastChecked<UMaterialInstanceDynamic>(Pair.Value.Get())->SetScalarParameterValue(TEXT("Night"), Night);
     }
+    const bool Neutral = V.Ortho || Game.menus.panel == Dhaka::Panel::Wardrobe;
+    if (Neutral)
+        Exposure = {};
+    Lens->PostProcessSettings.AutoExposureBias = BaseExposure + (Neutral ? 0.f :
+        Exposure.update(Game.scene.frameDt, Night, Game.avatar.inside && !Game.household.blackout(),
+                        bool(Game.avatar.room), Dhaka::Atmosphere::shopPower(Game.sim)));
     const bool Outdoors =
         Game.menus.panel != Dhaka::Panel::Wardrobe && !Game.avatar.inside && !Game.avatar.room &&
         (Game.avatar.tracked < 0 || Game.population.people[Game.avatar.tracked].activity == Dhaka::Travel || V.Ortho);
@@ -746,18 +771,17 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
 
 void FDhakaStage::ReadLights()
 {
-    // Keep faces visible at the restaurant tables as the daylight fades.
-    const bool Dining = Game.avatar.room && (Game.actions.venue().kind == "hotel" || Game.actions.venue().kind == "tea");
-    const float Strength = Game.avatar.room ? FMath::Lerp(.4f, Dining ? 8.f : 1.f, Night) : Night;
+    using Dhaka::Fixture;
+    const float Service = Game.avatar.room ? Dhaka::Atmosphere::shopPower(Game.sim) : 0.f;
     // Scene::street sorts outdoor fixtures by distance, then appends any
     // interior light. Fade shadows before two lights trade places in the pool.
     const auto& Lights = Game.scene.lights;
     const size_t Limit = ReducedEffects ? 2 : 4;
-    const float Cutoff = Lights.size() > Limit && Lights[Limit].kind != Dhaka::Fixture::Interior
+    const float Cutoff = Lights.size() > Limit && (Lights[Limit].kind == Fixture::Street || Lights[Limit].kind == Fixture::Shop)
                              ? (Lights[Limit].position.flat() - Game.avatar.center).length()
                              : 12.f;
     int32 IndoorCount = 0, OutdoorCount = 0, ShadowCount = 0;
-    auto Spot = [&](bool Shadows) -> USpotLightComponent*
+    auto Spot = [&](bool Shadows, const Dhaka::Atmosphere::Cone& Beam) -> USpotLightComponent*
     {
         auto& Pool = Shadows ? ShadowFixtures : StreetFixtures;
         auto& Count = Shadows ? ShadowCount : OutdoorCount;
@@ -765,31 +789,42 @@ void FDhakaStage::ReadLights()
         {
             auto* Cone = NewObject<USpotLightComponent>(WorldRoot);
             Cone->SetMobility(EComponentMobility::Movable);
-            Cone->SetWorldRotation(FRotator(-90, 0, 0));
-            Cone->SetInnerConeAngle(52);
-            Cone->SetOuterConeAngle(79);
             Cone->SetCastShadows(Shadows);
             Cone->SetShadowBias(.32f);
             Cone->ShadowResolutionScale = .5f;
             Cone->RegisterComponent();
             Pool.Add(Cone);
         }
-        return Pool[Count++];
+        auto* Cone = Pool[Count++];
+        Cone->SetWorldRotation(StageAxis(Beam.direction).Rotation());
+        Cone->SetInnerConeAngle(Beam.inner);
+        Cone->SetOuterConeAngle(Beam.outer);
+        return Cone;
     };
     const float ShopStrength = Dhaka::Atmosphere::shopLight(Game.sim, Night);
     const Dhaka::V2 ToSun{PaintSun.G, -PaintSun.R};
-    for (const auto& [P, Range, Kind, Atlas, Fade, WallNormal] : Lights)
+    for (const auto& Source : Lights)
     {
-        const float Bounce = Kind == Dhaka::Fixture::Shop && Atlas >= 1 && Atlas <= 16
+        const auto& [P, Range, Kind, Atlas, Fade, WallNormal] = Source;
+        const bool Street = Kind == Fixture::Street;
+        const bool Shop = Kind == Fixture::Shop;
+        const bool IsPoint = Kind == Fixture::Interior;
+        const float Bounce = Shop && Atlas >= 1 && Atlas <= 16
             ? StreetLighting.reflected(WallNormal, ToSun) : 0.f;
-        float Power = Kind == Dhaka::Fixture::Shop ? ShopStrength : Strength;
+        float Power = Shop ? ShopStrength : Night;
+        FLinearColor Colour = Street ? FLinearColor(1, .8f, .53f) : FLinearColor(1, .68f, .43f);
+        if (Game.avatar.room)
+        {
+            // The ceiling shades dim together. Keep a soft return for
+            // anyone still at the till or walking back to the exit.
+            Power = IsPoint ? FMath::Lerp(.4f, .72f + 2.45f * Service, Night)
+                          : Service * FMath::Lerp(.08f, 1.f, Night);
+            Colour = IsPoint ? FLinearColor(1, .83f, .69f) : FLinearColor(1, .69f, .39f);
+        }
+        else if (Kind == Fixture::Window)
+            Colour = FLinearColor(.44f, .68f, 1);
         if ((Power + Bounce) * Fade <= 0)
             continue;
-        const bool Street = Kind == Dhaka::Fixture::Street;
-        const bool Shop = Kind == Dhaka::Fixture::Shop;
-        FLinearColor Colour = Street ? FLinearColor(1, .81f, .59f) : FLinearColor(1, .68f, .43f);
-        if (Dining)
-            Colour = FLinearColor(1, .78f, .57f);
         if (Shop)
         {
             Colour = Atlas >= 8 && Atlas <= 10 ? FLinearColor(.68f, .85f, 1) : FLinearColor(1, .54f, .25f);
@@ -808,18 +843,19 @@ void FDhakaStage::ReadLights()
             }
             if (Power <= 0) continue;
         }
+        const auto Beam = Dhaka::Atmosphere::cone(Source, Night);
         auto Illuminate = [&](UPointLightComponent* Light, float Weight)
         {
             Light->SetVisibility(true);
-            Light->SetUseInverseSquaredFalloff(!Shop && !Street);
-            Light->SetLightFalloffExponent(Shop ? 3.8f : 4.f);
+            Light->SetUseInverseSquaredFalloff(IsPoint);
+            Light->SetLightFalloffExponent(Shop ? 3.8f : Street ? 4.f : 2.4f);
             Light->SetLightColor(Colour);
-            Light->SetSpecularScale(Shop ? .18f * ShopStrength / Power : Street ? .32f : .48f);
-            Light->SetSourceRadius(Street ? 18.f : Shop ? 22.f : 7.f);
+            Light->SetSpecularScale(Shop ? .18f * ShopStrength / Power : Street ? .32f : IsPoint ? .48f : .23f);
+            Light->SetSourceRadius(Street ? 18.f : Shop ? 22.f : IsPoint ? 7.f : 16.f);
             Light->SetSoftSourceRadius(Shop ? 28.f : Street ? 20.f : 9.f);
-            Light->SetWorldLocation(FVector(P.Z, P.X, P.Y) * 100);
+            Light->SetWorldLocation(StageAxis(P) * 100);
             Light->SetAttenuationRadius(Range * 100);
-            Light->SetIntensity(Power * Fade * Weight * (Street ? 2.05f : Shop ? 2.15f : 36.f * Range * Range));
+            Light->SetIntensity(Power * Fade * Weight * (IsPoint ? 36.f * Range * Range : Beam.intensity));
         };
         if (Street || Shop)
         {
@@ -829,10 +865,12 @@ void FDhakaStage::ReadLights()
             const float Shadow = FMath::SmoothStep(0.f, .45f, Cutoff - Distance) *
                                  (Shop ? FMath::SmoothStep(.04f, .55f, Night) : 1.f);
             if (Shadow > 0)
-                Illuminate(Spot(true), Shadow);
+                Illuminate(Spot(true, Beam), Shadow);
             if (Shadow < 1)
-                Illuminate(Spot(false), 1 - Shadow);
+                Illuminate(Spot(false, Beam), 1 - Shadow);
         }
+        else if (!IsPoint)
+            Illuminate(Spot(false, Beam), 1);
         else
         {
             if (IndoorCount == Fixtures.Num())
@@ -1049,7 +1087,8 @@ void FDhakaStage::Tick(float Dt)
                         const auto* Minutes = StreetPass == 30 ? WaterMinutes :
                                               StreetPass == 22 ? DistanceMinutes :
                                               StreetPass == 18 ? AtmosphereMinutes : LifeMinutes;
-                        Game.sim.clock = Minutes[Index / 2][ReplayCondition == TEXT("rain") ? 1 : 0];
+                        Game.sim.clock = StreetPass == 31 ? NightMinutes[Index / 2] :
+                                         Minutes[Index / 2][ReplayCondition == TEXT("rain") ? 1 : 0];
                         Game.sim.weather = Dhaka::weatherAt(Game.sim.clock);
                         Game.scene.seconds = StreetPass >= 18 ? 2.f : Index == 8 ? 3.69f : Index == 9 ? 1.12f : 0.f;
                         Game.population.planDay();
@@ -2654,6 +2693,9 @@ void FDhakaStage::Tick(float Dt)
                     const auto& C = Game.scene.camera;
                     const int32 Number = SmokeFrame / BuildingFrames;
                     File = FString::Printf(TEXT("G%d-%02d.png"), StreetPass, Number);
+                    if (StreetPass == 31)
+                        UE_LOG(LogTemp, Display, TEXT("G31 view %d open %d power %.4f"), Number,
+                               int32(Game.sim.openNow()), Dhaka::Atmosphere::shopPower(Game.sim));
                     if (StreetPass == 30)
                     {
                         const float Depth = Game.city.waterDepth(View.Target(), Game.sim.weather);

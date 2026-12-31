@@ -15,6 +15,8 @@ constexpr int model(int palette, int upgrades)
 constexpr int Windows = 548, Door = 549, Lift = 550, Gate = 551, Skyline = 999;
 constexpr int Teak = 0x8f5039, Honey = 0xe59b5e, Walnut = 0x633832, Brass = 0xf6b756;
 
+constexpr float WindowCentres[] = {-3.59f, 2.16f, 5.12f};
+
 struct Joinery : InteriorKit
 {
     using InteriorKit::InteriorKit;
@@ -66,10 +68,10 @@ struct Trim : Joinery
 
     void windows()
     {
-        for (float x : {-3.59f, 2.16f, 5.12f})
+        for (float x : WindowCentres)
         {
             roundbox(x, 1.82f, 3.87f, 1.62f, 1.55f, .12f, .05f, Teak);
-            box(x, 1.82f, 3.79f, 1.38f, 1.35f, .05f, Sky, 201);
+            box(x, 1.82f, 3.79f, 1.38f, 1.35f, .05f, Sky, 202);
             for (int i = -2; i <= 2; ++i)
                 tube({x + i * .26f, 1.14f, 3.74f}, {x + i * .26f, 2.48f, 3.74f}, .018f, Teak);
             for (float y : {1.36f, 2.25f})

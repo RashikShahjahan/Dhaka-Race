@@ -179,6 +179,55 @@ static void checkDistance()
     assert(contrast(clear, 300) > contrast(storm, 300) && contrast(storm, 300) > contrast(fog, 300));
 }
 
+static void checkNight()
+{
+    SimulationClock sim;
+    sim.culture = true;
+    for (int day = 0; day < 365; ++day)
+    {
+        const auto hours = CityDay::forDay(day);
+        auto power = [&](int minute, float fraction = 0.f)
+        {
+            sim.clock = day * 1440 + minute;
+            sim.fraction = fraction;
+            assert(sim.openNow() == hours.open(minute));
+            return Atmosphere::shopPower(sim);
+        };
+        assert(power(hours.opens - 8) == 0 && power(hours.opens - 4) == .5f);
+        assert(power(hours.opens) == 1 && power(hours.closes, .99f) == 1);
+        assert(power(hours.closes + 1) == 1 && !sim.openNow());
+        float previous = 1;
+        for (int t = 1; t <= 32; ++t)
+        {
+            float value = power(hours.closes + 1 + t / 4, .25f * (t % 4));
+            assert(!sim.openNow() && value >= 0 && value < previous && previous - value < .05f);
+            previous = value;
+        }
+        assert(previous == 0 && Atmosphere::shopLight(sim, 1) == .13f);
+        if (hours.pause.end)
+        {
+            assert(power(hours.pause.start) == 1 && !sim.openNow());
+            assert(power(hours.pause.start + 4) == .5f && power(hours.pause.end - 8) == 0);
+            assert(power(hours.pause.end - 4) == .5f && power(hours.pause.end) == 1 && sim.openNow());
+        }
+    }
+    // Enter the same shop at two frame rates. A reversal mid-fade
+    // must resume at the current exposure and return to street level.
+    Atmosphere::DoorwayExposure fast, slow;
+    for (auto* meter : {&fast, &slow})
+    {
+        assert(meter->update(0, 1, false, false, 1) == 0);
+        int steps = meter == &fast ? 12 : 6;
+        for (int i = 0; i < steps; ++i)
+            meter->update(.2f / steps, 1, false, true, 1);
+    }
+    assert(fast.stops < -.2f && fast.stops > -.34f && std::abs(fast.stops - slow.stops) < .00001f);
+    assert(fast.update(.05f, 1, false, false, 1) > slow.stops && fast.stops < 0);
+    for (int i = 0; i < 40; ++i)
+        fast.update(.05f, 1, false, false, 1);
+    assert(std::abs(fast.stops) < .001f && fast.update(.05f, 0, false, true, 1) == 0);
+}
+
 static void checkLighting()
 {
     Weather clear{};
@@ -508,6 +557,31 @@ static void replay(const string& data, const string& save, const string& conditi
         run.input(game, input);
         game.tick(input);
         run.camera(game);
+        if (shoulders && condition == "night" && run.shot)
+        {
+            const auto& lights = game.scene.lights;
+            auto count = [&](Fixture::Kind kind)
+            {
+                return std::count_if(lights.begin(), lights.end(), [&](const Fixture& l) { return l.kind == kind; });
+            };
+            string shot = run.shot;
+            if (shot == "apartment") assert(count(Fixture::Window) == 3);
+            if (shot == "stairs") assert(count(Fixture::Stair) == 1);
+            if (shot == "counter" || shot == "dining")
+                assert(count(Fixture::Counter) == 2 && count(Fixture::Table) == 2 && lights.size() == 5);
+            if (shot == "handoff") assert(count(Fixture::Shop));
+            for (const auto& light : lights)
+            {
+                if (light.kind == Fixture::Interior) continue;
+                auto beam = Atmosphere::cone(light, 1);
+                assert(beam.inner < beam.outer && beam.outer < 90 && beam.direction.Y < 0);
+                if (light.kind == Fixture::Shop)
+                    assert(beam.direction.flat().dot(light.wallNormal) > .47f &&
+                           Atmosphere::cone(light, 0).direction.flat().length() == 0);
+                if (light.kind == Fixture::Counter)
+                    assert(std::abs((light.position + beam.direction).X) < .75f);
+            }
+        }
         if (game.avatar.inside || game.avatar.room ||
             (!game.sim.weather.wetness && !game.sim.weather.puddles))
             assert(game.scene.runoff.empty() && game.scene.splashes.empty() && game.player.spray.empty());
@@ -856,6 +930,7 @@ int main(int argc, char** argv)
         checkCrowd(argv[1], condition);
     checkShoulderSwap(argv[1], "day");
     checkShoulderSwap(argv[1], "rain");
+    checkNight();
     checkLighting();
     checkDistance();
     checkShowcase(argv[1], "noon");

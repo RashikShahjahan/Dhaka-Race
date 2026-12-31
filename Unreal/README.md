@@ -284,6 +284,31 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G31 interiors and night
+
+[Watch the night walk and compare closing time](../docs/g31/index.html) · [Road 5 results](../docs/banasree.md#g31-interiors-and-night)
+
+Walk down the apartment stairs after dark and enter Shital Tea House. Look for a cool strip of light below each window and a warm patch halfway down the stairs. At the counter, follow the cup and the clerk’s face. Step outside and check the paving and passing traffic as your eyes adjust.
+
+[Atmosphere.h](Source/DhakaLife/Atmosphere.h) derives the shop lights from the city clock. The shades, signs, display lights and pavement share an eight-minute fade after service ends. A small amount of light stays on at the entrance. Opening, prayer breaks, iftar and later festival hours follow the same calendar as the shop prompts. A change of time or a reconnect requires no saved lighting state.
+
+[DhakaMode.cpp](Source/DhakaLife/DhakaMode.cpp) reuses the street spotlights indoors. Only the nearest outdoor lights cast local shadows. The camera adjusts exposure by up to 0.34 stops in an open shop and 0.12 in a powered flat. It responds to the doorway, independently of passing headlights. [Materials.py](Materials.py) paints the distant skyline on interior glass. [Exterior.ush](Exterior.ush) dims trade displays separately from street lamps.
+
+Run from this directory with new output folders. The G31 gallery checks two fixed camera positions at 21:50, 21:55 and 21:59, then visits four districts. The shoulder replay covers the actual transaction, exit and drive. Omit `--before Saved/G30/timing` if the previous captures are unavailable.
+
+```sh
+./test-native.sh --g1
+./test-native.sh
+python3 -m unittest discover -s Tests -p 'test_capture.py'
+./build-mac.sh --package
+python3 capture-g31.py --output Saved/G31/High
+python3 capture-g31.py --profile M4 --output Saved/G31/M4
+python3 capture-g7.py --output Saved/G31/rooms
+python3 capture-g1.py --shoulders --before Saved/G30/timing --output Saved/G31/timing
+python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --repeat 2 --output Saved/G31/load
+python3 capture-g19.py Saved/G31/motion --condition night
+```
+
 ### G30 monsoon and water
 
 [Compare the same rain on High and M4](../docs/g30/index.html). At Shital Tea House, look for the drips at the low points of the outer scallops. Follow one down to the paving. Each footfall leaves an expanding ring behind the shoe. Drive through a low spot and reverse to see the spray change direction. The wheels leave short wakes that widen with speed and depth.

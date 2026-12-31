@@ -1206,11 +1206,20 @@ void Scene::street()
                 }
                 if (!wide && (s.model == 19 || s.model <= 16))
                 {
-                    V2 door = busy ? city.guideDoor(*busy).point - forward(s.yaw) * .13f
-                                   : s.point - forward(s.yaw) * (.5f * s.d + .22f);
+                    // The lamp stays with its canopy when the last customers
+                    // leave. Moving it to the lot centre would jump the pool.
+                    const Storefront* canopy = nullptr;
+                    if (household.solo())
+                    {
+                        auto stops = city.localStops.find(j);
+                        if (stops != city.localStops.end() && !stops->second.empty())
+                            canopy = &stops->second.front();
+                    }
+                    V2 door = canopy ? city.guideDoor(*canopy).point - forward(s.yaw) * .13f
+                                     : s.point - forward(s.yaw) * (.5f * s.d + .22f);
                     if ((door - avatar.center).length() < 12)
                         lights.push_back({at(door, s.model >= 8 && s.model <= 16 ? .75f : .59f), 2.85f,
-                                          Fixture::Shop, s.model, busy && busy->staffed ? 1.f : s.awning() ? .83f : .55f,
+                                          Fixture::Shop, s.model, canopy && canopy->staffed ? 1.f : s.awning() ? .83f : .55f,
                                           forward(s.yaw) * -1});
                 }
                 if (!visible(s.point, std::max(s.w, s.d)) || (followingIndoors && (s.point - lot).length() < 4.2f))
@@ -1913,6 +1922,8 @@ void Scene::drawHall()
         block(plaster, -.43f, 2.3f, 3.91f, 1.2f, .44f, .18f);
         block(wood, -6.17f, 2.74f, 3.88f, 12.34f, .08f, .24f);
         detail(Apartment::Windows, {}, &Apartment::Trim::windows);
+        for (float x : Apartment::WindowCentres)
+            lights.push_back({{x, 2.26f, 3.53f}, 3.65f, Fixture::Window});
     }
     if (!across || std::abs(h.pos.Z - 4) < .5f)
     {
@@ -1984,6 +1995,7 @@ void Scene::drawHall()
     }
     lights.push_back({{0, 2, 6}, 5});
     lights.push_back({{1, -.6f, 13}, 5});
+    lights.push_back({{-.65f, .55f, (Stairs::Top + Stairs::Bottom) * .5f}, 4.4f, Fixture::Stair});
 }
 
 void Scene::drawWorld()

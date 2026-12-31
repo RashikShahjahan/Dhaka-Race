@@ -174,6 +174,8 @@ class FDhakaStage
     FSound Sounds[Dhaka::Audio::Count];
     TSharedPtr<Dhaka::Soundscape, ESPMode::ThreadSafe> Ambience;
     float Night = 0;
+    Dhaka::Atmosphere::DoorwayExposure Exposure;
+    float BaseExposure = 0;
     FLinearColor PaintSun, PaintShade;
     void SetPaint(class UMaterialInstanceDynamic* Material) const;
     Dhaka::Atmosphere::StreetLight StreetLighting{};

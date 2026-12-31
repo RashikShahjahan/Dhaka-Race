@@ -2848,6 +2848,10 @@ static void validateInfrastructure(const string& data, const string& file)
     for (int i = 0; i < 12; ++i)
         g.tick(frame);
     assert(!a.home.moving() && a.home.lift == HomeWalk::ground);
+    // During a power cut only the two original landing lights remain.
+    assert(g.scene.lights.size() == 2);
+    for (const auto& light : g.scene.lights)
+        assert(light.kind == Fixture::Interior && light.position.Z >= 6 && light.range == 3);
     g.useHome();
     assert(ui.panel == Panel::Services && !a.home.moving());
     click("Pin supply road");
