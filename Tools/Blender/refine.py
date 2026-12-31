@@ -21,6 +21,9 @@ def rebuild(library, replacements, positions=None):
             if positions:
                 old.location = positions[name]
                 old.scale = (1,)*3
+            elif name == 'CycleRiver':
+                old.location = (-3,-3.5,0)
+                old.scale = (3.6,)*3
             elif name == 'Launch':
                 old.location = (0,8,0)
                 old.scale = (.23,)*3

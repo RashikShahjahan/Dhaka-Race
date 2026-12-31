@@ -19,6 +19,12 @@ https://creativecommons.org/licenses/by-sa/4.0/
 See Bangla/CREDITS.txt and Bangla/LICENSE.txt in the runtime distribution
 or Unreal/Data/Bangla in the repository for credits and edits.
 
+Ambient road vehicles use counts from the JICA Study Team's 2014
+screen line survey, The Project on the Revision and Updating of the
+Strategic Transport Plan for Dhaka, Final Report, Table 3.11.
+https://openjicareport.jica.go.jp/pdf/12268272_01.pdf#page=121
+Fleet.h maps the supported classes to the game's original vehicle models.
+
 The new street and shop dialogue uses original Bangla scripts and eight
 fictional voices generated with OpenAI Sound. See Dialogue/CREDITS.txt
 in the runtime distribution or Unreal/Data/Media/Dialogue/CREDITS.txt.

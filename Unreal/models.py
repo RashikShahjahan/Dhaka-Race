@@ -311,6 +311,12 @@ def traffic_parts(data):
         if model == 30:  # Buses and cars share one print atlas at both distances.
             whole = (*whole[:6], (data / 'Art/Transit.png').read_bytes(), b'')
         yield model, name, whole
+        if model == 21:
+            # Same frame, axle pivots and seat mounts at both distances.
+            river = load('CycleRiver')
+            repaint(river[2], LIVERIES, finish=245)
+            yield 622, 'CycleRiver', river
+            yield 623, 'CycleRiver', combined_vehicle((river, *axles[21]))
 
 
 # One vertex-painted mesh per serving, with the origin on the table or palm.

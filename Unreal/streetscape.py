@@ -654,7 +654,12 @@ def transit_cabin(bus):
                 x = s*.15
                 b.box(x,.301,z,.139,.023,.119,(P.Bottle,247))
                 b.box(x,.361,z-.054,.14,.129,.023,(P.Peacock,247))
-                b.box(x,.399,z-.041,.132,.043,.01,(P.Butter,247))
+                # The contrasting head cloth folds over the top, leaving
+                # the aisle and the seated silhouettes clear.
+                b.box(x,.406,z-.054,.122,.042,.028,(P.Butter,247))
+                b.box(x,.392,z-.054,.123,.006,.029,(P.Coral,247))
+                for dx in (-.052,.052):
+                    b.tube((x+dx,.309,z-.039),(x+dx,.384,z-.039),.005,(P.Jade,247),5)
                 b.tube((x-.055,.434,z-.054),(x+.055,.434,z-.054),.004,trim)
                 b.tube((s*.077,.522,z),(s*.077,.483,z),.003,0x47362a)
                 b.tube((s*.077,.483,z-.012),(s*.077,.483,z+.012),.004,0xe7ad37)
@@ -665,6 +670,9 @@ def transit_cabin(bus):
         seated_legs(b,0,.198,.067,.117,.110,P.Indigo)
         b.box(0,.269,-.192,.275,.071,.019,(0x6b402c,247))
         b.box(0,.243,-.131,.279,.012,.102,(0x7d482d,247))
+        for i in range(-5,6):
+            b.tube((i*.024,.249,-.185),(i*.024,.301,-.185),.012,(P.Chai,247),8)
+        b.tube((-.131,.304,-.184),(.131,.304,-.184),.004,(P.Butter,247),6)
         b.box(0,.232,.036,.112,.073,.017,(0x4f362b,247))
         b.tube((0,.201,.164),(0,.269,.147),.007,trim)
         b.tube((-.071,.268,.147),(.071,.268,.147),.005,trim)

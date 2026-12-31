@@ -10,7 +10,7 @@ from capture_views import CONTAINER, ROOT, capture, gallery
 # Same order as FleetViews in DhakaMode.cpp.
 FLEET = ('Cycle rickshaw', 'CNG', 'Motorcycle', 'Taxi', 'Sedan', 'Van', 'SUV', 'Delivery van', 'Hatchback',
          'Mint bus', 'Blush bus', 'Sky bus', 'Butter bus', 'Lilac bus', 'Lime bus', 'Rickshaw lotus panel',
-         'CNG lights', 'Motorcycle lights', 'Sedan in reverse', 'Bus lights', 'Buriganga launch')
+         'CNG lights', 'Motorcycle lights', 'Sedan in reverse', 'Bus lights', 'Rickshaw river panel', 'Buriganga launch')
 TRIP = {23: 'Parked sedan', 53: 'Driving', 116: 'On foot', 141: 'Fare offer', 163: 'Rickshaw ride',
         175: 'Passenger view', 206: 'Bus stop', 218: 'Bus fare', 237: 'Boarding', 267: 'On board',
         286: 'Stepping off', 302: 'Back on foot'}

@@ -1,7 +1,7 @@
 """Close-up Dhaka transit meshes, in Studio's Y-up, Z-forward coordinates."""
 from math import cos, sin, pi, tau
 from palette import paint as P
-from vehicles import Body, BLACK, INSET, METAL, LAMP, WINDSCREEN, oval, TYRE
+from vehicles import Body, BLACK, INSET, METAL, LAMP, WINDSCREEN, MIRROR, oval, TYRE
 
 GREEN = (0x078457, 245)
 GOLD = (0xffbb28, 245)
@@ -40,6 +40,10 @@ def lens(body, x, y, z, radius):
         body.strip(last+last[:1], row+row[:1], [tint]*20)
         last = row
     body.panel(last, LAMP)
+    for i in range(8):
+        a = i*tau/8
+        body.panel([(x+radius*r*cos(a+t),y+radius*r*sin(a+t),z+radius*.30)
+                    for t,r in ((-.12,.44),(-.22,.65),(.22,.65),(.12,.44))], P.Butter)
 
 
 def fender(body, x, y, z, radius, width, tint):
@@ -79,6 +83,9 @@ def motor_axle(front):
             b.strip(row, edge, [tint]*24)
             row = edge
         b.panel(row[:-1], GOLD)
+        # Offset valve and cap, inside the tyre envelope.
+        b.panel([(s*(x-.001),.071+r*cos(t),hub+r*sin(t))
+                 for r,t in ((.048,-.06),(.054,-.05),(.054,.05),(.048,.06))],COPPER)
         for j in range(6):
             a = tau*j/6
             b.panel([(s*(x-.003), .071+r*cos(a+t), hub+r*sin(a+t)) for r,t in
@@ -151,6 +158,8 @@ def cng():
         b.tube((s*.15, .248, .184), (s*.15, .39, .164), .008, BLACK)
         b.tube((s*.15, .264, .182), (s*.183, .305, .18), .0035, METAL)
         oval(b, s*.181, .309, .18, .014, .022, .008, BOTTLE)
+        b.panel([(s*.181+.011*cos(i*pi/6),.309+.018*sin(i*pi/6),.172)
+                 for i in range(12)], MIRROR)
         # World.cpp places the active brake and turn lenses just outside.
         badge(b, s*.119, .17, -.287, .061, .032, .014, CANVAS, 0xae2127)
         badge(b, s*.119, .20, -.287, .030, .026, .012, CANVAS, 0xea7921)

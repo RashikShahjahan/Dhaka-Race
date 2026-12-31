@@ -77,13 +77,13 @@ Running [food.py](food.py) without `--from-blend` regenerates the library and GL
 
 Open [Vehicles.blend](Vehicles.blend) in Blender 4.5 to edit the six cars and vans, motorcycle, six bus liveries, occupants, signal lights and river launch. Road vehicles face Blender +Y. Keep their origins at road level and both axles in body coordinates. The launch faces +X and spans 42 by 10 units at the original waterline. The five linked copies of the first bus’s wheels are for display. Cars and buses share [Transit.png](../../Unreal/Data/Art/Transit.png) for printed details. The bus signs use finishes 16 and 17. After changing lamp positions, update `Scene::drawVehicle` in [World.cpp](../../Unreal/Source/DhakaLife/World.cpp).
 
-Open [Dhaka.blend](Dhaka.blend) for the two rickshaws, the façade modules, tea cart, furniture, shopkeepers and three detail levels of each tree. Use the Outliner to isolate parts. Edit geometry in Edit Mode. The object positions and scales arrange the library for viewing. Exports strip these display transforms.
+Open [Dhaka.blend](Dhaka.blend) for the cycle and motor rickshaws, the façade modules, tea cart, furniture, shopkeepers and three detail levels of each tree. Use the Outliner to isolate parts. Edit geometry in Edit Mode. The object positions and scales arrange the library for viewing. Exports strip these display transforms.
 
 [The exported GLBs](../../Unreal/Data/Art/Blender) are runtime source files. Blender is only needed to change them. [The Unreal baker](../../Unreal/models.py) converts them to the local coordinates, material attributes and mesh IDs used in Dhaka.dhk. Unreal instances these meshes in the running city. The two vendors also have native skeletal mesh assets.
 
 | Blender meshes | Where to look in Unreal |
 | --- | --- |
-| Cycle, FrontWheel, RearWheels | Parked and moving cycle rickshaws. Each axle spins independently. |
+| Cycle, CycleRiver, FrontWheel, RearWheels | Lotus and river panels share the same seat positions and spinning axles. |
 | CNG, CNGFront, CNGRear | Motor rickshaws. At a distance the baker groups each vehicle’s three meshes into one. |
 | Bus0–5, BusRear, BusFront | Household and ambient buses share the two axle meshes. |
 | Taxi, Sedan, Van, SUV, Delivery, Hatchback, Motorcycle | Each body has matching Rear and Front meshes. |
@@ -158,7 +158,7 @@ Run `python3 Unreal/Tests/test_bake.py` and `Unreal/test-native.sh` to check the
 
 | Flags | Frames |
 | --- | --- |
-| `-DhakaTrafficSmoke -DhakaTransitSmoke` | Traffic-139, 179, 199 and 219 show both rickshaws |
+| `-DhakaTrafficSmoke -DhakaTransitSmoke` | Traffic-139 and 159 show the cycle and CNG. Compare the tail paintings at 439 and 539. |
 | `-DhakaDistrictSmoke` | District-0 through District-4 show five neighbourhoods |
 | `-DhakaCharacterSmoke` | Character-439 and 459 show café service, 479 shows the table |
 
@@ -181,4 +181,4 @@ Run `python3 Unreal/Tests/test_canopy.py` to check the shared leaf positions, at
 
 [fleet.py](fleet.py) fits the six car and van bodies to their existing dimensions. [cabin.py](cabin.py) builds seats, steering wheels, consoles, mirrors, belts and trim. [streetscape.py](../../Unreal/streetscape.py) fits out bus and CNG interiors at bake time. [occupants.py](occupants.py) builds seated figures with eye-level origins and the working lights. [coaches.py](coaches.py) builds buses and the motorcycle. [launch.py](launch.py) builds the double-deck passenger boat.
 
-For G5 transport alone, run the last two commands. `--fleet` replaces 35 masters in Vehicles.blend. `--rickshaws` replaces the cycle and CNG bodies and four axles in Dhaka.blend. Keep the cycle seats and crank aligned with [Rickshaw.h](../../Unreal/Source/DhakaLife/Rickshaw.h). The bus doors, steps and seats use a common opening centred at local Z 0.22 in game coordinates. Check the result with the [packaged transport gallery](../../Unreal/README.md#g5-transport).
+For transport alone, run the last two commands. `--fleet` replaces 35 masters in Vehicles.blend. `--rickshaws` replaces both painted cycle bodies, the CNG body and four axles in Dhaka.blend. Keep the cycle seats and crank aligned with [Rickshaw.h](../../Unreal/Source/DhakaLife/Rickshaw.h). The bus doors, steps and seats use a common opening centred at local Z 0.22 in game coordinates. Check the result with the [packaged fleet comparison](../../Unreal/README.md#g29-vehicles). Vehicle finish 246 marks silvered mirrors and 247 marks upholstery.

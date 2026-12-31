@@ -213,7 +213,18 @@ void StreetReplay::input(Game& g, Request& r)
     case Drive:
     {
         float distance = (car.pos - Junction * Units).dot(axis(along)) / Units;
-        V2 aim = street(distance + 12, -2) - car.pos;
+        // On the narrow stretch, move towards the left kerb before
+        // meeting oncoming traffic. Follow the usual line back to the bay.
+        float offset = -2;
+        for (const auto& other : g.transport.traffic)
+        {
+            V2 delta = other.pos - car.pos;
+            float ahead = delta.dot(car.dir);
+            if (other.dir.dot(car.dir) < -.9f && ahead > -1 && ahead < 3 &&
+                std::abs(delta.dot(car.dir.side())) < .65f)
+                offset = -2.6f;
+        }
+        V2 aim = street(distance + 12, offset) - car.pos;
         r.Horizontal = std::clamp(std::remainder(aim.yaw() - car.dir.yaw(), 360.f) / 40, -1.f, 1.f);
         float remaining = 135 - distance;
         if (remaining > .3f)

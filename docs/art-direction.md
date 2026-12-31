@@ -4,6 +4,16 @@
 
 *Concept art for [the graphics roadmap](../ROADMAP.md#graphics-roadmap). G1 established the palette and shop canopies. G2 brought in softer light and painted surfaces. G3 changed character shapes. G4 and G5 carried the rounded edges and painted details into buildings and transport. G6 extended them to the street and waterfront. G7 brought them indoors, down to the flower on a teacup. In G8, watch that cup change hands. In G9, look for the flower again on the phone and bag.*
 
+## G29 vehicles
+
+| Lotus | River at sunset |
+| --- | --- |
+| ![Pink canopy and lotus tail panel](g29/g29-lotus.jpg) | ![A sailboat crossing a golden sun between palms](g29/river.jpg) |
+
+The gold fan follows the arch of both hoods. The lotus carries the tea stall flower out onto the street. The river panel trades pink stripes for blue and carries a little of the sunset into daylight. [Watch the ride](g29/ride.mp4) and follow one pink spoke wrap through a turn of the wheel.
+
+[Compare the fleet](g29/index.html). Look along the bonnet of the sedan, then through the glass at the seats. The tint deepens near the roof. Silver mirror faces pick up a band of sky, and a small painted mark on each rim makes the rotation easier to follow. [Read the traffic counts and road checks](banasree.md#g29-vehicles).
+
 ## G28 acting and movement
 
 [Play the two builds together](g28/index.html). On the landing, pick a shoe and follow its shadow until the heel lifts. On the steps, look for the moment the bent knee passes the supporting leg. The rickshaw turns beneath the rider and passenger with both of them following the frame of the cycle.

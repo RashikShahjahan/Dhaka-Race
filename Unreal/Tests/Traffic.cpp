@@ -1,12 +1,73 @@
 #include "Life.h"
+#include "Fleet.h"
 #include "Pavement.h"
 #include "Rickshaw.h"
-#include "Road5.h"
+#include "Banasree.h"
 #include "TrafficPreview.h"
 #include <cassert>
 #include <iostream>
 
 using namespace Dhaka;
+
+static void fleetTests()
+{
+    // Exhaust a full period of the sampler on either side of the route
+    // cutoff. These are vehicle counts, not passengers or registrations.
+    for (bool longRoute : {false, true})
+    {
+        std::array<unsigned, 44> n{};
+        for (unsigned seed = 0; seed < (longRoute ? 564587u : 536202u); ++seed)
+            ++n.at(Fleet::model(seed, longRoute ? 400.f : 399.99f));
+        assert(n[21] == 135035 && n[43] == 68704 && n[36] == 100279);
+        assert(n[38] + n[42] == 145055 && n[37] == 1053 && n[41] == 24032);
+        assert(n[39] + n[40] == 62044 && n[38] && n[42] && n[39] && n[40]);
+        unsigned count = 0;
+        for (int id = 30; id <= 35; ++id)
+        {
+            assert(bool(n[id]) == longRoute);
+            count += n[id];
+        }
+        assert(count == (longRoute ? 28385u : 0u));
+    }
+}
+
+static void checkPromotions(const char* data)
+{
+    Game g;
+    g.start(data);
+    // Sample fresh arrivals once per place. Nearby spawns can see the
+    // same corridor, so count each driver only once across the city.
+    std::map<int, int> seen;
+    auto& t = g.transport;
+    g.sim.clock = 480;
+    g.sim.fraction = 0;
+    for (int i = 0; i < int(g.city.places.size()); ++i)
+    {
+        g.explore(i);
+        t.traffic.clear();
+        t.refreshIn = 0;
+        t.syncTraffic();
+        for (const auto& v : t.traffic)
+        {
+            if (v.driver.schoolRun)
+                continue;
+            const auto& route = g.population.corridorRoute(v.route);
+            assert(v.model == Fleet::model(weatherSeed(v.route), route.length()));
+            auto it = seen.emplace(v.route, v.model).first;
+            assert(it->second == v.model);
+        }
+    }
+    std::array<int, 44> n{};
+    for (auto [route, model] : seen)
+        ++n.at(model);
+    std::cout << seen.size() << " distinct ambient routes at 08:00";
+    for (int model : {21, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43})
+    {
+        assert(n[model]);
+        std::cout << "  " << model << "=" << n[model];
+    }
+    std::cout << std::endl;
+}
 
 static void seatingTests(Game& g, V2 kerb)
 {
@@ -430,6 +491,45 @@ static void sharedLinkTest()
     assert(traffic[0].distance > 115 && traffic[1].distance < 100);
 }
 
+// Look through the real inspection camera at the centre of the road
+// and to either side. Each ray should meet glass and no opaque trim.
+static void windshieldTest(Game& g)
+{
+    auto& car = g.player.sedan;
+    car = Vehicle{0, 38};
+    car.pos = Banasree::street(-36, -2);
+    car.dir = Banasree::axis(-1);
+    StreetReplay driver;
+    driver.leg = StreetReplay::Drive;
+    driver.camera(g);
+    V3 eye = g.scene.camera.Position - at(car.pos, g.city.streetHeight(car.pos));
+    const auto& mesh = g.city.meshes.at(638);
+    V3 local = V3{eye.flat().dot(car.dir.side()), eye.Y, eye.flat().dot(car.dir)} * (1 / car.scale());
+    V3 direction = g.scene.camera.Forward;
+    float pitch = direction.Y / direction.flat().dot(car.dir);
+    for (float slope : {-.28f, 0.f, .28f})
+    {
+        // Project along the ray. The origin lies inside a triangle when
+        // each directed edge has the same sign relative to the eye.
+        auto project = [&](V3 p) { return V2{p.X - p.Z * slope, p.Y - p.Z * pitch}; };
+        auto edge = [](V2 a, V2 b) { return a.X * b.Y - b.X * a.Y; };
+        bool glass = false;
+        for (size_t i = 0; i < mesh.tris.size(); i += 3)
+        {
+            V3 a = mesh.verts[mesh.tris[i]] - local, b = mesh.verts[mesh.tris[i + 1]] - local,
+               c = mesh.verts[mesh.tris[i + 2]] - local;
+            float u = edge(project(b), project(c)), v = edge(project(c), project(a)), w = edge(project(a), project(b));
+            if (std::abs(u + v + w) < 1e-10f || (std::min({u, v, w}) < 0 && std::max({u, v, w}) > 0))
+                continue;
+            if ((a.Z * u + b.Z * v + c.Z * w) / (u + v + w) <= 0)
+                continue;
+            assert(mesh.colors[mesh.tris[i]].A == 201);
+            glass = true;
+        }
+        assert(glass);
+    }
+}
+
 static void drivingTests(Game& g)
 {
     auto& car = g.player.sedan;
@@ -774,6 +874,19 @@ static void drawTests(const char* data)
         assert(draws.size() == 1 && draws[0].Id == model && draws[0].Texture == (printed ? 30 : 0));
         assert(g.city.meshes.at(model).tris.size() == triangles);
     }
+    // A river panel is cosmetic. It keeps the same animated axle pair
+    // and seat transforms, and the single distant draw keeps that painting.
+    draws.clear();
+    scene.drawVehicle(21, g.avatar.center, {1, 0}, Rickshaw::Scale, {}, 1, false, true);
+    assert(draws.front().Id == CycleRiver && count(650) && count(651) && count(49));
+    auto seat = Rickshaw::mount(draws.front(), Rickshaw::Bench);
+    draws.clear();
+    scene.drawVehicle(21, g.avatar.center, {1, 0}, Rickshaw::Scale, {}, 1);
+    auto offset = Rickshaw::mount(draws.front(), Rickshaw::Bench) - seat;
+    assert(offset.dot(offset) < 1e-8f);
+    draws.clear();
+    scene.drawVehicle(21, g.avatar.center + V2{15, 0}, {1, 0}, Rickshaw::Scale, {}, 1, false, true);
+    assert(draws.size() == 1 && draws.front().Id == CycleRiverDistant);
     // A full bus has six pairs of seats. Neither the rider nor the seat
     // may block the moving panel on either side of the boarding path.
     for (auto phase : {Transfer::EnterBus, Transfer::ExitBus})
@@ -812,16 +925,19 @@ static void drawTests(const char* data)
     g.avatar.transfer = {};
     parkingTests(g);
     pickupTests(g);
+    windshieldTest(g);
     drivingTests(g);
 }
 
 int main(int argc, char** argv)
 {
     assert(argc == 2);
+    fleetTests();
     streetTests();
     sharedLinkTest();
     turnaroundTest();
     parallelStreetTest();
+    checkPromotions(argv[1]);
     drawTests(argv[1]);
     std::cout << "Traffic behaviour and vehicle draw checks passed\n";
 }

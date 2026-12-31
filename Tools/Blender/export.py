@@ -153,7 +153,7 @@ def main():
     mat.node_tree.links.new(color.outputs[0],nodes['Principled BSDF'].inputs['Base Color'])
     for name,parts in rickshaws.masters():
         motor = name.startswith('CNG')
-        export(name,tuple(parts),(-5 if motor else -3,0,0),4 if motor else 3.6)
+        export(name,tuple(parts),(-5 if motor else -3,-3.5 if name == 'CycleRiver' else 0,0),4 if motor else 3.6)
     export('GalleryBay',market.gallery(),(0,3,3.05))
     export('SunScreen',market.sun_screen(),(-3,3,3.05))
     export('BrickScreen',market.brick_screen(),(3,3,3.05))

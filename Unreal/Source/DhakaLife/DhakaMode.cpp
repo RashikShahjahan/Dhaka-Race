@@ -202,10 +202,10 @@ static constexpr int32 BuildingFrames = 36;
 static constexpr int32 StreetViews[] = {Dhaka::FruitCart, Dhaka::Bicycle, Dhaka::BenchPot, Dhaka::NoticeBin,
                                         Dhaka::Bricks, 22};
 static constexpr int32 TreeStart = 40 * std::size(StreetViews);
-// The last five road views show the tail panels, brake lights and indicators.
+// The last six road views show the tail panels, brake lights and indicators.
 // End on the water with one real launch from the river timetable.
 static constexpr int32 FleetViews[] = {21, 36, 43, 37, 38, 39, 40, 41, 42, 30, 31, 32, 33, 34, 35,
-                                      21, 36, 43, 38, 30, 23};
+                                      21, 36, 43, 38, 30, 21, 23};
 static constexpr int32 FleetEnd = 120 + 20 * std::size(FleetViews);
 
 int32 UDhakaSoundscapeWave::OnGeneratePCMAudio(TArray<uint8>& OutAudio, int32 NumSamples)
@@ -2010,7 +2010,7 @@ void FDhakaStage::Tick(float Dt)
                 Game.avatar.center = ferryPosition(10, 540);
                 Game.avatar.yaw = -4;
             }
-            if (TrafficPreview && SmokeFrame == (FleetPreview ? FleetEnd - 120 : 160))
+            if (TrafficPreview && SmokeFrame == (FleetPreview ? FleetEnd - 140 : 160))
                 Game.avatar.yaw -= 95; // cull the street from the rear camera too
             if (TrafficPreview && SmokeFrame == (FleetPreview ? FleetEnd : 240))
                 Game.quit = true;
@@ -2537,7 +2537,8 @@ void FDhakaStage::Tick(float Dt)
             auto Dir = forward(Game.avatar.yaw - (Rear ? 40 : 135));
             bool Ride = FleetPreview && Car.model == 21 && !Rear;
             auto Chassis = Game.scene.draws.size();
-            Game.scene.drawVehicle(Car.model, Game.avatar.center, Dir, Car.scale(), Car.driver, Ride ? 0 : 9);
+            Game.scene.drawVehicle(Car.model, Game.avatar.center, Dir, Car.scale(), Car.driver, Ride ? 0 : 9,
+                                   false, FleetPreview && Index == 20);
             if (Ride)
             {
                 // Keep the animation graph running while street traffic is paused.

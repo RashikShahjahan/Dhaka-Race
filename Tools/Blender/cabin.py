@@ -1,7 +1,7 @@
 """Cabin assemblies in road coordinates. The seat reference is the driver's eye."""
 from math import cos, sin, tau
 from palette import paint as P
-from vehicles import BLACK, METAL, INSET, oval
+from vehicles import BLACK, METAL, INSET, MIRROR, oval
 
 VINYL = (P.Ink, 247)
 BELT = P.Ink
@@ -44,6 +44,11 @@ def chair(b,x,eye,z,cloth):
             b.strip(last,row,[cloth,cloth,cloth,cloth,cloth,cloth,cloth,cloth,cloth,VINYL])
         last=row
     b.panel(row[:-1],cloth)
+    # Channel quilting on the face and a contrast insert behind each seat.
+    for i in range(-2,3):
+        b.tube((x+i*.012,eye-.106,z+.018),(x+i*.012,eye-.043,z+.002),.0023,cloth,5)
+    for dy,dz in ((-.065,-.017),(-.054,-.019)):
+        b.tube((x-.037,eye+dy,z+dz),(x+.037,eye+dy,z+dz),.0016,(P.Butter,247),5)
     for side in (-1,1):
         b.tube((x+side*.018,eye-.039,z-.013),(x+side*.018,eye-.015,z-.014),.002,METAL,5)
         b.tube((x+side*.035,eye-.098,z+.018),(x+side*.033,eye-.042,z+.005),.0013,SEAM,4)
@@ -99,7 +104,7 @@ def interior(b,name,w,l,front,back,hood,roof,belt):
     mirror = front*l+.005
     b.tube((0,roof-.022,mirror),(0,roof-.047,mirror),.004,BLACK)
     b.box(0,roof-.049,mirror,.061,.017,.009,BLACK)
-    b.box(0,roof-.049,mirror-.005,.056,.013,.002,METAL)
+    b.box(0,roof-.049,mirror-.005,.056,.013,.002,MIRROR)
     if name=='taxi':
         b.box(-.056,belt+.019,dash,.056,.032,.029,BLACK)
         b.box(-.056,belt+.019,dash+.015,.047,.022,.003,0x466959)

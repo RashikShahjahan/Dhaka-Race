@@ -1,4 +1,5 @@
 #include "Simulation.h"
+#include "Fleet.h"
 #include "Transit.h"
 
 namespace Dhaka
@@ -458,9 +459,7 @@ void Transport::promoteTraffic(PlayerState& actor, bool entering)
             continue;
         const Route& route = population.corridorRoute(id);
         unsigned seed = (id + 1u) * 2654435761u;
-        unsigned kind = weatherSeed(id) % 100;
-        int model = kind < 31 ? 21 : kind < 50 ? TrafficMotorcycle : kind < 63 ? 36 :
-                    kind < 68 && route.length() >= 400 ? 30 + id % 6 : 37 + (seed / 4) % 6;
+        int model = Fleet::model(weatherSeed(id), route.length());
         float cruise = freeSpeed(model, id);
         float phase = std::fmod((sim.clock % 1440 + sim.fraction) * cruise * 60 + seed % 4096, 2 * route.length());
         int sign = phase < route.length() ? 1 : -1;

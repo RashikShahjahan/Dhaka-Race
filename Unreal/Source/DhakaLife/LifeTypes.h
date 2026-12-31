@@ -549,6 +549,7 @@ struct Crossing
 };
 enum class Signal { Uncontrolled, Red, Amber, Green };
 enum class Brake { None, Queue, Junction, Signal, Pedestrian, Stop, Weather, BlockedExit };
+constexpr int CycleRiver = 622, CycleRiverDistant = 623;
 constexpr int TrafficMotorcycle = 43;
 constexpr int SedanLeftWheel = 696, SedanRightWheel = 697;
 // The six bus bodies share one pair of axle meshes. Track is measured to

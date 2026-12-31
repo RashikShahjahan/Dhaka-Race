@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vehicles · Dhaka Life</title>
+<style>
+*{box-sizing:border-box}
+body{margin:2.5rem auto;padding:0 4%;max-width:1560px;background:#fff6e2;color:#2b2941;font:16px/1.5 system-ui}
+h1,h2{font:600 clamp(2rem,4vw,3.4rem) Georgia,serif;margin:.25rem 0 1.2rem}
+h2{font-size:clamp(1.6rem,3vw,2.4rem);margin-top:2rem}
+small,figcaption{font-weight:650;color:#724634}
+small{letter-spacing:.12em;text-transform:uppercase}
+nav{display:flex;flex-wrap:wrap;gap:.45rem;margin-bottom:1rem}
+button{font:inherit;font-weight:550;cursor:pointer;color:inherit;background:#fffbef;border:1px solid #b6a48e;border-radius:2rem;padding:.38rem .88rem}
+button[aria-pressed=true]{background:#165950;color:white;border-color:#165950}
+button:hover{border-color:#165950}
+section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.25rem}
+figure{margin:0}
+img,video{display:block;width:100%;aspect-ratio:8/5;border-radius:.7rem;background:#f0dfc5}
+figcaption{padding-top:.45rem}
+p{max-width:74ch}
+a{color:#165950;text-underline-offset:.16em}
+footer{margin-top:2rem;padding-top:1.25rem;border-top:1px solid #cfbfa4}
+@media(max-width:720px){section{grid-template-columns:1fr}body{margin:1.2rem auto}}
+</style>
+<main>
+<small>Dhaka Life &nbsp; / &nbsp; G29 &nbsp; / &nbsp; Mac · High</small>
+<h1>On the roads of Dhaka</h1>
+<nav aria-label="Compare vehicle details">
+<button aria-pressed="true">Tail paintings</button>
+<button data-pair="lotus">Rickshaw</button>
+<button data-pair="cng">CNG</button>
+<button data-pair="bike">Motorcycle</button>
+<button data-pair="sedan">Sedan</button>
+<button data-pair="brake">Rear lights</button>
+<button data-pair="bus">Bus</button>
+</nav>
+<section id="pair" aria-live="polite">
+<figure><a href="g29-lotus.jpg"><img src="g29-lotus.jpg" alt="Lotus and gold fan on the pink canopy rickshaw"></a><figcaption>G29 · Lotus</figcaption></figure>
+<figure><a href="river.jpg"><img src="river.jpg" alt="Sailboat between two palms under a blue canopy"></a><figcaption>G29 · River at sunset</figcaption></figure>
+</section>
+<p>Pick a vehicle to compare the last two builds from the same angle. Open any photograph at full resolution.</p>
+<h2>Board and ride</h2>
+<section>
+<figure><a href="board.jpg"><img src="board.jpg" alt="Passenger stepping up into a bus"></a><figcaption>Line 1 · Door and stair clearance</figcaption></figure>
+<figure><video controls loop muted playsinline preload="none" poster="passenger.jpg" src="ride.mp4" aria-label="A passenger rides a cycle rickshaw along a busy pavement"></video><figcaption>Rickshaw · Follow the wrapped spokes as the rider pedals</figcaption></figure>
+</section>
+<h2>Pass and park</h2>
+<section>
+<figure><a href="pass.jpg"><img loading="lazy" src="pass.jpg" alt="Motorcyclist passing a sedan behind a bus"></a><figcaption>Daylight · Motorcycle filtering beside a queue</figcaption></figure>
+<figure><a href="park.jpg"><img loading="lazy" src="park.jpg" alt="Sedan and van along a rain-soaked kerb"></a><figcaption>Banasree · Kerb clearance in rain</figcaption></figure>
+<figure><a href="driver.jpg"><img loading="lazy" src="driver.jpg" alt="Pedestrians and Road 5 seen through the sedan windscreen"></a><figcaption>Road 5 · Driver’s eye inspection</figcaption></figure>
+<div>
+<small>Traffic counts</small>
+<h2>What passes you?</h2>
+<p>Cars and cycle rickshaws together make up about half of the vehicle choices on longer routes. A taxi is a rare sight. Short routes leave out buses.</p>
+<p>The game uses 564,587 vehicle crossings in eight groups from the 2014 Dhaka survey. These are historical citywide weights. The vehicles you see depend on the road, time and queues.</p>
+<a href="https://openjicareport.jica.go.jp/pdf/12268272_01.pdf#page=121">JICA · Table 3.11</a>
+</div>
+</section>
+</main>
+<footer><a href="ride.mp4">Open the silent ride clip</a> &nbsp; · &nbsp; <a href="performance.csv">Download replay timings</a></footer>
+<script>
+const buttons = document.querySelectorAll('nav button')
+const pair = document.querySelectorAll('#pair figure')
+function select(button) {
+  for (const item of buttons) item.setAttribute('aria-pressed', String(item === button))
+  const key = button.dataset.pair
+  pair.forEach((figure, i) => {
+    const version = i ? 'G29' : 'G28'
+    const label = key ? version + ' · ' + button.textContent : (i ? 'G29 · River at sunset' : 'G29 · Lotus')
+    const file = key ? version.toLowerCase() + '-' + key + '.jpg' : (i ? 'river.jpg' : 'g29-lotus.jpg')
+    const image = figure.querySelector('img')
+    image.alt = label
+    image.src = file
+    figure.querySelector('a').href = file
+    figure.querySelector('figcaption').textContent = label
+  })
+}
+for (const button of buttons) button.addEventListener('click', () => select(button))
+</script>
+</html>

@@ -8,7 +8,7 @@ from math import cos, sin, pi, tau
 import struct
 
 from palette import paint as P
-from vehicles import Body, METAL, LAMP, TYRE, WINDSCREEN, oval
+from vehicles import Body, METAL, LAMP, TYRE, WINDSCREEN, MIRROR, oval
 
 # Keep the six source paints for the city baker's LIVERIES lookup.
 LIVERIES = ((0x96c4b1, P.Peacock), (0xdaa29f, P.Hibiscus), (0xa1b6c6, P.Indigo),
@@ -56,6 +56,11 @@ def disc(b, x, y, z, radius, tint, edge=BRASS, sides=14):
     join(b, lip, outer, edge)
     join(b, lens, lip, INK)
     b.panel(lens, tint)
+    if tint == LAMP:
+        for i in range(6):
+            a = i*tau/6
+            b.panel([(x+radius*r*cos(a+t), y+radius*r*sin(a+t), z+radius*.16)
+                     for t,r in ((-.14,.46),(-.27,.75),(.27,.75),(.14,.46))], P.Butter)
 
 
 def print_panel(b, centre, width, height, cell, side=False):
@@ -146,7 +151,9 @@ def coach_side(b, s, paint, accent):
     # Arm reaches forward to a two-tone mirror in the old clearance envelope.
     b.tube(point(.734,.502),point(.775,.514,.286),.006,BRASS)
     b.box(s*.285,.463,.773,.036,.103,.025,accent)
-    b.box(s*.285,.462,.759,.028,.089,.005,METAL)
+    b.box(s*.285,.462,.759,.032,.096,.005,INK)
+    for y,h in ((.477,.059),(.43,.026)):
+        b.panel([(s*.285+x,y+dy,.755) for x,dy in rounded(.014,h/2,.004)], MIRROR)
 
 
 def coach(index):
@@ -230,6 +237,8 @@ def axle(z, bike):
         b.panel([wheel_point(i*tau/count,.11,1.06) for i in range(count)],HONEY)
         for i in range(6):
             a = i*tau/6
+            b.panel([wheel_point(a+t,v,1.04) for t,v in
+                     ((-.12,.12),(-.1,.18),(.1,.18),(.12,.12))],INK if i else CREAM)
             b.panel([wheel_point(a+t,v,.71) for t,v in
                      ((-.23,.206),(-.13,.55),(.13,.55),(.23,.206))],CREAM)
     return b.arrays()
@@ -326,7 +335,8 @@ def motorcycle():
         b.tube((s*.02,BIKE_RADIUS,rear),(s*.02,.096,.021),.009,INK)
         b.tube((s*.02,BIKE_RADIUS,rear),(s*.02,.16,-.103),.008,BRASS)
         b.tube((s*.054,.238,.092),(s*.073,.274,.101),.003,METAL)
-        oval(b,s*.073,.279,.101,.014,.011,.006,WINDSCREEN)
+        oval(b,s*.073,.279,.101,.014,.011,.006,INK)
+        b.panel([(s*.073+.011*cos(i*pi/6),.279+.008*sin(i*pi/6),.095) for i in range(12)],MIRROR)
         b.box(s*.032,.208,.137,.02,.017,.01,BLINK)
         b.box(s*.033,.172,-.186,.02,.017,.007,BLINK)
     b.tube((0,.208,.108),(0,.208,.159),.029,red,14)

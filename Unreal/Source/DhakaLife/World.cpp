@@ -542,14 +542,17 @@ Mesh signalHead(int lit)
 } // namespace
 
 void Scene::drawVehicle(int model, V2 point, V2 dir, float scale, const Driver& driver, int riders,
-                        bool roadsideStop)
+                        bool roadsideStop, bool riverPanel)
 {
     bool bus = model >= 30 && model <= 35;
     V3 origin = at(point, std::max(.025f, city.streetHeight(point)));
     float yaw = dir.yaw();
     V3 size{scale, scale, scale};
     bool distant = (point - avatar.center).length() > 14 || avatar.zoom >= 10;
-    auto& body = draw(distant ? model : 600 + model, origin, yaw, size);
+    int meshId = distant ? model : 600 + model;
+    if (model == 21 && riverPanel)
+        meshId = distant ? CycleRiverDistant : CycleRiver;
+    auto& body = draw(meshId, origin, yaw, size);
     if (bus || (model >= 37 && model <= 42))
         body.Texture = 30; // shared livery and number plate atlas
     if (distant)
@@ -1332,7 +1335,8 @@ void Scene::street()
             auto body = draws.size();
             drawVehicle(car.model, car.pos, car.dir, car.scale(), car.driver, car.model == 21 && car.route < Transit::StreetBase ? 1 : car.riders,
                         car.bus() && car.driver.dwell > 0 && car.distance > 0 &&
-                        car.distance < population.corridorRoute(car.route).length());
+                        car.distance < population.corridorRoute(car.route).length(),
+                        car.model == 21 && (weatherSeed(car.route) & 1));
             if (car.model == 21)
             {
                 V2 saddle = Rickshaw::mount(draws[body], Rickshaw::Saddle).flat();
@@ -1616,7 +1620,7 @@ void Scene::street()
             Driver motion;
             motion.rolling = riding ? c.journey.distance * Units : 0;
             auto body = draws.size();
-            drawVehicle(21, bike, dir, Rickshaw::Scale, motion, 0);
+            drawVehicle(21, bike, dir, Rickshaw::Scale, motion, 0, false, i % 2);
             int driver = int(population.people.size()) * 2 + i;
             // Pedal advances with travel, holding the driver's pose during a fare negotiation.
             Rickshaw::rider(*this, body, {Role::Rider, driver}, outfits[i % 16], Clip::Pedal, i);

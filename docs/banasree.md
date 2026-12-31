@@ -1585,3 +1585,47 @@ The two High monsoon runs with three additional CPU workers stayed within budget
 After the data tests finished, both daylight repeats and M4 sunset stayed within budget with no frame over 50 ms. The M4 daylight maximum fell to 29.60 ms. **High sunset exceeded the memory budget on repeat**, reaching 4,101 MiB. It switched to reduced effects once and recorded 55.81 ms on foot at the corner and 68.86 ms driving.
 
 A third High sunset pass retained full effects and peaked at 3,962 MiB with 11% estimated background CPU use. The gate pause recurred at frame 270 (63.85 ms). The cause of the intermittent memory and timing spikes is unresolved. The [performance records](g28/performance.csv) include all 15 launches. None failed at startup.
+
+## G29 vehicles
+
+[Compare the fleet](g29/index.html) · [Watch the two-second ride](g29/ride.mp4) · [Reproduce the checks](../Unreal/README.md#g29-vehicles)
+
+### How often each vehicle appears
+
+The JICA Study Team counted **621,809 vehicle crossings** across 20 Dhaka screen line stations in 2014. The daily totals measure traffic passing the survey sites. One vehicle may cross more than one site. [JICA, Revised Strategic Transport Plan for Dhaka, Table 3.11](https://openjicareport.jica.go.jp/pdf/12268272_01.pdf#page=121)
+
+[The game’s selection weights](../Unreal/Source/DhakaLife/Fleet.h) use the 564,587 crossings in eight groups that have a close visual match, 90.8% of the total. The remaining 57,222 include bicycles, non-motorized school vans, tempos, larger trucks and tankers. These historical citywide counts cannot tell us today's mix on any given block.
+
+| Survey group | Daily crossings | Weight on routes ≥400 m | Game body | Distinct routes at 08:00 |
+| --- | ---: | ---: | --- | ---: |
+| Car | 145,055 | 25.69% | Sedan or hatchback | 2,855 |
+| Rickshaw | 135,035 | 23.92% | Pedal rickshaw | 2,561 |
+| CNG, Mishuk, auto | 100,279 | 17.76% | CNG | 2,010 |
+| Motorcycle | 68,704 | 12.17% | Motorcycle | 1,269 |
+| Microbus, jeep | 62,044 | 10.99% | Van or SUV | 1,161 |
+| Regular, AC, staff and school buses | 28,385 | 5.03% | Six bus liveries | 441 |
+| Pickup, small van | 24,032 | 4.26% | Delivery van | 471 |
+| Taxi | 1,053 | 0.19% | Taxi | 9 |
+| **Total** | **564,587** | **100%** | | **10,777** |
+
+The survey does not separate sedans from hatchbacks or vans from SUVs. Each pair splits its group as evenly as possible, and bus paints rotate evenly. The four bus counts are 26,219, 410, 1,092 and 664. Below 400 map metres the existing bus restriction applies and the other seven groups share a denominator of 536,202. A stable route seed keeps the same vehicle when it comes back into view. School pickups, hired trips and scheduled player services have their own assignments.
+
+[The native traffic test](../Unreal/Tests/Traffic.cpp) checks every slot in both distributions. The last column counts actual nearby ambient routes across 201 spawn points once per route, excluding school pickups. It includes short roads and reflects which vehicles were near the observer at 08:00. It is a snapshot, so its proportions differ from daily crossing weights.
+
+### Board, ride, pass and park
+
+- The packaged transport replay drove the sedan, paid Tk 63 for a rickshaw, boarded Line 1 for Tk 10 and stepped off. The wallet fell from Tk 2,500 to Tk 2,427. The [boarding frame](g29/board.jpg) shows the feet in the doorway.
+- The [ride clip](g29/ride.mp4) covers 40 frames at 20 fps. The passenger's pelvis held at 58.8 cm as the wheels and pedals moved. The motion capture ran with reduced effects. Both painted bodies use the same saddle, bench, axles and collision shape.
+- The [motorcycle pass](g29/pass.jpg) and [wet kerb](g29/park.jpg) show vehicle spacing. Native checks covered 124 rickshaw stands, 105 parking bays, wheel travel, steering, braking, indicators and reverse lamps. Three rays from the [driver’s eye](g29/driver.jpg) hit windscreen glass without crossing opaque trim. This inspection view leaves the normal driving camera unchanged. The mirror faces reflect a painted sky band and do not show live traffic.
+- The Road 5 replay steers farther left when meeting oncoming traffic. The long day test yields at two junctions, chooses a line around the dry queue and gives the walker longer to get around stopped vehicles. These changes affect scripted inputs only. The sedan reached Hatirjheel in 37 game minutes in dry weather and 48 in rain. Both days restored the parked car and purchases after sleep and reload.
+
+### G29 packaged performance
+
+All eight 1440 × 900 Road 5 replays and both monsoon repeats met the frame-time and 4,096 MiB memory budgets. The [timing records](g29/performance.csv) include walking, driving, peak memory and estimated background load. Traffic and steering changed from G28, so these drives do not support a matched speed comparison.
+
+| Driving p95 in ms | Day | Sunset | Night | Monsoon | Monsoon repeat |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| M4 | 10.07 | 12.69 | 11.86 | 15.81 | 11.98 |
+| High | 15.62 | 21.38 | 20.09 | 23.78 | 22.11 |
+
+The first monsoon drives had three frames above 50 ms. M4 recorded 52.32 ms at frame 1117. High recorded 71.09 and 54.65 ms at frames 1326 and 1327, and switched to reduced effects twice during the route. Parts of the first series overlapped native tests and media conversion. On repeat, estimated background CPU fell from 17.6% to 5.9% on M4 and from 21.2% to 9.9% on High. The worst frames fell to 20.44 and 38.21 ms respectively. High kept full effects on the repeat. The cause of the intermittent stalls remains open.

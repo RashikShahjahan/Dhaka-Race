@@ -281,6 +281,11 @@ struct Day
         int stall = 0;
         for (size_t j = 1; j < road.size(); ++j)
         {
+            // Yield after turning out in dry traffic and again before
+            // the sharp left. Keep the clock and all queues running.
+            int yieldTicks = j == 7 ? 115 : j == 1 && !raining ? 65 : 0;
+            for (int i = 0; i < yieldTicks; ++i)
+                tick(.2f);
             auto axis = (road[j] - road[j - 1]).unit();
             for (int i = 0; i < 500; ++i)
             {
@@ -290,10 +295,12 @@ struct Day
                 V2 aim = road[j] - axis * std::max(0.f, left - 9);
                 if (left < 9 && j + 1 < road.size())
                     aim = aim + (road[j + 1] - road[j]).unit() * (9 - left);
-                // Pass the stopped queue on the two approach links and
-                // keep left on the wider road alongside the lake.
-                float lane = j == 1 ? -1.85f : -2.25f;
-                aim = aim + axis.side() * (j == 12 || j == 13 ? 4.12f : j >= 21 ? -5.f : lane);
+                // Give oncoming cars room on Road 5 and at the bend.
+                // The queue on the last approach only forms in the dry.
+                float lane = j >= 21 ? -5.f : j == 1 || j == 10 ? -2.6f : -2.25f;
+                if (j == 12 || j == 13)
+                    lane = raining ? -2.6f : 4.12f;
+                aim = aim + axis.side() * lane;
                 float delta = std::remainder((aim - pos()).yaw() - car.dir.yaw(), 360.f);
                 float target = std::min(raining ? 8.f : 14.f, std::sqrt(8 * left + 16));
                 float pedal = std::min(1.f, target / (16 * g.sim.weather.trafficFactor()));
@@ -306,7 +313,7 @@ struct Day
                 {
                     for (auto& v : g.transport.traffic)
                         if ((v.pos - car.pos).length() < 1.7f)
-                            std::cerr << "car " << v.pos.X / Units << "," << v.pos.Y / Units << " " << v.dir.yaw()
+                            std::cerr << "car " << v.model << " " << v.pos.X / Units << "," << v.pos.Y / Units << " " << v.dir.yaw()
                                       << " vel " << v.driver.velocity << "\n";
                     note("stuck " + to_string(j) + " yaw " + to_string(car.dir.yaw()) + " to " +
                          to_string(road[j].X) + "," + to_string(road[j].Y));
@@ -337,9 +344,9 @@ struct Day
             // Relax the intermediate waypoint only, never the final door.
             if (stuck > 8 && diff.length() < 1.f && radius > .4f)
                 return;
-            // Give the walker enough time to get around a full car
+            // Give the walker enough time to get around a bus or van
             // before trying the other side of a stopped queue.
-            float angle = stuck > 8 ? (stuck % 120 < 65 ? 77.f : -77.f) : 0;
+            float angle = stuck > 8 ? (stuck % 220 < 115 ? 77.f : -77.f) : 0;
             a.yaw = diff.yaw() + angle;
             tick(.1f, 1, 0, true);
             float remaining = (goal - a.center).length();
@@ -348,7 +355,7 @@ struct Day
                 best = remaining;
                 stuck = 0;
             }
-            else if (++stuck > 130)
+            else if (++stuck > 230)
             {
                 note("stuck walking to " + to_string(goal.X / Units) + "," + to_string(goal.Y / Units));
                 throw std::runtime_error("walk");

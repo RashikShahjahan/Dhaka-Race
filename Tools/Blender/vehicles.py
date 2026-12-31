@@ -7,6 +7,7 @@ from streetscape import StreetKit
 METAL, LAMP = (0xb5c2c8, 75), (0xffeed0, 0)
 BLACK, TYRE, INSET = 0x172027, (0x22252a, 244), 0x0e1418
 WINDSCREEN = (0x355064, 201)
+MIRROR = (0xaed5de, 246)
 
 
 class Body(StreetKit):

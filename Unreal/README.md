@@ -284,6 +284,27 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G29 vehicles
+
+[Compare the two builds](../docs/g29/index.html) or [review the survey weights and measurements](../docs/banasree.md#g29-vehicles). [Fleet.h](Source/DhakaLife/Fleet.h) maps a stable route seed to a vehicle class using Dhaka screen line counts. The bus cutoff stays at 400 map metres. Assigned school pickups, hired rides and scheduled services keep their own selection rules.
+
+Both cycle bodies use model 21 for motion. [World.cpp](Source/DhakaLife/World.cpp) selects the painting by route or commuter. [models.py](models.py) bakes the river body as 622 with separate animated axles nearby and 623 as one mesh at distance. Both paintings use the same seat and wheel pivots. [Stage.cpp](Source/DhakaLife/Stage.cpp) shares the contact shadows. See the [Blender rebuild steps](../Tools/Blender/README.md#regenerating-the-shared-trees-and-traffic) for the source assets.
+
+Run from `Unreal` with fresh capture folders. The traffic test checks both sides of the route cutoff, the citywide sample, passenger placement, steering, lights and the view through the sedan windscreen. The G5 preview holds the viewing angles fixed. The G1 drive encounters different traffic from G28, so compare G1 timings separately.
+
+```sh
+./test-native.sh --traffic
+./test-native.sh --g1
+./test-native.sh --g10
+./test-native.sh
+./build-mac.sh --package
+python3 capture-g5.py --output Saved/G29/fleet
+python3 capture-g14.py --output Saved/G29/pass
+python3 capture-g8.py --motion --output Saved/G29/ride
+python3 capture-g1.py --shoulders --output Saved/G29/timing
+python3 capture-g1.py --shoulders --condition rain --output Saved/G29/repeat
+```
+
 ### G28 acting and movement
 
 [Compare G27 and G28](../docs/g28/index.html) at normal speed or step through the two clips together. Jump to **Shared grip** to see the palms under the saucer. At **Dinner**, follow the raised hand, then the other diner's brows and nod. The clips are silent. Both diners use the same conversation clock. Recorded neighbour dialogue still uses the audio playhead.

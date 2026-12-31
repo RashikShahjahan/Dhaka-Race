@@ -193,6 +193,28 @@ class BakeTest(unittest.TestCase):
                     self.assertAlmostEqual(min(y), 0)
                     self.assertAlmostEqual(max(y), max(z)-min(z), delta=.0001)
 
+    def test_river_panel_and_mirrors(self):
+        meshes = {slot: mesh for slot, _, mesh in traffic_parts(ROOT / 'Data')}
+        # The paintings differ behind the seat. Both axles stay identical.
+        def bounds(slot):
+            return [(min(a), max(a)) for a in zip(*struct.iter_unpack('<3f', meshes[slot][0]))]
+        self.assertNotEqual(meshes[621][2], meshes[622][2])
+        lotus, river = bounds(621), bounds(622)
+        self.assertEqual(lotus[:2], river[:2])
+        self.assertEqual(lotus[2][1], river[2][1])
+        self.assertLessEqual(lotus[2][0], river[2][0])  # thinner raised paint
+        for k in range(4):
+            self.assertEqual(meshes[623][k], b''.join(meshes[i][k] for i in (622,650,651)))
+        for slot in range(630,644):
+            xyz, _, colors, _, _, faces, *_ = meshes[slot]
+            mirrors = [(x,y,z) for (x,y,z),tag in zip(struct.iter_unpack('<3f', xyz), colors[3::4])
+                       if tag == 246]
+            with self.subTest(slot=slot):
+                for side in (-1,1):
+                    self.assertTrue(any(x*side > .06 and y > .20 for x,y,z in mirrors))
+                for tri in struct.iter_unpack('<3I', faces):
+                    self.assertEqual(len({colors[i*4+3] for i in tri}), 1)
+
     def test_launch(self):
         xyz, normals, colours, uv, _, indices, _, _ = glb(ROOT/'Data/Art/Blender/Launch.glb', workshop=True)
         for axis, (lo, hi) in zip(zip(*struct.iter_unpack('<3f', xyz)), ((-21,21), (-1.15,15.62), (-5,5))):

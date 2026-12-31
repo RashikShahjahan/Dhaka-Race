@@ -2,7 +2,7 @@
 
 Dhaka Life is an open-ended, offline life simulator. Create one character, choose a home in Dhaka and decide how to spend the day. The city keeps moving while you sleep, work, visit friends or spend an afternoon driving around.
 
-**[G28 acting and movement](docs/art-direction.md#g28-acting-and-movement) is in the Mac build.** [Compare G27 and G28 frame by frame](docs/g28/index.html) or [watch the replay](docs/g28/motion.mp4). See the [packaged checks](docs/banasree.md#g28-acting-and-movement). Recognizing a familiar resident and finding the tea shop without the HUD still need human playtests. [G29–G35](#graphics-development-order) continue the hand-painted look across the city. See [G1–G18](#graphics-history) for earlier work and measurements.
+**[G29 vehicles](docs/art-direction.md#g29-vehicles) is in the Mac build.** [Compare the fleet and watch a rickshaw ride](docs/g29/index.html). See how [Dhaka traffic counts shape the mix](docs/banasree.md#g29-vehicles). Recognizing a familiar resident and finding the tea shop without the HUD still need human playtests. [G30–G35](#graphics-development-order) continue the hand-painted look across the city. See [G1–G18](#graphics-history) for earlier work and measurements.
 
 Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation and controls, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
 
@@ -173,7 +173,7 @@ Aim for the visual polish of *The Legend of Zelda: Breath of the Wild* in a hand
 
 ### Graphics development order
 
-**Next up is G29, vehicles.** Use the G19 recordings and the [G24 and G25 comparison](docs/g25/day.mp4) to judge the street in motion. Keep the existing Unreal renderer, city bake and C++ simulation. Preserve controls, saves, interaction distances, traffic rules and shared online state throughout.
+**Next up is G30, monsoon and water.** Use the G19 recordings and the [G24 and G25 comparison](docs/g25/day.mp4) to judge the street in motion. Keep the existing Unreal renderer, city bake and C++ simulation. Preserve controls, saves, interaction distances, traffic rules and shared online state throughout.
 
 #### G19 Banasree showcase
 
@@ -207,7 +207,7 @@ Review the whole route together after G23. Compare the new canopy with the [G18 
 | [G26 · Characters and rig](Unreal/README.md#g26-characters-and-rig) | Four face shapes, swept locks and shaped hands share the existing skeleton. Nearby characters move their brows, cheeks, jaw and fingers. Distant walkers keep the cheaper shared poses. | Approach a familiar resident. Check likeness through detail changes and verify existing outfits, saved appearances, seated poses and grips. |
 | [G27 · Clothing](Unreal/README.md#g27-clothing) | Pleated sarees, embroidered panjabis and everyday outfits have painted folds, borders and seams. Hair, hems and scarves respond to movement and gusts. | Turn, climb stairs, sit and ride a rickshaw. Check for clipping, sliding patterns and fabric that moves through seats or hands. |
 | [G28 · Acting and movement](Unreal/README.md#g28-acting-and-movement) | Walkers plant each foot through starts, stops and turns. Speakers and listeners coordinate speech, gaze, brows, fingers and weight shifts. | Replay the [stairs, handoff, ride and dinner](docs/g28/index.html) at normal speed and frame by frame. Check planted feet, shared saucer contact and listener reactions. |
-| G29 · Vehicles | Paint original rickshaw panels and refine hood curves, upholstery, glazing, lamps and wheel detail across the fleet. | Board, ride, pass and park. Check passenger fit, wheel motion, brake lights, mirrors and sightlines from the driver’s seat. |
+| [G29 · Vehicles](Unreal/README.md#g29-vehicles) | Dhaka traffic counts guide vehicle selection. Two painted rickshaws share the road with a fleet that has new hood curves, upholstery, glazing, lamps and wheel detail. | [Board, ride, pass and park](docs/g29/index.html). Check passenger fit, wheel motion, brake lights, mirrors and sightlines from the driver’s seat. |
 
 #### G30–G35 Weather, cameras and citywide rollout
 

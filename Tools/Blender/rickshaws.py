@@ -27,12 +27,14 @@ def spoke_wheels(front):
                 b.strip(last, row, [tint]*32)
             last = row
         b.tube((x-.012,y,z), (x+.012,y,z), .014, BRASS, 12)
+        # Valve stem and a single wrapped spoke mark each revolution.
+        b.tube(circle(.071,0,.157),circle(.086,0,.157),.0025,BLACK,5)
         for i in range(20):
             s = 1 if i%2 else -1
             a = i*tau/20
             b.tube(circle(.01,s*.007,a+.48*s), circle(.083,0,a), .0015, METAL, 3)
             if not i%5:
-                b.tube(circle(.055,0,a), circle(.078,0,a), .0045, RED, 5)
+                b.tube(circle(.055,0,a), circle(.078,0,a), .0045, RED if i else GOLD, 5)
     return b.arrays()
 
 
@@ -48,8 +50,8 @@ def blossom(b, place, scale, tint):
     b.panel([petal(-i*pi/4,.32) for i in range(8)], GOLD)
 
 
-def lotus(b):
-    """Brass-edged peacock panel with a pink water lily and two flowering vines."""
+def tailboard(b, landscape):
+    """The scalloped surround is common to both paintings."""
     def outline(w, h, z):
         half = [(.82,-1),(.94,-.96),(.98,-.85),(1,.47),(.97,.59),(.86,.64),
                 (.73,.64),(.67,.84),(.46,.94),(.24,.99)]
@@ -68,6 +70,10 @@ def lotus(b):
     # A fan from the middle keeps the notched shoulders clear.
     for a, end in zip(last,last[1:]+last[:1]):
         b.panel([(0,.303,-.357),end,a], BOTTLE)
+
+    if landscape:
+        river(b)
+        return
 
     def leaf(x, y, u, v, width, z, light, dark):
         # Two brush strokes meeting on the midrib, from base to pointed tip.
@@ -93,10 +99,58 @@ def lotus(b):
     b.panel([(.014*cos(i*pi/6),.279-.014*sin(i*pi/6),-.367) for i in range(12)], GOLD)
 
 
-def hood(b):
+def river(b):
+    """A red-sailed country boat, evening sun and two palm-lined banks."""
+    def paint(layer, tint, *points):
+        b.panel([(x*.001, y*.001, -.3576-layer*.00063) for x,y in points], tint)
+
+    def disc(x,y,r,layer,tint):
+        paint(layer,tint,*[(x+r*cos(i*pi/12),y+r*sin(i*pi/12)) for i in range(24)])
+
+    # Work in thousandths of a body unit. Keep the notches of the brass
+    # frame exposed. A fan of long brush strokes lights the sky.
+    paint(0,P.Saffron,(-140,280),(140,280),(140,346),(99,353),(88,382),
+          (46,396),(0,399),(-46,396),(-88,382),(-99,353),(-140,346))
+    for x in (-125,-65,-16,36,87,123):
+        y = 343 if abs(x)>90 else 382 if abs(x)>50 else 395
+        paint(1,P.Mango,(-48,309),(x-7,y),(x+7,y))
+    disc(-48,319,37,2,P.Butter)
+    disc(-48,319,30,3,P.Cream)
+    paint(4,P.River,(-133,214),(133,214),(141,290),(-141,290))
+    for s in (-1,1):
+        for x,y,r in ((128,287,14),(109,288,17),(85,286,11),(70,287,8),(51,286,6)):
+            disc(s*x,y,r,3,P.Peacock)
+        paint(4,P.Bottle,(s*143,312),(s*126,297),(s*89,291),(s*34,286),(s*143,279))
+        paint(5,P.Lime,(s*140,284),(s*70,287),(s*142,291))
+        # Tapered trunks with a bent crown and split leaves.
+        paint(5,P.Ink,(s*121,287),(s*111,318),(s*91,339),(s*106,317),(s*114,287))
+        for dx,dy in ((-31,-14),(-36,3),(-17,21),(13,20),(36,3),(26,-12)):
+            paint(6,P.Bottle,(s*92,336),(s*(92+dx*.54),345+dy*.6),
+                  (s*(92+dx),336+dy),(s*(92+dx*.54),338+dy*.6))
+        for x,y in ((16,367),(48,350)):
+            paint(4,P.Ink,(x,y),(x+s*6,y+7),(x+s*15,y+8),(x+s*6,y+4))
+        blossom(b,lambda x,y:(s*.113+x,.237+y,-.362),.022,P.Rose)
+    for i,(x,y,w) in enumerate(((-45,281,34),(-41,272,24),(-49,264,29),(-46,255,19),
+                                 (-55,244,22),(-46,233,14),(-49,223,8),(76,272,21),
+                                 (-105,262,26),(40,217,22),(2,231,26),(66,230,19))):
+        paint(5,P.Butter if i<7 else P.Lagoon,(x-w,y),(x,y+3),(x+w,y),(x-6,y-3))
+    paint(6,P.Ink,(-53,267),(-21,257),(58,255),(92,268),(71,244),(39,237),(-24,244))
+    paint(7,P.Mango,(-44,261),(17,249),(86,263),(25,244))
+    paint(7,P.Ink,(12,254),(15,357),(19,257))
+    paint(8,P.Cream,(10,345),(9,270),(-48,273))
+    paint(9,P.Papaya,(9,334),(9,275),(-5,277))
+    paint(8,P.Hibiscus,(20,347),(59,315),(76,269),(20,261))
+    paint(9,P.Coral,(24,338),(54,310),(64,274),(42,270))
+    paint(9,P.Mango,(15,358),(42,354),(15,348))
+
+
+def hood(b, landscape):
     """Three bowed sections with raised piping and a scalloped leading edge."""
     def bow(t, a, relief=0):
+        # Stretch the cloth over a higher front bow. Gather the sides
+        # down towards the fixed grab rails without narrowing the seat.
         r = .162 + .006*sin(pi*t) + relief
+        r += (.009*t + .005*sin(pi*t))*sin(a)**2
         return (r*cos(a), .39+(r+.016+.003*t)*sin(a), -.337+.244*t+.026*t*sin(a))
 
     def row(t, relief=0):
@@ -109,6 +163,8 @@ def hood(b):
                             (.662,.004,GOLD),(.69,0,RED),(.83,.003,RED),(.95,0,RED),
                             (.976,.004,GOLD),(1,0,GOLD)):
         edge = row(t,relief)
+        if landscape and tint == RED:
+            tint = (P.Indigo,245)
         b.strip(last,edge,[tint]*32)
         last = edge
     # Gold lozenges sit just proud of the centre pleat.
@@ -122,6 +178,15 @@ def hood(b):
             x,y,z = bow(t,i*pi/32,-.017-.009*sin(i*pi/4)**2)
             hems.append((x,y,z+.005*(2*t-1)))
         b.strip(row(t), hems, [GOLD]*32)
+    # Two embroidered fans meeting above the back painting.
+    for i in range(11):
+        a = (i+1)*pi/12
+        def stitch(u,v):
+            return (.131*cos(a)*u-.013*sin(a)*v, .39+.151*sin(a)*u+.013*cos(a)*v, -.339)
+        b.panel([stitch(u,v) for u,v in ((.43,0),(.73,1),(1,0),(.73,-1))],
+                P.Mango if i%2 else P.Butter)
+        b.panel([(x,y,-.34) for x,y,_ in (stitch(.55,0),stitch(.73,.55),stitch(.92,0),stitch(.73,-.55))],
+                P.Hibiscus if i%2 else P.Jade)
     # Fluted lining closes the back behind the tall cushion.
     rear = row(0)
     for i in range(32):
@@ -131,7 +196,7 @@ def hood(b):
                 (P.Plum if i%4==0 else P.Hibiscus, 247))
 
 
-def rickshaw():
+def rickshaw(landscape=False):
     b = Body()
     # The crank and saddle meet Clip::Pedal. Keep the front of the step
     # and the grab rails clear of the pavement-side boarding animation.
@@ -167,13 +232,18 @@ def rickshaw():
               (.41,.134,-.337,-.31,.011)], [(P.Plum,247), (P.Hibiscus,247)])
     for j in range(-3,4):
         b.tube((j*.037,.30,-.318), (j*.037,.406,-.318), .019, (P.Hibiscus,247), 8)
-    lotus(b)
-    hood(b)
+    # A piped edge and contrasting buttons on the ribs of the seat.
+    for j in range(-3,4):
+        b.tube((j*.037,.36,-.302),(j*.037,.36,-.297),.005,BRASS,8)
+    b.tube((-.126,.409,-.312),(.126,.409,-.312),.004,(P.Butter,247),8)
+    tailboard(b, landscape)
+    hood(b, landscape)
     return [b.arrays(), cycle()]
 
 
 def masters():
     yield 'Cycle', rickshaw()
+    yield 'CycleRiver', rickshaw(True)
     yield 'FrontWheel', [spoke_wheels(True)]
     yield 'RearWheels', [spoke_wheels(False)]
     yield 'CNG', [cng()]

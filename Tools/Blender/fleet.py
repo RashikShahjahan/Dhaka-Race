@@ -8,7 +8,7 @@ import struct
 
 import numpy as np
 from palette import paint as P
-from vehicles import Body, METAL, LAMP, BLACK, INSET, TYRE, WINDSCREEN
+from vehicles import Body, METAL, LAMP, BLACK, INSET, TYRE, WINDSCREEN, MIRROR
 from cabin import interior
 
 # Width, height, length, paint, rear glass base/top and windscreen top/base.
@@ -54,6 +54,11 @@ def car_wheel(body, x, z, r, side, hub):
     body.panel([point(i*pi/12, .16, .014) for i in range(24)], METAL)
     for i in range(5):
         a = i*2*pi/5
+        # Recesses, bright lug caps and a single enamel index mark.
+        body.panel([point(a+.63+angle, r, .008) for angle,r in
+                    ((-.17,.27),(-.32,.47),(.32,.47),(.17,.27))], BLACK)
+        body.panel([point(a+angle, r, .011) for angle,r in
+                    ((-.13,.17),(-.1,.24),(.1,.24),(.13,.17))], P.Mango if i==0 else METAL)
         body.panel([point(a+angle, radius, 0) for angle, radius in
                     ((-.16,.24),(-.28,.33),(-.14,.39),(.14,.39),(.28,.33),(.16,.24))], P.Cream)
 
@@ -162,6 +167,13 @@ def vehicle(name, axles):
             row = [(side*.64*w, cut, z), (edge*.940, cut, z), (edge*.982, cut+.006, z),
                    (edge, cut+.014, z), (side*x, y-.024, z), (side*x*.982, y-.011, z),
                    (side*x*.92, y, z), (side*x*.61, y+.008, z), (0, y+.012, z)]
+            # A raised shoulder runs out into the nose. Fade both ends
+            # into the fixed cowl and lamp surround without a vertical seam.
+            if t >= hood:
+                crown = sin(pi*(t-hood)/(1-hood))
+                row[7:] = [(side*x*u,y+rise+crown*lift,z) for u,rise,lift in
+                           ((.74,.004,.009),(.66,.007,.010),(.59,.008,.005),
+                            (.30,.011,.008),(0,.012,.009))]
             if last:
                 # Stop the hood and boot at the glass. The cabin needs a recessed
                 # interior instead of a body-coloured panel across the seats.
@@ -255,7 +267,7 @@ def vehicle(name, axles):
             return [(side*w*(.90+.10*scale*cos(i*pi/6)), belt+.039+.014*scale*sin(i*pi/6),
                      (hood-.13)*l+depth) for i in range(13)]
         lip, rim, cap = mirror(.81, -.014), mirror(1, -.01), mirror(.76, .009)
-        panel(lip[:-1], METAL)
+        panel(lip[:-1], MIRROR)
         body.strip(lip, rim, [BLACK]*12)
         body.strip(rim, cap, [cap_colour]*12)
         body.strip(cap, mirror(.05, .017), [cap_colour]*12)
@@ -308,7 +320,15 @@ def vehicle(name, axles):
             lens = LAMP if end == 1 else P.Hibiscus
             oval_panel(body,cx,cy,z-end*.003,.033,.032,dark)
             oval_panel(body,cx,cy,z-end*.002,.029,.028,METAL)
-            oval_panel(body,cx,cy,z-end*.001,.025,.023,lens)
+            # Cut flutes inside the chrome bowl. Leave the centre clear
+            # for the animated red face on the tail.
+            oval_panel(body,cx,cy,z-end*.0015,.026,.024,BLACK)
+            oval_panel(body,cx,cy,z-end*.001,.024,.022,lens)
+            for i in range(8):
+                angle = i*pi/4
+                panel([(cx+cos(angle+a)*r,cy+sin(angle+a)*r*.91,z-end*.0005)
+                       for a,r in ((-.13,.016),(-.24,.023),(.24,.023),(.13,.016))],
+                      P.Butter if end==1 else P.Rose)
             oval_panel(body,cx-.006,cy+.007,z,.011,.009,0xffffff if end==1 else P.Coral,10)
             oval_panel(body,side*x*.938,y-.030,z-end*.001,.009,.012,P.Saffron,10)
             if name == 'sedan' and end == -1:

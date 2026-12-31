@@ -164,7 +164,7 @@ struct Scene
     void interiorCamera(int shell, V3 feet, float yaw, float zoom);
     void drawSignals();
     void drawVehicle(int model, V2 point, V2 dir, float scale, const Driver& driver, int riders,
-                     bool roadsideStop = false);
+                     bool roadsideStop = false, bool riverPanel = false);
     void drawBuilding(const Site& site, BuildingPlan plan, int level, float pixels, bool fittings);
     void drawWallFittings(const Site& site, Draw shell, Streetscape style, unsigned seed, int stories = 2);
     void drawNature(const Site& s, Draw support);

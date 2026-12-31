@@ -248,7 +248,7 @@ static void checkShowcase(const string& data, const string& condition)
             }
         if (run.leg == StreetReplay::Corner)
             for (const auto& d : game.scene.draws)
-                if (d.Id == 621)
+                if (d.Id == 621 || d.Id == CycleRiver)
                 {
                     auto pixel = game.scene.project(d.Origin + V3{0, .21f, 0});
                     cycle |= pixel.X > 0 && pixel.X < input.Width && pixel.Y > 0 && pixel.Y < input.Height;

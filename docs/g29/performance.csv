@@ -1,0 +1,11 @@
+series,profile,condition,samples,median_ms,route_p95_ms,walk_p95_ms,drive_p95_ms,max_ms,stalls_over_50ms,peak_mib,reduced_intervals,background_cpu_pct
+timing,M4,day,1511,8.94,10.55,10.74,10.07,14.8,0,3902,,8.76
+timing,High,day,1511,14.06,15.66,15.8,15.62,22.79,0,3943,0,13.15
+timing,M4,sunset,1511,10.62,12.41,12.43,12.69,25.22,0,4025,,17.84
+timing,High,sunset,1511,17.55,20.15,19.99,21.38,27.28,0,3968,0,7.22
+timing,M4,night,1511,10.12,11.92,12.04,11.86,24.33,0,3920,,8.4
+timing,High,night,1511,17.03,19.44,19.33,20.09,25.92,0,3956,0,7.86
+timing,M4,rain,1721,9.58,15.01,14.4,15.81,52.32,1,3910,,17.57
+timing,High,rain,1721,15.84,23.32,23.45,23.78,71.09,2,4012,2,21.17
+repeat,M4,rain,1721,8.77,11.97,12.35,11.98,20.44,0,3896,,5.9
+repeat,High,rain,1721,15.21,21.75,21.88,22.11,38.21,0,4018,0,9.9

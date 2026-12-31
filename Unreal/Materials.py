@@ -137,8 +137,16 @@ custom(-540,'BASE_COLOR',"""
         base=washPaint.brass(base,reflected);
         OutMETALLIC=.54;
         OutROUGHNESS=.33+.035*wash.y-.05*Damp;
+    } else if(tag==246 && Vehicle>.5) {
+        // Silvered mirror. A broad skyline reflected across the opaque
+        // face keeps the trim legible without another scene capture.
+        float sky=smoothstep(-.09,.12,reflected.z);
+        base=lerp(float3(.05,.13,.16),base,sky)+washPaint.window(reflected);
+        OutROUGHNESS=.16;
+        OutMETALLIC=.36;
+        OutNORMAL=float3(0,0,1);
     } else if(tag==247 && Vehicle>.5) {
-        base*=.92+.08*wash.y;
+        base*=washPaint.cotton()*(.92+.08*wash.y);
         OutROUGHNESS=.84;
     } else if(tag==244 && Vehicle>.5) {
         base=base*.64+float3(.014,.013,.022);
@@ -428,10 +436,15 @@ custom(120,'EMISSIVE_COLOR',paint_code + """
     float3 r=reflect(-ViewDir,paintNormal);
     float grazing=pow(1-saturate(abs(dot(paintNormal,ViewDir))),4);
     float sky=smoothstep(.01,.52,r.z);
-    OutOPACITY=.21+.105*sky+.51*grazing;
+    // The blue channel deepens towards the roof of a windscreen.
+    // Keep eye level clear while catching the sky along the header.
+    float header=smoothstep(.11,.25,GlassTint.b);
+    OutOPACITY=.15+.08*sky+.46*grazing+.17*header;
     float3 mist=lerp(float3(.021,.04,.058),float3(.11,.17,.22),sky);
+    mist=lerp(mist,GlassTint.rgb*float3(.19,.33,.39),.45);
     return (mist+washPaint.window(r)*(1+.25*Damp))*(1-.91*Night);
-""",dict(ViewDir=(eye,''),Night=(night,''),**paint_inputs(material)),True,('OPACITY',))
+""",dict(ViewDir=(eye,''),Night=(night,''),GlassTint=(node(u.MaterialExpressionVertexColor,-1050,400),''),
+         **paint_inputs(material)),True,('OPACITY',))
 edit.recompile_material(material)
 if not assets.save_loaded_asset(material,False):
     raise RuntimeError('Failed to save '+glass_path)

@@ -495,7 +495,7 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
     // Exterior variants share a model-specific finish even without an atlas.
     const bool VehicleFinish = D.Id == 21 || D.Id == 23 || D.Id == 49 || D.Id == 907 || D.Id == 908 ||
         (D.Id >= 30 && D.Id <= 46) ||
-        D.Id == 621 || (D.Id >= 630 && D.Id <= 643) || (D.Id >= 650 && D.Id <= Dhaka::SedanRightWheel);
+        (D.Id >= 621 && D.Id <= Dhaka::CycleRiverDistant) || (D.Id >= 630 && D.Id <= 643) || (D.Id >= 650 && D.Id <= Dhaka::SedanRightWheel);
     const int32 Key = Outdoor ? 1000 + Model : VehicleFinish ? 3000 + D.Texture : D.Texture;
     const bool IsRoad = D.Id >= 1000;
     if (!IsRoad && !Materials.Contains(Key))
@@ -611,9 +611,10 @@ void FDhakaStage::UpdateStreetContact()
                 Field->shoe(Sole, Facing, Scale, Lift);
             }
         }
-        else if (D.Id == 621 || (D.Id >= 630 && D.Id <= 600 + TrafficMotorcycle))
+        else if (D.Id == 621 || D.Id == CycleRiver || (D.Id >= 630 && D.Id <= 600 + TrafficMotorcycle))
         {
-            const auto Size = Game.city.meshes.at(D.Id - 600).size;
+            const int ModelId = D.Id == CycleRiver ? 21 : D.Id - 600;
+            const auto Size = Game.city.meshes.at(ModelId).size;
             const auto Facing = D.Z.flat().unit();
             float W = Size.X * D.X.flat().length(), L = Size.Z * D.Z.flat().length();
             Field->stamp(P, Facing, W * .81f, L * .73f, .74f);
@@ -623,7 +624,7 @@ void FDhakaStage::UpdateStreetContact()
             const V2 Along = D.X.flat().unit().side() * -1;
             for (int I : {0, 1})
             {
-                const auto& Axle = Game.city.meshes.at(axleMesh(D.Id - 600, I));
+                const auto& Axle = Game.city.meshes.at(axleMesh(ModelId, I));
                 const V2 Hub = P + Along * (Scale * Axle.pivot.Z);
                 const float Track = halfTrack(Axle) * Scale;
                 const float Radius = .5f * Axle.size.Y * Scale;
