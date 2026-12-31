@@ -191,6 +191,16 @@ void City::loadData(const string& data, vector<Citizen>& people)
         {
             auto& b = buildings[i];
             b = r.get<BuildingPlan>();
+            // The five unused bits above the district style select a gate.
+            // Older archives have zero here. Never change the site's model.
+            const int entrance = int(b.frontage) >> 3;
+            b.frontage = Streetscape(int(b.frontage) & 7);
+            if (entrance)
+            {
+                require(entrance <= BalconyCage - FirstGate && sites[i].model >= 5 && sites[i].model <= 7 &&
+                        b.course != BuildingPlan::Construction);
+                apartmentGates.emplace(int(i), FirstGate + entrance - 1);
+            }
             require(b.frontage <= Streetscape::Dhanmondi && b.course < BuildingPlan::Planted + 4 && (b.crown & 15) < 10 &&
                     b.crown < 128 && b.floors >= 1 && b.floors <= 32 &&
                     (!b.minaret() || (b.floors <= 3 && !b.roofDetail(0))));
@@ -283,6 +293,9 @@ void City::loadData(const string& data, vector<Citizen>& people)
                 wheel.tris.insert(wheel.tris.end(), front.tris.begin() + t, front.tris.begin() + t + 3);
     }
     mapSuppliers();
+    // A fitted guide counter always needs its full-width original frontage.
+    for (const auto& [site, stops] : localStops)
+        apartmentGates.erase(site);
     dressStreets(signs);
     for (auto& s : sites)
         require(meshes.count(s.model));

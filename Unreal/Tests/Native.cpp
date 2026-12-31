@@ -3551,7 +3551,8 @@ static void validateDistrictBays(Game& g)
         const auto plan = city.buildings[j];
         int district = city.nearestDistrict(s.point);
         const auto& area = city.neighbourhoods.at(district);
-        int expected = plan.minaret() || plan.course >= BuildingPlan::Construction ? 0 : area.fitting(s.treeSeed());
+        int expected = plan.minaret() || plan.course >= BuildingPlan::Construction || city.apartmentGates.count(j)
+                       ? 0 : area.fitting(s.treeSeed());
         V2 f = forward(s.yaw);
         auto check = [&](V2 direction, bool near)
         {

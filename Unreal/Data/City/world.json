@@ -58,17 +58,18 @@
   },
   "districts": {
     "Banasree": {
+      "apartmentStreets": true,
       "architecture": ["Courtyard", "Garden"],
       "facadeMix": {},
       "lots": {
-        "8e162b9e6a844018": {"height": 1.72, "facade": "weathered"},
+        "8e162b9e6a844018": {"entrance": "plaster", "street": "Road 5", "height": 1.72, "facade": "weathered"},
         "727cbbb553219601": {"height": 1.32},
         "295cc8081a2f3b25": {"height": 1.36, "facade": "garden"},
         "9507226ad9892017": {"height": 1.85},
-        "8aa4df2562cfbc44": {"height": 1.34},
-        "4f155ef189ce6e6f": {"height": 1.72, "facade": "garden"},
-        "d66b3e5a0a057606": {"facade": "weathered"},
-        "bb7030819964ae42": {"height": 1.20},
+        "8aa4df2562cfbc44": {"entrance": "stair", "street": "Road 5", "height": 1.34},
+        "4f155ef189ce6e6f": {"entrance": "tiled", "street": "Road 5", "height": 1.72, "facade": "garden"},
+        "d66b3e5a0a057606": {"entrance": "plaster", "street": "Road 5", "facade": "weathered"},
+        "bb7030819964ae42": {"entrance": "shop", "street": "Road 5", "height": 1.20},
         "b75b9b50088b78ca": {"widthScale": 0.72},
         "44398152b4444020": {"height": 1.83, "facade": "construction"},
         "6c6817884c2c76ca": {"height": 1.97, "facade": "garden"}

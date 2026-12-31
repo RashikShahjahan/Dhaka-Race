@@ -306,9 +306,11 @@ struct BuildingPlan
 };
 static_assert(sizeof(BuildingPlan) == 4);
 constexpr int SetbackSlab = 881;
+// entrances.py reserves four directions per entrance, then two balcony details.
+constexpr int FirstGate = 484, BalconyCage = 496, BalconyCloth = 497;
 inline bool buildingModule(int id)
 {
-    return (id >= 580 && id <= 597) || (id >= 721 && id <= 800) || (id >= 821 && id <= SetbackSlab) ||
+    return (id >= FirstGate && id <= BalconyCloth) || (id >= 580 && id <= 597) || (id >= 721 && id <= 800) || (id >= 821 && id <= SetbackSlab) ||
            (id >= 897 && id <= 899) || (id >= 956 && id <= 958);
 }
 

@@ -218,7 +218,7 @@ def baseline_changes(views, condition):
     return changes
 
 
-def summarize(folder, profile, condition, shoulders=False):
+def summarize(folder, profile, condition, shoulders=False, gate_walk=False):
     log = (folder / 'game.log').read_text(errors='replace')
     hardware = re.search(r'G1 hardware (.+)', log)
     if 'LogTemp: Error:' in log or not hardware or f'G1 complete {condition}, tea Tk ' not in log:
@@ -232,6 +232,8 @@ def summarize(folder, profile, condition, shoulders=False):
         raise ValueError('Unexpected display settings')
     views = [r for r in rows if r['shot']]
     expected = SHOULDER_SHOTS if shoulders else SHOTS
+    if gate_walk:
+        expected = ('apartment', 'turn', 'gate', 'neighbour', *SHOTS[2:], 'return')
     if tuple(r['shot'] for r in views) != expected:
         raise ValueError('Missing or duplicate checkpoints')
     for shot in expected:
@@ -269,7 +271,7 @@ def summarize(folder, profile, condition, shoulders=False):
 
 
 def capture(folder, profile, condition, shoulders=False, originals=False, gpu_stats=False, audio=False,
-            full_poses=False, showcase=None, fixed_shoulder=None, hud=False, stream=None):
+            full_poses=False, showcase=None, fixed_shoulder=None, hud=False, stream=None, gate_walk=False):
     # The signed Mac game can only write inside its own app container.
     container = Path.home() / 'Library/Containers/com.YourCompany.DhakaLife/Data/Library/Application Support/Epic/DhakaLife'
     container.mkdir(parents=True, exist_ok=True)
@@ -292,6 +294,10 @@ def capture(folder, profile, condition, shoulders=False, originals=False, gpu_st
             command.extend(['-DhakaG19', '-DhakaG33'])
             if fixed_shoulder == 'left':
                 command.append('-DhakaLeftShoulder')
+            if hud:
+                command.append('-DhakaReplayHUD')
+        if gate_walk:
+            command.append('-DhakaGateWalk')
             if hud:
                 command.append('-DhakaReplayHUD')
         if originals:

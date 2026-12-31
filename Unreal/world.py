@@ -1,5 +1,6 @@
 """District rules for the offline baker. Geometry and gameplay IDs stay in the base layout."""
 import buildings
+import entrances
 import csv
 import hashlib
 import json
@@ -98,8 +99,10 @@ def settings(world, places):
     for place in districts:
         name = place['name']
         edit = overrides.get(name, {})
-        fields(edit, RULES | {'profile', 'lots', 'placements'}, name)
+        fields(edit, RULES | {'profile', 'lots', 'placements', 'apartmentStreets'}, name)
         validate(edit, name)
+        if type(edit.get('apartmentStreets', False)) is not bool:
+            raise ValueError(f'{name}: apartmentStreets must be boolean')
         style = edit.get('profile', place['style'])
         if not isinstance(style, str) or style not in profiles:
             raise ValueError(f'{name}: unknown profile {style!r}')
@@ -201,7 +204,10 @@ def generate(name, rule, parcels, sizes, rows=None):
         if lot in edits:
             edit = edits.pop(lot)
             label = f'{name} lot {lot}'
-            fields(edit, {'enabled', 'model', 'height', 'widthScale', 'facade'}, label)
+            fields(edit, {'enabled', 'model', 'height', 'widthScale', 'facade', 'entrance', 'street'}, label)
+            if 'street' in edit or 'entrance' in edit:
+                if not rule.get('apartmentStreets') or model > 16 or edit.get('entrance') not in (*entrances.STYLES, 'shop'):
+                    raise ValueError(f'{label}: expected an apartment entrance or shop')
             if 'facade' in edit and (model > 16 or edit['facade'] not in buildings.OPTIONS):
                 raise ValueError(f'{label}: expected a building facade from {buildings.OPTIONS}')
             enabled = edit.get('enabled', True)
@@ -241,7 +247,7 @@ def groups(layout, rules):
         yield name, rule, read(layout, SITE.size * count)
 
 
-def scenery(layout, rules, sizes, cached, spawns):
+def scenery(layout, rules, sizes, cached, spawns, graph):
     dimensions = list(struct.iter_unpack('<3f', sizes[4:]))
     defaults = model_dimensions(dimensions)
     sites = bytearray()
@@ -258,11 +264,14 @@ def scenery(layout, rules, sizes, cached, spawns):
             return generate(name, rule, parcels, dimensions) + manual
         data = cached(f'district-{i}', [key, sizes, parcels], make)
         plans = buildings.plans(name, rule, SITE.iter_unpack(data))
+        records = entrances.street_sides(SITE.iter_unpack(data), plans, rule, graph) if rule.get('apartmentStreets') else []
         architecture.extend(plans)
         summary[name] = dict(architecture=buildings.district(name, rule), facades=buildings.facade_counts(plans),
                              buildings_sha256=hashlib.sha256(plans).hexdigest(), profile=rule['profile'],
                              lots=len(parcels) // SITE.size, sites=len(data) // SITE.size,
                              placements=len(manual) // SITE.size, sha256=hashlib.sha256(data).hexdigest())
+        if records:
+            summary[name]['entrances'] = records
         sites.extend(data)
     if not 0 < len(sites) // SITE.size <= 2000000:
         raise ValueError('Invalid site count')

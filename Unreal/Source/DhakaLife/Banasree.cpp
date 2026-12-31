@@ -125,11 +125,23 @@ void StreetReplay::input(Game& g, Request& r)
         break;
     }
     case Gate:
+        if (gateWalk && elapsed <= 24)
+        {
+            a.yaw = axis(1).yaw() - 120;
+            if (elapsed == 20) shot = "turn";
+            break;
+        }
         a.yaw = axis(1).yaw() + 32;
-        if (elapsed == 24) shot = "gate";
+        if (elapsed == (gateWalk ? 29 : 24)) shot = "gate";
         if (elapsed == 30) next();
         break;
     case Walk:
+        if (gateWalk && !passedNeighbour)
+        {
+            if (elapsed == 36) shot = "neighbour";
+            passedNeighbour = walk(street(79, -8.5f));
+            break;
+        }
         if (walk(tea.point - forward(g.city.sites[tea.id].yaw) * .34f))
             next();
         break;
@@ -180,6 +192,9 @@ void StreetReplay::input(Game& g, Request& r)
         else r.Vertical = -1;
         break;
     case Corner:
+        // Make up the longer pavement walk on the way to the restaurant.
+        // Reach the parked car in the original daylight traffic window.
+        if (gateWalk) r.Jog = elapsed <= 35;
         if (elapsed == 1 && shoulders && !leftHandoff && !fixedShoulder) key(18);
         if (showcase && elapsed == 155) shot = "junction";
         if (elapsed == 65) shot = "pavement";
@@ -243,6 +258,7 @@ void StreetReplay::input(Game& g, Request& r)
         break;
     }
     case Return:
+        if (gateWalk && elapsed == 160) shot = "return";
         if (along > 95) walk(street(94, -6));
         else if (along > 64) walk(street(63, -9));
         else if (walk(g.household.profile.entrance))

@@ -363,6 +363,12 @@ void FDhakaStage::PrepareStreet(bool Loading)
                         if (Id > 16)
                             continue;
                         auto Plan = CityData.buildings[Index];
+                        if (auto Gate = CityData.apartmentGates.find(Index); Gate != CityData.apartmentGates.end())
+                        {
+                            Queue(Gate->second);
+                            Queue(BalconyCage);
+                            Queue(BalconyCloth);
+                        }
                         Queue(700 + Id);
                         Queue(800 + Id);
                         for (int32 Level = 0; Level < 3; ++Level)

@@ -246,6 +246,7 @@ function select(lot) {
 function change() {
     if(!valid()) return;
     const edit={enabled:$('enabled').checked};
+    for(const key of ['street','entrance']) if(edits[selected[0]]?.[key]) edit[key]=edits[selected[0]][key];
     if($('model').value) edit.model=$('model').value;
     if($('height').value) edit.height=$('height').valueAsNumber;
     if($('widthScale').value) edit.widthScale=$('widthScale').valueAsNumber;

@@ -13,6 +13,7 @@ struct StreetReplay
     bool showcase = false, leftHandoff = false;
     int fixedShoulder = 0; // G33 uses the playable view throughout, including the drive.
     bool showHud = false;
+    bool gateWalk = false, passedNeighbour = false;
     int frame = 0, elapsed = 0;
     int restaurant = -1, paid = 0;
     float lastDistance = -65;

@@ -5,6 +5,7 @@ import math
 import struct
 
 import buildings
+import entrances
 import shopfronts
 import skyline
 import atmosphere
@@ -444,6 +445,8 @@ def models(data, places):
     for model, name in ((609, 'Verge'), (610, 'Petals')):
         append(model, name, glb(folder/(name+'.glb'), workshop=True))
     for part in buildings.modules(building_part):
+        append(*part)
+    for part in entrances.modules():
         append(*part)
     for part in atmosphere.modules():
         append(*part)

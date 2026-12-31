@@ -284,6 +284,22 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G36 apartment entrances
+
+Choose Banasree building 1. Step outside, turn around and look for the teal steel gate by the ramp. Walk east past the pots behind the grille, then cross to Shital Tea House. [Review the route, the unlettered views and the lot choices](../docs/g36/README.md).
+
+The Banasree district enables `apartmentStreets` in [world.json](Data/City/world.json). [entrances.py](entrances.py) groups buildings and stalls by the nearest road link and side. A lot's `entrance` can pin `tiled`, `stair`, `plaster` or `shop`. Its optional `street` selects an adjoining road for a corner or through lot. The planner keeps existing double shop bays, construction and office buildings. It records each choice in `Intermediate/Dhaka/districts.json` under `Banasree.entrances`. The low three bits of the DHK6 frontage byte keep the district style. The high bits select a gate and orientation. Zero keeps the original ground floor. Rebuild the native reader and city data together.
+
+Run from this directory with a new output folder after packaging.
+
+```sh
+python3 -m unittest Tests.test_entrances
+./test-native.sh --g1
+python3 capture-g36.py Saved/G36/high
+```
+
+The gallery compares the original and fitted facades, then hides the lettering for a third pass. The walk checks daylight and monsoon with prompts off and on. Use `--only views`, `--only day` or `--only rain` for a single check. The separate `-DhakaGateWalk` input sequence adds the turn and the walk along the north pavement. The standard G1 and G19 routes keep their existing inputs.
+
 ### G35 final polish
 
 [Compare Road 5 in motion](../docs/g35/index.html) · [Frame times](../docs/g35/performance.csv) · [Full-day checks and open issues](../docs/banasree.md#g35-final-polish)

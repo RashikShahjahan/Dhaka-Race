@@ -1791,8 +1791,19 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
     float deck = base + 3.2f * plan.floors;
     float unit = s.h / (deck + city.meshes.at(plan.roof()).size.Y);
     V3 scale{s.w / 15, unit, s.d / 15};
-    auto groundFloor = draw(s.model + (level ? 600 + level * 100 : 0), at(s.point), s.yaw, scale);
-    draws.back().Texture = s.model;
+    const auto entry = city.apartmentGates.find(site);
+    const int gate = entry == city.apartmentGates.end() ? 0 : entry->second;
+    const int shop = s.model + (level ? 600 + level * 100 : 0);
+    auto groundFloor = draw(gate ? gate : shop, at(s.point), s.yaw, scale);
+    draws.back().Texture = gate ? Frontage : s.model;
+    if (gate)
+    {
+        // Keep the original trading face. When both doors share it,
+        // put the gate over the ramp and the shop within its prompt span.
+        const float offset = (gate - FirstGate) % 4 == 0 ? 4.05f : 0.f;
+        draw(shop, groundFloor.Origin + groundFloor.X * offset - groundFloor.Z * 4.28f, s.yaw,
+             {scale.X * .36f, unit * .8f, scale.Z * .4f}).Texture = s.model;
+    }
     auto part = [&](int id, float y, float width)
     {
         draw(id, at(s.point, y * unit), s.yaw, {scale.X * width, unit, scale.Z * width}).Texture = Frontage;
@@ -1833,6 +1844,38 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
         V2 f = forward(s.yaw);
         V2 corner = s.point + f.side() * (.31f * s.w) - f * (.31f * s.d);
         draw(Minaret, at(corner, deck * unit), s.yaw).Texture = Frontage;
+    }
+    if (gate)
+    {
+        // Attach to the street face, which need not be the trading face.
+        // The side and rear use four Return bays. Garden and Courtyard
+        // fronts have either three or four bays in buildings.py.
+        if (pixels >= 95)
+        {
+            const int turn = (gate - FirstGate) % 4;
+            const float yaw = s.yaw - 90.f * turn;
+            const float sx = turn % 2 ? scale.Z : scale.X, sz = turn % 2 ? scale.X : scale.Z;
+            const V2 f = forward(yaw);
+            const int course = plan.course >= BuildingPlan::Planted ? 20 + plan.course - BuildingPlan::Planted : plan.course;
+            const bool garden = course / 4 == 5;
+            const bool threeBays = garden ? course % 4 < 2 : course % 4 >= 2;
+            const float span = !turn && threeBays ? 5.f : 3.75f;
+            const unsigned pattern = s.treeSeed();
+            const float hand = pattern & 1 ? 1.f : -1.f;
+            const V2 face = s.point - f * (7.5f * sz);
+            const float depth = turn ? .52f : garden ? 1.42f : .86f;
+            if (pattern % 3 || gate == FirstGate)
+                draw(BalconyCage, at(face + f.side() * (hand * (7.5f - span*.5f) * sx) - f * (depth*sz),
+                                     base * unit), yaw, {sx*span/3.75f, unit, sz*depth/1.42f}).Texture = Frontage;
+            if (pattern & 4 || gate == FirstGate)
+            {
+                const int floor = plan.floors > 1 && (pattern & 8) ? 1 : 0;
+                draw(BalconyCloth, at(face - f.side() * (hand * 3.6f * sx), (base-3.65f+floor*3.2f)*unit),
+                     yaw, {sx, unit, sz*(depth+.16f)/1.56f}).Texture = Frontage;
+            }
+        }
+        // The gate replaces the old counter furniture and side shutters.
+        return;
     }
     if (pixels < 95 || s.w <= 1 || s.d <= 1)
         return;

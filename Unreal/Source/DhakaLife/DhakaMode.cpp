@@ -61,6 +61,19 @@ struct FStreetView
         return Map ? Dhaka::V2{X, Z} * Dhaka::Units : Dhaka::Banasree::street(X, Z);
     }
 };
+// Road 5 and an unpinned block on Road 7. Keep the same lenses for
+// the original ground floors, the new entrances and the unlettered pass.
+static constexpr FStreetView EntranceViews[] = {
+    {TEXT("Road 5 west"), 30.37f, -11, .71f, -82, -8, .69f},
+    {TEXT("Road 5 gate"), 52.86f, -12, .67f, -99, -7, .69f},
+    {TEXT("Road 5 east"), 78.38f, -15, .73f, -96, -5, .61f},
+    {TEXT("Road 5 row"), 53, -12, .96f, -45, -7, 1.18f},
+    {TEXT("Road 5 return"), 53, -12, .91f, -130, -7, 1.13f},
+    {TEXT("Tea corner"), 79.6f, 15, .53f, 84, -4, .71f},
+    {TEXT("Road 7 west"), 3114, 4316, .65f, -12, -6, .54f, true},
+    {TEXT("Road 7 east"), 3134, 4318, .65f, 39, -6, .59f, true},
+    {TEXT("Road 7 row"), 3126, 4319, .93f, -12, -7, .91f, true},
+};
 static constexpr FStreetView PavementViews[] = {
     {TEXT("Gate"), 52.86f, -5, .12f, -64, 24, .68f},
     {TEXT("Drain"), 46, -6.1f, .06f, -41, 32, .25f},
@@ -222,6 +235,7 @@ static constexpr int32 CrowdWarmup = 20, CrowdFrames = 120;
 
 static TConstArrayView<FStreetView> StreetPassViews(int32 Pass)
 {
+    if (Pass == 36) return EntranceViews;
     if (Pass == 32) return CrowdViews;
     if (Pass == 31) return NightViews;
     if (Pass == 30) return WaterViews;
@@ -358,7 +372,8 @@ bool FDhakaStage::StartLocal()
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
-    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG32")) ? 32 :
+    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG36")) ? 36 :
+                 FParse::Param(FCommandLine::Get(), TEXT("DhakaG32")) ? 32 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG31")) ? 31 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG30")) ? 30 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG22")) ? 22 :
@@ -404,6 +419,33 @@ bool FDhakaStage::StartLocal()
                    SmokeFrame >= 0 ? "" : TCHAR_TO_UTF8(*(Saves / (FParse::Param(FCommandLine::Get(), TEXT("solo"))
                                                            ? TEXT("Solo.sav") : TEXT("Native.sav")))),
                    FParse::Param(FCommandLine::Get(), TEXT("home")));
+        Replay.gateWalk = !ReplayCondition.IsEmpty() && !StreetPass && FParse::Param(FCommandLine::Get(), TEXT("DhakaGateWalk"));
+        if (Replay.gateWalk)
+            Replay.showHud = FParse::Param(FCommandLine::Get(), TEXT("DhakaReplayHUD"));
+        if (StreetPass == 36)
+        {
+            if (FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginalGates")))
+                Game.city.apartmentGates.clear();
+            if (FParse::Param(FCommandLine::Get(), TEXT("DhakaHideSigns")))
+            {
+                // Suppress lettering on the shared print atlas and each
+                // building's sign band, leaving the geometry and HUD alone.
+                for (auto& [Id, Mesh] : Game.city.meshes)
+                {
+                    const int Model = Dhaka::streetModel(Id);
+                    for (size_t I = 0; I < Mesh.uv.size(); ++I)
+                    {
+                        auto& UV = Mesh.uv[I];
+                        if (Mesh.colors[I].A == 77 || (Model >= 1 && Model <= 16 && UV.X >= 0 &&
+                            UV.Y > (Model <= 4 ? .862f : .749f)))
+                        {
+                            UV = {-2, 0};
+                            Mesh.colors[I] = Dhaka::rgb(0x607877, 72);
+                        }
+                    }
+                }
+            }
+        }
         if (ReplayCondition.IsEmpty() && SmokeFrame >= 0 && !AudioSmoke)
         {
             UE_LOG(LogTemp, Display, TEXT("Dhaka smoke save folder %s"), *Saves);
@@ -1108,7 +1150,7 @@ void FDhakaStage::Tick(float Dt)
                         const auto* Minutes = StreetPass == 30 ? WaterMinutes :
                                               StreetPass == 22 ? DistanceMinutes :
                                               StreetPass == 18 ? AtmosphereMinutes : LifeMinutes;
-                        Game.sim.clock = StreetPass == 32 ? (Index ? 1100 : 460) :
+                        Game.sim.clock = StreetPass == 36 ? 480 : StreetPass == 32 ? (Index ? 1100 : 460) :
                                          StreetPass == 31 ? NightMinutes[Index / 2] :
                                          Minutes[Index / 2][ReplayCondition == TEXT("rain") ? 1 : 0];
                         Game.sim.weather = Dhaka::weatherAt(Game.sim.clock);

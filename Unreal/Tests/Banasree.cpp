@@ -1054,9 +1054,73 @@ static void checkStreetRendering()
     assert(nextRoadTile(blocks, {-15,-1}, {-1,-1}, 4) == &a);
 }
 
+static void checkEntrances(const string& data, const string& condition)
+{
+    Game g;
+    g.start(data);
+    auto& c = g.city;
+    StreetReplay run;
+    run.gateWalk = true;
+    run.begin(g, condition);
+    const int tea = c.guideDoor({c.home, true}).id;
+    assert(!c.apartmentGates.count(tea) && Banasree::teaHouse(c.sites[tea]));
+    int trio = 0, automatic = 0;
+    for (auto [site, gate] : c.apartmentGates)
+    {
+        const auto& lot = c.sites.at(site);
+        assert(!c.localStops.count(site) && lot.model >= 5 && lot.model <= 7);
+        const int turn = (gate - FirstGate) % 4;
+        for (auto [along, style] : {std::pair{30.37f, 1}, {52.86f, 0}, {78.38f, 2}})
+        {
+            if ((lot.point - Banasree::street(along, -22)).length() > .3f) continue;
+            assert((gate - FirstGate) / 4 == style);
+            assert(forward(lot.yaw - 90*turn).dot(Banasree::axis(1).side()) < -.98f);
+            if (style == 0)
+            {
+                const auto entrance = g.household.profile.entrance;
+                assert(std::abs((entrance-lot.point).dot(forward(lot.yaw).side())) < .01f);
+                g.avatar.inside = false;
+                g.avatar.center = entrance - forward(lot.yaw).side() * (1.25f*lot.w/15);
+                assert(g.homePrompt().kind == Target::Home);
+                g.avatar.inside = true;
+                g.avatar.center = entrance;
+            }
+            trio |= 1 << style;
+        }
+        if ((lot.point - V2{3130, 4305}*Units).length() < 4) ++automatic;
+        for (int level : {0, 1, 2})
+        {
+            auto& scene = g.scene;
+            scene.draws.clear();
+            scene.drawBuilding(lot, c.buildings[site], level, level ? 80 : 500, !level, site);
+            assert(scene.draws.front().Id == gate && scene.draws.front().Texture == Frontage);
+            const auto& shop = scene.draws[1];
+            assert(streetModel(shop.Id) == lot.model && shop.Texture == lot.model);
+            const float offset = (shop.Origin.flat() - c.shopDoor(site, 0)).dot(forward(lot.yaw).side());
+            assert(std::abs(offset) < .42f * lot.w);
+            assert(std::abs(offset - (turn ? 0.f : 4.05f) * lot.w/15) < .001f);
+            for (const auto& d : scene.draws)
+                assert(!districtFitting(d.Id) && d.Id != FirstCounter + lot.model - 1 && d.Id != ServiceDoor);
+        }
+    }
+    assert(trio == 7 && automatic >= 2);
+    Request input{1440, 900};
+    while (!g.quit)
+    {
+        run.input(g, input);
+        g.tick(input);
+        if (run.shot && string(run.shot) == "turn")
+            assert(g.homePrompt().kind == Target::Home);
+    }
+    assert(run.passedNeighbour && run.paid == 20 && g.avatar.inside && !g.avatar.driving);
+    std::cout << "G36 " << condition << ", " << c.apartmentGates.size() << " entrances, home again" << std::endl;
+}
+
 int main(int argc, char** argv)
 {
     assert(argc == 3);
+    checkEntrances(argv[1], "day");
+    checkEntrances(argv[1], "rain");
     checkObstruction();
     checkTravel();
     checkWalkerPoses();
