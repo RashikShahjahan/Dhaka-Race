@@ -6,6 +6,7 @@ import struct
 
 import buildings
 import entrances
+import market
 import shopfronts
 import skyline
 import atmosphere
@@ -448,6 +449,10 @@ def models(data, places):
         append(*part)
     for part in entrances.modules():
         append(*part)
+    for part in market.modules():
+        append(*part)
+    for model in range(1, 5):
+        append(415+model, f'MarketSigns{model}', market.signs(model))
     for part in atmosphere.modules():
         append(*part)
     for part in streetlife.modules():

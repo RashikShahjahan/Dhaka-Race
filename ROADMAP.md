@@ -6,6 +6,8 @@ Dhaka Life is an open-ended, offline life simulator. Create one character, choos
 
 **[G36 · Banasree apartment streets](docs/g36/README.md) is ready for player review.** Look for the tiled gate between a screened stair and a planted grille.
 
+**[G37 · Old Dhaka](docs/g37/README.md) is ready for player review.** Turn off Johnson Road into the shopping lane. Look back for the red band above the shutters beside the crossing.
+
 Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation and controls, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
 
 **[Persistent online world, M1–M14](#persistent-online-world).** M1 separates the city from individual players. [M2 runs a headless Unreal server](Unreal/README.md#m2-dedicated-server) with a local connection test. [M3 adds PostgreSQL saves](Unreal/README.md#m3-accounts-and-durable-saves) for authenticated test clients. [M4 adds a playable walking client](Unreal/README.md#m4-walking-together) on loopback. [M5 shares the street and tea counter](Unreal/README.md#m5-shared-streets-and-tea). [M6 opens three Road 5 flats](Unreal/README.md#m6-road-5-apartments) with leases, private storage and guest keys. [M7 connects Road 5 and Hatirjheel](Unreal/README.md#m7-shared-vehicles-and-public-transport) by sedan, hired rickshaw and public bus. [M8 adds savings, shopping and player trades](Unreal/README.md#m8-banking-inventory-and-trade) with private receipts. [M9–M12](Unreal/README.md#online-city-services) add staffed businesses, private communication, events and moderation. [M13 and M14](docs/operations.md) have recovery and private release rehearsals. Public access remains closed. Normal Mac launches still open the offline game. The [first online playtest](#first-online-playtest) follows two players to a Banasree tea counter and back after a server restart.
@@ -225,6 +227,8 @@ Review the whole route together after G23. Compare the new canopy with the [G18 
 #### G36–G60 Dhaka authenticity
 
 **G36 implemented.** [Compare Road 5 with Road 7](docs/g36/README.md) in daylight with lettering hidden. The automated route returns to the original gate after buying tea and driving in rain. Player recognition is still open.
+
+**G37 implemented.** [Compare Shankhari Bazar, its wider approach and Road 5](docs/g37/README.md) with lettering hidden. Both shoulders were captured on M4 and High in daylight and monsoon rain. The native walk cleared the turn in both directions. Player recognition and wayfinding remain open.
 
 #### Performance and review
 

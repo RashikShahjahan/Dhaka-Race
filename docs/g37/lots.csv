@@ -1,0 +1,7 @@
+lot,street,start,end,side,metres,frontage,reason
+fa2028a4c1ba3d18,,"[1115.0, 9693.0]","[1172.0, 9692.0]",-1,0.83,shutter,lane side
+1c014c5c487b3f34,,"[1115.0, 9693.0]","[1172.0, 9692.0]",1,10.99,fold,lane side
+709a66b3911dfb0f,Johnson Road,"[1171.0, 9588.0]","[1172.0, 9692.0]",1,47.71,approach,wide road
+c6544e7a3bbbfc3f,Johnson Road,"[1171.0, 9588.0]","[1172.0, 9692.0]",1,83.77,corner,lot override
+56e99ffa14c6f5f5,Johnson Road,"[1172.0, 9692.0]","[1176.0, 9776.0]",1,68.92,approach,wide road
+54ed7ac6b2891fb4,Johnson Road,"[1183.0, 9629.0]","[1184.0, 9691.0]",-1,51.43,approach,wide road

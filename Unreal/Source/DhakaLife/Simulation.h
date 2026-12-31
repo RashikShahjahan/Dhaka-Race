@@ -196,6 +196,7 @@ struct City
     std::unordered_set<int> transformers{}; // span sites with a rack on the positive end
     vector<int8_t> treeKind{}; // -1 keeps the planted base mesh
     vector<BuildingPlan> buildings{};
+    std::unordered_map<int, int> shopHouses{}; // site to market ground floor
     std::unordered_map<int, int> apartmentGates{}; // site to oriented ground-floor mesh
     vector<SupplyRoute> suppliers{};
     vector<Prompt> guideTea{};

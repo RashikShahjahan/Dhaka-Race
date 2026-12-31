@@ -55,11 +55,30 @@ struct FStreetView
     const TCHAR* Name;
     float X, Z, Height, Turn, Pitch, Size;
     bool Map = false;
+    int Shoulder = 0;
 
     Dhaka::V2 Target() const
     {
         return Map ? Dhaka::V2{X, Z} * Dhaka::Units : Dhaka::Banasree::street(X, Z);
     }
+};
+// West off Johnson Road at (1172,9692). For the last pairs X/Z are
+// player positions. Keep the regular follow camera and its clearance.
+static constexpr FStreetView MarketViews[] = {
+    {TEXT("Johnson Road"), 1174, 9677, .70f, 178, -9, .88f, true},
+    {TEXT("At the turn"), 1155, 9692, .65f, -85, -9, .60f, true},
+    {TEXT("Into the lane"), 1121, 9694, .62f, -90, -9, .60f, true},
+    {TEXT("North shops"), 1116, 9687, .59f, -31, -9, .395f, true},
+    {TEXT("South shops"), 1125, 9700, .59f, 136, -9, .47f, true},
+    {TEXT("Back to Johnson"), 1149, 9692, .62f, 85, -8, .77f, true},
+    {TEXT("Corner return"), 1156, 9681, .68f, 19, -10, .45f, true},
+    {TEXT("Road 5 row"), 53, -12, .96f, -45, -7, 1.18f},
+    {TEXT("Johnson left"), 1166, 9683, 0, -25, 0, .56f, true, -1},
+    {TEXT("Johnson right"), 1166, 9683, 0, -25, 0, .56f, true, 1},
+    {TEXT("North left"), 1121, 9691, 0, -65, 0, .56f, true, -1},
+    {TEXT("North right"), 1121, 9691, 0, -65, 0, .56f, true, 1},
+    {TEXT("South left"), 1117, 9697, 0, 111, 0, .56f, true, -1},
+    {TEXT("South right"), 1117, 9697, 0, 111, 0, .56f, true, 1},
 };
 // Road 5 and an unpinned block on Road 7. Keep the same lenses for
 // the original ground floors, the new entrances and the unlettered pass.
@@ -235,6 +254,7 @@ static constexpr int32 CrowdWarmup = 20, CrowdFrames = 120;
 
 static TConstArrayView<FStreetView> StreetPassViews(int32 Pass)
 {
+    if (Pass == 37) return MarketViews;
     if (Pass == 36) return EntranceViews;
     if (Pass == 32) return CrowdViews;
     if (Pass == 31) return NightViews;
@@ -372,7 +392,8 @@ bool FDhakaStage::StartLocal()
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
-    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG36")) ? 36 :
+    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG37")) ? 37 :
+                 FParse::Param(FCommandLine::Get(), TEXT("DhakaG36")) ? 36 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG32")) ? 32 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG31")) ? 31 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG30")) ? 30 :
@@ -422,8 +443,10 @@ bool FDhakaStage::StartLocal()
         Replay.gateWalk = !ReplayCondition.IsEmpty() && !StreetPass && FParse::Param(FCommandLine::Get(), TEXT("DhakaGateWalk"));
         if (Replay.gateWalk)
             Replay.showHud = FParse::Param(FCommandLine::Get(), TEXT("DhakaReplayHUD"));
-        if (StreetPass == 36)
+        if (StreetPass == 36 || StreetPass == 37)
         {
+            if (StreetPass == 37 && FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginalMarket")))
+                Game.city.shopHouses.clear();
             if (FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginalGates")))
                 Game.city.apartmentGates.clear();
             if (FParse::Param(FCommandLine::Get(), TEXT("DhakaHideSigns")))
@@ -1140,6 +1163,14 @@ void FDhakaStage::Tick(float Dt)
                                                   : Dhaka::Banasree::street(View.X, 0);
                     Game.avatar.yaw = View.Map ? View.Turn : Dhaka::Banasree::axis(View.X).yaw() + View.Turn;
                     Game.avatar.zoom = View.Size;
+                    if (View.Shoulder)
+                    {
+                        Game.avatar.center = View.Target();
+                        Game.avatar.shoulder = View.Shoulder;
+                        Game.avatar.shoulderOffset = float(View.Shoulder);
+                        Game.avatar.shoulderTight = 1;
+                        Game.avatar.armLength = 100;
+                    }
                     if (StreetPass >= 14)
                     {
                         Game.transport.traffic.clear();
@@ -1150,7 +1181,8 @@ void FDhakaStage::Tick(float Dt)
                         const auto* Minutes = StreetPass == 30 ? WaterMinutes :
                                               StreetPass == 22 ? DistanceMinutes :
                                               StreetPass == 18 ? AtmosphereMinutes : LifeMinutes;
-                        Game.sim.clock = StreetPass == 36 ? 480 : StreetPass == 32 ? (Index ? 1100 : 460) :
+                        Game.sim.clock = StreetPass == 37 ? (ReplayCondition == TEXT("rain") ? 67210 : 480) :
+                                         StreetPass == 36 ? 480 : StreetPass == 32 ? (Index ? 1100 : 460) :
                                          StreetPass == 31 ? NightMinutes[Index / 2] :
                                          Minutes[Index / 2][ReplayCondition == TEXT("rain") ? 1 : 0];
                         Game.sim.weather = Dhaka::weatherAt(Game.sim.clock);
@@ -2754,8 +2786,9 @@ void FDhakaStage::Tick(float Dt)
                 Game.scene.animationDt = Input.Dt;
             const int32 ViewIndex = (SmokeFrame - 1) / ViewFrames;
             const auto& View = StreetPassViews(StreetPass)[ViewIndex];
-            Game.scene.view(Dhaka::at(View.Target(), View.Height),
-                            Game.avatar.yaw, View.Pitch, View.Size, false);
+            if (!View.Shoulder)
+                Game.scene.view(Dhaka::at(View.Target(), View.Height),
+                                Game.avatar.yaw, View.Pitch, View.Size, false);
             const int32 TakeFrame = SmokeFrame - ViewIndex * ViewFrames - CrowdWarmup;
             const bool RecordCrowd = StreetPass == 32 && TakeFrame > 0;
             if (RecordCrowd || (StreetPass == 17 && SmokeFrame % ViewFrames == 0))

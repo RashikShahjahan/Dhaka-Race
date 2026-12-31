@@ -81,7 +81,16 @@
     "Wari": {"architecture": ["Arcade", "Gallery"]},
     "Gandaria": {"lots": {"aed1506348409e06": {"widthScale": 0.62}}},
     "Lalbagh": {"architecture": ["Gallery", "Arcade"]},
-    "Shankhari Bazar": {"architecture": ["Gallery", "Courtyard"]},
+    "Shankhari Bazar": {
+      "architecture": ["Gallery", "Courtyard"],
+      "marketLinks": [
+        [1115, 9693, 1172, 9692],
+        [1171, 9588, 1172, 9692],
+        [1172, 9692, 1176, 9776],
+        [1183, 9629, 1184, 9691]
+      ],
+      "lots": {"c6544e7a3bbbfc3f": {"market": "corner"}}
+    },
     "Banani": {"architecture": ["Terrace", "Fin"]},
     "Baridhara": {"architecture": ["Terrace", "Arcade"]},
     "Uttara": {"architecture": ["Terrace", "Courtyard"]},

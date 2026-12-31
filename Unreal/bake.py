@@ -260,7 +260,7 @@ def build(data, work, output, inspect=None, *, place_key=None):
     landmarks = [(i, p['style']) for i, p in enumerate(places) if p['kind'] == 'landmark']
     sources = [data / 'Art/Details.gz', data / 'Art/Transit.png', data / 'Art/Shopfronts.png',
                data / 'Art/Trades.json', ROOT / 'shopfronts.py',
-               ROOT / 'atmosphere.py', ROOT / 'streetlife.py', ROOT / 'skyline.py', ROOT / 'streetscape.py', ROOT / 'entrances.py', ROOT / 'buildings.py', ROOT / 'rooftops.py', ROOT / 'palette.py', SWATCHES]
+               ROOT / 'atmosphere.py', ROOT / 'streetlife.py', ROOT / 'skyline.py', ROOT / 'streetscape.py', ROOT / 'entrances.py', ROOT / 'market.py', ROOT / 'facades.py', ROOT / 'buildings.py', ROOT / 'rooftops.py', ROOT / 'palette.py', SWATCHES]
     sources.extend(sorted((city / 'Models').glob('*.glb')))
     sources.extend(sorted((data / 'Art/PolyHaven').glob('*.glb')))
     sources.extend(sorted((data / 'Art/Blender').glob('*.glb')))
@@ -353,7 +353,7 @@ def digest(path):
 
 def fingerprint(data):
     city = data / 'City'
-    files = [ROOT / name for name in ('bake.py', 'world.py', 'models.py', 'entrances.py', 'buildings.py', 'streetscape.py', 'streetlife.py', 'atmosphere.py', 'skyline.py', 'shopfronts.py', 'layout.cpp', 'Source/DhakaLife/LifeTypes.h')]
+    files = [ROOT / name for name in ('bake.py', 'world.py', 'models.py', 'entrances.py', 'market.py', 'facades.py', 'buildings.py', 'streetscape.py', 'streetlife.py', 'atmosphere.py', 'skyline.py', 'shopfronts.py', 'layout.cpp', 'Source/DhakaLife/LifeTypes.h')]
     files.extend((ROOT / 'palette.py', ROOT / 'rooftops.py', SWATCHES))
     files.extend(city / name for name in ('dhaka.bin', 'routines.sha256', 'census.json',
                                           'places.json', 'world.json', 'contacts.json',

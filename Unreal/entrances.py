@@ -12,7 +12,7 @@ STYLES = ('tiled', 'stair', 'plaster')
 FIRST = 484  # Four orientations per gate, followed by balcony fittings.
 
 
-def street_sides(sites, plans, rule, graph):
+def street_groups(sites, rule, graph):
     """Group by finite link and signed side, independent of site or camera order."""
     names, nodes, edges = graph
     points = list(struct.iter_unpack('<2f', nodes))
@@ -56,6 +56,11 @@ def street_sides(sites, plans, rule, graph):
         if model <= 16:
             record += 4
 
+    return groups
+
+
+def street_sides(sites, plans, rule, graph):
+    groups = street_groups(sites, rule, graph)
     report = []
     for (name, start, end, side, road), lots in sorted(groups.items()):
         busy = any(m <= 4 or 8 <= m <= 10 or m == 19 or e.get('entrance') == 'shop'

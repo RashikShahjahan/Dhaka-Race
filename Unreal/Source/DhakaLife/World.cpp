@@ -1793,9 +1793,13 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
     V3 scale{s.w / 15, unit, s.d / 15};
     const auto entry = city.apartmentGates.find(site);
     const int gate = entry == city.apartmentGates.end() ? 0 : entry->second;
+    const auto market = city.shopHouses.find(site);
+    const int house = market == city.shopHouses.end() ? 0 : market->second;
     const int shop = s.model + (level ? 600 + level * 100 : 0);
-    auto groundFloor = draw(gate ? gate : shop, at(s.point), s.yaw, scale);
-    draws.back().Texture = gate ? Frontage : s.model;
+    auto groundFloor = draw(house ? house : gate ? gate : shop, at(s.point), s.yaw, scale);
+    draws.back().Texture = (house || gate) ? Frontage : s.model;
+    if (house)
+        draw(FirstMarketSign + s.model - 1, at(s.point), s.yaw, scale).Texture = s.model;
     if (gate)
     {
         // Keep the original trading face. When both doors share it,
@@ -1827,7 +1831,12 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
             part(SetbackSlab, y - .01f, 1);
             width -= .10f * plan.setback();
         }
-        part(plan.row(level, i), y, width);
+        // The first gallery meets the shop lintel. All higher floors
+        // retain their district rhythm, setback, roof and weathering.
+        if (!i && house && house != MarketApproach)
+            part(house == LaneFold ? GalleryWood : GalleryIron, y, width);
+        else
+            part(plan.row(level, i), y, width);
     }
     // Keep the original roof socket for scaling. The open frame has its
     // own slab, with no finished parapet or wall fittings on the scaffold.
@@ -1845,6 +1854,8 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
         V2 corner = s.point + f.side() * (.31f * s.w) - f * (.31f * s.d);
         draw(Minaret, at(corner, deck * unit), s.yaw).Texture = Frontage;
     }
+    if (house)
+        return; // stocked openings, gates and shutters are already fitted
     if (gate)
     {
         // Attach to the street face, which need not be the trading face.

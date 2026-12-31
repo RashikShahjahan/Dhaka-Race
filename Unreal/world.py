@@ -1,6 +1,7 @@
 """District rules for the offline baker. Geometry and gameplay IDs stay in the base layout."""
 import buildings
 import entrances
+import market
 import csv
 import hashlib
 import json
@@ -99,10 +100,16 @@ def settings(world, places):
     for place in districts:
         name = place['name']
         edit = overrides.get(name, {})
-        fields(edit, RULES | {'profile', 'lots', 'placements', 'apartmentStreets'}, name)
+        fields(edit, RULES | {'profile', 'lots', 'placements', 'apartmentStreets', 'marketLinks'}, name)
         validate(edit, name)
         if type(edit.get('apartmentStreets', False)) is not bool:
             raise ValueError(f'{name}: apartmentStreets must be boolean')
+        if 'marketLinks' in edit:
+            links = edit['marketLinks']
+            if (edit.get('apartmentStreets') or not isinstance(links, list) or not links or
+                    any(not isinstance(link, list) or len(link) != 4 or
+                        any(type(n) is not int for n in link) for link in links)):
+                raise ValueError(f'{name}: expected market links with two map endpoints each')
         style = edit.get('profile', place['style'])
         if not isinstance(style, str) or style not in profiles:
             raise ValueError(f'{name}: unknown profile {style!r}')
@@ -204,7 +211,10 @@ def generate(name, rule, parcels, sizes, rows=None):
         if lot in edits:
             edit = edits.pop(lot)
             label = f'{name} lot {lot}'
-            fields(edit, {'enabled', 'model', 'height', 'widthScale', 'facade', 'entrance', 'street'}, label)
+            fields(edit, {'enabled', 'model', 'height', 'widthScale', 'facade', 'entrance', 'street', 'market'}, label)
+            if 'market' in edit and (not rule.get('marketLinks') or not 1 <= model <= 4 or
+                                     edit['market'] not in market.STYLES):
+                raise ValueError(f'{label}: invalid market frontage')
             if 'street' in edit or 'entrance' in edit:
                 if not rule.get('apartmentStreets') or model > 16 or edit.get('entrance') not in (*entrances.STYLES, 'shop'):
                     raise ValueError(f'{label}: expected an apartment entrance or shop')
@@ -265,13 +275,15 @@ def scenery(layout, rules, sizes, cached, spawns, graph):
         data = cached(f'district-{i}', [key, sizes, parcels], make)
         plans = buildings.plans(name, rule, SITE.iter_unpack(data))
         records = entrances.street_sides(SITE.iter_unpack(data), plans, rule, graph) if rule.get('apartmentStreets') else []
+        if 'marketLinks' in rule:
+            records = market.plan(SITE.iter_unpack(data), plans, rule, graph)
         architecture.extend(plans)
         summary[name] = dict(architecture=buildings.district(name, rule), facades=buildings.facade_counts(plans),
                              buildings_sha256=hashlib.sha256(plans).hexdigest(), profile=rule['profile'],
                              lots=len(parcels) // SITE.size, sites=len(data) // SITE.size,
                              placements=len(manual) // SITE.size, sha256=hashlib.sha256(data).hexdigest())
         if records:
-            summary[name]['entrances'] = records
+            summary[name]['market' if 'marketLinks' in rule else 'entrances'] = records
         sites.extend(data)
     if not 0 < len(sites) // SITE.size <= 2000000:
         raise ValueError('Invalid site count')

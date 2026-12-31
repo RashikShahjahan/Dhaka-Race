@@ -284,6 +284,26 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G37 Old Dhaka
+
+[Compare the lane and the approach](../docs/g37/README.md). Walk south along the west side of Johnson Road to the crossing at map coordinates (1172, 9692). Turn right, then turn back at the teal shutter. Use **C** at street zoom to change shoulders.
+
+[world.json](Data/City/world.json) lists four reviewed links in Shankhari Bazar by their endpoints in local map metres. [market.py](market.py) reuses the same signed street groups as the Banasree entrances. A fixed `market` lot choice takes priority. On eligible double shop fronts, broad roads get shallow reveals and narrow lanes alternate shutters and folding gates on opposite sides. Cross-facing shops keep their original front. The baker records decisions under `Shankhari Bazar.market` in `Intermediate/Dhaka/districts.json`. Rebuild game and archive together. DHK6 frontage codes 13–16 select the four ground floors, with separate original shop textures on meshes 416–419. The two upper galleries replace only the first row above the lane and corner shops.
+
+Run from this directory. Use fresh capture folders.
+
+```sh
+python3 -m unittest discover -s Tests -p 'test_*.py'
+./test-native.sh
+./test-native.sh --g1
+./test-native.sh --g10
+./build-mac.sh --package
+python3 capture-g37.py Saved/G37/high
+python3 capture-g37.py Saved/G37/m4 --profile M4
+```
+
+The gallery checks 14 views per pass. `Original` and `Unlettered` hide lettering, with the new treatment off and on respectively. `Market` restores the original shop lettering and `Rain` moves to a monsoon afternoon. Use `--only` with a pass name to inspect one set. The first eight cameras are fixed. The last six use the ordinary follow camera at three player positions. The script checks camera records, weather, traffic counts, shoulder separation, save isolation and package identity. Run [Road 5 timing](#g35-final-polish) separately.
+
 ### G36 apartment entrances
 
 Choose Banasree building 1. Step outside, turn around and look for the teal steel gate by the ramp. Walk east past the pots behind the grille, then cross to Shital Tea House. [Review the route, the unlettered views and the lot choices](../docs/g36/README.md).

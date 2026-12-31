@@ -223,6 +223,62 @@ static void validateCastPose()
     assert(!palm.index && !palm.middle && !palm.ring && !palm.little && !palm.thumb && !palm.spread);
 }
 
+static void validateMarket(Game& g)
+{
+    const auto& city = g.city;
+    std::array<int, MarketCorner - LaneShutter + 1> counts{};
+    for (auto [site, id] : city.shopHouses)
+    {
+        const auto& lot = city.sites.at(site);
+        const auto& plan = city.buildings.at(site);
+        assert(!city.localStops.count(site) && !city.apartmentGates.count(site));
+        assert(lot.model >= 1 && lot.model <= 4 && plan.floors);
+        ++counts.at(id - LaneShutter);
+        for (int level = 0; level < 3; ++level)
+        {
+            g.scene.draws.clear();
+            g.scene.drawBuilding(lot, plan, level, level == 0 ? 500 : 80, level == 0, site);
+            const auto& draws = g.scene.draws;
+            assert(draws.front().Id == id && draws.front().Texture == Frontage);
+            int gallery = id == LaneFold ? GalleryWood : GalleryIron;
+            assert(draws.at(1).Id == FirstMarketSign + lot.model - 1);
+            assert(streetModel(draws.at(1).Id) == lot.model && draws.at(1).Texture == lot.model);
+            assert(draws.at(2).Id == (id == MarketApproach ? plan.row(level, 0) : gallery));
+            for (const auto& part : draws)
+            {
+                assert(!districtFitting(part.Id) && !tradeWindow(part.Id));
+                if (part.Id < LaneShutter || part.Id > GalleryWood)
+                    continue;
+                const auto& mesh = city.meshes.at(part.Id);
+                assert(!mesh.tris.empty() && buildingModule(part.Id));
+                for (V3 p : mesh.verts)
+                {
+                    assert(std::abs(p.X) <= 7.501f && std::abs(p.Z) <= 7.501f);
+                    assert(p.Y >= 0 && p.Y <= (part.Id == id ? 3.601f : 3.201f));
+                }
+            }
+        }
+    }
+    for (int count : counts) assert(count > 0);
+    // Trace both directions of the actual bend with the normal walk
+    // resolver. Keep moving traffic separate from fixed clearance.
+    Players nobody;
+    Transport street{g.city, g.sim, g.population, nobody};
+    for (float z : {9691.f, 9695.f})
+    {
+        V2 approach = V2{1166, 9660} * Units;
+        V2 turn = V2{1166, z} * Units;
+        V2 lane = V2{1115, z} * Units;
+        V2 p = approach;
+        for (V2 goal : {turn, lane, turn, approach})
+        {
+            p = street.walk(p, goal - p);
+            assert((p - goal).length() < .01f);
+        }
+    }
+    std::cout << "G37 market fronts " << city.shopHouses.size() << " at three detail levels" << std::endl;
+}
+
 static void validateShopfronts(Game& g)
 {
     auto& scene = g.scene;
@@ -3551,7 +3607,8 @@ static void validateDistrictBays(Game& g)
         const auto plan = city.buildings[j];
         int district = city.nearestDistrict(s.point);
         const auto& area = city.neighbourhoods.at(district);
-        int expected = plan.minaret() || plan.course >= BuildingPlan::Construction || city.apartmentGates.count(j)
+        int expected = plan.minaret() || plan.course >= BuildingPlan::Construction ||
+                       city.apartmentGates.count(j) || city.shopHouses.count(j)
                        ? 0 : area.fitting(s.treeSeed());
         V2 f = forward(s.yaw);
         auto check = [&](V2 direction, bool near)
@@ -3905,6 +3962,7 @@ int main(int argc, char** argv)
     validateRoads(g);
     validateWallFittings();
     validateShopfronts(g);
+    validateMarket(g);
     assert(g.city.siteDetail.size() == g.city.sites.size());
     // All elevations share the same storey sockets and roof height at
     // every detail level. Use a rotated lot with an upper setback.
