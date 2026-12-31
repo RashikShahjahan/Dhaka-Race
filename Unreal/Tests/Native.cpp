@@ -452,11 +452,16 @@ static void validateStreetContact()
     StreetContact map({-10, 4});
     V2 centre{-10, 4};
     map.stamp(centre, {1, 0}, .04f, .14f, .8f);
-    auto atPixel = [&](int x, int y) { return map.pixels[(256 + y) * 512 + 256 + x]; };
+    auto atPixel = [&](int x, int y) { return map.pixels[(256 + y) * 512 + 256 + x].shadow; };
     auto peak = atPixel(0, 0);
     assert(peak > 175 && atPixel(4, 0) > 0 && atPixel(0, 4) == 0);
     map.stamp(centre, {0, 1}, .04f, .14f, .4f);
     assert(atPixel(0, 0) == peak && atPixel(0, 4) > 0);
+    map.ring(centre, .5f, 1);
+    auto water = [&](int x) { return map.pixels[256 * map.Side + 256 + x].water; };
+    assert(water(7) > 90 && !water(0) && !water(10) && atPixel(0, 0) == peak);
+    map.ring({-14, 4}, .25f, 1);
+    assert(!water(255));
     map.stamp({-14, 4}, {0, 1}, .11f, .19f, .7f);
     assert(atPixel(-256, 0) && !atPixel(255, 0));
 }
@@ -1206,6 +1211,27 @@ static void validateStreetWeather()
     weather.wetness = weather.puddles = weather.rain = 1;
     float full = depth();
     assert(full > 12 && g.city.waterDepth({9, .18f}, weather) < full);
+    vector<Monsoon::Runoff> streams;
+    weather.wind = {-.6f, .5f};
+    Monsoon::collect(streams, g.city, weather, lane, at(lane, 1), {1, 0}, 1, 7);
+    assert(streams.size() == 1);
+    auto stream = streams.front();
+    assert(stream.drop(0).Y == 1 && stream.ground.X > lane.X && stream.ground.flat().Y > lane.Y);
+    assert(std::abs(stream.drop(1).Y - g.city.streetHeight(stream.ground.flat())) < .0001f);
+    assert(stream.depth == g.city.waterDepth(stream.ground.flat(), weather));
+    Monsoon::collect(streams, g.city, {}, lane, at(lane, 1), {1, 0}, 1, 7);
+    assert(streams.size() == 1);
+    Animation pose;
+    pose.footing.active = true;
+    pose.footing.feet[1].point = lane;
+    pose.phase = .26f;
+    vector<Monsoon::Splash> hits;
+    Monsoon::strike(hits, g.city, weather, pose, .24f, .195f, 7);
+    Monsoon::strike(hits, g.city, weather, pose, .26f, .195f, 7);
+    Monsoon::strike(hits, g.city, {}, pose, .24f, .195f, 7);
+    assert(hits.size() == 1 && hits[0].strength == 1 && (hits[0].ground.flat()-lane).length() < .01f);
+    assert(Monsoon::landing(.98f, .27f) == 1 && Monsoon::landing(.69f, .08f) == 0);
+    assert(Monsoon::landing(.73f, .77f) == 0 && Monsoon::landing(.98f, .02f) < 0);
     auto detour = g.transport.avoidPuddle(feet, dir);
     assert(g.city.streetHeight(detour) == PavingHeight);
     assert(g.city.waterDepth(detour, weather) < g.city.waterDepth(feet, weather));
@@ -1281,6 +1307,16 @@ static void validateStreetWeather()
     weather.rain = 0;
     g.avatar.center = {1.15f, .5f};
     assert(g.player.updateSpray() > 0 && g.player.spray.size() == 4);
+    g.transport.traffic.clear();
+    g.player.sedan = v;
+    g.avatar.driving = true;
+    for (float speed : {-3.f, 4.f})
+    {
+        g.player.sedan.driver.velocity = speed;
+        assert(g.player.updateSpray() == 0 && g.player.spray.size() == 4);
+        for (const auto& jet : g.player.spray)
+            assert(jet.backward.dot(dir) * speed < 0);
+    }
     weather = {};
     assert(g.player.updateSpray() == 0 && g.player.spray.empty());
 }

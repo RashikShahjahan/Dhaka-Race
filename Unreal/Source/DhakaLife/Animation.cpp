@@ -399,6 +399,7 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
         state.jog += (ease((pace - 1.75f) / 1.08f) - state.jog) * weight;
         state.sprint += (ease((pace - 3.5f) / 1.75f) - state.sprint) * weight;
     }
+    const float previousPhase = state.phase;
     if (clip == Clip::Walk || clip == Clip::Pedal)
     {
         // Bound playback at accelerated clock speeds and across route jumps.
@@ -418,6 +419,11 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
                            state.stairs * Stairs::alignment(direction));
     }
     Steps::update(state, scale, distance, rotation, dt, key.first == Role::Player && avatar.transfer);
+    if (clip == Clip::Walk && dt > 0 && distance > 0 && distance <= 7 * dt &&
+        !avatar.inside && !avatar.room && avatar.zoom < 10 && menus.panel != Panel::Wardrobe &&
+        !(key.first == Role::Player && avatar.transfer) && (p.flat() - avatar.center).length() < 4 &&
+        (sim.weather.wetness > 0 || sim.weather.puddles > 0))
+        Monsoon::strike(splashes, city, sim.weather, state, previousPhase, scale, int(seed >> 8));
     float time = (chatting || key.first == Role::Outing || key.first == Role::Preview ? faceTime : seconds) *
                      (.94f + .12f * float(seed & 255) / 255) +
                  tau * offset;

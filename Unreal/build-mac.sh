@@ -14,12 +14,11 @@ xcodebuild -version
 python3 prepare.py
 python3 lead_models.py
 "$build" DhakaLifeEditor Mac Development "$project" -WaitMutex -MaxParallelActions=3
-road=Content/Dhaka/M_Road.uasset
-if [[ ! -f "$road" || ! -f Content/Dhaka/T_RoadNoise.uasset || RoadMaterial.py -nt "$road" || Road.ush -nt "$road" ]]; then
-    "$editor" "$project" -run=pythonscript -AllowCommandletRendering -script="$PWD/RoadMaterial.py" -unattended -nop4 -stdout
-    test -f "$road" && test -f Content/Dhaka/T_RoadNoise.uasset
-fi
 source ./cast-assets.sh
+if ! road_material_current; then
+    "$editor" "$project" -run=pythonscript -AllowCommandletRendering -script="$PWD/RoadMaterial.py" -unattended -nop4 -stdout
+    road_material_current
+fi
 if ! paint_materials_current || [[ ! -s Content/Dhaka/T_LeadWoman.uasset || ! -s Content/Dhaka/T_LeadMan.uasset ]]; then
     "$editor" "$project" -run=pythonscript -AllowCommandletRendering -script="$PWD/Materials.py" -unattended -nop4 -stdout
     paint_materials_current

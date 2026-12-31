@@ -78,6 +78,11 @@ if (Model == 26) {
     float chop = sin(v*6.7 + 2.8*sin(3.1*u-1.45*v) - FlowTime*2.1);
     float visible = 1-smoothstep(.035,.19,footprint);
     float2 slope = (across*swell + along*chop*.45)*(.022+.025*Wind.z)*visible;
+    float2 gust = waterMotion.chop(pos.xy,Wind.xy,FlowTime)*(1-smoothstep(.012,.075,footprint));
+    float3 rings = 0;
+    if (Weather.r*detail > .001)
+        rings = waterMotion.drops(pos.xy,footprint,Weather.r,FlowTime,Wind.xy)*detail;
+    slope += .043*gust + .135*rings.xy;
     float3 n = normalize(float3(slope,1));
     float facing = saturate(abs(dot(n,EyeDir)));
     float fresnel = .032 + .90*pow(1-facing,5);
@@ -86,13 +91,19 @@ if (Model == 26) {
     float3 river = lerp(float3(.035,.174,.224),float3(.074,.285,.268),wash);
     float glint = smoothstep(.92,.995,swell)*smoothstep(.49,.91,chop)*smoothstep(.36,.73,patch.g)*visible;
     river = lerp(river,float3(.61,.89,.79),.50*shore+.36*glint);
+    float lace = smoothstep(.22,.76,gust.x+gust.y)*smoothstep(.17,.91,swell);
+    float foam = saturate(.62*rings.z + .53*lace + .16*shore*Weather.r);
+    river = lerp(river,float3(.58,.83,.83),foam);
     float2 reflectedUV = float2(ScreenUV.x,1-ScreenUV.y) + slope*float2(.115,.28);
     float3 reflected = Texture2DSampleLevel(MirrorMap,MirrorMapSampler,saturate(reflectedUV),0).rgb;
     float2 border = min(reflectedUV,1-reflectedUV);
     float blend = MirrorEnabled*smoothstep(0,.035,min(border.x,border.y));
-    OutEMISSIVE_COLOR = water*blend*min(reflected,4)*fresnel*float3(.75,.91,.93);
+    // A broken sky band stays visible without the capture on M4.
+    float3 sky = lerp(float3(.074,.146,.204),float3(.21,.32,.37),wash+.12*swell)*(1-.91*Night);
+    OutEMISSIVE_COLOR = water*fresnel*lerp(sky,min(reflected,4)*float3(.75,.91,.93),blend);
+    OutEMISSIVE_COLOR += water*foam*float3(.058,.105,.13)*(1-.77*Night);
     OutNORMAL = normalize(lerp(OutNORMAL,n,water));
-    OutROUGHNESS = lerp(OutROUGHNESS,.24+.09*shore,water);
+    OutROUGHNESS = lerp(OutROUGHNESS,.24+.09*shore+.11*Weather.r+.14*foam,water);
     return lerp(land,river*(1-.52*fresnel),water);
 }
 

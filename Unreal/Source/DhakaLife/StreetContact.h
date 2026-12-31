@@ -3,14 +3,16 @@
 
 namespace Dhaka
 {
-// A moving window snapped to the map grid. One byte per texel, shared by
-// all road tiles. Overlapping footprints take the strongest occlusion.
+// A moving window snapped to the map grid. Keep shadow and water
+// independent so a passing wave never erases a contact shadow.
 struct StreetContact
 {
     static constexpr int Side = 512;
     static constexpr float Span = 8.f, Density = Side / Span;
     V2 centre;
-    std::array<uint8_t, Side * Side> pixels{};
+    struct Pixel { uint8_t shadow, water; };
+    static_assert(sizeof(Pixel) == 2);
+    std::array<Pixel, Side * Side> pixels{};
 
     explicit StreetContact(V2 focus)
         : centre{std::round(focus.X * Density) / Density, std::round(focus.Y * Density) / Density} {}
@@ -34,7 +36,24 @@ struct StreetContact
         stamp(hub, facing, width, width * 1.55f, .94f);
     }
 
-    void stamp(V2 pos, V2 axis, float across, float along, float opacity)
+    // The moving crest spreads from the original impact, even if a shoe
+    // has lifted. A narrow wake follows a tyre, with no per-wheel texture.
+    void ring(V2 pos, float age, float strength)
+    {
+        float radius = .024f + age * (.077f + .105f * strength);
+        int extent = int(std::ceil(Density * (radius + .022f)));
+        V2 p = (pos - centre) * Density + V2{Side * .5f - .5f, Side * .5f - .5f};
+        for (int y = std::max(0, int(p.Y) - extent); y <= std::min(Side-1, int(p.Y) + extent); ++y)
+            for (int x = std::max(0, int(p.X) - extent); x <= std::min(Side-1, int(p.X) + extent); ++x)
+            {
+                float distance = V2{x-p.X, y-p.Y}.length() / Density;
+                float crest = std::max(0.f, 1 - std::abs(distance - radius) / .022f);
+                auto& water = pixels[y * Side + x].water;
+                water = std::max(water, uint8_t(255 * strength * (1-age) * crest));
+            }
+    }
+
+    void stamp(V2 pos, V2 axis, float across, float along, float opacity, bool water = false)
     {
         V2 p = (pos - centre) * Density + V2{Side * .5f - .5f, Side * .5f - .5f};
         V2 extent{std::abs(axis.X) * along + std::abs(axis.Y) * across,
@@ -53,7 +72,8 @@ struct StreetContact
                 V2 d{x - p.X, y - p.Y};
                 float a = d.dot(u), b = d.dot(v);
                 float weight = std::max(0.f, 1 - a * a - b * b);
-                auto& pixel = pixels[y * Side + x];
+                auto& texel = pixels[y * Side + x];
+                auto& pixel = water ? texel.water : texel.shadow;
                 pixel = std::max(pixel, uint8_t(255 * opacity * weight * weight));
             }
     }

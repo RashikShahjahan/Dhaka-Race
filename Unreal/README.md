@@ -284,6 +284,30 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G30 monsoon and water
+
+[Compare the same rain on High and M4](../docs/g30/index.html). At Shital Tea House, look for the drips at the low points of the outer scallops. Follow one down to the paving. Each footfall leaves an expanding ring behind the shoe. Drive through a low spot and reverse to see the spray change direction. The wheels leave short wakes that widen with speed and depth.
+
+[Monsoon.h](Source/DhakaLife/Monsoon.h) uses the same runoff rate as the drain sound. A gust carries each stream away from its outlet. The landing samples the actual ground height and street depth. [StreetContact.h](Source/DhakaLife/StreetContact.h) stores shadows and surface disturbances in separate channels of the same 512 × 512 texture. The local effects use the existing precipitation mesh and expire without changing the save or the shared city.
+
+[Water.ush](Water.ush) supplies wind chop and rain rings to both [M_Road](Road.ush) and [M_Exterior](Exterior.ush). The lake retains a sky reflection when the mirror is off. On the street, look for a fine ochre edge where depth reaches the existing 12 cm flood threshold. A dark blue wash marks the deeper side. Kerbs, ironwork, crossing paint and lane stripes take less reflection. The colour and ripple cues work without a second camera.
+
+Run from this directory with fresh output folders. Capture the G18 gallery before rebuilding to compare Old Dhaka, Gulshan, Hatirjheel and the Banasree gutter with the previous package.
+
+```sh
+python3 capture-g18.py --output Saved/G30/before
+./test-native.sh
+./test-native.sh --g1
+./build-mac.sh --package
+python3 capture-g30.py --output Saved/G30/High
+python3 capture-g30.py --profile M4 --output Saved/G30/M4
+python3 capture-g1.py --shoulders --before Saved/G29/timing --output Saved/G30/timing
+python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --repeat 2 --output Saved/G30/load
+python3 capture-g19.py Saved/G30/motion --condition rain
+```
+
+Omit `--before Saved/G29/timing` if those timing records are unavailable. Each inspection gallery checks camera poses, time of day, weather, traffic, dry surfaces, flooding on Zindabahar Lane and flowing outlets near Road 5. The timing runs use the normal cameras. See the [Road 5 measurements](../docs/banasree.md#g30-monsoon-and-water) for the separate walking and driving results.
+
 ### G29 vehicles
 
 [Compare the two builds](../docs/g29/index.html) or [review the survey weights and measurements](../docs/banasree.md#g29-vehicles). [Fleet.h](Source/DhakaLife/Fleet.h) maps a stable route seed to a vehicle class using Dhaka screen line counts. The bus cutoff stays at 400 map metres. Assigned school pickups, hired rides and scheduled services keep their own selection rules.

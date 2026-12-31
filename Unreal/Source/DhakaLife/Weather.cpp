@@ -186,9 +186,9 @@ float PlayerState::updateSpray()
     if (avatar.inside || avatar.room || avatar.zoom >= 10 || (w.wetness < .03f && w.puddles <= 0))
         return 0;
     float hit = 0;
-    auto vehicle = [&](V2 centre, V2 dir, float speed, int model, float scale, int id)
+    auto vehicle = [&](V2 centre, V2 dir, float speed, int model, float scale, int id, bool own = false)
     {
-        if (speed <= .25f || (centre - avatar.center).length() > 10)
+        if ((own ? std::abs(speed) : speed) <= .25f || (centre - avatar.center).length() > 10)
             return;
         // The split axle meshes retain their original local coordinates.
         // A single central wheel pushes a small fan to either side.
@@ -205,12 +205,14 @@ float PlayerState::updateSpray()
                 if (!surface)
                     continue;
                 float depth = surface->waterDepth(point, w);
-                float motion = std::min(1.f, speed / 3.5f);
+                float motion = std::min(1.f, std::abs(speed) / 3.5f);
                 float strength = motion * std::min(1.f, .22f * w.wetness + depth / 9);
                 if (strength < .025f)
                     continue;
                 float reach = .075f + .57f * strength;
-                spray.push_back({point, outward, dir * -1, floor, strength, reach, id * 4 + 2 * axle + (side + 1) / 2});
+                spray.push_back({point, outward, dir * (speed < 0 ? 1.f : -1.f), floor, strength, reach,
+                                 id * 4 + 2 * axle + (side + 1) / 2});
+                if (own) continue;
                 V2 gap = avatar.center - point;
                 float lateral = gap.dot(outward);
                 if (lateral > 0 && lateral < reach && std::abs(gap.dot(dir) + lateral * .6f) < .18f)
@@ -218,6 +220,10 @@ float PlayerState::updateSpray()
             }
         }
     };
+    // Reserve the first four jets for the player's car. Its own wheels
+    // cannot wet the driver or change the existing pedestrian hit test.
+    if (avatar.driving && sedan.model)
+        vehicle(sedan.pos, sedan.dir, sedan.driver.velocity, sedan.model, sedan.scale(), 300000, true);
     for (const auto& v : traffic)
         vehicle(v.pos, v.dir, v.driver.velocity, v.model, v.scale(), v.route);
     for (const auto& [id, v] : hired)

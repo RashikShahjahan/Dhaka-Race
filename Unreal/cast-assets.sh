@@ -28,11 +28,17 @@ paint_materials_current() {
        ! PlayerShape.ush -nt Content/Dhaka/M_Player.uasset ]]
 }
 
+road_material_current() {
+    local material=Content/Dhaka/M_Road.uasset
+    [[ -s "$material" && -s Content/Dhaka/T_RoadNoise.uasset &&
+       ! RoadMaterial.py -nt "$material" && ! Road.ush -nt "$material" && ! Water.ush -nt "$material" ]]
+}
+
 exterior_material_current() {
     local material=Content/Dhaka/M_Exterior.uasset
     [[ -s "$material" && -s Content/Dhaka/Canopy.uasset &&
        ! Paint.ush -nt "$material" && ! SurfacePaint.py -nt "$material" &&
-       ! Exterior.ush -nt "$material" && ! Exterior.py -nt "$material" &&
+       ! Water.ush -nt "$material" && ! Exterior.ush -nt "$material" && ! Exterior.py -nt "$material" &&
        ! Data/Art/Canopy.tga -nt "$material" ]]
 }
 

@@ -192,19 +192,24 @@ int main(int argc, char** argv)
     car.route = Transit::StreetBase + Transit::Sedan;
     car.pos = road;
     car.dir = forward(driver.heading);
+    car.driver.velocity = 3;
+    view.sim.weather = weatherAt(67210);
     fleet.traffic = {car, car};
     client.environment(clock.completed + 4, fleet);
     client.update(input, [](WalkInput cmd) { assert(!cmd.buttons); });
     client.draw(input);
+    assert(!view.player.spray.empty() && view.player.spray.size() <= 4);
     assert(!client.transportPanel && !view.avatar.onFoot() && view.scene.visitors.empty());
     assert((view.avatar.center - road).length() < .001f && labelled("Depart"));
     assert(std::count_if(view.scene.draws.begin(), view.scene.draws.end(),
                          [](const Draw& d) { return d.Id == 638; }) == 1);
     client.receive(clock.completed + 5, client.sequence, {first.snapshot(), second.snapshot()});
     client.environment(clock.completed + 5, {});
+    view.sim.weather = weatherAt(67210); // Same rain, empty traffic snapshot.
     client.update(input, [](WalkInput cmd) { assert(cmd.buttons); });
     client.draw(input);
     assert(view.avatar.onFoot() && view.scene.visitors.size() == 1);
+    assert(view.player.spray.empty());
     const auto& shops = world.shops;
     const int item = shops.teaItem();
     assert(shops.cups() == 5);

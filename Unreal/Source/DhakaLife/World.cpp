@@ -497,6 +497,13 @@ void drawCanopies(Scene& scene, int site)
             scene.draw(Banasree::TeaScreen, at(door + f * .12f), s.yaw);
         }
         scene.draw(profile.canopy, at(door + f * .18f, rail), s.yaw, {width, 1, 1});
+        // The two outer scallops drain either side of the handoff.
+        for (int side : {-1, 1})
+        {
+            V2 lip = door - f * .189f + f.side() * (side * width * (.5f - .5f / profile.stripes));
+            Monsoon::collect(scene.runoff, city, scene.sim.weather, scene.avatar.center,
+                             at(lip, rail - .061f), f * -1, scene.seconds, site * 2 + side);
+        }
         if (scene.actions.game.shops.localPick(stop, scene.sim).busy)
         {
             if (!city.meshes.count(ServingLantern))
@@ -1700,6 +1707,16 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
     {
         draw(id, at(s.point, y * unit), s.yaw, {scale.X * width, unit, scale.Z * width}).Texture = Frontage;
     };
+    if (fittings && plan.course != BuildingPlan::Construction && sim.weather.wetness > 0)
+    {
+        // buildings.py places the front stack at (-7.28, -7.78).
+        // Where the upper floors end, spill from its foot onto the apron.
+        // A single-storey shell drains directly from the slab edge.
+        V2 f = forward(s.yaw);
+        V2 lip = s.point - f.side() * (7.28f * scale.X) - f * (7.78f * scale.Z);
+        Monsoon::collect(runoff, city, sim.weather, avatar.center, at(lip, base * unit),
+                         f * -1, seconds, s.shopSeed());
+    }
     float width = 1;
     for (int i = 0; i < plan.floors; ++i)
     {
@@ -1974,6 +1991,13 @@ void Scene::drawWorld()
     actions.prompt = {};
     if (!avatar.onFoot() || menus.panel == Panel::Wardrobe)
         counterView = 0;
+    runoff.clear();
+    if (avatar.inside || avatar.room || avatar.zoom >= 10 || menus.panel == Panel::Wardrobe ||
+        (sim.weather.wetness <= 0 && sim.weather.puddles <= 0))
+        splashes.clear();
+    for (auto& splash : splashes)
+        splash.age += frameDt / Monsoon::Splash::Life;
+    std::erase_if(splashes, [](const auto& splash) { return splash.age >= 1; });
     draws.clear();
     lights.clear();
     release.clear();

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monsoon and water · Dhaka Life</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f9f4e7;color:#1c3541;font:16px/1.55 system-ui;margin:0 auto;padding:3vw 4vw;max-width:1640px}
+small{font-size:.82rem;text-transform:uppercase;letter-spacing:.12em;font-weight:650;color:#83532f}
+h1,h2{font:normal clamp(2.25rem,5vw,4.5rem)/1.1 Georgia,serif;margin:.4em 0}
+h2{font-size:clamp(1.75rem,3vw,2.75rem)}
+p{max-width:76ch}
+nav{display:flex;gap:.5rem;flex-wrap:wrap;margin:1.4rem 0}
+button{background:transparent;border:1px solid #899893;border-radius:2rem;color:inherit;cursor:pointer;font:inherit;padding:.38rem .94rem}
+button:hover{border-color:#075750}
+button[aria-pressed=true]{background:#075750;color:white}
+a{color:#075750;text-underline-offset:.18em}
+section{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem}
+figure{margin:0;min-width:0}
+figcaption{padding:.5rem 0;font-weight:600}
+img,video{width:100%;aspect-ratio:8/5;display:block;border-radius:.6rem;background:#c5d5d3}
+aside,footer{border-top:1px solid #b1bbb1;padding:1.2rem 0;margin-top:1.6rem}
+#note{margin-top:0}
+@media(max-width:720px){section{grid-template-columns:1fr;gap:.5rem}body{padding-top:1.4rem}}
+</style>
+<main>
+<small>Dhaka Life &nbsp; / &nbsp; G30 &nbsp; / &nbsp; Mac</small>
+<h1>Monsoon and water</h1>
+<p>Follow a drop from the edge of the tea shop canopy to the pavement. Compare the High profile with M4, where a painted sky takes the place of mirrored buildings. Open any image for the full 1440 × 900 view.</p>
+<nav aria-label="Choose a view">
+<button aria-pressed="true" data-shot="03">Zindabahar Lane</button>
+<button aria-pressed="false" data-shot="04">Tea shop</button>
+<button aria-pressed="false" data-shot="08">Crossing</button>
+<button aria-pressed="false" data-shot="07">Gutter</button>
+<button aria-pressed="false" data-shot="01">Old Dhaka</button>
+<button aria-pressed="false" data-shot="05">Gulshan</button>
+<button aria-pressed="false" data-shot="06">Hatirjheel</button>
+<button aria-pressed="false" data-shot="drive">Driving</button>
+</nav>
+<section id="pair">
+<figure><a href="high-03.jpg"><img src="high-03.jpg" alt="Zindabahar Lane in rain on High"></a><figcaption>High · Full resolution</figcaption></figure>
+<figure><a href="m4-03.jpg"><img src="m4-03.jpg" alt="Zindabahar Lane in rain on M4"></a><figcaption>M4 · 75% render scale</figcaption></figure>
+</section>
+<p id="note" aria-live="polite">The camera looks into 16.3 cm of water. A thin ochre line separates water deeper than 12 cm from shallower patches.</p>
+<aside>
+<small>Road 5 &nbsp; / &nbsp; In motion</small>
+<h2>From the tea shop to the drive</h2>
+<section>
+<figure><video controls muted loop playsinline preload="metadata" src="walk.mp4" aria-label="Walking through rain on Road 5"></video><figcaption>Watch the shoes and the moving water beneath the canopy.</figcaption></figure>
+<figure><video controls muted loop playsinline preload="metadata" src="drive.mp4" aria-label="Driving along wet Road 5"></video><figcaption>Follow the painted lines and the water behind the tyres.</figcaption></figure>
+</section>
+</aside>
+<h2>Across the lake at dawn</h2>
+<section>
+<figure><a href="before-06.jpg"><img loading="lazy" src="before-06.jpg" alt="Hatirjheel at dawn before G30"></a><figcaption>G29 · High</figcaption></figure>
+<figure><a href="high-06.jpg"><img loading="lazy" src="high-06.jpg" alt="Hatirjheel at dawn with wind and rain ripples"></a><figcaption>G30 · High</figcaption></figure>
+</section>
+<footer>Silent Mac captures &nbsp; · &nbsp; <a href="performance.csv">Road 5 timings</a> &nbsp; · &nbsp; <a href="cameras.csv">Inspection cameras</a></footer>
+</main>
+<script>
+const notes = {
+  '03': document.querySelector('#note').textContent,
+  '04': 'Look at both ends of the striped canopy. The low points drain on either side of the exchange.',
+  '08': 'Follow the crossing and the lane edges through the glare.',
+  '07': 'The surface current follows the gutter downhill. Reflections soften over the kerb and drain fittings.',
+  '01': 'The same evening view as the G18 atmosphere study. Compare how the shop lights break across the lane.',
+  '05': 'Gulshan at dawn shares its light and weather with the view across Hatirjheel.',
+  '06': 'The short crests follow the wind. The sky stays visible in broken bands across the lake on M4.',
+  drive: 'The playable Road 5 drive uses the same controls and steering on both profiles.'
+}
+const buttons = document.querySelectorAll('nav button')
+for (const button of buttons) button.onclick = () => {
+  for (const item of buttons) item.setAttribute('aria-pressed', String(item === button))
+  const shot = button.dataset.shot
+  document.querySelectorAll('#pair a').forEach((link, i) => {
+    const profile = i ? 'M4' : 'High'
+    const file = profile.toLowerCase() + '-' + shot + '.jpg'
+    link.href = file
+    link.firstElementChild.src = file
+    link.firstElementChild.alt = button.textContent + ' in rain on ' + profile
+  })
+  document.querySelector('#note').textContent = notes[shot]
+}
+</script>
+</html>

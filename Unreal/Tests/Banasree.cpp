@@ -194,7 +194,7 @@ static void checkLighting()
     assert(storm.lowSun < evening.lowSun && storm.bounce < evening.bounce && storm.bounce > 0);
 
     StreetContact map({0, 0});
-    auto pixel = [&](int x, int y) { return map.pixels[(256 + y) * map.Side + 256 + x]; };
+    auto pixel = [&](int x, int y) { return map.pixels[(256 + y) * map.Side + 256 + x].shadow; };
     map.shoe({0, 0}, {1, 0}, .195f, 0);
     map.shoe({0, 1}, {1, 0}, .195f, .13f);
     map.shoe({0, 2}, {1, 0}, .195f, .25f);
@@ -500,6 +500,7 @@ static void replay(const string& data, const string& save, const string& conditi
     bool sawFrame = false, sawPlaster = false;
     bool ramp = false, covers = false, rack = false, wires = false;
     int passingTree = 0;
+    int drips = 0, steps = 0, wakes = 0;
     V3 lastEye{};
     Request input{1440, 900};
     while (!game.quit)
@@ -507,6 +508,23 @@ static void replay(const string& data, const string& save, const string& conditi
         run.input(game, input);
         game.tick(input);
         run.camera(game);
+        if (game.avatar.inside || game.avatar.room ||
+            (!game.sim.weather.wetness && !game.sim.weather.puddles))
+            assert(game.scene.runoff.empty() && game.scene.splashes.empty() && game.player.spray.empty());
+        for (const auto& stream : game.scene.runoff)
+        {
+            assert(stream.ground.Y == c.streetHeight(stream.ground.flat()));
+            assert(stream.flow > 0 && stream.flow <= 1);
+            if (std::abs(stream.lip.Y - (c.localStops.at(tea.id).front().rail - .061f)) < .001f &&
+                (stream.lip.flat() - tea.point).length() < 1)
+                ++drips;
+        }
+        for (const auto& hit : game.scene.splashes)
+        {
+            assert(hit.age >= 0 && hit.age < 1 && hit.strength > 0 && hit.strength <= 1);
+            assert(hit.ground.Y == c.streetHeight(hit.ground.flat()));
+            steps += hit.age == 0;
+        }
         if (shoulders && condition == "day" && game.avatar.onFoot())
             assert(std::any_of(game.scene.draws.begin(), game.scene.draws.end(), [](const Draw& d)
                                { return d.character && d.actorKey.first == Role::Player; }));
@@ -515,6 +533,13 @@ static void replay(const string& data, const string& save, const string& conditi
         if (run.leg == StreetReplay::Drive && game.avatar.driving)
         {
             checkTyres(game);
+            for (const auto& jet : game.player.spray)
+                if (jet.seed >= 1200000 && jet.seed < 1200004)
+                {
+                    assert(jet.floor == c.streetHeight(jet.wheel));
+                    assert(jet.backward.dot(game.player.sedan.dir) * game.player.sedan.driver.velocity < 0);
+                    ++wakes;
+                }
             const V2 tree = Banasree::street(90.13f, 4.89f);
             if ((game.avatar.center - tree).length() < 1.3f)
             {
@@ -598,6 +623,12 @@ static void replay(const string& data, const string& save, const string& conditi
                 assert((game.sim.weather.rain > .7f) == (condition == "rain"));
             }
         }
+    }
+    if (condition == "rain")
+    {
+        std::cout << "G30 canopy samples " << drips << ", foot impacts " << steps
+                  << ", sedan contact samples " << wakes << std::endl;
+        assert(drips && steps && wakes);
     }
     assert(sawFrame && sawPlaster);
     assert(passingTree > 10);

@@ -149,6 +149,7 @@ void FDhakaStage::DrawWeather()
     const FLinearColor Wind = WindParameters();
     auto* RoadFinish = CastChecked<UMaterialInstanceDynamic>(Road.Get());
     RoadFinish->SetVectorParameterValue(TEXT("Weather"), Finish);
+    RoadFinish->SetVectorParameterValue(TEXT("Wind"), Wind);
     RoadFinish->SetScalarParameterValue(TEXT("FlowTime"), Game.scene.seconds);
     RoadFinish->SetScalarParameterValue(TEXT("Night"), Night);
     const float Bloom = Dhaka::Atmosphere::flowers(Game.sim);
@@ -192,7 +193,8 @@ void FDhakaStage::DrawWeather()
         Play({Dhaka::Audio::Thunder, Outdoors ? .62f : .27f, false, "thunder"});
     }
     LastWeatherSample = Now;
-    if (!Outdoors || (W.rain < .045f && W.flash < .005f && Game.player.spray.empty()))
+    if (!Outdoors || (W.rain < .045f && W.flash < .005f && Game.player.spray.empty() &&
+                      Game.scene.runoff.empty() && Game.scene.splashes.empty()))
     {
         Precipitation->SetVisibility(false);
         BoltStrike = -1;
@@ -245,16 +247,65 @@ void FDhakaStage::DrawWeather()
         }
     }
 
+    // Use one bounded mesh for the rain, falling streams and spray.
+    // The landing rings stay in the road material on both profiles.
+    const bool Sparse = Game.performanceMode || ReducedEffects;
+    const int32 ImpactLimit = Num + (Sparse ? 96 : 192) * 4;
+    auto Burst = [&](Dhaka::V3 Ground, float Strength, float Age, int32 Seed)
+    {
+        if (Age >= .67f)
+            return;
+        const int32 Count = (Sparse ? 3 : 5) + int32(Strength * 4);
+        for (int32 I = 0; I < Count && Num < ImpactLimit; ++I)
+        {
+            int32 Key = Seed + I * 61;
+            float T = Age / (.46f + .21f * WeatherRandom(Key));
+            if (T >= 1)
+                continue;
+            auto Radial = Dhaka::forward(360 * WeatherRandom(Key + 1));
+            auto Travel = Radial * ((.033f + .093f * Strength) * (.5f + .5f * WeatherRandom(Key + 2)));
+            float Height = (.018f + .073f * Strength) * (.52f + .48f * WeatherRandom(Key + 3));
+            auto Drop = [&](float U)
+            {
+                return Axis(Ground + Dhaka::at((Travel + W.wind * (.042f * U)) * U,
+                                                .003f + 4 * Height * U * (1 - U)));
+            };
+            Line(Drop(T), Drop(FMath::Max(0.f, T - .24f)), .44f + .46f * Strength,
+                 FLinearColor(.68f, .85f, .94f, (.42f + .4f * Strength) * (1 - T*T)), FLinearColor::Transparent);
+        }
+    };
+    for (const auto& Hit : Game.scene.splashes)
+        Burst(Hit.ground, Hit.strength, Hit.age, Hit.seed);
+    for (const auto& Stream : Game.scene.runoff)
+    {
+        if (Num >= ImpactLimit)
+            break;
+        if ((Stream.ground.flat() - View.Position.flat()).dot(View.Forward.flat()) < .15f)
+            continue;
+        int32 Count = 1 + int32(Stream.flow * (Sparse ? 3 : 6));
+        for (int32 I = 0; I < Count; ++I)
+        {
+            float T = (I + Stream.phase) / Count;
+            float Tail = FMath::Max(0.f, T - (.24f + .68f * Stream.flow) / Count);
+            float Width = (.25f + .42f * Stream.flow) * (.68f + .32f * WeatherRandom(Stream.seed + I));
+            Line(Axis(Stream.drop(T)), Axis(Stream.drop(Tail)), Width,
+                 FLinearColor(.59f, .8f, .91f, .18f + .38f * Stream.flow),
+                 FLinearColor(.42f, .68f, .78f, .21f * Stream.flow));
+        }
+        Burst(Stream.ground, Stream.flow * (.55f + .45f * FMath::Min(1.f, Stream.depth / 12)),
+              Stream.phase, Stream.seed);
+    }
+
     // Thin trails behind wet tyres broaden into fans of ballistic droplets
     // in standing water. Reserve most of the shared quad budget for rain.
-    const int32 SprayLimit = Num + (Game.performanceMode ? 96 : 288) * 4;
+    const int32 SprayLimit = Num + (Sparse ? 96 : 288) * 4;
     for (const auto& Jet : Game.player.spray)
     {
         if (Num >= SprayLimit)
             break;
         if ((Jet.wheel - Game.scene.camera.Position.flat()).dot(Game.scene.camera.Forward.flat()) < .1f)
             continue;
-        const int32 Count = 2 + int32(Jet.strength * (Game.performanceMode ? 4 : 10));
+        const int32 Count = 2 + int32(Jet.strength * (Sparse ? 4 : 10));
         for (int32 I = 0; I < Count; ++I)
         {
             int32 Seed = Jet.seed * 31 + I * 109;
@@ -264,7 +315,8 @@ void FDhakaStage::DrawWeather()
             float Rise = (.023f + .19f * Jet.strength) * (.35f + .65f * WeatherRandom(Seed + 4));
             auto Point = [&](float T)
             {
-                return Axis(Dhaka::at(Jet.wheel + Drift * T, Jet.floor + .009f + 4 * Rise * T * (1 - T)));
+                return Axis(Dhaka::at(Jet.wheel + (Drift + W.wind * (.11f * T)) * T,
+                                      Jet.floor + .009f + 4 * Rise * T * (1 - T)));
             };
             FLinearColor Foam(.63f, .73f, .79f, (.23f + .54f * Jet.strength) * (1 - Age));
             Line(Point(Age), Point(FMath::Max(0.f, Age - .22f)), .35f + .62f * Jet.strength,

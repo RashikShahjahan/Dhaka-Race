@@ -1,5 +1,6 @@
 #pragma once
 #include "Walking.h"
+#include "Monsoon.h"
 #include "Match.h"
 #include <memory>
 
@@ -147,6 +148,8 @@ struct Scene
     float animationDt = 0;
     vector<Draw> draws{};
     vector<Fixture> lights{};
+    vector<Monsoon::Runoff> runoff{};
+    vector<Monsoon::Splash> splashes{};
     vector<int> release{};
     vector<Block*>& cachedRoads = city.cachedRoads;
     uint64_t roadFrame = 0;

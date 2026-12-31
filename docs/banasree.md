@@ -1629,3 +1629,32 @@ All eight 1440 × 900 Road 5 replays and both monsoon repeats met the frame-time
 | High | 15.62 | 21.38 | 20.09 | 23.78 | 22.11 |
 
 The first monsoon drives had three frames above 50 ms. M4 recorded 52.32 ms at frame 1117. High recorded 71.09 and 54.65 ms at frames 1326 and 1327, and switched to reduced effects twice during the route. Parts of the first series overlapped native tests and media conversion. On repeat, estimated background CPU fell from 17.6% to 5.9% on M4 and from 21.2% to 9.9% on High. The worst frames fell to 20.44 and 38.21 ms respectively. High kept full effects on the repeat. The cause of the intermittent stalls remains open.
+
+## G30 monsoon and water
+
+[See the profile comparison and motion clips](g30/index.html) · [Camera and water samples](g30/cameras.csv) · [Replay timings](g30/performance.csv) · [Reproduce the checks](../Unreal/README.md#g30-monsoon-and-water)
+
+### Where the water lands
+
+The inspection route includes the [G18 Old Dhaka evening view](g18-09-rain.jpg), Zindabahar Lane, Road 5, Gulshan, Hatirjheel and the [G25 crossing](g25/crossingRain-G25.jpg). The crossing uses the G14 Filter camera with normal traffic. The camera target on Zindabahar Lane measures 0 cm in dry weather and 16.30 cm during the storm. This is the game's drainage model. It does not measure street flooding in Dhaka. The narrow ochre contour marks the same 12 cm depth used for delivery access. On M4, the iron cover and the kerb still stand out against the blue water. At Hatirjheel the mirrored far bank gives way to a broken band of sky.
+
+At the canopy, the falling drops start at the two outer scallops. The nearby stream count includes other buildings within the view's collection radius. Each shoe impact stays at its original ground position for 0.34 seconds as the walker moves on. The sedan draws spray from four contact patches, including in reverse. The effects leave the simulation's wet clothing, traction, delivery rules and save fields unchanged.
+
+[Native checks](../Unreal/Tests/Banasree.cpp) cover the rain and dry routes, canopy outlets, shoe impact heights, wheel contact, kerb clearance and the tea purchase after reload. The [shared street test](../Unreal/Tests/Street.cpp) checks one moving sedan from a duplicated snapshot, then clears the spray when the next snapshot has no traffic. This is a local client test.
+
+### G30 packaged performance
+
+The first eight Mac replays matched G29 across **13,028 recorded frames**. The comparison included every CSV field except elapsed milliseconds and peak bytes. It covers replay state, traffic counts, people counts and camera transforms. These runs used a 16 GiB M4 at 1440 × 900. Walk includes outside stops and the return leg. Each cell gives walking and driving p95 in milliseconds.
+
+| Profile | Day | Sunset | Night | Monsoon |
+| --- | ---: | ---: | ---: | ---: |
+| M4 | 10.41 / 9.80 | 12.06 / 12.20 | 12.03 / 12.46 | 13.12 / 14.08 |
+| High | 15.35 / 14.89 | 19.55 / 21.15 | 19.48 / 19.40 | 21.91 / 21.93 |
+
+All eight met their profile budgets. Peak memory reached 4,024 MiB. Neither first monsoon run exceeded 33.33 ms outdoors, though High exceeded 16.67 ms on 418 walking and 275 driving frames. High kept full effects throughout the standard runs. A 72.48 ms M4 night driving frame occurred during native checks. Those checks overlapped the night and rain series.
+
+The first two High rain stress runs combined three background compression workers with native checks. Both entered reduced effects three times. The first had three outdoor stalls over 50 ms, all on foot, including 170.69 ms on the return. The second had one driving stall and one walking stall. The indoor counter also stalled on both runs, and dining took 151.38 ms on the second. The CSV separates walking and driving counts from route totals.
+
+After the native tests ended, the M4 night repeat peaked at 18.04 ms while driving. Neither rain repeat had a frame over 33.33 ms. The High rain repeat measured 21.21 ms walking and 21.80 ms driving at p95, with no switches to reduced effects. The repeats used the updated client with the long-frame heel strike correction and online spray. The last build changed only the inspection view of the crossing. The gallery uses the G19 recording from the first build, cut at 15–23 seconds and 80–88 seconds. Its 1,786 frames matched the High timing replay except for the extra junction shot marker and performance measurements.
+
+With just the three compression workers, the next two High rain runs recorded **zero frames over 50 ms**. Walking p95 was 25.34 and 26.26 ms, driving p95 was 25.26 and 24.15 ms. The worst intervals reached 47.17 and 38.43 ms. High switched to reduced effects seven and five times. Peak memory was 4,030 and 3,906 MiB. These runs met the budgets but still missed some 30 fps deadlines. The earlier stalls remain unexplained. All timed runs launched successfully.

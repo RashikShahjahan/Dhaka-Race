@@ -580,7 +580,7 @@ void FDhakaStage::UpdateStreetContact()
     constexpr int N = StreetContact::Side;
     if (!ContactMap.IsValid())
     {
-        ContactMap.Reset(UTexture2D::CreateTransient(N, N, PF_G8));
+        ContactMap.Reset(UTexture2D::CreateTransient(N, N, PF_R8G8));
         ContactMap->SRGB = false;
         ContactMap->Filter = TF_Bilinear;
         ContactMap->AddressX = ContactMap->AddressY = TA_Clamp;
@@ -655,11 +655,27 @@ void FDhakaStage::UpdateStreetContact()
                          M.size.Z * D.Z.flat().length() * .88f, .55f);
         }
     }
+    for (const auto& Stream : Game.scene.runoff)
+    {
+        const auto Ground = Stream.ground.flat();
+        Field->stamp(Ground, {1, 0}, .105f, .105f, Stream.flow * .83f, true);
+        Field->ring(Ground, Stream.phase, Stream.flow);
+    }
+    for (const auto& Splash : Game.scene.splashes)
+        Field->ring(Splash.ground.flat(), Splash.age, .32f + .68f * Splash.strength);
+    for (const auto& Jet : Game.player.spray)
+    {
+        V2 Wake = Jet.backward + Jet.outward * .52f;
+        float Length = .05f + .21f * Jet.strength;
+        Field->stamp(Jet.wheel + Wake * Length, Wake.unit(), .038f + .061f * Jet.strength,
+                     Length * 1.3f, Jet.strength, true);
+    }
     Material->SetVectorParameterValue(TEXT("ContactFrame"),
         FLinearColor(Field->centre.X, Field->centre.Y, 1.f / StreetContact::Span));
     static const FUpdateTextureRegion2D Region(0, 0, 0, 0, N, N);
     // The render thread owns this frame until the asynchronous upload finishes.
-    ContactMap->UpdateTextureRegions(0, 1, &Region, N, 1, Field->pixels.data(),
+    constexpr int Stride = sizeof(StreetContact::Pixel);
+    ContactMap->UpdateTextureRegions(0, 1, &Region, N * Stride, Stride, reinterpret_cast<uint8*>(Field->pixels.data()),
         [Field](uint8*, const FUpdateTextureRegion2D*) {});
 }
 

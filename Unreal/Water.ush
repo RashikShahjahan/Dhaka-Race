@@ -1,0 +1,33 @@
+// World metres on both the street and the lake. Keep the phase independent
+// of the current gust. Crossfade travelling waves instead of rotating the
+// entire pattern around the map origin when the wind changes direction.
+struct FWaterMotion
+{
+    float2 chop(float2 p, float2 wind, float time)
+    {
+        float2 phase = p*float2(29,37) + 1.6*sin(p.yx*float2(8,6));
+        float2 travel = time*float2(4.2,5.3);
+        return max(wind,0)*sin(phase-travel) + max(-wind,0)*sin(phase+travel);
+    }
+
+    // One bright bead, an expanding crest, then a softer echo. Keep each
+    // centre fixed until the wave has faded, even under a moving camera.
+    float3 drops(float2 p, float pixel, float rain, float time, float2 wind)
+    {
+        float2 grid = p*5.6;
+        float key = frac(52.982*frac(dot(floor(grid),float2(.06711,.00584))));
+        float clock = time*(1.23+.56*key)+7*key;
+        float age = frac(clock);
+        float2 impact = frac(key*float2(23.7,57.1)+floor(clock)*float2(.413,.627));
+        float2 delta = frac(grid)-.5-.22*(impact-.5)-wind*(.036*age);
+        float range = length(delta);
+        float width = .032+min(.055,pixel*3);
+        float ring = range-.335*age;
+        float crest = 1-smoothstep(.006,width,abs(ring));
+        float echo = 1-smoothstep(.004,width,abs(ring+.104));
+        float bead = (1-smoothstep(.01,.065,range))*(1-smoothstep(.025,.17,age));
+        float wave = (crest+.45*echo+bead)*rain*(1-age);
+        return float3(wave*delta/max(.01,range),wave);
+    }
+};
+FWaterMotion waterMotion;

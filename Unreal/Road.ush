@@ -34,9 +34,12 @@ float edge = w - abs(x);
 // Fade out before the boundary so distant tiles never repeat the footprints.
 float2 relative = (float2(world.y,-world.x) - ContactFrame.xy) * ContactFrame.z;
 float coverage = 1-smoothstep(.39,.495,max(abs(relative.x),abs(relative.y)));
-float contact = 1;
+float2 field = 0;
 if (ContactFrame.z > 0 && coverage > 0)
-    contact -= coverage * Texture2DSampleLevel(ContactMap,ContactMapSampler,relative+.5,0).r;
+    field = coverage * Texture2DSampleLevel(ContactMap,ContactMapSampler,relative+.5,0).rg;
+float contact = 1-field.r;
+float impact = field.g*detail;
+float2 bend = float2(ddx(impact),ddy(impact));
 
 // Two soft washes in world space, continuous through bends. Bias the
 // smaller lookup towards broad shapes so puddle edges don't sparkle.
@@ -230,32 +233,23 @@ if (!paving && gutter*detail > 0) {
     pool = max(pool,bank*flow);
 }
 
-// Each raindrop kicks up a bright bead, then an expanding ring and a
-// quieter echo. Re-seed its centre on impact, never during the wave.
+// Small impacts turn the sky and the mirrored image together. A tyre
+// wake or downpipe can wet a patch of paving without reporting a flood.
+pool = max(pool,impact*.81);
 float wave = 0;
 float2 ripple = 0;
-if (pool*rain*detail > .001) {
-    float2 grid = world*5.6;
-    float seed = frac(52.982*frac(dot(floor(grid),float2(.06711,.00584))));
-    float clock = FlowTime*(1.23+.56*seed)+7*seed;
-    float age = frac(clock);
-    float2 impact = frac(seed*float2(23.7,57.1)+floor(clock)*float2(.413,.627));
-    float2 delta = frac(grid)-.5-.25*(impact-.5);
-    float range = length(delta);
-    float width = .032+min(.055,pixel*3);
-    float ring = range-.335*age;
-    float crest = 1-smoothstep(.006,width,abs(ring));
-    float echo = 1-smoothstep(.004,width,abs(ring+.104));
-    float bead = (1-smoothstep(.01,.065,range))*(1-smoothstep(.025,.17,age));
-    wave = (crest+.45*echo+bead)*rain*detail*(1-age)*pool;
-    ripple = wave*delta/max(.01,range);
+if (pool*detail > .001) {
+    float3 drop = waterMotion.drops(world,pixel,rain,FlowTime,Wind.xy);
+    float2 chop = waterMotion.chop(world,Wind.xy,FlowTime);
+    ripple = pool*detail*(drop.xy+chop*(.11+.22*silt));
+    wave = pool*detail*(drop.z+.18*smoothstep(.24,.86,chop.x+chop.y));
 }
 RoadNormal = normalize(float3(slope*(1-pool)+.18*ripple,1));
 RoadRoughness = lerp(lerp(rough,paving ? .425 : .342,film),.157+.1*wave,pool);
 float facing = 1-saturate(abs(Eye.z));
 float sky = .16+.61*pow(facing,4);
 Reflection = pool*sky*(1-.85*Night)*float3(.106,.223,.306);
-Reflection += (wave+.24*shore+.84*current)*float3(.113,.178,.196)*(1-.71*Night);
+Reflection += (.94*impact+wave+.24*shore+.84*current)*float3(.113,.178,.196)*(1-.71*Night);
 
 // Use the shared mirrored view when available. A thin film stretches
 // night lights vertically, a full puddle keeps the sign shapes legible.
@@ -263,7 +257,7 @@ float coat = max(pool,film*(paving ? .4 : .68));
 if (MirrorEnabled > .5 && (pool > .001 || Night*coat > .001)) {
     float blur = lerp(.024,.004,pool);
     float2 mirrorUV = float2(ScreenUV.x,1-ScreenUV.y);
-    mirrorUV += blur*float2(.61*(bloom-.5),1.42*wash)+.012*ripple;
+    mirrorUV += blur*float2(.61*(bloom-.5),1.42*wash)+.012*ripple+.07*clamp(bend,-.18,.18);
     float2 border = min(mirrorUV,1-mirrorUV);
     float fade = smoothstep(0,.042,min(border.x,border.y));
     float3 lights = 0;
@@ -278,8 +272,14 @@ if (MirrorEnabled > .5 && (pool > .001 || Night*coat > .001)) {
     Reflection += lights*(dayWeight+nightWeight)*(.12+.69*pow(facing,3))*fade;
 }
 // Preserve the paint and kerb line through deep water and bright lamps.
-Reflection *= contact*(1-.48*silt)*(1-.64*marking);
+// The 12 cm delivery cutoff keeps a narrow ochre tide mark on both
+// profiles. Deep water has a cooler opaque wash inside the contour.
+float flood = smoothstep(11.6,12.4,depth);
+float contour = 4*flood*(1-flood)*detail;
+Reflection *= contact*(1-.65*silt)*(1-.81*marking);
+Reflection += contact*(1-marking)*contour*float3(.115,.084,.04)*(1-.6*Night);
 float3 wet = base*(1-.24*film-(paving ? .24 : .38)*pool);
 float3 water = lerp(float3(.073,.143,.172),float3(.045,.074,.092),silt);
-float tint = pool*(.34+.48*silt)*(1-.63*marking);
+water = lerp(water,float3(.032,.073,.101),.82*flood);
+float tint = pool*(.34+.48*silt)*(1-.82*marking);
 return contact*lerp(wet,water,tint);

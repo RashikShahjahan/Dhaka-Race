@@ -342,6 +342,9 @@ void StreetClient::draw(const Request& input)
     menus.ui = std::min(scene.screen.X / 1180, scene.screen.Y / 700);
     menus.labels.clear();
     menus.hits.clear();
+    // Snapshot traffic already includes the shared vehicles. Render its
+    // wheel contacts locally without applying the solo clothing effect.
+    game.player.updateSpray();
     scene.drawWorld();
     Canvas c{menus};
     float w = scene.screen.X / menus.ui, h = scene.screen.Y / menus.ui;

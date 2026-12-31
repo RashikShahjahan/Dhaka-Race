@@ -186,8 +186,24 @@ static constexpr int32 DistanceMinutes[][2] = {
 };
 static_assert(std::size(DistanceViews) == 2 * std::size(DistanceMinutes));
 
+// Keep the G18 evening and waterfront lenses. The third view looks
+// across a low link on Zindabahar Lane, from crown to flooded gutter.
+static constexpr FStreetView WaterViews[] = {
+    AtmosphereViews[8], AtmosphereViews[9],
+    {TEXT("Zindabahar Lane"), 507.1f, 9682.2f, .04f, 14, 33, .44f, true},
+    {TEXT("Road 5 awning"), 79.6f, 11.3f, .42f, 68, 6, .54f},
+    AtmosphereViews[0], AtmosphereViews[1],
+    // Use the G25 zebra crossing without its staged motorcycle queue.
+    AtmosphereViews[7], TrafficViews[4],
+};
+static constexpr int32 WaterMinutes[][2] = {
+    {1180,47260}, {970,67210}, {353200,69520}, {970,67210}
+};
+static_assert(std::size(WaterViews) == 2 * std::size(WaterMinutes));
+
 static TConstArrayView<FStreetView> StreetPassViews(int32 Pass)
 {
+    if (Pass == 30) return WaterViews;
     if (Pass == 22) return DistanceViews;
     if (Pass == 18) return AtmosphereViews;
     if (Pass == 17) return LifeViews;
@@ -321,7 +337,8 @@ bool FDhakaStage::StartLocal()
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
-    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG22")) ? 22 :
+    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG30")) ? 30 :
+                 FParse::Param(FCommandLine::Get(), TEXT("DhakaG22")) ? 22 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG18")) ? 18 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG17")) ? 17 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG16")) ? 16 :
@@ -1029,7 +1046,8 @@ void FDhakaStage::Tick(float Dt)
                     }
                     if (StreetPass >= 17)
                     {
-                        const auto* Minutes = StreetPass == 22 ? DistanceMinutes :
+                        const auto* Minutes = StreetPass == 30 ? WaterMinutes :
+                                              StreetPass == 22 ? DistanceMinutes :
                                               StreetPass == 18 ? AtmosphereMinutes : LifeMinutes;
                         Game.sim.clock = Minutes[Index / 2][ReplayCondition == TEXT("rain") ? 1 : 0];
                         Game.sim.weather = Dhaka::weatherAt(Game.sim.clock);
@@ -2636,6 +2654,12 @@ void FDhakaStage::Tick(float Dt)
                     const auto& C = Game.scene.camera;
                     const int32 Number = SmokeFrame / BuildingFrames;
                     File = FString::Printf(TEXT("G%d-%02d.png"), StreetPass, Number);
+                    if (StreetPass == 30)
+                    {
+                        const float Depth = Game.city.waterDepth(View.Target(), Game.sim.weather);
+                        UE_LOG(LogTemp, Display, TEXT("G30 view %d depth %.2f cm streams %d"),
+                               Number, Depth, int32(Game.scene.runoff.size()));
+                    }
                     if (StreetPass == 17)
                     {
                         const auto Kind = Dhaka::StreetGroup::Kind((Number - 1) / 2);

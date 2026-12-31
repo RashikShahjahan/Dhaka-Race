@@ -4,6 +4,18 @@
 
 *Concept art for [the graphics roadmap](../ROADMAP.md#graphics-roadmap). G1 established the palette and shop canopies. G2 brought in softer light and painted surfaces. G3 changed character shapes. G4 and G5 carried the rounded edges and painted details into buildings and transport. G6 extended them to the street and waterfront. G7 brought them indoors, down to the flower on a teacup. In G8, watch that cup change hands. In G9, look for the flower again on the phone and bag.*
 
+## G30 monsoon and water
+
+[Compare the two profiles and watch the walk and drive](g30/index.html) · [Replay notes and timings](banasree.md#g30-monsoon-and-water)
+
+| Zindabahar Lane · High | Zindabahar Lane · M4 |
+| --- | --- |
+| ![Rain rings break up the blue wash around an iron cover](g30/high-03.jpg) | ![The same tide line and kerb without the mirrored buildings](g30/m4-03.jpg) |
+
+The warm edge marks the 12 cm flood threshold. The water inside the line darkens towards indigo. Keep the cover, alternating kerb stones and lane paint visible through the wash. Judge the shape of the pool on M4 first. On High, reflections should move across the same shape.
+
+At Shital Tea House, leave the middle of the canopy clear for the cup. Two thin streams fall from the outer scallops. Underfoot, a few bright flecks rise from each landing as a ring spreads behind the shoe. At [Hatirjheel](g30/high-06.jpg), the smaller rain rings break up longer patches of colour moving with the wind.
+
 ## G29 vehicles
 
 | Lotus | River at sunset |

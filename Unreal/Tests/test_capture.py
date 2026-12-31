@@ -17,6 +17,7 @@ with patch.object(sys, 'path', [str(capture['ROOT']), *sys.path]):
     interiors = runpy.run_path(str(capture['ROOT'] / 'capture-g7.py'))
     from capture_views import district_records, verify_cameras
     distance = runpy.run_path(str(capture['ROOT'] / 'capture-g22.py'))
+    water = runpy.run_path(str(capture['ROOT'] / 'capture-g30.py'))
     air = runpy.run_path(str(capture['ROOT'] / 'capture-g18.py'))
     life = runpy.run_path(str(capture['ROOT'] / 'capture-g17.py'))
     skyline = runpy.run_path(str(capture['ROOT'] / 'capture-g16.py'))
@@ -28,6 +29,18 @@ with patch.object(sys, 'path', [str(capture['ROOT']), *sys.path]):
 
 
 class CaptureTest(unittest.TestCase):
+    def test_water_checks_depth_runoff_and_dry_views(self):
+        read = water['water_records']
+        dry = ''.join(f'G30 view {i} depth 0.00 cm streams 0\n' for i in range(1, 9))
+        flood = dry.replace('3 depth 0.00', '3 depth 12.00')
+        rain = flood.replace('4 depth 0.00 cm streams 0', '4 depth 0.00 cm streams 2')
+        self.assertEqual(read(dry, 'day')['Zindabahar Lane'], (0, 0))
+        self.assertEqual(read(rain, 'rain')['Road 5 awning'], (0, 2))
+        for log, condition in [(rain, 'day'), (flood, 'rain'), (rain.replace('12.00', '11.99'), 'rain'),
+                               (rain + rain, 'rain')]:
+            with self.assertRaises(ValueError):
+                read(log, condition)
+
     def test_resident_approach_checks_identity_blend_and_lods(self):
         with TemporaryDirectory() as folder:
             log = Path(folder) / 'Resident.log'

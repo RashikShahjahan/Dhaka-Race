@@ -117,7 +117,7 @@ if not edit.connect_material_expressions(local, '', sources['KitCM'], ''):
     raise RuntimeError('Cannot interpolate facade coordinates')
 
 paint_code = (root / 'Paint.ush').read_text()
-surface = shader(-300, 'Exterior finishes', paint_code + (root / 'Exterior.ush').read_text(), sources,
+surface = shader(-300, 'Exterior finishes', paint_code + (root / 'Water.ush').read_text() + (root / 'Exterior.ush').read_text(), sources,
                  types.CMOT_FLOAT3, outputs)
 connect(surface, 'BASE_COLOR')
 for pin in outputs:

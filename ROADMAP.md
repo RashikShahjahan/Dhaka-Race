@@ -2,7 +2,7 @@
 
 Dhaka Life is an open-ended, offline life simulator. Create one character, choose a home in Dhaka and decide how to spend the day. The city keeps moving while you sleep, work, visit friends or spend an afternoon driving around.
 
-**[G29 vehicles](docs/art-direction.md#g29-vehicles) is in the Mac build.** [Compare the fleet and watch a rickshaw ride](docs/g29/index.html). See how [Dhaka traffic counts shape the mix](docs/banasree.md#g29-vehicles). Recognizing a familiar resident and finding the tea shop without the HUD still need human playtests. [G30–G35](#graphics-development-order) continue the hand-painted look across the city. See [G1–G18](#graphics-history) for earlier work and measurements.
+**[G30 monsoon and water](docs/art-direction.md#g30-monsoon-and-water) is in the Mac build.** [Compare the flooded lane and waterfront](docs/g30/index.html) or see the [Road 5 measurements](docs/banasree.md#g30-monsoon-and-water). Recognizing a familiar resident and finding the tea shop without the HUD still need human playtests. [G31–G35](#graphics-development-order) continue the hand-painted look across the city. See [G1–G18](#graphics-history) for earlier work and measurements.
 
 Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation and controls, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
 
@@ -173,7 +173,7 @@ Aim for the visual polish of *The Legend of Zelda: Breath of the Wild* in a hand
 
 ### Graphics development order
 
-**Next up is G30, monsoon and water.** Use the G19 recordings and the [G24 and G25 comparison](docs/g25/day.mp4) to judge the street in motion. Keep the existing Unreal renderer, city bake and C++ simulation. Preserve controls, saves, interaction distances, traffic rules and shared online state throughout.
+**Next up is G31, interiors and night.** Use the G19 recordings and the [G24 and G25 comparison](docs/g25/day.mp4) to judge the street in motion. Keep the existing Unreal renderer, city bake and C++ simulation. Preserve controls, saves, interaction distances, traffic rules and shared online state throughout.
 
 #### G19 Banasree showcase
 
@@ -213,7 +213,7 @@ Review the whole route together after G23. Compare the new canopy with the [G18 
 
 | Phase | What to build | What to check in play |
 | --- | --- | --- |
-| G30 · Monsoon and water | Connect roof runoff, puddles, tyre spray, foot splashes and rippling reflections to rain, wind and water depth. | Compare [Old Dhaka in rain](docs/g18-09-rain.jpg), Road 5 and the waterfront. Flood depth and lane edges remain legible when reflections scale back. |
+| [G30 · Monsoon and water](Unreal/README.md#g30-monsoon-and-water) | Roof runoff, footfalls and tyres disturb puddles. Wind carries spray and breaks reflections on streets and open water. | [Compare Old Dhaka, Road 5 and Hatirjheel](docs/g30/index.html). Follow the 12 cm flood line and lane edges with and without mirrored reflections. |
 | G31 · Interiors and night | Shape pools of light around counters, apartment windows and street lamps. Let warm light spill onto the pavement and fade at closing. | Enter and leave a shop after dark. Check faces, food, steps and passing traffic through the exposure change. |
 | G32 · Crowd composition | Vary clothing groups, stride timing, idle gestures and the spacing of visible groups within their existing paths. | Watch a school rush and an evening adda. Keep doors, crossings and the serving gesture visible while preserving simulated attendance and routes. |
 | G33 · Camera and composition | Refine shoulder framing, obstruction handling and transitions between walking, conversations and vehicles. | Repeat G19 with both shoulders and the HUD on and off. Walls, umbrellas and nearby heads should clear the view smoothly. Retain player camera control. |
