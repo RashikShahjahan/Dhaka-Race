@@ -8,7 +8,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 capture = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'capture-g1.py'))
 with patch.object(sys, 'path', [str(capture['ROOT']), *sys.path]):
@@ -30,6 +30,7 @@ with patch.object(sys, 'path', [str(capture['ROOT']), *sys.path]):
     rig = runpy.run_path(str(capture['ROOT'] / 'capture-g26.py'))
     camera = runpy.run_path(str(capture['ROOT'] / 'capture-g33.py'))
     showcase = runpy.run_path(str(capture['ROOT'] / 'capture-g19.py'))
+    polish = runpy.run_path(str(capture['ROOT'] / 'capture-g35.py'))
 
 
 class CaptureTest(unittest.TestCase):
@@ -104,6 +105,55 @@ class CaptureTest(unittest.TestCase):
                 showcase['compare'](before, [after[0], dict(after[1], **{key: 'changed'})])
         with self.assertRaisesRegex(ValueError, 'lengths'):
             showcase['compare'](before, after[:1])
+
+    def test_stream_retains_no_jpeg_backlog_and_rejects_missing_frames(self):
+        game = Mock()
+        game.poll.return_value = 0
+
+        def encode(folder, rows, *, source, **options):
+            return [source(i) for i in rows]
+
+        with TemporaryDirectory() as tmp, patch.dict(polish['G19'], encode=encode):
+            folder = Path(tmp)
+            for i in (1, 2):
+                (folder / f'{i:04d}.jpg').write_bytes(bytes([i]))
+            with patch('shutil.disk_usage') as usage:
+                usage.return_value.free = 0
+                with self.assertRaisesRegex(RuntimeError, 'space'):
+                    polish['stream_movie'](game, folder, folder, [1])
+                self.assertTrue((folder / '0001.jpg').exists())
+                usage.return_value.free = 1024**3
+                (folder / '0101.jpg').touch()
+                with self.assertRaisesRegex(RuntimeError, 'Slow encoder'):
+                    polish['stream_movie'](game, folder, folder, [1])
+                (folder / '0101.jpg').unlink()
+                self.assertEqual(polish['stream_movie'](game, folder, folder, [1, 2]),
+                                 [bytes([1]), bytes([2])])
+                self.assertFalse(list(folder.iterdir()))
+                with self.assertRaisesRegex(RuntimeError, 'Missing frame'):
+                    polish['stream_movie'](game, folder, folder, [3])
+
+    def test_movie_schedule_uses_previous_leg_and_rejects_missing_steps(self):
+        with TemporaryDirectory() as tmp, patch.dict(polish['G19'], SHOTS=['junction', 'driver']):
+            timing = Path(tmp) / 'frames.csv'
+            corner = ''.join(f'{i},corner,\n' for i in range(1, 157))
+            timing.write_text('frame,leg,shot\n' + corner + '157,drive,driver\n158,drive,\n')
+            rows = polish['schedule'](timing)
+            self.assertEqual(rows[155]['shot'], 'junction')
+            self.assertEqual([rows[i]['step_s'] for i in (0, 155, 156, 157)],
+                             ['0.0500', '0.1000', '0.1000', '0.0500'])
+            timing.write_text('frame,leg,shot\n' + corner + '158,drive,driver\n')
+            with self.assertRaisesRegex(ValueError, 'Unexpected frame'):
+                polish['schedule'](timing)
+
+    def test_comparison_realigns_each_cut_after_a_longer_walk(self):
+        walk = dict(step_s='0.1000', shot='')
+        gate = dict(walk, shot='gate')
+        seat = dict(step_s='0.0500', shot='driver')
+        turn = dict(seat, shot='drive')
+        chapters = polish['chapters']
+        self.assertEqual(chapters([gate, walk, seat, turn]), dict(gate=0, driver=.2, drive=.25))
+        self.assertEqual(chapters([gate, seat, turn]), dict(gate=0, driver=.1, drive=.15))
 
     def test_camera_allows_shoulder_motion_and_rejects_hud_or_route_drift(self):
         verify = camera['verify']

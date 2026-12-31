@@ -284,13 +284,49 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G35 final polish
+
+[Compare Road 5 in motion](../docs/g35/index.html) · [Frame times](../docs/g35/performance.csv) · [Full-day checks and open issues](../docs/banasree.md#g35-final-polish)
+
+The first occupied row now reserves space for side displays before assigning shutters. A second display uses the other finish in the district kit. The shell, entrances and traffic footprints stay fixed. [World.cpp](Source/DhakaLife/World.cpp) limits the apparent size of a tall building at the edge of a pitched view. Nearby fittings enter at 235–270 projected pixels, staggered by lot, within the same 14-unit radius.
+
+[Stage.cpp](Source/DhakaLife/Stage.cpp) expands terrain from the water mask directly into the upload, avoiding a second 64 MiB RGBA array. Instanced draws resolve one material per batch. Patches skip runs of eight or more unchanged transforms between edits. On a drive, [StreetDetail.h](Source/DhakaLife/StreetDetail.h) looks four units ahead and picks at most one road owner for mesh and collision preparation per frame. The usual 150-tile cache handles turns and evictions.
+
+The sun keeps two cascades on M4 and three on High. Temporary reductions leave their boundaries in place. A return to reduced effects within 180 street samples doubles the recovery window up to 480 fast frames. On High this drops the maximum rain streak candidates per cell from 173 to 90. M4 keeps 67. Shop lighting, tyre contact, the river view on High and the saved render scale retain their existing rules.
+
+Run the following in this directory with new output folders. The comparison commands use the original G19 and G34 recordings kept locally. Skip those commands if the raw references are unavailable. The checked-in review includes the resulting films, checkpoints and package hashes.
+
+```sh
+./test-native.sh
+./test-native.sh --g1
+./test-native.sh --g10
+./test-native.sh --traffic
+./test-native.sh --g17
+./test-native.sh --m1
+./test-native.sh --m5
+python3 -m unittest Tests.test_bake.BakeTest.test_streetscape Tests.test_pavement Tests.test_capture Tests.test_canopy Tests.test_shopfronts
+./build-mac.sh --package
+python3 capture-g15.py --output Saved/G35/high
+python3 capture-g15.py --profile M4 --output Saved/G35/m4
+python3 capture-g1.py --shoulders --output Saved/G35/timing
+python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --repeat 2 --output Saved/G35/load
+python3 capture-g1.py --shoulders --profile M4 --condition rain --output Saved/G35/repeat
+python3 capture-g35.py Saved/G35 --timing Saved/G34/final/timing
+python3 capture-g35.py Saved/G35/motion
+python3 capture-g35.py Saved/G35/motion --compare Saved/G19/after
+```
+
+The recorder needs FFmpeg and the completed `timing` directory next to `motion`. It streams the replay into 960 × 600 films, retaining full-frame checkpoint JPEGs and isolated frame logs. Recording stops if the encoder falls 100 frames behind or free space drops below 128 MiB. Move the incomplete take aside before retrying. The recorder skips finished takes from the same package.
+
+Two extra recordings show normal right-shoulder play with the HUD on in M4 daylight and High rain. The short films align the door, gate, handoff, junction, driver and turn independently. Check [the checkpoint table](../docs/g35/checkpoints.csv) for timing and camera changes across generations. Use the separate timed runs for frame pacing.
+
 ### G34 neighbourhood rollout
 
 [Play the eight-view test](../docs/g34/index.html) · [Camera records](../docs/g34/cameras.csv) · [City and performance checks](../docs/banasree.md#g34-neighbourhood-rollout)
 
 [Streetscape.cpp](Source/DhakaLife/Streetscape.cpp) pairs each pavement profile with a facade kit and a share of eligible buildings. The district name picks the dominant finish. A hash of the lot position selects the building and sometimes the alternate colour. The nearest district is the same one used for local trade windows. The [baker](streetscape.py) exports ten shared meshes in slots 611–620. They reuse the frontage material and instancing path. The flowers on hedges and the brass lilies on lake rails stay inside the original site bounds.
 
-[World.cpp](Source/DhakaLife/World.cpp) attaches the pieces at the first upper floor on nearby buildings. It uses the existing wall detail cutoff of 235 projected pixels and 14 street units. The visible elevations share the same finish. Hand-fitted roof kits, minarets, scaffolds and weathered plaster keep their own detailing. Mirpur and Dhanmondi keep their front displays. At a Local guide entrance, leave the entire sloping canopy clear. A window box can move up the wall, but cloth on a fixed gallery rail must give way to the canopy.
+[World.cpp](Source/DhakaLife/World.cpp) attaches the pieces at the first upper floor on nearby buildings. In G34 the wall detail cutoff was 235 projected pixels and 14 street units. All visible elevations shared the same finish. Hand-fitted roof kits, minarets, scaffolds and weathered plaster keep their own detailing. Mirpur and Dhanmondi keep their front displays. At a Local guide entrance, leave the entire sloping canopy clear. A window box can move up the wall, but cloth on a fixed gallery rail must give way to the canopy.
 
 Run these checks from this directory. Use new output folders on repeat runs.
 

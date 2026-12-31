@@ -183,7 +183,7 @@ struct Scene
     void drawVehicle(int model, V2 point, V2 dir, float scale, const Driver& driver, int riders,
                      bool roadsideStop = false, bool riverPanel = false);
     void drawBuilding(const Site& lot, BuildingPlan plan, int level, float pixels, bool fittings, int site = -1);
-    void drawWallFittings(const Site& site, Draw shell, Streetscape style, unsigned seed, int stories = 2);
+    void drawWallFittings(const Site& site, Draw shell, Streetscape style, unsigned seed, int stories = 2, int occupiedBays = 0);
     void drawNature(const Site& s, Draw support);
     void drawWorld();
     void street();

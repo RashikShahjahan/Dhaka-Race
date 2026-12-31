@@ -1017,12 +1017,50 @@ static void checkWalkerPoses()
     assert(pose() == -1);
 }
 
+static void checkStreetRendering()
+{
+    // Compare the upload against the old top-down expansion followed by a flip.
+    uint8_t mask[] = {65, 66, 148, 149}, pixels[16]{};
+    for (int y = 0; y < 2; ++y)
+        terrainRow(pixels + y*8, mask, 2, y);
+    const Tint colours[] = {rgb(0xd7c7af), rgb(0x699d63), rgb(0x699d63), rgb(0x389996)};
+    for (int i = 0; i < 4; ++i)
+    {
+        int noise = int((uint32_t(i)*2654435761u) >> 28) - 8;
+        auto p = pixels + 4*(i ^ 2);
+        assert(p[0] == colours[i].R + noise && p[1] == colours[i].G + noise &&
+               p[2] == colours[i].B + noise && p[3] == 255);
+    }
+    vector<std::pair<int, int>> patches;
+    auto patch = [&](int start, int count) { patches.emplace_back(start, count); };
+    patchInstances(0, [](int) { return false; }, patch);
+    patchInstances(50, [](int) { return true; }, patch);
+    assert(patches.empty());
+    patchInstances(50, [](int i) { return i != 0 && i != 3 && i != 49; }, patch);
+    assert((patches == vector<std::pair<int,int>>{{0,4}, {49,1}}));
+
+    std::map<std::pair<int, int>, Block> blocks;
+    Block a, b;
+    blocks[{3,0}].roadOwners = {&a, &b};
+    assert(!nextRoadTile(blocks, {8,1}, {1,0}, 1));
+    assert(!nextRoadTile(blocks, {15,1}, {-1,0}, 1));
+    assert(nextRoadTile(blocks, {15,1}, {1,0}, 1) == &a);
+    a.road = 1000;
+    assert(nextRoadTile(blocks, {15,1}, {1,0}, 1) == &b);
+    b.road = 1001;
+    assert(!nextRoadTile(blocks, {15,1}, {1,0}, 1));
+    blocks[{-5,-3}].roadOwners = {&a};
+    a.road = 0;
+    assert(nextRoadTile(blocks, {-15,-1}, {-1,-1}, 4) == &a);
+}
+
 int main(int argc, char** argv)
 {
     assert(argc == 3);
     checkObstruction();
     checkTravel();
     checkWalkerPoses();
+    checkStreetRendering();
     // A 100 ms walking step can arrive in a 30 ms rendered frame. Never
     // carry work across a real hitch, a backwards clock or a long jump.
     assert(reuseStreetFrame(.03, .1f));
@@ -1060,8 +1098,16 @@ int main(int argc, char** argv)
     for (int i = 0; i < 20; ++i)
         load.sample(.035);
     assert(load.busy);
-    load.sample(0);
+    for (int i = 0; i < 239; ++i)
+        load.sample(.016);
+    assert(load.busy);
+    load.sample(.016);
     assert(!load.busy);
+    for (int i = 0; i < 4; ++i)
+        load.sample(.035);
+    assert(load.busy && load.recovery == 480);
+    load.sample(0);
+    assert(!load.busy && load.recovery == 120);
     for (bool shoulders : {false, true})
         for (const char* condition : {"day", "sunset", "night", "rain"})
             replay(argv[1], argv[2], condition, shoulders);

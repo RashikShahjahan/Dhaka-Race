@@ -1,4 +1,5 @@
 #include "Banasree.h"
+#include "StreetDetail.h"
 #include <cassert>
 #include <iostream>
 #include <stdexcept>
@@ -18,6 +19,7 @@ struct Day
     V2 parked{};
     int parkingTime = 0;
     int paidFare = 0;
+    int warmed = 0, demand = 0, burst = 0;
 
     void key(int k) { g.event({1440, 900, 1, k}); }
 
@@ -28,7 +30,29 @@ struct Day
         r.Vertical = vertical;
         r.Horizontal = horizontal;
         r.Sprint = sprint;
+        int previous = g.city.nextRoad;
+        V2 from = a.center;
         g.tick(r);
+        if (a.driving && !a.previewing && !g.scene.camera.Ortho)
+        {
+            // Model the Mac renderer's one-owner warmup without invoking
+            // Unreal. A cold cache, sudden zoom or teleport can still miss.
+            int onDemand = g.city.nextRoad - previous;
+            demand += onDemand;
+            V2 motion = a.center - from;
+            int built = onDemand;
+            if (motion.length() > .0001f && motion.length() < 1.f)
+                if (Block* tile = nextRoadTile(g.city.blocks, a.center, motion, a.zoom))
+                {
+                    assert(!tile->road);
+                    g.city.roadMesh(*tile);
+                    tile->lastDraw = g.city.roadFrame - 1;
+                    g.city.cachedRoads.push_back(tile);
+                    ++warmed;
+                    ++built;
+                }
+            burst = std::max(burst, built);
+        }
         if (g.notices.news.find("Dinner tonight") != string::npos)
             invited = true;
     }
@@ -622,6 +646,9 @@ struct Day
         assert(day ? g.sim.weather.rain > .9f : g.sim.weather.rain == 0);
         int departure = g.sim.clock;
         drive();
+        std::cout << "G35 road tiles prepared " << warmed << ", on demand " << demand
+                  << ", most in one driving tick " << burst << std::endl;
+        assert(warmed > 0 && demand == 0 && burst == 1);
         note("drive minutes " + to_string(parkingTime - departure));
         afternoon();
         home();

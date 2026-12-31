@@ -579,6 +579,8 @@ void FDhakaStage::SetupWorld()
         Sun->SetForwardShadingPriority(1);
     Sun->SetLightSourceSoftAngle(2.4f);
     Sun->SetShadowBias(.26f);
+    Sun->SetCascadeTransitionFraction(.16f);
+    Sun->SetShadowDistanceFadeoutFraction(.22f);
     Sun->ContactShadowLength = .028f;
     Sun->ContactShadowCastingIntensity = .56f;
     Sun->RegisterComponent();
@@ -1007,6 +1009,13 @@ void FDhakaStage::ApplyDisplaySettings()
     StreetLoad.sample(Street && !Replay.showcase ? FApp::GetDeltaTime() : 0.);
     if (!AppliedPercent || Game.performanceMode != SavedPerformance)
         UE_LOG(LogTemp, Display, TEXT("Dhaka performance mode %s"), Game.performanceMode ? TEXT("on") : TEXT("off"));
+    // Keep the cascade boundaries fixed through temporary load changes.
+    // Redistributing the maps moves every shadow edge in the view at once.
+    if (!AppliedPercent || Game.performanceMode != SavedPerformance)
+    {
+        Sun->SetDynamicShadowDistanceMovableLight(Game.performanceMode ? 3500 : (PLATFORM_MAC ? 5200 : 9500));
+        Sun->SetDynamicShadowCascades(Game.performanceMode ? 2 : 3);
+    }
     const bool Fast = Game.performanceMode || StreetLoad.busy;
     if (!AppliedPercent || Fast != ReducedEffects)
     {
@@ -1014,10 +1023,6 @@ void FDhakaStage::ApplyDisplaySettings()
         auto& Post = Camera->GetCameraComponent()->PostProcessSettings;
         Post.ScreenSpaceReflectionIntensity = Fast ? 0.f : 62.f;
         Post.BloomIntensity = Fast ? 0.f : .24f;
-        // The perspective street only draws out to 42 units. Allow room
-        // for the camera offset and fade, keeping all three High cascades.
-        Sun->SetDynamicShadowDistanceMovableLight(Fast ? 3500 : (PLATFORM_MAC ? 5200 : 9500));
-        Sun->SetDynamicShadowCascades(Fast ? 2 : 3);
         UE_LOG(LogTemp, Display, TEXT("Dhaka reduced effects %s"), Fast ? TEXT("on") : TEXT("off"));
     }
     if (Game.renderScale != SavedScale || Game.performanceMode != SavedPerformance)

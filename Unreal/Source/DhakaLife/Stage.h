@@ -167,6 +167,7 @@ class FDhakaStage
     TMap<int32, FGeometry> Meshes;
     TArray<int32> StreetMeshes, StreetTextures;
     TArray<Dhaka::Block*> StreetRoads;
+    Dhaka::V2 PreviousStreetPosition{};
     bool StreetQueued = false;
     void PrepareStreet(bool Loading = false);
     TMap<int32, TStrongObjectPtr<UMaterialInterface>> Materials;

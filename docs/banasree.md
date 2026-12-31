@@ -1834,3 +1834,59 @@ Of 9,412 outdoor intervals, 2,731 exceeded 16.67 ms, nine exceeded 33.33 ms and 
 The isolated M4 daylight repeat had no stalls. Walking and driving p95 were 13.38 and 11.16 ms, with estimated background CPU use at 7%, down from 19%. This repeat cannot isolate the source of the earlier stalls.
 
 Both High monsoon runs with three background compression workers met the profile budgets. Peak memory was 4,041 MiB. The first run had 13 stalls over 50 ms, including 11 during the drive. The second had five stalls, including a **199 ms driving frame**. Walking and driving p95 were 28.35 / 35.96 ms on the first run and 26.55 / 25.93 ms on the second. Keep monsoon driving under load in the G35 review.
+
+## G35 final polish
+
+[Watch G19 and both G35 profiles](g35/index.html) · [Camera checkpoints](g35/checkpoints.csv) · [Frame times](g35/performance.csv) · [Package hashes](g35/builds.json) · [Reproduce the checks](../Unreal/README.md#g35-final-polish)
+
+### The trip to Hatirjheel
+
+The dry and rainy [full-day trips](../Unreal/Tests/Day.cpp) both passed. After buying tea for Tk 20, the player exchanged numbers, parked at the lake, had dinner with the guest, bought groceries and returned home. Reloading at 06:00 restored the parked sedan, contact and dinner record, pantry and wallet. The player had Tk 862 after the dry trip and Tk 957 after the wet one. New solo and household saves also passed the [native checks](../Unreal/Tests/Native.cpp).
+
+The busiest driving step used to request **nine new road meshes at once**. Each also needs a collision surface in Unreal. With a four-unit look ahead, both trips prepared 93 tiles one at a time. Neither drive needed another tile on demand. With preparation disabled the same trips requested 92 tiles each, so one speculative tile went unused. The logged events and final rainy save matched. This test counts mesh builds in native code. It cannot attribute a specific Metal frame stall to collision work.
+
+### Citywide checks
+
+The G34 side displays could share a window with a roller shutter. Checking the projected bounds of both fittings on the wall found 257,820 potential intersections across the two viewing directions. A display now reserves the two bays on its half of the first row. The [new survey](../Unreal/Tests/Native.cpp) checked all **266,270 side displays** and found zero shutter overlaps. All 17,980 double displays used two distinct finishes from the same district kit. These are geometric checks from both sides of each lot, so a display can be counted even if a neighbouring wall hides it in play.
+
+All 201 spawns, 450 apartment entrances and 600 approaches to the 300 Local guide storefronts passed. Across the spawns the sampled street models fell from 10.84 million triangles in G34 to 10.63 million with the revised distance calculation. The full-detail reference stayed at 44.44 million. The survey counts selected scenery meshes, excluding people and roads.
+
+Walks and drives in daylight and rain passed in Banasree, Old Dhaka, Gulshan and Hatirjheel. All [16 district camera records](g34/cameras.csv) matched between G34 High, G35 M4 and G35 High, including clock, rain, traffic, position and direction. Traffic, street groups and shared city tests passed.
+
+### G35 packaged performance
+
+The Mac game and editor targets compiled. Xcode staged and signed the updated executable with the existing cooked packages and city archive. Both application signatures verified. The package data and city matched the prior build by SHA-256. The Mac had limited disk space. An initial movie export ran out of space copying JPEGs after the game finished. The [recorder](../Unreal/capture-g35.py) now feeds completed frames directly to FFmpeg and removes the temporary JPEGs as it goes. It checks the frame schedule against the completed replay. Its resource guards stopped one M4 daylight HUD take and both initial sunset takes. All three retries finished. These interruptions were confined to recording.
+
+The table gives **walking / driving p95 in milliseconds** at 1440 × 900 on a 16 GiB Apple M4. M4 uses 75% scene resolution and High uses 100%. All eight standard launches finished within the [profile budgets](#provisional-budgets-for-the-next-graphics-pass). The 13,028 standard steps matched G34 on every logged field except timing and peak memory. Standard runs peaked at 3,863 MiB on M4 and 4,024 MiB on High. The separate M4 rain repeat reached 3,896 MiB. High entered reduced effects once in rain. M4 uses reduced effects throughout.
+
+| Profile | Day | Sunset | Night | Monsoon |
+| --- | ---: | ---: | ---: | ---: |
+| M4 | 10.91 / 10.35 | 13.43 / 11.78 | 11.47 / 10.92 | 12.36 / 10.63 |
+| High | 16.00 / 14.24 | 19.93 / 23.21 | 18.11 / 19.45 | 23.71 / 23.45 |
+
+Compared with the [G34 runs](g34/performance.csv), whole-route p95 fell in all eight conditions. Median frame time also fell in seven. The exception was High rain, where the median rose from 14.55 to 15.84 ms while p95 fell from 24.17 to 23.32 ms. High spent fewer intervals with reduced effects in that run. Background CPU use varied between builds, especially in M4 daylight.
+
+Of 4,706 outdoor intervals per profile, M4 exceeded 16.67 ms 30 times and 33.33 ms twice. High exceeded those thresholds 1,638 and five times respectively. The only standard frame above 50 ms was **64.98 ms** while driving in M4 rain at frame 1,026. An isolated repeat peaked at 18.99 ms with estimated background CPU use down from 13.43% to 6.67%. The [full table](g35/performance.csv) includes route and leg medians, p95, maxima, threshold counts and host load. All eleven timing launches succeeded on the first attempt.
+
+| High monsoon | Walk p95 | Drive p95 | Over 50 ms on foot / driving | Reduced effects intervals | Peak MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Standard | 23.71 | 23.45 | 0 / 0 | 1 | 4,024 |
+| Three workers · first | 25.69 | 26.17 | 2 / 0 | 5 | 3,880 |
+| Three workers · second | 26.94 | 22.66 | 0 / 0 | 6 | 3,944 |
+
+Two frames on the approach to the car took **135.65 and 94.24 ms** in the first loaded pass. The repeat had no stalls above 50 ms. Neither drive stalled under load, compared with 11 and one driving stalls in G34. Estimated background CPU use was also lower at 37% and 38%, compared with 44% and 40% in G34. The number of switches to reduced effects increased under load. These runs cannot isolate the effect of the renderer changes or establish uninterrupted 30 fps.
+
+### G35 footage and player feedback
+
+[Watch G19 High beside G35 M4 and High](g35/index.html) in daylight, sunset, night and rain. Each film shows six four-second scenes at scripted speed. The [checkpoint table](g35/checkpoints.csv) gives the event times in the original recordings. G19 took one more walking step at the corner in daylight and six more at night. Each cut therefore starts two seconds before its own event. Of 52 checkpoints, camera positions changed at 22 and traffic counts at 23 since G19. Both G35 profiles matched each other across all 6,514 steps apart from profile, render scale and peak memory. These films show how the trip changed across the full graphics pass. The [package hashes](g35/builds.json) identify the builds.
+
+At the gate, the G19 trees have rounded crowns with a largely unbroken pavement below. On both G35 profiles, gaps between branches let light through onto paving repairs and drains. At sunset both builds frame the cup against the teal screen. At night the shop sign lights up and pedestrians pass in front of the counter. The outdoor handoff is absent from the night cut in all three views. At the rainy junction the player’s head covers less of the crossing, but passing umbrellas still hide the upper part of the view. In the Old Dhaka captures, umbrellas can obscure the stall fronts under the awnings.
+
+The [M4 drive](g35/hud-day.jpg) keeps the road between the speed prompt and minimap. In the [High handoff](g35/hud-rain.jpg), the Enter and Talk prompts sit below the saucer and both faces. These are checks of the recorded game. The playtest form under the films downloads notes locally. A browser test checked playback, scene changes, weather, profile views and the notes download at widths of 390 and 1,440 pixels.
+
+| Profile | Player feedback still needed |
+| --- | --- |
+| M4 | No player reports yet. Check whether a player can find the tea stall without prompts and follow the turn past the trees. |
+| High | No player reports yet. Check recognition of a familiar resident in rain and whether a pause or umbrella hides a turn. |
+
+On both profiles, try the [eight street views](g34/index.html) before revealing their names. Recognition and navigation remain open until players try them.

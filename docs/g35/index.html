@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Road 5, revisited · Dhaka Life</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1690px;padding:2.5vw 4vw 3rem;color:#262539;background:#fff6e4;font:16px/1.5 system-ui}
+header,footer,nav,.toolbar,.modes,.row{display:flex;align-items:center;flex-wrap:wrap;gap:.55rem}
+header,.toolbar{justify-content:space-between}
+header{border-top:4px solid #116354;padding-top:.9rem}
+header,b{letter-spacing:.12em;font-weight:700;text-transform:uppercase;font-size:.78rem;color:#116354}
+a{color:#116354;text-underline-offset:.18em}
+h1{font:normal clamp(2.6rem,5.3vw,5rem)/1.1 Georgia,serif;margin:.35em 0 .15em}
+p{margin:.5em 0 1.2em;max-width:78ch}
+button,select,input{font:inherit;cursor:pointer;color:inherit}
+button,select{padding:.36rem .8rem;background:transparent;border:1px solid #9d9079;border-radius:1.3rem}
+button:hover{border-color:#116354}
+button[aria-pressed=true],button[aria-current=true],#play{background:#116354;color:white;border-color:#116354}
+#play{min-width:5.4em}
+#window{width:100%;overflow:hidden;background:#25253c;aspect-ratio:24/5;border-radius:.5rem}
+video{display:block;width:100%}
+#window.single{aspect-ratio:8/5;max-width:900px;margin:auto}
+.single video{width:300%;transform:translateX(var(--offset))}
+#labels{display:grid;grid-template-columns:repeat(3,1fr);margin:.8rem 0 .3rem;text-align:center}
+#labels[hidden]{display:none}
+#window.single{margin-top:.8rem}
+.row{margin:.85rem 0;font-variant-numeric:tabular-nums}
+input{flex:1;min-width:4em;accent-color:#116354}
+nav{display:grid;grid-template-columns:repeat(6,1fr)}
+nav button{border-radius:.4rem}
+#note{margin:.8em 0 1.4em}
+details,footer{padding:1rem 0;border-top:1px solid #bdaf97}
+summary{cursor:pointer;font-weight:600}
+textarea{width:100%;min-height:6em;padding:.8em;background:#fffbf2;color:inherit;border:1px solid #9d9079;font:inherit}
+footer{gap:1.25em}
+@media(max-width:800px){nav{grid-template-columns:repeat(3,1fr)}button,select{font-size:.9rem;padding:.35rem .6rem}
+.modes{gap:.28rem}#labels b{font-size:.62rem;letter-spacing:.03em}.toolbar{gap:.7rem}header{padding-top:.5rem}}
+</style>
+<header>Dhaka Life &nbsp; / &nbsp; G35 <span>Banasree &nbsp; · &nbsp; Road 5</span></header>
+<h1>Road 5, revisited</h1>
+<p>Walk to Shital Tea House and drive past Avenue 03. Choose a view to enlarge it or watch all three together. Each four-second cut centres on the same event.</p>
+<div class="toolbar">
+<div class="modes" role="group" aria-label="View">
+<button aria-pressed="true">All three</button>
+<button aria-pressed="false">G19 High</button>
+<button aria-pressed="false">G35 M4</button>
+<button aria-pressed="false">G35 High</button>
+</div>
+<label>Conditions &nbsp;<select id="weather">
+<option value="day">Daylight</option><option value="sunset">Sunset</option>
+<option value="night">Night</option><option value="rain">Monsoon</option>
+</select></label>
+</div>
+<div id="labels"><b>G19 · High</b><b>G35 · M4</b><b>G35 · High</b></div>
+<div id="window"><video playsinline muted preload="auto" src="day.mp4" aria-label="Three views of the Road 5 journey"></video></div>
+<div class="row">
+<button id="play">Play</button>
+<input type="range" min="0" max="24" step=".05" value="0" aria-label="Time in seconds">
+<output>0:00 / 0:24</output>
+</div>
+<nav aria-label="Jump to a scene">
+<button data-note="Follow the gap between the door frame and the player’s head.">Flat door</button>
+<button data-note="Look for the striped canopy between the trunks as the view opens out.">Gate</button>
+<button data-note="Follow the saucer and both faces against the shop screen." data-night="Watch the lit sign above the passing crowd. The outdoor handoff is absent at night.">Tea stall</button>
+<button data-note="Watch the upper windows and shadows as the junction comes into view.">Junction</button>
+<button data-note="Check the kerb and approaching traffic through the windscreen.">Driver’s seat</button>
+<button data-note="Watch the trees, wheels and lane markings as the car turns.">Drive</button>
+</nav>
+<p id="note"></p>
+<details>
+<summary>Record a playtest</summary>
+<p>Try the game before watching the films. With the HUD hidden, could you find the stall and recognise a familiar face? Could you follow the turn from the car? Note any obstruction, sudden detail change or pause, with the weather and location. Feedback stays on this device.</p>
+<label>G35 · M4<textarea id="m4"></textarea></label>
+<label>G35 · High<textarea id="high"></textarea></label>
+<button id="save">Download notes</button>
+</details>
+<details>
+<summary>How to read the comparison</summary>
+<p>The original G19 High recording is on the left. G35 M4 renders the scene at 75% and G35 High at 100% of 1440 × 900. Both use the same driving and walking script. Camera positions, traffic and crowds changed since G19.</p>
+<p>These silent films use scripted time. Loading a frame for capture can stall the game, so the timing data comes from separate runs. The G19 script briefly cuts to the driver’s seat on all three recordings.</p>
+</details>
+<footer><a href="../banasree.md#g35-final-polish">Playtest results</a><a href="performance.csv">Frame times</a>
+<a href="checkpoints.csv">Camera records</a><a href="builds.json">Builds</a><a href="../g34/index.html">Neighbourhood test</a></footer>
+<script>
+const $=s=>document.querySelector(s)
+const film=$('video'), slider=$('input'), play=$('#play'), view=$('#window')
+const scenes=[...document.querySelectorAll('nav button')]
+const modes=[...document.querySelectorAll('.modes button')]
+function update(){
+  const t=film.currentTime
+  const index=Math.min(5,Math.floor(t/4))
+  slider.value=t
+  $('output').textContent='0:'+String(Math.floor(t)).padStart(2,'0')+' / 0:24'
+  play.textContent=film.paused?'Play':'Pause'
+  scenes.forEach((b,i)=>b.setAttribute('aria-current',i===index))
+  const scene=scenes[index].dataset
+  $('#note').textContent=$('#weather').value==='night' && scene.night ? scene.night : scene.note
+}
+function toggle(){if(film.paused)film.play().catch(()=>{});else film.pause()}
+play.onclick=film.onclick=toggle
+slider.oninput=()=>{film.currentTime=Number(slider.value);update()}
+scenes.forEach((b,i)=>b.onclick=()=>{film.currentTime=i*4;update()})
+modes.forEach((b,i)=>b.onclick=()=>{
+  modes.forEach(item=>item.setAttribute('aria-pressed',item===b))
+  view.classList.toggle('single',i>0)
+  $('#labels').hidden=i>0
+  view.style.setProperty('--offset',((1-i)*100/3)+'%')
+})
+$('#weather').onchange=e=>{
+  const t=film.currentTime, resume=!film.paused
+  film.src=e.target.value+'.mp4'
+  film.currentTime=t
+  if(resume)film.play().catch(()=>{})
+}
+for(const event of ['timeupdate','play','pause','loadeddata'])film.addEventListener(event,update)
+film.onerror=()=>{$('#note').textContent='Could not load this video. Keep the four MP4 files beside this page.'}
+$('#save').onclick=()=>{
+  const text=['M4','High'].map(name=>'G35 · '+name+'\n'+$('#'+name.toLowerCase()).value).join('\n\n')
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}))
+  a.download='road-5-playtest.txt'
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+if(innerWidth<800)modes[3].click()
+update()
+</script>
+</html>

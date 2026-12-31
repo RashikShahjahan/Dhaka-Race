@@ -269,7 +269,7 @@ def summarize(folder, profile, condition, shoulders=False):
 
 
 def capture(folder, profile, condition, shoulders=False, originals=False, gpu_stats=False, audio=False,
-            full_poses=False, showcase=None, fixed_shoulder=None, hud=False):
+            full_poses=False, showcase=None, fixed_shoulder=None, hud=False, stream=None):
     # The signed Mac game can only write inside its own app container.
     container = Path.home() / 'Library/Containers/com.YourCompany.DhakaLife/Data/Library/Application Support/Epic/DhakaLife'
     container.mkdir(parents=True, exist_ok=True)
@@ -304,7 +304,17 @@ def capture(folder, profile, condition, shoulders=False, originals=False, gpu_st
         with (folder / 'game.log').open('w') as log:
             start = cpu_sample()
             try:
-                subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=300)
+                if stream is None:
+                    subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=300)
+                else:
+                    with subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT) as game:
+                        try:
+                            stream(game, Path(userdir) / 'Saved/G1/Motion')
+                            if game.wait(timeout=30):
+                                raise subprocess.CalledProcessError(game.returncode, command)
+                        finally:
+                            if game.poll() is None:
+                                game.kill()
             finally:
                 # A timeout can leave no frame log to explain a slow run.
                 load = cpu_load(start, cpu_sample(), os.cpu_count())
@@ -313,7 +323,7 @@ def capture(folder, profile, condition, shoulders=False, originals=False, gpu_st
         source = Path(userdir) / 'Saved/G1'
         if not (source / 'frames.csv').is_file():
             raise RuntimeError(f'No frame data. Check {folder / "game.log"} and rebuild with --package.')
-        if fixed_shoulder:
+        if fixed_shoulder and stream is None:
             # Move the completed recording out of the temporary user
             # directory without duplicating a whole route of JPEGs.
             shutil.move(source / 'Motion', folder / 'Motion')

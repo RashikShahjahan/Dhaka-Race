@@ -3541,7 +3541,7 @@ static void validateDistrictBays(Game& g)
     const auto& city = g.city;
     auto camera = scene.camera;
     std::map<int, int> lots, finishes;
-    int dressed = 0;
+    int dressed = 0, sideBays = 0, pairs = 0;
     for (size_t j = 0; j < city.sites.size(); ++j)
     {
         const auto& s = city.sites[j];
@@ -3564,13 +3564,31 @@ static void validateDistrictBays(Game& g)
             {
                 if (!districtFitting(d.Id))
                     continue;
-                assert(near && d.Id == expected && d.Texture == Frontage);
+                const int alternate = int(area.kit) + (expected == int(area.kit));
+                assert(near && expected && d.Id == (count ? alternate : expected) && d.Texture == Frontage);
                 const auto& m = city.meshes.at(d.Id);
                 assert(!m.tris.empty() && m.uv.size() == m.verts.size());
                 float bottom = d.Origin.Y + m.pivot.Y * d.Y.Y;
                 assert(bottom >= city.meshes.at(s.model).size.Y * shell.Y.Y);
                 assert(bottom + m.size.Y*d.Y.Y < s.h);
                 assert(d.Z.flat().dot(direction) < 0);
+                if (std::abs(direction.dot(f)) < .01f)
+                {
+                    ++sideBays;
+                    pairs += count;
+                    // Project both bounds onto the wall. Both attachments
+                    // protrude from the same plane, including their runners.
+                    for (const auto& t : scene.draws)
+                    {
+                        if (t.Id != WideShutter && t.Id != NarrowShutter)
+                            continue;
+                        const auto& h = city.meshes.at(t.Id);
+                        float gap = std::abs((d.Origin + d.X*m.pivot.X - t.Origin - t.X*h.pivot.X).flat().dot(f));
+                        float sill = t.Origin.Y + h.pivot.Y*t.Y.Y;
+                        assert(gap >= .5f*(m.size.X*d.X.flat().length() + h.size.X*t.X.flat().length()) ||
+                               bottom + m.size.Y*d.Y.Y <= sill || sill + h.size.Y*t.Y.Y <= bottom);
+                    }
+                }
                 if (direction.dot(f) < -.99f && city.localStops.count(j))
                     for (const auto& stop : city.localStops.at(j))
                         assert(bottom > stop.rail + .096f);
@@ -3590,10 +3608,13 @@ static void validateDistrictBays(Game& g)
             int count = check(f * -1, true);
             if (!city.localStops.count(j) || Banasree::teaHouse(s))
                 assert(count == int(front));
-            for (int side : {-1, 1})
-                assert((check(f.side() * side, true) > 0) == (plan.frontage != Streetscape::Mirpur));
         }
+        for (int side : {-1, 1})
+            assert((check(f.side() * side, true) > 0) == (plan.frontage != Streetscape::Mirpur));
     }
+    assert(sideBays > 0 && pairs > 0);
+    std::cout << "G35 " << sideBays << " side displays clear of shutters, " << pairs
+              << " pairs with distinct finishes" << std::endl;
     for (int i = 0; i < int(city.places.size()); ++i)
     {
         const auto& p = city.places[i];

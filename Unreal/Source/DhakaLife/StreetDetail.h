@@ -33,11 +33,75 @@ inline int select(Role role, const Animation& motion, float pixels, bool already
 }
 } // namespace WalkerPoses
 
+// The terrain atlas has bottom-up rows. Keep the grain tied to the original
+// mask index, even though the upload is written in inverted row order.
+inline void terrainRow(uint8_t* pixels, const uint8_t* mask, int side, int y)
+{
+    int i = (side - 1 - y) * side;
+    for (int x = 0; x < side; ++x, ++i)
+    {
+        Tint c = rgb(mask[i] > 148 ? 0x389996 : mask[i] > 65 ? 0x699d63 : 0xd7c7af);
+        int noise = int((uint32_t(i) * 2654435761u) >> 28) - 8;
+        pixels[x*4] = c.R + noise;
+        pixels[x*4+1] = c.G + noise;
+        pixels[x*4+2] = c.B + noise;
+        pixels[x*4+3] = 255;
+    }
+}
+
+// Coalesce nearby changes but skip long runs of stationary instances.
+// The caller handles any new or retired slots after patching the shared prefix.
+template<class Same, class Patch>
+void patchInstances(int count, Same same, Patch patch)
+{
+    int first = -1, last = -1;
+    for (int i = 0; i < count; ++i)
+    {
+        if (same(i))
+            continue;
+        if (first >= 0 && i - last > 8)
+        {
+            patch(first, last - first + 1);
+            first = -1;
+        }
+        if (first < 0)
+            first = i;
+        last = i;
+    }
+    if (first >= 0)
+        patch(first, last - first + 1);
+}
+
+// Look one strip ahead of Scene::street, including road owners in
+// adjacent blocks. Do no extra work until the next boundary is close.
+inline Block* nextRoadTile(const std::map<std::pair<int, int>, Block>& blocks,
+                           V2 position, V2 travel, float zoom)
+{
+    V2 next = position + travel.unit() * 4;
+    auto cell = [](float p) { return int(std::floor(p / 16)); };
+    int x = cell(position.X), y = cell(position.Y), a = cell(next.X), b = cell(next.Y);
+    if (a == x && b == y)
+        return nullptr;
+    int span = int(std::ceil(std::min(42.f, 24 + zoom * 4) / 16));
+    for (int i = a - span; i <= a + span; ++i)
+        for (int j = b - span; j <= b + span; ++j)
+        {
+            if (std::abs(i - x) <= span && std::abs(j - y) <= span)
+                continue;
+            auto it = blocks.find({i, j});
+            if (it != blocks.end())
+                for (Block* tile : it->second.roadOwners)
+                    if (!tile->road)
+                        return tile;
+        }
+    return nullptr;
+}
+
 // Track missed 40 Hz frames across the whole street, including a change
 // from driving to walking. A single cut or loading hitch is not a trend.
 struct StreetLoad
 {
-    int pressure = 0;
+    int pressure = 0, recovery = 120, probation = 0;
     bool busy = false;
 
     void sample(double seconds)
@@ -53,17 +117,26 @@ struct StreetLoad
         if (busy)
         {
             if (seconds > .025)
-                pressure = pressure < 104 ? pressure + 16 : 120;
+                pressure = std::min(recovery, pressure + 16);
             else if (seconds <= .020 && --pressure == 0)
+            {
                 busy = false;
+                probation = 180;
+            }
+            return;
         }
-        else if (seconds > .025)
+        if (probation)
+            --probation;
+        if (seconds > .025)
         {
             pressure += 4;
             if (pressure >= 16)
             {
                 busy = true;
-                pressure = 120;
+                // If restoring the mirror promptly overloads the street
+                // again, wait longer before attempting the next recovery.
+                recovery = probation ? std::min(480, recovery * 2) : 120;
+                pressure = recovery;
             }
         }
         else if (pressure > 0)

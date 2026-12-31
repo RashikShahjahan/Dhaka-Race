@@ -106,7 +106,13 @@ void FDhakaStage::ReadTexture(int32 Id)
         auto& Bulk = Texture->GetPlatformData()->Mips[0].BulkData;
         auto* Pixels = static_cast<uint8*>(Bulk.Lock(LOCK_READ_WRITE));
         for (int32 Y = 0; Y < N; ++Y)
-            FMemory::Memcpy(Pixels + Y * N * 4, Source.bytes.data() + (N - Y - 1) * N * 4, N * 4);
+        {
+            auto* Row = Pixels + Y * N * 4;
+            if (Id == -2)
+                Dhaka::terrainRow(Row, Game.city.water.data(), N, Y);
+            else
+                FMemory::Memcpy(Row, Source.bytes.data() + (N - Y - 1) * N * 4, N * 4);
+        }
         Bulk.Unlock();
 #if !WITH_EDITOR
         // The 4096² terrain map is uploaded once and never streamed or edited.
@@ -274,6 +280,25 @@ void FDhakaStage::ReadGeometry(int32 Id)
 void FDhakaStage::PrepareStreet(bool Loading)
 {
     using namespace Dhaka;
+    // Spread collision cooks across the approach to a block boundary.
+    // Only warm a single missing owner. Consume hides it immediately and
+    // the regular street cache handles eviction if the driver turns away.
+    const V2 Position = Game.avatar.center;
+    const V2 Travel = Position - PreviousStreetPosition;
+    PreviousStreetPosition = Position;
+    if (!Loading && Game.avatar.driving && !Game.avatar.previewing && !Game.scene.camera.Ortho &&
+        Travel.length() > .0001f && Travel.length() < 1.f)
+    {
+        if (Block* Tile = nextRoadTile(Game.city.blocks, Position, Travel, Game.avatar.zoom))
+        {
+            CSV_SCOPED_TIMING_STAT_GLOBAL(DhakaWarmRoad);
+            Game.city.roadMesh(*Tile);
+            Tile->lastDraw = Game.city.roadFrame - 1;
+            Game.scene.cachedRoads.push_back(Tile);
+            DrawInstance({Tile->road, 0, 1, {}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}});
+        }
+        return;
+    }
     if (!Loading && (!Game.avatar.inside || !Game.household.solo() || Game.menus.panel != Panel::None))
         return;
     if (!StreetQueued)
@@ -498,6 +523,13 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
     if (!Meshes.Contains(D.Id))
         ReadGeometry(D.Id);
     auto& M = Meshes.FindChecked(D.Id);
+    // One finish per instanced mesh. Resolve its shared atlas and material
+    // once per batch, even for long rows of floors or trees.
+    if (M.Instances && !M.Transforms.IsEmpty())
+    {
+        M.Transforms.Add(Transform);
+        return;
+    }
     const int32 Model = Dhaka::groundCover(D.Id) ? 17 :
         (Dhaka::streetAddition(D.Id) || Dhaka::buildingModule(D.Id)) ? Dhaka::Frontage : Dhaka::streetModel(D.Id);
     const bool Outdoor = Model == Dhaka::Frontage || (Model >= 1 && Model <= 20) || (D.Ground && D.Texture == -2);
@@ -526,7 +558,7 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
     auto* Material = IsRoad ? Road.Get() : Materials.FindChecked(Key).Get();
     if (M.Instances)
     {
-        if (M.Transforms.IsEmpty())
+        if (M.Instances->GetMaterial(0) != Material)
             M.Instances->SetMaterial(0, Material);
         M.Transforms.Add(Transform);
         return;
@@ -902,17 +934,16 @@ void FDhakaStage::Consume()
         // before adding or removing the tail. Never retain hidden copies.
         const int32 OldCount = M.Previous.Num(), NewCount = M.Transforms.Num();
         const int32 Common = FMath::Min(OldCount, NewCount);
-        int32 First = 0, End = Common;
-        while (First < End && M.Transforms[First].Equals(M.Previous[First]))
-            ++First;
-        while (End > First && M.Transforms[End - 1].Equals(M.Previous[End - 1]))
-            --End;
-        if (End > First)
-        {
-            const TArrayView<const FTransform> Changed(M.Transforms.GetData() + First, End - First);
-            M.Instances->BatchUpdateInstancesTransforms(First, Changed, false, false, true);
-        }
-        else if (OldCount == NewCount)
+        bool Patched = false;
+        Dhaka::patchInstances(Common,
+            [&](int32 I) { return M.Transforms[I].Equals(M.Previous[I]); },
+            [&](int32 First, int32 Count)
+            {
+                const TArrayView<const FTransform> Changed(M.Transforms.GetData() + First, Count);
+                M.Instances->BatchUpdateInstancesTransforms(First, Changed, false, false, true);
+                Patched = true;
+            });
+        if (!Patched && OldCount == NewCount)
             continue;
         if (!NewCount)
             M.Instances->ClearInstances();

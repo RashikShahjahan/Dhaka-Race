@@ -209,16 +209,8 @@ void City::loadData(const string& data, vector<Citizen>& people)
         {
             water.resize(count);
             r.bytes(water.data(), count);
-            img.bytes.resize(count * 4);
-            for (int i = 0; i < count; ++i)
-            {
-                Tint c = rgb(water[i] > 148 ? 0x389996 : water[i] > 65 ? 0x699d63 : 0xd7c7af);
-                int noise = ((uint32_t(i) * 2654435761u) >> 28) - 8;
-                img.bytes[i * 4] = c.R + noise;
-                img.bytes[i * 4 + 1] = c.G + noise;
-                img.bytes[i * 4 + 2] = c.B + noise;
-                img.bytes[i * 4 + 3] = 255;
-            }
+            // The renderer expands this shared mask directly into the
+            // terrain texture. Headless cities need only the water samples.
         }
         else
         {

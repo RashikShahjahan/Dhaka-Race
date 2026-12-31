@@ -1271,13 +1271,20 @@ void Scene::street()
                 else
                 {
                     float depth = (at(s.point, s.h * .5f) - camera.Position).dot(camera.Forward);
-                    float spanY = wide ? 2 * avatar.zoom : .82842712f * std::max(.01f, depth);
+                    // A tall roof can project behind a downward-facing lens.
+                    // Bound its apparent size by the distance to the footprint
+                    // so a sliver at the edge cannot request full detail.
+                    float range = (s.point - eye).length();
+                    float spanY = wide ? 2 * avatar.zoom : .82842712f * std::max({.01f, depth, .75f * range});
                     float pixels = screen.Y * std::max(s.w, s.d) / spanY;
                     city.siteDetail[j] = detailLevel(pixels, city.siteDetail[j]);
                     if (s.model <= 16)
                     {
+                        // Stagger hardware along rows of identical lots. Keep
+                        // the existing near view and shelter runoff at the kerb.
+                        float cutoff = 235 + float(s.treeSeed() % 36);
                         drawBuilding(s, city.buildings[j], city.siteDetail[j], pixels,
-                                     !wide && pixels >= 235 && (s.point - eye).length() < 14, j);
+                                     !wide && pixels >= cutoff && range < 14, j);
                         if (household.solo() && !wide)
                             drawCanopies(*this, j);
                         if (s.model <= 7 && pixels > 100 && festival.contains(s.point))
@@ -1707,25 +1714,25 @@ void Scene::street()
 // Work in the shell's local frame so the brackets follow bent streets and
 // narrow parcels. Only the first occupied floor gets a fitting. All later
 // setbacks, the lintel below and the walking surface stay clear.
-static void drawDistrictBays(Scene& scene, const Site& lot, BuildingPlan plan, const Draw& shell,
+static int drawDistrictBays(Scene& scene, const Site& lot, BuildingPlan plan, const Draw& shell,
                              float base, unsigned seed, const Neighbourhood& area, int site)
 {
     if (plan.minaret() || plan.course >= BuildingPlan::Construction)
-        return;
+        return 0;
     const int id = area.fitting(lot.treeSeed());
     if (!id)
-        return;
+        return 0;
     const V2 viewer = (scene.camera.Position - shell.Origin).flat();
     const float sx = lot.w / 15, sz = lot.d / 15, sy = shell.Y.Y;
     const float across = viewer.dot(shell.X.flat()) / (sx*sx);
     const float along = viewer.dot(shell.Z.flat()) / (sz*sz);
     const float hand = seed % 2 ? -1.f : 1.f;
-    auto mount = [&](float x, float y, float z, float turn, bool side)
+    auto mount = [&](float x, float y, float z, float turn, bool side, int finish)
     {
         V3 anchor = shell.Origin + shell.X*x + shell.Y*y + shell.Z*z;
         float width = side ? sz : sx;
         float depth = std::min({side ? sx : sz, width, .19f});
-        scene.draw(id, anchor, lot.yaw + turn, {width, std::min(sy, width * 1.45f), depth}).Texture = Frontage;
+        scene.draw(finish, anchor, lot.yaw + turn, {width, std::min(sy, width * 1.45f), depth}).Texture = Frontage;
     };
 
     if (along < -7.5f)
@@ -1741,9 +1748,9 @@ static void drawDistrictBays(Scene& scene, const Site& lot, BuildingPlan plan, c
         // The gallery has laundry on one half and a hanging sign at the
         // far end of the other. Use its free rail, above the sign bracket.
         if (plan.frontage == Streetscape::Old && clear <= base*3.895f/3.65f)
-            mount(hand*3.4f, base*3.895f/3.65f, -8.82f, 0, false);
+            mount(hand*3.4f, base*3.895f/3.65f, -8.82f, 0, false, id);
         else if (plan.frontage == Streetscape::Gulshan && clear <= base*3.83f/3.65f)
-            mount(0, base*3.83f/3.65f, -9.15f, 0, false);
+            mount(0, base*3.83f/3.65f, -9.15f, 0, false, id);
         else if (plan.frontage == Streetscape::Mixed)
         {
             // Mixed shopfronts sometimes carry a washing line. Keep
@@ -1751,20 +1758,28 @@ static void drawDistrictBays(Scene& scene, const Site& lot, BuildingPlan plan, c
             bool washing = lot.model <= 7 && seed % 3 == 0;
             const float sill = std::max(base + .12f, clear);
             if (sill + scene.city.meshes.at(id).size.Y < base + 3.2f)
-                mount(washing ? -hand*2.7f : 0, sill, -7.5f, 0, false);
+                mount(washing ? -hand*2.7f : 0, sill, -7.5f, 0, false, id);
         }
         // Mirpur's hoardings and Dhanmondi's planters fill the front.
     }
     if (along > 7.5f)
-        mount(hand*2.8f, base+.12f, 7.5f, 180, false);
+        mount(hand*2.8f, base+.12f, 7.5f, 180, false, id);
     if (std::abs(across) > 7.5f && plan.frontage != Streetscape::Mirpur)
     {
         // Outer bays flank the central air conditioning unit.
         float sign = across > 0 ? 1.f : -1.f;
-        mount(sign*7.5f, base+.12f, 4.7f*hand, -90*sign, true);
+        mount(sign*7.5f, base+.12f, 4.7f*hand, -90*sign, true, id);
+        // Each display spans the outer window and part of its neighbour.
+        // Reserve that half of the first row, including the shutter runners.
         if (area.coverage >= 80 && (seed & 8))
-            mount(sign*7.5f, base+.12f, -4.7f*hand, -90*sign, true);
+        {
+            int alternate = int(area.kit) + (id == int(area.kit));
+            mount(sign*7.5f, base+.12f, -4.7f*hand, -90*sign, true, alternate);
+            return 0b1111;
+        }
+        return hand > 0 ? 0b1100 : 0b0011;
     }
+    return 0;
 }
 
 // Copy the shell transform before drawing. Each new instance can reallocate draws.
@@ -1850,8 +1865,8 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
     }
     if (fittings)
     {
-        drawWallFittings(s, groundFloor, style, seed, plan.floors);
-        drawDistrictBays(*this, s, plan, groundFloor, base, seed, district(), site);
+        int occupiedBays = drawDistrictBays(*this, s, plan, groundFloor, base, seed, district(), site);
+        drawWallFittings(s, groundFloor, style, seed, plan.floors, occupiedBays);
     }
     V2 f = forward(s.yaw);
     if (style != Streetscape::Mixed || (s.model <= 7 && seed % 3 == 0))
@@ -1875,7 +1890,7 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
     }
 }
 
-void Scene::drawWallFittings(const Site& site, Draw shell, Streetscape style, unsigned seed, int stories)
+void Scene::drawWallFittings(const Site& site, Draw shell, Streetscape style, unsigned seed, int stories, int occupiedBays)
 {
     int model = site.model;
     auto position = [&](float x, float y, float z)
@@ -1954,7 +1969,7 @@ void Scene::drawWallFittings(const Site& site, Draw shell, Streetscape style, un
         float bottom = (mill ? 5.45f : model >= 8 && model <= 10 ? 4.75f : 3.65f) + .76f + floor * 3.2f;
         int shutter = (seed >> (floor + 4)) & 1 ? WideShutter : NarrowShutter;
         for (int bay = 0; bay < 4; ++bay)
-            if ((seed >> (8 + floor * 4 + bay)) & 1)
+            if ((floor || !(occupiedBays & (1 << bay))) && ((seed >> (8 + floor * 4 + bay)) & 1))
                 wall(shutter, bottom, (bay - 1.5f) * 3.75f, 1);
         if (floor == first)
             draw(unit, position(sign * 7.69f, bottom + .41f, 0), yaw, {1.13f * sz, 1.13f * height, 1.2f * sx});

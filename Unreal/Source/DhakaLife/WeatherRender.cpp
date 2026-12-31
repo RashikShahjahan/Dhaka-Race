@@ -336,7 +336,9 @@ void FDhakaStage::DrawWeather()
         const FLinearColor RainColor(.56f, .73f, .83f, 1);
         const auto Near = Game.scene.camera.Position.flat() + Game.scene.camera.Forward.flat().unit() * 3.4f;
         const int32 X = FMath::FloorToInt(Near.X / 5), Y = FMath::FloorToInt(Near.Y / 5);
-        const int32 Drops = FMath::CeilToInt(W.rain * (Game.performanceMode ? 67 : 173));
+        // Thin the tail of each cell's deterministic sequence. The first
+        // drops keep their trajectory through a switch to reduced effects.
+        const int32 Drops = FMath::CeilToInt(W.rain * (Game.performanceMode ? 67 : Sparse ? 90 : 173));
         const auto Air = W.wind * .78f;
         for (int32 I = X - 1; I <= X + 1; ++I)
             for (int32 J = Y - 1; J <= Y + 1; ++J)

@@ -4,6 +4,20 @@
 
 *Concept art for [the graphics roadmap](../ROADMAP.md#graphics-roadmap). G1 established the palette and shop canopies. G2 brought in softer light and painted surfaces. G3 changed character shapes. G4 and G5 carried the rounded edges and painted details into buildings and transport. G6 extended them to the street and waterfront. G7 brought them indoors, down to the flower on a teacup. In G8, watch that cup change hands. In G9, look for the flower again on the phone and bag.*
 
+## G35 final polish
+
+[Compare the three views of Road 5](g35/index.html) · [Full-day checks and performance](banasree.md#g35-final-polish)
+
+Choose **All three** to watch the G19 showcase beside the two G35 profiles. Select one view for a closer look. Changing the weather keeps your place in the film. The six scenes follow the flat door, gate, tea stall, junction, driver’s seat and drive. At night, look for the lit shop sign and passing crowd. The outdoor tea handoff appears in the other three films.
+
+In monsoon rain, look through the opening between the two umbrellas at the gate. The striped canopy sits just below the green sign. At the counter, follow the rim of the cup until the customer has it. In the next shot, watch the pavement disappear behind the passing crowd and reappear across the junction. On the drive, follow the drain grilles and the changing shapes of the trees. High adds reflected shopfronts to the wet road.
+
+| M4 · Road 5 in daylight | High · Tea in monsoon rain |
+| --- | --- |
+| [![Driving with the HUD visible](g35/hud-day.jpg)](g35/hud-day.jpg) | [![Tea handoff above the dialogue prompts](g35/hud-rain.jpg)](g35/hud-rain.jpg) |
+
+For the player test, try the game first. Use the notes section under the films to keep separate observations for M4 and High. Record where you found the tea shop, whom you recognised and any point when the view or a pause made you miss the turn. The notes download locally.
+
 ## G34 neighbourhood rollout
 
 [Try eight streets without the HUD](g34/index.html) · [Citywide checks](banasree.md#g34-neighbourhood-rollout)

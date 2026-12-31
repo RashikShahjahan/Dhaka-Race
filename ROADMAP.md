@@ -2,7 +2,7 @@
 
 Dhaka Life is an open-ended, offline life simulator. Create one character, choose a home in Dhaka and decide how to spend the day. The city keeps moving while you sleep, work, visit friends or spend an afternoon driving around.
 
-**[G34 neighbourhood rollout](docs/art-direction.md#g34-neighbourhood-rollout) is in the Mac build.** [Try the eight streets without the HUD](docs/g34/index.html) or see the [citywide checks](docs/banasree.md#g34-neighbourhood-rollout). Neighbourhood recognition, finding the tea shop and recognising a familiar resident still need human playtests. [G35](#graphics-development-order) covers final polish. See [G1–G18](#graphics-history) for earlier work and measurements.
+**[G35 final polish](docs/art-direction.md#g35-final-polish) is in the Mac build.** [Compare Road 5 with G19](docs/g35/index.html) or see [timing and full-day results](docs/banasree.md#g35-final-polish). All eight standard runs met their budgets. Rain still produced occasional stalls. Finding the tea stall, recognising a familiar resident and telling [eight streets](docs/g34/index.html) apart remain open player tests. See [G1–G18](#graphics-history) for earlier work and measurements.
 
 Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation and controls, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
 
@@ -173,7 +173,7 @@ Aim for the visual polish of *The Legend of Zelda: Breath of the Wild* in a hand
 
 ### Graphics development order
 
-**Next up is G35, final polish.** Use the G19 recordings and the [G24 and G25 comparison](docs/g25/day.mp4) to judge the street in motion. Keep the existing Unreal renderer, city bake and C++ simulation. Preserve controls, saves, interaction distances, traffic rules and shared online state throughout.
+**G19–G35 are ready for player review.** Use [the G19 and G35 films](docs/g35/index.html) and the [G24 and G25 comparison](docs/g25/day.mp4) to judge the street in motion. Keep the existing Unreal renderer, city bake and C++ simulation. Preserve controls, saves, interaction distances, traffic rules and shared online state throughout.
 
 #### G19 Banasree showcase
 
@@ -218,7 +218,7 @@ Review the whole route together after G23. Compare the new canopy with the [G18 
 | [G32 · Crowd composition](Unreal/README.md#g32-crowd-composition) | Schoolmates share colours, walking partners fall in and out of step, and friends pause to sip tea while listening. Pairs stay inside their existing paths. | [Watch the school rush and evening adda](docs/g32/index.html). Check doors, crossings and the serving gesture while preserving simulated attendance and routes. |
 | [G33 · Camera and composition](Unreal/README.md#g33-camera-and-composition) | The lens tucks in near walls and heads, leaves room for dialogue and eases between walking and vehicles. | [Replay both shoulders with the HUD on and off](docs/g33/index.html). Watch the umbrellas and the return to the pavement. Check that turning and zooming still feel responsive. |
 | [G34 · Neighbourhood rollout](Unreal/README.md#g34-neighbourhood-rollout) | Flower boxes, cloth displays, bronze fins, workshop shades and low waterside eaves extend district profiles across 150 neighbourhoods. | [Try the HUD-free recognition test](docs/g34/index.html) with players. [Native checks](docs/banasree.md#g34-neighbourhood-rollout) covered all 201 spawns and both approaches to 300 Local guide entrances. |
-| G35 · Final polish | Tune instancing, shared textures, distance detail, shadow transitions and effect scaling. Fix clipping, repetition and stalls found on the full-day trip. | Run the [visual playtest](#visual-playtest), compare the final footage with G19 and publish timing, memory, unresolved defects and player feedback for both profiles. |
+| [G35 · Final polish](Unreal/README.md#g35-final-polish) | Shared mesh batches skip unchanged stretches. Terrain uploads directly from the water mask. Distant detail, side displays, shadows and rain scale more smoothly. The renderer prepares road tiles ahead of the car. | [Compare both profiles with G19](docs/g35/index.html) and [review frame times, memory and remaining issues](docs/banasree.md#g35-final-polish). Complete the [visual playtest](#visual-playtest) with players on both profiles. |
 
 #### Performance and review
 
@@ -226,7 +226,7 @@ Run the [visual playtest](#visual-playtest) throughout. Build reusable assets an
 
 On the 16 GiB M4 at 1440 × 900, aim for a stable **30 fps** in normal play and **60 fps** where practical. Track 33.33 ms and 16.67 ms frame times separately from the [existing profile budgets](docs/banasree.md#provisional-budgets-for-the-next-graphics-pass). The current High budget allows a 50 ms 95th percentile, so passing it alone cannot establish smooth 30 fps. Keep peak process memory within 4,096 MiB per profile.
 
-Report walking and driving separately, including intervals over 50 ms, startup failures and switches to reduced effects. Repeat High monsoon under sustained CPU load and retain the first result alongside repeats. The [latest shadow tests](docs/banasree.md#mac-shadow-culling) still show intermittent stalls on the return walk.
+Report walking and driving separately, including intervals over 50 ms, startup failures and switches to reduced effects. Repeat High monsoon under sustained CPU load and retain the first result alongside repeats. The [G35 rain runs](docs/banasree.md#g35-packaged-performance) still show occasional stalls on approach to the car and during the drive.
 
 ### Graphics history
 

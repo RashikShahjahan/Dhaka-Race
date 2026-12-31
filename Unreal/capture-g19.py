@@ -59,21 +59,24 @@ def read_route(folder, profile, condition):
     return rows
 
 
-def encode(folder, rows, *, crf=20):
+def encode(folder, rows, *, crf=20, width=None, source=None):
     # The walk uses 100 ms steps and the drive 50 ms. Hold each frame
     # for its scripted duration, independent of GPU readback time.
     movie = folder / 'road5.mp4'
     command = ['ffmpeg', '-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', '20',
                '-c:v', 'mjpeg', '-i', '-', '-an', '-c:v', 'libx264', '-preset', 'veryfast',
                '-threads', '4', '-crf', str(crf), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(movie)]
+    if width:
+        command[-1:-1] = ['-vf', f'scale={width}:-2']
     ticks = 0
     with subprocess.Popen(command, stdin=subprocess.PIPE) as encoder:
         for row in rows:
-            frame = folder / 'Motion' / f"{int(row['frame']):04d}.jpg"
+            index = int(row['frame'])
+            frame = source(index) if source else (folder / 'Motion' / f'{index:04d}.jpg').read_bytes()
             if row['shot']:
-                shutil.copyfile(frame, folder / (row['shot'] + '.jpg'))
+                (folder / (row['shot'] + '.jpg')).write_bytes(frame)
             repeats = round(20 * float(row['step_s']))
-            encoder.stdin.write(frame.read_bytes() * repeats)
+            encoder.stdin.write(frame * repeats)
             ticks += repeats
     if encoder.returncode:
         raise RuntimeError(f'Failed to encode {movie}')

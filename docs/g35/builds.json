@@ -1,0 +1,20 @@
+{
+  "G19": {
+    "DhakaLife": "b3463235e3061faa56c3aa8bc5b952c37b75a94a4489b81de0a71165b6628be1",
+    "Dhaka.dhk": "85f1e2e2417e30944ed1bae18a54e54ce6a67bbea005c8907ae60905327b53ba",
+    "DhakaLife-Mac.pak": "65dc1b1f075c5914f468f0a2367cb8ea7beb332e27168fd1fdb2d00edc8671dc",
+    "DhakaLife-Mac.ucas": "b298a172575b37e815cd622c514cfe019be25fb18870d527d7643babd4977063",
+    "DhakaLife-Mac.utoc": "c9bf2bab59d61ea32b3052949ba211da8ae6d9860cfc8a1dfc6b641c9a4c1a2c",
+    "global.ucas": "f152297d40d7e18a6cb0293ad2c3ecfad20f3cafdba899ccf4aa8c103ebb6857",
+    "global.utoc": "d8a22d7476cc23c337df04cb8ddf748f0dbcd5a475677c82483fb170c86e706c"
+  },
+  "G35": {
+    "DhakaLife": "60feb808698217755b1f0cf97c791ba342abc58e0f72210367699e4d1feaf9fb",
+    "Dhaka.dhk": "2a8dbb94abb85f4fe5fad258b78fda1b0f8513fe8821a3ed67b9a233e624e094",
+    "DhakaLife-Mac.pak": "bacff388dcd554302ccd74b0eced3b2cde6bae471d5f90af79f7e8689e8ae48c",
+    "DhakaLife-Mac.ucas": "51e46c00421d0438feb8519cbe32ea97587514f4105bae35bf0b6cf46fe30497",
+    "DhakaLife-Mac.utoc": "b8682c051266b2a373ac710d4135180054481b579ddc73f52183743cd07ed0b9",
+    "global.ucas": "f152297d40d7e18a6cb0293ad2c3ecfad20f3cafdba899ccf4aa8c103ebb6857",
+    "global.utoc": "d8a22d7476cc23c337df04cb8ddf748f0dbcd5a475677c82483fb170c86e706c"
+  }
+}
