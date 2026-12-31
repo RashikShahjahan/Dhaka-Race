@@ -367,7 +367,7 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     const bool Street = D.actorKey.first != Role::Family && D.actorKey.first != Role::Preview &&
                         !Game.avatar.inside && !Game.avatar.room &&
                         (D.actorKey.first != Role::Resident || Game.population.people[D.actorKey.second].activity == Travel);
-    Person.Material->SetVectorParameterValue(TEXT("Wind"), Street ? WindParameters() : FLinearColor::Transparent);
+    Person.Material->SetVectorParameterValue(TEXT("Wind"), (Street || ClothPreview) ? WindParameters() : FLinearColor::Transparent);
     Person.Material->SetScalarParameterValue(TEXT("FlowTime"), Game.scene.seconds);
     Person.Material->SetScalarParameterValue(TEXT("Wetness"), Motion.clothes.wet);
     Person.Material->SetScalarParameterValue(TEXT("Mud"), Motion.clothes.mud);
@@ -488,6 +488,12 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     // after a run of shared poses where displacement was disabled.
     if (GeneratedCast)
     {
+        const float YawDelta = FMath::UnwindDegrees(Transform.Rotator().Yaw - Previous.Rotator().Yaw);
+        Person.TurnLag = Changed || WasDistant ? 0.f :
+            Dhaka::Cast::turnLag(Person.TurnLag, YawDelta, Scene.frameDt + Pending);
+        const FVector Lateral = Transform.GetUnitAxis(EAxis::Y) * Dhaka::Cast::fabricFreedom(Motion);
+        Person.Material->SetVectorParameterValue(TEXT("ClothSide"),
+            FLinearColor(Lateral.X, Lateral.Y, Lateral.Z, Person.TurnLag));
         auto FingerPose = [&](int Side, FName Joint, FName Palm, FName Up, FName Curls)
         {
             const bool Open = Side && (Body.Wiping || ActorRole == Role::Shop || Motion.clip == Clip::Order);
@@ -555,7 +561,8 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     Person.Material->SetVectorParameterValue(TEXT("HeadUp"), Direction(EAxis::Z, Mouth));
     Person.Material->SetVectorParameterValue(TEXT("HeadSide"), Direction(EAxis::Y, Smile));
     Person.Material->SetVectorParameterValue(TEXT("Motion"),
-        FLinearColor(Motion.phase, Motion.clip == Clip::Walk ? 1 + Motion.jog + Motion.sprint : 0,
+        FLinearColor(Motion.phase, GeneratedCast ? Motion.walk * (1 + Motion.jog + Motion.sprint) :
+                                            (Motion.clip == Clip::Walk ? 1 + Motion.jog + Motion.sprint : 0),
                      Transform.GetScale3D().Z, Detail));
     // Keep the same gaze in close-ups and gameplay. Compensate for the
     // new resting pitch so the eyes still settle on the action.

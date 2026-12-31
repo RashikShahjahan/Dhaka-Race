@@ -29,12 +29,16 @@ static void validateCast(int design, const Mesh& model)
     assert(!model.tris.empty() && model.tris.size() % 3 == 0);
     for (int index : model.tris)
         assert(size_t(index) < count);
-    int joints[16]{}, finishes[Cast::Cotton + 1]{};
+    int joints[16]{}, finishes[Cast::Sleeve + 1]{};
     int digits[2][5]{};
     int palmPoles[2]{};
     float thumbDepth = 100;
     const float angle = Cast::fingers(1, Carry::Phone, 1, false, false, 0).thumb;
-    bool sharedHem = false;
+    bool sharedHem = false, sharedKnee = false;
+    const bool saree = design < FirstVendor && design % 8 == 0;
+    const bool scarf = saree || (design < FirstVendor && design % 4 == 2);
+    bool edges[2]{};
+    float tail = 200;
     float hem = 200, trouserTop = 0;
     float crown = 0, chin = 200, floor = 200;
     for (size_t i = 0; i < count; ++i)
@@ -60,7 +64,30 @@ static void validateCast(int design, const Mesh& model)
             if (delta.dot(delta) < 1.e-12f)
                 ++palmPoles[p.X > 0];
         }
-        if (part == Cast::Trim)
+        if (part == Cast::Scarf && model.dye[i].Y != 2)
+        {
+            tail = std::min(tail, 100 * p.Y);
+            if (sweep.X == 0 || sweep.X == 1)
+                edges[int(sweep.X)] = true;
+            for (auto w : model.weights[i])
+                assert(!(w & 2047) || (w >> 11) <= 1);
+        }
+        if (part == Cast::Saree)
+        {
+            const auto& w = model.weights[i];
+            if (100 * p.Y < 17 && (w[0] & 2047) && (w[3] & 2047))
+            {
+                assert((w[0] >> 11) == 12 && (w[3] >> 11) == 13);
+                sharedHem = true;
+            }
+            if ((w[0] & 2047) && (w[1] & 2047) && (w[2] & 2047) && (w[3] & 2047))
+            {
+                assert((w[0] >> 11) == 12 && (w[1] >> 11) == 10 && (w[2] >> 11) == 11 && (w[3] >> 11) == 13);
+                assert(p.Y > .42f && p.Y < .61f);
+                sharedKnee = true;
+            }
+        }
+        if (part == Cast::Trim || part == Cast::Saree)
             hem = std::min(hem, 100 * p.Y);
         if (part == Cast::Cotton && (model.weights[i][0] >> 11) >= 10)
             trouserTop = std::max(trouserTop, 100 * p.Y);
@@ -88,7 +115,7 @@ static void validateCast(int design, const Mesh& model)
             assert((model.weights[i][1] >> 11) == 10 && (model.weights[i][2] >> 11) == 11);
             sharedHem = true;
         }
-        assert(part >= 0 && part <= Cast::Cotton);
+        assert(part >= 0 && part <= Cast::Sleeve);
         ++finishes[part];
         if (part == Cast::Face || part == Cast::Hair)
         {
@@ -106,6 +133,12 @@ static void validateCast(int design, const Mesh& model)
         assert((joints[i] > 0) == (i != 3));
     for (auto part : {Cast::Skin, Cast::Face, Cast::Hair, Cast::Main, Cast::Trim})
         assert(finishes[part] > 0);
+    assert(finishes[Cast::Sleeve] > 0);
+    assert((finishes[Cast::Saree] > 0) == saree && sharedKnee == saree);
+    assert((finishes[Cast::Border] > 0) == saree);
+    assert((finishes[Cast::Placket] > 0) == (!saree && design < FirstVendor));
+    assert((finishes[Cast::Scarf] > 0) == scarf && edges[0] == scarf && edges[1] == scarf);
+    assert(!scarf || (tail >= 95 && tail <= 97));
     assert((finishes[Cast::Apron] > 0) == (design >= FirstVendor));
     assert(palmPoles[0] >= 6 && palmPoles[1] >= 6);
     assert(std::abs(thumbDepth - .8f) < .05f); // outer glass surface
@@ -158,6 +191,21 @@ static void validateCastPose()
 {
     assert(Cast::detail(80, true) == 1 && Cast::detail(112, false) == 0);
     assert(Cast::detail(168, false) == .5f && Cast::detail(224, false) == 1);
+    Animation pose;
+    for (auto clip : {Clip::Sit, Clip::Pedal, Clip::Desk, Clip::Read, Clip::Talk, Clip::Sleep})
+    {
+        pose.clip = clip;
+        assert(Cast::fabricFreedom(pose) == 0);
+    }
+    pose.clip = Clip::Walk;
+    assert(Cast::fabricFreedom(pose) == 1);
+    pose.stairs = 1;
+    assert(Cast::fabricFreedom(pose) < .4f);
+    pose.clothes.wet = 1;
+    assert(Cast::fabricFreedom(pose) > 0 && Cast::fabricFreedom(pose) < .2f);
+    float lag = Cast::turnLag(0, 180, .05f);
+    assert(lag > 0 && lag < 1 && Cast::turnLag(0, -180, .05f) == -lag);
+    assert(Cast::turnLag(lag, 0, .5f) < .02f && Cast::turnLag(lag, 0, 0) == lag);
     auto smile = Cast::expression(1, 0, -.27f, 0);
     auto speak = Cast::expression(0, 1, 0, 0);
     assert(smile.squint == 1 && smile.leftBrow > smile.rightBrow);

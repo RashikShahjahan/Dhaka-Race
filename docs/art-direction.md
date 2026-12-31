@@ -4,6 +4,16 @@
 
 *Concept art for [the graphics roadmap](../ROADMAP.md#graphics-roadmap). G1 established the palette and shop canopies. G2 brought in softer light and painted surfaces. G3 changed character shapes. G4 and G5 carried the rounded edges and painted details into buildings and transport. G6 extended them to the street and waterfront. G7 brought them indoors, down to the flower on a teacup. In G8, watch that cup change hands. In G9, look for the flower again on the phone and bag.*
 
+## G27 clothing
+
+[Compare ten views of G26 and G27](g27/index.html). Start with the gold border above Maya’s shoes. Follow the pleats up to the diagonal pallu and the folds over her shoulder. On Rafi’s blue panjabi, two rows of embroidery frame the buttons. The short green shirt beside them has a square pocket with a turned edge.
+
+| G26 · Wardrobe | G27 · Same four designs |
+| --- | --- |
+| [![Maya and Rafi in their earlier tunics beside two short shirts](g27/wardrobe-G26.jpg)](g27/wardrobe-G26.jpg) | [![Maya in a red saree, Rafi in a blue panjabi and two short shirts](g27/wardrobe-G27.jpg)](g27/wardrobe-G27.jpg) |
+
+[Watch the turn](g27/turn.mp4). As the three characters face away, follow the loose end of the scarf while the gust passes. Then compare [a full stride](g27/walk-G27.jpg) with [the seated pose](g27/sit-G27.jpg). The line of diamonds bends over the knees and the hem stays above the shoes. See the [motion checks and Road 5 measurements](banasree.md#g27-clothing).
+
 ## G26 characters and rig
 
 [Slide between G25 and G26](g26/index.html). Start with Maya’s smile. The outer corners of her eyes turn up, her cheeks lift and three small freckles sit beneath each eye. When [Rafi speaks](g26/rafi-G26.jpg), his brow rises under the loose lock on his forehead. His beard follows the wider jaw.

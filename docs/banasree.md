@@ -1515,3 +1515,32 @@ All eight standard runs met the [profile budgets](#provisional-budgets-for-the-n
 Compared with [G25](#g25-packaged-performance), route p95 increased by 0.25–1.73 ms and peak memory rose by 43–54 MiB. High monsoon left 105 MiB under the 4,096 MiB limit. Of 12,522 measured intervals, 1,629 exceeded 16.67 ms. Five exceeded 33.33 ms, two walking and three driving. None exceeded 50 ms. High retained full effects in every standard run. The [performance records](g26/performance.csv) include separate thresholds for walking and driving.
 
 With three CPU workers running throughout High monsoon, both repeats passed. Walking and driving p95 were 24.59 and 25.37 ms on the first run, then 26.86 and 25.38 ms on the second. Reduced effects engaged twice and four times respectively. Peak memory reached 4,046 and 4,019 MiB. The first run left only 50 MiB of headroom. Three intervals exceeded 33.33 ms on the first run and seven on the second. Neither run exceeded 50 ms. All packaged launches on the final build finished on the first attempt.
+
+## G27 clothing
+
+[Compare ten views of G26 and G27](g27/index.html). The High wardrobe replay produced the same set of 103 views as G26, including all 58 designs walking, seated and reaching. Each design retains its original wardrobe number and uses the shared skeleton. The native checks covered both meshes, the two edges of each scarf, the four weights at the middle of the saree knee and the overlap between the cloth and the ankles. The detailed meshes range from 26,272 to 38,108 triangles. Distant meshes range from 2,664 to 4,288.
+
+[Watch the turn and crosswind](g27/turn.mp4). The camera holds the back view while the gust rises and falls. In the 1440 × 900 captures, the pale scarf on the right spanned pixels 1081–1149 at row 400 before the gust, 1087–1155 at its peak and 1081–1149 after it. These are the extents of pixels with all three colour channels above 115 in columns 1020–1209 of frames 40, 55 and 73. The scarf’s shoulder remains covered by the bob. The short hanging end keeps the movement small.
+
+[Follow Rafi down the stairs and onto the rickshaw](g27/motion.mp4). All 146 logged records matched the G26 replay, including 15 named shots, 60 planted-foot samples, six shared grips and 40 passenger frames. The largest logged wrist error at the saucer was 0.006 cm. The passenger’s pelvis stayed at 58.8 cm above the local floor. These checks measure joints. They do not detect every possible cloth intersection.
+
+[Watch the same steps in a saree](g27/saree.mp4). The final Mac build replayed both outfits with the same 146 records. At the longest step, the back of the hem follows the raised calf closely and the pattern stretches between the feet. In the sampled passenger frames, the gold border hangs above the footboard, and the hands stay above the lap. The video capture switched to reduced effects between frames 384 and 460, covering the counter and ride. The performance runs below used no video capture.
+
+The [street comparison](g27/street-G27.jpg) uses 00:35.80 of the [daylight route](g27/replays.json). The recording matched G19 and G26 across 1,577 steps outside timing and memory. Camera, weather, time and traffic also matched G26 in all 16 G15 district views. Both native Road 5 cameras passed in all four conditions. The dry and rainy day tests reloaded at 06:00 with Tk 862 and Tk 957 respectively.
+
+### G27 packaged performance
+
+All eight Road 5 runs met the [profile budgets](#provisional-budgets-for-the-next-graphics-pass) at 1440 × 900 on the 16 GiB M4. The 13,042 steps matched G19 and G26 outside frame times and memory. The older differences against G1 remain in the driving checkpoints and moving traffic. Frame times below are in milliseconds. Foot p95 covers outdoor walking.
+
+| Profile and light | Median | Route p95 | Foot p95 | Drive p95 | Longest frame | Peak MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4 day | 8.72 | 9.59 | 9.85 | 9.19 | 25.00 | 3,872 |
+| High day | 13.21 | 14.39 | 14.64 | 14.30 | 31.30 | 3,936 |
+| M4 sunset | 10.16 | 11.22 | 11.25 | 11.68 | 30.00 | 3,872 |
+| High sunset | 16.70 | 19.00 | 18.51 | 19.96 | 36.79 | 3,961 |
+| M4 night | 9.50 | 10.69 | 10.90 | 10.78 | 28.67 | 3,871 |
+| High night | 15.52 | 17.48 | 17.41 | 17.81 | 35.54 | 3,931 |
+| M4 monsoon | 8.53 | 9.20 | 9.22 | 8.96 | 20.55 | 3,862 |
+| High monsoon | 14.22 | 20.07 | 20.17 | 20.16 | 30.44 | 3,991 |
+
+Of 12,522 measured intervals, 1,665 exceeded 16.67 ms. Four walking and two driving intervals exceeded 33.33 ms. None exceeded 50 ms. High retained full effects and left 105 MiB of headroom in rain. See the [performance records](g27/performance.csv). These measurements and the daylight recording precede the additional saree option in the animation preview.

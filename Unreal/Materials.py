@@ -482,8 +482,10 @@ for i, hand in enumerate(('Left', 'Right')):
         grips[key] = (param, '')
         grips[hand+alpha] = (param, 'A')
 motion = node(u.MaterialExpressionVectorParameter, -1350, 3110, parameter_name='Motion')
+cloth_side = node(u.MaterialExpressionVectorParameter, -1350, 4640, parameter_name='ClothSide')
 custom(1650, 'WORLD_POSITION_OFFSET', (source / 'CastShape.ush').read_text(),
-       dict(Tag=(paint,''), Local=(local,''), Side=(side,''), Up=(up,''), Smile=(side,'A'),
+       dict(Tag=(paint,''), Sweep=(sweep,''), Local=(local,''), Side=(side,''), Up=(up,''), Smile=(side,'A'),
+            Lateral=(cloth_side,''), Turn=(cloth_side,'A'),
             Expression=inputs['Expression'], Jaw=inputs['Jaw'], Gaze=inputs['Gaze'], **grips,
           World=(node(u.MaterialExpressionWorldPosition, -1350, 2570),''),
           Wind=(node(u.MaterialExpressionVectorParameter, -1350, 2740, parameter_name='Wind'),''),

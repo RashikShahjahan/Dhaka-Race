@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clothing in motion · Dhaka Life</title>
+<style>
+*{box-sizing:border-box}
+body{margin:1.5rem auto;padding:0 1rem;max-width:1100px;background:#fff6e2;color:#2b2941;font:16px/1.5 system-ui}
+header,nav,footer{display:flex;align-items:center;gap:.6rem 1rem;flex-wrap:wrap}
+h1{font:600 clamp(2rem,4vw,3.2rem) Georgia,serif;margin:0 auto 0 0}
+nav{margin:1rem 0}
+small{color:#755438;font-weight:600;letter-spacing:.07em}
+button,select{font:inherit;border:1px solid #b6a48e;border-radius:.45rem;background:#fffbef;padding:.42rem .75rem;cursor:pointer;color:inherit;max-width:100%}
+button{background:#12574c;color:#fff;border-color:#12574c}
+button:hover{background:#194339}
+label{display:flex;align-items:center;gap:.6rem;min-width:0}
+figure{margin:0;position:relative;overflow:hidden;background:#2b2941;--split:50%;border-radius:.6rem}
+img{display:block;width:100%;aspect-ratio:8/5}
+#old{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+figure:after{content:'';position:absolute;left:var(--split);top:0;height:100%;width:2px;background:#fff6e2}
+footer{flex-wrap:nowrap;padding-top:.7rem;font-weight:650}
+input{accent-color:#12574c;flex:1;min-width:0;cursor:ew-resize}
+a{color:#12574c;text-underline-offset:.16em}
+#note{flex:1;margin:0;min-width:min(100%,17em)}
+section{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem}
+video{width:100%;border-radius:.4rem;aspect-ratio:8/5;background:#2b2941}
+section a{font-size:.88rem}
+@media(max-width:720px){#note{flex-basis:100%}label{flex:1}header{display:block}select{min-width:0}section{grid-template-columns:1fr}}
+</style>
+<header><h1>Clothing in motion</h1><small>DHAKA LIFE &nbsp; / &nbsp; MAC HIGH &nbsp; / &nbsp; 1440 × 900</small></header>
+<nav aria-label="Clothing comparisons">
+<label>View <select id="view">
+<optgroup label="The wardrobe">
+<option value="wardrobe" data-note="Look for the pleats below Maya’s waist and the embroidery down Rafi’s panjabi.">First four looks</option>
+<option value="everyday" data-note="Compare the cuffs, button stands and fabric folds.">Everyday clothes</option>
+<option value="dye" data-note="Check the two dye colours on the blouse and woven border.">Dyed saree</option>
+<option value="apron" data-note="Follow the piping from the bib to the hem.">Shop aprons</option>
+</optgroup>
+<optgroup label="Movement">
+<option value="walk" data-note="Follow the hem across both moving legs.">Walking</option>
+<option value="street" data-note="Look for the folds in the back of the panjabi and the scarves in the crowd at 00:35.80.">Road 5 on foot</option>
+<option value="stairs" data-note="Check the trailing foot against the riser.">On the stairs</option>
+<option value="sit" data-note="Look at the bend over the knees and the space below the hands.">Seated</option>
+<option value="ride" data-note="Follow the cloth from the bench to the footboard.">Rickshaw passenger</option>
+<option value="tea" data-note="Check the cuffs and hands as the saucer changes hands.">Tea counter</option>
+</optgroup>
+</select></label>
+<button id="toggle" type="button">Toggle view</button>
+<p id="note" aria-live="polite"></p>
+</nav>
+<figure><img id="now" alt=""><img id="old" alt=""></figure>
+<footer><a id="before">G26</a><input id="split" type="range" aria-label="Amount of left image visible" value="50"><a id="after">G27</a></footer>
+<p>Drag the divider or open either image at full size. <a href="performance.csv">Road 5 frame times</a></p>
+<h2>Movement checks</h2>
+<section>
+<div><video controls playsinline preload="metadata" src="turn.mp4" aria-label="Turning through a gust"></video>
+<a href="turn.mp4">Turn and crosswind · 6 seconds</a></div>
+<div><video controls playsinline preload="metadata" src="motion.mp4" aria-label="Stairs, tea, ride and dinner"></video>
+<a href="motion.mp4">Panjabi on the stairs and cycle · 11 seconds</a></div>
+<div><video controls playsinline preload="metadata" src="saree.mp4" aria-label="Full-length saree on the stairs and rickshaw"></video>
+<a href="saree.mp4">Saree on the stairs and cycle · 11 seconds</a></div>
+</section>
+<script>
+const get = id => document.getElementById(id)
+function reveal(value) {
+    get('split').value = value
+    document.querySelector('figure').style.setProperty('--split',value+'%')
+}
+function update() {
+    const option = get('view').selectedOptions[0]
+    const labels = ['G26','G27']
+    for (const [key,link,version] of [['old','before',labels[0]],['now','after',labels[1]]]) {
+        get(link).textContent = version
+        get(link).href = get(key).src = option.value+'-'+version+'.jpg'
+        get(key).alt = option.textContent+' · '+version
+    }
+    get('note').textContent = option.dataset.note
+    reveal(50)
+}
+get('view').onchange = update
+get('toggle').onclick = () => reveal(get('split').value >= 50 ? 0 : 100)
+get('split').oninput = event => reveal(event.target.value)
+update()
+</script>
+</html>

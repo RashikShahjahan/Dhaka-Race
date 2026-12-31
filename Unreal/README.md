@@ -284,6 +284,31 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G27 clothing
+
+[Compare the wardrobe](../docs/g27/index.html), [watch the turn and gust](../docs/g27/turn.mp4) or [follow the stairs, tea exchange and rickshaw](../docs/g27/motion.mp4). See [Road 5 checks](../docs/banasree.md#g27-clothing).
+
+[Cast.h](Source/DhakaLife/Cast.h) builds the garment layers on the G26 skeleton at both detail levels. The saree wraps both legs down to the ankles. The middle pleats blend left and right calf and thigh weights at the knee. Each panjabi has a raised button stand, and the short shirts have a pocket. The free end of the shoulder cloth stops above the hip. The wardrobe still uses the same 58 designs, hair colours and dye pairs.
+
+[Cast.ush](Cast.ush) reads the finish and style from UV0. Closed shapes use the standing position for the print. On open panels UV1 runs from one edge to the other and along the length of the cloth. Keep the edges at U 0 and 1 when editing the pallu or scarf. [CastShape.ush](CastShape.ush) uses the body axis for cloth and the head axis for hair. [CastPose.h](Source/DhakaLife/CastPose.h) damps the cloth on stairs and when soaked, and pins it in seated, pedalling and sleeping poses. The nearby mesh responds to wind and stride. Distant walkers still share poses.
+
+Run these checks from the Unreal directory with new output folders. The optional `--saree` replay replaces the player mesh in the preview while keeping the same actor and camera. [Watch the second pass](../docs/g27/saree.mp4). The turn preview holds the back view while the wind rises and falls. FFmpeg encodes the 120 frames at 20 fps. Omit `--before Saved/G26/timing` on a fresh checkout.
+
+```sh
+python3 -m unittest discover -s Tests -p 'test_*.py'
+./test-native.sh
+./test-native.sh --g1
+./test-native.sh --g10
+./build-mac.sh --package
+python3 capture-g3.py --output Saved/G27/after
+python3 capture-g27.py Saved/G27/turn
+python3 capture-g8.py --motion --output Saved/G27/after8
+python3 capture-g8.py --motion --saree --output Saved/G27/saree
+python3 capture-g15.py --output Saved/G27/districts
+python3 capture-g19.py Saved/G27/motion --condition day
+python3 capture-g1.py --shoulders --before Saved/G26/timing --output Saved/G27/timing
+```
+
 ### G26 characters and rig
 
 [Compare the faces and hands](../docs/g26/index.html) or [watch the saucer change hands](../docs/g26/motion.mp4). The [Road 5 notes](../docs/banasree.md#g26-characters-and-rig) cover pose checks and frame times.

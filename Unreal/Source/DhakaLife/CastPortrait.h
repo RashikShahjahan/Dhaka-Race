@@ -68,9 +68,11 @@ inline Image portrait(int member, Look look, Tint fabric, Tint trim)
         Tint base = m.colors[a];
         if (part == Hair)
             base = hair;
-        if (fabric.A && (part == Main || part == Border))
+        int style = int(m.dye[a].Y);
+        if (fabric.A && (part == Main || part == Border || part == Saree || part == Placket ||
+                         (part == Scarf && style == 1)))
             base = fabric;
-        if (trim.A && part == Trim)
+        if (trim.A && (part == Trim || (part == Scarf && style != 1)))
             base = trim;
         for (int y = y0; y <= y1; ++y)
             for (int x = x0; x <= x1; ++x)

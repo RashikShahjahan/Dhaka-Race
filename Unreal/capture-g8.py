@@ -69,6 +69,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--profile', choices=('M4', 'High'), default='High')
     parser.add_argument('--motion', action='store_true', help='Keep all 230 frames and encode a video with FFmpeg')
+    parser.add_argument('--saree', action='store_true', help='Fit the full-length saree to the same player poses')
     parser.add_argument('--output', type=Path, help='New directory for screenshots and log')
     args = parser.parse_args()
     CONTAINER.mkdir(parents=True, exist_ok=True)
@@ -81,6 +82,8 @@ def main():
     groups = [(label, 'Animation', {'Animation-' + name: s for name, s in scene.items()})
               for label, scene in SCENES.items()]
     flags = ['-DhakaG8'] + (['-DhakaG8Motion'] if args.motion else [])
+    if args.saree:
+        flags.append('-DhakaG8Saree')
     capture(out, 'Animation', flags, [name for _, _, shots in groups for name in shots], args.profile)
     records = animation_records(out / 'Animation.log', args.motion)
     gallery(out, groups, records, args.profile, 'Animation')

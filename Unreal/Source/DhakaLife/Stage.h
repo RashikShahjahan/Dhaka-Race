@@ -95,6 +95,7 @@ class FDhakaStage
         int32 Design = -1;
         uint64 Colors = 0;
         float PendingPoseTime = 0;
+        float TurnLag = 0;
         int32 WalkerPose = INDEX_NONE;
         Dhaka::Carry Carry = Dhaka::Carry::None;
         bool Bag = false;
@@ -195,6 +196,7 @@ class FDhakaStage
     bool GeneratedCast = true;
     bool LineupPreview = false;
     bool RigPreview = false;
+    bool ClothPreview = false;
     bool FittingPreview = false;
     bool PortraitPreview = false;
     bool CastingPreview = false;

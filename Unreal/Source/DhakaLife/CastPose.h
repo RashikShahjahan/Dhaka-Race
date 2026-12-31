@@ -11,6 +11,24 @@ inline float detail(float pixels, bool player)
     return player ? 1.f : t * t * (3 - 2 * t);
 }
 
+// The seated clips share a pinned lap, including riders on moving seats.
+// Damp the loose ends on stairs and when wet. Keep the hair independent.
+inline float fabricFreedom(const Animation& pose)
+{
+    if (pose.clip == Clip::Sit || pose.clip == Clip::Desk || pose.clip == Clip::Read ||
+        pose.clip == Clip::Talk || pose.clip == Clip::Pedal || pose.clip == Clip::Sleep)
+        return 0;
+    return (1 - pose.recline) * (1 - .65f * pose.stairs) * (1 - .48f * pose.clothes.wet);
+}
+
+inline float turnLag(float previous, float degrees, float dt)
+{
+    if (dt <= 0)
+        return previous;
+    float target = std::clamp(degrees / (160 * dt), -1.f, 1.f);
+    return previous + (target - previous) * (1 - std::exp(-9 * dt));
+}
+
 struct Expression
 {
     float leftBrow, rightBrow, squint, jaw;

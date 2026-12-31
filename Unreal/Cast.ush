@@ -142,45 +142,115 @@ if (part==6)
 }
 if (part>=4)
 {
+    // See Cast::Finish. Patterning stays in bind space. The two open
+    // edges of a panel are UV1.x=0 and 1 even where it crosses the chest.
+    bool sari=part==10;
+    bool scarf=part==11;
+    bool panel=part==8 || scarf;
+    bool contrast=scarf && style!=1;
     float3 thread=Dyed>.5 ? Trim.rgb : float3(.99,.63,.23);
-    if (Dyed>.5 && (part==4 || part==8)) c=Cloth.rgb;
-    if (Dyed>.5 && part==5) c=Trim.rgb;
-    float2 cloth=float2(Local.y+.41*Local.x, Local.z);
-    float weave=sin(cloth.x*6.42)*sin(cloth.y*5.87)*(1-smoothstep(.18,.66,width));
-    float visible=1-smoothstep(.53,2.1,width);
-    if (part==4 || part==8)
+    if (Dyed>.5)
     {
-        float2 uv=cloth/6.45;
+        if (part==5 || contrast) c=Trim.rgb;
+        else if (part==4 || part==8 || sari || part==12 || part==13) c=Cloth.rgb;
+    }
+    if (contrast) thread=Dyed>.5 ? Cloth.rgb : c*float3(.43,.25,.34);
+    float h=Local.z;
+    float x=abs(Local.y);
+    float fine=1-smoothstep(.16,.63,width);
+    float visible=1-smoothstep(.55,2.15,width);
+    float angle=atan2(Local.y,-Local.x+.0001);
+    float2 cloth=float2(17*angle,h);
+    float edge=min(Sweep.x,1-Sweep.x);
+    if (panel)
+        cloth=float2(Sweep.x*(scarf ? 15 : 23),Sweep.y*(scarf ? 53 : 57));
+    if (part==13 || part==9) cloth.x=Local.y+.46*Local.x;
+    float weave=sin(cloth.x*6.42)*sin(cloth.y*5.87)*fine;
+
+    // Soft side of the fold, narrow trough, and a lighter rolled edge.
+    // Fan vertical creases from the waist. Break them across flex points.
+    float crease=angle*12+h*.067+.62*sin(5*angle-h*.09);
+    float amount=.65*(1-smoothstep(91,117,h));
+    if (sari)
+    {
+        crease=20*angle+.012*h;
+        amount=1-smoothstep(85,106,h);
+    }
+    if (part==13 || part==9)
+    {
+        crease=.79*h+.51*Local.x+.08*Local.y+.63*sin(cloth.x*.74);
+        amount=part==13 ? 1-smoothstep(.12,.45,Sweep.y) :
+               max(1-smoothstep(0,15,abs(h-49)),1-smoothstep(13,28,h));
+        float seam=1-smoothstep(.07,.24,abs(Local.x-.8));
+        c*=1-.23*seam*visible;
+    }
+    if (panel)
+    {
+        crease=style==2 ? Sweep.y*25 : Sweep.x*18.85+Sweep.y;
+        amount=.92;
+    }
+    float valley=smoothstep(.14,.99,-cos(crease));
+    float ridge=smoothstep(.54,.99,cos(crease-.66));
+    c*=1+amount*visible*(.13*ridge-.24*valley);
+    c+=float3(.026,.016,.009)*amount*visible*ridge;
+    if (part==4 || sari || part==13 || panel)
+    {
+        // Stagger small lozenges and four-petal sprigs on a wider field.
+        float2 uv=cloth/float2(7.63,8.8);
         uv.x+=.5*floor(uv.y);
-        float2 cell=frac(uv)-.5;
-        float diamond=abs(cell.x)+abs(cell.y);
-        float motif=1-smoothstep(.034,.067,abs(diamond-.21));
-        if (style==2)
+        float2 cell=abs(frac(uv)-.5);
+        float diamond=cell.x+cell.y;
+        float motif=1-smoothstep(.026,.064,abs(diamond-.18));
+        float petal=length(float2(max(cell.x,cell.y)-.115,min(cell.x,cell.y)*1.8));
+        if (sari || panel) motif=max(1-smoothstep(.058,.096,petal),.66*motif);
+        else if (style==3) motif=1-smoothstep(.023,.055,min(cell.x,cell.y));
+        else if (style==0 || style==2) motif=0;
+        float opacity=panel ? .57 : sari ? .34 : .18;
+        c=lerp(c,thread,visible*motif*opacity);
+        if (panel || sari)
         {
-            // A paired row of embroidered leaves flanking the button placket.
-            // Keep the repeat centred on the actual seam, clear of the back.
-            float2 leaf=float2((abs(Local.y)-3.94)*.72,(frac(Local.z/3.16)-.5)*2.13);
-            motif=(1-smoothstep(.09,.22,abs(abs(leaf.x)+abs(leaf.y)-.71)))*
-                  smoothstep(103,108,Local.z)*(1-smoothstep(127,129,Local.z))*(1-smoothstep(-8,-5,Local.x));
+            // A double selvage around a chain of woven diamonds.
+            float distanceIn=panel ? edge*(scarf ? 15 : 23) : h-16;
+            float along=panel ? cloth.y : cloth.x;
+            if (scarf && style==2) distanceIn=min(Sweep.y,1-Sweep.y)*9;
+            if (scarf && style!=2) distanceIn=min(distanceIn,cloth.y);
+            if (sari) distanceIn*=.48;
+            float band=1-smoothstep(2.24-aa,2.24+aa,distanceIn);
+            float pipingDistance=min(abs(distanceIn-.34),abs(distanceIn-1.94));
+            float chain=abs(2*frac(along/2.88)-1)+abs(distanceIn-1.12)*1.33;
+            float braid=1-smoothstep(.18-aa,.21+aa,pipingDistance);
+            braid=max(braid,(1-smoothstep(.46,.79,chain))*visible);
+            c=lerp(c,c*.63+thread*.13,band);
+            c=lerp(c,thread,.94*braid);
+            OutSPECULAR=.11+.17*braid;
         }
-        if (style==3) motif=1-smoothstep(.03,.08,min(abs(cell.x),abs(cell.y)));
-        if (part==8)
+    }
+    if (part==12)
+    {
+        float side=edge*(style==2 ? 7.5 : 5.4);
+        float seam=min(side,Sweep.y*(style==2 ? 8 : 28));
+        float stitch=1-smoothstep(.12-aa,.21+aa,abs(seam-.38));
+        float lip=style==2 ? smoothstep(.8,.85,Sweep.y) : 0;
+        c=lerp(c*.69,thread,.24*lip+visible*stitch*.72);
+        if (style==1)
         {
-            float a=atan2(Local.y,-Local.x);
-            float f=saturate((Local.z-83)/49);
-            float border=abs(a+.69-1.68*f*f*(3-2*f))-.81+.35*smoothstep(90,124,Local.z);
-            motif=max(1-smoothstep(.055,.085,abs(border+.115)),.43*motif);
+            float leaf=abs(side-1.13)+abs(frac(h/2.47)-.5)*1.4;
+            c=lerp(c,thread,.78*visible*(1-smoothstep(.28,.53,leaf)));
         }
-        c=lerp(c,thread,visible*motif*(part==8 ? .91 : style==0 ? 0 : .22));
+    }
+    if (part==5)
+    {
+        float piping=min(Sweep.y,1-Sweep.y);
+        c*=1-.48*visible*(1-smoothstep(.045,.13,abs(piping-.19)));
     }
     if (part==7)
     {
-        float hem=abs(Local.z-76.5);
-        c=lerp(c,float3(.96,.57,.13),1-smoothstep(.47,.68,hem));
+        float hem=min(abs(h-76.5),edge*32);
+        c=lerp(c,thread,1-smoothstep(.38,.65,hem));
     }
     c*=washPaint.cotton()*(1+.034*weave-.19*Wetness);
-    OutROUGHNESS=.90-.14*Wetness;
-    OutSPECULAR=.11+.045*Wetness;
+    OutROUGHNESS=(sari || panel ? .78 : .90)-.14*Wetness;
+    OutSPECULAR+=.045*Wetness;
 }
 OutEMISSIVE_COLOR=c*.054*daylight;
 return lerp(c,float3(.13,.064,.03),Mud*(1-smoothstep(3.2,13,Local.z)));

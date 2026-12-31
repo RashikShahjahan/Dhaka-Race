@@ -22,7 +22,11 @@ enum Finish
     Metal,
     Apron,
     Border,
-    Cotton
+    Cotton,
+    Saree,
+    Scarf,
+    Placket,
+    Sleeve
 };
 struct Paint
 {
@@ -37,6 +41,10 @@ struct Binding
     float blend = 0;
     int third = 0;
     float share = 0;
+    // Split the second weight with the third bone (hips), and the
+    // first with the fourth when the cloth crosses both knees.
+    int fourth = 0;
+    float firstShare = 0;
 };
 inline float smooth(float a, float b, float x)
 {
@@ -104,9 +112,10 @@ struct Character
         mesh.colors.push_back(rgb(paint.colour));
         mesh.dye.push_back({float(paint.finish), float(paint.detail)});
         const int split = int(std::round(w * binding.share));
-        mesh.weights.push_back({uint16_t(binding.first * 2048 + 2047 - w),
+        const int other = int(std::round((2047 - w) * binding.firstShare));
+        mesh.weights.push_back({uint16_t(binding.first * 2048 + 2047 - w - other),
                                 uint16_t(binding.second * 2048 + w - split),
-                                uint16_t(binding.third * 2048 + split), 0});
+                                uint16_t(binding.third * 2048 + split), uint16_t(binding.fourth * 2048 + other)});
     }
 
     template <class Surface, class Weights>
@@ -131,7 +140,8 @@ struct Character
                 vertex(p, normal(cross(dv, du)), paint, weights(p));
                 // UV1 follows the sweep, including around the seam. Paint the
                 // strands and nails in rest space so they follow articulation.
-                mesh.uv.push_back({std::sin(Circle * u), t});
+                // Open panels have two distinct selvages. Preserve both.
+                mesh.uv.push_back({loop ? std::sin(Circle * u) : u, t});
                 if (!j || !i)
                     continue;
                 int a = start + j * stride + i, b = a - 1;
@@ -431,7 +441,7 @@ struct Character
         arm.push_back({5.36f, cuff + 1, 5.52f});
         arm.push_back({3.1f, cuff + 3, 3.1f});
         loft(x, 0, skin, arm, bend);
-        loft(x, 0, fabric,
+        loft(x, 0, {fabric.colour, Sleeve, fabric.detail},
              {{5.6f, cuff - .3f, 5.6f},
               {6.57f, cuff, 6.7f},
               {6.8f, cuff + 2, 7},
@@ -440,7 +450,7 @@ struct Character
               {5.1f, 128, 5.1f},
               {.01f, 130, .01f}},
              bend);
-        loft(x, 0, edging,
+        loft(x, 0, {edging.colour, Trim, 1},
              {{6.6f, cuff, 6.8f},
               {7.03f, cuff + .43f, 7.21f},
               {7.12f, cuff + 2.84f, 7.32f},
@@ -482,7 +492,21 @@ struct Character
                 {x - 2.72f * s, 61, -6.3f}, {x - 3.23f * s, 60.5f, -6}}, 1.61f, 1.51f, true);
     }
 
-    float hemHeight() const { return vendor ? 71 : look % 3 == 1 ? 79 : man ? 67 : 63; }
+    bool saree() const { return !man && !vendor && look % 4 == 0; }
+    bool panjabi() const { return man && !vendor && look % 3 != 1; }
+    float hemHeight() const { return vendor ? 71 : saree() ? 16 : look % 3 == 1 ? 79 : man ? 59 : 63; }
+
+    Binding drape(V3 p) const
+    {
+        if (p.Y >= 91)
+            return {0, 1, smooth(91, 109, p.Y)};
+        // Smoothly bridge the two legs across the front and back pleats.
+        // At the knee both sides need independent thigh and calf weights.
+        float right = smooth(-8, 8, p.X);
+        if (saree() && p.Y <= 61)
+            return {12, 10, smooth(42, 61, p.Y), 11, right, 13, right};
+        return {0, 10, smooth(91, saree() ? 67 : hemHeight() + 4, p.Y), 11, right};
+    }
 
     void leg(int side)
     {
@@ -494,17 +518,20 @@ struct Character
         // End the hidden portion of each leg inside the tunic. The cloth
         // over the pelvis turns more slowly than a lifted knee.
         const float hem = hemHeight();
-        loft(x, 0, cloth,
-             {{6.3f, 9, 6.3f},
-              {7.17f, 11, 7.15f},
-              {6.85f, 16, 6.93f},
-              {7.6f, 33, 7.8f},
-              {7.27f, 48, 7.68f},
-              {7.64f, 53, 8.13f},
-              {7.75f, hem, 8.6f},
-              {7.4f, hem + 3, 8.3f},
-              {.01f, hem + 6, .01f}},
-             knee);
+        if (saree())
+            loft(x, 0, cloth, {{6.3f, 9, 6.3f}, {6.7f, 13, 6.7f}, {6.4f, 20, 6.4f}, {.01f, 22, .01f}}, knee);
+        else
+            loft(x, 0, cloth,
+                 {{6.3f, 9, 6.3f},
+                  {7.17f, 11, 7.15f},
+                  {6.85f, 16, 6.93f},
+                  {7.6f, 33, 7.8f},
+                  {7.27f, 48, 7.68f},
+                  {7.64f, 53, 8.13f},
+                  {7.75f, hem, 8.6f},
+                  {7.4f, hem + 3, 8.3f},
+                  {.01f, hem + 6, .01f}},
+                 knee);
         loft(x, -4.7f, {0x472736},
              {{.01f, .12f, .01f},
               {7.6f, .2f, 12.68f},
@@ -528,42 +555,56 @@ struct Character
 
     void clothes()
     {
-        const bool sari = !man && !vendor && look % 4 == 0;
         const float hem = hemHeight();
-        auto dress = [hem](V3 p)
-        {
-            if (p.Y >= 91)
-                return Binding{0, 1, smooth(91, 109, p.Y)};
-            // Share the centre of the hem between the thighs. A hard split
-            // at x=0 pulled a spike out of the braid on alternate strides.
-            return Binding{0, 10, smooth(91, hem + 4, p.Y), 11, smooth(-8, 8, p.X)};
-        };
+        auto dress = [&](V3 p) { return drape(p); };
         auto chest = [](V3) { return Binding{1}; };
-        // Keep the jacket and its appliqué on the same loft through the
-        // hips, including the part which follows each thigh when seated.
-        const vector<V3> shape = {{20.2f, hem, 14.73f},  {20.5f, hem + 2.25f, 14.91f}, {20.23f, 89, 14.71f},
-                                  {17.29f, 101, 13.71f}, {17.78f, 114, 14.03f},        {19.3f, 122, 12.25f},
-                                  {18.43f, 126, 10.6f},  {13.54f, 129.5f, 8.48f},      {6, 131, 6}};
-        // Match horizontal rows across all layers at the hip bend. The
-        // apron spans the first five sections and the drape spans all eight.
-        constexpr int subdivisions = 4;
-        loft(0, 0, fabric, shape, dress, 32, subdivisions);
-        loft(0, 0, {0x372737, Cotton}, {{.01f, hem + 2, .01f}, {19.9f, hem + 2.5f, 14.48f}}, dress, 32);
-        loft(0, 0, edging, {{20.58f, hem, 15.1f}, {20.82f, hem + 1, 15.24f}, {20.9f, hem + 2.62f, 15.35f}}, dress,
-             32);
+        // A single wrap runs from the shoes over both knees into the waist.
+        // Keep the same hip, chest and shoulder sections for the overlays.
+        vector<V3> shape = saree() ?
+            vector<V3>{{22, hem, 13}, {21.8f, 21, 12.8f}, {20, 42, 11.4f}, {19, 50, 11.7f},
+                       {19.3f, 56, 12}, {19.6f, 61, 12.3f}, {20, 69, 13}, {19.7f, 78, 13.4f}} :
+            vector<V3>{{20.2f, hem, 14.73f}, {20.5f, hem + 2.25f, 14.91f}};
+        // Keep the spline from doubling back at the narrow braid when
+        // the next hip ring would otherwise be more than 25 cm away.
+        if (hem < 71 && !saree())
+            shape.push_back({20.3f, hem + 10, 14.8f});
+        const int hip = int(shape.size());
+        shape.insert(shape.end(), {{19.7f, 89, 14.31f}, {17.29f, 101, 13.71f}, {17.78f, 114, 14.03f},
+                                   {19.3f, 122, 12.25f}, {18.43f, 126, 10.6f}, {13.54f, 129.5f, 8.48f}, {6, 131, 6}});
+        const int sections = int(shape.size()) - 1;
+        const int steps = distant ? 1 : 4;
+        auto surface = [&](V3 r, float a, float depth)
+        {
+            float front = smooth(.79f, 1, std::cos(a));
+            float pleats = saree() ? front * (1 - smooth(82, 100, r.Y)) *
+                                         (1.05f + (distant ? 0.f : .94f * std::cos(20 * a + .012f * r.Y))) : 0;
+            float gather = .44f * std::sin(8 * a + .046f * r.Y) * (1 - smooth(hem, 104, r.Y));
+            return V3{(r.X + depth + gather) * std::sin(a), r.Y,
+                      -(r.Z + depth + gather + pleats) * std::cos(a)};
+        };
+        const int sides = saree() ? (distant ? 20 : 64) : (distant ? 12 : 32);
+        patch(sides, sections * steps, saree() ? Paint{fabric.colour, Saree} : fabric,
+              [&](float u, float t) { return surface(curve(shape, t), Circle * u, 0); }, dress);
+        if (!saree())
+        {
+            loft(0, 0, {0x372737, Cotton}, {{.01f, hem + 2, .01f}, {19.9f, hem + 2.5f, 14.48f}}, dress, 32);
+            patch(sides, steps, edging, [&](float u, float t)
+                  { return surface(curve(shape, t / sections), Circle * u, .34f); }, dress);
+        }
         loft(0, 0, fabric, {{7.6f, 129, 7.45f}, {7.63f, 131, 7.33f}, {7.25f, 132.71f, 7.12f}, {5.62f, 133, 5.58f}},
              chest, 24);
-        loft(0, 0, edging, {{7.67f, 131.8f, 7.39f}, {7.5f, 132.45f, 7.31f}, {7.09f, 132.87f, 7.13f}}, chest, 24);
-        auto panel = [&](Paint paint, auto edges, float depth)
+        loft(0, 0, {edging.colour, Trim, 2}, {{7.67f, 131.8f, 7.39f}, {7.5f, 132.45f, 7.31f}, {7.09f, 132.87f, 7.13f}}, chest, 24);
+        auto panel = [&](Paint paint, int start, int end, auto edges, float depth)
         {
             patch(
-                distant ? 8 : 20, (vendor ? 5 : 8) * (distant ? 1 : subdivisions), paint,
+                distant ? 8 : 20, (end - start) * steps, paint,
                 [&](float u, float t)
                 {
-                    V3 r = curve(shape, vendor ? t * .625f : t);
+                    V3 r = curve(shape, (start + t * (end - start)) / sections);
                     V2 x = edges(r.Y);
                     float a = x.X + (x.Y - x.X) * u;
-                    return V3{(r.X + depth) * std::sin(a), r.Y, -(r.Z + depth) * std::cos(a)};
+                    float fold = paint.finish == Border ? .39f * std::cos(6 * Circle * u + t) : 0;
+                    return surface(r, a, depth + fold);
                 },
                 dress, false);
         };
@@ -579,7 +620,7 @@ struct Character
                         {s * 11, 124, 9}},
                        1.48f, .69f, false, {1, 0, 0});
             panel(
-                {Bottle, Apron},
+                {Bottle, Apron}, 0, hip + 3,
                 [](float h)
                 {
                     float width = 1.38f - .72f * smooth(96, 108, h);
@@ -588,18 +629,18 @@ struct Character
                 .77f);
             flower({0, 111, -15}, 3.48f, 1);
         }
-        else if (sari)
+        else if (saree())
         {
             // A gold-edged pallu travelling diagonally over Maya's shoulder.
             panel(
-                {0xe13e3b, Border},
+                {look ? fabric.colour : 0xe13e3b, Border}, hip - 1, hip + 5,
                 [](float h)
                 {
                     float a = -.69f + 1.68f * smooth(83, 132, h);
                     float width = .81f - .35f * smooth(90, 124, h);
                     return V2{a - width, a + width};
                 },
-                .89f);
+                1.23f);
             strand({Gold, Metal}, 1,
                    {{-7, 130, -5},
                     {-7, 125, -11.7f},
@@ -613,17 +654,47 @@ struct Character
         }
         else if (look % 3 != 1)
         {
-            for (float s : {-1.f, 1.f})
-                strand(edging, 1,
-                       {{s * 2, 109, -14.17f},
-                        {s * 2, 115, -14.09f},
-                        {s * 2, 122, -12.41f},
-                        {s * 2, 126, -10.7f},
-                        {s * 2, 129.5f, -8.58f},
-                        {s * 2, 131, -7.1f}},
-                       .28f, .38f);
+            // A folded button stand sits proud of the front. Its facing
+            // follows the chest rings all the way up into the collar.
+            panel({fabric.colour, Placket, int(panjabi())}, hip + 1, hip + 5,
+                  [](float) { return V2{-.158f, .158f}; }, .48f);
             for (V3 p : {V3{0, 128, -9.89f}, V3{0, 123, -12.1f}, V3{0, 118, -13.7f}, V3{0, 113, -14.11f}})
-                oval(p, {.69f, .69f, .53f}, {Gold, Metal}, 1, 10, 6);
+                oval(p + V3{0, 0, -.52f}, {.69f, .69f, .53f}, {Gold, Metal}, 1, 10, 6);
+        }
+        else
+        {
+            // Short everyday shirts have a sewn pocket with a turned lip.
+            panel({fabric.colour, Placket, 2}, hip + 2, hip + 3,
+                  [](float) { return V2{-.72f, -.27f}; }, .44f);
+        }
+
+        if (!man && !vendor && (saree() || look % 2))
+        {
+            // Fold a pallu or orna over the shoulder. Keep the free end
+            // above the hip pivot and inside the elbow line.
+            Paint scarf{saree() ? (look ? fabric.colour : 0xe13e3b) : edging.colour, Scarf, int(saree())};
+            const vector<V3> inner = {{-3,96,17}, {0,108,16}, {2,120,14.5f}, {4,128,11},
+                                      {6,132,5}, {6,132,-4}, {5,129,-10}, {3,124,-13.8f}};
+            const vector<V3> outer = {{12,98,14}, {13,108,12.8f}, {14,120,11}, {15,127,8},
+                                      {16,131,4}, {16,131,-4}, {15,128,-8}, {13,124,-11}};
+            patch(distant ? 6 : 16, distant ? 7 : 28, scarf,
+                  [&](float u, float t)
+                  {
+                      V3 p = curve(inner, t) * (1-u) + curve(outer, t) * u;
+                      p.Z += (.58f * std::cos(3 * Circle * u + t) + .72f) * (1 - 2 * smooth(.52f, .79f, t));
+                      return p;
+                  }, dress, false);
+            if (!saree())
+            {
+                // Gather the other end into a soft cowl across the chest.
+                patch(distant ? 10 : 32, distant ? 3 : 8, {edging.colour, Scarf, 2},
+                      [](float u, float t)
+                      {
+                          float x = 2 * u - 1;
+                          return V3{x * (10 + 5*t), 116 + 9*t + (14 - 9*t)*x*x,
+                                    -16.6f + (10 + 2*t)*x*x - .68f*std::sin(4*Circle*t)};
+                      }, chest, false);
+            }
         }
     }
 };

@@ -337,7 +337,8 @@ bool FDhakaStage::StartLocal()
         ReplayCondition = TEXT("day");
     FittingPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaFitting"));
     RigPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaG26"));
-    LineupPreview = RigPreview || FittingPreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaLineup"));
+    ClothPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaG27"));
+    LineupPreview = ClothPreview || RigPreview || FittingPreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaLineup"));
     PortraitPreview = LineupPreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaPortraits"));
     CastingPreview = PortraitPreview && !LineupPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaCasting"));
     ExpressionPreview = CastingPreview && FParse::Param(FCommandLine::Get(), TEXT("DhakaExpressions"));
@@ -1058,7 +1059,15 @@ void FDhakaStage::Tick(float Dt)
                 Game.menus.open(Dhaka::Panel::Wardrobe);
                 const int Shot = (SmokeFrame - 1) / 20;
                 const int First = 4 * (FittingPreview ? Shot / 3 : Shot);
-                if (RigPreview ? Shot >= 6 : First >= Dhaka::DesignCount)
+                if (ClothPreview)
+                {
+                    if (SmokeFrame > 140)
+                        Game.quit = true;
+                    else if (SmokeFrame > 20)
+                        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
+                            FString::Printf(TEXT("Turn-%03d.png"), SmokeFrame - 21), false, false);
+                }
+                else if (RigPreview ? Shot >= 6 : First >= Dhaka::DesignCount)
                     Game.quit = true;
                 else if (SmokeFrame % 20 == 16)
                 {
@@ -2406,7 +2415,24 @@ void FDhakaStage::Tick(float Dt)
                    Game.sim.clock, Game.sim.weather.rain, int32(Game.transport.traffic.size()),
                    C.Position.X, C.Position.Y, C.Position.Z, C.Forward.X, C.Forward.Y, C.Forward.Z);
         }
-        if (RigPreview && !Game.quit)
+        if (ClothPreview && !Game.quit)
+        {
+            // Turn the same three models through a crosswind, hold the back
+            // view through the gust, then return with the wind switched off.
+            using namespace Dhaka;
+            auto& Scene = Game.scene;
+            std::erase_if(Scene.draws, [](const Draw& D) { return D.character; });
+            const int Frame = SmokeFrame - 21;
+            const float Turn = FMath::SmoothStep(0.f, 36.f, float(Frame)) +
+                               FMath::SmoothStep(74.f, 112.f, float(Frame));
+            const float Gust = FMath::SmoothStep(40.f, 51.f, float(Frame)) -
+                               FMath::SmoothStep(59.f, 71.f, float(Frame));
+            Game.sim.weather.wind = {Gust, 0};
+            for (int I = 0; I < 3; ++I)
+                Scene.actor({Role::Clerk, I}, I, {(I - 1) * .88f, 0, -1.6f}, 180 * Turn, 1, Clip::Idle);
+            Scene.view({0, .91f, -1.6f}, 0, 5, 1.03f, false);
+        }
+        else if (RigPreview && !Game.quit)
         {
             using namespace Dhaka;
             auto& Scene = Game.scene;
@@ -2635,6 +2661,13 @@ void FDhakaStage::Tick(float Dt)
         else if (AnimationPreview)
         {
             const char* Shot = Dhaka::AnimationPreview::compose(Game, Replay, AnimationFrame);
+            // Fit the ankle-length wrap to exactly the same evaluated poses.
+            // Only replace the preview mesh, keeping replay inputs and actor keys.
+            if (FParse::Param(FCommandLine::Get(), TEXT("DhakaG8Saree")))
+                for (auto& D : Game.scene.draws)
+                    if (D.character && D.actorKey.second == Game.household.selected &&
+                        (D.actorKey.first == Dhaka::Role::Family || D.actorKey.first == Dhaka::Role::Player))
+                        D.Id = 50;
             const bool Record = FParse::Param(FCommandLine::Get(), TEXT("DhakaG8Motion")) &&
                                 Dhaka::AnimationPreview::recording(Replay, AnimationFrame);
             if (Record || Shot)
