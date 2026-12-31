@@ -284,6 +284,30 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G38 road edges
+
+[Inspect the four Road 5 approaches](../docs/g38/README.md). From the grooved ramp outside Banasree building 1, look across the covered drain towards the gate. Turn west for the screened stair or east for the planted wall. Cross opposite the plants for Shital Tea House.
+
+[RoadEdges.h](Source/DhakaLife/RoadEdges.h) uses the G36 gate orientation and the retained tea lot. It fits the apron between each kerb and its actual opening. The paint follows the pavement and resumes on the lower ground at the two deeper setbacks. The only raised treads sit inside the solid gate recess. These four exterior meshes use IDs 412–415. They never enter the site list, road tiles or walking resolver.
+
+Run from this directory with fresh capture and timing folders.
+
+```sh
+python3 -m unittest discover -s Tests -p 'test_*.py'
+./test-native.sh
+./test-native.sh --g1
+./test-native.sh --g10
+./build-mac.sh --package
+python3 capture-g38.py Saved/G38/high
+python3 capture-g38.py Saved/G38/m4 --profile M4
+python3 capture-g1.py --shoulders --output Saved/G38/timing
+python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --repeat 2 --output Saved/G38/load
+```
+
+The G1 native suite drives the sedan in both directions in monsoon rain. It checks the ramp slope, surface heights, walking, crossings, parking, home and shop prompts, and a bus transfer on each side. The two bus stops are test fixtures. The game timetable stays unchanged.
+
+The gallery takes 15 views at 08:00 and 16:10 with the G38 meshes disabled and enabled. The first eight show the entrances, four use the normal shoulder camera and three focus on the shoes. The script checks the recorded cameras, clock, rain, traffic counts, display profile, package identity and save isolation. Keep screenshots separate from timing. To compare a local G37 recording, add `--before` and its timing directory to the standard run.
+
 ### G37 Old Dhaka
 
 [Compare the lane and the approach](../docs/g37/README.md). Walk south along the west side of Johnson Road to the crossing at map coordinates (1172, 9692). Turn right, then turn back at the teal shutter. Use **C** at street zoom to change shoulders.

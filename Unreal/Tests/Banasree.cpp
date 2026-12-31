@@ -3,6 +3,7 @@
 #include "StreetContact.h"
 #include "Apartment.h"
 #include "Pavement.h"
+#include "RoadEdges.h"
 #include "Proportions.h"
 #include "RoomLayout.h"
 #include "Serving.h"
@@ -1116,9 +1117,181 @@ static void checkEntrances(const string& data, const string& condition)
     std::cout << "G36 " << condition << ", " << c.apartmentGates.size() << " entrances, home again" << std::endl;
 }
 
+static void checkEdgeSurfaces(const Game& g)
+{
+    using namespace RoadEdges;
+    const auto& city = g.city;
+    int counts[RoadEdges::Tea-Tiled+1]{};
+    for (int j = 0; j < int(city.sites.size()); ++j)
+    {
+        const Site& lot = city.sites[j];
+        const auto gate = city.apartmentGates.find(j);
+        auto a = approach(lot, gate == city.apartmentGates.end() ? 0 : gate->second);
+        if (!a.id) continue;
+        ++counts[a.id-Tiled];
+        assert(streetAddition(a.id) && a.id < 1000);
+        assert((a.door-a.kerb).dot(a.inward) > .5f);
+        assert(city.streetHeight(a.kerb-a.inward*.12f) < PavingHeight);
+        if (a.id == Tiled)
+        {
+            // The wedge and both runs of lids existed before this pass.
+            const float low = city.streetHeight(a.kerb-a.inward*.11f);
+            assert(isAsphalt(low));
+            for (int n = 1; n < 11; ++n)
+                assert(std::abs(city.streetHeight(a.kerb-a.inward*(.01f*n)) -
+                                (PavingHeight + (low-PavingHeight)*n/11)) < .0001f);
+        }
+        assert(city.meshes.count(a.id));
+        const auto& mesh = city.meshes.at(a.id);
+        assert(!mesh.tris.empty() && mesh.verts.size() == mesh.normals.size());
+        // Probe corners and interior of every painted triangle. Only
+        // geometry inside the original solid lot can rise above the shoe.
+        for (size_t k = 0; k < mesh.tris.size(); k += 3)
+        {
+            auto p = mesh.verts[mesh.tris[k]], q = mesh.verts[mesh.tris[k+1]], r = mesh.verts[mesh.tris[k+2]];
+            for (V3 v : {p,q,r,(p+q+r)*(1.f/3)})
+            {
+                V2 at = a.kerb + a.inward.side()*v.X + a.inward*v.Z;
+                float delta = v.Y - city.streetHeight(at);
+                if (v.Y > PavingHeight+.004f)
+                {
+                    assert(a.id == Tiled && (at-a.door).dot(a.face) >= -.0001f);
+                    assert(std::abs((at-lot.point).dot(a.face.side())) < .5f*lot.w);
+                }
+                else
+                {
+                    assert(delta >= 0 && delta < .004f);
+                }
+            }
+        }
+    }
+    for (int count : counts) assert(count == 1);
+}
+
+// Start on either side of the same ramp. Use the ordinary locomotion,
+// entry and car controls with the wet weather and traffic running.
+static void checkRoadEdges(const string& data, int direction)
+{
+    using namespace Banasree;
+    Game g;
+    g.start(data);
+    StreetReplay replay;
+    replay.begin(g, "rain");
+    for (int id = RoadEdges::Tiled; id <= RoadEdges::Tea; ++id)
+        assert(!g.city.meshes.count(id)); // never reuse a baked facade
+    g.explore(g.city.home);
+    g.sim.clock = 67210;
+    g.sim.weather = weatherAt(g.sim.clock);
+    g.sim.speed = 1;
+    auto& car = g.player.sedan;
+    auto& a = g.avatar;
+    const float home = 52.86f, start = home - direction*12;
+    const float side = -direction*8.5f;
+    car.pos = street(start, -direction*1.65f);
+    car.dir = axis(1)*direction;
+    a.center = street(home, side);
+    Request input{1440, 900};
+    input.Dt = .05f;
+    auto tick = [&](float throttle)
+    {
+        input.Vertical = throttle;
+        g.tick(input);
+        assert(g.sim.weather.rain > .7f);
+    };
+    auto walk = [&](V2 goal)
+    {
+        int frames = 0;
+        while ((goal-a.center).length() > .021f)
+        {
+            if (++frames > 220)
+            {
+                std::cerr << "Walk stopped at " << a.center.X << "," << a.center.Y
+                          << " aiming at " << goal.X << "," << goal.Y << std::endl;
+                assert(false);
+            }
+            a.yaw = (goal-a.center).yaw();
+            tick(1);
+        }
+        for (int i = 0; i < 3; ++i) tick(0);
+        assert((goal-a.center).length() < .04f && a.onFoot());
+    };
+    for (int sign : {-1,1})
+    {
+        a.yaw = (axis(1)*sign).yaw();
+        tick(0);
+    }
+    checkEdgeSurfaces(g);
+    walk(street(home, -side));
+    walk(street(home, side));
+    walk(street(start, side));
+    assert(g.player.besideCar());
+    g.event({1440,900,1,8});
+    assert(a.driving);
+    V2 bay = street(home, -direction*1.65f);
+    int frames = 0;
+    while ((bay-car.pos).dot(car.dir) > .057f)
+    {
+        ++frames;
+        assert(frames < 250);
+        tick(.23f);
+    }
+    for (int i = 0; i < 20 && car.driver.velocity > 0; ++i) tick(-1);
+    assert(car.driver.velocity == 0);
+    assert((car.pos-bay).length() < .08f && isAsphalt(g.city.streetHeight(car.pos)));
+    g.event({1440,900,1,8});
+    assert(!a.driving && a.onFoot() && g.city.streetHeight(a.center) == PavingHeight);
+    // Walk around the parked sedan before crossing back from the far side.
+    walk(street(home-direction*8, side));
+    if (direction < 0) walk(street(home-direction*8, -8.5f));
+    walk(g.household.profile.entrance);
+    assert(g.homePrompt().kind == Target::Home);
+    g.event({1440,900,1,6});
+    assert(a.inside);
+
+    // Approach Shital from both sides of its handoff, through the same prompt.
+    g.explore(g.city.home);
+    const auto& tea = g.city.guideDoor({g.city.home,true});
+    a.center = street(79.6f-direction*9, 9.5f);
+    walk(tea.point-forward(g.city.sites[tea.id].yaw)*.34f);
+    a.yaw = g.city.sites[tea.id].yaw;
+    tick(0);
+    assert(g.actions.prompt.id == tea.id);
+    g.event({1440,900,1,6});
+    assert(a.room.site == tea.id);
+
+    // Hold a test bus beside the covers on the actual link. Check both
+    // directions without changing the timetable or adding a public stop.
+    g.explore(g.city.home);
+    g.sim.speed = 0;
+    Route link = g.city.path(g.city.closest(Junction), g.city.closest(East));
+    assert(link.nodes.size() == 2);
+    int index = int(g.transport.buses.size());
+    Bus bus{link};
+    bus.sign = direction;
+    bus.distance = direction > 0 ? 44.f : 79.6f;
+    bus.driver.dwell = 10;
+    g.transport.buses.push_back(bus);
+    V2 facing;
+    V2 vehicle = g.city.busPosition(bus, facing);
+    a.center = street(bus.distance, side);
+    assert(g.city.streetHeight(a.center) == PavingHeight);
+    a.yaw = (vehicle-a.center).yaw();
+    tick(0);
+    assert(g.actions.prompt.kind == Target::Bus && g.actions.prompt.id == index);
+    g.event({1440,900,1,6});
+    assert(g.actions.menu.actions.at(0).verb == Verb::Board);
+    g.actions.choose(0);
+    assert(a.transfer.phase == Transfer::EnterBus);
+    for (int i = 0; i < 90 && a.transfer; ++i) tick(0);
+    assert(!a.transfer && a.bus == index && a.riding == 0);
+    std::cout << "G38 " << (direction > 0 ? "east" : "west")
+              << " rain walk, crossing, sedan, parking, home, tea and bus passed" << std::endl;
+}
+
 int main(int argc, char** argv)
 {
     assert(argc == 3);
+    for (int direction : {-1,1}) checkRoadEdges(argv[1], direction);
     checkEntrances(argv[1], "day");
     checkEntrances(argv[1], "rain");
     checkObstruction();

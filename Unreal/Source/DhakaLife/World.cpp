@@ -7,6 +7,7 @@
 #include "Food.h"
 #include "Rickshaw.h"
 #include "Road5.h"
+#include "RoadEdges.h"
 #include "Serving.h"
 #include "Pavement.h"
 
@@ -305,6 +306,21 @@ void appendBox(Mesh& mesh, V3 p, float w, float h, float depth, int color, int f
     face(p + x, z, y, {1, 0, 0}, rgb(color, finish));
     face(p, x, z, {0, -1, 0}, rgb(color, finish));
     face(p + y, x, z, {0, 1, 0}, rgb(color, finish));
+}
+
+Mesh entranceSurface(const City& city, const RoadEdges::Approach& edge)
+{
+    auto mesh = RoadEdges::paint(city, edge);
+    if (edge.id == RoadEdges::Tiled)
+    {
+        // Steps rise inside the solid gate recess, beyond the shoe line.
+        float x = (edge.door-edge.kerb).dot(edge.inward.side());
+        float z = (edge.door-edge.kerb).dot(edge.inward);
+        appendBox(mesh, {x-.20f, PavingHeight, z+.001f}, .40f, .022f, .076f, 0x9C563F, 83);
+        appendBox(mesh, {x-.195f, PavingHeight+.022f, z+.038f}, .39f, .020f, .039f, 0xC88963, 83);
+        appendBox(mesh, {x-.20f, PavingHeight+.013f, z}, .40f, .006f, .004f, Palette::Butter);
+    }
+    return mesh;
 }
 
 Mesh schoolBoard()
@@ -1085,6 +1101,7 @@ void Scene::street()
             draw(903 + weatherSeed(seed + 73) % 4, at(pos, height)).actorKey = key;
         }
     };
+    const bool roadFive = !originalEdges && (avatar.center - Banasree::street(55, 0)).length() < 26;
     roadFrame = ++city.roadFrame;
     int span = int(std::ceil(radius / 16));
     for (int x = -span; x <= span; ++x)
@@ -1121,6 +1138,19 @@ void Scene::street()
                     {
                         obstacles.push_back({p, axis, w, d});
                     });
+                // Keep the apron visible underfoot when the follow camera
+                // cuts away the wall. Only the recessed tread goes behind it.
+                if (roadFive && s.model >= 5 && s.model <= 7)
+                {
+                    auto entry = city.apartmentGates.find(j);
+                    auto edge = RoadEdges::approach(s, entry == city.apartmentGates.end() ? 0 : entry->second);
+                    if (edge.id && visible(edge.kerb, 1.4f))
+                    {
+                        if (!city.meshes.count(edge.id))
+                            city.meshes.emplace(edge.id, entranceSurface(city, edge));
+                        draw(edge.id, at(edge.kerb), edge.inward.yaw()).Texture = Frontage;
+                    }
+                }
                 const Storefront* busy = household.solo() && !wide && serving && s.model <= 16
                     ? actions.game.shops.busyStop(j, sim) : nullptr;
                 if (busy && busy->staffed && !followingIndoors && avatar.zoom <= 3 && (s.point - avatar.center).length() < 9.2f)

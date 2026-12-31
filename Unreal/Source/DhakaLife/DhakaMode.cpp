@@ -56,6 +56,7 @@ struct FStreetView
     float X, Z, Height, Turn, Pitch, Size;
     bool Map = false;
     int Shoulder = 0;
+    bool Feet = false;
 
     Dhaka::V2 Target() const
     {
@@ -92,6 +93,25 @@ static constexpr FStreetView EntranceViews[] = {
     {TEXT("Road 7 west"), 3114, 4316, .65f, -12, -6, .54f, true},
     {TEXT("Road 7 east"), 3134, 4318, .65f, 39, -6, .59f, true},
     {TEXT("Road 7 row"), 3126, 4319, .93f, -12, -7, .91f, true},
+};
+// G38. Low views of the walking surface and normal approaches from
+// opposite ends of the street. Keep lenses identical across art passes.
+static constexpr FStreetView EdgeViews[] = {
+    {TEXT("Gate west"), 51.8f, -8.4f, .13f, -59, 26, .46f},
+    {TEXT("Gate east"), 51.8f, -8.4f, .13f, -129, 26, .46f},
+    {TEXT("Gate step"), 51.1f, -11.4f, .11f, -94, 22, .22f},
+    {TEXT("Drain join"), 51, -6.2f, .06f, -47, 38, .29f},
+    {TEXT("Screened stair"), 30.2f, -8.2f, .11f, -61, 30, .43f},
+    {TEXT("Planted shoulder"), 78.38f, -11, .11f, -67, 36, .39f},
+    {TEXT("Tea approach"), 79.6f, 10, .095f, 129, 35, .51f},
+    {TEXT("Tea return"), 79.6f, 11.5f, .09f, 60, 20, .34f},
+    {TEXT("Walk east"), 44, -8.5f, 0, -6, 0, .54f, false, 1},
+    {TEXT("Walk west"), 62, -8.5f, 0, -171, 0, .54f, false, -1},
+    {TEXT("Cross to tea"), 79.6f, -6, 0, 90, 0, .61f, false, 1},
+    {TEXT("Cross home"), 52.86f, 6, 0, -90, 0, .61f, false, -1},
+    {TEXT("Ramp contact"), 52.86f, -3.84f, .07f, -115, 14, .15f, false, 0, true},
+    {TEXT("Lid contact"), 52.86f, -6.1f, .09f, -75, 19, .15f, false, 0, true},
+    {TEXT("Brick contact"), 30.1f, -9.3f, .09f, -104, 20, .15f, false, 0, true},
 };
 static constexpr FStreetView PavementViews[] = {
     {TEXT("Gate"), 52.86f, -5, .12f, -64, 24, .68f},
@@ -254,6 +274,7 @@ static constexpr int32 CrowdWarmup = 20, CrowdFrames = 120;
 
 static TConstArrayView<FStreetView> StreetPassViews(int32 Pass)
 {
+    if (Pass == 38) return EdgeViews;
     if (Pass == 37) return MarketViews;
     if (Pass == 36) return EntranceViews;
     if (Pass == 32) return CrowdViews;
@@ -392,7 +413,8 @@ bool FDhakaStage::StartLocal()
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
-    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG37")) ? 37 :
+    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG38")) ? 38 :
+                 FParse::Param(FCommandLine::Get(), TEXT("DhakaG37")) ? 37 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG36")) ? 36 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG32")) ? 32 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG31")) ? 31 :
@@ -443,6 +465,7 @@ bool FDhakaStage::StartLocal()
         Replay.gateWalk = !ReplayCondition.IsEmpty() && !StreetPass && FParse::Param(FCommandLine::Get(), TEXT("DhakaGateWalk"));
         if (Replay.gateWalk)
             Replay.showHud = FParse::Param(FCommandLine::Get(), TEXT("DhakaReplayHUD"));
+        Game.scene.originalEdges = StreetPass == 38 && FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginalEdges"));
         if (StreetPass == 36 || StreetPass == 37)
         {
             if (StreetPass == 37 && FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginalMarket")))
@@ -1163,6 +1186,11 @@ void FDhakaStage::Tick(float Dt)
                                                   : Dhaka::Banasree::street(View.X, 0);
                     Game.avatar.yaw = View.Map ? View.Turn : Dhaka::Banasree::axis(View.X).yaw() + View.Turn;
                     Game.avatar.zoom = View.Size;
+                    if (View.Feet)
+                    {
+                        Game.avatar.center = View.Target();
+                        Game.avatar.zoom = .56f;
+                    }
                     if (View.Shoulder)
                     {
                         Game.avatar.center = View.Target();
@@ -1181,7 +1209,7 @@ void FDhakaStage::Tick(float Dt)
                         const auto* Minutes = StreetPass == 30 ? WaterMinutes :
                                               StreetPass == 22 ? DistanceMinutes :
                                               StreetPass == 18 ? AtmosphereMinutes : LifeMinutes;
-                        Game.sim.clock = StreetPass == 37 ? (ReplayCondition == TEXT("rain") ? 67210 : 480) :
+                        Game.sim.clock = StreetPass >= 37 ? (ReplayCondition == TEXT("rain") ? 67210 : 480) :
                                          StreetPass == 36 ? 480 : StreetPass == 32 ? (Index ? 1100 : 460) :
                                          StreetPass == 31 ? NightMinutes[Index / 2] :
                                          Minutes[Index / 2][ReplayCondition == TEXT("rain") ? 1 : 0];
