@@ -155,8 +155,11 @@ void FDhakaStage::DrawWeather()
     const float Bloom = Dhaka::Atmosphere::flowers(Game.sim);
     const float Shops = Dhaka::Atmosphere::shopLight(Game.sim, Night);
     const auto& View = Game.scene.camera;
-    const float TreeFocus = Game.avatar.driving && !View.Ortho ?
-        100.f * (Dhaka::at(Game.avatar.center, .33f) - View.Position).dot(View.Forward) : 0.f;
+    // Keep the foreground cutout as the chase camera swings back to
+    // the pavement. The driving flag changes before the lens clears the crown.
+    const auto& Blend = Game.scene.travelBlend;
+    const float TreeFocus = Blend.mode != Dhaka::Scene::TravelBlend::Off && !View.Ortho ?
+        100.f * (Blend.previous.pivot - View.Position).dot(View.Forward) : 0.f;
     for (auto& Pair : Materials)
     {
         if (Pair.Key == -10) continue;

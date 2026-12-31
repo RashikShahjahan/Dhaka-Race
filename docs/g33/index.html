@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Over the shoulder · Dhaka Life</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:3vw 4vw 3rem;max-width:1560px;font:16px/1.55 system-ui;color:#262539;background:#fff6e4}
+header,footer,.controls,.options{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
+header,footer,.controls{justify-content:space-between}
+header,footer{border-top:1px solid #bdaf97;padding-top:1rem}
+header{border-top:4px solid #116354}
+small{font-size:.77rem;letter-spacing:.14em;text-transform:uppercase;color:#116354;font-weight:700}
+h1{font:normal clamp(2.7rem,6vw,5.6rem)/1 Georgia,serif;margin:.47em 0 .22em}
+p{margin:.5rem 0 1.4rem;max-width:74ch}
+a{color:#116354;text-underline-offset:.18em}
+main{display:grid;grid-template-columns:minmax(0,3fr) minmax(15rem,1fr);gap:2vw;margin-bottom:2rem}
+figure{margin:0}
+video{display:block;background:#262539;width:100%;aspect-ratio:8/5;border-radius:.55rem}
+button{background:transparent;color:inherit;font:inherit;border:1px solid #9d9079;cursor:pointer}
+.options button{padding:.38em 1.05em;border-radius:2rem}
+.options [aria-pressed=true]{color:white;background:#116354;border-color:#116354}
+.controls{margin-bottom:.8rem}
+nav{display:grid;align-content:start}
+nav button{display:grid;grid-template-columns:4em 1fr;align-items:baseline;text-align:left;padding:.67rem .4rem;border:0;border-bottom:1px solid #cbbda8}
+nav button span{font-size:.85rem;font-variant-numeric:tabular-nums;color:#116354}
+nav [aria-current=true]{background:#ffdf94;box-shadow:inset 3px 0 #cd6633}
+button:hover{background:#ffe7bc}
+button:focus-visible{outline:3px solid #c25121;outline-offset:2px}
+figcaption{margin-top:.6rem;color:#4b4856}
+footer{justify-content:start;gap:1.4rem}
+@media(max-width:880px){main{grid-template-columns:1fr;gap:1rem}nav{grid-template-columns:repeat(2,minmax(0,1fr))}nav button{grid-template-columns:1fr;padding:.5rem}.options{gap:.35rem}.options button{padding:.36rem .72rem}}
+</style>
+<header><small>Dhaka Life &nbsp; / &nbsp; G33</small><small>Banasree · Road 5 &nbsp; / &nbsp; Mac High</small></header>
+<h1>Over the shoulder</h1>
+<p>Follow the cup between two hands, then watch the kerb as you park. Switch shoulders or toggle the HUD to compare the same moment in four recordings.</p>
+<main>
+<figure>
+<div class="controls">
+<div class="options" role="group" aria-label="Shoulder">
+<button data-side="left" aria-pressed="false">Left shoulder</button>
+<button data-side="right" aria-pressed="true">Right shoulder</button>
+</div>
+<div class="options" role="group" aria-label="HUD">
+<button data-ui="clean" aria-pressed="true">HUD off</button>
+<button data-ui="hud" aria-pressed="false">HUD on</button>
+</div>
+</div>
+<video controls playsinline muted preload="auto" src="right-clean.mp4" aria-label="Road 5 camera comparison"></video>
+<figcaption id="caption"></figcaption>
+</figure>
+<nav aria-label="Chapters">
+<button data-at="0" data-note="Watch the gap between the open door and the player’s head."><span>00:00</span>Apartment door</button>
+<button data-at="3" data-note="Look for the tea house stripes between the tree and the passing crowd."><span>00:03</span>Morning gate</button>
+<button data-at="6" data-note="Watch the edges of the umbrellas as people pass the lens."><span>00:06</span>Monsoon walk</button>
+<button data-at="9" data-note="Follow the saucer across the teal backdrop. Check the prompts below the hands."><span>00:09</span>Tea at sunset</button>
+<button data-at="12" data-note="Watch where the pavement ends and the road opens up as the view pulls back."><span>00:12</span>Getting in</button>
+<button data-at="15" data-note="Follow the headlights and painted lane through the junction."><span>00:15</span>Night drive</button>
+<button data-at="18" data-note="Follow the parked car under the branches, then find the player on the pavement."><span>00:18</span>Back on foot</button>
+</nav>
+</main>
+<footer>
+<a href="../banasree.md#g33-camera-and-composition">Road 5 checks</a>
+<a href="cameras.csv">Camera measurements</a>
+<a href="performance.csv">Frame times</a>
+<a href="../g19/day.mp4">G19 daylight route</a>
+</footer>
+<script>
+const film=document.querySelector('video'), caption=document.querySelector('#caption')
+const chapters=Array.from(document.querySelectorAll('nav button'))
+const options=Array.from(document.querySelectorAll('.options button'))
+function label(){
+  const chapter=chapters.filter(b=>film.currentTime>=Number(b.dataset.at)).pop()
+  for(const b of chapters)b.setAttribute('aria-current',String(b===chapter))
+  caption.textContent=chapter.dataset.note
+}
+for(const b of chapters)b.onclick=()=>{
+  film.currentTime=Number(b.dataset.at)
+  film.play().catch(()=>{})
+  label()
+}
+for(const b of options)b.onclick=()=>{
+  if(b.getAttribute('aria-pressed')==='true')return
+  const time=film.currentTime, resume=!film.paused
+  for(const item of b.parentElement.children)item.setAttribute('aria-pressed',String(item===b))
+  const selected=key=>document.querySelector('[data-'+key+'][aria-pressed=true]').dataset[key]
+  film.src=selected('side')+'-'+selected('ui')+'.mp4'
+  film.currentTime=time
+  if(resume)film.play().catch(()=>{})
+}
+film.addEventListener('timeupdate',label)
+label()
+</script>
+</html>

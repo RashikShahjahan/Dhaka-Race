@@ -896,25 +896,28 @@ void Scene::street()
     V2 lot = {std::round(avatar.center.X / 5.4f) * 5.4f, std::round(avatar.center.Y / 5.4f) * 5.4f};
     float pitch = wide ? 90 : std::min(76.f, followingIndoors ? 22.f : 10 + avatar.zoom * 7);
     bool followingBus = avatar.tracked >= 0 && population.people[avatar.tracked].journey.leg == JourneyStage::OnBus;
-    view(at(avatar.center, wide               ? 0
-                           : followingIndoors ? .48f
-                           : avatar.bus >= 0 || followingBus ? .58f
-                                              : .33f),
-         wide ? 0 : avatar.yaw, pitch, followingBus ? std::max(1.65f, avatar.zoom) : avatar.zoom, wide);
+    V3 pivot = at(avatar.center, wide ? 0 : followingIndoors ? .48f :
+                  avatar.bus >= 0 || followingBus ? .58f : .33f);
+    view(pivot, wide ? 0 : avatar.yaw, pitch, followingBus ? std::max(1.65f, avatar.zoom) : avatar.zoom, wide);
     if (avatar.transfer)
     {
         V2 side = avatar.transfer.dir.side() * avatar.transfer.side;
         V2 focusPoint = avatar.transfer.vehicle + side * .23f;
         if (avatar.transfer.phase == Transfer::EnterBus || avatar.transfer.phase == Transfer::ExitBus)
             focusPoint = focusPoint + avatar.transfer.dir * .22f;
-        view(at(focusPoint, .26f), (side * -1 + avatar.transfer.dir * .39f).yaw(), 12, .42f, false);
+        pivot = at(focusPoint, .26f);
+        view(pivot, (side * -1 + avatar.transfer.dir * .39f).yaw(), 12, .42f, false);
     }
     else if (avatar.onFoot())
+    {
         followCamera();
+        pivot = at(avatar.center, city.streetHeight(avatar.center) + .29f + .023f * avatar.shoulderTight);
+    }
     else
         avatar.armLength = 100;
     if (!wide && camera.Position.Y > 1.79f && !avatar.onFoot())
         clearOverhead(at(avatar.center, avatar.bus >= 0 || followingBus ? .58f : .33f));
+    travelCamera(pivot);
     auto& land = draw(26, at({102.4f, 166.4f}, TerrainHeight), 0, {1280, 1, 1280});
     land.Ground = 1;
     land.Texture = avatar.zoom > 28 ? -1 : -2;
@@ -1680,6 +1683,7 @@ void Scene::street()
             draw(903 + weatherSeed(i + 73) % 4, pos).actorKey = {Role::Resident, i};
         }
     }
+    drawVisitors();
     if (avatar.onFoot())
     {
         clearCrowd();
@@ -1687,7 +1691,6 @@ void Scene::street()
         counterView += (counterFocus - counterView) * (1 - std::exp(-9 * frameDt));
         if (counterView < .001f) counterView = 0;
     }
-    drawVisitors();
     if (avatar.transfer)
         drawTransfer();
     else if (!avatar.ride && !avatar.inVehicle() && avatar.tracked < 0 && avatar.bus < 0 && (!avatar.onFoot() || avatar.armLength > .102f))
@@ -2002,7 +2005,12 @@ void Scene::drawWorld()
 {
     actions.prompt = {};
     if (!avatar.onFoot() || menus.panel == Panel::Wardrobe)
+    {
         counterView = 0;
+        shoulderTuck = 0;
+    }
+    if (avatar.inside || avatar.room || menus.panel == Panel::Wardrobe)
+        travelBlend = {};
     runoff.clear();
     if (avatar.inside || avatar.room || avatar.zoom >= 10 || menus.panel == Panel::Wardrobe ||
         (sim.weather.wetness <= 0 && sim.weather.puddles <= 0))
@@ -2027,6 +2035,10 @@ void Scene::drawWorld()
         apartment();
     else
         street();
+    if ((avatar.room || avatar.onFoot()) && menus.panel != Panel::Wardrobe)
+        frameSpeaker();
+    else
+        conversationAngles = {};
     if (auto prompt = actions.game.homePrompt(); prompt.kind != Target::None)
         actions.prompt = prompt;
     else if (household.solo() && avatar.onFoot() && menus.panel == Panel::None &&

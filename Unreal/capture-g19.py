@@ -59,13 +59,13 @@ def read_route(folder, profile, condition):
     return rows
 
 
-def encode(folder, rows):
+def encode(folder, rows, *, crf=20):
     # The walk uses 100 ms steps and the drive 50 ms. Hold each frame
     # for its scripted duration, independent of GPU readback time.
     movie = folder / 'road5.mp4'
     command = ['ffmpeg', '-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', '20',
                '-c:v', 'mjpeg', '-i', '-', '-an', '-c:v', 'libx264', '-preset', 'veryfast',
-               '-threads', '4', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(movie)]
+               '-threads', '4', '-crf', str(crf), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(movie)]
     ticks = 0
     with subprocess.Popen(command, stdin=subprocess.PIPE) as encoder:
         for row in rows:

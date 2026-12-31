@@ -284,6 +284,27 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G33 camera and composition
+
+[Compare the same moment from either shoulder](../docs/g33/index.html) · [Road 5 measurements](../docs/banasree.md#g33-camera-and-composition)
+
+Press **C** to choose a shoulder. Approach a post at an angle and turn back. The camera eases towards the centre when that gives it more room. It returns to the side you chose. [FollowCamera.cpp](Source/DhakaLife/FollowCamera.cpp) sweeps the path to the lens and starts shortening the view near the edge of a wall or a passing head. A direct hit still limits the distance immediately. [Stage.cpp](Source/DhakaLife/Stage.cpp) folds an umbrella at the lens using its actual grip and size.
+
+Press **T** near a speaker. The view turns to put their face in the space left of the dialogue sheet. Press **Esc** and turn away to check that the walking direction and zoom still respond. Boarding, driving and walking share a short camera move. The view turns close to the player before pulling back on entry and closes the distance first on exit. The map, room changes and instant journeys do not carry the move across locations.
+
+Run from this directory with fresh output folders. The full recording needs FFmpeg and FFprobe. Add `--condition day` to `capture-g33.py` for a four-recording check.
+
+```sh
+./test-native.sh --g1
+./build-mac.sh --package
+python3 capture-g33.py Saved/G33/final
+python3 capture-g1.py --shoulders --output Saved/G33/timing
+python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --repeat 2 --output Saved/G33/load
+python3 capture-g1.py --shoulders --profile High --condition rain --output Saved/G33/repeat
+```
+
+Each weather folder contains four full G19 routes. The left and right recordings hold that shoulder from the flat through the return walk. Each repeats with the normal HUD visible. The `driver` and `driver-next` labels mark the original sampling times in the playable chase view. The original G19 recorder still cuts to the windscreen. The comparison checks navigation and traffic separately from camera and visible character changes. Turning on the HUD must reproduce the same camera and draw counts at every step. Measure performance separately with the timed shoulder replay.
+
 ### G32 crowd composition
 
 [Watch the school rush and evening adda](../docs/g32/index.html) or compare the [Road 5 timings](../docs/banasree.md#g32-crowd-composition). In Banasree, follow the two uniforms past the zebra crossing. In Old Dhaka, watch the two glasses on the left and the saucer on the right.

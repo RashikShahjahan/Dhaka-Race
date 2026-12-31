@@ -94,6 +94,7 @@ void StreetReplay::input(Game& g, Request& r)
             if (elapsed == 1)
             {
                 key(18);
+                if (fixedShoulder < 0) key(18);
                 a.homeYaw = -33;
                 a.homeZoom = 1.15f;
             }
@@ -179,7 +180,7 @@ void StreetReplay::input(Game& g, Request& r)
         else r.Vertical = -1;
         break;
     case Corner:
-        if (elapsed == 1 && shoulders && !leftHandoff) key(18);
+        if (elapsed == 1 && shoulders && !leftHandoff && !fixedShoulder) key(18);
         if (showcase && elapsed == 155) shot = "junction";
         if (elapsed == 65) shot = "pavement";
         if (along > 12) walk(street(11, 7));
@@ -259,6 +260,7 @@ void StreetReplay::input(Game& g, Request& r)
 
 void StreetReplay::camera(Game& g) const
 {
+    if (fixedShoulder) return;
     if (leg == Handoff && !shoulders)
     {
         const auto& tea = g.city.guideDoor({g.city.home, true});

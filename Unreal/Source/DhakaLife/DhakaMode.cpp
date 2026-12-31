@@ -386,7 +386,12 @@ bool FDhakaStage::StartLocal()
         ReplayCondition = TEXT("day");
     Replay.shoulders = FParse::Param(FCommandLine::Get(), TEXT("DhakaShoulders"));
     Replay.showcase = !ReplayCondition.IsEmpty() && Replay.shoulders && FParse::Param(FCommandLine::Get(), TEXT("DhakaG19"));
-    Replay.leftHandoff = Replay.showcase && FParse::Param(FCommandLine::Get(), TEXT("DhakaLeftHandoff"));
+    if (Replay.showcase && FParse::Param(FCommandLine::Get(), TEXT("DhakaG33")))
+    {
+        Replay.fixedShoulder = FParse::Param(FCommandLine::Get(), TEXT("DhakaLeftShoulder")) ? -1 : 1;
+        Replay.showHud = FParse::Param(FCommandLine::Get(), TEXT("DhakaReplayHUD"));
+    }
+    Replay.leftHandoff = Replay.showcase && !Replay.fixedShoulder && FParse::Param(FCommandLine::Get(), TEXT("DhakaLeftHandoff"));
     AudioSmoke = FParse::Param(FCommandLine::Get(), TEXT("DhakaAudioSmoke"));
     if (!ReplayCondition.IsEmpty() || AudioSmoke)
         SmokeFrame = 0;
@@ -2863,6 +2868,8 @@ void FDhakaStage::RecordStreetFrame(double Start)
         ReplayRows.Reserve(512 * 1024);
         ReplayRows = TEXT("frame,leg,shot,minute,rain,wetness,puddles,fog,traffic,moving,people,")
                      TEXT("x,y,z,fx,fy,fz,ux,uy,uz,vfov,width,height,percent,performance,peak_bytes,");
+        if (Replay.fixedShoulder)
+            ReplayRows += TEXT("shoulder,hud,player_x,player_y,yaw,zoom,");
         ReplayRows += Replay.showcase ? TEXT("step_s,ms\n") : TEXT("ms\n");
         UE_LOG(LogTemp, Display, TEXT("G1 hardware %s / %s / %llu bytes"),
                *FPlatformMisc::GetCPUBrand(), *FPlatformMisc::GetPrimaryGPUBrand(),
@@ -2904,6 +2911,9 @@ void FDhakaStage::RecordStreetFrame(double Start)
                        C.Position.X, C.Position.Y, C.Position.Z, C.Forward.X, C.Forward.Y, C.Forward.Z,
                        C.Up.X, C.Up.Y, C.Up.Z, C.Fov, Input.Width, Input.Height, Scale->GetFloat(),
                        int32(Game.performanceMode), uint64(FPlatformMemory::GetStats().PeakUsedPhysical));
+    if (Replay.fixedShoulder)
+        ReplayRows.Appendf(TEXT("%d,%d,%.6f,%.6f,%.5f,%.5f,"), Game.avatar.shoulder, int32(Replay.showHud),
+                           Game.avatar.center.X, Game.avatar.center.Y, Game.avatar.yaw, Game.avatar.zoom);
     if (Replay.showcase)
         ReplayRows.Appendf(TEXT("%.4f,"), Input.Dt);
 }

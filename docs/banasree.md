@@ -1749,3 +1749,51 @@ All eight met the existing profile budgets. Peak memory reached 4,010 MiB. There
 | Repeat without workers | 22.81 ms | 23.16 ms | 4,003 MiB | 0 | 12.33% |
 
 Both loaded runs and the repeat met their budgets. The loaded runs missed six and four outdoor 30 fps deadlines respectively. The longest frame took 41.89 ms on the return walk. The final repeat missed one deadline while driving. All eleven timed runs launched successfully. The longer stalls seen in earlier builds did not recur in this sample. Their cause remains unresolved.
+
+## G33 camera and composition
+
+[Compare both shoulders with the HUD on or off](g33/index.html) · [Camera checkpoints](g33/cameras.csv) · [Performance data](g33/performance.csv) · [Replay instructions](../Unreal/README.md#g33-camera-and-composition)
+
+The apartment door, a crowded pavement and the return from the car test three different kinds of clearance. A wall sets a hard limit on the camera arm. A near miss starts to shorten it in advance. The view can centre itself around a post without changing the shoulder selected with **C**. An umbrella now folds according to the distance from the lens to the canopy at the actual wrist pose. Its owner’s head still limits the camera arm.
+
+The street camera turns close to the vehicle and pulls back as it lines up for the drive. Parking reverses that order. The move lasts 0.95 seconds of game input. In the first packaged pass, the driving flag switched off while the camera was still under a tree. Leaves filled the foreground for several frames. The final build uses the moving camera pivot to keep the car visible through the branches.
+
+### G33 checks in play
+
+The [native route](../Unreal/Tests/Banasree.cpp) checks both shoulders at the handoff and opens dialogue with **T** in daylight and rain. It projects the speaker’s head into the open area beside the action sheet and closes the conversation with **Esc**. The player’s position, yaw, zoom and selected shoulder must all match the starting values. Other checks cover the moving lift, the flat door, a post, a passing head, a shoulder swap and the short turn across the 180° boundary at 30 and 60 updates per second.
+
+The city tests covered 201 spawns and 600 approaches to the Local guide storefronts. Walking and driving passed in Banasree, Old Dhaka, Gulshan and Hatirjheel in daylight and rain. The dry and rainy day trips both reached the next morning’s reload. Traffic and shared street tests passed. These checks leave camera comfort, recognition of a familiar resident and finding the stall without prompts to human playtesting.
+
+### G33 replay method
+
+The High recordings follow the G19 route at 1440 × 900. Each holds one shoulder all the way home. The windscreen cut in G19 would hide the transition into the car, so these recordings keep the playable view. The two driver checkpoints retain their original times. The short review films use the same simulation times as the full recordings. Performance measurements use separate launches with the original timed shoulder script and its inspection view.
+
+The Mac package used the city archive and cooked assets from the first successful G33 package. The follow-up cook hit the storage limit in Unreal’s cache. Xcode staged and packaged the updated executable against the same assets. Both application signatures verified. SHA-256 matched for the city and every package data file.
+
+All **16 recordings** finished the purchase, drive and return. Across 26,056 recorded steps, showing the HUD left every logged camera, route, weather, traffic and character-count field unchanged. Between shoulders, 4,942 of 6,514 paired steps changed camera position and 193 changed the number of characters submitted to the renderer. The street coordinates, navigation yaw, zoom, clock, weather and vehicle counts matched. The logs measure draw counts, not individual visibility.
+
+The largest step between camera positions in the first second after parking fell from **3.90 to 1.19 street units** in daylight on the left shoulder. On the right it was 0.80. The G32 recording used the left shoulder for the return. The comparison includes the initial change of mode and the ten walking steps that follow. It measures movement between scripted samples, independently of how fast Metal renders them.
+
+At the left-shoulder gate checkpoint in rain, the red umbrella briefly covers part of the shop sign. At the handoff the shaft passes beside the customer, clear of the cup. The shop name is easier to read from the other shoulder. A fast manual turn or an obstruction that appears inside the camera path can still force an immediate correction.
+
+### G33 packaged performance
+
+All eight standard runs and the three High monsoon repeats launched and met the existing profile budgets on the 16 GiB M4. Peak process memory was 4,031 MiB across the eleven runs. Compared with G32, all 13,028 standard steps matched on route, clock, weather and vehicle counts. Camera position changed on 7,068 steps. The visible character count changed on 68.
+
+The figures below give outdoor walking and driving p95 in milliseconds. The [full table](g33/performance.csv) also gives medians, maxima, samples over 16.67 ms, 33.33 ms and 50 ms, reduced effects and estimated background CPU use.
+
+| Profile | Day | Sunset | Night | Monsoon |
+| --- | ---: | ---: | ---: | ---: |
+| M4 | 12.46 / 10.25 | 14.11 / 14.51 | 16.40 / 15.72 | 15.14 / 14.23 |
+| High | 19.45 / 22.18 | 22.29 / 22.46 | 22.47 / 22.41 | 23.61 / 24.55 |
+
+Of 9,412 outdoor intervals, 3,011 exceeded 16.67 ms, 25 exceeded 33.33 ms and six exceeded 50 ms. Two adjacent M4 monsoon frames at the corner reached 131 and 120 ms. A seventh stall, indoors at night on High, lasted 137 ms. High switched to reduced effects once each during daylight, sunset and night and twice in rain. These runs showed more stalls than the G32 sample. The camera, rendered workload and background CPU use all varied, so the comparison cannot isolate the cause.
+
+| High monsoon | Walk p95 | Drive p95 | Over 50 ms on foot / driving | Reduced effects intervals | Peak MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Standard | 23.61 | 24.55 | 0 / 0 | 2 | 4,010 |
+| Three workers · first | 28.74 | 25.25 | 2 / 0 | 4 | 4,001 |
+| Three workers · second | 26.69 | 24.50 | 1 / 1 | 3 | 3,977 |
+| Repeat without workers | 23.88 | 23.72 | 0 / 2 | 2 | 4,031 |
+
+The longest interval was **188.28 ms** on driving frame 1,481 of the second loaded run. Two driving frames exceeded 50 ms again after the workers stopped. The profile budgets allow these spikes. Stable 30 fps throughout the trip remains unverified.

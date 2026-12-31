@@ -27,6 +27,7 @@ with patch.object(sys, 'path', [str(capture['ROOT']), *sys.path]):
     guide = runpy.run_path(str(capture['ROOT'] / 'capture-g10.py'))
     animation = runpy.run_path(str(capture['ROOT'] / 'capture-g8.py'))
     rig = runpy.run_path(str(capture['ROOT'] / 'capture-g26.py'))
+    camera = runpy.run_path(str(capture['ROOT'] / 'capture-g33.py'))
     showcase = runpy.run_path(str(capture['ROOT'] / 'capture-g19.py'))
 
 
@@ -102,6 +103,20 @@ class CaptureTest(unittest.TestCase):
                 showcase['compare'](before, [after[0], dict(after[1], **{key: 'changed'})])
         with self.assertRaisesRegex(ValueError, 'lengths'):
             showcase['compare'](before, after[:1])
+
+    def test_camera_allows_shoulder_motion_and_rejects_hud_or_route_drift(self):
+        verify = camera['verify']
+        right = dict(leg='corner', minute='480', width='1440', height='900', percent='100.0',
+                     performance='0', rain='0', wetness='0', puddles='0', fog='0', x='10', people='23',
+                     frame='1', shot='', step_s='0.1000', shoulder='1', hud='0', yaw='40', traffic='4')
+        left = dict(right, x='11', people='21', shoulder='-1')
+        self.assertEqual(verify([left], 'left', False, [right])['camera_positions_changed'], 1)
+        verify([dict(left, hud='1')], 'left', True, [left])
+        for field in ('x', 'yaw', 'traffic', 'hud', 'shoulder'):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                verify([dict(dict(left, hud='1'), **{field: 'changed'})], 'left', True, [left])
+        with self.assertRaises(ValueError):
+            verify([dict(left, yaw='42')], 'left', False, [right])
 
     def test_repeat_keeps_workers_running_across_launches(self):
         main = capture['main']

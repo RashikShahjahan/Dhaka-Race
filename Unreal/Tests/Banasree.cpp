@@ -47,6 +47,113 @@ static void checkLot(const City& city, const Site& lot)
     }
 }
 
+static void checkObstruction()
+{
+    Game game;
+    auto& scene = game.scene;
+    auto& a = game.avatar;
+    scene.screen = {1440, 900};
+    scene.frameDt = 1.f / 60;
+    a.shoulder = 1;
+    a.shoulderOffset = a.shoulderTight = 1;
+    scene.followCamera();
+    V3 clear = scene.camera.Position;
+    // Approach the side of a post. Tuck before the hard limit, never
+    // cross the player, and return gradually when it clears.
+    game.city.sites.push_back({{.4f, .29f}, 0, .08f, 1, .08f, 1});
+    game.city.blocks[{0, 0}].sites.push_back(0);
+    auto& post = game.city.sites.front();
+    bool anticipated = false;
+    for (int i = 0; i <= 56; ++i)
+    {
+        post.point.X = .4f - i * .005f;
+        scene.followCamera();
+        V3 eye = scene.camera.Position;
+        assert(a.shoulder == 1 && a.yaw == 0 && eye.X >= 0);
+        if (post.point.X > .21f && eye.X < clear.X - .003f) anticipated = true;
+        if (-eye.Z > .215f)
+            assert(eye.X * (.215f / -eye.Z) <= post.point.X - .075f + .0001f);
+    }
+    assert(anticipated && scene.shoulderTuck > .5f);
+    game.city.blocks.clear();
+    scene.followCamera();
+    assert(scene.camera.Position.X < clear.X * .7f);
+    for (int i = 0; i < 100; ++i) scene.followCamera();
+    assert((scene.camera.Position - clear).flat().length() < .001f);
+
+    // A moving head has a soft margin before its padded box reaches
+    // the ray. Switching on the canopy must not trigger a second zoom.
+    ActorKey key{Role::Walker, 3};
+    auto& head = scene.actor(key, 5, at({.40f, .32f}, PavingHeight), 0, .195f, Clip::Walk);
+    float last = a.armLength;
+    for (int i = 0; i < 56; ++i)
+    {
+        head.Origin.X -= .005f;
+        scene.followCamera();
+        scene.clearCrowd();
+        assert(std::abs(last - a.armLength) < .08f);
+        last = a.armLength;
+    }
+    assert(last < .29f);
+    scene.animations.at(key).carry = Carry::Umbrella;
+    scene.followCamera();
+    scene.clearCrowd();
+    assert(std::abs(a.armLength - last) < .002f);
+}
+
+static void checkTravel()
+{
+    // Crossing the angle wrap must take the short arc. At a fixed
+    // elapsed time the orbit should agree at both display rates.
+    V3 halfway{};
+    for (int rate : {30, 60})
+    {
+        Game game;
+        auto& scene = game.scene;
+        auto& a = game.avatar;
+        scene.screen = {1440, 900};
+        scene.frameDt = 1.f / rate;
+        a.yaw = 175;
+        a.shoulder = -1;
+        a.shoulderOffset = -1;
+        a.shoulderTight = 1;
+        scene.followCamera();
+        scene.travelCamera({0, .313f, 0});
+        a.driving = true;
+        a.yaw = -175;
+        a.zoom = 1.55f;
+        for (int i = 1; i <= rate; ++i)
+        {
+            V3 before = scene.camera.Position;
+            V3 pivot{.3f, .33f, .1f};
+            scene.view(pivot, a.yaw, 21, a.zoom, false);
+            V3 goal = scene.camera.Position;
+            scene.travelCamera(pivot);
+            auto eye = scene.camera.Position;
+            assert(scene.camera.Forward.Z < -.9f && a.yaw == -175 && a.zoom == 1.55f && a.shoulder == -1);
+            V3 step = eye - before;
+            assert(step.dot(step) < .3f * .3f);
+            if (i == rate / 2)
+            {
+                if (rate == 30) halfway = eye;
+                else assert((eye - halfway).dot(eye - halfway) < .000001f);
+            }
+            if (i == rate) assert((eye - goal).dot(eye - goal) < .000001f);
+        }
+        a.driving = false;
+        a.zoom = .56f;
+        a.startTransfer(Transfer::ExitBus, {}, forward(90));
+        V3 before = scene.camera.Position;
+        scene.view({}, 90, 12, .42f, false);
+        scene.travelCamera({});
+        assert((scene.camera.Position - before).flat().length() < .1f);
+        a.transfer = {};
+        scene.view({}, 0, 90, 20, true);
+        scene.travelCamera({});
+        assert(scene.camera.Ortho && scene.travelBlend.mode == Scene::TravelBlend::Off);
+    }
+}
+
 static void checkInteriorCamera(Game& g)
 {
     auto& a = g.avatar;
@@ -356,6 +463,34 @@ static void checkShowcase(const string& data, const string& condition)
     assert(false && "Missing G19 junction checkpoint");
 }
 
+static void checkDialogue(Game& g, Request input)
+{
+    auto& scene = g.scene;
+    const auto& a = g.avatar;
+    const float yaw = a.yaw, zoom = a.zoom;
+    const int side = a.shoulder;
+    const V2 feet = a.center;
+    auto speaker = g.actions.talk;
+    assert(speaker.kind != Target::None);
+    g.event({1440, 900, 1, 20});
+    assert(g.menus.panel == Panel::Interact && g.actions.menu.target.speaker == speaker.speaker);
+    for (int i = 0; i < 24; ++i)
+    {
+        V3 before = scene.camera.Forward;
+        g.tick(input);
+        assert(before.dot(scene.camera.Forward) > .94f);
+    }
+    // Keep the speaker clear of the action sheet, with the same walking
+    // heading and interaction point on both sides of the conversation.
+    V2 face = scene.project(speaker.marker);
+    assert(face.X > 60 && face.X < scene.screen.X - 510 * g.menus.ui - 30);
+    assert(face.Y > 60 && face.Y < scene.screen.Y - 60);
+    g.event({1440, 900, 1, 7});
+    for (int i = 0; i < 24; ++i) g.tick(input);
+    assert(g.menus.panel == Panel::None && scene.conversationAngles.length() == 0);
+    assert(a.yaw == yaw && a.zoom == zoom && a.shoulder == side && (feet - a.center).length() == 0);
+}
+
 static void checkShoulderSwap(const string& data, const string& condition)
 {
     Game game;
@@ -371,11 +506,13 @@ static void checkShoulderSwap(const string& data, const string& condition)
     }
     const auto& tea = game.city.guideDoor({game.city.home, true});
     checkCounterView(game, tea.id);
+    checkDialogue(game, input);
     const float yaw = game.avatar.yaw;
     game.event({1440, 900, 1, 18});
     for (int i = 0; i < 20; ++i) game.tick(input);
     assert(game.avatar.shoulder == -1 && game.avatar.yaw == yaw);
     checkCounterView(game, tea.id);
+    checkDialogue(game, input);
     game.avatar.yaw += 180;
     for (int i = 0; i < 20; ++i) game.tick(input);
     assert(game.scene.counterView == 0 && game.avatar.shoulder == -1);
@@ -883,6 +1020,8 @@ static void checkWalkerPoses()
 int main(int argc, char** argv)
 {
     assert(argc == 3);
+    checkObstruction();
+    checkTravel();
     checkWalkerPoses();
     // A 100 ms walking step can arrive in a 30 ms rendered frame. Never
     // carry work across a real hitch, a backwards clock or a long jump.

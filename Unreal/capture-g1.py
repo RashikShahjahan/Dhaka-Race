@@ -269,7 +269,7 @@ def summarize(folder, profile, condition, shoulders=False):
 
 
 def capture(folder, profile, condition, shoulders=False, originals=False, gpu_stats=False, audio=False,
-            full_poses=False, showcase=None):
+            full_poses=False, showcase=None, fixed_shoulder=None, hud=False):
     # The signed Mac game can only write inside its own app container.
     container = Path.home() / 'Library/Containers/com.YourCompany.DhakaLife/Data/Library/Application Support/Epic/DhakaLife'
     container.mkdir(parents=True, exist_ok=True)
@@ -288,6 +288,12 @@ def capture(folder, profile, condition, shoulders=False, originals=False, gpu_st
             command.append('-DhakaG19')
             if showcase == 'left':
                 command.append('-DhakaLeftHandoff')
+        if fixed_shoulder:
+            command.extend(['-DhakaG19', '-DhakaG33'])
+            if fixed_shoulder == 'left':
+                command.append('-DhakaLeftShoulder')
+            if hud:
+                command.append('-DhakaReplayHUD')
         if originals:
             command.append('-DhakaOriginals')
         if full_poses:
@@ -307,6 +313,10 @@ def capture(folder, profile, condition, shoulders=False, originals=False, gpu_st
         source = Path(userdir) / 'Saved/G1'
         if not (source / 'frames.csv').is_file():
             raise RuntimeError(f'No frame data. Check {folder / "game.log"} and rebuild with --package.')
+        if fixed_shoulder:
+            # Move the completed recording out of the temporary user
+            # directory without duplicating a whole route of JPEGs.
+            shutil.move(source / 'Motion', folder / 'Motion')
         shutil.copytree(source, folder, dirs_exist_ok=True)
         if audio:
             shutil.copy2(source.parent / 'DhakaMix.wav', folder)

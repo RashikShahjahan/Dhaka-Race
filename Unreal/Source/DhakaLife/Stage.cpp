@@ -474,19 +474,21 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
         Transform.SetRotation(FRotationMatrix::MakeFromZ(Upright + Tilt).ToQuat());
         const double SizeFactor = Carrier->GetComponentScale().Z / .195;
         double Spread = Open;
-        if (D.actorKey.first != Dhaka::Role::Player && Game.avatar.shoulderTight > .01f)
+        if (Game.avatar.onFoot() && Game.avatar.shoulderTight > .01f)
         {
-            // Test the actual wrist pose. A passer-by outside the camera
-            // sweep can still push a 16.6 cm canopy through the lens.
+            // Use the wrist pose for both passing umbrellas and our own
+            // canopy when the shoulder tucks against a wall.
             const FVector Crown = Transform.TransformPositionNoScale(FVector(0, 0, 20 * SizeFactor));
             const FVector Offset = Crown - Camera->GetActorLocation();
             const double Depth = FVector::DotProduct(Offset, Camera->GetActorForwardVector());
             // Fold the canopy smoothly while it crosses the near plane.
             // Keep the shaft seated in the hand and distant umbrellas open.
-            if (Depth < 36 && Offset.SizeSquared() < 55 * 55)
+            const double Reach = D.actorKey.first == Dhaka::Role::Player ? 22. : 36.;
+            const double Radius = 19 * SizeFactor;
+            if (Depth < Reach && Offset.SizeSquared() < FMath::Square(Reach + Radius))
             {
-                const double Clearance = FMath::Max(Depth, Offset.Size() - 19);
-                Spread *= FMath::SmoothStep(12., 36., Clearance);
+                const double Clearance = FMath::Max(Depth, Offset.Size() - Radius);
+                Spread *= FMath::SmoothStep(10., Reach, Clearance);
                 if (Spread < .01)
                     return;
             }

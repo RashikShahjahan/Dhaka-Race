@@ -4,6 +4,14 @@
 
 *Concept art for [the graphics roadmap](../ROADMAP.md#graphics-roadmap). G1 established the palette and shop canopies. G2 brought in softer light and painted surfaces. G3 changed character shapes. G4 and G5 carried the rounded edges and painted details into buildings and transport. G6 extended them to the street and waterfront. G7 brought them indoors, down to the flower on a teacup. In G8, watch that cup change hands. In G9, look for the flower again on the phone and bag.*
 
+## G33 camera and composition
+
+[Switch shoulders during the walk and drive](g33/index.html) · [Road 5 checks](banasree.md#g33-camera-and-composition)
+
+Use the player’s head to frame one side of the street. Keep the other side open for the striped awning, the crossing and people coming towards you. In rain, watch the edge of a passing umbrella as it reaches the lens. At the counter, follow the pale saucer across the teal screen. Check that the two faces and the cup stay above the prompts.
+
+When you talk to someone, leave room on the right for their answers. When you park, follow the car beneath the branches until you can pick out the player on the pavement again.
+
 ## G32 crowd composition
 
 [Watch the school rush and evening adda](g32/index.html) · [Replay and clearance checks](banasree.md#g32-crowd-composition)

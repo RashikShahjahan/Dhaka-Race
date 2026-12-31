@@ -154,14 +154,28 @@ struct Scene
     vector<Block*>& cachedRoads = city.cachedRoads;
     uint64_t roadFrame = 0;
     Camera camera{};
-    float counterView = 0;
+    // Presentation state only. Never feed the framed angles back into navigation.
+    float counterView = 0, shoulderTuck = 0;
+    V2 conversationAngles{};
+    struct TravelBlend
+    {
+        enum Mode { Off, Walking, Boarding, Riding } mode = Off;
+        struct Pose
+        {
+            V3 pivot{}, offset{};
+            float yaw = 0, pitch = 0;
+        } previous{}, start{};
+        float elapsed = 0;
+    } travelBlend{};
+    void travelCamera(V3 pivot);
+    void frameSpeaker();
     Motion movement[2] = {{{-.78f, 0, -1.79f}}, {{1.01f, 0, -1.34f}}};
     void drawRoom();
     void drawHall();
     vector<int> openedFlats{};
     void drawTransfer();
     void followCamera();
-    float streetClearance(V3 anchor, V3 ray) const;
+    float streetClearance(V3 anchor, V3 ray, bool vehicles = true) const;
     void clearOverhead(V3 anchor);
     void clearCrowd();
     void interiorCamera(int shell, V3 feet, float yaw, float zoom);
