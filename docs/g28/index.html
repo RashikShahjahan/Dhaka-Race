@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Acting and movement · Dhaka Life</title>
+<style>
+*{box-sizing:border-box}
+body{margin:2rem auto;padding:0 1rem;max-width:1440px;background:#fff6e2;color:#2b2941;font:16px/1.5 system-ui}
+h1{font:600 clamp(2rem,4vw,3.2rem) Georgia,serif;margin:.2rem 0 1.2rem}
+small,output,figcaption{font-weight:650;color:#724634;font-variant-numeric:tabular-nums}
+nav,footer,section{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+button,select{font:inherit;cursor:pointer;color:inherit;background:#fffbef;border:1px solid #b6a48e;border-radius:.5rem;padding:.42rem .78rem}
+button[aria-pressed=true],#play{background:#165950;color:white;border-color:#165950}
+button:disabled{opacity:.55;cursor:auto}
+a{color:#165950}
+main{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;margin:1rem 0}
+figure{margin:0;min-width:0}
+video{width:100%;aspect-ratio:8/5;background:#201e29;border-radius:.6rem;display:block}
+figcaption{margin-bottom:.4rem}
+input{flex:1;min-width:9rem;accent-color:#165950}
+output{min-width:9em;text-align:right}
+#cue{min-height:3rem}
+footer{border-top:1px solid #cabda8;padding-top:1rem}
+@media(max-width:740px){body{margin:.8rem auto}main{grid-template-columns:1fr}video{max-height:32vh}button,select{padding:.3rem .55rem}}
+</style>
+<small>DHAKA LIFE &nbsp; / &nbsp; BANASREE &nbsp; / &nbsp; 20 FPS</small>
+<h1>Acting and movement</h1>
+<nav aria-label="Jump to scene">
+<button data-frame="0">Walk</button>
+<button data-frame="24">Stairs</button>
+<button data-frame="50">Tea</button>
+<button data-frame="71">Shared grip</button>
+<button data-frame="90">Ride</button>
+<button data-frame="130">Dinner</button>
+<button data-frame="180">Reply</button>
+</nav>
+<main>
+<figure><figcaption>G27 · Clothing</figcaption><video muted playsinline preload="auto" src="../g27/motion.mp4" aria-label="G27 reference"></video></figure>
+<figure><figcaption>G28 · Acting and movement</figcaption><video muted playsinline preload="auto" src="motion.mp4" aria-label="G28 replay"></video></figure>
+</main>
+<section aria-label="Playback">
+<button id="play" disabled>Play</button>
+<button id="prev" aria-label="Previous frame">−1</button>
+<button id="next" aria-label="Next frame">+1</button>
+<select id="speed" aria-label="Playback speed"><option value="1">1×</option><option value=".5">½×</option><option value=".25">¼×</option></select>
+<input type="range" min="0" max="219" value="0" id="frame" aria-label="Video frame">
+<output id="count" for="frame"></output>
+</section>
+<p id="cue"></p>
+<footer>Open full size <a href="../g27/motion.mp4">G27</a> · <a href="motion.mp4">G28</a> ·
+<a href="dinner.csv">Dinner measurements</a> · <a href="performance.csv">Road 5 frame times</a></footer>
+<script>
+const get = id => document.getElementById(id)
+const videos = [...document.querySelectorAll('video')]
+const [reference, replay] = videos
+const scenes = [...document.querySelectorAll('nav button')]
+const cues = [
+    'Follow the supporting shoe against the floor as the other knee comes through.',
+    'Watch the heel clear the riser and the other shoe stay on its tread.',
+    'Follow the buyer’s eyes down to the dish before both hands meet.',
+    'Check both palms beneath the saucer. The seller looks up first.',
+    'Watch the passenger’s feet and hips through the turn.',
+    'Watch the speaker’s open hand. The listener lifts their brows, smiles and nods.',
+    'The guest takes the next turn. Watch the first speaker settle back and listen.'
+]
+function show(n) {
+    get('frame').value = n
+    get('count').textContent = (n/20).toFixed(2)+' s · '+(n+1)+' / 220'
+    const active = scenes.findLastIndex(b => n >= +b.dataset.frame)
+    scenes.forEach((b,i) => b.setAttribute('aria-pressed', String(i === active)))
+    get('cue').textContent = cues[active]
+    get('prev').disabled = n === 0
+    get('next').disabled = n === 219
+}
+function stop() {
+    videos.forEach(v => v.pause())
+    get('play').textContent = 'Play'
+}
+function seek(n) {
+    stop()
+    videos.forEach(v => v.currentTime = (n+.25)/20)
+    show(n)
+}
+function sync() {
+    if (replay.paused) return
+    if (!reference.seeking && Math.abs(reference.currentTime-replay.currentTime) > .05)
+        reference.currentTime = replay.currentTime
+    show(Math.min(219, Math.floor(replay.currentTime*20)))
+    requestAnimationFrame(sync)
+}
+scenes.forEach(b => b.onclick = () => seek(+b.dataset.frame))
+get('frame').oninput = e => seek(+e.target.value)
+get('prev').onclick = () => seek(+get('frame').value-1)
+get('next').onclick = () => seek(+get('frame').value+1)
+get('speed').onchange = e => videos.forEach(v => v.playbackRate = +e.target.value)
+get('play').onclick = async () => {
+    if (!replay.paused) return seek(+get('frame').value)
+    if (+get('frame').value === 219) seek(0)
+    try {
+        await Promise.all(videos.map(v => v.play()))
+        get('play').textContent = 'Pause'
+        sync()
+    } catch (error) {
+        stop()
+        if (error.name !== 'AbortError') get('cue').textContent = 'Playback unavailable. Open the full-size clips below.'
+    }
+}
+replay.onended = () => seek(219)
+function ready() {
+    get('play').disabled = !videos.every(v => v.readyState >= 1)
+}
+videos.forEach(v => v.onloadedmetadata = ready)
+ready()
+show(0)
+</script>
+</html>

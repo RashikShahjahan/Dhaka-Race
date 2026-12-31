@@ -755,8 +755,29 @@ struct Transfer
         return phase == EnterRickshaw || phase == EnterBus ? u : 1 - u;
     }
 };
+// World-space ankle projections. Height is sampled separately on the stage.
+struct FootPlant
+{
+    V2 point{}, launch{};
+    float yaw = 0, heading = 0, lift = 0, startLift = 0;
+    bool airborne = false;
+};
+struct Footwork
+{
+    FootPlant feet[2]{};
+    bool active = false, firstStep = false;
+    int closing = -1;
+    float progress = 0, pace = 0, drive = 0, bank = 0;
+};
+struct Acting
+{
+    float brow = 0, gesture = 0, shift = 0, lean = 0;
+    bool paired = false;
+};
 struct Animation
 {
+    Footwork footing{};
+    Acting acting{};
     Exposure clothes{};
     float activityTime = 0;
     Clip clip = Clip::Count;

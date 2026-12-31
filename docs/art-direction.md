@@ -4,6 +4,14 @@
 
 *Concept art for [the graphics roadmap](../ROADMAP.md#graphics-roadmap). G1 established the palette and shop canopies. G2 brought in softer light and painted surfaces. G3 changed character shapes. G4 and G5 carried the rounded edges and painted details into buildings and transport. G6 extended them to the street and waterfront. G7 brought them indoors, down to the flower on a teacup. In G8, watch that cup change hands. In G9, look for the flower again on the phone and bag.*
 
+## G28 acting and movement
+
+[Play the two builds together](g28/index.html). On the landing, pick a shoe and follow its shadow until the heel lifts. On the steps, look for the moment the bent knee passes the supporting leg. The rickshaw turns beneath the rider and passenger with both of them following the frame of the cycle.
+
+At Shital Tea House, watch the buyer look down before the saucer arrives. Both right palms stay level under the cup. The seller looks up first. At dinner, the speaker glances aside, then lifts a hand. Watch the listener’s eyebrows rise before the nod. The gesture changes sides when the guest replies.
+
+[Watch G28 at full size](g28/motion.mp4) · [Review the movement checks](banasree.md#g28-acting-and-movement)
+
 ## G27 clothing
 
 [Compare ten views of G26 and G27](g27/index.html). Start with the gold border above Maya’s shoes. Follow the pleats up to the diagonal pallu and the folds over her shoulder. On Rafi’s blue panjabi, two rows of embroidery frame the buttons. The short green shirt beside them has a square pocket with a turned edge.

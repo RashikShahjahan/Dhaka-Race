@@ -1,0 +1,9 @@
+series,profile,condition,frame,leg,ms
+timing,M4,day,1278,drive,90.1616
+timing,High,sunset,270,gate,55.8657
+load/run-01,High,rain,270,gate,58.6322
+load/run-01,High,rain,1690,return,56.8371
+load/run-02,High,rain,341,walk,105.8196
+repeat-sunset,High,sunset,569,corner,55.8057
+repeat-sunset,High,sunset,1279,drive,68.8626
+sunset-check,High,sunset,270,gate,63.8516

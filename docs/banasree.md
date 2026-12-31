@@ -1544,3 +1544,44 @@ All eight Road 5 runs met the [profile budgets](#provisional-budgets-for-the-nex
 | High monsoon | 14.22 | 20.07 | 20.17 | 20.16 | 30.44 | 3,991 |
 
 Of 12,522 measured intervals, 1,665 exceeded 16.67 ms. Four walking and two driving intervals exceeded 33.33 ms. None exceeded 50 ms. High retained full effects and left 105 MiB of headroom in rain. See the [performance records](g27/performance.csv). These measurements and the daylight recording precede the additional saree option in the animation preview.
+
+## G28 acting and movement
+
+[Compare the two builds](g28/index.html) at normal speed, slow down to a quarter speed or advance one frame at a time. The [11-second replay](g28/motion.mp4) uses the same 15 marked shots as G27. The two clips share the route and camera. Resetting the stride on the first step changes which leg leads on the landing.
+
+The M4 and High replays produced the same measurements at 1440 × 900. During the High video capture, the renderer switched to reduced effects at game frame 384 and restored them at 460, covering the handoff and ride. The timed runs below used separate launches without video capture.
+
+| Shot | What the packaged game measured |
+| --- | --- |
+| Landing | The ankle stayed fixed to the logged precision of 0.001 cm over 19 consecutive intervals of support. The pelvis moved through 4.12 cm vertically. |
+| Stairs | Both shoes took the load across 60 planted samples. The largest logged distance between the sole and tread target was 0.000 cm. |
+| Shital Tea House | Both palms stayed level through six shared samples. The greatest distance from either hand’s grip point to the saucer centre was 0.006 cm. |
+| Rickshaw | The passenger’s pelvis stayed 58.8 cm above the local floor in all 40 frames. |
+| Dinner | The first speaker’s right wrist rose from 74 to 97 cm. The guest lifted their brows at frame 495 and reached the deepest nod at 504. On the reply the guest’s wrist reached 92 cm. The first speaker’s answering nod peaked at 552. |
+
+The [dinner records](g28/dinner.csv) use game frames and include the settling time before the cut. Speech, brow lift and nod are animation controls. Wrist height comes from the evaluated hand joint. Each listener’s speech control stayed at zero throughout the other diner’s turn. The replay is silent. At the table the near edge partly hides the resting hands, so the lifted palm is easiest to see at 7.05 seconds.
+
+The native checks covered starts, a curving walk, a stop, an immediate restart and an 85° pivot at 20, 30, 60 and 120 updates per second. They used both interior and street scales. Both Road 5 cameras passed under all four conditions. The dry and wet full days reloaded at 06:00 with Tk 862 and Tk 957 respectively. The 16 daylight and rain views in Banasree, Old Dhaka, Gulshan and Hatirjheel matched G27’s camera, time, weather and traffic records. The [daylight recording](g28/replays.json) matched G19, G25 and G27 across all 1,577 steps, including the camera and visible population.
+
+### G28 packaged performance
+
+All eight initial runs on the 16 GiB M4 met the [profile budgets](#provisional-budgets-for-the-next-graphics-pass). High retained full effects in the timed runs. Peak process memory reached 4,012 MiB in High monsoon. All 13,042 route steps matched G19, G25 and G27 outside timing and memory. The table gives milliseconds at 1440 × 900. Foot p95 covers outdoor walking.
+
+| Profile and light | Median | Route p95 | Foot p95 | Drive p95 | Longest frame | Peak MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M4 day | 8.97 | 10.82 | 11.09 | 10.43 | 90.16 | 3,904 |
+| High day | 14.12 | 15.97 | 16.15 | 15.95 | 45.34 | 3,936 |
+| M4 sunset | 10.66 | 12.47 | 12.47 | 12.87 | 36.09 | 3,912 |
+| High sunset | 17.73 | 20.72 | 20.24 | 22.18 | 55.87 | 3,964 |
+| M4 night | 9.87 | 11.68 | 11.85 | 11.82 | 26.11 | 3,890 |
+| High night | 16.53 | 18.99 | 19.19 | 19.24 | 46.84 | 3,950 |
+| M4 monsoon | 8.87 | 11.67 | 10.69 | 12.11 | 26.51 | 3,908 |
+| High monsoon | 14.94 | 20.95 | 21.50 | 20.90 | 32.91 | 4,012 |
+
+Of 12,522 intervals, 2,448 exceeded 16.67 ms. Six exceeded 33.33 ms, including four on foot and one driving. [Two frames exceeded 50 ms](g28/stalls.csv), one during the M4 daylight drive and one at the gate on High sunset. The first four runs overlapped with Python data tests. Estimated background CPU use across all eight ranged from 17% to 32%. This limits direct timing comparisons with G27.
+
+The two High monsoon runs with three additional CPU workers stayed within budget. Walking p95 rose to 21.90 and 26.34 ms. Driving p95 reached 27.50 and 27.31 ms. Both runs switched to reduced effects, three times on the first pass and six times on the second. Across both runs, 1,144 intervals exceeded 16.67 ms and 24 exceeded 33.33 ms. Three outdoor walking frames exceeded 50 ms, with a maximum of 105.82 ms. Peak memory reached 4,059 MiB.
+
+After the data tests finished, both daylight repeats and M4 sunset stayed within budget with no frame over 50 ms. The M4 daylight maximum fell to 29.60 ms. **High sunset exceeded the memory budget on repeat**, reaching 4,101 MiB. It switched to reduced effects once and recorded 55.81 ms on foot at the corner and 68.86 ms driving.
+
+A third High sunset pass retained full effects and peaked at 3,962 MiB with 11% estimated background CPU use. The gate pause recurred at frame 270 (63.85 ms). The cause of the intermittent memory and timing spikes is unresolved. The [performance records](g28/performance.csv) include all 15 launches. None failed at startup.

@@ -1,5 +1,7 @@
 """Check the packaged walk, stairs, saucer, rickshaw and dinner animation."""
 import argparse
+import csv
+import math
 from pathlib import Path
 import re
 import shutil
@@ -18,6 +20,48 @@ SCENES = {
     'Dinner': {'Glance': 'A glance away', 'Smile': 'A smile across the table',
                'Reply': 'The guest replies', 'Nod': 'An answering nod'},
 }
+
+
+def acting_records(log):
+    """Check the cooked ankles and wrists alongside both turns of the face clock."""
+    text = log.read_text(errors='replace')
+    steps = re.findall(r'Dhaka level: frame (\d+) foot ([01]) xy ([-.\d]+) ([-.\d]+) miss ([.\d]+) cm', text)
+    plants = {}
+    for n, foot, x, y, miss in steps:
+        frame = int(n)
+        if float(miss) >= .5 or (frame, foot) in plants:
+            raise ValueError(f'Level foot missed its target at frame {n} in {log}')
+        plants[frame, foot] = float(x), float(y)
+    drift = [math.dist(point, plants[n-1, foot]) for (n, foot), point in plants.items() if (n-1, foot) in plants]
+    if len(drift) < 14 or max(drift) >= .5 or {foot for _, foot in plants} != {'0', '1'}:
+        raise ValueError(f'Check level foot drift in {log}')
+
+    rows = re.findall(r'Dhaka dinner: frame (\d+) guest ([01]) voice ([.\d]+) brow ([-.\d]+) '
+                      r'nod ([-.\d]+) hand ([-.\d]+)', text)
+    poses = {(int(n), int(guest)): tuple(map(float, values)) for n, guest, *values in rows}
+    if len(poses) != len(rows):
+        raise ValueError(f'Duplicate dinner frame in {log}')
+    for speaker, shot in enumerate(('Glance', 'Reply')):
+        mark = re.search(rf'Dhaka G8 {shot} frame (\d+)', text)
+        if not mark:
+            raise ValueError(f'Missing dinner cue in {log}')
+        # Both marked glances are 0.60 seconds into the 2.40 second turn.
+        start = int(mark[1]) - 12
+        turn = range(start, start + 48)
+        if any((n, i) not in poses for i in (0, 1) for n in turn):
+            raise ValueError(f'Incomplete dinner turn in {log}')
+        voice, brow, _, wrist = zip(*(poses[n, speaker] for n in turn))
+        quiet, reaction, nod, _ = zip(*(poses[n, 1-speaker] for n in turn))
+        if (any(quiet) or max(voice) < .65 or any(voice[-3:])
+                or max(brow[12:19]) < .2 or max(wrist[16:24]) - wrist[0] < 7
+                or max(reaction[:15]) > .05 or max(reaction[20:28]) < .18
+                or max(nod[:18]) > .04 or max(nod[29:38]) < .055):
+            raise ValueError(f'Check dinner response to speaker {speaker} in {log}')
+    with log.with_name('dinner.csv').open('w', newline='') as stream:
+        writer = csv.writer(stream, lineterminator='\n')
+        writer.writerow(['frame', 'guest', 'speech', 'brow_lift', 'nod_rad', 'right_wrist_cm'])
+        writer.writerows(rows)
+    print(f'{len(drift)} level intervals · peak drift {max(drift):.3f} cm · two dinner turns')
 
 
 def animation_records(log, motion=False):
@@ -86,6 +130,7 @@ def main():
         flags.append('-DhakaG8Saree')
     capture(out, 'Animation', flags, [name for _, _, shots in groups for name in shots], args.profile)
     records = animation_records(out / 'Animation.log', args.motion)
+    acting_records(out / 'Animation.log')
     gallery(out, groups, records, args.profile, 'Animation')
     print(out.resolve() / 'index.html')
 

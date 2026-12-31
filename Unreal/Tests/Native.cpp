@@ -627,6 +627,79 @@ static void validateIdleGaze()
     }
 }
 
+static void validateFootwork()
+{
+    for (float scale : {1.f, .195f})
+        for (int fps : {20, 30, 60, 120})
+        {
+            Game g;
+            auto& scene = g.scene;
+            ActorKey key{Role::Player, 0};
+            auto& pose = scene.animations[key];
+            float dt = scene.frameDt = scene.animationDt = 1.f / fps;
+            V2 p{4, -2};
+            float yaw = 168;
+            auto tick = [&](Clip clip)
+            {
+                const auto prev = pose.footing;
+                scene.draws.clear();
+                scene.actor(key, 0, at(p), yaw, scale, clip);
+                const auto& feet = pose.footing;
+                assert(feet.active && !(feet.feet[0].airborne && feet.feet[1].airborne));
+                for (int i : {0, 1})
+                {
+                    const auto& foot = feet.feet[i];
+                    assert(foot.lift >= 0 && foot.lift < .12f);
+                    if (foot.airborne || !prev.active || prev.feet[i].airborne)
+                        continue;
+                    assert(foot.lift == 0 && foot.yaw == prev.feet[i].yaw);
+                    assert((foot.point - prev.feet[i].point).length() == 0);
+                }
+            };
+            tick(Clip::Idle);
+            int supports[2]{};
+            float drive = 0, bank = 0;
+            for (int i = 0; i < fps * 2; ++i)
+            {
+                if (i >= fps)
+                    yaw += 65 * dt;
+                p = p - forward(yaw) * (scale * 1.65f * dt);
+                tick(Clip::Walk);
+                drive = std::max(drive, pose.footing.drive);
+                bank = std::max(bank, pose.footing.bank);
+                for (int side : {0, 1})
+                    supports[side] += !pose.footing.feet[side].airborne;
+            }
+            assert(drive > .3f && bank > .3f && supports[0] > .7f * fps && supports[1] > .7f * fps);
+            tick(Clip::Idle);
+            assert(pose.footing.drive < 0);
+            // Restart during the closing step, stop, then pivot on the spot.
+            p = p - forward(yaw) * (scale * 1.65f * dt);
+            tick(Clip::Walk);
+            for (int i = 0; i < fps; ++i)
+                tick(Clip::Idle);
+            yaw -= 85;
+            bool shuffled[2]{};
+            for (int i = 0; i < fps; ++i)
+            {
+                tick(Clip::Idle);
+                for (int side : {0, 1})
+                    shuffled[side] |= pose.footing.feet[side].airborne;
+            }
+            for (int side : {0, 1})
+            {
+                const auto& foot = pose.footing.feet[side];
+                V2 neutral = p + forward(yaw).side() * (scale * (side ? .093f : -.093f));
+                assert(shuffled[side] && !foot.airborne && (foot.point - neutral).length() < .013f * scale);
+            }
+            p.X += 10;
+            scene.actor(key, 0, at(p), yaw, scale, Clip::Idle);
+            assert((pose.footing.feet[0].point - p).length() < .1f * scale);
+            scene.actor(key, 0, at(p), yaw, scale, Clip::Sit);
+            assert(!pose.footing.active);
+        }
+}
+
 static void validateDinnerExpressions()
 {
     Game g;
@@ -662,6 +735,19 @@ static void validateDinnerExpressions()
                 assert(std::abs(speaker.eyeSide) > .05f && std::abs(speaker.headYaw) < .16f);
             if (frame == 36)
                 assert(std::abs(speaker.headYaw) > .1f && speaker.headPitch < -.08f);
+            assert(speaker.acting.paired && listener.acting.paired);
+            if (frame == 46)
+                assert(speaker.acting.brow > .35f && listener.acting.brow == 0);
+            if (frame == 58)
+            {
+                assert(speaker.acting.gesture > .7f && speaker.acting.shift > .55f);
+                auto hand = Cast::gesture(speaker.acting.gesture);
+                assert(hand.spread > .5f && hand.index < hand.ring && hand.thumb > 0);
+            }
+            if (frame == 73)
+                assert(listener.acting.brow > .34f && listener.acting.lean > 0 && listener.acting.shift < 0);
+            if (frame == 140)
+                assert(!speaker.acting.gesture && !listener.acting.gesture && !listener.acting.brow);
             if (frame == 99) // Eye contact is back by the answering nod.
                 assert(std::abs(speaker.headYaw) < .01f && listener.smile > rest + .25f && listener.headPitch < -.05f);
         }
@@ -671,7 +757,7 @@ static void validateDinnerExpressions()
     scene.seconds = .35f;
     scene.drawRoom();
     for (auto key : pair)
-        assert(!scene.animations.at(key).speech);
+        assert(!scene.animations.at(key).speech && !scene.animations.at(key).acting.paired);
 }
 
 static void validateCharacterControls()
@@ -3726,6 +3812,7 @@ int main(int argc, char** argv)
         std::cout << "Pavement model " << model << " placements " << propCounts[model - TeaCart] << "\n";
     }
     validateIdleGaze();
+    validateFootwork();
     validateDinnerExpressions();
     validateCharacterControls();
     validateCastPose();

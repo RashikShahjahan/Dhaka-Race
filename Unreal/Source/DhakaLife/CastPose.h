@@ -34,10 +34,10 @@ struct Expression
     float leftBrow, rightBrow, squint, jaw;
 };
 
-inline Expression expression(float smile, float speech, float glance, float blink)
+inline Expression expression(float smile, float speech, float glance, float blink, float brow = 0)
 {
     const float happy = std::max(smile, 0.f);
-    const float lift = .4f * smile + .38f * speech;
+    const float lift = .4f * smile + .38f * speech + brow * (1 - blink);
     const float tilt = .28f * speech + .74f * glance * (1 - blink);
     return {lift - tilt, lift + tilt, happy * (1 - blink), .56f * happy + .78f * speech};
 }
@@ -54,6 +54,12 @@ struct Fingers
                 thumb * amount, spread * amount};
     }
 };
+
+// Uncurl the index ahead of the other fingers as a speaker opens a hand.
+inline Fingers gesture(float amount)
+{
+    return Fingers{.06f, .21f, .37f, .48f, .26f, .84f} * amount;
+}
 
 // Each pose is in wrist space. Open palms remain at the authored pads
 // for the serving plane and the forehead. The arm IK owns the blend.

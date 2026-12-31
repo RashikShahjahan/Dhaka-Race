@@ -224,7 +224,11 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
         Person.Colors = Colors;
     }
     auto* Anim = CastChecked<UDhakaAnim>(Mesh->GetAnimInstance());
-    const bool NewAction = Changed || Anim->Action != int32(Motion.clip);
+    // Paired performances supply their own gestures. The looping StandTalk
+    // arm sweep would otherwise play over the listener and serving poses.
+    const auto Action = Motion.acting.paired && Motion.clip == Dhaka::Clip::StandTalk ?
+                        Dhaka::Clip::Idle : Motion.clip;
+    const bool NewAction = Changed || Anim->Action != int32(Action);
     // Keep movement and socket attachments at full rate. Stagger expensive
     // foot traces and bone evaluation for small background walkers.
     // Never defer two frames, a new outfit, a prop change or an interaction.
@@ -285,7 +289,7 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     }
     Person.Carry = Motion.carry;
     Person.Bag = Motion.bag;
-    Anim->Action = int32(Motion.clip);
+    Anim->Action = int32(Action);
     Anim->ActivityTime = Motion.activityTime;
     Anim->StrideTime = Motion.phase;
     using namespace Dhaka;
@@ -313,9 +317,30 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
             Body.Sole[Side].X += 4.7;
         }
     }
+    if (Motion.footing.active && Detail > 0)
+    {
+        Body.FootWeight = Detail * (1 - Motion.jog);
+        Body.Bank = Motion.footing.bank * Detail;
+        Body.Drive = Motion.footing.drive * Detail;
+        for (int Side : {0, 1})
+        {
+            const auto& Foot = Motion.footing.feet[Side];
+            const FVector Ground(-100. * Foot.point.Y, 100. * Foot.point.X, Transform.GetLocation().Z);
+            Body.Ankle[Side] = Transform.InverseTransformPosition(Ground);
+            Body.Ankle[Side].Z = 100 * Foot.lift;
+            Body.FootYaw[Side] = FMath::DegreesToRadians(FMath::UnwindDegrees(Foot.yaw - Motion.yaw));
+        }
+    }
     Body.TurnPhase = Motion.turnPhase;
     Body.Blink = Motion.blink;
-    Body.Lean = Motion.lean;
+    Body.Lean = Motion.lean + Detail * Motion.acting.lean;
+    Body.Shift = Detail * Motion.acting.shift;
+    // Keep the dish hand and the tea glass under prop IK. Walking pairs
+    // already have a right-arm target and only need finger articulation.
+    const bool FreeLeft = ActorRole == Role::Shop || ActorRole == Role::StreetLife;
+    if ((Motion.clip == Clip::Sit || Motion.clip == Clip::StandTalk) &&
+        (FreeLeft ? !Motion.bag : Motion.carry == Carry::None && !Motion.reach))
+        Body.Gesture[FreeLeft ? 0 : 1] = Detail * Motion.acting.gesture;
     Body.Swing = Motion.swing;
     // At the transfer both partners turn slightly out towards the pavement.
     // Keep their gaze on the saucer as the wrists come together.
@@ -394,8 +419,11 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
                 Contact = {};
                 continue;
             }
-            // Project the last evaluated ankle through the new component transform.
-            const FVector Foot = Mesh->GetSocketLocation(Side ? TEXT("foot_r") : TEXT("foot_l"));
+            // Trace beneath the current plant, including the trailing foot
+            // at a kerb. The previous graph sample is a frame behind.
+            FVector Foot = Mesh->GetSocketLocation(Side ? TEXT("foot_r") : TEXT("foot_l"));
+            if (Body.FootWeight > 0)
+                Foot = FMath::Lerp(Foot, Transform.TransformPosition(Body.Ankle[Side]), Body.FootWeight);
             double Floor =
                 Street ? 100 * Game.city.streetHeight({float(Foot.Y / 100), float(-Foot.X / 100)}) : Base;
             FVector Normal = FVector::UpVector;
@@ -472,6 +500,17 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
         {
             const double Hip = Mesh->GetSocketTransform(TEXT("pelvis"), RTS_Component).GetLocation().Z;
             UE_LOG(LogTemp, Display, TEXT("Dhaka walk: pelvis %.2f cm"), Hip);
+            for (int Side : {0, 1})
+            {
+                const auto& Step = Motion.footing.feet[Side];
+                if (!Motion.footing.active || Step.airborne || Body.Stairs > 0)
+                    continue;
+                const auto Ankle = Mesh->GetSocketTransform(Side ? TEXT("foot_r") : TEXT("foot_l"));
+                const FVector Actual = Ankle.GetLocation();
+                const double Miss = FVector::Dist2D(Actual, FVector(-100. * Step.point.Y, 100. * Step.point.X, 0));
+                UE_LOG(LogTemp, Display, TEXT("Dhaka level: frame %d foot %d xy %.3f %.3f miss %.3f cm"),
+                       SmokeFrame, Side, Actual.X, Actual.Y, Miss);
+            }
         }
     }
     if (((FleetPreview && SmokeFrame == 139) || (AnimationPreview && ActorRole == Role::Player && Street)) &&
@@ -497,8 +536,11 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
         auto FingerPose = [&](int Side, FName Joint, FName Palm, FName Up, FName Curls)
         {
             const bool Open = Side && (Body.Wiping || ActorRole == Role::Shop || Motion.clip == Clip::Order);
-            const auto Fingers = Dhaka::Cast::fingers(Side, Motion.carry, Body.Grip[Side], Open,
-                                                   Body.Waving, Motion.activityTime) * Detail;
+            const bool TalkingWalk = Side && Motion.clip == Clip::Walk && Motion.acting.paired &&
+                                     Motion.carry == Carry::None && !Body.Wiping;
+            const float Gesture = TalkingWalk ? Detail * Motion.acting.gesture : Body.Gesture[Side];
+            const auto Fingers = Gesture > 0 || TalkingWalk ? Dhaka::Cast::gesture(Gesture) :
+                Dhaka::Cast::fingers(Side, Motion.carry, Body.Grip[Side], Open, Body.Waving, Motion.activityTime) * Detail;
             const bool Active = FMath::Abs(Fingers.thumb) > .001f || Fingers.spread > .001f;
             if (!Active && !Person.Flexed[Side])
                 return;
@@ -553,10 +595,17 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     }
     if (GeneratedCast && (Detail > 0 || Person.Expressive))
     {
-        const auto Face = Dhaka::Cast::expression(Smile, Mouth, Glance, Blink);
+        const auto Face = Dhaka::Cast::expression(Smile, Mouth, Glance, Blink, Motion.acting.brow);
         Person.Material->SetVectorParameterValue(TEXT("Expression"),
             FLinearColor(Face.leftBrow, Face.rightBrow, Face.squint, Face.jaw) * Detail);
         Person.Expressive = Detail > 0;
+    }
+    if (AnimationPreview && Motion.clip == Clip::Sit && Motion.acting.paired &&
+        (ActorRole == Role::Player || ActorRole == Role::Customer))
+    {
+        const auto Hand = Mesh->GetSocketTransform(TEXT("hand_r"), RTS_Component).GetLocation();
+        UE_LOG(LogTemp, Display, TEXT("Dhaka dinner: frame %d guest %d voice %.3f brow %.3f nod %.3f hand %.2f"),
+               SmokeFrame, int(ActorRole == Role::Customer), Mouth, Motion.acting.brow, -Body.HeadPitch, Hand.Z);
     }
     Person.Material->SetVectorParameterValue(TEXT("HeadUp"), Direction(EAxis::Z, Mouth));
     Person.Material->SetVectorParameterValue(TEXT("HeadSide"), Direction(EAxis::Y, Smile));

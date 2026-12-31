@@ -284,6 +284,30 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G28 acting and movement
+
+[Compare G27 and G28](../docs/g28/index.html) at normal speed or step through the two clips together. Jump to **Shared grip** to see the palms under the saucer. At **Dinner**, follow the raised hand, then the other diner's brows and nod. The clips are silent. Both diners use the same conversation clock. Recorded neighbour dialogue still uses the audio playhead.
+
+[Footwork.h](Source/DhakaLife/Footwork.h) tracks ankle position and orientation through a walk. A start lifts one foot from rest. A stop finishes the free foot first, and an in-place turn moves one shoe at a time. [People.cpp](Source/DhakaLife/People.cpp) traces under each target and passes the floor and normal to the [animation graph](Source/DhakaLife/DhakaAnim.cpp). The graph fits the hips and knees to those targets. The correction fades with projected character size and gives way to the stair, running and boarding poses. The simulation still owns travel and facing.
+
+[Animation.cpp](Source/DhakaLife/Animation.cpp) times the glance, brow lift, open hand and weight shift around the speaker’s accent. The listener responds later and keeps their mouth still. Paired standing conversations start from the idle clip so a looping arm gesture cannot interrupt the reply. At the counter, the left hand can move while the right hand follows the existing serving target. A seated speaker gestures from the lap while the pelvis stays on the seat.
+
+Run from this directory with new capture folders. The [G8 replay](#g8-animation) now also checks consecutive level-ground contacts and both dinner turns. It writes the facial controls and evaluated wrist heights to `dinner.csv`. Omit `--before Saved/G27/timing` if the earlier timing files are unavailable.
+
+```sh
+./test-native.sh
+./test-native.sh --g1
+./test-native.sh --g10
+python3 -m unittest Tests.test_capture
+./build-mac.sh --package
+python3 capture-g8.py --motion --output Saved/G28/after8
+python3 capture-g8.py --profile M4 --output Saved/G28/m4
+python3 capture-g15.py --output Saved/G28/districts
+python3 capture-g19.py Saved/G28/motion --condition day
+python3 capture-g1.py --shoulders --before Saved/G27/timing --output Saved/G28/timing
+python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --repeat 2 --output Saved/G28/load
+```
+
 ### G27 clothing
 
 [Compare the wardrobe](../docs/g27/index.html), [watch the turn and gust](../docs/g27/turn.mp4) or [follow the stairs, tea exchange and rickshaw](../docs/g27/motion.mp4). See [Road 5 checks](../docs/banasree.md#g27-clothing).

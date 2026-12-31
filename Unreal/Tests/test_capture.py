@@ -232,6 +232,30 @@ class CaptureTest(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         animation['animation_records'](log)
 
+    def test_foot_drift_and_listener_timing(self):
+        with TemporaryDirectory() as tmp:
+            log = Path(tmp) / 'Animation.log'
+            rows = 'Dhaka G8 Glance frame 483\nDhaka G8 Reply frame 531\n'
+            for n in range(20):
+                rows += f'Dhaka level: frame {n} foot {n//5%2} xy 10 -8 miss 0.02 cm\n'
+            for turn in (0, 1):
+                for n in range(48):
+                    frame = 471 + turn * 48 + n
+                    rows += (f'Dhaka dinner: frame {frame} guest {turn} voice {int(3<n<38)} '
+                             f'brow {int(n==15)} nod 0 hand {95 if n==19 else 72}\n')
+                    rows += (f'Dhaka dinner: frame {frame} guest {1-turn} voice 0 '
+                             f'brow {int(n==24)} nod {int(n==32)} hand 72\n')
+            log.write_text(rows)
+            animation['acting_records'](log)
+            for before, after in [('xy 10', 'xy 12'), ('miss 0.02', 'miss 1.2'),
+                                  ('guest 1 voice 0 brow 1', 'guest 1 voice 0 brow 0'),
+                                  ('brow 1 nod 0 hand 72', 'brow 0 nod 0 hand 72'), ('nod 1', 'nod 0'),
+                                  ('hand 95', 'hand 72'), ('guest 1 voice 0', 'guest 1 voice 1'),
+                                  ('frame 552', 'frame 570')]:
+                log.write_text(rows.replace(before, after, 1))
+                with self.assertRaises(ValueError):
+                    animation['acting_records'](log)
+
     def test_room_gallery(self):
         with TemporaryDirectory() as tmp:
             log = Path(tmp) / 'Interior.log'

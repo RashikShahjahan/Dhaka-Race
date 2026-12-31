@@ -19,6 +19,9 @@ struct FDhakaBody
     float Jog = 0, Sprint = 0, Phase = 0, Pivot = 0, TurnPhase = 0, Step = 0, Blink = 0, Phone = 0;
     float Walk = 0, Stairs = 0;
     FVector Sole[2]{};
+    FVector Ankle[2]{};
+    float FootYaw[2]{}, FootWeight = 0, Bank = 0, Drive = 0;
+    float Shift = 0, Gesture[2]{};
     double Grip[2]{}, Wrist[2]{};
     bool PalmUp = false;
     FVector Target[2]{};

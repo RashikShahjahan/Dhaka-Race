@@ -131,6 +131,8 @@ static void checkSaucer(const Game& game, int site, bool shoulders)
         assert(person != draws.end());
         const auto& motion = scene.animations.at(key);
         assert(motion.reach > .999f);
+        assert(motion.acting.paired && motion.acting.shift > .7f && !motion.speech);
+        assert(motion.headPitch < -.18f && motion.acting.brow > .30f);
         // Compare the two wrist targets in world space, including the
         // actor's own scale and the offset to the centre of the saucer.
         const auto& hand = motion.hand;

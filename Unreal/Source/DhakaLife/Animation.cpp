@@ -1,4 +1,5 @@
 #include "Life.h"
+#include "Footwork.h"
 #include "Palette.h"
 #include "Rickshaw.h"
 #include "Serving.h"
@@ -22,7 +23,6 @@ V3 cross(V3 a, V3 b)
 {
     return {a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X};
 }
-constexpr float stride = 1.32f;
 
 // Two page blocks joined at the spine. The reader looks down along -Z.
 constexpr int bookId = 27;
@@ -194,6 +194,9 @@ bool GameUI::phoneVisible() const
 
 void Scene::expression(Animation& state, const Performance& act, float energy, float time, float dt, float scale)
 {
+    auto& acting = state.acting;
+    acting = {};
+    acting.paired = act.conversation >= 0;
     float yaw = 0, pitch = 0;
     float look = 1;
     // Let the buyer start after the saucer has changed hands. Both turns
@@ -202,7 +205,14 @@ void Scene::expression(Animation& state, const Performance& act, float energy, f
     if (act.servingPlane && exchange < 2.4f)
     {
         Serving::pose(state, exchange, act.replies, act.servingPlane, scale);
-        pitch = -.21f * state.reach;
+        // Look down before receiving the dish, then return to the other
+        // face. The free hand relaxes while the serving pads stay flat.
+        float focus = ease((exchange - (act.replies ? 0.f : .12f)) / .23f) *
+                      ease(((act.replies ? 1.57f : 1.83f) - exchange) / .36f);
+        pitch = -.265f * focus;
+        acting.brow = .34f * focus;
+        acting.shift = .75f * state.reach;
+        acting.gesture = .42f * ease((exchange - 1.23f) / .35f) * ease((2.22f - exchange) / .4f);
         if (!act.replies)
             pitch -= .19f * ease(1 - std::abs(exchange - 1.93f) / .33f);
         state.speech = 0;
@@ -225,6 +235,13 @@ void Scene::expression(Animation& state, const Performance& act, float energy, f
         state.smile = std::clamp(.46f * state.smile + energy * warmth, -.7f, 1.f);
         if (speaking)
         {
+            // Anticipate the stressed syllable with the brow, then open
+            // the hand and shift over it. Release before the next turn.
+            const float accent = ease(1 - std::abs(beat - .96f) / .41f);
+            acting.brow = energy * (.24f * glance + .54f * ease(1 - std::abs(beat - .78f) / .38f));
+            acting.gesture = std::min(1.f, energy * (.76f * accent + .43f * response));
+            acting.shift = .82f * acting.gesture;
+            acting.lean = .09f * energy * response;
             float syllable = 23 * beat + (act.replies ? 1.7f : 0);
             state.speech = emphasis * ease(.45f + .53f * std::sin(syllable) + .28f * std::sin(37 * beat));
             if (state.clip != Clip::Walk)
@@ -234,14 +251,20 @@ void Scene::expression(Animation& state, const Performance& act, float energy, f
         else
         {
             state.speech = 0;
-            pitch = -.19f * energy * ease(1 - std::abs(beat - 1.57f) / .31f);
+            const float nod = ease(1 - std::abs(beat - 1.57f) / .31f);
+            acting.brow = .50f * energy * ease(1 - std::abs(beat - 1.21f) / .36f);
+            acting.gesture = .31f * response;
+            acting.shift = -.55f * response;
+            acting.lean = energy * (.065f * response + .04f * nod);
+            pitch = -.19f * energy * nod;
         }
         if (state.clip == Clip::Walk)
         {
+            acting.shift = 0;
             look = emphasis * (speaking ? .7f - .52f * glance : 1.f);
             if (speaking)
             {
-                state.reach = emphasis * std::min(1.f, energy);
+                state.reach = (.55f * emphasis + .45f * acting.gesture) * std::min(1.f, energy);
                 state.hand = {.26f, 1.14f + .074f * std::sin(beat * 7), -.37f};
             }
         }
@@ -338,6 +361,7 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
     if (state.clip == Clip::Count || (relocated && distance > 3))
     {
         state.clip = clip;
+        state.footing = {};
         state.phase = offset;
         state.yaw = angle;
         state.duration = 0;
@@ -345,11 +369,14 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
     }
     if (state.clip != clip)
     {
+        if (clip == Clip::Walk && (state.footing.active || state.clip == Clip::Idle))
+            Steps::start(state, scale);
         state.start = state.origin;
         state.startRecline = state.recline;
         state.elapsed = 0;
         state.duration = clip == Clip::Sleep || state.clip == Clip::Sleep ? .65f
-                         : familyActor && (clip != Clip::Walk || state.clip != Clip::Idle) ? .38f : .16f;
+                         : familyActor && !(clip == Clip::Walk && state.clip == Clip::Idle) &&
+                         !(clip == Clip::Idle && state.clip == Clip::Walk) ? .38f : .16f;
         state.clip = clip;
     }
     state.elapsed += dt;
@@ -375,7 +402,7 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
     if (clip == Clip::Walk || clip == Clip::Pedal)
     {
         // Bound playback at accelerated clock speeds and across route jumps.
-        float travel = clip == Clip::Walk ? stride + .65f * state.jog + .85f * state.sprint : 4.1f;
+        float travel = clip == Clip::Walk ? Steps::Stride + .65f * state.jog + .85f * state.sprint : 4.1f;
         float limit = who >= 0 && clip == Clip::Walk ? 2.1f * population.people[who].walkingPace() : 2.4f;
         state.phase = wrap(state.phase + std::min(distance / travel, limit * dt));
     }
@@ -390,6 +417,7 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
         state.phase = wrap(state.phase + std::remainder(phase - state.phase, 1.f) *
                            state.stairs * Stairs::alignment(direction));
     }
+    Steps::update(state, scale, distance, rotation, dt, key.first == Role::Player && avatar.transfer);
     float time = (chatting || key.first == Role::Outing || key.first == Role::Preview ? faceTime : seconds) *
                      (.94f + .12f * float(seed & 255) / 255) +
                  tau * offset;
