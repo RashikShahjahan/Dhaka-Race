@@ -2,6 +2,7 @@
 #include "Pavement.h"
 #include <cassert>
 #include <iostream>
+#include <set>
 
 using namespace Dhaka;
 using Group = StreetGroup;
@@ -124,6 +125,8 @@ static void checkMotion(Game& g, int index)
             {
                 const auto& motion = s.animations.at(d.actorKey);
                 assert(motion.reach == 1);
+                if (motion.hand.Y > 1.05f)
+                    assert(motion.speech == 0);
                 lift = std::max(lift, motion.hand.Y);
             }
             ++bodies;
@@ -182,6 +185,115 @@ static void checkMotion(Game& g, int index)
     }
 }
 
+static void checkComposition(Game& g)
+{
+    auto& s = g.scene;
+    std::set<int> colours[6], spacing[6];
+    int pairs = 0;
+    for (int i = 0; i < int(s.streetGroups.size()); ++i)
+    {
+        const auto& group = s.streetGroups[i];
+        auto kind = group.kind;
+        if (kind == Group::Guard || kind == Group::Cricket)
+            continue;
+        ++pairs;
+        g.avatar.center = group.centre + group.along.side() * 1.3f;
+        const bool tea = kind == Group::Adda;
+        const float speed = kind == Group::Pupils ? .24f : kind == Group::Office ? .32f : .18f;
+        const float leg = 2.f / speed;
+        int fabric = 0;
+        for (bool rain : {false, true})
+            for (int frame = 0; frame <= 40; ++frame)
+            {
+                g.sim.weather.rain = rain ? 1 : 0;
+                // Sample a complete outward leg, turn, return and second turn.
+                float t = frame * (leg + .9f) / 20;
+                s.seconds = 8 * (leg + .9f) - weatherSeed(group.source) % 67 + t;
+                s.draws.clear();
+                vector<V2> occupied;
+                vector<PavementObstacle> obstacles;
+                s.drawGroup(i, occupied, obstacles, 2);
+                assert(occupied.size() == 2 && obstacles.size() == 2);
+                const auto& first = s.draws.front();
+                int dye = first.Cloth.R << 16 | first.Cloth.G << 8 | first.Cloth.B;
+                if (!fabric)
+                    fabric = dye;
+                assert(dye == fabric);
+                colours[kind].insert(dye);
+                V2 gap = occupied[1] - occupied[0];
+                spacing[kind].insert(int(1000 * std::abs(gap.dot(tea ? group.along : group.along.side())) + .5f));
+                assert(gap.length() > .20f);
+                V2 mid = (occupied[0] + occupied[1]) * .5f;
+                float progress = std::min(1.f, (frame % 20) * (leg + .9f) / (20 * leg));
+                float along = (frame / 20 == 1 ? -1 : 1) * (2 * progress - 1);
+                assert((mid - group.centre - group.along * (tea ? 0.f : along)).length() < .001f);
+                for (auto p : occupied)
+                {
+                    assert(g.city.streetHeight(p) == PavingHeight);
+                    V2 delta = p - group.centre;
+                    assert(std::abs(delta.dot(group.along)) + .086f <= (tea ? .265f : 1.325f) + .0001f);
+                    assert(std::abs(delta.dot(group.along.side())) + .086f < (tea ? .1f : .23f));
+                    if (tea)
+                        for (const auto& stop : g.city.localStops.at(group.source))
+                            if (stop.tea)
+                                assert((p - stop.handoff).length() > .49f);
+                }
+            }
+    }
+    for (auto kind : {Group::Pupils, Group::Office, Group::Adda, Group::Stroll})
+        assert(colours[kind].size() >= 4 && spacing[kind].size() >= 6);
+    std::cout << "G32 checked " << pairs << " pairs in dry and wet conditions" << std::endl;
+}
+
+static void checkCadence(Game& g)
+{
+    auto& s = g.scene;
+    s.animationDt = .05f;
+    std::set<int> strides, shifts;
+    for (int i = 0; i < 12; ++i)
+    {
+        ActorKey key{Role::Walker, i};
+        s.animations.erase(key);
+        auto sample = [&](float x, Clip clip)
+        {
+            s.draws.clear();
+            s.actor(key, 4, at({x, 0}), -90, .195f, clip);
+            return s.animations.at(key).phase;
+        };
+        float start = sample(0, Clip::Walk);
+        float change = std::remainder(sample(.015f, Clip::Walk) - start, 1.f);
+        assert(change > .05f && change < .065f);
+        strides.insert(int(change * 10000));
+        // Follow each foot through several contacts at the same path speed.
+        // A different stride length must not slide the supporting shoe.
+        int plants[2]{};
+        for (int frame = 2; frame <= 60; ++frame)
+        {
+            const auto previous = s.animations.at(key).footing;
+            sample(frame * .015f, Clip::Walk);
+            const auto& track = s.animations.at(key).footing;
+            assert(track.active);
+            for (int side : {0, 1})
+                if (!previous.feet[side].airborne && !track.feet[side].airborne)
+                {
+                    assert((track.feet[side].point - previous.feet[side].point).length() == 0);
+                    ++plants[side];
+                }
+        }
+        assert(plants[0] > 20 && plants[1] > 20);
+        for (int frame = 0; frame < 140; ++frame)
+        {
+            s.seconds = frame * .05f;
+            sample(.9f, Clip::Idle);
+            const auto& state = s.animations.at(key);
+            if (std::abs(state.acting.shift) > .5f)
+                shifts.insert(state.acting.shift > 0);
+            assert(!state.reach && !state.speech);
+        }
+    }
+    assert(strides.size() >= 8 && shifts.size() == 2);
+}
+
 int main(int argc, char** argv)
 {
     assert(argc >= 2);
@@ -220,4 +332,6 @@ int main(int argc, char** argv)
                   << std::endl;
         assert(counts[kind] >= 50 && visible[kind] == 5);
     }
+    checkComposition(g);
+    checkCadence(g);
 }

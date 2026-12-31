@@ -2,7 +2,7 @@
 
 Dhaka Life is an open-ended, offline life simulator. Create one character, choose a home in Dhaka and decide how to spend the day. The city keeps moving while you sleep, work, visit friends or spend an afternoon driving around.
 
-**[G31 interiors and night](docs/art-direction.md#g31-interiors-and-night) is in the Mac build.** [Watch the tea shop close](docs/g31/index.html) or see the [Road 5 measurements](docs/banasree.md#g31-interiors-and-night). Recognizing a familiar resident and finding the tea shop without the HUD still need human playtests. [G32–G35](#graphics-development-order) continue the hand-painted look across the city. See [G1–G18](#graphics-history) for earlier work and measurements.
+**[G32 crowd composition](docs/art-direction.md#g32-crowd-composition) is in the Mac build.** [Watch the school rush and evening adda](docs/g32/index.html) or see the [Road 5 measurements](docs/banasree.md#g32-crowd-composition). Recognizing a familiar resident and finding the tea shop without the HUD still need human playtests. [G33–G35](#graphics-development-order) continue the hand-painted look across the city. See [G1–G18](#graphics-history) for earlier work and measurements.
 
 Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation and controls, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
 
@@ -173,7 +173,7 @@ Aim for the visual polish of *The Legend of Zelda: Breath of the Wild* in a hand
 
 ### Graphics development order
 
-**Next up is G32, crowd composition.** Use the G19 recordings and the [G24 and G25 comparison](docs/g25/day.mp4) to judge the street in motion. Keep the existing Unreal renderer, city bake and C++ simulation. Preserve controls, saves, interaction distances, traffic rules and shared online state throughout.
+**Next up is G33, camera and composition.** Use the G19 recordings and the [G24 and G25 comparison](docs/g25/day.mp4) to judge the street in motion. Keep the existing Unreal renderer, city bake and C++ simulation. Preserve controls, saves, interaction distances, traffic rules and shared online state throughout.
 
 #### G19 Banasree showcase
 
@@ -215,7 +215,7 @@ Review the whole route together after G23. Compare the new canopy with the [G18 
 | --- | --- | --- |
 | [G30 · Monsoon and water](Unreal/README.md#g30-monsoon-and-water) | Roof runoff, footfalls and tyres disturb puddles. Wind carries spray and breaks reflections on streets and open water. | [Compare Old Dhaka, Road 5 and Hatirjheel](docs/g30/index.html). Follow the 12 cm flood line and lane edges with and without mirrored reflections. |
 | [G31 · Interiors and night](Unreal/README.md#g31-interiors-and-night) | Hanging shades light the counter and tables. Window light reaches into the flat. The light on the pavement fades after the last sale. | [Enter and leave the shop after dark](docs/g31/index.html). Check faces, food, steps and passing traffic through the exposure change. |
-| G32 · Crowd composition | Vary clothing groups, stride timing, idle gestures and the spacing of visible groups within their existing paths. | Watch a school rush and an evening adda. Keep doors, crossings and the serving gesture visible while preserving simulated attendance and routes. |
+| [G32 · Crowd composition](Unreal/README.md#g32-crowd-composition) | Schoolmates share colours, walking partners fall in and out of step, and friends pause to sip tea while listening. Pairs stay inside their existing paths. | [Watch the school rush and evening adda](docs/g32/index.html). Check doors, crossings and the serving gesture while preserving simulated attendance and routes. |
 | G33 · Camera and composition | Refine shoulder framing, obstruction handling and transitions between walking, conversations and vehicles. | Repeat G19 with both shoulders and the HUD on and off. Walls, umbrellas and nearby heads should clear the view smoothly. Retain player camera control. |
 | G34 · Neighbourhood rollout | Extend the approved kits through district profiles. Contrast Banasree’s planted lanes, Old Dhaka’s markets, Gulshan’s avenues and Hatirjheel’s open waterfront before expanding to all 150 neighbourhoods. | Repeat the [HUD-free recognition test](docs/g15.html) with players. Run all 201 spawn checks and test both approaches to all 300 Local guide entrances. |
 | G35 · Final polish | Tune instancing, shared textures, distance detail, shadow transitions and effect scaling. Fix clipping, repetition and stalls found on the full-day trip. | Run the [visual playtest](#visual-playtest), compare the final footage with G19 and publish timing, memory, unresolved defects and player feedback for both profiles. |

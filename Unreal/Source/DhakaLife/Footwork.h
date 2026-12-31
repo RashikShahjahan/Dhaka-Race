@@ -48,7 +48,8 @@ inline void swing(FootPlant& foot, V2 target, float yaw, float t, float height)
 // Track the support ankle in the same plane as the simulated path. The
 // authored stride still drives the arms and hips. Runs, transfers and the
 // middle of the stair flight have their own contact timing.
-inline void update(Animation& pose, float scale, float distance, float rotation, float dt, bool transfer)
+inline void update(Animation& pose, float scale, float distance, float rotation, float dt, bool transfer,
+                   float stride = Stride)
 {
     auto& track = pose.footing;
     const bool walking = pose.clip == Clip::Walk;
@@ -90,7 +91,7 @@ inline void update(Animation& pose, float scale, float distance, float rotation,
             track = {};
             return;
         }
-        const V2 landing = rest(side) - back * (Stride * scale * (1.25f - t));
+        const V2 landing = rest(side) - back * (stride * scale * (1.25f - t));
         if (t > .5f)
         {
             if (!foot.airborne)
@@ -100,7 +101,7 @@ inline void update(Animation& pose, float scale, float distance, float rotation,
         }
         else if (foot.airborne || !track.active)
         {
-            foot.point = rest(side) + back * (Stride * scale * (t - .25f));
+            foot.point = rest(side) + back * (stride * scale * (t - .25f));
             foot.yaw = pose.yaw;
             foot.lift = 0;
             if (foot.airborne)

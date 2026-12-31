@@ -1708,3 +1708,44 @@ Both High monsoon runs with three background compression workers met the profile
 On the repeat without workers, the two stalls by the shop did not recur. One interval reached 52.27 ms on the return walk at frame 1567. High switched to reduced effects twice. All timed runs launched successfully. The cause of the intermittent monsoon stalls remains open.
 
 The [36-second clip](g31/tea.mp4) follows the High shoulder replay at its scripted pace. Entry is at 25.25 seconds and exit at 31.25 seconds. The existing scene cut remains at each doorway. After stepping outside the player turns towards the junction, where the crowd briefly obscures the traffic. All 1,576 frames in the full recording matched the High night timing run apart from the additional junction marker, recording step duration and performance measurements. The 24 G7 room views also matched their previous camera positions, times, prompts and seats.
+
+## G32 crowd composition
+
+[Watch the school rush and evening adda](g32/index.html) · [Camera records](g32/cameras.csv) · [Walking and driving results](g32/performance.csv) · [Reproduce the checks](../Unreal/README.md#g32-crowd-composition)
+
+The [12-second film](g32/crowd.mp4) uses two fixed inspection cameras in the packaged Mac game. Each take starts after one second of warmup and follows six seconds of normal play at 20 recorded frames per second. Both participants were present in each of the 240 recorded frames. The High profile switched to reduced effects during frame capture. The separate timed shoulder runs below did not record video.
+
+* **Banasree, 07:40.** Follow the pupils in white and blue. Passing adults briefly hide one or both uniforms. The striped crossing stays visible to the right. The pair reach the foreground near the end of the take.
+* **Old Dhaka, 18:20.** The friends stand to the left of the shop. A passerby in red briefly overlaps the saucer on the approach. At nine seconds the cup and both hands are visible against the dark doorway. The head passing in front still covers part of the seller’s arm.
+
+The 12 dry and 12 rainy G17 views matched the previous package on camera, clock, rain and traffic count. The [comparison](g32/index.html) includes the school, a Gulshan office, the Old Dhaka tea counter and a Hatirjheel walk. Heavy rain still cancels the walk.
+
+### G32 path and attendance checks
+
+The fitted population of ambient groups stayed at 103 school pairs, 183 office pairs, 1,794 guards, 79 tea gatherings, 428 cricket games and 360 evening walks. These are possible locations. The existing schedules, weather, stock and available space determine who appears.
+
+The [street tests](../Unreal/Tests/StreetLife.cpp) sampled all 725 walking and tea pairs at 41 points in both dry and wet conditions, independently of the schedule. The centre of each moving pair followed the same outward leg, pause and return. Each member stayed on paving within the original strip, including the clearance around the body. Tea drinkers stayed more than 0.49 world units from the handoff. The test also checks that no one talks through a sip.
+
+The native suite checked 201 spawns, both approaches to all 300 Local guide entrances, traffic, saves and the shared street. Both the dry and rainy full-day trips passed through the next morning’s reload. Resident visits, transport routes and shop attendance still come from the simulation. No new people enter the simulation through these groups.
+
+### G32 packaged performance
+
+All eight normal shoulder replays matched G31 across **13,028 frames** on every recorded field except frame time and peak memory. This includes people and vehicle counts, weather, clock and camera transforms. The comparison measures counts and camera motion. It cannot certify that every individual was visible.
+
+The 16 GiB M4 ran at 1440 × 900. Each entry gives the 95th percentile in milliseconds for outdoor walking and driving respectively. Walking includes stops and the return leg.
+
+| Profile | Day | Sunset | Night | Monsoon |
+| --- | ---: | ---: | ---: | ---: |
+| M4 | 10.44 / 9.78 | 11.88 / 12.02 | 11.44 / 11.50 | 11.83 / 12.06 |
+| High | 15.32 / 14.90 | 19.29 / 21.11 | 18.48 / 19.51 | 22.41 / 22.54 |
+
+All eight met the existing profile budgets. Peak memory reached 4,010 MiB. There were no intervals over 50 ms in these runs. Outdoors, one M4 sunset interval reached 34.84 ms on foot and 1,875 intervals across the two profiles exceeded 16.67 ms. High kept full effects throughout the standard timed runs.
+
+| High monsoon | Walk p95 | Drive p95 | Peak memory | Reduced effects intervals | Estimated background CPU |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First run | 22.41 ms | 22.54 ms | 4,010 MiB | 0 | 5.56% |
+| Three workers · first | 26.06 ms | 24.05 ms | 3,943 MiB | 7 | 34.65% |
+| Three workers · second | 25.94 ms | 24.26 ms | 4,003 MiB | 8 | 35.00% |
+| Repeat without workers | 22.81 ms | 23.16 ms | 4,003 MiB | 0 | 12.33% |
+
+Both loaded runs and the repeat met their budgets. The loaded runs missed six and four outdoor 30 fps deadlines respectively. The longest frame took 41.89 ms on the return walk. The final repeat missed one deadline while driving. All eleven timed runs launched successfully. The longer stalls seen in earlier builds did not recur in this sample. Their cause remains unresolved.

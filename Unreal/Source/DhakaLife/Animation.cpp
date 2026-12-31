@@ -400,10 +400,16 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
         state.sprint += (ease((pace - 3.5f) / 1.75f) - state.sprint) * weight;
     }
     const float previousPhase = state.phase;
+    // Cadence belongs to the silhouette. Feed the same step length to
+    // playback and heel prediction, even when a shared pose is on screen.
+    const bool ambient = key.first == Role::Walker || key.first == Role::StreetLife;
+    float stride = Steps::Stride;
+    if (ambient && clip == Clip::Walk)
+        stride *= .92f + .16f * offset;
     if (clip == Clip::Walk || clip == Clip::Pedal)
     {
         // Bound playback at accelerated clock speeds and across route jumps.
-        float travel = clip == Clip::Walk ? Steps::Stride + .65f * state.jog + .85f * state.sprint : 4.1f;
+        float travel = clip == Clip::Walk ? stride + .65f * state.jog + .85f * state.sprint : 4.1f;
         float limit = who >= 0 && clip == Clip::Walk ? 2.1f * population.people[who].walkingPace() : 2.4f;
         state.phase = wrap(state.phase + std::min(distance / travel, limit * dt));
     }
@@ -418,7 +424,7 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
         state.phase = wrap(state.phase + std::remainder(phase - state.phase, 1.f) *
                            state.stairs * Stairs::alignment(direction));
     }
-    Steps::update(state, scale, distance, rotation, dt, key.first == Role::Player && avatar.transfer);
+    Steps::update(state, scale, distance, rotation, dt, key.first == Role::Player && avatar.transfer, stride);
     if (clip == Clip::Walk && dt > 0 && distance > 0 && distance <= 7 * dt &&
         !avatar.inside && !avatar.room && avatar.zoom < 10 && menus.panel != Panel::Wardrobe &&
         !(key.first == Role::Player && avatar.transfer) && (p.flat() - avatar.center).length() < 4 &&
@@ -556,7 +562,24 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
         const float turn = 6.5f * glance * std::cos(.47f*t) + 1.1f * std::sin(1.37f*t);
         act.lookAt = forward(state.yaw + 180.f + turn);
     }
+    // A quiet glance across the road or a weight shift between longer
+    // holds. Don't compete with a conversation, greeting or held prop.
+    float idle = 0;
+    const float side = seed & 1 ? 1.f : -1.f;
+    if (ambient && clip == Clip::Idle && act.conversation < 0 && act.gesture == Gesture::None &&
+        act.lookAt.dot(act.lookAt) == 0)
+    {
+        const float beat = std::fmod(time, 3.8f + 2.4f * offset);
+        idle = ease((beat - .35f) / .55f) * ease((2.3f - beat) / .7f) * (1 - state.walk);
+        act.lookAt = forward(state.yaw + 180 + side * idle * (seed & 2 ? 34.f : 13.f));
+    }
     expression(state, act, energy, t, dt, scale);
+    if (idle > 0)
+    {
+        state.acting.shift = side * .84f * idle;
+        state.acting.lean = (seed & 2 ? .035f : .105f) * idle;
+        state.acting.brow = .38f * idle;
+    }
     const size_t index = draws.size();
     auto& d = draw(50 + model, state.origin, state.yaw, {scale, scale, scale});
     if (who >= 0)

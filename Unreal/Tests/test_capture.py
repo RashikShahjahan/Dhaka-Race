@@ -18,6 +18,7 @@ with patch.object(sys, 'path', [str(capture['ROOT']), *sys.path]):
     from capture_views import district_records, verify_cameras
     distance = runpy.run_path(str(capture['ROOT'] / 'capture-g22.py'))
     night = runpy.run_path(str(capture['ROOT'] / 'capture-g31.py'))
+    crowd = runpy.run_path(str(capture['ROOT'] / 'capture-g32.py'))
     water = runpy.run_path(str(capture['ROOT'] / 'capture-g30.py'))
     air = runpy.run_path(str(capture['ROOT'] / 'capture-g18.py'))
     life = runpy.run_path(str(capture['ROOT'] / 'capture-g17.py'))
@@ -30,6 +31,19 @@ with patch.object(sys, 'path', [str(capture['ROOT']), *sys.path]):
 
 
 class CaptureTest(unittest.TestCase):
+    def test_crowd_takes_include_school_and_evening_tea_with_traffic(self):
+        with TemporaryDirectory() as folder:
+            log = Path(folder) / 'crowd.log'
+            rows = ('District Banasree school frame 1 minute 460 rain 0 traffic 3 eye 1 2 3 forward 1 0 0\n'
+                    'District Old Dhaka tea frame 2 minute 1100 rain 0 traffic 7 eye 2 3 4 forward 0 0 1\n')
+            log.write_text(rows)
+            self.assertEqual(len(crowd['crowd_records'](log)), 2)
+            for old, new in [('460', '510'), ('1100', '480'), ('traffic 7', 'traffic 0'),
+                             ('Old Dhaka tea', 'Banasree school'), ('rain 0', 'rain 1')]:
+                log.write_text(rows.replace(old, new))
+                with self.assertRaises(ValueError):
+                    crowd['crowd_records'](log)
+
     def test_closing_uses_same_camera_and_ends_service_before_dimming(self):
         with TemporaryDirectory() as folder:
             log = Path(folder) / 'night.log'

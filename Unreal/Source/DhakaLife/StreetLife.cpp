@@ -8,6 +8,32 @@ namespace
 {
 using Group = StreetGroup;
 
+// Draw colours independently of the mesh. Schoolmates share a uniform,
+// colleagues share piping, and friends pick up each other's accents.
+struct OutfitColours { int cloth, trim; };
+OutfitColours groupColours(Group::Kind kind, unsigned seed, int member)
+{
+    using namespace Palette;
+    constexpr OutfitColours uniform[] = {
+        {0xeaf4ff, Indigo}, {0xbadffa, River}, {Mint, Bottle}, {Cream, Plum}};
+    constexpr OutfitColours office[][2] = {
+        {{Cream, River}, {Sky, River}}, {{Mint, Bottle}, {Cream, Bottle}},
+        {{Sky, Ink}, {Lilac, Ink}}, {{Peach, Plum}, {Cream, Plum}}};
+    constexpr OutfitColours friends[][2] = {
+        {{Peacock, Mango}, {Mango, Bottle}}, {{Rose, Mint}, {Mint, Plum}},
+        {{Indigo, Peach}, {Papaya, Indigo}}, {{Coral, Cream}, {Cream, Hibiscus}},
+        {{Jade, Butter}, {Butter, Bottle}}, {{Plum, Sky}, {Sky, Plum}},
+        {{River, Butter}, {Saffron, River}}, {{Lagoon, Blush}, {Hibiscus, Lagoon}}};
+    const unsigned dye = seed >> 12;
+    if (kind == Group::Pupils)
+        return uniform[dye % std::size(uniform)];
+    if (kind == Group::Office)
+        return office[dye % std::size(office)][member];
+    if (kind == Group::Guard)
+        return {0xb9ac7b, Ink};
+    return friends[dye % std::size(friends)][member ^ int(seed >> 31)];
+}
+
 // Keep a complete strip free for a pair or a game, including the ends
 // where companions turn. A pad is a query only, never a collision site.
 bool fits(const City& city, V2 p, V2 dir, float width, float length)
@@ -180,8 +206,8 @@ void Scene::drawGroup(int index, vector<V2>& occupied, vector<PavementObstacle>&
     Clip clip = Clip::Idle;
     if (walking)
     {
-        // Both people share a stride speed but have independent foot phases.
-        // Pause to look around before taking the return leg.
+        // Keep the centre, speed and turn times of the fitted walk. Let
+        // one companion draw ahead and fall back within the same strip.
         float speed = office ? .32f : pupils ? .24f : .18f;
         float leg = 2.f / speed;
         float t = std::fmod(beat, 2 * (leg + .9f));
@@ -190,7 +216,11 @@ void Scene::drawGroup(int index, vector<V2>& occupied, vector<PavementObstacle>&
             t -= leg + .9f;
         V2 dir = f * (back ? -1 : 1);
         V2 mid = p + dir * (std::min(t, leg) * speed - 1);
-        V2 gap = side * .117f + f * (rainy || office ? .18f : .036f);
+        const float width = .104f + .005f * ((seed >> 5) % 8);
+        const float stagger = .035f + .013f * ((seed >> 9) % 8);
+        const float drift = .035f * std::sin(1.7f * beat) * std::sin(180 * Rad * std::min(t / leg, 1.f));
+        const float lead = (rainy ? .19f : office ? .15f : stagger) + drift;
+        V2 gap = side * width + f * (seed & 8 ? lead : -lead);
         spot[0] = mid - gap;
         spot[1] = mid + gap;
         facing[0] = facing[1] = dir;
@@ -201,12 +231,14 @@ void Scene::drawGroup(int index, vector<V2>& occupied, vector<PavementObstacle>&
         V2 toPlayer = avatar.center - p;
         if (toPlayer.length() < 1.5f && toPlayer.dot(f) > 0)
             clip = Clip::Wave;
-        else if (std::fmod(beat, 9.f) < 2)
+        else if (std::fmod(beat, 7.f + (seed >> 8) % 6) < 2)
             clip = Clip::CheckRoad;
     }
     else
     {
-        float gap = kind == Group::Cricket ? .86f : .155f;
+        // Leave the tea counter's central approach open. Both friends
+        // stay within the original .53-wide bay beside the handoff.
+        float gap = kind == Group::Cricket ? .86f : .137f + .006f * ((seed >> 5) % 8);
         spot[0] = p - f * gap;
         spot[1] = p + f * gap;
         facing[1] = f * -1;
@@ -237,8 +269,6 @@ void Scene::drawGroup(int index, vector<V2>& occupied, vector<PavementObstacle>&
         }
         obstacles.push_back({p, f, .11f, 1.12f});
     }
-    constexpr int fabric[] = {Palette::Coral,  Palette::Jade,  Palette::Rose, Palette::Lagoon,
-                              Palette::Indigo, Palette::Mango, Palette::Plum, Palette::Peacock};
     constexpr int youth[] = {2, 5, 10, 13, 14, 19, 22, 25};
     constexpr int grown[] = {8, 15, 18, 21, 26, 33, 40, 49};
     float delivery = std::fmod(beat, 4.f);
@@ -246,8 +276,9 @@ void Scene::drawGroup(int index, vector<V2>& occupied, vector<PavementObstacle>&
     V3 releasePoint{}, contact{}, hold{};
     for (int i = 0; i < count; ++i)
     {
-        int variant = (seed + i * 3) % 8;
-        int outfit = grown[variant], cloth = fabric[variant], trim = Palette::Butter, prop = 0;
+        int variant = (seed + i * (1 + ((seed >> 20) % 7))) % 8;
+        int outfit = grown[variant], prop = 0;
+        const auto colours = groupColours(kind, seed, i);
         float scale = streetActorScale(group.source + i);
         Performance act;
         if (pupils || kind == Group::Cricket)
@@ -256,22 +287,12 @@ void Scene::drawGroup(int index, vector<V2>& occupied, vector<PavementObstacle>&
             outfit = youth[variant];
         }
         if (pupils)
-        {
-            cloth = seed % 2 ? 0xeaf4ff : 0xbadffa;
-            trim = Palette::Indigo;
             prop = Satchel;
-        }
         if (office)
-        {
-            cloth = i ? Palette::Sky : Palette::Cream;
-            trim = Palette::River;
             prop = Lanyard;
-        }
         if (kind == Group::Guard)
         {
             outfit = 19;
-            cloth = 0xb9ac7b;
-            trim = Palette::Ink;
             prop = GuardCap;
             if (clip == Clip::Wave)
                 act.lookAt = avatar.center - p;
@@ -281,8 +302,8 @@ void Scene::drawGroup(int index, vector<V2>& occupied, vector<PavementObstacle>&
         ActorKey key{Role::StreetLife, 2 * index + i};
         V3 feet = at(spot[i], PavingHeight + .004f), size{scale, scale, scale};
         auto& body = actor(key, outfit, feet, facing[i].yaw() + 180, scale, clip, -1, act);
-        body.Cloth = rgb(cloth);
-        body.Trim = rgb(trim);
+        body.Cloth = rgb(colours.cloth);
+        body.Trim = rgb(colours.trim);
         auto& state = animations.at(key);
         if (prop)
             draw(prop, feet, state.yaw, size).actorKey = key;
@@ -293,10 +314,15 @@ void Scene::drawGroup(int index, vector<V2>& occupied, vector<PavementObstacle>&
         }
         if (kind == Group::Adda)
         {
-            float sip = pulse((std::fmod(beat + 3 * i, 6.f) - 3) / 1.15f);
+            // Sip during a listening turn, leaving the free hand to
+            // answer. Skip alternate rounds so the cups aren't a metronome.
+            const float turn = std::fmod(seconds + (index % 79) * .1f, 9.6f);
+            const float lift = 1.f + .08f * ((seed >> (i * 4)) % 6) + (i ? 0.f : 2.4f);
+            const float sip = pulse((turn - lift) / (.76f + .05f * (variant % 5)));
             state.reach = 1;
             state.hand = {.22f - .16f * sip, 1.04f + .29f * sip, -.32f + .10f * sip};
-            state.speech *= 1 - sip;
+            state.acting.gesture *= 1 - sip;
+            state.acting.lean += .07f * sip;
             draw(TeaGlass, feet, state.yaw, size).actorKey = key;
         }
         if (kind == Group::Cricket)

@@ -284,6 +284,27 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G32 crowd composition
+
+[Watch the school rush and evening adda](../docs/g32/index.html) or compare the [Road 5 timings](../docs/banasree.md#g32-crowd-composition). In Banasree, follow the two uniforms past the zebra crossing. In Old Dhaka, watch the two glasses on the left and the saucer on the right.
+
+[StreetLife.cpp](Source/DhakaLife/StreetLife.cpp) chooses colours separately from clothing designs. Each pair keeps its fitted centre line, turn times and collision checks. The companions draw apart in rain. At tea, each friend raises a glass during a listening turn. [Animation.cpp](Source/DhakaLife/Animation.cpp) varies stride length by up to 8% for ambient walkers and groups. It passes the same length to [foot placement](Source/DhakaLife/Footwork.h). Nearby idle walkers glance aside and shift their weight. Distant walkers still use the shared poses.
+
+Run from this directory with fresh output folders. The G17 suite includes the G32 spacing, cadence and gesture checks. The G32 capture records two six-second takes at 20 frames per second with the simulation running at normal speed. It requires FFmpeg. The G17 gallery repeats the older fixed views in dry weather and rain.
+
+```sh
+./test-native.sh --g17
+./test-native.sh --g1
+python3 -m unittest Tests.test_capture
+./build-mac.sh --package
+python3 capture-g32.py --output Saved/G32/High
+python3 capture-g17.py --output Saved/G32/after
+python3 capture-g1.py --shoulders --before Saved/G31/timing --output Saved/G32/timing
+python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --repeat 2 --output Saved/G32/load
+```
+
+Omit `--before Saved/G31/timing` if the earlier captures are unavailable. The inspection cameras are separate from the timed shoulder replay.
+
 ### G31 interiors and night
 
 [Watch the night walk and compare closing time](../docs/g31/index.html) · [Road 5 results](../docs/banasree.md#g31-interiors-and-night)
@@ -931,7 +952,7 @@ Each gallery in `Saved/G16` has eleven views in daylight and the same eleven in 
 
 ### G17 everyday street life
 
-On a weekday, look for small groups in blue and white uniforms near schools from 07:15 to 08:30. They return around dismissal, which varies with the pupils’ schedules. In Gulshan and the office districts, commuters wear ID cards from 08:30 to 09:45 and again from 16:30 to 18:00. Approach a gatekeeper from the front to see a wave.
+On a weekday, look for small groups in matching uniforms near schools from 07:15 to 08:30. They return around dismissal, which varies with the pupils’ schedules. In Gulshan and the office districts, commuters wear ID cards from 08:30 to 09:45 and again from 16:30 to 18:00. Approach a gatekeeper from the front to see a wave.
 
 At a busy tea counter in the morning or after the afternoon tea rush starts, look beside the handoff for friends chatting over glasses of tea. On a dry afternoon, watch for a tennis ball coming off a wooden bat along a narrow lane. The games finish ten minutes before sunset. Pairs take slower walks around sunset, especially near Hatirjheel. Heavy rain clears the games and evening walks. School and office groups carry umbrellas.
 

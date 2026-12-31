@@ -4,6 +4,18 @@
 
 *Concept art for [the graphics roadmap](../ROADMAP.md#graphics-roadmap). G1 established the palette and shop canopies. G2 brought in softer light and painted surfaces. G3 changed character shapes. G4 and G5 carried the rounded edges and painted details into buildings and transport. G6 extended them to the street and waterfront. G7 brought them indoors, down to the flower on a teacup. In G8, watch that cup change hands. In G9, look for the flower again on the phone and bag.*
 
+## G32 crowd composition
+
+[Watch the school rush and evening adda](g32/index.html) · [Replay and clearance checks](banasree.md#g32-crowd-composition)
+
+| Banasree · 07:40 | Old Dhaka · 18:20 |
+| --- | --- |
+| ![Two pupils in white and blue near the striped crossing](g32/school.jpg) | ![Friends in rose and mint beside the tea handoff](g32/tea.jpg) |
+
+At the crossing, pick out the two white shirts with blue trim. Their bags and uniforms tie them together even when an adult passes between them. Look down at the shoes to see the shorter steps gain on the longer ones.
+
+At the tea stall, the rose and mint fabrics belong together. Leave a gap between the friends and the shop doorway. The cups come up during a pause in the conversation. The pale saucer against the dark doorway should draw the eye when it changes hands.
+
 ## G31 interiors and night
 
 [Watch the night walk and compare the two profiles](g31/index.html) · [Road 5 checks](banasree.md#g31-interiors-and-night)

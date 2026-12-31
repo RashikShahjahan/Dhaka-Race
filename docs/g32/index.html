@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>School rush and evening adda · Dhaka Life</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:3vw 4vw 4rem;max-width:1600px;background:#fff5e1;color:#27243c;font:16px/1.55 system-ui}
+header,section,footer{border-top:1px solid #c2b69e;padding-top:1.25rem;margin-top:2.5rem}
+header{margin-top:0;border:none}
+small{color:#116354;letter-spacing:.14em;text-transform:uppercase;font-weight:700}
+h1,h2{font:normal clamp(2rem,4vw,3.4rem)/1.05 Georgia,serif;margin:.35em 0}
+h1{font-size:clamp(3rem,6vw,6rem)}
+p{max-width:72ch;margin:.6rem 0 1rem}
+a{color:#116354;text-underline-offset:.2em}
+video,img{display:block;width:100%;aspect-ratio:8/5;border-radius:.6rem;background:#27243c}
+.film,.pair{display:grid;grid-template-columns:1fr 1fr;gap:1.3rem}
+.film{grid-template-columns:2.3fr 1fr;align-items:center}
+figure{margin:0;min-width:0}
+figcaption{padding-top:.5rem}
+nav{display:flex;flex-wrap:wrap;gap:.55rem;margin:1rem 0}
+button{background:none;color:inherit;font:inherit;border:1px solid #807661;border-radius:2rem;padding:.42rem 1rem;cursor:pointer}
+button:hover,button:focus-visible{background:#ffdf94}
+button[aria-pressed=true]{background:#116354;border-color:#116354;color:white}
+aside button{border:0;border-bottom:2px solid #d4853a;border-radius:0;padding:.2rem 0;font-weight:700;text-align:left}
+@media(max-width:850px){.film,.pair{grid-template-columns:1fr}button{padding:.36rem .75rem}}
+</style>
+<header>
+<small>Dhaka Life &nbsp; / &nbsp; G32 &nbsp; / &nbsp; Mac · High</small>
+<h1>School rush and evening adda</h1>
+<div class="film">
+<video controls playsinline preload="metadata" poster="school.jpg" src="crowd.mp4" aria-label="Banasree school rush followed by friends drinking tea in Old Dhaka"></video>
+<aside>
+<button data-start="0">00:00 &nbsp; Banasree · 07:40</button>
+<p>Follow the two white shirts with blue trim from the crossing. Watch their feet as they move past the oncoming crowd.</p>
+<button data-start="6">00:06 &nbsp; Old Dhaka · 18:20</button>
+<p>On the left, friends take turns speaking and sipping tea. Watch the shop doorway on the right as a passerby in red walks past.</p>
+<button data-start="8.65">00:09 &nbsp; Replay the handoff</button>
+<p><a href="crowd.mp4">Open the film</a> · <a href="cameras.csv">Camera records</a></p>
+</aside>
+</div>
+</header>
+<section>
+<small>Matched cameras · G31 and G32</small>
+<h2>On the same pavement</h2>
+<nav aria-label="Street scene" id="scene">
+<button data-id="2" aria-pressed="true">Banasree school</button>
+<button data-id="3" aria-pressed="false">Gulshan office</button>
+<button data-id="7" aria-pressed="false">Old Dhaka tea</button>
+<button data-id="11" aria-pressed="false">Hatirjheel walk</button>
+</nav>
+<nav aria-label="Weather" id="weather">
+<button data-id="day" aria-pressed="true">Dry</button>
+<button data-id="rain" aria-pressed="false">Monsoon</button>
+</nav>
+<div class="pair">
+<figure><a href="g31-day-2.jpg"><img src="g31-day-2.jpg" alt="G31 Banasree school"></a><figcaption>G31</figcaption></figure>
+<figure><a href="g32-day-2.jpg"><img src="g32-day-2.jpg" alt="G32 Banasree school"></a><figcaption>G32</figcaption></figure>
+</div>
+<p id="note" aria-live="polite"></p>
+</section>
+<section>
+<small>Road 5 · Playable shoulder view</small>
+<h2>At the counter</h2>
+<div class="pair">
+<figure><a href="road5-day.jpg"><img loading="lazy" src="road5-day.jpg" alt="Daylight tea handoff from the player's shoulder"></a><figcaption>Daylight</figcaption></figure>
+<figure><a href="road5-rain.jpg"><img loading="lazy" src="road5-rain.jpg" alt="Tea handoff beneath the awning in the rain"></a><figcaption>Monsoon</figcaption></figure>
+</div>
+</section>
+<footer><a href="performance.csv">Walking and driving measurements</a> · <a href="../g31/index.html">G31 after dark</a> · <a href="../g25/day.mp4">G24 and G25 street comparison</a></footer>
+<script>
+const film = document.querySelector('video')
+for (const button of document.querySelectorAll('[data-start]')) {
+    button.onclick = () => {
+        film.currentTime = Number(button.dataset.start)
+        film.play()
+    }
+}
+function compare() {
+    const scene = document.querySelector('#scene [aria-pressed=true]')
+    const weather = document.querySelector('#weather [aria-pressed=true]')
+    const id = scene.dataset.id
+    for (const figure of document.querySelectorAll('section:first-of-type figure')) {
+        const version = figure.querySelector('figcaption').textContent
+        const file = [version.toLowerCase(), weather.dataset.id, id].join('-') + '.jpg'
+        const image = figure.querySelector('img')
+        image.src = file
+        image.alt = [version, scene.textContent, weather.textContent].join(' · ')
+        image.parentElement.href = file
+    }
+    const notes = {
+        2: '07:40 · Look for the space between the satchels and the stripes of the crossing.',
+        3: '08:55 · Follow the pair with ID cards. Their collars pick up the same colour.',
+        7: '16:50 · The two friends stand to one side of the serving area.',
+        11: '18:10 · The pair take their evening walk in dry weather and stay home in heavy rain.'
+    }
+    document.querySelector('#note').textContent = notes[id]
+}
+for (const group of document.querySelectorAll('nav')) {
+    for (const button of group.children) {
+        button.onclick = () => {
+            for (const item of group.children) item.setAttribute('aria-pressed', String(item === button))
+            compare()
+        }
+    }
+}
+compare()
+</script>
+</html>

@@ -212,8 +212,17 @@ static constexpr FStreetView NightViews[] = {
 static constexpr int32 NightMinutes[] = {1310, 1315, 1319, 1220, 1220};
 static_assert(std::size(NightViews) == 2 * std::size(NightMinutes));
 
+// Widen the school lens for the approach to the crossing. Look between
+// the two glasses and the shop handoff for the evening take.
+static constexpr FStreetView CrowdViews[] = {
+    {TEXT("Banasree school"), 3402.24f, 4057.90f, .22f, 96, 19, .46f, true},
+    {TEXT("Old Dhaka tea"), 613.60f, 9715.65f, .24f, 166, 21, .51f, true}
+};
+static constexpr int32 CrowdWarmup = 20, CrowdFrames = 120;
+
 static TConstArrayView<FStreetView> StreetPassViews(int32 Pass)
 {
+    if (Pass == 32) return CrowdViews;
     if (Pass == 31) return NightViews;
     if (Pass == 30) return WaterViews;
     if (Pass == 22) return DistanceViews;
@@ -349,7 +358,8 @@ bool FDhakaStage::StartLocal()
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
-    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG31")) ? 31 :
+    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG32")) ? 32 :
+                 FParse::Param(FCommandLine::Get(), TEXT("DhakaG31")) ? 31 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG30")) ? 30 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG22")) ? 22 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG18")) ? 18 :
@@ -1025,6 +1035,7 @@ void FDhakaStage::ApplyDisplaySettings()
 
 void FDhakaStage::Tick(float Dt)
 {
+    const int32 ViewFrames = StreetPass == 32 ? CrowdWarmup + CrowdFrames : BuildingFrames;
     if (Failed)
         return;
     if (OnlineView)
@@ -1062,10 +1073,10 @@ void FDhakaStage::Tick(float Dt)
                 FAssetCompilingManager::Get().FinishAllCompilation();
             if (StreetPass)
             {
-                const int32 Index = (SmokeFrame - 1) / BuildingFrames;
+                const int32 Index = (SmokeFrame - 1) / ViewFrames;
                 if (Index >= StreetPassViews(StreetPass).Num())
                     Game.quit = true;
-                else if ((SmokeFrame - 1) % BuildingFrames == 0)
+                else if ((SmokeFrame - 1) % ViewFrames == 0)
                 {
                     const auto& View = StreetPassViews(StreetPass)[Index];
                     Game.explore(Game.city.home);
@@ -1087,10 +1098,17 @@ void FDhakaStage::Tick(float Dt)
                         const auto* Minutes = StreetPass == 30 ? WaterMinutes :
                                               StreetPass == 22 ? DistanceMinutes :
                                               StreetPass == 18 ? AtmosphereMinutes : LifeMinutes;
-                        Game.sim.clock = StreetPass == 31 ? NightMinutes[Index / 2] :
+                        Game.sim.clock = StreetPass == 32 ? (Index ? 1100 : 460) :
+                                         StreetPass == 31 ? NightMinutes[Index / 2] :
                                          Minutes[Index / 2][ReplayCondition == TEXT("rain") ? 1 : 0];
                         Game.sim.weather = Dhaka::weatherAt(Game.sim.clock);
                         Game.scene.seconds = StreetPass >= 18 ? 2.f : Index == 8 ? 3.69f : Index == 9 ? 1.12f : 0.f;
+                        if (StreetPass == 32)
+                        {
+                            Game.sim.speed = 1;
+                            Game.sim.fraction = 0;
+                            Game.scene.seconds = Index ? 2.f : 13.3f;
+                        }
                         Game.population.planDay();
                         Game.population.updatePeople();
                     }
@@ -2682,16 +2700,43 @@ void FDhakaStage::Tick(float Dt)
             // though the gallery holds the clock and traffic still.
             if (StreetPass >= 17)
                 Game.scene.animationDt = Input.Dt;
-            const auto& View = StreetPassViews(StreetPass)[(SmokeFrame - 1) / BuildingFrames];
+            const int32 ViewIndex = (SmokeFrame - 1) / ViewFrames;
+            const auto& View = StreetPassViews(StreetPass)[ViewIndex];
             Game.scene.view(Dhaka::at(View.Target(), View.Height),
                             Game.avatar.yaw, View.Pitch, View.Size, false);
-            if (SmokeFrame % BuildingFrames == 0)
+            const int32 TakeFrame = SmokeFrame - ViewIndex * ViewFrames - CrowdWarmup;
+            const bool RecordCrowd = StreetPass == 32 && TakeFrame > 0;
+            if (RecordCrowd || (StreetPass == 17 && SmokeFrame % ViewFrames == 0))
+            {
+                const auto Kind = RecordCrowd ? (ViewIndex ? Dhaka::StreetGroup::Adda : Dhaka::StreetGroup::Pupils)
+                                              : Dhaka::StreetGroup::Kind(ViewIndex / 2);
+                const bool RainOff = Game.sim.weather.rain >= .4f &&
+                    (Kind == Dhaka::StreetGroup::Cricket || Kind == Dhaka::StreetGroup::Stroll);
+                int32 Count = 0;
+                for (const auto& D : Game.scene.draws)
+                    if (D.character && D.actorKey.first == Dhaka::Role::StreetLife)
+                    {
+                        const auto& Group = Game.scene.streetGroups.at(D.actorKey.second / 2);
+                        if (Group.kind == Kind && (Group.centre - View.Target()).length() < 1.1f)
+                            ++Count;
+                    }
+                if (Count != (RainOff ? 0 : Kind == Dhaka::StreetGroup::Guard ? 1 : 2))
+                    UE_LOG(LogTemp, Error, TEXT("G%d %s frame %d has %d participants"), StreetPass, View.Name,
+                           SmokeFrame, Count);
+            }
+            if (RecordCrowd)
+            {
+                const int32 Frame = ViewIndex * CrowdFrames + TakeFrame;
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
+                    FString::Printf(TEXT("Motion/Frame-%03d.png"), Frame), false, false);
+            }
+            if (SmokeFrame % ViewFrames == 0)
             {
                 FString File = FString::Printf(TEXT("G%d-%s.png"), StreetPass, View.Name);
                 if (StreetPass >= 15)
                 {
                     const auto& C = Game.scene.camera;
-                    const int32 Number = SmokeFrame / BuildingFrames;
+                    const int32 Number = ViewIndex + 1;
                     File = FString::Printf(TEXT("G%d-%02d.png"), StreetPass, Number);
                     if (StreetPass == 31)
                         UE_LOG(LogTemp, Display, TEXT("G31 view %d open %d power %.4f"), Number,
@@ -2702,27 +2747,12 @@ void FDhakaStage::Tick(float Dt)
                         UE_LOG(LogTemp, Display, TEXT("G30 view %d depth %.2f cm streams %d"),
                                Number, Depth, int32(Game.scene.runoff.size()));
                     }
-                    if (StreetPass == 17)
-                    {
-                        const auto Kind = Dhaka::StreetGroup::Kind((Number - 1) / 2);
-                        const bool RainOff = Game.sim.weather.rain >= .4f &&
-                            (Kind == Dhaka::StreetGroup::Cricket || Kind == Dhaka::StreetGroup::Stroll);
-                        int32 Count = 0;
-                        for (const auto& D : Game.scene.draws)
-                            if (D.character && D.actorKey.first == Dhaka::Role::StreetLife)
-                            {
-                                const auto& Group = Game.scene.streetGroups.at(D.actorKey.second / 2);
-                                if (Group.kind == Kind && (Group.centre - View.Target()).length() < 1.1f)
-                                    ++Count;
-                            }
-                        if (Count != (RainOff ? 0 : Kind == Dhaka::StreetGroup::Guard ? 1 : 2))
-                            UE_LOG(LogTemp, Error, TEXT("Unexpected G17 group size %d at %s"), Count, View.Name);
-                    }
                     UE_LOG(LogTemp, Display, TEXT("District %s frame %d minute %d rain %.3f traffic %d eye %.5f %.5f %.5f forward %.5f %.5f %.5f"),
                            View.Name, Number, Game.sim.clock, Game.sim.weather.rain, int32(Game.transport.traffic.size()),
                            C.Position.X, C.Position.Y, C.Position.Z, C.Forward.X, C.Forward.Y, C.Forward.Z);
                 }
-                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / File, false, false);
+                if (StreetPass != 32)
+                    FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / File, false, false);
             }
         }
         else if (AnimationPreview)
