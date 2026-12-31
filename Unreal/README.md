@@ -284,6 +284,32 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G34 neighbourhood rollout
+
+[Play the eight-view test](../docs/g34/index.html) · [Camera records](../docs/g34/cameras.csv) · [City and performance checks](../docs/banasree.md#g34-neighbourhood-rollout)
+
+[Streetscape.cpp](Source/DhakaLife/Streetscape.cpp) pairs each pavement profile with a facade kit and a share of eligible buildings. The district name picks the dominant finish. A hash of the lot position selects the building and sometimes the alternate colour. The nearest district is the same one used for local trade windows. The [baker](streetscape.py) exports ten shared meshes in slots 611–620. They reuse the frontage material and instancing path. The flowers on hedges and the brass lilies on lake rails stay inside the original site bounds.
+
+[World.cpp](Source/DhakaLife/World.cpp) attaches the pieces at the first upper floor on nearby buildings. It uses the existing wall detail cutoff of 235 projected pixels and 14 street units. The visible elevations share the same finish. Hand-fitted roof kits, minarets, scaffolds and weathered plaster keep their own detailing. Mirpur and Dhanmondi keep their front displays. At a Local guide entrance, leave the entire sloping canopy clear. A window box can move up the wall, but cloth on a fixed gallery rail must give way to the canopy.
+
+Run these checks from this directory. Use new output folders on repeat runs.
+
+```sh
+python3 -m unittest Tests.test_bake.BakeTest.test_streetscape Tests.test_pavement Tests.test_capture Tests.test_canopy Tests.test_shopfronts
+./test-native.sh
+./test-native.sh --g1
+./test-native.sh --g10
+./build-mac.sh --package
+python3 capture-g15.py --output Saved/G34/high-views
+python3 capture-g15.py --profile M4 --output Saved/G34/m4-views
+python3 capture-g1.py --shoulders --output Saved/G34/standard
+python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --repeat 2 --output Saved/G34/stress
+```
+
+Use the [G15 cameras](#g15-neighbourhood-identity) for comparisons. Match both CSVs to the earlier package before comparing photos. The recognition test uses daylight views 1, 4, 5 and 8 and rainy views 2, 3, 6 and 7. To refresh the checked-in photos and camera table, run `python3 compare-g34.py Saved/G34/before Saved/G34/high-views Saved/G34/m4-views` with FFmpeg installed. The first folder must contain the G33 High capture from before the rebuild. The script checks the district, frame, time, weather, camera and traffic for all 16 views in each folder before exporting any photos.
+
+Have each player try it once before opening the comparison. Record the first score and which streets they confused. The page keeps answers in the current tab only.
+
 ### G33 camera and composition
 
 [Compare the same moment from either shoulder](../docs/g33/index.html) · [Road 5 measurements](../docs/banasree.md#g33-camera-and-composition)

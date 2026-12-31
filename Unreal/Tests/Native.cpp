@@ -1,3 +1,4 @@
+#include "Road5.h"
 #include "Life.h"
 #include "Palette.h"
 #include "InterfaceArt.h"
@@ -3532,6 +3533,85 @@ static void validateCharacterSetup(const string& data, const string& file)
     assert(std::remove(file.c_str()) == 0);
 }
 
+// Exercise the draw path on real lots, including neighbourhoods whose
+// default spawn faces away from the nearest dressed building.
+static void validateDistrictBays(Game& g)
+{
+    auto& scene = g.scene;
+    const auto& city = g.city;
+    auto camera = scene.camera;
+    std::map<int, int> lots, finishes;
+    int dressed = 0;
+    for (size_t j = 0; j < city.sites.size(); ++j)
+    {
+        const auto& s = city.sites[j];
+        assert(!districtFitting(s.model)); // never a new collider or address
+        if (s.model > 16 || s.w <= 1 || s.d <= 1)
+            continue;
+        const auto plan = city.buildings[j];
+        int district = city.nearestDistrict(s.point);
+        const auto& area = city.neighbourhoods.at(district);
+        int expected = plan.minaret() || plan.course >= BuildingPlan::Construction ? 0 : area.fitting(s.treeSeed());
+        V2 f = forward(s.yaw);
+        auto check = [&](V2 direction, bool near)
+        {
+            scene.camera.Position = at(s.point + direction * (s.w + s.d), .55f);
+            scene.draws.clear();
+            scene.drawBuilding(s, plan, near ? 0 : 2, near ? 500 : 120, near, int(j));
+            int count = 0;
+            const auto& shell = scene.draws.front();
+            for (const auto& d : scene.draws)
+            {
+                if (!districtFitting(d.Id))
+                    continue;
+                assert(near && d.Id == expected && d.Texture == Frontage);
+                const auto& m = city.meshes.at(d.Id);
+                assert(!m.tris.empty() && m.uv.size() == m.verts.size());
+                float bottom = d.Origin.Y + m.pivot.Y * d.Y.Y;
+                assert(bottom >= city.meshes.at(s.model).size.Y * shell.Y.Y);
+                assert(bottom + m.size.Y*d.Y.Y < s.h);
+                assert(d.Z.flat().dot(direction) < 0);
+                if (direction.dot(f) < -.99f && city.localStops.count(j))
+                    for (const auto& stop : city.localStops.at(j))
+                        assert(bottom > stop.rail + .096f);
+                ++count;
+            }
+            return count;
+        };
+        assert(check(f, true) == int(expected != 0));
+        if (!expected)
+            continue;
+        ++dressed;
+        ++finishes[expected];
+        if (++lots[district] <= 3 || city.localStops.count(j))
+        {
+            assert(check(f, false) == 0);
+            bool front = plan.frontage != Streetscape::Dhanmondi && plan.frontage != Streetscape::Mirpur;
+            int count = check(f * -1, true);
+            if (!city.localStops.count(j) || Banasree::teaHouse(s))
+                assert(count == int(front));
+            for (int side : {-1, 1})
+                assert((check(f.side() * side, true) > 0) == (plan.frontage != Streetscape::Mirpur));
+        }
+    }
+    for (int i = 0; i < int(city.places.size()); ++i)
+    {
+        const auto& p = city.places[i];
+        if (p.kind != "district") continue;
+        assert(lots.at(i) > 0);
+        auto kit = city.neighbourhoods[i].kit;
+        if (p.name == "Banasree") assert(kit == DistrictKit::Garden);
+        if (p.name == "Old Dhaka") assert(kit == DistrictKit::Bazaar);
+        if (p.name == "Gulshan") assert(kit == DistrictKit::Avenue);
+        if (p.name == "Hatirjheel") assert(kit == DistrictKit::Lake);
+    }
+    assert(lots.size() == 150 && finishes.size() == 10);
+    std::cout << "G34 " << dressed << " lots across " << lots.size() << " districts, "
+              << finishes.size() << " finishes" << std::endl;
+    scene.camera = camera;
+    scene.draws.clear();
+}
+
 static void validateNeighbourhoods(Game& g)
 {
     const auto& city = g.city;
@@ -3828,6 +3908,7 @@ int main(int argc, char** argv)
     assert(g.city.images.count(Frontage));
     validatePavement(g);
     validateNeighbourhoods(g);
+    validateDistrictBays(g);
     int propCounts[NoticeBin - TeaCart + 1]{};
     for (const auto& s : g.city.sites)
         if (streetAddition(s.model) && !skylineBase(s.model) && !pavementSurface(s.model) && !neighbourhoodProp(s.model) && !tradeWindow(s.model))

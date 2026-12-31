@@ -223,43 +223,56 @@ Neighbourhood neighbourhood(const Place& place, const std::map<string, int>& sig
         seed = weatherSeed(seed ^ c);
     Neighbourhood area{};
     area.planting = profile.planting;
-    auto mix = [&](int edge, float spacing, int kiosks, Trades names)
+    auto mix = [&](int edge, float spacing, int kiosks, DistrictKit kit, int coverage, Trades names)
     {
         area.edge = edge;
         area.spacing = spacing;
         area.kiosks = kiosks;
+        area.kit = kit;
+        area.coverage = coverage;
+        area.finish = (seed >> 24) & 1;
         for (size_t i = 0; i < names.size(); ++i)
             area.trades[i] = signs.at(names[i]);
     };
     if (place.name == "Hatirjheel")
     {
         area.planting = {10, 21, 37, 16, 29};
-        mix(LakeRail, .97f, 12, {"juice", "pitha", "fruit", "photo", "flowers", "tong"});
+        mix(LakeRail, .97f, 12, DistrictKit::Lake, 38,
+            {"juice", "pitha", "fruit", "photo", "flowers", "tong"});
     }
     else if (place.name == "Banasree")
     {
         area.planting = {18, 80, 91, 23, 77};
-        mix(CourtyardPots, 2.75f, 25, {"grocery", "dairy", "coaching", "stationery", "nursery", "pharmacy"});
+        mix(CourtyardPots, 2.75f, 25, DistrictKit::Garden, 91,
+            {"grocery", "dairy", "coaching", "stationery", "nursery", "pharmacy"});
     }
     else if (place.style == "old")
-        mix(ClothRack, 1.24f, 52, {"sari", "tailor", "spices", "pots", "lanterns", "clock"});
+        mix(ClothRack, 1.24f, 52, DistrictKit::Bazaar, 88,
+            {"sari", "tailor", "spices", "pots", "lanterns", "clock"});
     else if (place.style == "gulshan")
     {
         area.planting = {13, 28, 89, 12, 87};
-        mix(AvenueHedge, 1.16f, 5, {"optician", "bakery", "cosmetics", "flowers", "pharmacy", "salon"});
+        mix(AvenueHedge, 1.16f, 5, DistrictKit::Avenue, 84,
+            {"optician", "bakery", "cosmetics", "flowers", "pharmacy", "salon"});
     }
     else if (place.style == "office")
-        mix(AvenueHedge, 3.4f, 42, {"print", "mobile", "photo", "stationery", "optician", "books"});
+        mix(AvenueHedge, 3.4f, 42, DistrictKit::Avenue, 44,
+            {"print", "mobile", "photo", "stationery", "optician", "books"});
     else if (place.style == "mill")
-        mix(Bicycle, 3.6f, 62, {"hardware", "electric", "cycle", "paint", "radio", "tong"});
+        mix(Bicycle, 3.6f, 62, DistrictKit::Workshop, 74,
+            {"hardware", "electric", "cycle", "paint", "radio", "tong"});
     else if (place.style == "mirpur")
-        mix(Bicycle, 2.8f, 60, {"cycle", "shoes", "mobile", "bags", "coaching", "hardware"});
+        mix(Bicycle, 2.8f, 60, DistrictKit::Workshop, 51,
+            {"cycle", "shoes", "mobile", "bags", "coaching", "hardware"});
     else if (place.style == "luxury")
-        mix(AvenueHedge, 2.6f, 18, {"bakery", "flowers", "salon", "sari", "cosmetics", "shoes"});
+        mix(AvenueHedge, 2.6f, 18, DistrictKit::Avenue, 35,
+            {"bakery", "flowers", "salon", "sari", "cosmetics", "shoes"});
     else if (place.style == "dhanmondi")
-        mix(CourtyardPots, 2.4f, 32, {"books", "flowers", "bakery", "photo", "coaching", "nursery"});
+        mix(CourtyardPots, 2.4f, 32, DistrictKit::Garden, 72,
+            {"books", "flowers", "bakery", "photo", "coaching", "nursery"});
     else
-        mix(CourtyardPots, 3.6f, 34, {"grocery", "tong", "pharmacy", "dairy", "fruit", "tailor"});
+        mix(CourtyardPots, 3.6f, 34, DistrictKit::Garden, 46,
+            {"grocery", "tong", "pharmacy", "dairy", "fruit", "tailor"});
 
     // Give each neighbourhood a recurring specialty, a preferred tree
     // and a cadence even when it shares a profile with the next one.

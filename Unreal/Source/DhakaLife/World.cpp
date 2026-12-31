@@ -1277,7 +1277,7 @@ void Scene::street()
                     if (s.model <= 16)
                     {
                         drawBuilding(s, city.buildings[j], city.siteDetail[j], pixels,
-                                     !wide && pixels >= 235 && (s.point - eye).length() < 14);
+                                     !wide && pixels >= 235 && (s.point - eye).length() < 14, j);
                         if (household.solo() && !wide)
                             drawCanopies(*this, j);
                         if (s.model <= 7 && pixels > 100 && festival.contains(s.point))
@@ -1704,8 +1704,71 @@ void Scene::street()
                              : Clip::Idle);
     }
 }
+// Work in the shell's local frame so the brackets follow bent streets and
+// narrow parcels. Only the first occupied floor gets a fitting. All later
+// setbacks, the lintel below and the walking surface stay clear.
+static void drawDistrictBays(Scene& scene, const Site& lot, BuildingPlan plan, const Draw& shell,
+                             float base, unsigned seed, const Neighbourhood& area, int site)
+{
+    if (plan.minaret() || plan.course >= BuildingPlan::Construction)
+        return;
+    const int id = area.fitting(lot.treeSeed());
+    if (!id)
+        return;
+    const V2 viewer = (scene.camera.Position - shell.Origin).flat();
+    const float sx = lot.w / 15, sz = lot.d / 15, sy = shell.Y.Y;
+    const float across = viewer.dot(shell.X.flat()) / (sx*sx);
+    const float along = viewer.dot(shell.Z.flat()) / (sz*sz);
+    const float hand = seed % 2 ? -1.f : 1.f;
+    auto mount = [&](float x, float y, float z, float turn, bool side)
+    {
+        V3 anchor = shell.Origin + shell.X*x + shell.Y*y + shell.Z*z;
+        float width = side ? sz : sx;
+        float depth = std::min({side ? sx : sz, width, .19f});
+        scene.draw(id, anchor, lot.yaw + turn, {width, std::min(sy, width * 1.45f), depth}).Texture = Frontage;
+    };
+
+    if (along < -7.5f)
+    {
+        // The sloped canvas rises .096 above its front rail. Put window
+        // boxes above its high edge. A gallery rail cannot move, so leave
+        // its cloth off if the guide canopy occupies that mounting point.
+        float clear = 0;
+        auto stops = scene.city.localStops.find(site);
+        if (stops != scene.city.localStops.end())
+            for (const auto& stop : stops->second)
+                clear = std::max(clear, (stop.rail + .11f) / sy);
+        // The gallery has laundry on one half and a hanging sign at the
+        // far end of the other. Use its free rail, above the sign bracket.
+        if (plan.frontage == Streetscape::Old && clear <= base*3.895f/3.65f)
+            mount(hand*3.4f, base*3.895f/3.65f, -8.82f, 0, false);
+        else if (plan.frontage == Streetscape::Gulshan && clear <= base*3.83f/3.65f)
+            mount(0, base*3.83f/3.65f, -9.15f, 0, false);
+        else if (plan.frontage == Streetscape::Mixed)
+        {
+            // Mixed shopfronts sometimes carry a washing line. Keep
+            // the other half free of the condenser at the outer jamb.
+            bool washing = lot.model <= 7 && seed % 3 == 0;
+            const float sill = std::max(base + .12f, clear);
+            if (sill + scene.city.meshes.at(id).size.Y < base + 3.2f)
+                mount(washing ? -hand*2.7f : 0, sill, -7.5f, 0, false);
+        }
+        // Mirpur's hoardings and Dhanmondi's planters fill the front.
+    }
+    if (along > 7.5f)
+        mount(hand*2.8f, base+.12f, 7.5f, 180, false);
+    if (std::abs(across) > 7.5f && plan.frontage != Streetscape::Mirpur)
+    {
+        // Outer bays flank the central air conditioning unit.
+        float sign = across > 0 ? 1.f : -1.f;
+        mount(sign*7.5f, base+.12f, 4.7f*hand, -90*sign, true);
+        if (area.coverage >= 80 && (seed & 8))
+            mount(sign*7.5f, base+.12f, -4.7f*hand, -90*sign, true);
+    }
+}
+
 // Copy the shell transform before drawing. Each new instance can reallocate draws.
-void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixels, bool fittings)
+void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixels, bool fittings, int site)
 {
     // Use the same sockets at all distances. A deeper canopy must never
     // displace a door, or change the spacing between a floor and its roof.
@@ -1760,6 +1823,13 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
         return;
     unsigned seed = weatherSeed(s.shopSeed());
     auto style = plan.frontage;
+    const Neighbourhood* area = nullptr;
+    auto district = [&]() -> const Neighbourhood&
+    {
+        if (!area)
+            area = &city.neighbourhoods[city.nearestDistrict(s.point)];
+        return *area;
+    };
     // The retail counters keep their address and bilingual fascia. Office
     // and residential wings take a separate window opposite the notice post.
     // Fit the projection inside the lot, leaving the central lobby clear.
@@ -1771,7 +1841,7 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
         // Split on a bit independent of the lobby side and the trade
         // index. Half retain their citywide mix, including the G13 views.
         const int window = (seed & 0x80) ? FirstShopWindow + (seed >> 8) % (FirstCounter - FirstShopWindow)
-                                         : city.neighbourhoods[city.nearestDistrict(s.point)].trade(seed >> 8);
+                                         : district().trade(seed >> 8);
         // Clear the office louvres or the shallower apartment screens.
         // The front edge of the tin sheet is .62 units from its back wall.
         const float recess = s.model <= 10 ? .36f : .73f;
@@ -1779,7 +1849,10 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
         draw(window, origin, s.yaw, {scale.X, unit, scale.Z * (recess / .63f)}).Texture = Frontage;
     }
     if (fittings)
+    {
         drawWallFittings(s, groundFloor, style, seed, plan.floors);
+        drawDistrictBays(*this, s, plan, groundFloor, base, seed, district(), site);
+    }
     V2 f = forward(s.yaw);
     if (style != Streetscape::Mixed || (s.model <= 7 && seed % 3 == 0))
     {

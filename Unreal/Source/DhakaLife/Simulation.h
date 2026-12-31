@@ -140,6 +140,14 @@ struct Neighbourhood
     std::array<int, 6> trades;
     int specialty, preferredTree, edge, kiosks;
     float spacing;
+    DistrictKit kit;
+    int coverage, finish;
+    // Keep a dominant finish across the district, with a second dye on
+    // one bay in four. Neither camera distance nor time changes the pick.
+    int fitting(unsigned seed) const
+    {
+        return int(seed % 100) < coverage ? int(kit) + (finish ^ int((seed >> 12) % 4 == 0)) : 0;
+    }
     int trade(unsigned seed) const { return seed % 4 ? trades[(seed / 4) % trades.size()] : specialty; }
 };
 

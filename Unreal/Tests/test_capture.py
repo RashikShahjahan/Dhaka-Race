@@ -24,6 +24,7 @@ with patch.object(sys, 'path', [str(capture['ROOT']), *sys.path]):
     life = runpy.run_path(str(capture['ROOT'] / 'capture-g17.py'))
     skyline = runpy.run_path(str(capture['ROOT'] / 'capture-g16.py'))
     identity = runpy.run_path(str(capture['ROOT'] / 'capture-g15.py'))
+    rollout = runpy.run_path(str(capture['ROOT'] / 'compare-g34.py'))
     guide = runpy.run_path(str(capture['ROOT'] / 'capture-g10.py'))
     animation = runpy.run_path(str(capture['ROOT'] / 'capture-g8.py'))
     rig = runpy.run_path(str(capture['ROOT'] / 'capture-g26.py'))
@@ -192,6 +193,16 @@ class CaptureTest(unittest.TestCase):
                 log.write_text(''.join(lines))
                 self.assertEqual(read(log, shots).keys(), shots.keys())
             verify_cameras(root)
+            rows = rollout['compare'](root, root, root)
+            self.assertEqual([int(r['frame']) for r in rows if r['playtest']], [1, 4, 5, 8, 2, 3, 6, 7])
+            with TemporaryDirectory() as other:
+                other = Path(other)
+                for weather in ('day', 'rain'):
+                    (other / weather).mkdir()
+                    name = f'{weather}/{weather}.csv'
+                    (other / name).write_text((root / name).read_text().replace(',70,', ',71,'))
+                with self.assertRaisesRegex(ValueError, 'Unmatched day view'):
+                    rollout['compare'](root, root, other)
             for bad in ['', lines[0]*2, ''.join(lines).replace('Gulshan', 'Banasree'),
                         ''.join(lines).replace('traffic 70', 'traffic 0')]:
                 log.write_text(bad)

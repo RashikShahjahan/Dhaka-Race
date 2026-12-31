@@ -24,6 +24,29 @@ class PavementTest(unittest.TestCase):
                     return [(min(axis), max(axis)) for axis in zip(*struct.iter_unpack('<3f', xyz))]
                 self.assertEqual(bounds(arrays[0]), bounds(original))
 
+    def test_district_fittings(self):
+        modules = street_modules(ROOT/'Data/Art/Blender')
+        assets = {model: arrays for model, _, arrays in additions(b'', modules)}
+        # G15 pavement fitting depends on the entire bounding box. Flowers
+        # and metalwork must not move the posts or obstruct a walking lane.
+        for model, limits in ((558, (2.35, 1.57, .52)), (559, (2.29, 1.29, .26))):
+            axes = zip(*struct.iter_unpack('<3f', assets[model][0]))
+            for axis, lo, hi in zip(axes, (-limits[0], 0, -limits[2]), limits):
+                self.assertAlmostEqual(min(axis), lo, places=5)
+                self.assertAlmostEqual(max(axis), hi, places=5)
+        for model in range(611, 621):
+            with self.subTest(model=model):
+                xyz, _, paint, uv, _, tris, _, _ = assets[model]
+                x, y, z = zip(*struct.iter_unpack('<3f', xyz))
+                self.assertLessEqual(max(map(abs, x)), 2.25)
+                self.assertGreaterEqual(min(y), -.021)
+                self.assertLessEqual(max(y), 2.51)
+                self.assertGreater(min(z), -1.14)
+                self.assertTrue(-.001 <= max(z) <= .031)
+                self.assertLessEqual(len(tris)//12, 320)
+                self.assertEqual(set(struct.iter_unpack('<2f', uv)), {(-2., 0.)})
+                self.assertNotEqual(paint, assets[model + (1 if model % 2 else -1)][2])
+
     def test_street_kit(self):
         # City::dressStreets uses the exported bounds to accept or reject a
         # location. Check both ends so an off-centre origin cannot slip through.

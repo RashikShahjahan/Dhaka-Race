@@ -361,7 +361,7 @@ class BakeTest(unittest.TestCase):
             self.assertEqual(len(print_uv), 4)
             self.assertTrue(all(.75*i < t < .75*i+.25 for pair in print_uv for t in pair))
         assets = list(additions(b'paint', modules))
-        self.assertEqual([m for m, _, _ in assets], [*range(960, 991), 552, 553, 554, 556, 557, 558, 559])
+        self.assertEqual([m for m, _, _ in assets], [*range(960, 991), 552, 553, 554, 556, 557, 558, 559, *range(611, 621)])
         self.assertEqual([a[6] for _, _, a in assets if a[6]], [b'paint'])
         for model, name, arrays in assets:
             with self.subTest(name=name):

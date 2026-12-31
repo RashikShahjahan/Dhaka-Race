@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dhaka Life · Streets without the HUD</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1130px;padding:clamp(12px,2vw,24px);background:#fcf5e6;color:#153b35;font:16px/1.45 system-ui,sans-serif}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{border-top:4px solid;padding-top:10px;text-transform:uppercase;font-weight:700;letter-spacing:.11em;font-size:.79rem}
+#progress{color:#995027}
+h1{font:normal clamp(29px,4vw,46px)/1.1 Georgia,serif;letter-spacing:-.035em;margin:.32em 0}
+img{width:100%;display:block;object-fit:contain;background:#16342f;height:auto;aspect-ratio:8/5}
+#photo{max-height:calc(100svh - 248px);min-height:180px}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+button{font:inherit;font-weight:600;cursor:pointer;padding:11px 16px;color:inherit;border:1px solid;border-radius:6px;background:transparent}
+button:hover,button[aria-pressed=true]{background:#155546;color:white}
+button:focus-visible,a:focus-visible{outline:3px solid #e58b32;outline-offset:2px}
+button:disabled{opacity:.6;cursor:wait}
+footer{font-size:.9rem}a{color:inherit}p{margin:.6em 0}
+.link{border:none;text-decoration:underline;font-weight:500;padding:5px}
+#cards{display:grid;grid-template-columns:1fr 1fr;gap:24px 16px;margin:18px 0}
+figure{margin:0}figcaption{padding-top:6px}span{color:#9b4023}
+@media(max-width:670px){nav{grid-template-columns:1fr 1fr}#cards{grid-template-columns:1fr}#photo{max-height:none}button{padding:10px}}
+</style>
+<header>Dhaka Life &nbsp; / &nbsp; G34 <strong id="progress" aria-live="polite"></strong></header>
+<main>
+<section id="quiz">
+<h1>Which neighbourhood is this?</h1>
+<img id="photo" alt="Street view in Dhaka Life" width="1440" height="900">
+<nav aria-label="Choose a neighbourhood"></nav>
+<footer>Choose a place for each view. Answers appear after all eight.
+<button class="link" id="skip">Skip to comparison</button></footer>
+</section>
+<section id="review" hidden>
+<h1 id="score" tabindex="-1"></h1>
+<p>Switch builds to see the same streets at the same time of day. Select a picture to open it at full size.</p>
+<div class="row">
+<div role="group" aria-label="Game build">
+<button id="old">G33 · Before</button>
+<button id="current">G34 · After</button>
+</div>
+<button id="again">Shuffle and play</button>
+</div>
+<div id="cards"></div>
+<footer><a href="cameras.csv">Camera records</a><a href="performance.csv">Road 5 performance</a></footer>
+</section>
+</main>
+<script>
+const get = id => document.getElementById(id);
+const names = ['Banasree','Old Dhaka','Gulshan','Hatirjheel'];
+const shots = Array.from({length:8}, (_,i) => ({
+  id:i+1, name:names[Math.floor(i/2)], weather:[0,3].includes(i%4) ? 'Day' : 'Rain'
+}));
+const photo = get('photo');
+const choices = document.querySelector('nav');
+let deck, answers;
+function start() {
+  deck = shots.slice();
+  for (let i=deck.length-1; i>0; --i) {
+    const j = Math.floor(Math.random()*(i+1));
+    [deck[i],deck[j]] = [deck[j],deck[i]];
+  }
+  answers = [];
+  get('quiz').hidden = false;
+  get('review').hidden = true;
+  next();
+}
+function next() {
+  if (answers.length === deck.length) return review(true);
+  get('progress').textContent = 'View ' + (answers.length+1) + ' / 8';
+  for (const button of choices.children) button.disabled = true;
+  photo.src = 'after-' + deck[answers.length].id + '.jpg';
+}
+photo.onload = () => {
+  for (const button of choices.children) button.disabled = false;
+};
+photo.onerror = () => {get('progress').textContent = 'Missing street image'};
+for (const name of names) {
+  const button = document.createElement('button');
+  button.textContent = name;
+  button.onclick = () => {answers.push(name); next()};
+  choices.append(button);
+}
+function compare(before) {
+  const build = before ? 'before' : 'after';
+  get('old').setAttribute('aria-pressed',String(before));
+  get('current').setAttribute('aria-pressed',String(!before));
+  for (const link of get('cards').querySelectorAll('a')) {
+    link.href = build + '-' + link.dataset.id + '.jpg';
+    link.firstChild.src = link.href;
+  }
+}
+function review(scored) {
+  get('quiz').hidden = true;
+  get('review').hidden = false;
+  get('progress').textContent = scored ? 'Results' : 'Street comparison';
+  get('cards').replaceChildren();
+  let total = 0;
+  (scored ? deck : shots).forEach(({id,name,weather},i) => {
+    const card = document.createElement('figure');
+    const link = document.createElement('a');
+    link.dataset.id = id;
+    const image = new Image();
+    image.alt = name + ', ' + weather.toLowerCase();
+    link.append(image);
+    const caption = document.createElement('figcaption');
+    const title = document.createElement('b');
+    title.textContent = (i+1) + '. ' + name + ' · ' + weather;
+    caption.append(title);
+    if (scored) {
+      const correct = answers[i] === name;
+      if (correct) total++;
+      const result = document.createElement(correct ? 'div' : 'span');
+      result.textContent = correct ? 'Correct' : 'You chose ' + answers[i];
+      caption.append(result);
+    }
+    card.append(link,caption);
+    get('cards').append(card);
+  });
+  compare(false);
+  get('score').textContent = scored ? 'You recognised ' + total + ' of 8 streets' : 'Four neighbourhoods in daylight and rain';
+  get('score').focus();
+}
+get('old').onclick = () => compare(true);
+get('current').onclick = () => compare(false);
+get('again').onclick = start;
+get('skip').onclick = () => review(false);
+start();
+</script>
+</html>

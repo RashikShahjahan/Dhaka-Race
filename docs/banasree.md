@@ -1797,3 +1797,40 @@ Of 9,412 outdoor intervals, 3,011 exceeded 16.67 ms, 25 exceeded 33.33 ms and si
 | Repeat without workers | 23.88 | 23.72 | 0 / 2 | 2 | 4,031 |
 
 The longest interval was **188.28 ms** on driving frame 1,481 of the second loaded run. Two driving frames exceeded 50 ms again after the workers stopped. The profile budgets allow these spikes. Stable 30 fps throughout the trip remains unverified.
+
+## G34 neighbourhood rollout
+
+[Try the eight streets](g34/index.html) · [Matched cameras](g34/cameras.csv) · [Reproduce the checks](../Unreal/README.md#g34-neighbourhood-rollout)
+
+The [native survey](../Unreal/Tests/Native.cpp) drew district fittings on **125,977 buildings across all 150 neighbourhoods**. This counts each building once from the rear, where every profile has a free bay. The test also samples the front and both sides, includes the Local guide buildings, checks the vertical bounds and verifies that the distant view drops the extra meshes. The count describes the city inventory. A player sees only the nearby, exposed walls.
+
+The city bake produced the same district records as G33, including the site and building hashes for all 150 districts. The renderer shares ten new meshes. Flowers on the hedges and brass lilies on the wave rails use the same bounds as before. The street survey found 1,850 hedge planters and 85 lake rails. Walking past each in both directions still worked.
+
+### G34 entrances and routes
+
+The first daylight view showed the flower box at Shital Tea House cutting into the striped canopy. Comparing the bottom of each fitting with the highest part of the canvas flagged 117 potential overlaps. The final pass raised movable fittings and omitted fixed displays when the rail was too low. All 88 remaining front displays on Local guide buildings cleared the canvas. The sign, handoff and door positions stayed fixed.
+
+The city checks passed at all 201 spawns, all 450 apartment entrances and both approaches to the 300 Local guide storefronts. Both Road 5 cameras completed the Tk 20 purchase, drive, park and reload in all four conditions. Walking and driving also passed in Banasree, Old Dhaka, Gulshan and Hatirjheel in dry weather and rain. Both full-day trips reloaded at 06:00 with Tk 862 after the dry trip and Tk 957 after the wet one.
+
+### G34 Mac build
+
+The Unreal editor and game targets compiled. The Zen cache refused the cook with an insufficient storage error. Xcode staged the new executable and city archive with the existing cooked packages. The package files matched G33 by SHA-256. Both app signatures verified and both copies of the city archive matched the new bake.
+
+The [16 camera records](g34/cameras.csv) matched across G33 High, G34 High and G34 M4, including time, rain, vehicle count, position and direction. The [eight-view test](g34/index.html) shuffles one daylight and one rainy view of each district. A scripted browser test exercised all eight answers, scoring, replay and the build switch at widths of 390 and 1,440 pixels. Unaided recognition still needs human players.
+
+### G34 packaged performance
+
+At 1440 × 900 on the 16 GiB M4, all eight standard runs met the existing profile budgets. Peak process memory reached 4,031 MiB. Across 13,028 steps, all replay fields except frame time and peak memory matched G33, including the camera, clock, weather, traffic and visible character counts. One earlier M4 sunset launch exited with SIGSEGV before producing a game log, before the canopy correction. The final sunset run completed.
+
+The table gives outdoor walking and driving p95 in milliseconds. The [per-leg measurements](g34/performance.csv) include medians, peaks, threshold counts, memory, reduced effects and estimated background CPU use.
+
+| Profile | Day | Sunset | Night | Monsoon |
+| --- | ---: | ---: | ---: | ---: |
+| M4 | 19.36 / 16.52 | 15.12 / 13.68 | 14.76 / 12.57 | 12.44 / 14.65 |
+| High | 17.87 / 17.02 | 24.19 / 24.14 | 20.13 / 20.92 | 24.89 / 24.44 |
+
+Of 9,412 outdoor intervals, 2,731 exceeded 16.67 ms, nine exceeded 33.33 ms and four exceeded 50 ms. All four stalls were on the return walk. Three consecutive M4 daylight frames took 70, 94 and 81 ms while native tests and photo export overlapped the run. One High monsoon frame took 53 ms. High switched to reduced effects three times at sunset and six times in rain.
+
+The isolated M4 daylight repeat had no stalls. Walking and driving p95 were 13.38 and 11.16 ms, with estimated background CPU use at 7%, down from 19%. This repeat cannot isolate the source of the earlier stalls.
+
+Both High monsoon runs with three background compression workers met the profile budgets. Peak memory was 4,041 MiB. The first run had 13 stalls over 50 ms, including 11 during the drive. The second had five stalls, including a **199 ms driving frame**. Walking and driving p95 were 28.35 / 35.96 ms on the first run and 26.55 / 25.93 ms on the second. Keep monsoon driving under load in the G35 review.

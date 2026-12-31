@@ -538,6 +538,14 @@ def avenue_hedge():
             if y > .77:
                 b.strip(prev,ring,[P.Leaf if y>1.37 else P.Bottle if (i+k)%3 else P.Jade for k in range(8)])
             prev = ring
+        # Low white blossoms follow the clipped hedge, inside its silhouette.
+        for j in range(3):
+            a = (i+j*2)*1.23
+            for k in range(4):
+                def bloom(t, r):
+                    u = t*tau/4
+                    return (x+.479*cos(a)-r*sin(a)*cos(u), 1.36+r*sin(u), .479*sin(a)+r*cos(a)*cos(u))
+                b.panel([bloom(k,0),bloom(k-.52,.058),bloom(k,.108),bloom(k+.52,.058)], P.Cream)
     return b
 
 
@@ -558,6 +566,123 @@ def lake_rail():
             arc = [(x+.94*(k/8-.5),.64+s*.33*sin(tau*k/16),0) for k in range(9)]
             for a,c in zip(arc,arc[1:]):
                 b.tube(a,c,.036,P.Lagoon if s==1 else P.River)
+    # Brass water lilies sit in the open wave panels. Both faces are
+    # visible from the promenade and the opposite shore.
+    for x in (-.94,.94):
+        for side in (-1,1):
+            z = side*.075
+            b.box(x,.6,z*.5,.13,.2,.084,P.Peacock)
+            for j in range(-2,3):
+                a = j*.55
+                def petal(r,w):
+                    return (x+r*sin(a)+w*cos(a), .48+r*cos(a)-w*sin(a), z-.003*side*abs(j))
+                b.panel([petal(0,0),petal(.22,-.091),petal(.41,0),petal(.22,.091)][::side],
+                        (P.Butter if j%2 else P.Saffron,75))
+    return b
+
+
+# District fittings share the facade atlas and a four-and-a-half metre bay.
+# The back rail meets the wall at Z=0. Keep the bottom above the shop lintel.
+def window_garden(variant):
+    b = StreetKit()
+    rng = random.Random(81 + variant)
+    clay, rim = ((P.Chai, P.Papaya), (P.Peacock, P.Mint))[variant]
+    for x in (-1.56, 1.56):
+        b.box(x, .11, -.38, .12, .22, .82, IRON)
+    b.box(0, .31, -.4, 4.1, .38, .76, (clay, 76))
+    b.box(0, .48, -.4, 4.22, .09, .8, rim)
+    b.box(0, .53, -.4, 4, .03, .65, WOOD)
+    for i in range(19):
+        x = (i-9)*.207
+        top = rng.uniform(.85, 1.64)
+        dx = rng.uniform(-.25, .25)
+        root = (x, .52, -.37)
+        tip = (x+dx, top, -.75)
+        fold = (x+dx*.6, top*.77, -.9)
+        for side, tint in ((-1, P.Leaf), (1, P.Lime if i%3 else P.Jade)):
+            edge = (x+dx*.5+side*.21, top*.78, -.7)
+            b.panel([root, edge, fold][::side], tint)
+            b.panel([fold, edge, tip][::side], tint)
+        if i%3 != variant:
+            b.panel([(x-.17,.65,-.83), (x+.13,.65,-.86),
+                     (x+dx,rng.uniform(.02,.36),-.99)], P.Bottle if i%2 else P.Leaf)
+        else:
+            # Five cut petals at the tip of a flowering stem.
+            for j in range(5):
+                def petal(k, r):
+                    a = k*tau/5
+                    return (x+dx+r*cos(a), top+r*sin(a), -.78)
+                b.panel([petal(j,0), petal(j-.55,.092), petal(j,.164),
+                         petal(j+.55,.092)], (P.Hibiscus, P.Mango)[variant])
+    return b
+
+
+def bazaar_cloth(variant):
+    b = StreetKit()
+    dyes = ((P.Hibiscus, P.Mango, P.Plum, P.Coral),
+            (P.Peacock, P.Rose, P.Indigo, P.Saffron))[variant]
+    for x in (-1.88, 1.88):
+        b.box(x, .94, -.055, .1, 1.92, .15, WOOD)
+        b.box(x, 1.85, -.42, .09, .1, .88, WOOD)
+    b.tube((-2.21,1.85,-.84), (2.21,1.85,-.84), .064, P.Chai)
+    for j, dye in enumerate(dyes):
+        x = (j-1.5)*1.04
+        drop = 1.82-.19*((j+variant)%3)
+        # Carry the woven borders over each pleat. Paint the lozenge
+        # directly into the central stripe to avoid a coplanar decal.
+        def point(u, v):
+            return (x+u, 1.91-v*drop, -.94-.065*cos(tau*u*2)-.11*v)
+        for i in range(4):
+            left, right = -.5+.25*i, -.25+.25*i
+            for top, bottom, colour in ((0,.08,P.Butter),(.08,.63,dye),(.63,.69,P.Cream),
+                                        (.69,.85,P.Bottle),(.85,.9,P.Butter),(.9,1,dye)):
+                a,c = point(left,top), point(right,bottom)
+                p,q = point(right,top), point(left,bottom)
+                if top == .69:
+                    mid = [tuple((v+w)/2 for v,w in zip(u,t)) for u,t in ((a,p),(p,c),(c,q),(q,a))]
+                    b.panel(mid, P.Mango)
+                    for k, corner in enumerate((a,p,c,q)):
+                        b.panel([corner,mid[k],mid[k-1]], colour)
+                else:
+                    b.panel([a,p,c,q], colour)
+    return b
+
+
+def avenue_fins(variant):
+    b = StreetKit()
+    enamel, metal = ((P.Indigo, 0xD59D53), (P.Peacock, 0xEDC787))[variant]
+    for y in (.09, 2.42):
+        b.box(0,y,-.33,4.4,.16,.68,enamel)
+        b.box(0,y,-.68,4.41,.05,.045,(metal,75))
+    for j in range(9):
+        x = .49*(j-4)
+        reach = .86 if j%4 == 0 else .65
+        b.box(x,1.25,-reach/2,.083,2.39,reach,enamel)
+        b.box(x,1.25,-reach,.104,2.39,.06,(metal,75))
+    return b
+
+
+def workshop_shade(variant):
+    b = StreetKit()
+    for x in (-1.83, 1.83):
+        b.tube((x,.06,0), (x,.38,-.92), .052, IRON)
+    for i in range(24):
+        def ridge(j, z):
+            return ((j-12)*.18, .86+.41*z+.085*(j%2), z)
+        b.panel([ridge(i,0), ridge(i+1,0), ridge(i+1,-1.1), ridge(i,-1.1)],
+                (0x829696, 0xB75E40)[variant] if i%2 else 0xBAC6BD)
+    b.box(0,.38,-1.09,4.36,.17,.08,(P.Rose,P.Mango)[variant])
+    return b
+
+
+def lakeside_brow(variant):
+    b = StreetKit()
+    b.box(0,.15,-.46,4.44,.18,.92,P.Cream)
+    for i in range(16):
+        def edge(j, y):
+            return ((j-8)*.275, y+.075*sin(tau*j/8), -.94)
+        b.panel([edge(i,.16), edge(i,.32), edge(i+1,.32), edge(i+1,.16)],
+                (P.Peacock,P.River)[variant])
     return b
 
 
@@ -588,6 +713,10 @@ def additions(atlas, modules):
     yield 557, 'ClothRack', cloth_rack().arrays()
     yield 558, 'AvenueHedge', avenue_hedge().arrays()
     yield 559, 'LakeRail', lake_rail().arrays()
+    # Pairs in DistrictKit order. The same two finishes recur along a street.
+    for i, kit in enumerate((window_garden, bazaar_cloth, avenue_fins, workshop_shade, lakeside_brow)):
+        for variant in (0, 1):
+            yield 611+2*i+variant, kit.__name__+str(variant), kit(variant).arrays()
 
 
 def seated_legs(b, x, y, z, knees, floor, cloth):

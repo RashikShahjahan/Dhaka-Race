@@ -4,6 +4,20 @@
 
 *Concept art for [the graphics roadmap](../ROADMAP.md#graphics-roadmap). G1 established the palette and shop canopies. G2 brought in softer light and painted surfaces. G3 changed character shapes. G4 and G5 carried the rounded edges and painted details into buildings and transport. G6 extended them to the street and waterfront. G7 brought them indoors, down to the flower on a teacup. In G8, watch that cup change hands. In G9, look for the flower again on the phone and bag.*
 
+## G34 neighbourhood rollout
+
+[Try eight streets without the HUD](g34/index.html) · [Citywide checks](banasree.md#g34-neighbourhood-rollout)
+
+Choose a neighbourhood for each street before reading the answers. After the last choice, switch between G33 and G34. Look just above the shop signs and follow the same details around the corners.
+
+| Banasree · flower boxes | Old Dhaka · cloth borders |
+| --- | --- |
+| [![Banasree lane in rain](g34/after-2.jpg)](g34/after-2.jpg) | [![Hanging cloth above the market](g34/after-3.jpg)](g34/after-3.jpg) |
+| **Gulshan · bronze fins** | **Hatirjheel · water lilies** |
+| [![Sun screens above a Gulshan shop](g34/after-6.jpg)](g34/after-6.jpg) | [![Low wave rail on the promenade](g34/after-8.jpg)](g34/after-8.jpg) |
+
+In Banasree, repeat the plants from the courtyard walls at the first windows. In Old Dhaka, pick up the colours of the cloth rolls on the pavement with folded lengths on the gallery. In Gulshan, follow the vertical lines of the glass towers down to the shop entrances. At Hatirjheel, leave the horizon open above the rail.
+
 ## G33 camera and composition
 
 [Switch shoulders during the walk and drive](g33/index.html) · [Road 5 checks](banasree.md#g33-camera-and-composition)

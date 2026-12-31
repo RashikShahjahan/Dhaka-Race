@@ -267,9 +267,12 @@ constexpr int FirstShopWindow = 420, FirstCounter = 452, LastCounter = FirstCoun
 inline bool tradeWindow(int id) { return id >= FirstShopWindow && id < FirstCounter; }
 inline bool neighbourhoodProp(int id) { return id >= CourtyardPots && id <= LakeRail; }
 inline bool pavementSurface(int id) { return id == DrainCovers || id == GarageRamp; }
+// Paired facade finishes in streetscape.py. Drawn on a shell, never a site.
+enum class DistrictKit { Garden = 611, Bazaar = 613, Avenue = 615, Workshop = 617, Lake = 619 };
+inline bool districtFitting(int id) { return id >= 611 && id <= 620; }
 inline bool streetAddition(int id)
 {
-    return (id >= Satchel && id <= Canna) || skylineModel(id) || (id >= Frontage && id <= CableSpan) ||
+    return districtFitting(id) || (id >= Satchel && id <= Canna) || skylineModel(id) || (id >= Frontage && id <= CableSpan) ||
            (id >= FirstShopWindow && id <= LastCounter) || neighbourhoodProp(id) || pavementSurface(id) || id == Transformer || id == SchoolBoard;
 }
 
