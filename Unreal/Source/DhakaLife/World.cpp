@@ -550,6 +550,98 @@ Mesh stripedCanopy(const StreetProfile& profile)
     return mesh;
 }
 
+// The upper gallery sits one storey above the district fittings. Local
+// -Z faces the street. Both ends of the slab run back into the wall.
+Mesh screenedBay()
+{
+    Mesh m;
+    using namespace Palette;
+    m.size = {3.75f, 3.2f, 1.62f};
+    for (float h : {0.f, 3.04f})
+    {
+        appendBox(m, {-1.875f,h,-1.58f}, 3.75f,.16f,1.62f, 0xd6c9ac,72);
+        appendBox(m, {-1.875f,h+.04f,-1.59f}, 3.75f,.07f,.02f, Peacock,72);
+    }
+    for (float x : {-1.81f, 1.72f})
+        appendBox(m, {x,.16f,-1.47f}, .09f,2.88f,1.47f, Bottle,71);
+    for (int i = -7; i <= 7; ++i)
+        appendBox(m, {i*.225f-.02f,.16f,-1.47f}, .04f,2.88f,.045f, Ink,71);
+    for (float y : {.28f,1.12f,2.6f,2.88f})
+    {
+        appendBox(m, {-1.81f,y,-1.49f}, 3.62f,.055f,.05f, Bottle,71);
+        for (float x : {-1.81f,1.75f})
+            appendBox(m, {x,y,-1.46f}, .055f,.055f,1.5f, Bottle,71);
+    }
+    return m;
+}
+
+// Fill the recess between the original longitudinal girders. Keep
+// the bearing plane and both running surfaces of skyline.py intact.
+Mesh boxGirder()
+{
+    Mesh m;
+    m.size = {1.26f,.13f,1};
+    appendBox(m, {-.26f,.003f,-.5f}, .52f,.131f,1, 0x988b80,72);
+    for (int i = 0; i < 4; ++i)
+    {
+        float x = .516f+.037f*i;
+        for (float left : {-x, .48f})
+            appendBox(m, {left,.052f+.02f*i,-.5f}, x-.48f,.021f,1, 0xb3a28e,72);
+    }
+    for (int i = -2; i <= 2; ++i)
+        appendBox(m, {-.224f,.001f,i*.2f-.002f}, .448f,.003f,.004f, 0x655d59,72);
+    return m;
+}
+
+Mesh stairShade()
+{
+    Mesh m;
+    m.size = {.29f,2.73f,1.78f};
+    // Follow the stair stringers, supported on the existing railing.
+    for (int i = 0; i <= 25; i += 5)
+        for (float x : {-.109f,.109f})
+            appendBox(m, {x-.007f,2.25f-i*.08f,-.642f+i*.068f}, .014f,.47f,.014f, Palette::Bottle,71);
+    int first = int(m.verts.size());
+    appendBox(m, {-.145f,2.7f,-.675f}, .29f,.017f,1.76f, Palette::Butter,71);
+    for (int i = 0; i < 11; ++i)
+        appendBox(m, {-.145f,2.691f,-.642f+i*.17f}, .29f,.032f,.016f, Palette::Peacock,71);
+    for (int i = first; i < int(m.verts.size()); ++i)
+    {
+        auto& v = m.verts[i];
+        v.Y -= (v.Z+.635f)*(.08f/.068f);
+        auto& n = m.normals[i];
+        n.Z += n.Y*(.08f/.068f);
+        n = n*(1/std::sqrt(n.dot(n)));
+    }
+    return m;
+}
+
+Mesh departureApron()
+{
+    using namespace Northwest;
+    Mesh m;
+    m.size = {Apron,.26f,Apron};
+    appendBox(m, {-Apron/2,-.02f,-Apron/2}, Apron,.02f,Apron, 0x998e7e,72);
+    for (int row : {-1,1})
+    {
+        for (int j = -3; j <= 3; ++j)
+            appendBox(m, {1.19f*j-.02f,.001f,row*2.83f-1.13f}, .04f,.003f,2.26f, Palette::Butter,72);
+        // Leave the centre of the apron open. Bags sit in the
+        // intervals between painted bays, clear of every bus nose.
+        for (int j : {-2,0,2})
+        {
+            if (j == -2*row || (!j && row < 0)) continue;
+            float x = j*1.19f, z = row*1.48f;
+            appendBox(m, {x-.13f,0,z-.08f}, .26f,.19f,.16f, j ? Palette::Plum : Palette::River,81);
+            for (float dx : {-.08f,.055f})
+                appendBox(m, {x+dx,0,z-.082f}, .025f,.194f,.164f, Palette::Chai,82);
+            appendBox(m, {x-.04f,.19f,z-.012f}, .08f,.035f,.024f, Palette::Ink);
+            appendBox(m, {x+.14f,0,z-.12f}, .2f,.13f,.2f, Palette::Papaya,81);
+        }
+    }
+    return m;
+}
+
 // Keep the two sign and stock sockets in market.py at x = +/-4.51.
 // Both designs fill the existing shell, including the threshold.
 Mesh historicShop(const City& city, int module)
@@ -903,6 +995,68 @@ Mesh signalHead(int lit)
     return mesh;
 }
 } // namespace
+
+void Northwest::Pass::fit(City& city)
+{
+    screened.clear();
+    beams.clear();
+    stairs.clear();
+    yard = false;
+    if (!balconies && !spans) return;
+    vector<Area> areas;
+    for (const auto& place : city.places) areas.push_back(area(place.name));
+    auto region = [&](V2 point)
+    {
+        const int index = city.nearestDistrict(point);
+        return index < 0 ? Area::Outside : areas[index];
+    };
+    if (balconies)
+    {
+        for (int i = 0; i < int(city.buildings.size()); ++i)
+        {
+            const auto& s = city.sites[i];
+            const auto& plan = city.buildings[i];
+            if (s.model > 16 || plan.floors < 2 || plan.minaret() || plan.course >= BuildingPlan::Construction ||
+                city.localStops.count(i) || city.apartmentGates.count(i) || city.shopHouses.count(i) ||
+                s.treeSeed()%3 || s.d > 2 || s.w < 1.05f) continue;
+            const auto a = region(s.point);
+            if (a != Area::Lane && a != Area::Junction && !(study && a == Area::Study)) continue;
+            const int family = plan.course/4;
+            if (family != 1 && family != 6 && !(study && a == Area::Study && (family == 3 || family == 5))) continue;
+            const auto f = forward(s.yaw);
+            const V2 face = s.point - f*(s.d*.5f);
+            const float depth = s.d*.13f;
+            const Site extension{face-f*(depth*.5f),s.yaw,s.w,s.h,depth,Screen};
+            if (clearPad(city,extension,i) && !isAsphalt(city.streetHeight(face-f*depth)))
+                screened.insert(i);
+        }
+        if (!screened.empty() && !city.meshes.count(Screen)) city.meshes.emplace(Screen, screenedBay());
+    }
+    if (!spans) return;
+    // Read only after fitSkyline has finished populating the block vectors.
+    for (const auto& [key, block] : city.blocks)
+        for (const auto& part : block.spans)
+            if (part.model == MetroDeck)
+            {
+                const auto a = region(part.origin.flat());
+                if (a == Area::Junction || a == Area::Rail || (study && a == Area::Study))
+                    beams.insert(&part);
+            }
+    if (!beams.empty() && !city.meshes.count(Soffit)) city.meshes.emplace(Soffit, boxGirder());
+    if (!study) return;
+    for (int i = int(city.buildings.size()); i < int(city.sites.size()); ++i)
+        if (city.sites[i].model == BridgeStairs && region(city.sites[i].point) == Area::Study)
+            stairs.insert(i);
+    if (!stairs.empty() && !city.meshes.count(StairRoof)) city.meshes.emplace(StairRoof, stairShade());
+    yard = region(Yard) == Area::Yard && clearPad(city,{Yard,0,Apron,1,Apron,Transformer});
+    for (int x = -45; yard && x <= 45; ++x)
+        for (int y = -45; y <= 45; ++y)
+        {
+            V2 p = Yard + V2{x*.1f,y*.1f};
+            if (city.streetHeight(p) != TerrainHeight || !walkableGround(city,p)) yard = false;
+        }
+    if (yard && !city.meshes.count(ApronMesh)) city.meshes.emplace(ApronMesh, departureApron());
+}
 
 void HistoricCore::Pass::fit(City& city)
 {
@@ -1512,7 +1666,11 @@ void Scene::street()
             if (!wide)
                 for (const auto& part : b.spans)
                     if (visible(part.origin.flat(), part.length * .5f + .8f))
+                    {
                         draw(part.model, part.origin, part.yaw, {1, 1, part.length}).Texture = Frontage;
+                        if (part.model == MetroDeck && northwest.beams.count(&part))
+                            draw(Northwest::Soffit, part.origin, part.yaw, {1,1,part.length}).Texture = Frontage;
+                    }
             for (Block* owner : b.roadOwners)
                 if (owner->lastDraw != roadFrame)
                 {
@@ -1801,6 +1959,11 @@ void Scene::street()
                     {
                         draws.back().Texture = Frontage;
                         draws.back().Origin.Y += s.model == GarageRamp ? PavingHeight - s.h : PavingHeight;
+                        if (s.model == BridgeStairs && northwest.stairs.count(j))
+                        {
+                            const auto support = draws.back();
+                            draw(Northwest::StairRoof, support.Origin, s.yaw).Texture = Frontage;
+                        }
                         if (s.model == Bicycle && s.treeSeed() % 3 && !wide && range < 14)
                             VehicleArt::attach(*this, draws.size() - 1, VehicleArt::Parcel + int(s.treeSeed() % 3) - 1);
                         if ((s.model == BenchPot || s.model == LakeRail || s.model == CourtyardPots) &&
@@ -1810,6 +1973,17 @@ void Scene::street()
                 }
             }
         }
+    if (!wide && northwest.yard && visible(Northwest::Yard, 7))
+    {
+        draw(Northwest::ApronMesh, at(Northwest::Yard)).Texture = Frontage;
+        for (int row : {-1,1})
+            for (int j = 0; j < 6; ++j)
+            {
+                // Two departures leave visible breaks in the rows.
+                if (j == (row > 0 ? 1 : 4)) continue;
+                drawVehicle(30+(j*5+row+6)%6, Northwest::bay(row,j), forward(row > 0 ? 0 : 180), 1, {}, 0);
+            }
+    }
     // Fade to zero before the thirteenth fixture replaces the last slot.
     // Include lamps behind the camera so turning cannot switch them off.
     auto distance = [&](const Fixture& light) { return (light.position.flat() - avatar.center).length(); };
@@ -2363,6 +2537,18 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
     }
     if (house)
         return; // stocked openings, gates and shutters are already fitted
+    if (pixels >= 125 && northwest.screened.count(site))
+    {
+        const bool three = (plan.course/4 == 1) == (plan.course%4 >= 2);
+        const float span = three ? 5.f : 3.75f;
+        const float hand = s.treeSeed() & 1 ? 1.f : -1.f;
+        const V2 f = forward(s.yaw), face = s.point-f*(s.d*.5f);
+        draw(Northwest::Screen, at(face+f.side()*(hand*(7.5f-span*.5f)*scale.X), (base+3.2f)*unit),
+             s.yaw, {scale.X*span/3.75f,unit,scale.Z}).Texture = Frontage;
+        if (s.treeSeed() & 4)
+            draw(BalconyCloth, at(face-f.side()*(hand*3.6f*scale.X), (base-.45f)*unit),
+                 s.yaw, scale).Texture = Frontage;
+    }
     if (detail && pixels >= 125 && (detail->vent || detail->screen || detail->cloth))
     {
         const int turn = gate ? (gate - FirstGate) % 4 : 0;

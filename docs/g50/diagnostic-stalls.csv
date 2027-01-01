@@ -1,0 +1,5 @@
+series,take,frame,leg,ms,FrameTime,GameThreadTime,RenderThreadTime,GPUTime,GPU/ShadowDepths,GameThread/DhakaDrawPerson,GameThread/DhakaBuildRoadTile,GameThread/DhakaReadGeometry,DhakaSharedPoses,DhakaRoadTiles
+G50 profile release rain,run-01,270,gate,74.3577,74.3247,10.5988,74.1587,54.1382,3.9006,3.753,0.0,0.0,39.0,0.0
+G50 profile release rain,run-01,305,walk,52.6464,52.6321,17.0018,44.4444,30.4925,2.3902,4.351,0.0,0.0,45.0,0.0
+G50 profile release rain,run-01,320,walk,357.6348,357.6112,27.2156,375.3139,41.596,2.1964,4.098,0.0,0.0,42.0,0.0
+G50 profile release rain,run-01,1669,return,74.2781,74.2424,31.6145,58.1725,22.6656,3.4331,4.2152,0.0,0.0,44.0,0.0

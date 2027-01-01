@@ -284,6 +284,57 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G50 Northwest transport
+
+[Compare the 28 views](../docs/g50/index.html) and [read the district register](../docs/g50/README.md). In ordinary play, `-DhakaOriginalBalconies` removes the second-storey fittings and `-DhakaOriginalSpans` removes the new girder undersides. Use both for the G49 appearance. Only `-DhakaG50 -DhakaNorthwestStudy` adds the remaining proposals, including two covered stair flights and the Gabtoli yard. This mode disables saves. The ordinary map, obstacles, vehicles, destinations and fares are unchanged.
+
+Build Mac Development Game and Editor. Package with `bash build-mac.sh --package` or set `DHAKA_MAC_STAGE` to a verified Mac stage with the G50 game binary and unchanged G49 cooked files. Run in Bash from Unreal with a new output directory. The skyline suite includes both driving directions and zoom distances. The G50 suite checks each new fitting, the eight switch combinations and both shoulders on the Shewrapara return.
+
+```sh
+set -e
+python3 -B -m unittest discover -s Tests -p 'test_*.py'
+bash test-native.sh
+for suite in --g50 --g16 --g49 --g48 --g1 --g10 --g17 --g44 --traffic; do
+    bash test-native.sh "$suite"
+done
+
+out=Saved/NorthwestReview
+python3 -B capture-g50.py "$out/original" --mode original
+python3 -B capture-g50.py "$out/High-day" --before "$out/original/views.csv"
+python3 -B capture-g50.py "$out/study" --mode study --before "$out/High-day/views.csv"
+python3 -B capture-g50.py "$out/M4-day" --profile M4 --before "$out/High-day/views.csv"
+python3 -B capture-g50.py "$out/High-rain" --weather rain
+python3 -B capture-g50.py "$out/M4-rain" --profile M4 --weather rain --before "$out/High-rain/views.csv"
+for mode in original study; do
+    python3 -B capture-g50.py "$out/M4-$mode" --mode "$mode" --profile M4 --before "$out/M4-day/views.csv"
+done
+
+python3 -B capture-g1.py --shoulders --timing-only --repeat 2 --output "$out/timing"
+python3 -B capture-g1.py --shoulders --timing-only --profile High --condition rain --cpu-workers 3 --repeat 2 --output "$out/loaded"
+for profile in M4 High; do
+    for take in 1 2; do
+        modes="original release"
+        if [ "$take" = 2 ]; then modes="release original"; fi
+        for mode in $modes; do
+            python3 -B capture-g50.py "$out/perf-$profile-$mode-$take" --timing --profile "$profile" --mode "$mode" --before "$out/High-day/views.csv"
+        done
+    done
+done
+# Additional controls for the High effects change and rain memory margin
+for mode in original release; do
+    python3 -B capture-g50.py "$out/perf-High-$mode-3" --timing --profile High --mode "$mode" --before "$out/High-day/views.csv"
+done
+for mode in release original; do
+    python3 -B capture-g50.py "$out/perf-High-$mode-4" --timing --profile High --mode "$mode" --before "$out/High-day/views.csv"
+done
+python3 -B capture-g1.py --shoulders --timing-only --profile High --condition rain --original-northwest --output "$out/diag-original-rain/run-01"
+python3 -B capture-g1.py --shoulders --timing-only --profile High --condition rain --output "$out/diag-release-rain/run-01"
+python3 -B capture-g1.py --shoulders --timing-only --profile High --condition rain --gpu-stats --original-northwest --output "$out/prof-original-rain/run-01"
+python3 -B capture-g1.py --shoulders --timing-only --profile High --condition rain --gpu-stats --output "$out/prof-release-rain/run-01"
+```
+
+Compare each timing and loaded `frames.csv` with the matching G49 take, profile and condition, excluding only `ms` and `peak_bytes`. Compare rows with a nonempty `shot` separately. The launcher's older checkpoints serve a different comparison. For a diagnostic control add `--original-northwest` to `capture-g1.py`. Keep `--gpu-stats`, screenshots and compilation separate from budget runs. Regional timing visits all 28 cameras without readback and samples frames 13–32 of the first eight holds. Compare cameras and traffic within each weather condition.
+
 ### G49 Historic core
 
 [Compare the fronts](../docs/g49/index.html) and [check the district register](../docs/g49/README.md). The playable changes cover paired retail addresses in Shankhari Bazar, Nawabpur, Old Dhaka and Bangshal. `-DhakaOriginalLanes` disables the small displays, shutters and folding fronts. `-DhakaOriginalWorkshops` disables the deep bays. Combine both for the previous appearance. Only `-DhakaG49 -DhakaHistoricStudy` enables the remaining proposals. The switches have no save state.

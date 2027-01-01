@@ -1,0 +1,2 @@
+launch_utc,profile,condition,take,signal,elapsed_s,game_log_bytes,frames,host_busy_pct,background_cpu_pct,stack_context
+2027-01-01T07:47:49.7907Z,High,sunset,run-01,SIGSEGV,0.483,0,0,20.54,17.64,AppKit open event / LaunchServices / FMallocAnsi / FLLMTracker::PopTag / RaiseException

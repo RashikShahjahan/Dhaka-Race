@@ -89,7 +89,7 @@ static void drive(Game& g, int street, float fraction, int model)
             assert(pixel.X > 0 && pixel.X < g.scene.screen.X && pixel.Y > 0 && pixel.Y < g.scene.screen.Y);
             for (auto& d : g.scene.draws)
             {
-                if (!skylineModel(d.Id)) continue;
+                if (!skylineModel(d.Id) && d.Id != Northwest::Soffit && d.Id != Northwest::StairRoof) continue;
                 assert(d.Texture == Frontage);
                 seen |= d.Id == model;
                 const auto& m = g.city.meshes.at(d.Id);
@@ -165,5 +165,29 @@ int main(int argc, char** argv)
         if (i)
             assert(std::abs((a[i]-a[i-1]).length() - 2.08f) < .01f);
     }
+    // Reuse the seat and chase rays for the dressed Mirpur spans,
+    // the proposed stair covers in Kafrul and the unseen metro link.
+    for (bool study : {false,true})
+    {
+        g.scene.northwest.study = study;
+        g.scene.northwest.fit(g.city);
+        for (int minute : {431,67149})
+        {
+            g.sim.clock = minute;
+            g.sim.weather = weatherAt(minute);
+            for (float zoom : {1.55f,1.95f})
+            {
+                g.avatar.zoom = zoom;
+                if (study)
+                {
+                    drive(g, 101333, .75f, Northwest::StairRoof);
+                    drive(g, 950, .5f, Northwest::Soffit);
+                }
+                else
+                    drive(g, 999, .25f, Northwest::Soffit);
+            }
+        }
+    }
+    std::cout << "G50 passed, 24 additional drives under Mirpur, Kafrul and Shewrapara structures\n";
     std::cout << "G16 passed, 26 drives, seat and chase sightlines, train spacing, motion and night service\n";
 }
