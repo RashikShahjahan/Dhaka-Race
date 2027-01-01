@@ -574,6 +574,122 @@ void leafCrown(Mesh& m, V3 root, float scale)
     }
 }
 
+// The railed end faces the existing road. Leave the outer edge open for
+// the passing launches. The crossbar marks the limit of the playable pier.
+Mesh riverLanding()
+{
+    using namespace Palette;
+    Mesh m;
+    m.size = {2.4f,.52f,1.8f};
+    appendBox(m,{-1.18f,0,.21f},2.36f,.092f,.62f,Ink,71);
+    appendBox(m,{-1.18f,.092f,.21f},2.36f,.02f,.62f,Butter,71);
+    appendBox(m,{-.187f,.05f,-.9f},.374f,.062f,1.11f,Peacock,71);
+    for (int i = 0; i < 14; ++i)
+        appendBox(m,{-.17f,.112f,-.89f+i*.078f},.34f,.006f,.071f,i%3 ? Cream : Butter,WoodFinish);
+    for (float side : {-1.f,1.f})
+    {
+        float x = side*.178f;
+        for (int i = 0; i <= 6; ++i)
+            appendBox(m,{x-.01f,.112f,-.89f+i*.18f},.02f,.17f,.02f,Peacock,71);
+        for (float y : {.17f,.264f})
+            appendBox(m,{x-.011f,y,-.89f},.022f,.018f,1.105f,Cream,71);
+        for (float z : {.27f,.74f})
+            for (float end : {.56f,1.07f})
+            {
+                appendBox(m,{side*end-.028f,.112f,z-.028f},.056f,.071f,.056f,Ink);
+                appendBox(m,{side*end-.04f,.183f,z-.04f},.08f,.014f,.08f,Mango);
+            }
+        for (float end : {.32f,.76f,1.13f})
+            appendBox(m,{side*end-.045f,.01f,.83f},.09f,.114f,.046f,Ink);
+    }
+    for (int i = 0; i < 8; ++i)
+        appendBox(m,{-.17f+i*.0425f,.207f,-.896f},.0425f,.046f,.02f,i%2 ? Cream : Hibiscus);
+    // Offset the small covered waiting bay to keep the river visible straight ahead.
+    for (float x : {-.97f,-.37f})
+        for (float z : {.32f,.67f})
+            appendBox(m,{x,.112f,z},.025f,.344f,.025f,Bottle,71);
+    for (int i = 0; i < 10; ++i)
+    {
+        float y = .447f+.012f*std::min(i,9-i);
+        appendBox(m,{-1.03f,y,.225f+.055f*i},.75f,.024f,.056f,i%2 ? Peacock : Jade,71);
+    }
+    appendBox(m,{-.965f,.418f,.315f},.62f,.046f,.03f,Mango);
+    appendBox(m,{-.924f,.112f,.53f},.5f,.069f,.085f,Chai,WoodFinish);
+    return m;
+}
+
+// A shallow freight hull alongside the bank. Shape each strake between
+// cross sections so the keel narrows and the sheer rises towards the bow.
+Mesh riverHull()
+{
+    using namespace Palette;
+    Mesh m;
+    m.size = {4.4f,1.25f,1.3f};
+    const float stations[] = {-2.15f,-1.86f,-1.44f,-.92f,-.36f,.18f,.73f,1.24f,1.65f,1.96f,2.16f};
+    const float widths[] = {.29f,.49f,.55f,.55f,.55f,.55f,.55f,.5f,.385f,.205f,.012f};
+    auto plate = [&](V3 a, V3 b, V3 c, V3 d, V3 normal, int paint)
+    {
+        int start = int(m.verts.size());
+        for (auto v : {a,b,c,d})
+        {
+            m.verts.push_back(v);
+            m.normals.push_back(normal);
+            m.colors.push_back(rgb(paint,71));
+            m.uv.push_back({-2,0});
+        }
+        for (int i : {0,1,2,0,2,3,2,1,0,3,2,0}) m.tris.push_back(start+i);
+    };
+    for (int i = 0; i < 10; ++i)
+    {
+        float x = stations[i], end = stations[i+1];
+        auto edge = [&](int n, float side, float t)
+        {
+            return V3{stations[n],t*(.46f+.6f*(.55f-widths[n])),side*widths[n]*(.75f+.25f*t)};
+        };
+        for (float side : {-1.f,1.f})
+        {
+            V2 normal = V2{widths[i]-widths[i+1],side*(end-x)}.unit();
+            auto band = [&](float low, float high, int paint)
+            {
+                plate(edge(i,side,low),edge(i+1,side,low),edge(i+1,side,high),edge(i,side,high),
+                      {normal.X,0,normal.Y},paint);
+            };
+            band(0,.36f,i%3 ? Chai : 0x9f4434);
+            band(.36f,.88f,i == 6 ? 0x874641 : i%2 ? 0x38455c : Ink);
+            band(.88f,.94f,Butter);
+            band(.94f,1,Peacock);
+        }
+        plate(edge(i,-1,1),edge(i+1,-1,1),edge(i+1,1,1),edge(i,1,1),{0,1,0},0x76473b);
+        if (!i || i == 9)
+        {
+            int n = i ? 10 : 0;
+            plate(edge(n,-1,0),edge(n,1,0),edge(n,1,1),edge(n,-1,1),{i ? 1.f : -1.f,0,0},Ink);
+        }
+    }
+    // Incomplete hold coaming, stacked steel and staging along the near flank.
+    appendBox(m,{-.95f,.46f,-.39f},2.09f,.07f,.78f,Ink);
+    for (int i = 0; i < 9; ++i)
+        for (float z : {-.42f,.39f})
+            appendBox(m,{-.95f+.255f*i,.46f,z},.035f,.22f,.03f,Chai,71);
+    for (int i = 0; i < 5; ++i)
+        appendBox(m,{.31f+.02f*i,.53f+i*.027f,-.32f},.65f,.027f,.62f,i%2 ? Chai : Plum,71);
+    for (int i = 0; i < 6; ++i)
+        appendBox(m,{-.9f+i*.42f,0,-.62f},.024f,.59f,.024f,Chai,WoodFinish);
+    appendBox(m,{-.97f,.29f,-.65f},2.27f,.03f,.11f,Butter,WoodFinish);
+    appendBox(m,{-.95f,.55f,-.62f},2.23f,.018f,.018f,Mango);
+    appendBox(m,{-1.79f,.46f,-.38f},.69f,.33f,.76f,Peacock,71);
+    appendBox(m,{-1.71f,.79f,-.36f},.61f,.27f,.72f,Cream,71);
+    for (int i = 0; i < 4; ++i)
+        for (float z : {-.37f,.35f})
+            appendBox(m,{-1.68f+.145f*i,.876f,z},.116f,.141f,.02f,Ink);
+    for (float x : {-1.72f,-1.11f})
+        appendBox(m,{x,.876f,-.31f},.02f,.141f,.62f,River);
+    appendBox(m,{-1.79f,1.06f,-.416f},.78f,.043f,.832f,Coral,71);
+    appendBox(m,{-1.91f,.59f,.03f},.11f,.61f,.14f,Ink);
+    appendBox(m,{-1.91f,1.13f,.03f},.11f,.04f,.14f,Mango);
+    return m;
+}
+
 // A five-metre module. Keep the planting below the sightline and the
 // concrete high enough to hide the wheels across the carriageway.
 Mesh northernMedian(bool planted)
@@ -1520,6 +1636,48 @@ Mesh signalHead(int lit)
     return mesh;
 }
 } // namespace
+
+void WorkingRiver::Pass::fit(City& city)
+{
+    covers.clear();
+    berths.clear();
+    if (!landing && !yard && !study) return;
+    // Two authored moorings, never a district-wide waterfront rule.
+    // Reject a changed bank or a raised road across the water.
+    auto moor = [&](Area use, V2 metres, float yaw, int model, Mesh (*make)())
+    {
+        V2 centre = metres*Units, f = forward(yaw);
+        int district = city.nearestDistrict(centre);
+        if (district < 0 || area(city.places[district].name) != use || city.water.empty()) return;
+        if (!city.meshes.contains(model)) city.meshes.emplace(model,make());
+        const auto& mesh = city.meshes.at(model);
+        for (auto v : mesh.verts)
+            if (walkableGround(city,centre+f.side()*v.X+f*v.Z)) return;
+        berths.push_back({centre,yaw,.5f*V2{mesh.size.X,mesh.size.Z}.length(),model});
+    };
+    if (landing) moor(Area::Terminal,{1210.02f,10665.23f},-141.77f,Pontoon,riverLanding);
+    if (yard) moor(Area::Yard,{-2020,10394},0,Hull,riverHull);
+    if (!landing && !study) return;
+    for (int j = 0; j < int(city.sites.size()); ++j)
+    {
+        const auto& s = city.sites[j];
+        if (s.model != 19 || s.w <= .5f) continue;
+        int district = city.nearestDistrict(s.point);
+        if (district < 0) continue;
+        const auto& place = city.places[district];
+        auto use = area(place.name);
+        bool approach = landing && use == Area::Terminal && (s.point-V2{1248,10617}*Units).length() < 80*Units;
+        bool proposal = study && use == Area::Study && (s.point-place.spawn).length() < 750*Units;
+        if (!approach && !proposal) continue;
+        // The bank can pass through one corner of an existing cart.
+        auto f = forward(s.yaw);
+        bool supported = true;
+        for (float x : {-.472f,-.448f,.448f,.472f})
+            for (float z : {-.462f,-.438f,.438f,.462f})
+                if (!walkableGround(city,s.point+f.side()*(x*s.w)+f*(z*s.d))) supported = false;
+        if (supported) covers.insert(j);
+    }
+}
 
 void Northern::Pass::fit(City& city)
 {
@@ -2766,7 +2924,8 @@ void Scene::street()
                         (s.model <= 16 && city.buildings[j].course == BuildingPlan::Construction)))
                     {
                         auto plot = eastern.lots.find(j);
-                        if ((plot != eastern.lots.end() && plot->second.cover) || (s.model == 19 && northern.covers.contains(j)))
+                        if ((plot != eastern.lots.end() && plot->second.cover) ||
+                            (s.model == 19 && (northern.covers.contains(j) || river.covers.contains(j))))
                         {
                             if (!city.meshes.count(EasternHomes::Flysheet))
                                 city.meshes.emplace(EasternHomes::Flysheet, stallCover());
@@ -3076,6 +3235,9 @@ void Scene::street()
                 break;
         }
     }
+    for (const auto& berth : river.berths)
+        if (visible(berth.centre,berth.radius))
+            draw(berth.model,at(berth.centre),berth.yaw).Texture = Frontage;
     for (int i = 0; i < 18; ++i)
     {
         auto p = ferryPosition(i, time);

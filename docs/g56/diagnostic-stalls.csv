@@ -1,0 +1,9 @@
+series,take,frame,leg,ms,FrameTime,GameThreadTime,RenderThreadTime,GPUTime,GPU/ShadowDepths,GameThread/DhakaDrawPerson,GameThread/DhakaBuildRoadTile,GameThread/DhakaReadGeometry,DhakaSharedPoses,DhakaRoadTiles
+G56 loaded profile original rain,run-01,267,apartment,52.4857,52.4924,50.3362,18.792,13.5548,3.9217,11.555,0.0,16.508,0.0,0.0
+G56 loaded profile original rain,run-01,270,gate,80.5679,80.521,9.9692,75.8523,48.1202,3.0295,2.295,0.0,0.0,39.0,0.0
+G56 loaded profile original rain,run-01,549,corner,50.2953,50.4011,11.195,45.4725,48.4839,3.8989,2.1741,0.0,0.0,65.0,0.0
+G56 loaded profile original rain,run-01,1114,drive,53.866,53.8852,32.2255,40.1228,38.68,1.7331,11.7642,0.0,0.0,0.0,0.0
+G56 loaded profile original rain,run-01,1582,return,58.855,58.4648,40.064,11.329,25.7065,1.7703,10.7865,0.0,0.0,61.0,0.0
+G56 loaded profile release rain,run-01,1591,return,54.7731,54.7577,43.5073,13.4097,18.0292,1.926,14.7242,0.0,0.0,53.0,0.0
+G56 profile release rain,run-01,538,leave,52.463,52.4577,9.0616,34.8876,29.7535,1.037,0.5405,0.0,0.0,0.0,0.0
+G56 profile release rain,run-01,553,corner,52.1087,52.0105,13.4559,48.5147,23.3755,1.7278,2.1162,0.0,0.0,58.0,0.0

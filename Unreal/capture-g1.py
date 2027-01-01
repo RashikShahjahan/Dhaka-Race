@@ -290,7 +290,7 @@ def capture(folder, profile, condition, shoulders=False, originals=False, gpu_st
             full_poses=False, showcase=None, fixed_shoulder=None, hud=False, stream=None, gate_walk=False,
             *, timing_only=False, original_eastern=False, original_historic=False, original_northwest=False,
             original_western=False, original_central=False, original_lakeside=False,
-            original_southeast=False, original_northern=False):
+            original_southeast=False, original_northern=False, original_river=False):
     # The signed Mac game can only write inside its own app container.
     container = Path.home() / 'Library/Containers/com.YourCompany.DhakaLife/Data/Library/Application Support/Epic/DhakaLife'
     container.mkdir(parents=True, exist_ok=True)
@@ -321,6 +321,8 @@ def capture(folder, profile, condition, shoulders=False, originals=False, gpu_st
                 command.append('-DhakaReplayHUD')
         if originals:
             command.append('-DhakaOriginals')
+        if original_river:
+            command.extend(('-DhakaOriginalLanding', '-DhakaOriginalYard'))
         if original_northern:
             command.extend(('-DhakaOriginalPlanting', '-DhakaOriginalHighway'))
         if original_southeast:
@@ -458,6 +460,7 @@ def main():
     parser.add_argument('--condition', choices=CONDITIONS)
     parser.add_argument('--shoulders', action='store_true', help='Use the playable shoulder camera and G2 checkpoints')
     parser.add_argument('--originals', action='store_true', help='Use the Studio heads in the same packaged build')
+    parser.add_argument('--original-river', action='store_true', help='Disable both G56 layers for comparison')
     parser.add_argument('--original-northern', action='store_true', help='Disable both G55 layers for comparison')
     parser.add_argument('--original-southeast', action='store_true', help='Disable both G54 layers for comparison')
     parser.add_argument('--original-lakeside', action='store_true', help='Disable both G53 layers for comparison')
@@ -510,7 +513,7 @@ def run_replays(args, out):
                     original_historic=args.original_historic, original_northwest=args.original_northwest,
                     original_western=args.original_western, original_central=args.original_central,
                     original_lakeside=args.original_lakeside, original_southeast=args.original_southeast,
-                    original_northern=args.original_northern)
+                    original_northern=args.original_northern, original_river=args.original_river)
             result = summarize(folder, profile, condition, args.shoulders, timing_only=args.timing_only)
             if result['originals'] != args.originals:
                 raise ValueError('Unexpected character selection in game log')

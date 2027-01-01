@@ -1,0 +1,44 @@
+series,take,profile,condition,frame,leg,ms
+G56 standard,run-01,High,sunset,270,gate,55.6978
+G56 standard,run-01,M4,rain,1350,drive,63.427
+G56 standard,run-02,High,rain,271,gate,50.3965
+G56 loaded,run-01,High,rain,267,apartment,50.3179
+G56 loaded,run-01,High,rain,270,gate,58.8453
+G56 loaded,run-02,High,rain,267,apartment,52.7106
+G56 loaded profile original rain,run-01,High,rain,267,apartment,52.4857
+G56 loaded profile original rain,run-01,High,rain,270,gate,80.5679
+G56 loaded profile original rain,run-01,High,rain,549,corner,50.2953
+G56 loaded profile original rain,run-01,High,rain,1114,drive,53.866
+G56 loaded profile original rain,run-01,High,rain,1582,return,58.855
+G56 loaded profile release rain,run-01,High,rain,1591,return,54.7731
+G56 loaded profile release rain,run-01,High,rain,1774,done,77.2261
+G56 profile original rain,run-01,High,rain,1774,done,127.4707
+G56 profile release rain,run-01,High,rain,538,leave,52.463
+G56 profile release rain,run-01,High,rain,553,corner,52.1087
+G56 profile release rain,run-01,High,rain,1774,done,97.41
+G55 loaded diagnostic baseline rain,run-01,High,rain,267,apartment,68.0686
+G55 loaded diagnostic baseline rain,run-01,High,rain,270,gate,52.1872
+G55 loaded diagnostic baseline rain,run-01,High,rain,549,corner,54.2377
+G55 loaded diagnostic baseline rain,run-01,High,rain,1674,return,50.4285
+G56 loaded diagnostic original rain,run-01,High,rain,267,apartment,54.8466
+G56 loaded diagnostic original rain,run-01,High,rain,269,gate,65.0426
+G56 loaded diagnostic original rain,run-01,High,rain,270,gate,60.3005
+G56 loaded diagnostic original rain,run-01,High,rain,637,corner,76.9002
+G56 loaded diagnostic original rain,run-01,High,rain,666,corner,83.194
+G56 loaded diagnostic original rain,run-01,High,rain,998,drive,51.7934
+G56 loaded diagnostic original rain,run-01,High,rain,999,drive,61.9842
+G56 loaded diagnostic release rain,run-01,High,rain,205,apartment,52.4341
+G56 loaded diagnostic release rain,run-01,High,rain,267,apartment,51.2401
+G56 loaded diagnostic release rain,run-01,High,rain,269,gate,57.3236
+G56 loaded diagnostic release rain,run-01,High,rain,270,gate,53.3532
+G56 loaded diagnostic release rain,run-01,High,rain,548,corner,50.449
+G56 loaded diagnostic release rain,run-01,High,rain,550,corner,50.2595
+G56 loaded diagnostic release rain,run-01,High,rain,551,corner,53.3574
+G55 diagnostic baseline day,run-01,High,day,270,gate,53.9338
+G56 diagnostic original day,run-01,High,day,270,gate,94.6909
+G56 diagnostic original day,run-01,High,day,897,board,107.4802
+G56 diagnostic original day,run-01,High,day,951,board,173.8078
+G56 diagnostic release sunset,run-02,M4,sunset,270,gate,56.1332
+G56 diagnostic release rain,run-01,High,rain,991,drive,62.6859
+G56 diagnostic release rain,run-01,High,rain,998,drive,53.1633
+G56 diagnostic release rain,run-01,High,rain,1197,drive,52.0926

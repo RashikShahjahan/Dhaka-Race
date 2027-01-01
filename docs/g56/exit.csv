@@ -1,0 +1,20 @@
+series,take,frame,people_before,people,exit_ms,next_ms
+G55 timing,run-01,267,1,115,37.2797,9.2437
+G56 timing,run-01,267,1,115,25.4393,7.7007
+G55 timing,run-02,267,1,115,39.3215,388.9902
+G56 timing,run-02,267,1,115,17.7529,8.5985
+G55 loaded,run-01,267,1,115,60.1848,30.9076
+G56 loaded,run-01,267,1,115,50.3179,19.6915
+G55 loaded,run-02,267,1,115,52.6164,24.2115
+G56 loaded,run-02,267,1,115,52.7106,30.1221
+G56 diag-original-rain,run-01,267,1,115,18.0543,8.6480
+G56 diag-original-rain,run-02,267,1,115,20.2031,8.7213
+G56 diag-release-rain,run-01,267,1,115,19.1250,8.8977
+G56 diag-release-rain,run-02,267,1,115,18.5187,8.5390
+G56 prof-original-rain,run-01,267,1,115,22.6462,9.3857
+G56 prof-release-rain,run-01,267,1,115,18.8641,7.7299
+G56 loaded-profile-original-rain,run-01,267,1,115,52.4857,20.7810
+G56 loaded-profile-release-rain,run-01,267,1,115,49.0862,24.7792
+G55 check-loaded/baseline,run-01,267,1,115,68.0686,44.0005
+G56 check-loaded/original,run-01,267,1,115,54.8466,24.5110
+G56 check-loaded/release,run-01,267,1,115,51.2401,36.2954

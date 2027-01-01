@@ -284,6 +284,71 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G56 Working river
+
+[Compare the 21 views](../docs/g56/index.html) and [read the river review](../docs/g56/README.md). From Ahsanullah Road, look for the covered fruit carts near the waiting rickshaw. Turn towards the launches and stop at the red and cream crossbar. The existing hire prompt still works. From the Keraniganj bank look for the freight hull with scaffolding alongside it. The new structures are scenery over water. They have no boarding, work or save state.
+
+Use `-DhakaOriginalLanding` to remove the Sadarghat covers and pontoon. Use `-DhakaOriginalYard` to remove the Keraniganj hull. Together they restore the G55 appearance. Only `-DhakaG56 -DhakaRiverStudy` shows proposed covers in the remaining eleven districts. For the held Postogola route see views 19–21. [WorkingRiver.h](Source/DhakaLife/WorkingRiver.h) and [World.cpp](Source/DhakaLife/World.cpp) fit two berths and reuse the stall cover. [WorkingRiver.cpp](Tests/WorkingRiver.cpp) checks all eight switch combinations, water clearance, ferry separation, shop and hire prompts, two drives and three round trips. The [failed returns](../docs/g56/returns.csv) are separate diagnostic paths.
+
+Build Mac Development Game and Editor. Use a new output path and preserve prior stages. For a full stage use `bash build-mac.sh --package`. For this source-only change the verified G55 stage can be cloned on APFS. Install the new Game executable into the clone, sign the app with the project's generated entitlements and run `codesign --verify --strict`. Compare both runtime archives and both sets of five cooked files with G55. Set `DHAKA_MAC_STAGE` to the new stage's absolute path. Keep the original package. [Build notes](../docs/g56/README.md#build-and-visual-checks) cover the low-space run.
+
+Run from Unreal in Bash. Use fresh output directories, reserve 2.5 GiB before the Game link and signing, check for 2 GiB free before each run and finish all captures and tests before timing. Repeat High captures that switch effects in separate directories.
+
+```sh
+set -e
+python3 -B -m unittest discover -s Tests -p 'test_*.py'
+bash test-native.sh
+for suite in --g56 --g55 --g54 --g53 --g52 --g51 --g50 --g16 --g49 --g48 --g1 --g10 --g17 --g44 --traffic; do
+    bash test-native.sh "$suite"
+done
+
+out=Saved/RiverReview
+python3 -B capture-g56.py "$out/original" --mode original
+python3 -B capture-g56.py "$out/High-day" --before "$out/original/views.csv"
+python3 -B capture-g56.py "$out/study" --mode study --before "$out/High-day/views.csv"
+python3 -B capture-g56.py "$out/M4-day" --profile M4 --before "$out/High-day/views.csv"
+python3 -B capture-g56.py "$out/High-rain" --weather rain
+python3 -B capture-g56.py "$out/M4-rain" --profile M4 --weather rain --before "$out/High-rain/views.csv"
+for mode in original study; do
+    python3 -B capture-g56.py "$out/M4-$mode" --mode "$mode" --profile M4 --before "$out/M4-day/views.csv"
+done
+
+python3 -B capture-g1.py --shoulders --timing-only --repeat 2 --output "$out/timing"
+python3 -B capture-g1.py --shoulders --timing-only --profile High --condition rain --cpu-workers 3 --repeat 2 --output "$out/loaded"
+for profile in M4 High; do
+    for take in 1 2; do
+        modes="original release"
+        if [ "$take" = 2 ]; then modes="release original"; fi
+        for mode in $modes; do
+            python3 -B capture-g56.py "$out/perf-$profile-$mode-$take" --timing --profile "$profile" --mode "$mode" --before "$out/High-day/views.csv"
+        done
+    done
+done
+for mode in original release; do
+    flags=()
+    if [ "$mode" = original ]; then flags=(--original-river); fi
+    python3 -B capture-g1.py --shoulders --timing-only --profile High --condition rain "${flags[@]}" --output "$out/diag-$mode-rain/run-01"
+done
+for mode in original release; do
+    flags=()
+    if [ "$mode" = original ]; then flags=(--original-river); fi
+    python3 -B capture-g1.py --shoulders --timing-only --profile High --condition rain --gpu-stats "${flags[@]}" --output "$out/prof-$mode-rain/run-01"
+done
+for mode in original release; do
+    flags=()
+    if [ "$mode" = original ]; then flags=(--original-river); fi
+    python3 -B capture-g1.py --shoulders --timing-only --profile High --condition rain --cpu-workers 3 --gpu-stats "${flags[@]}" --output "$out/loaded-profile-$mode-rain/run-01"
+done
+```
+
+Repeat the High rain timing diagnostic with release first and fresh `run-02` folders. Compare each standard and loaded `frames.csv` with its G55 condition, profile and take. Exclude only `ms` and `peak_bytes`. Compare the subset with nonempty `shot` separately. Keep the first result, repeats and failed launches. Local timings cover frames 13–32 of the first eight 36-frame holds. Check the log for effects changes and repeat affected comparisons in fresh folders.
+
+For the M4 sunset comparison, run the timing command below with the G55 package, then G56 with `--original-river`, then G56 with both layers enabled. Reverse that order in separate folders for take two. Repeat the same sequence for High daylight memory with `--profile High --condition day`. For the additional loaded comparison keep three workers running across the G55, G56 off and G56 on High rain passes using one `background_work` context from `capture-g1.py`. Set `DHAKA_MAC_STAGE` for each build and pass `original_river=True` to `capture` only in the off run. Check the apartment exit at frame 267 and retain stalls outside the engine profile.
+
+```sh
+python3 -B capture-g1.py --shoulders --timing-only --profile M4 --condition sunset --output "$out/diag-release-sunset/run-01"
+```
+
 ### G55 Northern approaches
 
 [Compare the 26 views](../docs/g55/index.html) and [read the district decisions](../docs/g55/README.md). Use `-DhakaOriginalPlanting` to remove the Uttara rail and flysheets. Use `-DhakaOriginalHighway` to remove the Tongi barrier and restore the previous shops. Both together restore the G54 appearance. Only `-DhakaG55 -DhakaNorthernStudy` adds the other sixteen districts' proposed covers. The switches change rendering and carry no save state.
