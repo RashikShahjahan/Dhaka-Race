@@ -1,0 +1,4 @@
+series,take,profile,condition,frame,leg,ms
+G46 follow-up,run-01,High,rain,270,gate,54.4464
+G47 loaded CSV,run-02,High,rain,1774,done,58.7445
+G47 four-worker stress,run-02,High,rain,267,apartment,50.2252

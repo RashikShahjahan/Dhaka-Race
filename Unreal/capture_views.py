@@ -49,7 +49,7 @@ def district_records(log, identity=None, series='G15'):
     return rows
 
 
-def capture(out, name, flags, shots, profile='High'):
+def capture(out, name, flags, shots, profile='High', *, engine_csv=False):
     print(name, flush=True)
     with tempfile.TemporaryDirectory(dir=CONTAINER, prefix='views-') as userdir:
         command = [str(ROOT / 'PlayPackaged.command'), f'-UserDir={userdir}', *flags, f'-DhakaProfile={profile}',
@@ -86,6 +86,11 @@ def capture(out, name, flags, shots, profile='High'):
                 raise ValueError(f'Preview wrote a save. See {log}')
         if '-DhakaG8Motion' in flags:
             shots = [f'Motion/{path.stem}' for path in sorted((Path(userdir) / 'Saved/Motion').glob('Frame-*.png'))]
+        if engine_csv:
+            profiles = list((Path(userdir) / 'Saved/Profiling/CSV').glob('Profile*.csv'))
+            if len(profiles) != 1 or list((Path(userdir) / 'Saved').glob('G46-*.png')):
+                raise ValueError(f'Expected one timing CSV and no G46 screenshots in {log}')
+            shutil.move(profiles[0], out / 'engine.csv')
         for shot in shots:
             path = Path(userdir) / 'Saved' / f'{shot}.png'
             with path.open('rb') as image:

@@ -1,0 +1,26 @@
+{
+  "first_tick": 1450,
+  "ticks": 160,
+  "first_replay_frame": 974,
+  "last_replay_frame": 1133,
+  "package_sha256": {
+    "G35": {
+      "DhakaLife": "60feb808698217755b1f0cf97c791ba342abc58e0f72210367699e4d1feaf9fb",
+      "Dhaka.dhk": "2a8dbb94abb85f4fe5fad258b78fda1b0f8513fe8821a3ed67b9a233e624e094",
+      "DhakaLife-Mac.pak": "bacff388dcd554302ccd74b0eced3b2cde6bae471d5f90af79f7e8689e8ae48c",
+      "DhakaLife-Mac.ucas": "51e46c00421d0438feb8519cbe32ea97587514f4105bae35bf0b6cf46fe30497",
+      "DhakaLife-Mac.utoc": "b8682c051266b2a373ac710d4135180054481b579ddc73f52183743cd07ed0b9",
+      "global.ucas": "f152297d40d7e18a6cb0293ad2c3ecfad20f3cafdba899ccf4aa8c103ebb6857",
+      "global.utoc": "d8a22d7476cc23c337df04cb8ddf748f0dbcd5a475677c82483fb170c86e706c"
+    },
+    "G47": {
+      "DhakaLife": "a32c6315fe1a128a7dbcf1153df5b97a5e620b6a2c88756f83127bf705cc4d67",
+      "Dhaka.dhk": "22ba5152cd7b0b9c7c189aa6a807152361643fcc9f7a8173f336e2ac66c70f64",
+      "DhakaLife-Mac.pak": "cdffa14100dcb86ba38d85b017b106f41282e59bda8c8942f511713878212b1c",
+      "DhakaLife-Mac.ucas": "0644a9d311642786ac5bc4ea65d982cadf00b9fc840057dab7da284684ef9f1a",
+      "DhakaLife-Mac.utoc": "b4110115560afb7d3c23e6abca8079cb679a17657853870a7734833f8bf39231",
+      "global.ucas": "f152297d40d7e18a6cb0293ad2c3ecfad20f3cafdba899ccf4aa8c103ebb6857",
+      "global.utoc": "d8a22d7476cc23c337df04cb8ddf748f0dbcd5a475677c82483fb170c86e706c"
+    }
+  }
+}

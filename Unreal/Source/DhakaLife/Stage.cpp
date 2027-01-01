@@ -1,4 +1,5 @@
 #include "Stage.h"
+#include "Algo/Count.h"
 #include "VehicleArt.h"
 #include "ProfilingDebugging/CsvProfiler.h"
 #include "CastPortrait.h"
@@ -6,6 +7,8 @@
 #include "StreetContact.h"
 #include "StreetDetail.h"
 #include "Misc/App.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "RHITypes.h"
 #include "RoomLayout.h"
 #include "Serving.h"
@@ -27,7 +30,9 @@
 #include "MeshDescriptionBuilder.h"
 #include "MeshUVChannelInfo.h"
 #include "ProceduralMeshComponent.h"
+#include "Rendering/SkeletalMeshRenderData.h"
 #include "StaticMeshAttributes.h"
+#include "StaticMeshResources.h"
 
 namespace
 {
@@ -1009,6 +1014,71 @@ void FDhakaStage::Consume()
             M.Instances->RemoveInstances(Removed, true);
         }
         Swap(M.Previous, M.Transforms);
+    }
+    static const bool PilotGeometry = FParse::Param(FCommandLine::Get(), TEXT("DhakaPilotGeometry"));
+    if (StreetPass == 46 && PilotGeometry && !Game.quit)
+    {
+        // Count staged mesh sections whose bounds intersect the main camera.
+        // Occlusion, GPU instance rejection, extra passes and weather are outside this count.
+        const auto& View = Game.scene.camera;
+        const FVector Eye = Axis(View.Position) * 100;
+        const FVector Forward = Axis(View.Forward), Up = Axis(View.Up);
+        const FVector Right = FVector::CrossProduct(Forward, Up);
+        const double Vertical = FMath::Tan(FMath::DegreesToRadians(View.Fov * .5));
+        const double Horizontal = Vertical * Input.Width / Input.Height;
+        const double VerticalRadius = FMath::Sqrt(1 + Vertical * Vertical);
+        const double HorizontalRadius = FMath::Sqrt(1 + Horizontal * Horizontal);
+        auto InView = [&](const FBoxSphereBounds& Bounds)
+        {
+            const FVector Offset = Bounds.Origin - Eye;
+            const double Depth = FVector::DotProduct(Offset, Forward);
+            return Depth >= -Bounds.SphereRadius &&
+                FMath::Abs(FVector::DotProduct(Offset, Up)) <= Depth * Vertical + Bounds.SphereRadius * VerticalRadius &&
+                FMath::Abs(FVector::DotProduct(Offset, Right)) <= Depth * Horizontal + Bounds.SphereRadius * HorizontalRadius;
+        };
+        int32 Sections = 0, Triangles = 0;
+        for (auto& Pair : Meshes)
+        {
+            auto& Mesh = Pair.Value;
+            if (Mesh.Instances && !Mesh.Previous.IsEmpty())
+            {
+                const UStaticMesh* Asset = Mesh.Instances->GetStaticMesh();
+                const auto& LOD = Asset->GetRenderData()->LODResources[0];
+                const auto Bounds = Asset->GetBounds();
+                const int32 Visible = Algo::CountIf(Mesh.Previous, [&](const FTransform& Instance)
+                {
+                    return InView(Bounds.TransformBy(Instance));
+                });
+                if (Visible)
+                {
+                    Sections += LOD.Sections.Num();
+                    Triangles += int32(LOD.GetNumTriangles()) * Visible;
+                }
+            }
+            for (int32 Index = 0; Index < Mesh.Drawn; ++Index)
+            {
+                auto* Part = Mesh.Pool[Index];
+                if (const auto* Section = Part->GetProcMeshSection(0); Section && InView(Part->Bounds))
+                {
+                    ++Sections;
+                    Triangles += Section->ProcIndexBuffer.Num() / 3;
+                }
+            }
+        }
+        for (const auto& [Key, Person] : People)
+        {
+            const auto* Mesh = Person.Mesh;
+            const auto* Data = Mesh->GetSkeletalMeshRenderData();
+            const int32 LOD = Mesh->GetPredictedLODLevel();
+            if (Data && Data->LODRenderData.IsValidIndex(LOD) && InView(Mesh->Bounds))
+                for (const auto& Section : Data->LODRenderData[LOD].RenderSections)
+                {
+                    ++Sections;
+                    Triangles += Section.NumTriangles;
+                }
+        }
+        CSV_CUSTOM_STAT_GLOBAL(DhakaFrustumSections, Sections, ECsvCustomStatOp::Set);
+        CSV_CUSTOM_STAT_GLOBAL(DhakaFrustumTriangles, Triangles, ECsvCustomStatOp::Set);
     }
     {
         CSV_SCOPED_TIMING_STAT_GLOBAL(DhakaWeather);

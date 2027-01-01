@@ -1,0 +1,242 @@
+--- a/Unreal/Source/DhakaLife/DhakaMode.cpp
++++ b/Unreal/Source/DhakaLife/DhakaMode.cpp
+@@ -16,6 +16,7 @@
+ #include "AudioDeviceManager.h"
+ #include "AudioMixerDevice.h"
+ #include "AssetCompilingManager.h"
++#include "ProfilingDebugging/CsvProfiler.h"
+ #include <filesystem>
+ #include <stdexcept>
+ #include "Camera/CameraActor.h"
+@@ -220,8 +221,28 @@
+ };
+ static constexpr int32 CrowdWarmup = 20, CrowdFrames = 120;
+
++static constexpr FStreetView PilotViews[] = {
++    {TEXT("Road 5 row"), 53, -12, .96f, -45, -7, 1.18f},
++    {TEXT("Tea corner"), 79.6f, 15, .53f, 84, -4, .71f},
++    {TEXT("Johnson Road"), 1174, 9677, .70f, 178, -9, .88f, true},
++    {TEXT("At the turn"), 1155, 9692, .65f, -85, -9, .60f, true},
++    {TEXT("Into the lane"), 1121, 9694, .62f, -90, -9, .60f, true},
++    {TEXT("Back to Johnson"), 1149, 9692, .62f, 85, -8, .77f, true},
++    {TEXT("Mirpur junction"), -3170, -719, .74f, 159, -11, .88f, true},
++    {TEXT("Mirpur 11 lane"), -2828, -1980, .33f, 74, -6, .55f, true},
++    {TEXT("New Market"), -1717, 7324, .53f, -103, -4, .76f, true},
++    {TEXT("Karwan Bazar"), -611.5f, 5337, .48f, 48, -5, .76f, true},
++    {TEXT("Motijheel front"), 2180, 7892, .79f, 9, -17, .75f, true},
++    {TEXT("Motijheel back"), 2195, 7875, .81f, -132, -15, .83f, true},
++    {TEXT("Aftabnagar occupied"), 4603, 3824, .69f, -42, -8, .89f, true},
++    {TEXT("Aftabnagar open"), 4363, 3304, .37f, 90, 1, .76f, true},
++    {TEXT("Gulshan"), 1598.032f, 935.999f, 0.738f, 163, -5, .8f, true},
++    {TEXT("Hatirjheel"), 1189.354f, 3944.557f, 0.455f, -116, 4, .8f, true},
++};
++
+ static TConstArrayView<FStreetView> StreetPassViews(int32 Pass)
+ {
++    if (Pass == 46) return PilotViews;
+     if (Pass == 32) return CrowdViews;
+     if (Pass == 31) return NightViews;
+     if (Pass == 30) return WaterViews;
+@@ -358,7 +379,8 @@
+     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
+     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
+     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
+-    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG32")) ? 32 :
++    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG46")) ? 46 :
++                 FParse::Param(FCommandLine::Get(), TEXT("DhakaG32")) ? 32 :
+                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG31")) ? 31 :
+                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG30")) ? 30 :
+                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG22")) ? 22 :
+@@ -404,6 +426,25 @@
+                    SmokeFrame >= 0 ? "" : TCHAR_TO_UTF8(*(Saves / (FParse::Param(FCommandLine::Get(), TEXT("solo"))
+                                                            ? TEXT("Solo.sav") : TEXT("Native.sav")))),
+                    FParse::Param(FCommandLine::Get(), TEXT("home")));
++        if (StreetPass == 46 && FParse::Param(FCommandLine::Get(), TEXT("DhakaHideSigns")))
++        {
++            // Suppress lettering on the shared print atlas and each
++            // building's sign band, leaving the geometry and HUD alone.
++            for (auto& [Id, Mesh] : Game.city.meshes)
++            {
++                const int Model = Dhaka::streetModel(Id);
++                for (size_t I = 0; I < Mesh.uv.size(); ++I)
++                {
++                    auto& UV = Mesh.uv[I];
++                    if (Mesh.colors[I].A == 77 || (Model >= 1 && Model <= 16 && UV.X >= 0 &&
++                        UV.Y > (Model <= 4 ? .862f : .749f)))
++                    {
++                        UV = {-2, 0};
++                        Mesh.colors[I] = Dhaka::rgb(0x607877, 72);
++                    }
++                }
++            }
++        }
+         if (ReplayCondition.IsEmpty() && SmokeFrame >= 0 && !AudioSmoke)
+         {
+             UE_LOG(LogTemp, Display, TEXT("Dhaka smoke save folder %s"), *Saves);
+@@ -1046,6 +1087,7 @@
+ void FDhakaStage::Tick(float Dt)
+ {
+     const int32 ViewFrames = StreetPass == 32 ? CrowdWarmup + CrowdFrames : BuildingFrames;
++    static const bool PilotTiming = FParse::Param(FCommandLine::Get(), TEXT("DhakaPilotTiming"));
+     if (Failed)
+         return;
+     if (OnlineView)
+@@ -1111,6 +1153,13 @@
+                         Game.sim.clock = StreetPass == 32 ? (Index ? 1100 : 460) :
+                                          StreetPass == 31 ? NightMinutes[Index / 2] :
+                                          Minutes[Index / 2][ReplayCondition == TEXT("rain") ? 1 : 0];
++                        if (StreetPass == 46)
++                        {
++                            Game.sim.clock = ReplayCondition == TEXT("rain") ? 67210 : (Index == 8 || Index == 9) ? 805 : 480;
++                            Game.sim.fraction = 0;
++                            Game.sim.speed = 0;
++                            Game.scene.animations.clear();
++                        }
+                         Game.sim.weather = Dhaka::weatherAt(Game.sim.clock);
+                         Game.scene.seconds = StreetPass >= 18 ? 2.f : Index == 8 ? 3.69f : Index == 9 ? 1.12f : 0.f;
+                         if (StreetPass == 32)
+@@ -2714,6 +2763,11 @@
+             const auto& View = StreetPassViews(StreetPass)[ViewIndex];
+             Game.scene.view(Dhaka::at(View.Target(), View.Height),
+                             Game.avatar.yaw, View.Pitch, View.Size, false);
++            if (StreetPass == 46 && PilotTiming)
++            {
++                CSV_CUSTOM_STAT_GLOBAL(DhakaPilotView, ViewIndex + 1, ECsvCustomStatOp::Set);
++                CSV_CUSTOM_STAT_GLOBAL(DhakaPilotFrame, (SmokeFrame - 1) % ViewFrames + 1, ECsvCustomStatOp::Set);
++            }
+             const int32 TakeFrame = SmokeFrame - ViewIndex * ViewFrames - CrowdWarmup;
+             const bool RecordCrowd = StreetPass == 32 && TakeFrame > 0;
+             if (RecordCrowd || (StreetPass == 17 && SmokeFrame % ViewFrames == 0))
+@@ -2757,11 +2811,24 @@
+                         UE_LOG(LogTemp, Display, TEXT("G30 view %d depth %.2f cm streams %d"),
+                                Number, Depth, int32(Game.scene.runoff.size()));
+                     }
++                    if (StreetPass == 46)
++                    {
++                        const auto& Draws = Game.scene.draws;
++                        const auto CastCount = std::count_if(Draws.begin(), Draws.end(), [](const Dhaka::Draw& D)
++                        {
++                            return D.character && D.actorKey.first != Dhaka::Role::Player;
++                        });
++                        UE_LOG(LogTemp, Display, TEXT("G46 view %d people %d loading 0 area %s"), Number,
++                               int32(CastCount), UTF8_TO_TCHAR(Game.city.areaName(View.Target()).c_str()));
++                        if (PilotTiming)
++                            UE_LOG(LogTemp, Display, TEXT("G47 lens %d up %.6f %.6f %.6f fov %.6f"), Number,
++                                   C.Up.X, C.Up.Y, C.Up.Z, C.Fov);
++                    }
+                     UE_LOG(LogTemp, Display, TEXT("District %s frame %d minute %d rain %.3f traffic %d eye %.5f %.5f %.5f forward %.5f %.5f %.5f"),
+                            View.Name, Number, Game.sim.clock, Game.sim.weather.rain, int32(Game.transport.traffic.size()),
+                            C.Position.X, C.Position.Y, C.Position.Z, C.Forward.X, C.Forward.Y, C.Forward.Z);
+                 }
+-                if (StreetPass != 32)
++                if (StreetPass != 32 && !(StreetPass == 46 && PilotTiming))
+                     FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / File, false, false);
+             }
+         }
+--- a/Unreal/Source/DhakaLife/Navigation.cpp
++++ b/Unreal/Source/DhakaLife/Navigation.cpp
+@@ -3,6 +3,9 @@
+ #include <span>
+ #include <stdexcept>
+ #include <unordered_set>
++#if defined(WITH_ENGINE) && WITH_ENGINE
++#include "ProfilingDebugging/CsvProfiler.h"
++#endif
+
+ namespace Dhaka
+ {
+@@ -291,6 +294,10 @@
+
+ void City::roadMesh(Block& b)
+ {
++#if defined(WITH_ENGINE) && WITH_ENGINE
++    CSV_SCOPED_TIMING_STAT_GLOBAL(DhakaBuildRoadTile);
++    CSV_CUSTOM_STAT_GLOBAL(DhakaRoadTiles, 1, ECsvCustomStatOp::Accumulate);
++#endif
+     b.road = nextRoad++;
+     auto& mesh = meshes[b.road];
+     const auto vertices = b.ownedEdges.size() * 32;
+--- a/Unreal/Source/DhakaLife/Stage.cpp
++++ b/Unreal/Source/DhakaLife/Stage.cpp
+@@ -1,4 +1,9 @@
+ #include "Stage.h"
++#include "StaticMeshResources.h"
++#include "Rendering/SkeletalMeshRenderData.h"
++#include "Misc/Parse.h"
++#include "Misc/CommandLine.h"
++#include "Algo/Count.h"
+ #include "ProfilingDebugging/CsvProfiler.h"
+ #include "CastPortrait.h"
+ #include "Apartment.h"
+@@ -964,6 +969,71 @@
+         }
+         Swap(M.Previous, M.Transforms);
+     }
++    static const bool PilotGeometry = FParse::Param(FCommandLine::Get(), TEXT("DhakaPilotGeometry"));
++    if (StreetPass == 46 && PilotGeometry && !Game.quit)
++    {
++        // Count staged mesh sections whose bounds intersect the main camera.
++        // Occlusion, GPU instance rejection, extra passes and weather are outside this count.
++        const auto& View = Game.scene.camera;
++        const FVector Eye = Axis(View.Position) * 100;
++        const FVector Forward = Axis(View.Forward), Up = Axis(View.Up);
++        const FVector Right = FVector::CrossProduct(Forward, Up);
++        const double Vertical = FMath::Tan(FMath::DegreesToRadians(View.Fov * .5));
++        const double Horizontal = Vertical * Input.Width / Input.Height;
++        const double VerticalRadius = FMath::Sqrt(1 + Vertical * Vertical);
++        const double HorizontalRadius = FMath::Sqrt(1 + Horizontal * Horizontal);
++        auto InView = [&](const FBoxSphereBounds& Bounds)
++        {
++            const FVector Offset = Bounds.Origin - Eye;
++            const double Depth = FVector::DotProduct(Offset, Forward);
++            return Depth >= -Bounds.SphereRadius &&
++                FMath::Abs(FVector::DotProduct(Offset, Up)) <= Depth * Vertical + Bounds.SphereRadius * VerticalRadius &&
++                FMath::Abs(FVector::DotProduct(Offset, Right)) <= Depth * Horizontal + Bounds.SphereRadius * HorizontalRadius;
++        };
++        int32 Sections = 0, Triangles = 0;
++        for (auto& Pair : Meshes)
++        {
++            auto& Mesh = Pair.Value;
++            if (Mesh.Instances && !Mesh.Previous.IsEmpty())
++            {
++                const UStaticMesh* Asset = Mesh.Instances->GetStaticMesh();
++                const auto& LOD = Asset->GetRenderData()->LODResources[0];
++                const auto Bounds = Asset->GetBounds();
++                const int32 Visible = Algo::CountIf(Mesh.Previous, [&](const FTransform& Instance)
++                {
++                    return InView(Bounds.TransformBy(Instance));
++                });
++                if (Visible)
++                {
++                    Sections += LOD.Sections.Num();
++                    Triangles += int32(LOD.GetNumTriangles()) * Visible;
++                }
++            }
++            for (int32 Index = 0; Index < Mesh.Drawn; ++Index)
++            {
++                auto* Part = Mesh.Pool[Index];
++                if (const auto* Section = Part->GetProcMeshSection(0); Section && InView(Part->Bounds))
++                {
++                    ++Sections;
++                    Triangles += Section->ProcIndexBuffer.Num() / 3;
++                }
++            }
++        }
++        for (const auto& [Key, Person] : People)
++        {
++            const auto* Mesh = Person.Mesh;
++            const auto* Data = Mesh->GetSkeletalMeshRenderData();
++            const int32 LOD = Mesh->GetPredictedLODLevel();
++            if (Data && Data->LODRenderData.IsValidIndex(LOD) && InView(Mesh->Bounds))
++                for (const auto& Section : Data->LODRenderData[LOD].RenderSections)
++                {
++                    ++Sections;
++                    Triangles += Section.NumTriangles;
++                }
++        }
++        CSV_CUSTOM_STAT_GLOBAL(DhakaFrustumSections, Sections, ECsvCustomStatOp::Set);
++        CSV_CUSTOM_STAT_GLOBAL(DhakaFrustumTriangles, Triangles, ECsvCustomStatOp::Set);
++    }
+     {
+         CSV_SCOPED_TIMING_STAT_GLOBAL(DhakaWeather);
+         DrawWeather();

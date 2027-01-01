@@ -3,6 +3,9 @@
 #include <span>
 #include <stdexcept>
 #include <unordered_set>
+#if defined(WITH_ENGINE) && WITH_ENGINE
+#include "ProfilingDebugging/CsvProfiler.h"
+#endif
 
 namespace Dhaka
 {
@@ -291,6 +294,10 @@ void PavementClipper::subtract(const Footprint& cut)
 
 void City::roadMesh(Block& b)
 {
+#if defined(WITH_ENGINE) && WITH_ENGINE
+    CSV_SCOPED_TIMING_STAT_GLOBAL(DhakaBuildRoadTile);
+    CSV_CUSTOM_STAT_GLOBAL(DhakaRoadTiles, 1, ECsvCustomStatOp::Accumulate);
+#endif
     b.road = nextRoad++;
     auto& mesh = meshes[b.road];
     const auto vertices = b.ownedEdges.size() * 32;

@@ -31,6 +31,9 @@ SHOULDER_SHOTS = ('portrait', 'apartment', 'door', 'stairs', *SHOTS[1:])
 ON_FOOT = frozenset(('gate', 'walk', 'handoff', 'corner', 'board', 'return'))
 OUTDOOR = ON_FOOT | {'drive'}
 ENGINE_TIMES = ('GameThreadTime', 'RenderThreadTime', 'GPUTime', 'GPU/ShadowDepths')
+DETAIL_TIMES = ('GameThread/DhakaDrawPerson', 'GameThread/DhakaWarmRoad', 'GameThread/DhakaBuildRoadTile',
+                'GameThread/DhakaReadGeometry', 'GameThread/DhakaCaptureMirror')
+DETAIL_COUNTS = ('DhakaSharedPoses', 'DhakaDeferredPoses', 'DhakaRoadTiles')
 
 
 def cpu_sample():
@@ -103,8 +106,9 @@ def stats(rows):
     times = [float(r['ms']) for r in rows if r['ms']]
     if not times or any(t <= 0 or not math.isfinite(t) for t in times):
         raise ValueError('Missing or invalid frame intervals')
-    return dict(samples=len(times), **percentiles(times),
-                max_ms=round(max(times), 2), stalls_over_50ms=sum(t > 50 for t in times))
+    return dict(samples=len(times), **percentiles(times), max_ms=round(max(times), 2),
+                over_16_67_ms=sum(t > 16.67 for t in times), over_33_33_ms=sum(t > 33.33 for t in times),
+                stalls_over_50ms=sum(t > 50 for t in times))
 
 
 def leg_stats(rows):
@@ -144,14 +148,14 @@ def engine_stats(path, rows):
             reader = csv.DictReader(file)
             if not set(fields).issubset(reader.fieldnames or []):
                 raise ValueError(f'Missing Unreal timing columns in {path}')
-            crowd = [key for key in ('GameThread/DhakaDrawPerson', 'DhakaSharedPoses')
-                     if key in reader.fieldnames]
+            detail_times = [key for key in DETAIL_TIMES if key in reader.fieldnames]
+            detail_counts = [key for key in DETAIL_COUNTS if key in reader.fieldnames]
             for frame, row in enumerate(reader, 1):
                 if row['FrameTime'] == 'FrameTime':  # repeated header, then metadata
                     break
                 if all(row[key] for key in fields):
                     sample = {key: float(row[key]) for key in fields}
-                    sample.update({key: float(row[key] or 0) for key in crowd})
+                    sample.update({key: float(row[key] or 0) for key in (*detail_times, *detail_counts)})
                     if all(math.isfinite(v) and v >= 0 for v in sample.values()):
                         engine[frame] = sample
     finally:
@@ -175,14 +179,24 @@ def engine_stats(path, rows):
                       **{key: percentiles(s[key] for s in samples) for key in ENGINE_TIMES})
             for leg, samples in sections.items()}
     for leg, samples in sections.items():
-        if 'GameThread/DhakaDrawPerson' in crowd:
-            legs[leg]['GameThread/DhakaDrawPerson'] = percentiles(s['GameThread/DhakaDrawPerson'] for s in samples)
-        if 'DhakaSharedPoses' in crowd:
+        for key in detail_times:
+            if key == 'GameThread/DhakaDrawPerson':
+                legs[leg][key] = percentiles(s[key] for s in samples)
+                continue
+            times = [sample[key] for sample in samples if sample[key] > 0]
+            legs[leg][key] = dict(active_frames=len(times), **percentiles([s[key] for s in samples]))
+            if times:
+                legs[leg][key]['active'] = percentiles(times)
+        if 'DhakaSharedPoses' in detail_counts:
             legs[leg]['shared_walkers_median'] = statistics.median(s['DhakaSharedPoses'] for s in samples)
+        for key in detail_counts:
+            legs[leg][key] = sum(sample[key] for sample in samples)
     # Pool individual aligned samples so short legs don't outweigh the drive.
     shadow = [sample['GPU/ShadowDepths'] for leg, samples in sections.items()
               if leg in OUTDOOR for sample in samples]
-    result = dict(frame_offset=offset, median_error_ms=round(error, 4), legs=legs)
+    spikes = [dict(frame=frame, leg=leg, ms=ms, **engine[frame + offset])
+              for frame, leg, ms in timed if ms > 50 and frame + offset in engine]
+    result = dict(frame_offset=offset, median_error_ms=round(error, 4), legs=legs, aligned_stalls=spikes)
     if shadow:
         result['outdoor_shadow_depth'] = dict(samples=len(shadow), **percentiles(shadow))
     return result
@@ -218,7 +232,7 @@ def baseline_changes(views, condition):
     return changes
 
 
-def summarize(folder, profile, condition, shoulders=False, gate_walk=False):
+def summarize(folder, profile, condition, shoulders=False, gate_walk=False, *, timing_only=False):
     log = (folder / 'game.log').read_text(errors='replace')
     hardware = re.search(r'G1 hardware (.+)', log)
     if 'LogTemp: Error:' in log or not hardware or f'G1 complete {condition}, tea Tk ' not in log:
@@ -236,7 +250,9 @@ def summarize(folder, profile, condition, shoulders=False, gate_walk=False):
         expected = ('apartment', 'turn', 'gate', 'neighbour', *SHOTS[2:], 'return')
     if tuple(r['shot'] for r in views) != expected:
         raise ValueError('Missing or duplicate checkpoints')
-    for shot in expected:
+    if timing_only and any(folder.glob('*.png')):
+        raise ValueError('Timing-only replay wrote screenshots. Rebuild the Mac package.')
+    for shot in (() if timing_only else expected):
         with (folder / f'{shot}.png').open('rb') as image:
             header = image.read(24)
         if header[:8] != b'\x89PNG\r\n\x1a\n' or struct.unpack('>II', header[16:24]) != (1440, 900):
@@ -271,7 +287,8 @@ def summarize(folder, profile, condition, shoulders=False, gate_walk=False):
 
 
 def capture(folder, profile, condition, shoulders=False, originals=False, gpu_stats=False, audio=False,
-            full_poses=False, showcase=None, fixed_shoulder=None, hud=False, stream=None, gate_walk=False):
+            full_poses=False, showcase=None, fixed_shoulder=None, hud=False, stream=None, gate_walk=False,
+            *, timing_only=False):
     # The signed Mac game can only write inside its own app container.
     container = Path.home() / 'Library/Containers/com.YourCompany.DhakaLife/Data/Library/Application Support/Epic/DhakaLife'
     container.mkdir(parents=True, exist_ok=True)
@@ -304,6 +321,8 @@ def capture(folder, profile, condition, shoulders=False, originals=False, gpu_st
             command.append('-DhakaOriginals')
         if full_poses:
             command.append('-DhakaFullPoses')
+        if timing_only:
+            command.append('-DhakaTimingOnly')
         if gpu_stats:
             frames = 1775 if condition == 'rain' else 1570
             command.extend(['-csvGpuStats', f'-csvCaptureFrames={frames}', '-csvCompression=0'])
@@ -424,6 +443,7 @@ def main():
     parser.add_argument('--full-poses', action='store_true', help='Disable the shared walker pose cache for comparison')
     parser.add_argument('--audio', action='store_true', help='Record the game mix and report its peak before WAV conversion')
     parser.add_argument('--gpu-stats', action='store_true', help='Save Unreal CPU and GPU timings by route section')
+    parser.add_argument('--timing-only', action='store_true', help='Record checkpoint rows without screenshot readback')
     parser.add_argument('--cpu-workers', type=int, choices=range(5), default=0,
                         help='Background compression threads. Use 3 for the standard load or 4 for extra contention')
     parser.add_argument('--repeat', type=int, default=1,
@@ -433,6 +453,8 @@ def main():
         parser.error('--repeat must be positive')
     if args.before and not args.before.is_dir():
         parser.error('--before must point to an existing capture directory')
+    if args.before and args.timing_only:
+        parser.error('--before uses checkpoint images. Compare raw timing-only frames separately.')
     base = ROOT / 'Saved' / ('G2' if args.shoulders else 'G1')
     base.mkdir(parents=True, exist_ok=True)
     out = args.output or Path(tempfile.mkdtemp(dir=base, prefix='run-'))
@@ -458,8 +480,8 @@ def run_replays(args, out):
             folder = out / f'{profile}-{condition}'
             print(folder.name, flush=True)
             capture(folder, profile, condition, args.shoulders, args.originals, args.gpu_stats, args.audio,
-                    args.full_poses)
-            result = summarize(folder, profile, condition, args.shoulders)
+                    args.full_poses, timing_only=args.timing_only)
+            result = summarize(folder, profile, condition, args.shoulders, timing_only=args.timing_only)
             if result['originals'] != args.originals:
                 raise ValueError('Unexpected character selection in game log')
             if result['full_poses'] != args.full_poses:
@@ -483,7 +505,7 @@ def run_replays(args, out):
                 print('Changed G1 checkpoints', result['baseline_changes'], flush=True)
             results.append(result)
             (out / 'summary.json').write_text(json.dumps(results, indent=2) + '\n')
-    if not args.profile:
+    if not args.profile and not args.timing_only:
         report(out, results, args.before)
 
 

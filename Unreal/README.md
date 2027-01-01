@@ -284,6 +284,46 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G47 pilot performance
+
+[Read the pilot measurements and rollout status](../docs/g47/README.md). Build a Mac Development package first. Set `DHAKA_MAC_STAGE` to an absolute staging directory to test a retained package. The launcher and package hash recorder use the same directory.
+
+From `Unreal`, record the fixed pilot cameras in fresh directories. Repeat on M4 and in rain. `--geometry` records camera-frustum counts in a separate process. The CSV keeps the first frames after each camera cut and a settled window.
+
+```sh
+python3 -B capture-g47.py Saved/G47/High-day --profile High --weather day
+python3 -B capture-g47.py Saved/G47/High-day-geometry --profile High --weather day --geometry
+python3 -B capture-g46.py Saved/G47/High-day-visual
+```
+
+Run the release timing matrix separately from the visual gallery. The timing-only flag preserves the replay checkpoint records and measurement windows while disabling screenshot readback. Use fresh directories for repeats and GPU diagnosis.
+
+```sh
+python3 -B capture-g1.py --shoulders --timing-only --repeat 2 --output Saved/G47/release
+python3 -B capture-g1.py --shoulders --timing-only --profile High --condition rain --cpu-workers 3 --repeat 2 --output Saved/G47/load
+python3 -B capture-g1.py --shoulders --timing-only --profile High --condition rain --cpu-workers 3 --gpu-stats --repeat 2 --output Saved/G47/load-csv
+```
+
+Use `--before` on `capture-g47.py` with a prior `report.json` from the same profile, weather and geometry mode. It checks the camera position, orientation, field of view and clock against the earlier run. The comparison records any traffic count separately. Both packages need the pilot capture and profiler hooks.
+
+To rebuild the historical control, run these commands from the repository root. The patch adds the pilot preview and measurements to G35. The scratch tree keeps the G35 city, art sources and gameplay.
+
+```sh
+project_root="$PWD"
+g35_scratch=$(mktemp -d /private/tmp/dhaka-g35-g47.XXXXXXXX)
+git archive 902f86b1df0c90e0625c412a929073630c6f1226 Unreal Tools ATTRIBUTION.txt MODEL_CREDITS.md |
+    tar -xf - -C "$g35_scratch"
+(cd "$g35_scratch" && git apply "$project_root/docs/g47/g35-profiler.patch")
+(cd "$g35_scratch/Unreal" && bash build-mac.sh)
+"${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun \
+    -project="$g35_scratch/Unreal/DhakaLife.uproject" -platform=Mac -clientconfig=Development \
+    -build -cook -additionalcookeroptions=-SkipZenStore -stage -pak -package \
+    -NoDebugInfo -nocompileeditor -nop4 -unattended -UbtArgs=-MaxParallelActions=3
+codesign --verify --strict "$g35_scratch/Unreal/Saved/StagedBuilds/Mac/DhakaLife.app"
+```
+
+Set `DHAKA_MAC_STAGE` to `$g35_scratch/Unreal/Saved/StagedBuilds/Mac` for the G35 passes, then point it at the G47 stage and use those reports with `--before`. Keep the original G35 package hashes separate from the [instrumented rebuild record](../docs/g47/g35-rebuild.json).
+
 ### G46 street pilots
 
 [Open the street review](../docs/g46/README.md) for the comparison sets and the player tasks. The package uses the existing city and cooked assets. The capture studies a Karwan Bazar wholesale inset during the pilot. The `--original` control uses the existing window at the same camera. The `--lettering` control restores the street and bus lettering for comparison.

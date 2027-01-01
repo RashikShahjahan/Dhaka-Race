@@ -34,6 +34,7 @@ with patch.object(sys, 'path', [str(capture['ROOT']), *sys.path]):
     clothes = runpy.run_path(str(capture['ROOT'] / 'capture-g41.py'))
     people = runpy.run_path(str(capture['ROOT'] / 'capture-g40.py'))
     utilities = runpy.run_path(str(capture['ROOT'] / 'capture-g39.py'))
+    pilot = runpy.run_path(str(capture['ROOT'] / 'capture-g47.py'))
 
 
 class CaptureTest(unittest.TestCase):
@@ -274,12 +275,12 @@ class CaptureTest(unittest.TestCase):
             ('gate', ''), ('corner', '50'), ('board', '74'), ('dining', '115'), ('done', '150')])
         self.assertEqual(capture['outdoor_stats'](rows), {
             'samples': 100, 'median_ms': 18, 'p95_ms': 18, 'p99_ms': 50,
-            'max_ms': 74, 'stalls_over_50ms': 1,
+            'max_ms': 74, 'over_16_67_ms': 100, 'over_33_33_ms': 2, 'stalls_over_50ms': 1,
         })
         self.assertEqual(capture['stats'](rows)['stalls_over_50ms'], 3)
         self.assertEqual(capture['outdoor_stats'](rows, on_foot=True), {
             'samples': 2, 'median_ms': 62, 'p95_ms': 74, 'p99_ms': 74,
-            'max_ms': 74, 'stalls_over_50ms': 1,
+            'max_ms': 74, 'over_16_67_ms': 2, 'over_33_33_ms': 2, 'stalls_over_50ms': 1,
         })
 
     def test_slow_frames_keep_bursts_and_shutdown_separate(self):
@@ -562,6 +563,27 @@ class CaptureTest(unittest.TestCase):
             self.assertEqual(walk['shared_walkers_median'], 32)
             self.assertEqual(walk['GameThread/DhakaDrawPerson'], dict(median_ms=1.4, p95_ms=1.6))
 
+    def test_pilot_profile_separates_camera_cut_and_settled_frames(self):
+        fields = ('DhakaPilotView', 'DhakaPilotFrame', *pilot['RENDER'], *pilot['RHI_COUNTS'],
+                  *pilot['FRUSTUM_COUNTS'], 'GameThread/DhakaDrawPerson', 'DhakaRoadTiles')
+        rows = [(view, frame, 15, 2, 0, 0, 2000 + frame, 500000, 1, 3 if frame == 1 else '')
+                for view in pilot['CHECKS'] for frame in range(1, pilot['VIEW_FRAMES'] + 1)]
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'engine.csv'
+            with path.open('w', newline='') as stream:
+                csv.writer(stream).writerows([fields, *rows, fields])
+            report = pilot['read_profile'](path, capture['percentiles'], geometry=True)['Mirpur junction']
+            self.assertEqual(report['render']['GPU/ShadowDepths']['samples'], 20)
+            self.assertEqual(report['frustum']['DhakaFrustumSections']['median'], 2022.5)
+            self.assertIsNone(report['rhi']['RHI/DrawCalls'])
+            self.assertEqual(report['cut']['DhakaRoadTiles']['total'], 3)
+            self.assertEqual(report['settled']['DhakaRoadTiles']['total'], 0)
+            self.assertIn('GameThread/DhakaBuildRoadTile', report['missing_counters'])
+            with path.open('w', newline='') as stream:
+                csv.writer(stream).writerows([fields, *rows[1:]])
+            with self.assertRaisesRegex(ValueError, 'Incomplete timing window'):
+                pilot['read_profile'](path, capture['percentiles'])
+
     def test_gpu_stats_capture(self):
         header = 'EVENTS,FrameTime,GameThreadTime,RenderThreadTime,GPUTime,GPU/ShadowDepths\n'
         # Two startup rows, an oversized event, a missing sample and a short tail.
@@ -651,7 +673,7 @@ class CaptureTest(unittest.TestCase):
         rows.extend([{'ms': ''}, {'ms': '50.01'}])
         self.assertEqual(capture['stats'](rows), {
             'samples': 20, 'median_ms': 10.5, 'p95_ms': 19,
-            'max_ms': 50.01, 'stalls_over_50ms': 1,
+            'max_ms': 50.01, 'over_16_67_ms': 4, 'over_33_33_ms': 1, 'stalls_over_50ms': 1,
         })
         for value in ('', '0', 'nan', 'inf'):
             with self.assertRaises(ValueError):
@@ -663,7 +685,8 @@ class CaptureTest(unittest.TestCase):
         legs = capture['leg_stats'](rows)
         self.assertEqual(list(legs), ['corner', 'drive'])
         self.assertEqual(legs['corner'], dict(samples=2, median_ms=56.5, p95_ms=103,
-                                              max_ms=103, stalls_over_50ms=1, worst_frame=4))
+                                              max_ms=103, over_16_67_ms=1, over_33_33_ms=1,
+                                              stalls_over_50ms=1, worst_frame=4))
         self.assertEqual(legs['drive']['stalls_over_50ms'], 0)
 
     def test_shoulder_checkpoints(self):

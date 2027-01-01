@@ -4,6 +4,7 @@ from collections import Counter
 import csv
 import hashlib
 import json
+import os
 from pathlib import Path
 import runpy
 import shutil
@@ -24,7 +25,7 @@ def digest(path):
 
 
 def build_id():
-    stage = ROOT / 'Saved/StagedBuilds/Mac'
+    stage = Path(os.environ.get('DHAKA_MAC_STAGE', ROOT / 'Saved/StagedBuilds/Mac'))
     files = [stage / 'DhakaLife.app/Contents/MacOS/DhakaLife', stage / 'DhakaLife/Content/Runtime/Dhaka.dhk',
              *sorted((stage / 'DhakaLife/Content/Paks').glob('*.*'))]
     return {file.name: digest(file) for file in files}

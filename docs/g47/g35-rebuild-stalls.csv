@@ -1,0 +1,14 @@
+profile_condition,take,frame,leg,ms,game_ms,render_ms,gpu_ms,shadow_ms,person_ms,road_ms
+High-rain,first,270,gate,54.3903,,,,,,
+High-rain,first,551,corner,101.3545,,,,,,
+High-rain,first,552,corner,99.761,,,,,,
+High-rain,first,556,corner,114.0007,,,,,,
+High-rain,first,560,corner,59.6601,,,,,,
+High-rain,first,561,corner,54.1666,,,,,,
+High-rain,first,566,corner,92.6789,,,,,,
+High-rain,repeat,270,gate,57.1427,,,,,,
+High-rain,engine CSV,1130,drive,50.4405,14.0218,50.5258,25.5023,1.5006,2.3935,0.0
+High-rain,engine CSV,1135,drive,51.8415,11.2337,58.8474,36.1472,1.4666,2.2103,0.0
+High-rain,engine CSV,1163,drive,62.3757,6.9117,81.1645,50.1527,1.9412,1.014,0.0
+High-rain,engine CSV,1172,drive,57.8084,8.8432,58.009,28.937,1.9712,1.2437,0.0
+High-rain,engine CSV,1774,done,65.9821,,,,,,

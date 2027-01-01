@@ -1,0 +1,36 @@
+{
+  "source_commit": "902f86b1df0c90e0625c412a929073630c6f1226",
+  "patch_sha256": "ec6e496dc0973c32a7b2f9c1a7162b5a08204914a1ae8d30d0f755921655c077",
+  "mac_development_arch": "arm64",
+  "unreal": "5.9",
+  "xcode": [
+    "Xcode 27.3",
+    "Build version 27C47"
+  ],
+  "tracked_content_verified": 91,
+  "generated_cast_meshes": 58,
+  "strict_signature_verified": true,
+  "original_package_sha256": {
+    "DhakaLife": "60feb808698217755b1f0cf97c791ba342abc58e0f72210367699e4d1feaf9fb",
+    "Dhaka.dhk": "2a8dbb94abb85f4fe5fad258b78fda1b0f8513fe8821a3ed67b9a233e624e094",
+    "DhakaLife-Mac.pak": "bacff388dcd554302ccd74b0eced3b2cde6bae471d5f90af79f7e8689e8ae48c",
+    "DhakaLife-Mac.ucas": "51e46c00421d0438feb8519cbe32ea97587514f4105bae35bf0b6cf46fe30497",
+    "DhakaLife-Mac.utoc": "b8682c051266b2a373ac710d4135180054481b579ddc73f52183743cd07ed0b9",
+    "global.ucas": "f152297d40d7e18a6cb0293ad2c3ecfad20f3cafdba899ccf4aa8c103ebb6857",
+    "global.utoc": "d8a22d7476cc23c337df04cb8ddf748f0dbcd5a475677c82483fb170c86e706c"
+  },
+  "instrumented_rebuild_package_sha256": {
+    "DhakaLife": "719aa0024593493eaca906b2ac083b5713410c0aea8cb2d0f006e3b549cabfab",
+    "Dhaka.dhk": "2a8dbb94abb85f4fe5fad258b78fda1b0f8513fe8821a3ed67b9a233e624e094",
+    "DhakaLife-Mac.pak": "f5476b2821c0a87877de0bc64484a193b87081a1e2f1fd5358771fb67e4cf49f",
+    "DhakaLife-Mac.ucas": "afd5eb6652816c467bdded5e4abb135134449ca91b773f4d5e8c9c315b0056bb",
+    "DhakaLife-Mac.utoc": "25df3a093d04195e58c86f4a999ad9cca79d2360abfaa43c2bd6ea9ff5c196b6",
+    "global.ucas": "f152297d40d7e18a6cb0293ad2c3ecfad20f3cafdba899ccf4aa8c103ebb6857",
+    "global.utoc": "d8a22d7476cc23c337df04cb8ddf748f0dbcd5a475677c82483fb170c86e706c"
+  },
+  "original_components_matching": [
+    "Dhaka.dhk",
+    "global.ucas",
+    "global.utoc"
+  ]
+}

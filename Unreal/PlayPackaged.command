@@ -1,7 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
-game="$PWD/Saved/StagedBuilds/Mac/DhakaLife.app/Contents/MacOS/DhakaLife"
+stage="${DHAKA_MAC_STAGE:-$PWD/Saved/StagedBuilds/Mac}"
+game="$stage/DhakaLife.app/Contents/MacOS/DhakaLife"
 if [[ ! -x "$game" ]]; then
     echo "Run ./build-mac.sh --package from Unreal to build the Mac game first." >&2
     exit 1

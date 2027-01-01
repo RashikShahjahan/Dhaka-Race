@@ -17,6 +17,7 @@
 #include "AudioDeviceManager.h"
 #include "AudioMixerDevice.h"
 #include "AssetCompilingManager.h"
+#include "ProfilingDebugging/CsvProfiler.h"
 #include <filesystem>
 #include <stdexcept>
 #include "Camera/CameraActor.h"
@@ -1462,6 +1463,7 @@ void FDhakaStage::ApplyDisplaySettings()
 void FDhakaStage::Tick(float Dt)
 {
     const int32 ViewFrames = StreetPass == 32 ? CrowdWarmup + CrowdFrames : BuildingFrames;
+    static const bool PilotTiming = FParse::Param(FCommandLine::Get(), TEXT("DhakaPilotTiming"));
     if (Failed)
         return;
     if (OnlineView)
@@ -3201,6 +3203,11 @@ void FDhakaStage::Tick(float Dt)
             bool LoadingBay = false;
             if (StreetPass == 46)
             {
+                if (PilotTiming)
+                {
+                    CSV_CUSTOM_STAT_GLOBAL(DhakaPilotView, ViewIndex + 1, ECsvCustomStatOp::Set);
+                    CSV_CUSTOM_STAT_GLOBAL(DhakaPilotFrame, (SmokeFrame - 1) % ViewFrames + 1, ECsvCustomStatOp::Set);
+                }
                 if (ViewIndex == 9 && !FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginalPilot")))
                     LoadingBay = PilotLoadingBay(Game.scene);
                 // Live bus destinations are generated after the baked signs
@@ -3323,12 +3330,15 @@ void FDhakaStage::Tick(float Dt)
                         });
                         UE_LOG(LogTemp, Display, TEXT("G46 view %d people %d loading %d area %s"),
                                Number, int32(VisibleCast), int32(LoadingBay), UTF8_TO_TCHAR(Game.city.areaName(View.Target()).c_str()));
+                        if (PilotTiming)
+                            UE_LOG(LogTemp, Display, TEXT("G47 lens %d up %.6f %.6f %.6f fov %.6f"), Number,
+                                   C.Up.X, C.Up.Y, C.Up.Z, C.Fov);
                     }
                     UE_LOG(LogTemp, Display, TEXT("District %s frame %d minute %d rain %.3f traffic %d eye %.5f %.5f %.5f forward %.5f %.5f %.5f"),
                            View.Name, Number, Game.sim.clock, Game.sim.weather.rain, int32(Game.transport.traffic.size()),
                            C.Position.X, C.Position.Y, C.Position.Z, C.Forward.X, C.Forward.Y, C.Forward.Z);
                 }
-                if (StreetPass != 32 && !Film)
+                if (StreetPass != 32 && !Film && !(StreetPass == 46 && PilotTiming))
                     FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / File, StreetPass == 45 && View.Shoulder, false);
             }
         }
@@ -3466,7 +3476,7 @@ void FDhakaStage::RecordStreetFrame(double Start)
     const FString Shot = Replay.shot ? UTF8_TO_TCHAR(Replay.shot) : TEXT("");
     if (Replay.showcase && (!Replay.leftHandoff || Shot == TEXT("handoff")))
         FScreenshotRequest::RequestScreenshot(Folder / TEXT("motion.jpg"), false, false);
-    else if (Replay.shot && !Replay.showcase)
+    else if (Replay.shot && !Replay.showcase && !FParse::Param(FCommandLine::Get(), TEXT("DhakaTimingOnly")))
         FScreenshotRequest::RequestScreenshot(Folder / (Shot + TEXT(".png")), false, false);
     const auto& W = Game.sim.weather;
     const auto& C = Game.scene.camera;
