@@ -289,7 +289,8 @@ def summarize(folder, profile, condition, shoulders=False, gate_walk=False, *, t
 def capture(folder, profile, condition, shoulders=False, originals=False, gpu_stats=False, audio=False,
             full_poses=False, showcase=None, fixed_shoulder=None, hud=False, stream=None, gate_walk=False,
             *, timing_only=False, original_eastern=False, original_historic=False, original_northwest=False,
-            original_western=False, original_central=False, original_lakeside=False):
+            original_western=False, original_central=False, original_lakeside=False,
+            original_southeast=False):
     # The signed Mac game can only write inside its own app container.
     container = Path.home() / 'Library/Containers/com.YourCompany.DhakaLife/Data/Library/Application Support/Epic/DhakaLife'
     container.mkdir(parents=True, exist_ok=True)
@@ -320,6 +321,8 @@ def capture(folder, profile, condition, shoulders=False, originals=False, gpu_st
                 command.append('-DhakaReplayHUD')
         if originals:
             command.append('-DhakaOriginals')
+        if original_southeast:
+            command.extend(('-DhakaOriginalOffices', '-DhakaOriginalInterchange'))
         if original_lakeside:
             command.extend(('-DhakaOriginalLobbies', '-DhakaOriginalRail'))
         if original_central:
@@ -453,6 +456,7 @@ def main():
     parser.add_argument('--condition', choices=CONDITIONS)
     parser.add_argument('--shoulders', action='store_true', help='Use the playable shoulder camera and G2 checkpoints')
     parser.add_argument('--originals', action='store_true', help='Use the Studio heads in the same packaged build')
+    parser.add_argument('--original-southeast', action='store_true', help='Disable both G54 layers for comparison')
     parser.add_argument('--original-lakeside', action='store_true', help='Disable both G53 layers for comparison')
     parser.add_argument('--original-central', action='store_true', help='Disable both G52 layers for comparison')
     parser.add_argument('--original-western', action='store_true', help='Disable both G51 layers for comparison')
@@ -502,7 +506,7 @@ def run_replays(args, out):
                     args.full_poses, timing_only=args.timing_only, original_eastern=args.original_eastern,
                     original_historic=args.original_historic, original_northwest=args.original_northwest,
                     original_western=args.original_western, original_central=args.original_central,
-                    original_lakeside=args.original_lakeside)
+                    original_lakeside=args.original_lakeside, original_southeast=args.original_southeast)
             result = summarize(folder, profile, condition, args.shoulders, timing_only=args.timing_only)
             if result['originals'] != args.originals:
                 raise ValueError('Unexpected character selection in game log')

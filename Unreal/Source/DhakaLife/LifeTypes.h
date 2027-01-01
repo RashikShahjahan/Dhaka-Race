@@ -314,6 +314,8 @@ constexpr int SetbackSlab = 881;
 constexpr int FirstGate = 484, BalconyCage = 496, BalconyCloth = 497;
 constexpr int CounterShutter = 498;
 namespace EasternHomes { constexpr int Flysheet = 499, Vent = 598; }
+// 652 and 653 occupy the unused axle pair for the overhead wire (model 22).
+namespace Southeast { enum Module { Glass = 401, Shutters, Stand = 652, Shade }; }
 namespace Lakeside { enum Module { Tower = 403, Court, Reflectors }; }
 namespace Central { enum Module { Fence = 406, Fabrics, Loading, Repair }; }
 namespace Western { enum Module { GardenWall = 698, CornerShop, OpenSlab }; }
@@ -325,7 +327,8 @@ constexpr int FirstMarketSign = 416; // original old_0..3 artwork and counter go
 constexpr int MarketCode = 13; // DHK6 frontage codes 1..12 belong to apartment gates
 inline bool buildingModule(int id)
 {
-    return (id >= Lakeside::Tower && id <= Lakeside::Reflectors) ||
+    return id == Southeast::Glass || id == Southeast::Shutters || id == Southeast::Stand || id == Southeast::Shade ||
+           (id >= Lakeside::Tower && id <= Lakeside::Reflectors) ||
            (id >= Central::Fence && id <= Central::Repair) ||
            (id >= Western::GardenWall && id <= Western::OpenSlab) ||
            id == Northwest::Screen || id == Northwest::ApronMesh || id == Northwest::Soffit || id == Northwest::StairRoof ||

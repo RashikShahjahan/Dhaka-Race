@@ -284,6 +284,67 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G54 Centre and southeast
+
+[Compare the 24 views](../docs/g54/index.html) and [read the checks and exceptions](../docs/g54/README.md). In play, `-DhakaOriginalOffices` restores the Motijheel tower and service fronts. `-DhakaOriginalInterchange` removes the Jatrabari bay and the insert between the beams. Use both for the G53 appearance. Only the isolated `-DhakaG54 -DhakaSoutheastStudy` pass adds the proposals for the other twelve districts. Kamalapur stays unchanged in every mode. These are rendering switches with no save state.
+
+Build Mac Development Game and Editor. Use `bash build-mac.sh --package` or set `DHAKA_MAC_STAGE` to a strictly verified signed clone of G53 with the new Game executable. Verify both copies of the city and all five cooked files against G53. Use Bash from Unreal, new output directories and a space check before each pass. Complete captures and tests before measuring performance. The native tests check the fitting rules, each level of detail, clearance, prompts and paired walks. Views 22–24 follow the held GPO Road walk.
+
+```sh
+set -e
+python3 -B -m unittest discover -s Tests -p 'test_*.py'
+bash test-native.sh
+for suite in --g54 --g53 --g52 --g51 --g50 --g16 --g49 --g48 --g1 --g10 --g17 --g44 --traffic; do
+    bash test-native.sh "$suite"
+done
+
+out=Saved/SoutheastReview
+python3 -B capture-g54.py "$out/original" --mode original
+python3 -B capture-g54.py "$out/High-day" --before "$out/original/views.csv"
+python3 -B capture-g54.py "$out/study" --mode study --before "$out/High-day/views.csv"
+python3 -B capture-g54.py "$out/M4-day" --profile M4 --before "$out/High-day/views.csv"
+python3 -B capture-g54.py "$out/High-rain" --weather rain
+python3 -B capture-g54.py "$out/M4-rain" --profile M4 --weather rain --before "$out/High-rain/views.csv"
+for mode in original study; do
+    python3 -B capture-g54.py "$out/M4-$mode" --mode "$mode" --profile M4 --before "$out/M4-day/views.csv"
+done
+
+python3 -B capture-g1.py --shoulders --timing-only --repeat 2 --output "$out/timing"
+python3 -B capture-g1.py --shoulders --timing-only --profile High --condition rain --cpu-workers 3 --repeat 2 --output "$out/loaded"
+for profile in M4 High; do
+    for take in 1 2; do
+        modes="original release"
+        if [ "$take" = 2 ]; then modes="release original"; fi
+        for mode in $modes; do
+            python3 -B capture-g54.py "$out/perf-$profile-$mode-$take" --timing --profile "$profile" --mode "$mode" --before "$out/High-day/views.csv"
+        done
+    done
+done
+for mode in original release; do
+    flags=()
+    if [ "$mode" = original ]; then flags=(--original-southeast); fi
+    python3 -B capture-g1.py --shoulders --timing-only --profile High --condition rain "${flags[@]}" --output "$out/diag-$mode-rain/run-01"
+done
+for mode in original release; do
+    flags=()
+    if [ "$mode" = original ]; then flags=(--original-southeast); fi
+    python3 -B capture-g1.py --shoulders --timing-only --profile High --condition rain --gpu-stats "${flags[@]}" --output "$out/prof-$mode-rain/run-01"
+done
+for mode in original release; do
+    flags=()
+    if [ "$mode" = original ]; then flags=(--original-southeast); fi
+    python3 -B capture-g1.py --shoulders --timing-only --profile High --condition rain --cpu-workers 3 --gpu-stats "${flags[@]}" --output "$out/loaded-profile-$mode-rain/run-01"
+done
+```
+
+Repeat the High rain timing diagnostic with release first and fresh `run-02` folders. Compare each standard and loaded `frames.csv` with its G53 condition, profile and take. Exclude only `ms` and `peak_bytes`. Compare the subset with nonempty `shot` separately. Keep the first result, repeats and failed launches. Local timings cover frames 13–32 of the first eight 36-frame holds. Check the log for effects changes and repeat affected comparisons in fresh folders.
+
+To investigate the M4 sunset driving miss, set `DHAKA_MAC_STAGE` to each verified package in turn. Run the same command with the G53 package, then G54 with `--original-southeast`, then G54 with both layers enabled. Reverse the order on the second pass. Use separate output directories for all six runs. For the extra loaded comparison, keep the same three compression workers running through G53, G54 off and G54 on. The G54 report also retains High street pairs 3 through 5, with the release first in pairs 4 and 5.
+
+```sh
+python3 -B capture-g1.py --shoulders --timing-only --profile M4 --condition sunset --output "$out/diag-release-sunset/run-01"
+```
+
 ### G53 Offices, homes and lake
 
 [Compare the 24 views](../docs/g53/index.html) and [review the evidence and exceptions](../docs/g53/README.md). In normal play, `-DhakaOriginalLobbies` removes the setbacks, recessed lobbies and compound walls in Gulshan, Banani and Gulshan 1. `-DhakaOriginalRail` restores the paint on the Hatirjheel rail. Use both for the G52 appearance. Only `-DhakaG53 -DhakaLakesideStudy` adds proposals in the remaining 13 districts. Both switches are reversible and leave saves alone.

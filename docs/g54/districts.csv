@@ -1,0 +1,16 @@
+district,mode,towers,shutters,bays,decks,doors,centre_misses,all_seven_miss
+Arambagh,study,0,33,0,0,33,1,0
+Dholairpar,study,0,28,0,0,36,2,0
+Gulistan,study,0,13,0,0,23,1,0
+Jatrabari,release,0,0,1,25,1,0,0
+Kakrail,study,0,18,0,0,18,0,0
+Kamalapur,control,0,0,0,0,0,0,0
+Malibagh,study,0,55,0,0,64,3,0
+Matuail,study,0,62,0,0,75,2,0
+Motijheel,release,1,11,0,0,12,0,0
+Paltan,study,0,41,0,0,41,2,0
+Rayerbag,study,0,63,0,0,78,3,0
+Sayedabad,study,0,52,0,0,92,2,0
+Shahjahanpur,study,0,55,0,0,67,1,0
+Shanir Akhra,study,0,47,0,0,57,2,0
+Shantinagar,study,0,57,0,0,57,2,0

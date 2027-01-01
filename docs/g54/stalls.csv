@@ -1,0 +1,144 @@
+series,take,profile,condition,frame,leg,ms
+G54 standard,run-01,High,night,449,counter,51.349
+G54 standard,run-01,High,night,462,counter,50.6823
+G54 standard,run-01,High,rain,270,gate,66.0692
+G54 standard,run-01,High,rain,1489,drive,54.6735
+G54 standard,run-01,High,rain,1528,drive,53.922
+G54 standard,run-01,High,rain,1530,drive,74.0785
+G54 standard,run-01,High,rain,1531,return,70.2176
+G54 standard,run-01,High,rain,1539,return,210.0615
+G54 standard,run-01,High,rain,1660,return,59.4259
+G54 standard,run-01,M4,sunset,945,board,56.4422
+G54 standard,run-02,High,night,257,apartment,51.104
+G54 standard,run-02,High,night,269,gate,53.7769
+G54 standard,run-02,High,night,270,gate,60.3383
+G54 standard,run-02,High,night,271,gate,128.9113
+G54 standard,run-02,High,night,273,gate,139.7985
+G54 standard,run-02,High,night,471,counter,54.791
+G54 standard,run-02,High,night,486,counter,54.5361
+G54 standard,run-02,High,night,489,counter,52.6723
+G54 standard,run-02,High,night,490,counter,59.9665
+G54 standard,run-02,High,night,505,leave,55.4415
+G54 standard,run-02,High,night,506,leave,68.7961
+G54 standard,run-02,High,night,507,leave,59.2616
+G54 standard,run-02,High,night,762,corner,61.7761
+G54 standard,run-02,High,rain,1060,drive,66.2674
+G54 standard,run-02,High,rain,1061,drive,54.192
+G54 standard,run-02,High,rain,1063,drive,165.8047
+G54 standard,run-02,High,rain,1069,drive,159.1243
+G54 standard,run-02,High,rain,1074,drive,51.5559
+G54 standard,run-02,High,sunset,270,gate,52.1976
+G54 standard,run-02,M4,sunset,1081,drive,54.176
+G54 standard,run-02,M4,sunset,1082,drive,66.28
+G54 standard,run-02,M4,sunset,1084,drive,99.8183
+G54 standard,run-02,M4,sunset,1085,drive,70.3967
+G54 standard,run-02,M4,sunset,1087,drive,67.3868
+G54 standard,run-02,M4,sunset,1104,drive,51.2004
+G54 standard,run-02,M4,sunset,1106,drive,108.2193
+G54 standard,run-02,M4,sunset,1107,drive,72.8156
+G54 standard,run-02,M4,sunset,1109,drive,82.4771
+G54 standard,run-02,M4,sunset,1111,drive,192.6047
+G54 standard,run-02,M4,sunset,1113,drive,76.8243
+G54 standard,run-02,M4,sunset,1114,drive,55.442
+G54 standard,run-02,M4,sunset,1115,drive,94.4451
+G54 standard,run-02,M4,sunset,1125,drive,65.1393
+G54 loaded,run-01,High,rain,270,gate,63.7406
+G54 loaded,run-01,High,rain,322,walk,51.6553
+G54 loaded,run-01,High,rain,514,leave,61.077
+G54 loaded,run-01,High,rain,515,leave,53.221
+G54 loaded,run-01,High,rain,516,leave,50.7297
+G54 loaded,run-01,High,rain,518,leave,61.2323
+G54 loaded,run-01,High,rain,1221,drive,82.2636
+G54 loaded,run-02,High,rain,269,gate,67.6875
+G54 loaded,run-02,High,rain,694,corner,57.2904
+G54 loaded,run-02,High,rain,786,corner,122.2542
+G54 loaded,run-02,High,rain,832,board,55.7983
+G54 loaded,run-02,High,rain,852,board,56.4648
+G54 loaded,run-02,High,rain,858,board,73.6126
+G54 loaded,run-02,High,rain,859,board,59.1247
+G54 loaded,run-02,High,rain,863,board,64.6297
+G54 loaded,run-02,High,rain,871,board,134.7131
+G54 loaded,run-02,High,rain,878,board,80.3094
+G54 loaded,run-02,High,rain,879,board,118.1989
+G54 loaded,run-02,High,rain,886,board,63.2117
+G54 loaded,run-02,High,rain,897,board,51.8518
+G54 loaded,run-02,High,rain,961,board,57.4719
+G54 loaded,run-02,High,rain,1053,drive,52.6502
+G54 loaded,run-02,High,rain,1054,drive,56.3978
+G54 loaded,run-02,High,rain,1075,drive,101.5863
+G54 loaded,run-02,High,rain,1118,drive,56.3355
+G54 loaded,run-02,High,rain,1296,drive,64.6337
+G54 loaded,run-02,High,rain,1376,drive,59.9005
+G54 loaded,run-02,High,rain,1628,return,59.5053
+G54 loaded,run-02,High,rain,1640,return,55.5276
+G54 loaded profile original rain,run-01,High,rain,270,gate,61.803
+G54 loaded profile original rain,run-01,High,rain,1774,done,91.7179
+G54 loaded profile original rain,run-01,High,rain,1783,done,56.6744
+G54 loaded profile release rain,run-01,High,rain,1041,drive,53.2885
+G54 loaded profile release rain,run-01,High,rain,1102,drive,50.2567
+G54 loaded profile release rain,run-01,High,rain,1774,done,92.5382
+G54 profile original rain,run-01,High,rain,1774,done,70.176
+G54 profile release rain,run-01,High,rain,310,walk,106.1145
+G54 profile release rain,run-01,High,rain,311,walk,184.1312
+G54 profile release rain,run-01,High,rain,312,walk,178.7557
+G54 profile release rain,run-01,High,rain,313,walk,60.0267
+G54 profile release rain,run-01,High,rain,314,walk,127.9604
+G54 profile release rain,run-01,High,rain,316,walk,126.0764
+G54 profile release rain,run-01,High,rain,318,walk,128.488
+G54 profile release rain,run-01,High,rain,327,walk,56.4922
+G54 profile release rain,run-01,High,rain,786,corner,51.5241
+G53 loaded diagnostic baseline rain,run-01,High,rain,267,apartment,60.0744
+G53 loaded diagnostic baseline rain,run-01,High,rain,1289,drive,66.3481
+G53 loaded diagnostic baseline rain,run-01,High,rain,1290,drive,80.4046
+G53 loaded diagnostic baseline rain,run-01,High,rain,1293,drive,67.4632
+G53 loaded diagnostic baseline rain,run-01,High,rain,1298,drive,232.7451
+G53 loaded diagnostic baseline rain,run-01,High,rain,1309,drive,59.9458
+G53 loaded diagnostic baseline rain,run-01,High,rain,1318,drive,134.1845
+G53 loaded diagnostic baseline rain,run-01,High,rain,1322,drive,53.5987
+G53 loaded diagnostic baseline rain,run-01,High,rain,1324,drive,122.6934
+G53 loaded diagnostic baseline rain,run-01,High,rain,1337,drive,59.7925
+G53 loaded diagnostic baseline rain,run-01,High,rain,1338,drive,63.704
+G53 loaded diagnostic baseline rain,run-01,High,rain,1343,drive,64.4727
+G53 loaded diagnostic baseline rain,run-01,High,rain,1407,drive,72.1294
+G53 loaded diagnostic baseline rain,run-01,High,rain,1471,drive,63.55
+G53 loaded diagnostic baseline rain,run-01,High,rain,1472,drive,56.9033
+G53 loaded diagnostic baseline rain,run-01,High,rain,1476,drive,95.4259
+G53 loaded diagnostic baseline rain,run-01,High,rain,1531,return,77.9033
+G53 loaded diagnostic baseline rain,run-01,High,rain,1561,return,65.1952
+G53 loaded diagnostic baseline rain,run-01,High,rain,1689,return,63.6936
+G53 loaded diagnostic baseline rain,run-01,High,rain,1691,return,70.721
+G54 loaded diagnostic original rain,run-01,High,rain,270,gate,60.3162
+G54 loaded diagnostic original rain,run-01,High,rain,848,board,92.82
+G54 loaded diagnostic release rain,run-01,High,rain,270,gate,116.1894
+G54 loaded diagnostic release rain,run-01,High,rain,677,corner,50.9239
+G54 loaded diagnostic release rain,run-01,High,rain,765,corner,83.2987
+G54 loaded diagnostic release rain,run-01,High,rain,831,board,97.9163
+G54 loaded diagnostic release rain,run-01,High,rain,833,board,53.8087
+G54 loaded diagnostic release rain,run-01,High,rain,841,board,61.2262
+G54 loaded diagnostic release rain,run-01,High,rain,874,board,125.6946
+G54 loaded diagnostic release rain,run-01,High,rain,875,board,61.4434
+G54 loaded diagnostic release rain,run-01,High,rain,876,board,50.486
+G54 loaded diagnostic release rain,run-01,High,rain,1025,drive,54.1422
+G54 loaded diagnostic release rain,run-01,High,rain,1055,drive,106.74
+G54 loaded diagnostic release rain,run-01,High,rain,1079,drive,61.4122
+G54 loaded diagnostic release rain,run-01,High,rain,1139,drive,59.2494
+G54 loaded diagnostic release rain,run-01,High,rain,1149,drive,75.0506
+G54 loaded diagnostic release rain,run-01,High,rain,1167,drive,55.9758
+G54 loaded diagnostic release rain,run-01,High,rain,1426,drive,73.4025
+G53 diagnostic baseline sunset,run-02,M4,sunset,270,gate,56.2015
+G54 diagnostic release sunset,run-01,M4,sunset,270,gate,55.3701
+G54 diagnostic release sunset,run-01,M4,sunset,693,corner,75.9687
+G54 diagnostic original rain,run-01,High,rain,270,gate,50.0936
+G54 diagnostic release rain,run-01,High,rain,413,handoff,74.4777
+G54 diagnostic release rain,run-01,High,rain,414,handoff,105.352
+G54 diagnostic release rain,run-01,High,rain,415,handoff,55.726
+G54 diagnostic release rain,run-01,High,rain,421,handoff,56.5745
+G54 diagnostic release rain,run-01,High,rain,460,counter,63.732
+G54 diagnostic release rain,run-01,High,rain,653,corner,58.5508
+G54 diagnostic release rain,run-01,High,rain,654,corner,52.8871
+G54 diagnostic release rain,run-01,High,rain,655,corner,55.2575
+G54 diagnostic release rain,run-01,High,rain,666,corner,50.1126
+G54 diagnostic release rain,run-01,High,rain,892,board,50.5384
+G54 diagnostic release rain,run-01,High,rain,908,board,57.7599
+G54 diagnostic release rain,run-02,High,rain,1706,return,51.6887
+G54 diagnostic release rain,run-02,High,rain,1709,return,56.4491

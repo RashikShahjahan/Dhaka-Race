@@ -3691,7 +3691,8 @@ static void validateDistrictBays(Game& g)
         const auto west = scene.western.fronts.find(int(j));
         const auto central = scene.central.fronts.find(int(j));
         auto lake = scene.lakeside.fronts.find(int(j));
-        int expected = lake != scene.lakeside.fronts.end() || central != scene.central.fronts.end() || west != scene.western.fronts.end() || plan.minaret() || plan.course >= BuildingPlan::Construction || gate ||
+        bool service = scene.southeast.lanes.contains(int(j)) || scene.southeast.bays.contains(int(j));
+        int expected = service || lake != scene.lakeside.fronts.end() || central != scene.central.fronts.end() || west != scene.western.fronts.end() || plan.minaret() || plan.course >= BuildingPlan::Construction || gate ||
                        city.apartmentGates.count(j) || city.shopHouses.count(j) || scene.historic.fronts.count(int(j))
                        ? 0 : area.fitting(s.treeSeed());
         V2 f = forward(s.yaw);
@@ -3703,6 +3704,9 @@ static void validateDistrictBays(Game& g)
             int count = 0;
             const auto& shell = scene.draws.front();
             if (gate) assert(shell.Id == gate && shell.Texture == Frontage);
+            if (service)
+                assert(shell.Id == (scene.southeast.bays.contains(int(j)) ? Southeast::Stand : Southeast::Shutters) &&
+                       shell.Texture == Frontage && !expected);
             if (lake != scene.lakeside.fronts.end())
                 assert(shell.Id == lake->second && shell.Texture == Frontage && !expected);
             if (central != scene.central.fronts.end())

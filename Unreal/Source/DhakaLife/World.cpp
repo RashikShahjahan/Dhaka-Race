@@ -574,6 +574,85 @@ void leafCrown(Mesh& m, V3 root, float scale)
     }
 }
 
+// Alternating turquoise glazing and pale vertical fins wrap each return.
+// The same storey fits below and above the existing setback.
+Mesh officeRibbon()
+{
+    Mesh m;
+    m.size = {15,3.2f,15};
+    appendBox(m, {-7.5f,0,-7.5f}, 15,.62f,15,0x244753,71);
+    appendBox(m, {-7.38f,.62f,-7.38f}, 14.76f,2.46f,14.76f,0x427883,78);
+    appendBox(m, {-7.5f,3.08f,-7.5f}, 15,.12f,15,Palette::Butter,72);
+    for (float edge : {-7.5f,7.28f})
+        for (int i = 0; i <= 6; ++i)
+        {
+            float a = 2.4f*i-7.32f;
+            const int paint = i == 1 || i == 5 ? Palette::Cream : 0x274954;
+            appendBox(m, {a,0,edge}, .24f,3.2f,.22f,paint,71);
+            appendBox(m, {edge,0,a}, .22f,3.2f,.24f,paint,71);
+        }
+    return m;
+}
+
+// Keep the centre open for the previous shop front. The two vehicles
+// sit behind the kerb inside the same solid lot as the vendor counter.
+Mesh serviceFront(bool stand)
+{
+    using namespace Palette;
+    Mesh m;
+    m.size = {15,3.65f,15};
+    appendBox(m, {-7.5f,3.50f,-7.5f}, 15,.15f,15,0xb89872,72);
+    appendBox(m, {-7.5f,0,5.2f}, 15,3.50f,2.3f,0x534748,72);
+    for (float x : {-7.5f,7.19f})
+        appendBox(m, {x,0,-7.5f}, .31f,3.50f,12.7f,0xd4bc91,72);
+    if (stand)
+    {
+        // Scalloped valance, striped cloth and two rows of stacked fruit.
+        for (int i = 0; i < 14; ++i)
+        {
+            const int stripe = i%2 ? Mango : Chai;
+            appendBox(m, {2.85f+.30f*i,2.88f,-7.45f}, .30f,.12f,3.36f,stripe);
+            appendBox(m, {2.85f+.30f*i,2.66f+.05f*(i%2),-7.49f}, .30f,.23f,.08f,stripe);
+        }
+        appendBox(m, {3,0,-7.39f}, 3.96f,1.14f,1.05f,Peacock,71);
+        for (int i = 0; i < 3; ++i)
+        {
+            float x = 3.05f+i*1.31f;
+            appendBox(m, {x,1.14f,-7.43f}, 1.21f,.18f,1.12f,0x996544);
+            for (int j = 0; j < 6; ++j)
+                appendBox(m, {x+.07f+.37f*(j%3),1.32f,-7.36f+.43f*(j/3)}, .31f,.24f+.04f*(j%2),.36f,
+                          i == 0 ? Lime : i == 1 ? Saffron : Chai);
+        }
+    }
+    else
+    {
+        appendBox(m, {-7.19f,0,-2}, 14.38f,3.5f,7.2f,0x79584c,72);
+        for (float x : {-7.16f,3.14f})
+        {
+            appendBox(m, {x,0,-7.1f}, 4.02f,3.48f,5.1f,0xb69378,72);
+            appendBox(m, {x+.18f,.06f,-7.23f}, 3.66f,2.88f,.14f,0x546a68,71);
+            for (int i = 0; i < 15; ++i)
+                appendBox(m, {x+.18f,.19f+.18f*i,-7.27f}, 3.66f,.047f,.05f,
+                          i < 3 ? 0x976c4b : i%4 ? 0x788781 : 0x86988e,71);
+            appendBox(m, {x,2.93f,-7.48f}, 4.02f,.23f,.44f,0x7d4c35,71);
+            appendBox(m, {x+1.77f,.12f,-7.32f}, .44f,.2f,.06f,Ink,71);
+        }
+    }
+    return m;
+}
+
+Mesh flyoverShade()
+{
+    Mesh m;
+    // Dark inset between the existing beams and repeated transverse ties.
+    // Even the lower edge stays above the pier caps.
+    m.size = {.476f,.126f,1};
+    appendBox(m, {-.222f,.09f,-.5f}, .444f,.036f,1,0x514853,72);
+    for (int i = 0; i < 4; ++i)
+        appendBox(m, {-.238f,.018f,-.385f+i*.25f}, .476f,.08f,.026f,0x857568,72);
+    return m;
+}
+
 // Local -Z faces the street. Leave the original lobby on its centreline
 // behind the portico, with all new geometry inside the old ground floor.
 Mesh lakesideFront(bool tower)
@@ -1367,6 +1446,71 @@ Mesh signalHead(int lit)
     return mesh;
 }
 } // namespace
+
+void Southeast::Pass::fit(City& city)
+{
+    landmark = -1;
+    lanes.clear();
+    bays.clear();
+    decks.clear();
+    if (!offices && !interchange && !study) return;
+    vector<Area> areas;
+    for (const auto& place : city.places) areas.push_back(area(place.name));
+    if (interchange)
+        for (const auto& [key, block] : city.blocks)
+            for (const auto& part : block.spans)
+                if (part.model == FlyoverDeck)
+                {
+                    int district = city.nearestDistrict(part.origin.flat());
+                    if (district >= 0 && areas[district] == Area::Interchange) decks.insert(&part);
+                }
+
+    for (int j = 0; j < int(city.buildings.size()); ++j)
+    {
+        const auto& s = city.sites[j];
+        const auto plan = city.buildings[j];
+        if (!plan.floors || plan.minaret() || plan.course == BuildingPlan::Construction ||
+            city.localStops.count(j) || city.apartmentGates.count(j) || city.shopHouses.count(j)) continue;
+        const int district = city.nearestDistrict(s.point);
+        if (district < 0 || (s.point-city.places[district].spawn).length() > 350*Units) continue;
+        auto use = areas[district];
+        const bool lane = (offices && use == Area::Offices) || (study && use == Area::Study);
+        const bool stand = use == Area::Interchange && interchange && s.model <= 7 && s.w >= 2.2f && s.d >= 2.4f;
+        if (!lane && !stand) continue;
+        auto road = HistoricCore::frontage(city,s);
+        if (!road) continue;
+        if (lane && road->width < .48f)
+        {
+            // Stay in the district core and off the corner splays.
+            V2 face = s.point-forward(s.yaw)*(.5f*s.d);
+            float t = (face-road->start).dot(road->along);
+            if ((face-city.places[district].spawn).length() <= 300*Units &&
+                std::min(t,road->length-t) >= 15*Units)
+                lanes.insert(j);
+        }
+        else if (use == Area::Offices && offices && s.model == 8 && plan.floors >= 12 &&
+                 (landmark < 0 || city.sites[landmark].h < s.h))
+            landmark = j;
+        else if (stand && road->width >= .9f)
+        {
+            float base = city.meshes.at(s.model).size.Y;
+            float height = base*s.h/(base+3.2f*plan.floors+city.meshes.at(plan.roof()).size.Y);
+            if (height < .58f) continue;
+            for (auto part : decks)
+            {
+                V2 delta = s.point-part->origin.flat();
+                V2 axis = forward(part->yaw);
+                V2 toward = axis*std::clamp(delta.dot(axis),-.5f*part->length,.5f*part->length)-delta;
+                if (toward.length() <= 60*Units && toward.unit().dot(forward(s.yaw)) < -.85f)
+                    bays.insert(j);
+            }
+        }
+    }
+    if (landmark >= 0 && !city.meshes.count(Glass)) city.meshes.emplace(Glass,officeRibbon());
+    if (!lanes.empty() && !city.meshes.count(Shutters)) city.meshes.emplace(Shutters,serviceFront(false));
+    if (!bays.empty() && !city.meshes.count(Stand)) city.meshes.emplace(Stand,serviceFront(true));
+    if (!decks.empty() && !city.meshes.count(Shade)) city.meshes.emplace(Shade,flyoverShade());
+}
 
 void Lakeside::Pass::fit(City& city)
 {
@@ -2164,6 +2308,8 @@ void Scene::street()
                     if (visible(part.origin.flat(), part.length * .5f + .8f))
                     {
                         draw(part.model, part.origin, part.yaw, {1, 1, part.length}).Texture = Frontage;
+                        if (part.model == FlyoverDeck && southeast.decks.contains(&part))
+                            draw(Southeast::Shade, part.origin, part.yaw, {1,1,part.length}).Texture = Frontage;
                         if (part.model == MetroDeck && northwest.beams.count(&part))
                             draw(Northwest::Soffit, part.origin, part.yaw, {1,1,part.length}).Texture = Frontage;
                     }
@@ -2394,6 +2540,13 @@ void Scene::street()
                         float cutoff = 235 + float(s.treeSeed() % 36);
                         drawBuilding(s, city.buildings[j], city.siteDetail[j], pixels,
                                      !wide && pixels >= cutoff && range < 14, j);
+                        if (!wide && serving && pixels >= cutoff && southeast.bays.contains(j))
+                        {
+                            V2 axis = forward(s.yaw);
+                            V2 seller = s.point + axis.side()*(s.w*.33f) - axis*(s.d*.33f);
+                            actor({Role::Shop, 6*int(city.sites.size())+j}, FirstVendor + j%2, at(seller,.025f),
+                                  s.yaw+180, streetActorScale(s.shopSeed()), Clip::Order);
+                        }
                         // These shoppers stay inside the solid shop volume.
                         // They contribute no sidewalk obstacles or prompts.
                         if (!wide && serving && pixels >= cutoff && s.model == 4 &&
@@ -3009,13 +3162,28 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
     const auto west = western.fronts.find(site);
     const auto centralLot = central.fronts.find(site);
     const auto lake = lakeside.fronts.find(site);
-    const int inset = lake != lakeside.fronts.end() ? lake->second :
+    const bool stand = southeast.bays.contains(site);
+    const int inset = stand ? Southeast::Stand : southeast.lanes.contains(site) ? Southeast::Shutters :
+                      lake != lakeside.fronts.end() ? lake->second :
                       centralLot != central.fronts.end() ? centralLot->second : 0;
     const int shell = inset ? inset : west != western.fronts.end() ? west->second : house ? house : gate;
     if (inset) scale.Y *= base / city.meshes.at(inset).size.Y;
     auto groundFloor = draw(shell ? shell : shop, at(s.point), s.yaw, scale);
     draws.back().Texture = shell ? Frontage : s.model;
-    if (lake != lakeside.fronts.end())
+    if (stand || inset == Southeast::Shutters)
+    {
+        draw(shop, groundFloor.Origin - groundFloor.Z*(stand ? 4.15f : 3.42f), s.yaw,
+             {scale.X*(stand ? .24f : .4f), unit*(stand ? .71f : .91f), scale.Z*.18f}).Texture = s.model;
+        if (stand)
+        {
+            // Set dressing only. No route, passengers, driver or boarding target.
+            V2 axis = forward(s.yaw);
+            drawVehicle(32, s.point+axis*(s.d*.12f)+axis.side()*(s.w*.13f), axis.side(), .8f, {}, 0);
+            for (float offset : {-.35f,-.195f})
+                drawVehicle(21, s.point+axis.side()*(offset*s.w)-axis*(s.d*.315f), axis, Rickshaw::Scale, {}, 0);
+        }
+    }
+    else if (lake != lakeside.fronts.end())
     {
         draw(shop, groundFloor.Origin - groundFloor.Z*.85f, s.yaw,
              {scale.X*(inset == Lakeside::Tower ? .76f : .56f), unit*.91f, scale.Z*.32f}).Texture = s.model;
@@ -3086,7 +3254,7 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
         if (!i && house && house != MarketApproach && house != HistoricCore::Bench && house != HistoricCore::Rack)
             part(house == LaneFold || house == HistoricCore::Rail ? GalleryWood : GalleryIron, y, width);
         else
-            part(plan.row(level, i), y, width);
+            part(site >= 0 && site == southeast.landmark ? int(Southeast::Glass) : plan.row(level, i), y, width);
     }
     // Keep the original roof socket for scaling. The open frame has its
     // own slab, with no finished parapet or wall fittings on the scaffold.

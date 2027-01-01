@@ -1,0 +1,20 @@
+series,take,frame,people_before,people,exit_ms,next_ms
+G53 standard,run-01,267,1,115,21.6666,8.2159
+G54 standard,run-01,267,1,115,23.4017,12.1990
+G53 standard,run-02,267,1,115,85.5247,32.7722
+G54 standard,run-02,267,1,115,17.8978,7.7182
+G53 loaded,run-01,267,1,115,62.0190,32.8421
+G54 loaded,run-01,267,1,115,47.9136,28.1525
+G53 loaded,run-02,267,1,115,53.5289,35.6471
+G54 loaded,run-02,267,1,115,45.5423,12.0735
+G54 loaded profile original rain,run-01,267,1,115,49.2885,26.4225
+G54 loaded profile release rain,run-01,267,1,115,39.0856,13.0893
+G54 profile original rain,run-01,267,1,115,19.0658,8.4644
+G54 profile release rain,run-01,267,1,115,21.6673,9.5263
+G53 loaded diagnostic baseline rain,run-01,267,1,115,60.0744,19.7361
+G54 loaded diagnostic original rain,run-01,267,1,115,48.5910,20.3487
+G54 loaded diagnostic release rain,run-01,267,1,115,45.3268,11.8159
+G54 diagnostic original rain,run-01,267,1,115,18.4136,7.5212
+G54 diagnostic original rain,run-02,267,1,115,33.4895,11.8467
+G54 diagnostic release rain,run-01,267,1,115,34.1216,12.4710
+G54 diagnostic release rain,run-02,267,1,115,18.3552,6.3527

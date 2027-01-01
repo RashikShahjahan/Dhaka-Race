@@ -131,6 +131,7 @@ class CaptureTest(unittest.TestCase):
         for script, series, layers, study in (
                 ('capture-g48.py', 'G46', ('Homes', 'Plots'), '-DhakaEasternStudy'),
                 ('capture-g48.py', 'G48', ('Homes', 'Plots'), '-DhakaEasternStudy'),
+                ('capture-g54.py', 'G54', ('Offices', 'Interchange'), '-DhakaSoutheastStudy'),
                 ('capture-g53.py', 'G53', ('Lobbies', 'Rail'), '-DhakaLakesideStudy'),
                 ('capture-g52.py', 'G52', ('Shopping', 'Freight'), '-DhakaCentralStudy'),
                 ('capture-g51.py', 'G51', ('Gardens', 'Trading'), '-DhakaWesternStudy'),
