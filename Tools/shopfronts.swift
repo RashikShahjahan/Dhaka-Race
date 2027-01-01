@@ -52,6 +52,15 @@ func lettering(_ words: String, _ size: CGFloat, _ y: CGFloat, _ color: Int, _ s
     let s = words as NSString
     let font = NSFont(name: "KohinoorBangla-Semibold", size: size)!
     let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: ink(color)]
+    // Check shaped runs, including fallback fonts and conjuncts. A
+    // nonzero glyph ID cannot by itself certify spelling or placement.
+    let line = CTLineCreateWithAttributedString(NSAttributedString(string: words, attributes: attrs))
+    precondition(CTLineGetGlyphCount(line) > 0, words)
+    for run in CTLineGetGlyphRuns(line) as! [CTRun] {
+        var glyphs = [CGGlyph](repeating: 0, count: CTRunGetGlyphCount(run))
+        CTRunGetGlyphs(run, CFRange(location: 0, length: 0), &glyphs)
+        precondition(!glyphs.contains(0), "Missing glyph in \(words)")
+    }
     let bounds = s.size(withAttributes: attrs)
     NSGraphicsContext.saveGraphicsState()
     let t = NSAffineTransform()
@@ -118,11 +127,13 @@ for (i, entry) in copy.enumerated() {
             NSBezierPath(ovalIn: NSRect(x: x-4, y: 33, width: 8, height: 8)).fill()
         }
     }
-    let centre: CGFloat = band ? 125 : 119
-    let height: CGFloat = band ? 68 : 72
+    // Leave room for the low vowel marks above the brush stroke.
+    let inset = ["tong", "pharmacy", "sari", "spices", "cycle"].contains(i >= 32 ? trades[i-32][0] : "")
+    let centre: CGFloat = inset ? 124 : band ? 125 : 119
+    let height: CGFloat = inset ? 61 : band ? 68 : 72
     if !paper && !enamel { lettering(entry.0, height, centre, 0x321f20, 5) }
     lettering(entry.0, height, centre, fg)
-    lettering(entry.1, 34, 39, paper ? 0x272526 : enamel || band ? entry.2 : 0xfff0cd)
+    lettering(entry.1, inset ? 30 : 34, inset ? 37 : 39, paper ? 0x272526 : enamel || band ? entry.2 : 0xfff0cd)
     NSGraphicsContext.restoreGraphicsState()
 }
 let data = atlas.representation(using: .png, properties: [:])!

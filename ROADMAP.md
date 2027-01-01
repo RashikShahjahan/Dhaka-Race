@@ -16,6 +16,8 @@ Dhaka Life is an open-ended, offline life simulator. Create one character, choos
 
 **[G41 · Everyday clothes](docs/g41/README.md) is ready for local review.** [Compare the same neighbours](docs/g41/index.html) as they turn, carry groceries and share an umbrella.
 
+**[G42 · Shop life and Bangla](docs/g42/README.md) is ready for review.** [Name five trades from across the road](docs/g42/index.html) before revealing their signs. Check the Bangla up close and follow the cup at Shital Tea House.
+
 Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation and controls, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
 
 **[Persistent online world, M1–M14](#persistent-online-world).** M1 separates the city from individual players. [M2 runs a headless Unreal server](Unreal/README.md#m2-dedicated-server) with a local connection test. [M3 adds PostgreSQL saves](Unreal/README.md#m3-accounts-and-durable-saves) for authenticated test clients. [M4 adds a playable walking client](Unreal/README.md#m4-walking-together) on loopback. [M5 shares the street and tea counter](Unreal/README.md#m5-shared-streets-and-tea). [M6 opens three Road 5 flats](Unreal/README.md#m6-road-5-apartments) with leases, private storage and guest keys. [M7 connects Road 5 and Hatirjheel](Unreal/README.md#m7-shared-vehicles-and-public-transport) by sedan, hired rickshaw and public bus. [M8 adds savings, shopping and player trades](Unreal/README.md#m8-banking-inventory-and-trade) with private receipts. [M9–M12](Unreal/README.md#online-city-services) add staffed businesses, private communication, events and moderation. [M13 and M14](docs/operations.md) have recovery and private release rehearsals. Public access remains closed. Normal Mac launches still open the offline game. The [first online playtest](#first-online-playtest) follows two players to a Banasree tea counter and back after a server restart.
@@ -245,6 +247,8 @@ Review the whole route together after G23. Compare the new canopy with the [G18 
 **G40 implemented.** [Compare the neighbours at the gate, counter and bus stop](docs/g40/README.md). The G39 and G40 native replays matched across 13,028 steps, including the cast, outfit colours and carried items. Seven of eight standard runs met budget. M4 night driving missed its p95 target and High monsoon stalled for up to 212 ms under load. Recognition by players and local review of the original faces and palette remain open.
 
 **G41 implemented.** [All 58 original designs](docs/g41/designs.csv) retain their original meshes for saved looks. Nine provisional adult street versions share the rig. The packaged replay and cast trace matched G40 across 13,028 steps. All eight standard runs met budget. M4 night driving also passed on repeat. The two loaded monsoon runs still had five and 29 frames over 50 ms. [Review the measurements and open questions](docs/g41/README.md).
+
+**G42 implemented.** Five shop displays have different depths, stock, lighting and original Bangla names. The guide, purchase and saucer checks passed. All eight standard runs met budget and matched G41 across 13,028 replay steps. Loaded monsoon still produced three and ten frames over 50 ms. [Review the measurements](docs/g42/README.md). Player recognition and a Bangla reader’s wording and glyph checks remain open.
 
 #### Performance and review
 

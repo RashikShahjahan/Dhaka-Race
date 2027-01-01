@@ -284,6 +284,38 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G42 shop life and Bangla
+
+[Try the five unlettered views](../docs/g42/index.html) before reading the [shop key and verification notes](../docs/g42/README.md). The [window generator](shopfronts.py) uses the same trade keys, solid bounds and atlas slots as G41. The shop houses in [market.py](market.py) share the kettle and draped cloth, keeping their bilingual sign bands. The guide still resolves the real shop by site and sign. No business records come from the scenery atlas.
+
+To change a print, edit [Trades.json](Data/Art/Trades.json) without reordering the rows. From the repository root run `swift Tools/shopfronts.swift` on a Mac with Kohinoor Bangla Semibold. AppKit shapes both lines and the script checks for missing glyphs before writing the PNG. Keep the PNG in the commit. Players need no installed Bangla font. Review the atlas and the packaged signs with a Bangla reader.
+
+Run from Unreal with fresh output directories. Use `--before Saved/G41/timing` on the first timing command when the G41 captures are available.
+
+```sh
+python3 -B bake.py
+python3 -B -m unittest discover -s Tests -p 'test_*.py'
+./test-native.sh
+./test-native.sh --population
+./test-native.sh --g17
+./test-native.sh --g1
+./test-native.sh --g10
+./test-native.sh --g40
+./build-mac.sh --package
+python3 capture-g42.py Saved/G42/high
+python3 capture-g42.py Saved/G42/m4 --profile M4
+python3 capture-g8.py --output Saved/G42/animation
+python3 capture-g1.py --shoulders --output Saved/G42/timing
+python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --repeat 2 --output Saved/G42/load
+python3 capture-g1.py --shoulders --profile M4 --condition night --output Saved/G42/repeat-night
+python3 capture-g1.py --shoulders --condition day --output Saved/G42/repeat
+python3 capture-g1.py --shoulders --profile High --condition sunset --output Saved/G42/repeat-sunset
+python3 capture-g1.py --shoulders --profile High --condition night --output Saved/G42/repeat-high-night
+python3 capture-g1.py --shoulders --profile High --condition rain --output Saved/G42/repeat-high-rain
+```
+
+The G42 gallery records 14 shots per pass. Compare the first five with signs hidden, then look at the same views with lettering, the oblique details, Road 5 and the two projecting signs. The clear studies omit nearby pedestrians and their accessories, keeping the actual shop exchange. The last pass adds `-DhakaShopCrowd` to show the normal foreground. The 18:40 pass uses the recorder's night flag. Only the standard shoulder route measures gameplay. Compare every field of its frame logs with G41 except `ms` and `peak_bytes`.
+
 ### G41 everyday clothes
 
 [Review the nine provisional combinations](../docs/g41/README.md) and the [58-design inventory](../docs/g41/designs.csv). The shared [cast generator](Source/DhakaLife/Cast.h) produces two levels of detail for each original design. Nine have a second mesh named `SK_Cast_NN_Day` for adult street roles and riders at any hour. [People.cpp](Source/DhakaLife/People.cpp) chooses the mesh after the game selects the actor, design and dyes. Reused components compare the actual mesh even when the design number matches. The player, family, previews, remote players and youth groups use their existing wardrobe.

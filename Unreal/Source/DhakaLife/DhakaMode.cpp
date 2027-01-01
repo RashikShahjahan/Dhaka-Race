@@ -299,6 +299,25 @@ static constexpr FStreetView BuildingViews[] = {
     {TEXT("Hatirjheel"), 969.0f, 3400.1f, 5.22f, 173, 26, 2.65f, true},
     {TEXT("Keraniganj"), -1724.03f, 11441.74f, 2.02f, 230, 13, 1.73f, true},
 };
+// Five pavement kiosks on .36 half-width streets. The first camera in
+// each pair sits .19 beyond the opposite kerb. Approach obliquely to
+// check the blade signs and stock against the shutter and rear wall.
+static constexpr FStreetView ShopLifeViews[] = {
+    {TEXT("A"), 849.802f, 9852.305f, .36f, -91.169f, -3, .623f, true},
+    {TEXT("B"), -2929.737f, -3220.694f, .36f, -98.746f, -3, .623f, true},
+    {TEXT("C"), 1463.806f, 3945.550f, .36f, 90.790f, -3, .623f, true},
+    {TEXT("D"), 559.152f, 9678.798f, .36f, -173.481f, -3, .623f, true},
+    {TEXT("E"), 1566.488f, 422.755f, .36f, 170.036f, -3, .623f, true},
+    {TEXT("A detail"), 849.802f, 9852.305f, .36f, -110, -2, .407f, true},
+    {TEXT("B detail"), -2929.737f, -3220.694f, .36f, -80, -2, .407f, true},
+    {TEXT("C detail"), 1463.806f, 3945.550f, .36f, 74, -2, .407f, true},
+    {TEXT("D detail"), 559.152f, 9678.798f, .36f, -192, -2, .407f, true},
+    {TEXT("E detail"), 1566.488f, 422.755f, .36f, 188, -2, .407f, true},
+    {TEXT("Road 5"), 79.6f, 15, .53f, 84, -4, .71f},
+    {TEXT("Counter"), 79.6f, 13.5f, .307f, 90, 3, .165f},
+    {TEXT("Right face"), -2929.737f, -3220.694f, .49f, -157, -7, .32f, true},
+    {TEXT("Left face"), 1566.488f, 422.755f, .49f, 228, -7, .32f, true},
+};
 static constexpr FStreetView ShopViews[] = {
     {TEXT("Guide"), 3185.147f, 4270.113f, .49f, 188, -4, .61f, true},
     {TEXT("Florist"), 3139.361f, 4216.237f, .38f, 99, -3, .47f, true},
@@ -433,6 +452,7 @@ static constexpr int32 CrowdWarmup = 20, CrowdFrames = 120;
 
 static TConstArrayView<FStreetView> StreetPassViews(int32 Pass)
 {
+    if (Pass == 42) return ShopLifeViews;
     if (Pass == 41) return ClothingViews;
     if (Pass == 40) return PeopleViews;
     if (Pass == 39) return UtilityViews;
@@ -574,7 +594,8 @@ bool FDhakaStage::StartLocal()
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
-    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG41")) ? 41 :
+    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG42")) ? 42 :
+                 FParse::Param(FCommandLine::Get(), TEXT("DhakaG41")) ? 41 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG40")) ? 40 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG39")) ? 39 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG38")) ? 38 :
@@ -632,11 +653,11 @@ bool FDhakaStage::StartLocal()
             Replay.showHud = FParse::Param(FCommandLine::Get(), TEXT("DhakaReplayHUD"));
         Game.scene.originalUtilities = StreetPass == 39 && FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginalUtilities"));
         Game.scene.originalEdges = StreetPass == 38 && FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginalEdges"));
-        if (StreetPass == 36 || StreetPass == 37)
+        if (StreetPass == 36 || StreetPass == 37 || StreetPass == 42)
         {
             if (StreetPass == 37 && FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginalMarket")))
                 Game.city.shopHouses.clear();
-            if (FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginalGates")))
+            if (StreetPass != 42 && FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginalGates")))
                 Game.city.apartmentGates.clear();
             if (FParse::Param(FCommandLine::Get(), TEXT("DhakaHideSigns")))
             {
@@ -1381,12 +1402,15 @@ void FDhakaStage::Tick(float Dt)
                         const auto* Minutes = StreetPass == 30 ? WaterMinutes :
                                               StreetPass == 22 ? DistanceMinutes :
                                               StreetPass == 18 ? AtmosphereMinutes : LifeMinutes;
-                        Game.sim.clock = StreetPass >= 37 ? (ReplayCondition == TEXT("rain") ? 67210 : 480) :
+                        Game.sim.clock = StreetPass == 42 && ReplayCondition == TEXT("night") ? 1120 :
+                                         StreetPass >= 37 ? (ReplayCondition == TEXT("rain") ? 67210 : 480) :
                                          StreetPass == 36 ? 480 : StreetPass == 32 ? (Index ? 1100 : 460) :
                                          StreetPass == 31 ? NightMinutes[Index / 2] :
                                          Minutes[Index / 2][ReplayCondition == TEXT("rain") ? 1 : 0];
                         Game.sim.weather = Dhaka::weatherAt(Game.sim.clock);
                         Game.scene.seconds = StreetPass >= 18 ? 2.f : Index == 8 ? 3.69f : Index == 9 ? 1.12f : 0.f;
+                        if (StreetPass == 42)
+                            Game.scene.seconds = 8.1f - Game.city.guideDoor({Game.city.home, true}).id % 11;
                         if (StreetPass == 32)
                         {
                             Game.sim.speed = 1;
@@ -2995,7 +3019,11 @@ void FDhakaStage::Tick(float Dt)
                 ClothingStudy(Game, ViewIndex);
             if (StreetPass == 40 && ViewIndex < 11)
                 NeighbourStudy(Game, ViewIndex);
-            if (StreetPass == 39 && (ViewIndex == 2 || ViewIndex == 5))
+            // Keep the actual shop pair and their handoff. The first
+            // ordinary morning had a passer between the lens and saucer.
+            // Limit the clear sightline to these stills, never the replay.
+            const bool ShopStudy = StreetPass == 42 && !FParse::Param(FCommandLine::Get(), TEXT("DhakaShopCrowd"));
+            if (ShopStudy || (StreetPass == 39 && (ViewIndex == 2 || ViewIndex == 5)))
             {
                 // The two cabinet studies put the lens in the walking strip.
                 // Exclude nearby carriers and their props from these stills
@@ -3004,7 +3032,9 @@ void FDhakaStage::Tick(float Dt)
                 {
                     const bool Held = D.Id == Dhaka::GroceryBag || (D.Id >= 27 && D.Id <= 29) ||
                                       (D.Id >= 903 && D.Id <= 906);
-                    if (!(D.character || Held) || (D.Origin.flat() - View.Target()).length() >= .8f)
+                    if (ShopStudy && D.actorKey.first == Dhaka::Role::Shop)
+                        return false;
+                    if (!(D.character || Held) || (D.Origin.flat() - View.Target()).length() >= (ShopStudy ? 2.f : .8f))
                         return false;
                     // Consume keeps skeletal components alive by animation key.
                     if (D.character)

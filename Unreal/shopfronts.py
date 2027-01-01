@@ -12,6 +12,9 @@ FIRST_SHOP = 420
 FIRST_COUNTER = 452
 BRASS = (P.Mango, 74)
 LIGHT = (P.Butter, 0)
+# The G37 counter inserts share these goods without passing through
+# Stage.cpp's window tag conversion. Use the closing fade there too.
+SHOP_LIGHT = 203
 GOODS = (P.Saffron, P.Cream, P.Rose, P.Lagoon, P.Lime, P.Papaya)
 # Existing Bangla atlas cells. Keep notices on the raised shutter,
 # away from the shop name, service opening and neighbouring doorway.
@@ -19,6 +22,9 @@ NOTICES = {'books': 8, 'stationery': 8, 'coaching': 11, 'print': 9,
            'photo': 10, 'sari': 10, 'flowers': 10}
 DELIVERIES = {'fruit': P.Mango, 'juice': P.Lime, 'grocery': P.Coral,
               'tong': None, 'dairy': None, 'bakery': None}
+# Back of the display to the front of the counter. Leave the wall
+# behind z=0 intact so the same inserts fit shallow office wings.
+DEPTH = {'tong': .51, 'pharmacy': .47, 'sari': .55, 'cycle': .44, 'spices': .60}
 REPAIRS = ('cycle', 'hardware', 'paint')
 
 
@@ -112,18 +118,123 @@ class Window(StreetKit):
             self.panel([(left,2.29,-.59),(right,2.29,-.59),(right,2.21,-.59),
                         ((left+right)/2,2.14,-.59),(left,2.21,-.59)],tint)
 
+    def kettle(self):
+        # Rounded body, brass lid, bent spout and handle.
+        x, z = -.33, -.29
+        self.box(x,1.02,z,.88,.12,.39,IRON)
+        self.box(x,1.12,z,.73,.08,.31,P.Hibiscus)
+        profile = ((1.16,.34), (1.24,.43), (1.42,.41), (1.53,.31), (1.59,.34), (1.63,0))
+        rings = [[(x+r*cos(a*tau/12), y, z+.47*r*sin(a*tau/12)) for a in range(13)]
+                 for y,r in profile]
+        for a,b,tint in zip(rings,rings[1:-1],(0x88A4AD,0xB3C9CE,0xDBE2D8,BRASS)):
+            self.strip(a,b,[tint]*12)
+        for a,b in zip(rings[-2],rings[-2][1:]):
+            self.panel([a,rings[-1][0],b],BRASS)
+        self.tube((x,1.62,z),(x,1.71,z),.065,WOOD)
+        for a,b in (((-.66,1.42),(-.69,1.88)), ((-.69,1.88),(.02,1.88)),
+                    ((.02,1.88),(0,1.42))):
+            self.tube((*a,z),(*b,z),.045,IRON)
+        self.tube((.01,1.27,z),(.29,1.54,z),.098,0xB3C9CE)
+        self.tube((.29,1.54,z),(.44,1.57,z),.062,BRASS)
+        for i in range(3):
+            y = .99+i*.136
+            self.box(.78,y,-.28,.48,.056,.35,P.Butter)
+            self.tube((.78,y,-.28),(.78,y+.13,-.28),.152,P.Cream,9)
+        for i in range(6):
+            x = -.94+i*.37
+            self.box(x,2.11,-.2,.31,.30,.064,GOODS[i])
+            self.disc(x,2.11,-.24,.082,P.Butter,.74)
+        self.disc(.81,1.83,-.17,.16,(P.Mango,SHOP_LIGHT),1.18)
+        self.box(.81,2,-.17,.22,.09,.12,WOOD)
+
+    def dispensary(self):
+        # Cool shelf strips and a projecting green cross. Alternate amber
+        # bottles with pale cartons, keeping the centre of the case clear.
+        for row in range(3):
+            y = 1+row*.42
+            self.box(0,y-.02,-.19,2.22,.05,.29,P.Peacock)
+            self.box(0,y+.359,-.33,2.22,.037,.032,(P.Mint,0))
+            for i in range(7):
+                if i == 3:
+                    continue
+                x = (i-3)*.313
+                if (row+i)%3:
+                    self.box(x,y+.16,-.19,.263,.29,.16,P.Cream)
+                    self.box(x,y+.11,-.276,.263,.07,.018,(P.Jade,P.River,P.Coral)[(i+row)%3])
+                else:
+                    self.tube((x,y,-.2),(x,y+.205,-.2),.098,WOOD,7)
+                    self.box(x,y+.24,-.2,.13,.065,.13,P.Mint)
+        self.box(0,1.58,-.369,.79,.79,.048,P.Bottle)
+        for w,h in ((.66,.19),(.19,.66)):
+            self.box(0,1.58,-.418,w,h,.072,(0x60FFAE,0))
+
+    def textiles(self):
+        # Hang sample lengths over a rail. Pleats run through the woven
+        # border and cast a broken edge across the folded stack below.
+        self.tube((-1.1,2.18,-.26),(1.1,2.18,-.26),.048,BRASS)
+        for i, tint in enumerate((P.Rose,P.Peacock,P.Mango,P.Indigo)):
+            x = -1.09+i*.55
+            hem = (1.04,1.16,1.55,1.42)[i]
+            for j in range(6):
+                def edge(k,y):
+                    return x+.09*k,y,-.26-.088*(k%2)
+                for low, high, dye in ((hem,hem+.05,tint),(hem+.05,hem+.13,P.Butter),
+                                        (hem+.13,hem+.16,tint),(hem+.16,hem+.18,P.Cream),
+                                        (hem+.18,2.2,tint)):
+                    self.panel([edge(j,low),edge(j,high),edge(j+1,high),edge(j+1,low)],dye)
+        for i in range(4):
+            self.box(.56,.998+i*.098,-.264,.95-.043*(i%3),.091,.36,GOODS[4-i])
+        for x in (-.64,.64):
+            self.box(x,2.28,-.32,.54,.065,.13,(P.Peach,SHOP_LIGHT))
+
+    def wholesale(self):
+        # Open loading bay. Stack strapped cartons on runners at the rear,
+        # with three full jute sacks at the lip, under a single high lamp.
+        for x in (-.89,0,.89):
+            self.box(x,.19,-.28,.15,.15,.48,WOOD)
+        self.box(0,.298,-.28,2.24,.08,.48,P.Chai)
+        for i,x in enumerate((-.74,0,.74)):
+            for j in range((4,3,2)[i]):
+                y = .54+j*.405
+                self.box(x,y,-.165,.722,.388,.196,(P.Chai,P.Papaya)[(i+j)%2])
+                for dx in (-.21,.21):
+                    self.box(x+dx,y,-.272,.04,.39,.017,P.Bottle)
+            h = (.58,.74,.91)[i]
+            rings = [[(x+r*cos(a*tau/10), .34+h*v, -.408+.40*r*sin(a*tau/10))
+                      for a in range(11)] for v,r in ((0,.29),(.5,.36),(.81,.31),(.88,.32),(1,.29))]
+            for a,b,c in zip(rings,rings[1:],(P.Butter,P.Papaya,P.Hibiscus,P.Butter)):
+                self.strip(a,b,[c]*10)
+            for a,b in zip(rings[-1],rings[-1][1:]):
+                self.panel([a,(x,.51+h,-.408),b],(P.Mango,P.Hibiscus,P.Chai)[i])
+        self.box(.6,2.23,-.26,.07,.28,.06,IRON)
+        self.box(.6,2.1,-.26,.52,.09,.31,WOOD)
+        self.box(.6,2.04,-.26,.41,.05,.22,(P.Saffron,0))
+
+    def blade(self, cell, x, reach, colour):
+        # Keep both prints inside the existing roof projection. The edge
+        # stripe can still be picked out from directly across the road.
+        z = -reach/2
+        self.box(x,2.96,z,.067,.29,reach,colour)
+        self.box(x,2.96,-reach+.015,.078,.26,.03,P.Butter)
+        for face in (-1,1):
+            self.print_board(cell,x+face*.036,2.96,z,reach-.052,.235,side=face)
+
     def goods(self, trade):
         # A 2.2-wide display between the sill and the roll-up door.
         box = self.box
-        if trade in ('tong', 'juice', 'pitha', 'dairy', 'pots', 'spices'):
+        if trade == 'tong':
+            self.kettle()
+        elif trade == 'pharmacy':
+            self.dispensary()
+        elif trade == 'sari':
+            self.textiles()
+        elif trade == 'spices':
+            self.wholesale()
+        elif trade in ('juice', 'pitha', 'dairy', 'pots'):
             clay = trade in ('dairy','pots','pitha')
             for i, x in enumerate((-.73,0,.73)):
                 height = (.54,.87,.68)[i]
-                paint = (P.Chai, P.Saffron, P.Coral)[i] if clay else {
-                    'tong': (0xCE7740,0xC39355,0xBB5D32),
-                    'juice': (P.Lime,P.Saffron,P.Hibiscus),
-                    'spices': (P.Hibiscus,P.Mango,P.Chai)
-                }[trade][i]
+                paint = (P.Chai, P.Saffron, P.Coral)[i] if clay else (P.Lime,P.Saffron,P.Hibiscus)[i]
                 profile = ((0,.16),(.36,.31),(.68,.27),(.86,.13),(1,.17)) if clay else (
                     (0,.21),(.7,.21),(.82,.17),(.91,.2),(1,.2))
                 for j,(h,r) in enumerate(profile):
@@ -133,22 +244,24 @@ class Window(StreetKit):
                     prev = ring
                 self.panel(ring[:-1][::-1], WOOD if clay else P.Cream)
                 self.disc(x,.96+height*.39,-.37,.1,P.Butter)
-            if trade == 'tong':
-                for i in range(5):
-                    box(-.91+i*.45,1.99-.045*(i%2),-.24,.32,.32,.074,GOODS[i])
-                    box(-.91+i*.45,1.99-.045*(i%2),-.29,.19,.075,.03,P.Cream)
         elif trade in ('cycle','clock','optician','radio','photo'):
+            if trade == 'cycle':
+                # Two hanging tyres and a caged blue work light.
+                box(-.79,2.22,-.29,.52,.18,.18,IRON)
+                box(-.79,2.19,-.395,.39,.1,.05,(P.Sky,0))
+                for x in (-.91,-.79,-.67):
+                    box(x,2.19,-.428,.021,.14,.022,IRON)
             for x in (-.53,.53):
                 r = .32 if trade == 'optician' else .45
                 if trade == 'radio':
                     box(x,1.48,-.17,.96,1.04,.19,WOOD)
-                self.disc(x,1.5,-.28,r,P.Ink,.65)
-                self.disc(x,1.5,-.29,r*.8,P.Cream if trade=='clock' else P.Sky if trade=='optician' else IRON,.65)
+                self.disc(x,1.5,-.28,r,P.Ink,.94 if trade=='cycle' else .65)
+                self.disc(x,1.5,-.29,r*.8,P.Cream if trade=='clock' else P.Sky if trade=='optician' else IRON,.94 if trade=='cycle' else .65)
                 if trade == 'cycle':
                     for i in range(5):
                         a = i*tau/10
-                        self.tube((x-.36*cos(a),1.5-.234*sin(a),-.31),
-                                  (x+.36*cos(a),1.5+.234*sin(a),-.31),.012,P.Cream,4)
+                        self.tube((x-.36*cos(a),1.5-.338*sin(a),-.31),
+                                  (x+.36*cos(a),1.5+.338*sin(a),-.31),.012,P.Cream,4)
                 elif trade == 'clock':
                     for dx,dy in ((.14,.18),(-.28,.07)):
                         self.tube((x,1.5,-.31),(x+dx,1.5+dy,-.31),.027,P.Ink)
@@ -190,7 +303,7 @@ class Window(StreetKit):
                         box(x,y-.31,-.2,.42,.07,.21,BRASS)
                     self.disc(x,y,-.3,.15,LIGHT,1.46)
                     box(x,y+.21,-.22,.24,.11,.17,BRASS)
-        elif trade in ('salon','tailor','sari','hardware'):
+        elif trade in ('salon','tailor','hardware'):
             for i in range(6):
                 x = -.91+.365*i
                 h = .78+.16*(i%3)
@@ -206,7 +319,7 @@ class Window(StreetKit):
                         self.disc(0,1.57,-.16,.65,BRASS)
                         self.disc(0,1.57,-.17,.58,P.Sky)
                 else:
-                    y = 2.19-h if trade=='sari' else .96
+                    y = .96
                     box(x,y+h/2,-.21,.35,h,.22,GOODS[i])
                     for dy in (.08,.16):
                         box(x,y+dy,-.33,.35,.04,.025,BRASS)
@@ -219,7 +332,7 @@ class Window(StreetKit):
         else:
             # Two stocked shelves. Vary the silhouette and row spacing with the stock.
             columns, height = {
-                'bakery': (3,.22), 'pharmacy': (6,.24), 'cosmetics': (6,.39),
+                'bakery': (3,.22), 'cosmetics': (6,.39),
                 'books': (9,.42), 'stationery': (7,.32), 'shoes': (3,.23),
                 'bags': (3,.39), 'mobile': (5,.48), 'grocery': (4,.42),
                 'fruit': (5,.32), 'paint': (4,.39)
@@ -246,9 +359,6 @@ class Window(StreetKit):
                         box(x,y+h+.045,-.16,.16,.09,.1,BRASS)
                     else:
                         box(x,y+h*.68,-.29,w*.78,.07,.012,P.Cream)
-            if trade=='pharmacy':
-                for w,h in ((.61,.19),(.19,.61)):
-                    box(0,1.57,-.345,w,h,.06,(P.Mint,0))
 
 
 def shop(index, trade, colour):
@@ -259,24 +369,33 @@ def shop(index, trade, colour):
     trim = (P.Butter, P.Mint, P.Peach, P.Sky)[index%4]
     box(0,1.73,.41,3.46,3.26,.84,colour)
     box(0,1.34,-.023,3.31,2.18,.035,P.Ink)
-    for x in (-1.68,1.68,side*.68):
-        box(x,1.26,-.16,.11,2.37,.31,trim)
     storage = trade in DELIVERIES or trade in REPAIRS
+    depth = DEPTH.get(trade)
+    for x in (-1.68,1.68,side*.68):
+        if trade in DEPTH:
+            box(x,.48,-.16,.11,.81,.31,trim)
+            box(x,1.665,-depth/2,.11,1.56,depth,trim)
+        else:
+            box(x,1.26,-.16,.11,2.37,.31,trim)
     if storage:
         kit = Window()
         kit.storage(trade)
         k.module(kit.arrays(),-side*.5)
-    else:
+    elif trade != 'spices':
         box(-side*.5,.55,-.17,2.25,.77,.33,WOOD)
         box(-side*.5,.56,-.35,2.03,.49,.04,colour)
-    box(-side*.5,.92,-.22,2.32,.08,.41,trim)
+    if trade not in DEPTH:
+        box(-side*.5,.92,-.22,2.32,.08,.41,trim)
+    elif trade != 'spices':
+        box(-side*.5,.925,-(depth+.015)/2,2.24,.07,depth-.015,trim)
     goods = Window()
     goods.goods(trade)
     k.module(goods.arrays(),-side*.5)
     bottom = (.32,.61,1.06,1.38)[(index//2)%4]
     k.shutter(side*1.18,.88,-.15,bottom,2.36,0x516472)
     if trade in NOTICES:
-        k.print_board(NOTICES[trade],side*1.15,1.95,-.238,.77,.37,side*.068)
+        y = 2.09 if trade == 'sari' else 1.95
+        k.print_board(NOTICES[trade],side*1.15,y,-.238,.77,.37,side*.068)
     k.print_board(31 if trade in ('pharmacy','optician') else 30,
                   side*1.19,1.64 if trade in NOTICES and bottom < 1.38 else 1.72,
                   -.252,.72,.324,-side*.07)
@@ -284,11 +403,21 @@ def shop(index, trade, colour):
     fabric = trade in ('bakery','flowers','nursery','sari','bags','fruit','tailor','dairy')
     # Recess the fascia above the tin. Service shops have a flush lightbox.
     z = -.13 if tin else -.25 if fabric else -.35
-    box(0,2.91,z/2,3.51,1.06,-z,WOOD if tin else trim)
-    k.print_board(32+index,0,2.91,z-.01,3.43,1)
+    blade = trade in ('cycle','pharmacy','sari')
+    width = 3.27 if blade else 3.51
+    if blade:
+        # Set the sign back so there is room to read both sides.
+        z = -.085
+        k.blade(32+index,side*1.69,.49 if trade == 'pharmacy' else .58,colour)
+    box(0,2.91,z/2,width,1.06,-z,WOOD if tin else trim)
+    if tin and trade in DEPTH:
+        # Leave the lower strokes clear of the corrugated roof crest.
+        k.print_board(32+index,0,3,z-.01,width-.08,.83)
+    else:
+        k.print_board(32+index,0,2.91,z-.01,width-.08,1)
     if tin:
         k.tin(3.55)
-        if not storage:
+        if not storage and trade != 'spices':
             for i in range(8):
                 box(-side*.5+(i-3.5)*.272,.56,-.376,.24,.49,.052,WOOD if i%2 else P.Chai)
             for y in (.33,.79):
@@ -303,7 +432,8 @@ def shop(index, trade, colour):
             k.disc(x,.56,-.39,.09,colour,.66)
     else:
         box(0,2.36,-.24,3.53,.09,.54,colour)
-        box(0,2.30,-.36,2.75,.041,.06,LIGHT)
+        if trade != 'pharmacy':
+            box(0,2.30,-.36,2.75,.041,.06,LIGHT)
         if not storage:
             for y in (.41,.69):
                 box(-side*.5,y,-.38,1.85,.028,.023,trim)

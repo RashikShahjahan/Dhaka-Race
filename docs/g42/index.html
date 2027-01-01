@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Across the road · Dhaka Life</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fff7e7;color:#262940;font:16px/1.45 system-ui,sans-serif}
+header{border-bottom:5px solid #e9ae4a;background:#124f48;color:#fff7e7}
+.wrap{width:min(94%,1440px);margin:auto;padding:1.3rem 0}
+.row{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+header .row{justify-content:space-between}
+h1,h2{font-family:Georgia,serif;font-weight:normal;line-height:1.1;margin:.5rem 0}
+h1{font-size:clamp(2rem,4vw,3.3rem)}
+h2{font-size:1.85rem}
+p{margin:.65em 0}
+small{font-size:.82rem;letter-spacing:.08em;font-weight:650}
+button,select,textarea{font:inherit;color:inherit;border:1px solid #aaa99b;border-radius:7px;background:#fffdf5;padding:.55em .82em}
+button,select{cursor:pointer}
+button{min-width:44px;font-weight:600}
+button[aria-pressed=true],.primary{background:#12584d;color:white;border-color:#12584d}
+button:hover,select:hover{box-shadow:0 0 0 2px #dc9d32}
+header button,header select{color:#124f48}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,28%);gap:1.6rem}
+nav{margin-bottom:1rem}
+#profile{margin-left:auto}
+#view{margin:0;display:block}
+img{width:100%;display:block;border-radius:6px}
+#scene{aspect-ratio:1.6;background:#e2d7c5}
+aside{border-left:1px solid #cec1ab;padding-left:1.5rem}
+aside small{color:#93452c}
+aside img{margin:.75rem 0}
+label{display:block;font-weight:600}
+textarea{width:100%;resize:vertical;margin:.45rem 0}
+#caption,footer{font-size:.9rem;color:#565344}
+#choices{gap:.4rem;margin-top:.7rem}
+#choices button{font-size:.9rem}
+[lang=bn]{font:1.3rem/1.55 'Kohinoor Bangla','Noto Sans Bengali',sans-serif}
+footer{margin-top:1rem;border-top:1px solid #cec1ab;padding-top:.8rem}
+a{color:#12584d}
+[hidden]{display:none}
+@media(max-width:820px){main{display:block}aside{padding:1rem 0 0;margin:1rem 0 0;border-left:0;border-top:1px solid #cec1ab}.wrap{padding:1rem 0}#profile{margin-left:0}button{padding:.5em .66em}header .row{gap:1rem}}
+</style>
+<header><div class="wrap row">
+<div><small>DHAKA LIFE &nbsp; / &nbsp; G42</small><h1>Across the road</h1></div>
+<div class="row"><button id="switch">Review the signs</button><button id="save">Download notes</button></div>
+</div></header>
+<div class="wrap">
+<nav class="row" aria-label="Shop">
+<div id="stops" class="row"></div>
+<select id="profile" aria-label="Graphics profile"><option value="high">High · 100%</option><option value="m4">M4 · 75%</option></select>
+</nav>
+<main>
+<section>
+<a id="view" target="_blank" rel="noopener"><img id="scene" alt=""></a>
+<p id="caption"></p>
+<div class="row" id="choices"></div>
+</section>
+<aside aria-live="polite">
+<small id="step"></small>
+<h2 id="title"></h2>
+<div id="proof"></div>
+<p id="prompt"></p>
+<label id="label" for="notes"></label>
+<textarea id="notes" rows="4"></textarea>
+<button id="next" class="primary"></button>
+</aside>
+</main>
+<footer>Open any street view at full size. Notes stay in this tab until you leave. Download a copy to keep your answers. No feedback is sent.</footer>
+</div>
+<script>
+const get = id => document.getElementById(id)
+const shops = [
+ ['Fabric seller','Shankhari Bazar',45,'সাত রঙের তাঁত','শাড়ি • লুঙ্গি • গামছা','Check the nasal mark over তাঁত and the joins in লুঙ্গি. Can you separate the two notices?'],
+ ['Cycle workshop','Mirpur 12',59,'চাকা বন্ধু','সাইকেল মেরামত','Check the lower mark in বন্ধু on the fascia and the small board. Does the name sound natural?'],
+ ['Tong','Hatirjheel',32,'দুই পাতার টং','দুধ চা • বিস্কুট','Check the vowels below the first word and the join in বিস্কুট. Does the roof hide any marks?'],
+ ['Spice wholesaler','Old Dhaka',54,'সোনাঝুরি আড়ত','পাইকারি মসলা','Does আড়ত fit this business? Check the dot under ড় and the smaller line against the yellow band.'],
+ ['Pharmacy','Gulshan',36,'শিশির ফার্মেসি','ওষুধের দোকান','Check ফার্মেসি on both boards. Which letters lose definition at walking distance?'],
+ ['Shital Tea House','Banasree · Road 5',null,'শীতল চা ঘর','SHITAL TEA HOUSE','Check the existing bilingual name, the two counter prints and the striped canopy. Can you see the cup pass between both hands?']
+]
+let blind=true, index=0, mode=0
+const entries=shops.map(([trade,area],i)=>({shop:'ABCDE'[i]||'Road 5',trade,area,guess:'',review:{}}))
+function buttons(id,items,active,select){
+ get(id).replaceChildren(...items.map((value,i)=>{
+   const b=document.createElement('button')
+   b.textContent=value
+   b.setAttribute('aria-pressed',i===active)
+   b.onclick=()=>{select(i);render()}
+   return b
+ }))
+}
+function render(){
+ const [trade,area,cell,name,line,hint]=shops[index]
+ const guide=index===5, profile=get('profile').value, entry=entries[index]
+ const close=guide?12:index+6, far=guide?11:index+1
+ const choices=blind?[['Across the road','blind',far]]:[
+  [guide?'Sign':'Across','day',far],[guide?'Cup':'Close','day',close],
+  ['Rain','rain',close],['Evening','night',close],['Crowd','crowd',far]]
+ if(guide)choices.push(['Rain sign','rain',11],['Evening sign','night',11],['Crowded counter','crowd',12],['Playing','handoff',0])
+ if(!blind && (index===1||index===4))choices.push(['Side board','day',index===1?13:14])
+ const [label,series,shot]=choices[mode]
+ const src=profile+'-'+series+(shot?'-'+String(shot).padStart(2,'0'):'')+'.jpg'
+ get('view').href=get('scene').src=src
+ get('scene').alt=blind?'Unlettered shop '+entry.shop:trade+' · '+label
+ const time={day:'08:00',blind:'08:00',night:'18:40',rain:'16:10 · monsoon',crowd:'08:00',handoff:'Daylight'}[series]
+ get('caption').textContent=time+' · '+(series==='handoff'?'Playable shoulder camera':series==='crowd'?'Ordinary pedestrians':'Nearby passers cleared')+' · '+(blind?'Lettering hidden':area)
+ buttons('stops',entries.slice(0,blind?5:6).map(e=>e.shop),index,i=>{index=i;mode=0})
+ buttons('choices',choices.map(v=>v[0]),mode,i=>mode=i)
+ get('choices').hidden=blind
+ get('switch').textContent=blind?'Review the signs':'Hide lettering'
+ get('step').textContent=blind?'FIRST LOOK   /   '+(index+1)+' OF 5':'BANGLA REVIEW   /   '+entry.shop
+ get('title').textContent=blind?'What do they sell?':trade
+ get('proof').innerHTML=blind?'':(cell?'<img src="c'+cell+'.png" alt="Original atlas cell '+cell+'">':'')+'<p lang="bn">'+name+'<br>'+line+'</p>'
+ get('prompt').textContent=blind?'Write your first guess and the object that gave it away. “Unclear” is useful too. Try all five before reading the signs.':hint
+ get('label').textContent=blind?'Shop '+entry.shop:'Suggested wording or glyph correction'
+ const key=profile+' / '+label
+ get('notes').value=blind?entry.guess:(entry.review[key]||'')
+ get('notes').oninput=e=>{if(blind)entry.guess=e.target.value;else entry.review[key]=e.target.value}
+ get('next').textContent=blind && index===4?'Reveal the signs':guide?'Back to A':'Next shop →'
+}
+get('switch').onclick=()=>{blind=!blind;index=mode=0;render()}
+get('next').onclick=()=>{if(blind && index===4){blind=false;index=0}else index=(index+1)%6;mode=0;render()}
+get('profile').onchange=render
+get('save').onclick=()=>{
+ const rows=blind?entries.slice(0,5).map(({shop,guess})=>({shop,guess})):entries
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(rows,null,2)],{type:'application/json'}))
+ a.download='dhaka-g42-notes.json'
+ a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+render()
+</script>
+</html>

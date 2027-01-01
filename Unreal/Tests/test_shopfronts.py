@@ -57,6 +57,45 @@ class ShopfrontTest(unittest.TestCase):
             self.assertEqual(len({cells[i] for i in tri}), 1)
         return {c for c in cells if c >= 0}
 
+    def test_counter_depth_lighting_and_blades(self):
+        # The solid pads and collision pivots depend on the full extremes,
+        # including the tin supports. Require the G41 bounds on all axes.
+        sizes = {'tong': (1.775,.6228804,.51), 'cycle': (1.775,.6228804,.44),
+                 'pharmacy': (1.765,.51,.47), 'sari': (1.76,.59,.55),
+                 'spices': (1.775,.6228804,.60)}
+        lights = set()
+        for model, trade, arrays in shops(ART / 'Trades.json'):
+            if trade not in sizes:
+                continue
+            with self.subTest(trade=trade):
+                width, roof, depth = sizes[trade]
+                points = list(struct.iter_unpack('<3f', arrays[0]))
+                for axis, limits in zip(zip(*points), [(-width,width),(.075,3.44),(-roof,.83)]):
+                    for a,b in zip((min(axis), max(axis)),limits):
+                        self.assertAlmostEqual(a,b,places=5)
+                # Inner reveal next to the hatch, independent of the roof.
+                self.assertAlmostEqual(min(z for x,y,z in points if .624 < abs(x) < .736
+                                           and y > 2.44 and y < 2.45), -depth, places=5)
+                lamps = {bytes(arrays[2][4*i:4*i+3]) for i, tag in enumerate(arrays[2][3::4])
+                         if tag in (0,203)}
+                self.assertTrue(lamps)
+                lights.add(frozenset(lamps))
+                # The two blade faces need opposite Z directions for
+                # increasing U. Otherwise one reads backwards down the lane.
+                uv = list(struct.iter_unpack('<ff', atlas_uv(arrays)[3]))
+                faces = set()
+                for i,(u,v) in enumerate(uv):
+                    if u < 0 or int(u*4)+4*int(v*16) != model-FIRST_SHOP+32:
+                        continue
+                    nx,_,_ = struct.unpack_from('<3f', arrays[1], i*12)
+                    if abs(nx) > .99:
+                        faces.add(int(nx))
+                        x,_,z = points[i]
+                        self.assertGreater(x*nx - (1.69 if x*nx > 0 else -1.69), 0)
+                        self.assertEqual(u*4%1 > .5, nx*(z+(.245 if trade == 'pharmacy' else .29)) > 0)
+                self.assertEqual(faces, {-1,1} if trade in ('cycle','pharmacy','sari') else set())
+        self.assertEqual(len(lights), 5)
+
     def test_original_cells(self):
         png = (ART / 'Shopfronts.png').read_bytes()
         self.assertEqual(struct.unpack_from('>II', png, 16), (2048, 3072))

@@ -2696,6 +2696,29 @@ static void validateLocalGuide(const string& data)
     const auto& tea = g.city.guideDoor({home, true});
     assert((tea.point - g.city.places[home].spawn).length() < 320 * Units);
     a.dest = home;
+    // The new shop windows are scenery. The pin and both states of
+    // the guide still belong to Shital's original left-hand sign.
+    assert(tea.sign == 0 && tea.title == "SHITAL TEA HOUSE");
+    assert(g.city.shopAt(tea.id, tea.sign).name == tea.title);
+    const auto day = g.sim.today();
+    auto guideLabel = [&](const string& text)
+    {
+        return std::any_of(ui.labels.begin(), ui.labels.end(), [&](const Overlay& o) { return o.caption == text; });
+    };
+    for (int minute : {day.opens - 1, day.opens, 480, day.closes, day.closes + 1})
+    {
+        g.sim.clock = minute;
+        const bool open = minute >= day.opens && minute <= day.closes;
+        assert(g.sim.openNow() == open);
+        // Supper switches the rush to the kitchen before shops close.
+        assert(shops.localPick({home, true}, g.sim).busy == (open && minute <= 480));
+        ui.open(Panel::LocalGuide);
+        ui.hud();
+        assert(guideLabel(tea.title) && guideLabel(g.sim.service()));
+        assert(g.sim.service().starts_with(open ? "Open" : "Closed"));
+        ui.open(Panel::None);
+    }
+    g.sim.clock = 480;
     V2 origin = a.center;
     ui.open(Panel::Search);
     click("Local guide");
@@ -2900,6 +2923,9 @@ static void validateLocalGuide(const string& data)
     g.actions.choose(int(order - options.begin()));
     assert(g.household.budget.funds == cash - price && g.household.bag.back() == pick.item);
     listed(pick.count - 1);
+    std::cout << tea.title << " sign " << tea.sign << ", " << g.city.catalog[pick.item].name
+              << " regular Tk " << price << ", stock " << pick.count << " to " << pick.count - 1
+              << ", inclusive hours " << day.hours() << std::endl;
     std::cout << "Local guide passed, " << stops << " storefronts, " << 2 * stops
               << " approaches, " << styles.size()
               << " profiles, handoff, closures, stock and reversing lights" << std::endl;
