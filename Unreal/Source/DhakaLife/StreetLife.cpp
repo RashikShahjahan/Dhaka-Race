@@ -377,6 +377,13 @@ void Scene::drawGroup(int index, vector<V2>& occupied, vector<PavementObstacle>&
         }
         if (kind == Group::Adda || (walking && !office && !rainy))
             act = {spot[1 - i] - spot[i], index, bool(i)};
+        if (kind == Group::Waiting)
+        {
+            // Stagger glances along the incoming lane. Keep the same feet,
+            // umbrella spacing and stop clock throughout the wait.
+            float scan = pulse((std::fmod(beat + i * 3.5f, 7.f) - 2.f) / 1.6f);
+            act.lookAt = facing[i] * (1 - scan) - f * scan;
+        }
         ActorKey key{Role::StreetLife, 2 * index + i};
         V3 feet = at(spot[i], PavingHeight + .004f), size{scale, scale, scale};
         auto& body = actor(key, outfit, feet, facing[i].yaw() + 180, scale, clip, -1, act);

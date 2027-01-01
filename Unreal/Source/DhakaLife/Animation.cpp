@@ -424,7 +424,8 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
         state.phase = wrap(state.phase + std::remainder(phase - state.phase, 1.f) *
                            state.stairs * Stairs::alignment(direction));
     }
-    Steps::update(state, scale, distance, rotation, dt, key.first == Role::Player && avatar.transfer, stride);
+    Steps::update(state, scale, distance, rotation, dt, key.first == Role::Player && avatar.transfer, stride,
+                  key.first == Role::Shop && clip == Clip::Browse && act.groceries);
     if (clip == Clip::Walk && dt > 0 && distance > 0 && distance <= 7 * dt &&
         !avatar.inside && !avatar.room && avatar.zoom < 10 && menus.panel != Panel::Wardrobe &&
         !(key.first == Role::Player && avatar.transfer) && (p.flat() - avatar.center).length() < 4 &&

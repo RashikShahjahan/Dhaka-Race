@@ -219,6 +219,7 @@ class FDhakaStage
     bool StreetPreview = false;
     int32 PreviewSite = -1;
     bool FacadePreview = false;
+    static constexpr int32 LunchDistrict = 134; // Dasherkandi, G44 inspection only
     static constexpr int32 BuildingFrames = 36;
     int32 StreetPass = 0;
     bool OriginalPeople = false;

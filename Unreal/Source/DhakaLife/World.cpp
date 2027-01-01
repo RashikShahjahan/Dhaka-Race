@@ -10,6 +10,7 @@
 #include "RoadEdges.h"
 #include "Utilities.h"
 #include "Serving.h"
+#include "ShopActivity.h"
 #include "Pavement.h"
 #include "VehicleArt.h"
 
@@ -1274,6 +1275,11 @@ void Scene::street()
                     V2 side = forward(s.yaw).side();
                     const int seed = s.shopSeed();
                     V2 door = busy->handoff, seller = busy->seller, buyer = busy->buyer;
+                    const float beat = handoffBeat(seconds, j);
+                    const bool shopping = ShopActivity::window(city, j, *busy);
+                    const auto visit = ShopActivity::visit(beat);
+                    if (shopping)
+                        buyer = buyer + side * visit.distance;
                     const float sellerBase = city.streetHeight(seller) + .004f;
                     const float buyerBase = city.streetHeight(buyer) + .004f;
                     const float plane = (sellerBase + buyerBase) * .5f + .247f;
@@ -1281,7 +1287,7 @@ void Scene::street()
                                 occupied.size() + 2 <= crowdLimit;
                     // Frame an actual exchange, including the paving adjustment.
                     // Let the player look or walk away without steering their yaw.
-                    if (pair && avatar.onFoot() && avatar.shoulder && !avatar.walking)
+                    if (pair && (!shopping || !visit.distance) && avatar.onFoot() && avatar.shoulder && !avatar.walking)
                     {
                         V2 toDoor = door - avatar.center;
                         float near = std::clamp((.60f - toDoor.length()) / .20f, 0.f, 1.f);
@@ -1293,16 +1299,20 @@ void Scene::street()
                             obstacles.push_back({avatar.center + toDoor * .5f, toDoor.unit(),
                                                  .19f, toDoor.length() * .5f});
                     }
-                    for (bool vendor : {true, false})
+                    const bool away = shopping && visit.clip != Clip::StandTalk;
+                    Performance offer{side, j, true}, take{side * -1, j};
+                    offer.servingPlane = take.servingPlane = plane;
+                    if (!pair || away)
                     {
-                        V2 spot = vendor ? seller : buyer;
-                        Performance act{side * (vendor ? 1.f : -1.f), j, vendor};
-                        act.servingPlane = plane;
-                        extra({Role::Shop, 2 * j + !vendor}, seed + (vendor ? 0 : 7), spot,
-                              s.yaw + (vendor ? -90 : 90), pair ? Clip::StandTalk : Clip::Idle,
-                              vendor ? sellerBase : buyerBase, -1, pair ? act : Performance{});
+                        offer = {};
+                        take = {};
                     }
-                    float size = Serving::visible(handoffBeat(seconds, j));
+                    take.groceries = shopping;
+                    extra({Role::Shop, 2 * j}, seed, seller, s.yaw - 90,
+                          pair && !away ? Clip::StandTalk : Clip::Idle, sellerBase, -1, offer);
+                    extra({Role::Shop, 2 * j + 1}, seed + 7, buyer, s.yaw + (away ? visit.turn : 90),
+                          away ? visit.clip : pair ? Clip::StandTalk : Clip::Idle, buyerBase, -1, take);
+                    float size = Serving::visible(beat);
                     if (pair && size > 0)
                     {
                         float scale = size * (busy->tea ? .33f : .195f);
@@ -1319,23 +1329,30 @@ void Scene::street()
                         auto f = forward(s.yaw);
                         V2 spot = s.shopSpot();
                         float floor = city.streetHeight(spot) + .004f;
-                        if (seed % 3 == 1)
+                        auto customer = std::find_if(population.nearby.begin(), population.nearby.end(),
+                                                     [j](auto& entry) { return entry.second.shop == j; });
+                        // A resident's order always takes precedence over a decorative pair.
+                        if (customer != population.nearby.end())
+                            extra({Role::Shop, 2 * j}, seed, spot, customer->second.facing.yaw(),
+                                  Clip::Order, floor, -1, {customer->second.facing * -1, j, true});
+                        else if (!ShopActivity::quiet(s))
                         {
-                            bool serve = std::fmod(seconds + seed % 11, 7.f) < 2.4f;
-                            extra({Role::Shop, 2 * j}, seed, spot, s.yaw - 81,
-                                  serve ? Clip::Order : Clip::StandTalk, floor, -1, {f.side(), j, true});
-                            V2 customerSpot = spot + f.side() * .26f;
-                            extra({Role::Shop, 2 * j + 1}, seed + 7, customerSpot, s.yaw + 84,
-                                  serve ? Clip::Idle : Clip::StandTalk, city.streetHeight(customerSpot) + .004f,
-                                  -1, {f.side() * -1, j});
-                        }
-                        else
-                        {
-                            auto customer = std::find_if(population.nearby.begin(), population.nearby.end(),
-                                                         [j](auto& entry) { return entry.second.shop == j; });
-                            if (customer != population.nearby.end())
-                                extra({Role::Shop, 2 * j}, seed, spot, customer->second.facing.yaw(),
-                                      Clip::Order, floor, -1, {customer->second.facing * -1, j, true});
+                            V2 rest;
+                            if (seed % 3 == 1 && roomFor(Role::Shop, spot) &&
+                                occupied.size() + 2 <= crowdLimit && ShopActivity::shade(city, j, rest) &&
+                                roomFor(Role::Shop, rest))
+                            {
+                                // Rest against the shaded side of the display. Let the
+                                // eyes follow a passer without swivelling the feet.
+                                V2 toKeeper = (spot - rest).unit();
+                                float beat = std::fmod(seconds + seed % 17, 8.f);
+                                float glance = Serving::smooth(beat - 2) * Serving::smooth(6 - beat);
+                                V2 look = toKeeper * (1 - glance) - f * glance;
+                                extra({Role::Shop, 2 * j}, seed, spot, (spot - rest).yaw(),
+                                      Clip::StandTalk, floor, -1, {rest - spot, j, true});
+                                extra({Role::Shop, 2 * j + 1}, seed + 7, rest, (f - toKeeper * .65f).yaw(),
+                                      Clip::Idle, floor, -1, {look});
+                            }
                             else
                             {
                                 bool arranging = std::fmod(seconds + seed % 13, 9.f) < 2.6f;

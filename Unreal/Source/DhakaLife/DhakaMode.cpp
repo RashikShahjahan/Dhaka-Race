@@ -518,8 +518,21 @@ static void VehicleStudy(Dhaka::Game& Game, int Shot)
         VehicleArt::traffic(Scene, Body, Model, Shot, false);
 }
 
+// Four consecutive 36-frame blocks follow one lunch customer in real
+// animation time. Keep the lens and crowd fixed across the block boundaries.
+static constexpr FStreetView LunchView{TEXT("Lunch"), 3867.195f, 2611.342f, .235f, 284.037f, 6, .352f, true};
+static constexpr FStreetView BehaviourViews[] = {
+    LunchView, LunchView, LunchView, LunchView,
+    {TEXT("Both palms"), 3866.558f, 2613.889f, .291f, 284.037f, 7, .169f, true},
+    {TEXT("Banasree shade"), 3061.285f, 4005.054f, .228f, 22.494f, 4, .292f, true},
+    {TEXT("Old Dhaka shade"), 609.889f, 9765.537f, .228f, 21.372f, 4, .292f, true},
+    {TEXT("Gulshan shade"), 1706.181f, 373.761f, .228f, 348.341f, 4, .292f, true},
+    StopViews[11], StopViews[12], MarketViews[2], EntranceViews[3]
+};
+
 static TConstArrayView<FStreetView> StreetPassViews(int32 Pass)
 {
+    if (Pass == 44) return BehaviourViews;
     if (Pass == 43) return StopViews;
     if (Pass == 42) return ShopLifeViews;
     if (Pass == 41) return ClothingViews;
@@ -663,7 +676,8 @@ bool FDhakaStage::StartLocal()
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
-    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG43")) ? 43 :
+    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG44")) ? 44 :
+                 FParse::Param(FCommandLine::Get(), TEXT("DhakaG43")) ? 43 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG42")) ? 42 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG41")) ? 41 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG40")) ? 40 :
@@ -1431,7 +1445,7 @@ void FDhakaStage::Tick(float Dt)
                 const int32 Index = (SmokeFrame - 1) / ViewFrames;
                 if (Index >= StreetPassViews(StreetPass).Num())
                     Game.quit = true;
-                else if ((SmokeFrame - 1) % ViewFrames == 0)
+                else if ((SmokeFrame - 1) % ViewFrames == 0 && !(StreetPass == 44 && Index > 0 && Index < 4))
                 {
                     const auto& View = StreetPassViews(StreetPass)[Index];
                     Game.explore(Game.city.home);
@@ -1477,8 +1491,20 @@ void FDhakaStage::Tick(float Dt)
                                          StreetPass == 36 ? 480 : StreetPass == 32 ? (Index ? 1100 : 460) :
                                          StreetPass == 31 ? NightMinutes[Index / 2] :
                                          Minutes[Index / 2][ReplayCondition == TEXT("rain") ? 1 : 0];
+                        if (StreetPass == 44 && Index < 8)
+                            Game.sim.clock = ReplayCondition == TEXT("rain") ? 51205 : 805;
                         Game.sim.weather = Dhaka::weatherAt(Game.sim.clock);
                         Game.scene.seconds = StreetPass >= 18 ? 2.f : Index == 8 ? 3.69f : Index == 9 ? 1.12f : 0.f;
+                        if (StreetPass == 44 && Index < 5)
+                        {
+                            // A cut from the moving departure to a frozen grip
+                            // must not inherit the last walking heading.
+                            Game.scene.animations.clear();
+                            Game.sim.speed = Index == 0 ? 1 : 0;
+                            Game.sim.fraction = 0;
+                            const int Site = Game.city.guideDoor({LunchDistrict, false}).id;
+                            Game.scene.seconds = (Index == 0 ? 17.15f : 15.1f) - Site % 11;
+                        }
                         if (StreetPass == 42)
                             Game.scene.seconds = 8.1f - Game.city.guideDoor({Game.city.home, true}).id % 11;
                         if (StreetPass == 32)
@@ -3094,7 +3120,8 @@ void FDhakaStage::Tick(float Dt)
             // Keep the actual shop pair and their handoff. The first
             // ordinary morning had a passer between the lens and saucer.
             // Limit the clear sightline to these stills, never the replay.
-            const bool ShopStudy = StreetPass == 42 && !FParse::Param(FCommandLine::Get(), TEXT("DhakaShopCrowd"));
+            const bool ShopStudy = (StreetPass == 42 || (StreetPass == 44 && ViewIndex < 5)) &&
+                                   !FParse::Param(FCommandLine::Get(), TEXT("DhakaShopCrowd"));
             if (ShopStudy || (StreetPass == 39 && (ViewIndex == 2 || ViewIndex == 5)))
             {
                 // The two cabinet studies put the lens in the walking strip.
@@ -3146,6 +3173,11 @@ void FDhakaStage::Tick(float Dt)
                 FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
                     FString::Printf(TEXT("Motion/Frame-%03d.png"), Frame), false, false);
             }
+            const bool Film = StreetPass == 44 && ViewIndex < 4 &&
+                              FParse::Param(FCommandLine::Get(), TEXT("DhakaG44Motion"));
+            if (Film)
+                FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() /
+                    FString::Printf(TEXT("Motion/Frame-%03d.png"), SmokeFrame), false, false);
             if (SmokeFrame % ViewFrames == 0)
             {
                 FString File = FString::Printf(TEXT("G%d-%s.png"), StreetPass, View.Name);
@@ -3167,7 +3199,7 @@ void FDhakaStage::Tick(float Dt)
                            View.Name, Number, Game.sim.clock, Game.sim.weather.rain, int32(Game.transport.traffic.size()),
                            C.Position.X, C.Position.Y, C.Position.Z, C.Forward.X, C.Forward.Y, C.Forward.Z);
                 }
-                if (StreetPass != 32)
+                if (StreetPass != 32 && !Film)
                     FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / File, false, false);
             }
         }

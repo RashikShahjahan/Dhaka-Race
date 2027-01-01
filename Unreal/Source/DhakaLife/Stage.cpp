@@ -423,6 +423,17 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
     {
         CSV_SCOPED_TIMING_STAT_GLOBAL(DhakaDrawPerson);
         DrawPerson(D, Transform);
+        if (StreetPass == 44 && SmokeFrame <= 4 * BuildingFrames && D.actorKey.first == Dhaka::Role::Shop &&
+            D.actorKey.second / 2 == Game.city.guideDoor({LunchDistrict, false}).id)
+        {
+            const auto& Motion = Game.scene.animations.at(D.actorKey);
+            const auto* Mesh = People.at(D.actorKey).Mesh;
+            const FVector Left = Mesh->GetSocketLocation(TEXT("foot_l")), RightFoot = Mesh->GetSocketLocation(TEXT("foot_r"));
+            UE_LOG(LogTemp, Display, TEXT("G44 feet %d %d %.3f %d %d %d %.5f %.5f %.5f %.5f %.5f %.5f %.5f"),
+                   SmokeFrame, D.actorKey.second % 2, Dhaka::handoffBeat(Game.scene.seconds, D.actorKey.second / 2),
+                   int(Motion.clip), int(Motion.footing.feet[0].airborne), int(Motion.footing.feet[1].airborne),
+                   Scale.Z, Left.X, Left.Y, Left.Z, RightFoot.X, RightFoot.Y, RightFoot.Z);
+        }
         return;
     }
     if (D.actorKey.first == Dhaka::Role::Shop && (D.Id == Dhaka::RoomLayout::Cup || D.Id == Dhaka::FoodBox))
@@ -436,17 +447,21 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
         const auto Buyer = People.at({Dhaka::Role::Shop, D.actorKey.second + 1}).Mesh->GetSocketTransform(TEXT("hand_r"));
         const FVector Grip = FVector(Side, -Thickness, -Palm) * 100;
         const FVector Offer = Seller.TransformPosition(Grip), Take = Buyer.TransformPosition(Grip);
-        if (AnimationPreview && Replay.leg == Dhaka::StreetReplay::Handoff && Replay.elapsed > 0 && !AnimationFrame &&
-            D.Id == Dhaka::RoomLayout::Cup && Site == Game.city.guideDoor({Game.city.home, true}).id &&
-            Beat >= Meet && Beat <= Release)
+        const bool Tea = AnimationPreview && Replay.leg == Dhaka::StreetReplay::Handoff &&
+                         Replay.elapsed > 0 && !AnimationFrame && D.Id == Dhaka::RoomLayout::Cup &&
+                         Site == Game.city.guideDoor({Game.city.home, true}).id;
+        const bool Lunch = StreetPass == 44 && SmokeFrame <= 4 * BuildingFrames &&
+                           D.Id == Dhaka::FoodBox && Site == Game.city.guideDoor({LunchDistrict, false}).id;
+        if ((Tea || Lunch) && Beat >= Meet && Beat <= Release)
         {
             const FVector Centre = Transform.GetLocation();
             const double Miss = FMath::Max(FVector::Dist(Offer, Centre) / Seller.GetScale3D().Z,
                                            FVector::Dist(Take, Centre) / Buyer.GetScale3D().Z);
             const double Level = FMath::Min(-Seller.GetUnitAxis(EAxis::Y).Z, -Buyer.GetUnitAxis(EAxis::Y).Z);
-            UE_LOG(LogTemp, Display, TEXT("Dhaka saucer: beat %.3f, miss %.3f cm, up %.4f"), Beat, Miss, Level);
+            UE_LOG(LogTemp, Display, TEXT("Dhaka %s: beat %.3f, miss %.3f cm, up %.4f"),
+                   Lunch ? TEXT("parcel") : TEXT("saucer"), Beat, Miss, Level);
             if (!(Miss < .5 && Level > .999))
-                UE_LOG(LogTemp, Error, TEXT("Dhaka saucer contact check failed"));
+                UE_LOG(LogTemp, Error, TEXT("Dhaka serving contact check failed"));
         }
         const FVector Centre = FMath::Lerp(Offer, Take, FMath::SmoothStep(Meet, Release, Beat));
         Transform.SetTranslation(Centre);
@@ -490,6 +505,13 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
         double Swing = Motion.clip == Dhaka::Clip::Walk ? .24 * FMath::Sin(2 * UE_DOUBLE_PI * Motion.phase) : 0;
         Transform.SetTranslation(Hand + Transform.TransformVector(Phone ? FVector(-4, -2, 3) : FVector(0, 0, -6)));
         Transform.SetRotation(Transform.GetRotation() * FQuat(FVector::RightVector, Phone ? -.4 : Swing));
+        if (StreetPass == 44 && SmokeFrame <= 4 * BuildingFrames && D.Id == Dhaka::GroceryBag &&
+            D.actorKey == Dhaka::ActorKey(Dhaka::Role::Shop, 2 * Game.city.guideDoor({LunchDistrict, false}).id + 1))
+        {
+            const auto Grip = Hand + Carrier->GetComponentTransform().TransformVector(FVector(0, 0, -6));
+            UE_LOG(LogTemp, Display, TEXT("G44 bag %d %.4f"), SmokeFrame,
+                   FVector::Dist(Grip, Transform.GetLocation()) / Scale.Z);
+        }
     }
     if (D.Id >= 903 && D.Id <= 906)
     {

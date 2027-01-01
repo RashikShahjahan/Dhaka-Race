@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Street behaviour · Dhaka Life G44</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#183c40;--paper:#fff6e2;--gold:#eba342;--red:#963e28;--line:#d7c9ae}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.48 system-ui,sans-serif}
+main{width:min(1160px,93vw);margin:0 auto 4em}
+header,nav,.tools,.actions,.pager,.group{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid var(--line);padding:1rem 0}
+.brand{font-size:.82rem;letter-spacing:.16em;text-transform:uppercase;font-weight:800}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:.18em}
+h1,h2{font:normal clamp(2.5rem,6vw,5.1rem)/1.02 Georgia,serif;letter-spacing:-.04em;margin:.45em 0 .27em}
+h2{font-size:clamp(2rem,4vw,3.1rem)}
+p{margin:.4em 0 1em;max-width:65ch}
+.intro{font-size:1.12rem}
+.take{display:grid;grid-template-columns:2.2fr 1fr;gap:1.6rem;align-items:center;margin:1.6rem 0 2.6rem}
+video,img{width:100%;height:auto;display:block;aspect-ratio:8/5;background:#143033;border-radius:5px}
+aside{padding:.6rem 0}
+aside p{font-size:.94rem}
+.kicker{color:var(--red);font-size:.76rem;letter-spacing:.13em;font-weight:750;text-transform:uppercase}
+button,select{background:transparent;color:inherit;font:inherit;border:1px solid var(--line);border-radius:6px;padding:.55rem .85rem;min-height:44px;cursor:pointer}
+select{font-weight:600;min-width:0;max-width:100%;flex:1}
+button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+button:hover,select:hover{border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+nav{display:grid;grid-template-columns:1fr;gap:0;margin:.7rem 0 1.2rem}
+nav button{display:flex;justify-content:space-between;align-items:center;border:none;border-top:1px solid var(--line);border-radius:0;text-align:left;padding:.6rem 0}
+nav button:hover{color:var(--red)}
+nav span{font:600 .9rem ui-monospace,monospace;color:var(--red)}
+.tools{justify-content:space-between;padding:.7em 0}
+.group{gap:.3rem}
+.pager{flex:1 1 20rem}
+figure{margin:.35em 0 1.4rem}
+figcaption{display:flex;gap:.6rem;justify-content:space-between;flex-wrap:wrap;margin:.8em 0}
+#note{flex:1 1 32rem}
+section{border-top:1px solid var(--line);padding:1.2rem 0}
+details{border-block:1px solid var(--line);padding:.85em 0}
+summary{cursor:pointer;font-weight:650}
+textarea{width:100%;font:inherit;padding:.7rem;background:#fffcf3;color:inherit;border:1px solid var(--line);border-radius:4px}
+.actions{justify-content:space-between;font-size:.93rem}
+@media(max-width:790px){
+ .take{grid-template-columns:1fr;gap:.3rem;margin:1rem 0}
+ nav{grid-template-columns:1fr 1fr;column-gap:1rem}
+ header{font-size:.85rem}
+ .pager{flex-basis:100%;gap:.35rem}
+ select{font-size:.93rem;padding:.4rem}
+ button{padding:.5rem .72rem}
+}
+</style>
+<main>
+<header><div class="brand">Dhaka Life &nbsp; / &nbsp; G44</div><a href="README.md">Checks and findings</a></header>
+<h1>Street behaviour</h1>
+<p class="intro">A shopper pauses by the fruit display in Dasherkandi. Follow the parcel across the doorway and watch for the first step away.</p>
+<div class="take">
+<video id="film" aria-label="A shopper carrying groceries approaches the seller, takes a parcel and walks away" controls playsinline preload="metadata" poster="high-day-03.jpg" src="lunch.mp4"></video>
+<aside>
+<div class="kicker">Dasherkandi &nbsp; / &nbsp; 13:25</div>
+<h2>Lunch to go</h2>
+<p>Pause at any of these points. Which hand carries the bag? When does the seller let go?</p>
+<nav aria-label="Inspect the film">
+<button data-frame="30">Browse <span>0.40 s</span></button>
+<button data-frame="54">Approach <span>1.60 s</span></button>
+<button data-frame="99">Both palms <span>3.85 s</span></button>
+<button data-frame="139">Leave <span>5.85 s</span></button>
+</nav>
+<p>High daylight, 20 frames per second. Passers close to the lens were hidden for the hand study. <a href="lunch.mp4">Open film</a></p>
+</aside>
+</div>
+<section>
+<div class="kicker">Street review &nbsp; / &nbsp; 12 views</div>
+<h2>Who is waiting?</h2>
+<p>Compare the shopper, two people in the shade and the pairs beside the bus line. Look for a way through each group before switching to rain.</p>
+<div class="tools">
+<div class="pager">
+<button id="prev" aria-label="Previous view">←</button>
+<select id="pick" aria-label="Street view"></select>
+<button id="next" aria-label="Next view">→</button>
+</div>
+<div class="group" role="group" aria-label="Weather">
+<button id="day" aria-pressed="true">Day</button><button id="rain" aria-pressed="false">Rain</button>
+</div>
+<div class="group" role="group" aria-label="Graphics profile">
+<button id="high" aria-pressed="true">High</button><button id="m4" aria-pressed="false">M4</button>
+</div>
+</div>
+<figure>
+<a id="view" href="high-day-05.jpg"><img id="scene" src="high-day-05.jpg" alt="Parcel held between two hands"></a>
+<figcaption><div id="note" aria-live="polite"></div><a id="full" href="high-day-05.jpg">Open full size ↗</a></figcaption>
+</figure>
+<details>
+<summary>Record a review</summary>
+<p>Note the first clue you noticed and any missed contact or blocked route. Each view keeps a separate note until you close or refresh this page.</p>
+<textarea aria-label="Review notes" rows="4" placeholder="What did you see?"></textarea>
+<div class="actions"><span>Notes stay in this tab.</span><button id="save">Download notes</button></div>
+</details>
+</section>
+<div class="actions"><a href="../g43/index.html">← Vehicles and stops</a><a href="cameras.csv">Camera log</a><a href="README.md">Results and open questions</a></div>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+const views=[
+ ['Browse','Look for the turn towards the fruit display and the bag in the left hand.'],
+ ['Approach','The bag passes behind the shopper on the way to the counter.'],
+ ['Take the parcel','The seller lowers her empty hand as the customer draws the box closer.'],
+ ['Departure','Follow the grocery bag through the turn.'],
+ ['Shared grip','Check the rim of the box and the two right palms at the transfer.'],
+ ['Banasree · shade','Passing pedestrians can conceal the resting pair beside the tea shop.'],
+ ['Old Dhaka · shade','Follow the edge of the awning. Which side of the counter stays open?'],
+ ['Gulshan · shade','Look for the person turned out towards the road.'],
+ ['Road 5 · bus stop','Follow the gaze of the two people at the kerb.'],
+ ['Avenue · bus stop','Compare the space between the waiting pair in sun and rain.'],
+ ['Old Dhaka · lane','Look for stretches of open paving between people.'],
+ ['Road 5 · shop row','Trace a route to the shop through the crowd.']
+]
+let index=4,profile='high',weather='day'
+const notes=new Map(),area=document.querySelector('textarea')
+function label(){return [$('pick').options[index].text,$(profile).textContent,$(weather).textContent].join(' · ')}
+function show(){
+ $('pick').selectedIndex=index
+ for(const id of ['high','m4','day','rain'])$(id).setAttribute('aria-pressed',String(id===profile||id===weather))
+ const path=profile+'-'+weather+'-'+String(index+1).padStart(2,'0')+'.jpg'
+ $('scene').alt=label()
+ $('scene').src=path
+ $('view').href=$('full').href=path
+ $('note').textContent=views[index][1]
+ area.value=notes.get(label())||''
+}
+views.forEach(([title],i)=>$('pick').add(new Option(String(i+1).padStart(2,'0')+' · '+title,i)))
+$('pick').onchange=e=>{index=Number(e.target.value);show()}
+$('prev').onclick=()=>{index=(index+views.length-1)%views.length;show()}
+$('next').onclick=()=>{index=(index+1)%views.length;show()}
+for(const id of ['day','rain'])$(id).onclick=()=>{weather=id;show()}
+for(const id of ['high','m4'])$(id).onclick=()=>{profile=id;show()}
+for(const b of document.querySelectorAll('[data-frame]'))b.onclick=()=>{
+ const film=$('film')
+ film.pause()
+ film.currentTime=(Number(b.dataset.frame)-22)/20+.001
+}
+area.oninput=()=>{if(area.value.trim()) notes.set(label(),area.value);else notes.delete(label())}
+$('save').onclick=()=>{
+ const lines=['Dhaka Life · G44 street review',...[...notes].map(([k,v])=>k+'\n'+v)]
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([lines.join('\n\n')],{type:'text/plain;charset=utf-8'}))
+ a.download='g44-notes.txt'
+ a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),10000)
+}
+show()
+</script>
+</html>

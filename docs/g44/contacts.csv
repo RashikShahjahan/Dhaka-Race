@@ -1,0 +1,7 @@
+profile,condition,passing_walkers,shared_samples,max_parcel_error_cm,bag_frames,max_bag_error_cm,planted_comparisons,max_drift_cm
+High,day,0,7,0.006,144,0.0,424,0.0001
+High,rain,0,7,0.006,144,0.0,424,0.0001
+M4,day,0,7,0.006,144,0.0,424,0.0001
+M4,rain,0,7,0.006,144,0.0,424,0.0001
+High,day,1,7,0.006,144,0.0,424,0.0001
+High,rain,1,7,0.006,144,0.0,424,0.0001

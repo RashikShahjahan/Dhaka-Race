@@ -49,11 +49,11 @@ inline void swing(FootPlant& foot, V2 target, float yaw, float t, float height)
 // authored stride still drives the arms and hips. Runs, transfers and the
 // middle of the stair flight have their own contact timing.
 inline void update(Animation& pose, float scale, float distance, float rotation, float dt, bool transfer,
-                   float stride = Stride)
+                   float stride = Stride, bool browsing = false)
 {
     auto& track = pose.footing;
     const bool walking = pose.clip == Clip::Walk;
-    if ((!walking && pose.clip != Clip::Idle && pose.clip != Clip::StandTalk) ||
+    if ((!walking && !browsing && pose.clip != Clip::Idle && pose.clip != Clip::StandTalk) ||
         transfer || pose.stairs == 1 || pose.jog > .99f || distance > .39f || (walking && distance > 3.2f * dt))
     {
         track = {};

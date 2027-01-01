@@ -284,6 +284,34 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G44 street behaviour
+
+[Watch the Dasherkandi lunch exchange](../docs/g44/index.html) and [review the measurements](../docs/g44/README.md). The [shop activity rules](Source/DhakaLife/ShopActivity.h) fit a sideways walk beside a meal counter on the existing handoff clock. The shoulder camera and nearby walkers still react to the drawn crowd. Keep the seller and buyer on their original marks throughout the shared grip. Check the display side against `drawBuilding` when moving any stock. A resting pair needs one side of an awning with both feet on paving and open space in front of every sign.
+
+Run from Unreal with fresh output directories. Keep the G43 captures and compare the exact [travel digests](../docs/g43/travel.csv), [cast and frame digests](../docs/g43/replay.csv) and [performance](../docs/g43/performance.csv). The G44 package uses the existing city and cooked assets. A full package build is only needed when those assets or their dependencies change or no package exists. On a clean checkout use the usual Mac package workflow below.
+
+```sh
+python3 -B -m unittest discover -s Tests -p 'test_*.py'
+./test-native.sh
+./test-native.sh --population
+./test-native.sh --traffic
+./test-native.sh --g1
+./test-native.sh --g10
+./test-native.sh --g17
+./test-native.sh --g40
+./test-native.sh --g43
+./test-native.sh --g44
+./build-mac.sh --package
+python3 -B capture-g44.py Saved/G44/high --motion
+python3 -B capture-g44.py Saved/G44/m4 --profile M4
+python3 -B capture-g44.py Saved/G44/crowd --crowd
+python3 -B capture-g8.py --output Saved/G44/animation
+```
+
+The [capture driver](capture-g44.py) checks both feet against their first planted positions and the box against both hand sockets. Each of the first four photos ends a 36-frame block from one continuous take. View five freezes the shared grip. The default lunch study hides passing pedestrians close to the lens. Use `--crowd` to include them. The last seven views always keep the street population. The optional daylight film needs ffmpeg and saves all 144 frames. The review edit starts at frame 22 after lighting settles.
+
+Run timing separately. Use the [G43 timing sequence](#g43-vehicles-and-stops) from `capture-g1.py --shoulders --output` through `follow-night`, changing the output root to `Saved/G44`. Pass `--before Saved/G43/timing` on the first run for the comparison slider if the older images are available. The recorder's built-in checkpoint warnings refer to G1. Compare the G43 and G44 frame files directly, omitting only `ms` and `peak_bytes`. Check any changed sightlines against the motion hashes and preserve the first measurements alongside repeats.
+
 ### G43 vehicles and stops
 
 [Compare the six street views](../docs/g43/index.html) before opening the [key and results](../docs/g43/README.md). The [vehicle parts](Source/DhakaLife/VehicleArt.inl) use the existing chassis transform, axle contacts and livery. Match the bus board to the nearest terminal in the boarding menu. Check both directions, a full bus, a departure and both door sweeps. The [waiting pairs](Source/DhakaLife/StreetLife.cpp) are visual. To change their layout, rerun the two-way walk checks in `--g17` across the district services. Keep existing stand locations, route nodes, stop lists and collision footprints fixed.
