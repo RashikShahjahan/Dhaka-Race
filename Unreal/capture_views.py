@@ -1,6 +1,8 @@
 """Collect smoke-test views from an isolated Mac Development game."""
 import argparse
 import csv
+import json
+import runpy
 import math
 from pathlib import Path
 import re
@@ -77,7 +79,7 @@ def capture(out, name, flags, shots, profile='High'):
             raise ValueError(f'Check character and animation setup in {log}')
         if any(flag in flags for flag in ('-DhakaPortraits', '-DhakaLineup', '-DhakaFitting', '-DhakaG26', '-DhakaG27', '-DhakaG8',
                                          '-DhakaG11', '-DhakaG12', '-DhakaG13', '-DhakaG14', '-DhakaG15', '-DhakaG16',
-                                         '-DhakaG17', '-DhakaG18', '-DhakaG22', '-DhakaG30', '-DhakaG31', '-DhakaG32', '-DhakaG37', '-DhakaG38')):
+                                         '-DhakaG17', '-DhakaG18', '-DhakaG22', '-DhakaG30', '-DhakaG31', '-DhakaG32', '-DhakaG37', '-DhakaG38', '-DhakaG39')):
             if any(Path(userdir).rglob('*.sav')):
                 raise ValueError(f'Preview wrote a save. See {log}')
         if '-DhakaG8Motion' in flags:
@@ -152,3 +154,41 @@ def street_gallery(series, heading, shots, description, minutes=None):
     verify_cameras(out, minutes)
     gallery(out, groups, records, args.profile, heading)
     return out
+
+
+def comparison_gallery(series, heading, shots, original_flag, description):
+    """Compare a reversible street pass against the same package and clock."""
+    benchmark = runpy.run_path(str(ROOT / 'capture-g19.py'))
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument('output', type=Path)
+    parser.add_argument('--profile', choices=benchmark['G1']['PROFILES'], default='High')
+    args = parser.parse_args()
+    root = args.output
+    root.mkdir(parents=True)
+    build = benchmark['build_id']()
+    groups, records = [], {}
+    for light, minute in [('Day', 480), ('Rain', 67210)]:
+        reference = None
+        for original in (True, False):
+            name = ('Original' if original else '') + light
+            folder = root / name
+            folder.mkdir()
+            flags = [f'-Dhaka{series}', f'-DhakaG1={light.lower()}']
+            if original:
+                flags.append(original_flag)
+            capture(folder, name, flags, shots, args.profile)
+            labels = district_records(folder / f'{name}.log', shots, series)
+            with (folder / f'{name}.csv').open() as f:
+                rows = list(csv.DictReader(f))
+            for row in rows:
+                if int(row['minute']) != minute or (float(row['rain']) >= .7) != (light == 'Rain'):
+                    raise ValueError(f'Unexpected clock or weather in {name}')
+            if not original and rows != reference:
+                raise ValueError(f'Camera, clock, weather or traffic changed in {name}')
+            reference = rows
+            groups.append((name, f'{name}/{name}', {f'{name}/{k}': v for k, v in shots.items()}))
+            records.update({f'{name}/{k}': v for k, v in labels.items()})
+    gallery(root, groups, records, args.profile, heading)
+    if benchmark['build_id']() != build:
+        raise ValueError('Package changed during capture')
+    (root / 'build.json').write_text(json.dumps(build, indent=2) + '\n')

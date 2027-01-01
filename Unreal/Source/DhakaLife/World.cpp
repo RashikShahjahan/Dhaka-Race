@@ -8,6 +8,7 @@
 #include "Rickshaw.h"
 #include "Road5.h"
 #include "RoadEdges.h"
+#include "Utilities.h"
 #include "Serving.h"
 #include "Pavement.h"
 
@@ -306,6 +307,118 @@ void appendBox(Mesh& mesh, V3 p, float w, float h, float depth, int color, int f
     face(p + x, z, y, {1, 0, 0}, rgb(color, finish));
     face(p, x, z, {0, -1, 0}, rgb(color, finish));
     face(p + y, x, z, {0, 1, 0}, rgb(color, finish));
+}
+
+// Two cached batches for the whole block. Keep the wall brackets at all
+// distances so the drops never end in mid-air when the meters disappear.
+void fitUtilities(City& city, const Site& poles)
+{
+    Mesh lines, banks;
+    lines.size = banks.size = {poles.d, poles.h, 1};
+    for (const auto& feed : Utilities::network(city, poles))
+    {
+        if (!feed.meters) continue;
+        const size_t start = lines.verts.size(), detail = banks.verts.size();
+        // Four-sided dark cable with a warm reflected edge. The section
+        // is transverse to the run, independent of its length and sag.
+        const V2 across = (feed.hook-feed.pin).flat().unit().side();
+        const V3 u = at(across), v{0,1,0};
+        const V3 ring[] = {u, v, u*-1, v*-1};
+        const int steps = feed.steps();
+        for (int i = 0; i <= steps; ++i)
+        {
+            const V3 centre = feed.point(float(i)/steps);
+            const int base = int(lines.verts.size());
+            for (int j = 0; j < 4; ++j)
+            {
+                lines.verts.push_back(centre + ring[j]*.006f);
+                lines.normals.push_back(ring[j]);
+                lines.colors.push_back(rgb(j == 1 ? 0x594A49 : 0x272638, 255));
+                lines.uv.push_back({-2, 0});
+                const int a = base+j, b = base+(j+1)%4;
+                if (i) for (int k : {a-4,b-4,b, a-4,b,a}) lines.tris.push_back(k);
+            }
+        }
+        const auto h = feed.hook;
+        appendBox(lines, {-.024f,h.Y-.053f,-.012f}, .048f,.075f,.017f, Palette::Ink);
+        appendBox(lines, {-.009f,h.Y-.021f,h.Z-.01f}, .018f,.018f,-h.Z, 0x754F45);
+        appendBox(lines, {-.014f,h.Y-.009f,h.Z-.013f}, .028f,.027f,.026f, Palette::Butter);
+        if (feed.branch)
+        {
+            appendBox(lines, feed.pin-V3{.035f,.017f,.016f}, .07f,.034f,.032f, Palette::Ink);
+            for (float x : {-.023f,.017f})
+                appendBox(lines, feed.pin+V3{x,-.019f,-.018f}, .006f,.038f,.036f, 0xAF7850);
+        }
+        else
+            appendBox(lines, feed.pin-V3{.013f,.014f,.013f}, .026f,.028f,.026f, Palette::Ink);
+        // Conduit, rain hood, grouped enamel cases and glass dials.
+        const float w = feed.meters*.061f;
+        appendBox(banks, {-.006f,.36f,-.018f}, .012f,h.Y-.36f,.014f, 0x5B5351);
+        appendBox(banks, {-w/2,.245f,-.019f}, w,.12f,.023f, 0x544740);
+        appendBox(banks, {-w/2-.009f,.362f,-.06f}, w+.018f,.01f,.063f, Palette::Bottle);
+        for (int i = 0; i < feed.meters; ++i)
+        {
+            const float x = -w/2+.061f*i+.005f;
+            appendBox(banks, {x,.256f,-.044f}, .051f,.094f,.026f, i%2 ? 0x78958D : 0x849FA7);
+            appendBox(banks, {x+.007f,.294f,-.048f}, .037f,.043f,.005f, Palette::Ink);
+            appendBox(banks, {x+.012f,.305f,-.049f}, .027f,.025f,.002f, 0xF7DAA7);
+            appendBox(banks, {x+.017f,.312f,-.050f}, .017f,.006f,.002f, Palette::Ink);
+            appendBox(banks, {x+.033f,.267f,-.047f}, .009f,.011f,.004f, Palette::Chai);
+            appendBox(banks, {x+.007f,.265f,-.046f}, .019f,.012f,.003f, 0xE4D7B9);
+            appendBox(banks, {x+.011f,.269f,-.047f}, .011f,.003f,.002f, 0x655045);
+            appendBox(banks, {x+.002f,.346f,-.046f}, .046f,.003f,.005f, 0xB8C9B1);
+        }
+        // Taper the runoff into the plaster. Thin painted faces also
+        // let the lower edges of the pasted bills tear independently.
+        auto patch = [&](float x, float y, float width, float height, float z,
+                         int colour, float taper = 0, float slant = 0)
+        {
+            int first = int(banks.verts.size());
+            for (auto p : {V3{x+taper,y,z}, V3{x+width-taper,y+slant,z},
+                           V3{x+width,y+height+slant,z}, V3{x,y+height,z}})
+            {
+                banks.verts.push_back(p);
+                banks.normals.push_back({0,0,-1});
+                banks.colors.push_back(rgb(colour, 255));
+                banks.uv.push_back({-2,0});
+            }
+            for (int k : {0,1,2,0,2,3}) banks.tris.push_back(first+k);
+        };
+        for (int i = 0; i < feed.meters; ++i)
+        {
+            const float y = .121f + .023f*((i+feed.meters)%4);
+            const float x = -.46f*w+.059f*i;
+            patch(x,y,.028f,.25f-y,-.0015f,0xC6AB8A,.013f,.008f);
+            patch(x+.007f,y+.024f,.011f,.228f-y,-.002f,0xAC876B,.005f);
+            patch(x+.032f,y+.047f,.008f,.202f-y,-.0015f,0xB99B7B,.003f);
+        }
+        const float x = feed.meters == 3 ? w/2+.016f : -w/2-.101f;
+        patch(x,.217f,.079f,.10f,-.002f,0xC79C77,0,-.005f);
+        patch(x+.006f,.227f,.053f,.011f,-.0025f,0x916858,0,-.003f);
+        patch(x+.018f,.249f,.067f,.091f,-.003f,0xE8DAAB,0,.004f);
+        patch(x+.023f,.32f,.055f,.011f,-.004f,0xAF5642,0,.003f);
+        for (int i = 0; i < 3; ++i)
+            patch(x+.025f,.30f-i*.013f,.042f-i*.006f,.005f,-.004f,0x8C795F,0,.003f);
+        for (int i = 0; i < 5; ++i)
+        {
+            const float y = .235f + .004f*((i*2+feed.meters)%5);
+            patch(x+.018f+i*.013f,y,.013f,.258f-y,-.0034f,0xE8DAAB,.002f,.002f);
+        }
+        auto place = [&](Mesh& mesh, size_t first)
+        {
+            for (size_t i = first; i < mesh.verts.size(); ++i)
+            {
+                mesh.verts[i] = feed.world(mesh.verts[i]) - at(poles.point);
+                const V3 n = mesh.normals[i];
+                mesh.normals[i] = at(feed.face.side()*n.X + feed.face*n.Z, n.Y);
+            }
+        };
+        place(lines, start);
+        place(banks, detail);
+    }
+    // Stage discards uploaded vertices. Keep the batch keys for later frames.
+    if (!banks.verts.empty()) city.meshes.emplace(MeterBanks, std::move(banks));
+    city.meshes.emplace(ServiceLines, std::move(lines));
 }
 
 Mesh entranceSurface(const City& city, const RoadEdges::Approach& edge)
@@ -1272,11 +1385,13 @@ void Scene::street()
                     continue;
                 if (s.model == 22)
                 {
-                    // Preserve both pole positions on the original span. Stretch
-                    // the wires alone and use the old single mesh at a distance.
+                    // Keep the two original pole bases. The old distant mesh
+                    // includes full-length lines, so only use it outside the pilot.
                     V2 axis = forward(s.yaw);
                     float along = std::clamp((eye - s.point).dot(axis), -.5f * s.d, .5f * s.d);
-                    if ((eye - s.point - axis * along).length() < 10)
+                    const bool pilot = !originalUtilities && Utilities::feedPoles(s);
+                    const bool close = (eye - s.point - axis * along).length() < 10;
+                    if (pilot || close)
                     {
                         for (float end : {-.5f, .5f})
                             draw(UtilityPole, at(s.point + axis * (end * s.d), PavingHeight), s.yaw,
@@ -1284,7 +1399,15 @@ void Scene::street()
                         if (city.transformers.count(j))
                             draw(Transformer, at(s.point + axis * (.5f*s.d), PavingHeight), s.yaw,
                                  {.18f, .18f, .18f}).Texture = Frontage;
-                        draw(CableSpan, at(s.point, PavingHeight), s.yaw, {.18f, .18f, s.d / 6}).Texture = Frontage;
+                        if (pilot && !city.meshes.count(ServiceLines))
+                            fitUtilities(city, s);
+                        if (pilot && city.meshes.count(MeterBanks))
+                        {
+                            draw(ServiceLines, at(s.point)).Texture = Frontage;
+                            if (close) draw(MeterBanks, at(s.point)).Texture = Frontage;
+                        }
+                        else
+                            draw(CableSpan, at(s.point, PavingHeight), s.yaw, {.18f, .18f, s.d / 6}).Texture = Frontage;
                     }
                     else
                         draw(22, at(s.point), s.yaw, {1, 1, s.d / 6});
@@ -1333,9 +1456,11 @@ void Scene::street()
                         // Keep the trunk at its planted site. Use a position hash
                         // independent of visibility, bake order and detail level.
                         const auto seed = s.treeSeed();
-                        const int kind = city.treeKind[j];
+                        int kind = city.treeKind[j];
                         const float yaw = s.yaw + float((seed >> 8) % 360);
-                        const float breadth = .83f+.017f*((seed >> 17) % 11);
+                        float breadth = .83f+.017f*((seed >> 17) % 11);
+                        if (!originalUtilities && s.model == 17)
+                            Utilities::plant(s.point, kind, breadth);
                         const float stature = .92f+.015f*((seed >> 22) % 11);
                         const auto size = city.meshes.at(s.model).size;
                         auto& tree = draw(s.model, at(s.point), yaw,

@@ -4,6 +4,7 @@
 #include "Apartment.h"
 #include "Pavement.h"
 #include "RoadEdges.h"
+#include "Utilities.h"
 #include "Proportions.h"
 #include "RoomLayout.h"
 #include "Serving.h"
@@ -766,7 +767,7 @@ static void replay(const string& data, const string& save, const string& conditi
                 ramp |= draw.Id == GarageRamp;
                 covers |= draw.Id == DrainCovers;
                 rack |= draw.Id == Transformer;
-                wires |= draw.Id == CableSpan;
+                wires |= draw.Id == ServiceLines;
                 if (run.leg != StreetReplay::Drive)
                     continue;
                 constexpr BuildingPlan frame{Streetscape::Mixed, BuildingPlan::Construction, 6, 3};
@@ -1117,6 +1118,168 @@ static void checkEntrances(const string& data, const string& condition)
     std::cout << "G36 " << condition << ", " << c.apartmentGates.size() << " entrances, home again" << std::endl;
 }
 
+// Intersect the sagging drops with the actual rendered triangles, including
+// projected signs, gallery rails and the shop inside the apartment shell.
+static bool crosses(V3 p, V3 q, V3 a, V3 b, V3 c)
+{
+    auto cross = [](V3 u, V3 v) { return V3{u.Y*v.Z-u.Z*v.Y,u.Z*v.X-u.X*v.Z,u.X*v.Y-u.Y*v.X}; };
+    V3 e = b-a, f = c-a, h = cross(q-p,f);
+    float det = e.dot(h);
+    if (std::abs(det) < 1.e-10f) return false;
+    float u = (p-a).dot(h)/det;
+    if (u < 0 || u > 1) return false;
+    V3 k = cross(p-a,e);
+    float v = (q-p).dot(k)/det, t = f.dot(k)/det;
+    return v >= 0 && u+v <= 1 && t >= 0 && t <= 1;
+}
+
+static void checkUtilities(const string& data)
+{
+    using namespace Banasree;
+    Game g;
+    g.start(data);
+    auto& c = g.city;
+    assert(!c.meshes.count(ServiceLines) && !c.meshes.count(MeterBanks));
+    auto pole = std::find_if(c.sites.begin(), c.sites.end(), Utilities::feedPoles);
+    assert(pole != c.sites.end());
+    const auto drops = Utilities::network(c,*pole);
+    int meters = 0;
+    assert(!drops[0].branch && drops[1].branch && !drops[2].branch);
+    for (const auto& feed : drops)
+    {
+        assert(feed.meters);
+        meters += feed.meters;
+        const V3 start = feed.world(feed.pin), end = feed.world(feed.hook);
+        if (feed.branch)
+        {
+            V3 joint = drops[0].vertex(drops[0].steps()/3)-start;
+            assert(joint.dot(joint) < 1.e-8f);
+        }
+        else
+        {
+            const auto& support = c.meshes.at(UtilityPole);
+            V2 line = forward(pole->yaw);
+            V2 base = pole->point + line*(feed.meters == 2 ? -pole->d/2 : pole->d/2);
+            assert(std::any_of(support.verts.begin(), support.verts.end(), [&](V3 p)
+            {
+                V3 delta = start-at(base + line.side()*(p.X*.18f) + line*(p.Z*.18f), PavingHeight+p.Y*.18f);
+                return delta.dot(delta) < .01f*.01f;
+            }));
+        }
+        assert((end.flat()-feed.origin).length() < .21f);
+        assert(feed.point(.5f).Y < (start.Y+end.Y)*.5f-.05f);
+        for (int i = 0; i <= 100; ++i)
+        {
+            const auto p = feed.world(feed.point(i*.01f));
+            const auto d = p.flat()-street(0,0);
+            const float x = d.dot(axis(1))/Units;
+            assert(p.Y > .49f && d.dot(axis(1).side()) < -5.8f*Units);
+            assert(x < 46 || x > 71); // bare frontage between the two feeds
+        }
+    }
+    assert(meters == 9);
+    auto& scene = g.scene;
+    g.explore(c.home);
+    g.avatar.center = street(53,-6);
+    g.avatar.yaw = axis(1).yaw();
+    Request input{1440,900};
+    input.Dt = .05f;
+    for (bool original : {true,false})
+    {
+        scene.originalUtilities = original;
+        g.tick(input);
+        for (int id : {ServiceLines,MeterBanks,CableSpan})
+        {
+            int count = 0;
+            for (const auto& d : scene.draws)
+                if (d.Id == id && (d.Origin.flat()-pole->point).length() < .001f)
+                {
+                    assert(d.Texture == Frontage);
+                    ++count;
+                }
+            assert(count == int(original == (id == CableSpan)));
+        }
+    }
+    for (int id : {ServiceLines,MeterBanks})
+    {
+        auto& m = c.meshes.at(id);
+        assert(streetAddition(id) && !m.tris.empty() && m.verts.size() == m.normals.size());
+        assert(m.verts.size() == m.uv.size() && m.verts.size() == m.colors.size());
+        for (int i : m.tris) assert(i >= 0 && i < int(m.verts.size()));
+    }
+    // Check the same mesh transforms used for submission. Sample the
+    // windshield sightline to a tail lamp 22 m ahead in both directions.
+    auto checkMesh = [&](const Draw& d, const Mesh& m, V2 target)
+    {
+        bool shade = false;
+        auto vertex = [&](int k)
+        {
+            V3 p = m.verts[m.tris[k]];
+            return d.Origin + d.X*p.X + d.Y*p.Y + d.Z*p.Z;
+        };
+        for (int k = 0; k < int(m.tris.size()); k += 3)
+        {
+            V3 a = vertex(k), b = vertex(k+1), v = vertex(k+2);
+            shade |= crosses(at(target,.53f),at(target,4),a,b,v);
+            if (std::min({a.Y,b.Y,v.Y}) > 1.65f) continue;
+            if (std::max({a.Y,b.Y,v.Y}) >= .48f && d.Id != ServiceLines && d.Id != MeterBanks)
+                for (const auto& feed : drops)
+                    for (int i = d.Id == UtilityPole ? 1 : 0; i < feed.steps(); ++i)
+                        assert(!crosses(feed.vertex(i),feed.vertex(i+1),a,b,v));
+            if (std::min({a.Y,b.Y,v.Y}) > .27f) continue;
+            for (int direction : {-1,1})
+                for (int x = 30; x <= 112; x += 2)
+                {
+                    V2 car = street(x,-1.65f*direction), ahead = axis(1)*direction;
+                    V3 eye = at(car + ahead.side()*.07f + ahead*.08f,c.streetHeight(car)+.21f);
+                    V3 lamp = at(car + ahead*(22*Units),.16f);
+                    assert(!crosses(eye,lamp,a,b,v));
+                }
+        }
+        return shade;
+    };
+    int crowns = 0;
+    for (const auto& d : scene.draws)
+    {
+        if (d.Id == ServiceLines || d.Id == MeterBanks || d.Id == UtilityPole)
+            checkMesh(d,c.meshes.at(d.Id),{});
+        if (streetModel(d.Id) != 17) continue;
+        auto near = [&](float x, float y) { return (d.Origin.flat()-street(x,y)).length() < .001f; };
+        bool garden = near(83.84f,-5.28f), queue = near(90.13f,4.89f);
+        if (!garden && !queue && !near(105.4f,-10.05f) && !near(125.42f,-11.52f)) continue;
+        ++crowns;
+        int species = garden ? Banyan : queue ? Krishnachura : near(105.4f,-10.05f) ? Mahogany : Bakul;
+        assert(d.Id >= TreeMeshes[species] && d.Id <= TreeMeshes[species]+2);
+        for (int level : {0,1,2})
+        {
+            const auto& m = c.meshes.at(TreeMeshes[species]+level);
+            const V2 target = garden ? street(82,-11.88f) : street(87,10);
+            bool shade = checkMesh(d,m,target);
+            if (garden || queue) assert(shade);
+        }
+    }
+    assert(crowns == 4);
+
+    for (int level : {0,1,2})
+    {
+        scene.draws.clear();
+        for (int i=0; i<int(c.sites.size()); ++i)
+        {
+            const auto& lot = c.sites[i];
+            if (lot.model <= 16 && (lot.point-pole->point).length() < 6)
+                scene.drawBuilding(lot,c.buildings[i],level,level ? 80 : 500,!level,i);
+        }
+        for (const auto& d : scene.draws)
+            checkMesh(d,c.meshes.at(d.Id),{});
+    }
+    // ReadGeometry transfers vertex buffers to Unreal after the first draw.
+    for (int id : {ServiceLines, MeterBanks}) c.meshes.at(id).verts.clear();
+    g.tick(input);
+    for (int id : {ServiceLines, MeterBanks})
+        assert(std::any_of(scene.draws.begin(), scene.draws.end(), [id](const Draw& d) { return d.Id == id; }));
+    std::cout << "G39 three services, nine meters, three detail levels and two-way sightlines passed" << std::endl;
+}
+
 static void checkEdgeSurfaces(const Game& g)
 {
     using namespace RoadEdges;
@@ -1291,6 +1454,7 @@ static void checkRoadEdges(const string& data, int direction)
 int main(int argc, char** argv)
 {
     assert(argc == 3);
+    checkUtilities(argv[1]);
     for (int direction : {-1,1}) checkRoadEdges(argv[1], direction);
     checkEntrances(argv[1], "day");
     checkEntrances(argv[1], "rain");

@@ -31,9 +31,40 @@ with patch.object(sys, 'path', [str(capture['ROOT']), *sys.path]):
     camera = runpy.run_path(str(capture['ROOT'] / 'capture-g33.py'))
     showcase = runpy.run_path(str(capture['ROOT'] / 'capture-g19.py'))
     polish = runpy.run_path(str(capture['ROOT'] / 'capture-g35.py'))
+    utilities = runpy.run_path(str(capture['ROOT'] / 'capture-g39.py'))
 
 
 class CaptureTest(unittest.TestCase):
+    def test_utility_comparison_checks_both_driver_views(self):
+        shots = utilities['SHOTS']
+        self.assertEqual(list(shots.values())[-2:], ['Drive east', 'Drive west'])
+        benchmark = {'G1': {'PROFILES': ['High']}, 'build_id': lambda: {'game': 'same'}}
+
+        def record(folder, name, flags, views, profile):
+            wet = name.endswith('Rain')
+            self.assertEqual('-DhakaOriginalUtilities' in flags, name.startswith('Original'))
+            self.assertIn('-DhakaG39', flags)
+            self.assertIn('-DhakaG1=rain' if wet else '-DhakaG1=day', flags)
+            rows = []
+            for i, view in enumerate(views.values(), 1):
+                x = 2 if changed and name == 'Rain' and view == 'Drive west' else 1
+                rows.append(f'District {view} frame {i} minute {67210 if wet else 480} rain {int(wet)} '
+                            f'traffic 3 eye {x} 2 3 forward 1 0 0\n')
+            (folder / f'{name}.log').write_text(''.join(rows))
+
+        def compare():
+            utilities['comparison_gallery']('G39', 'Utilities', shots, '-DhakaOriginalUtilities', '')
+
+        for changed in (False, True):
+            with TemporaryDirectory() as folder, patch.object(sys, 'argv', ['test', str(Path(folder) / 'gallery')]), \
+                    patch('capture_views.capture', record), patch('runpy.run_path', return_value=benchmark):
+                if changed:
+                    with self.assertRaisesRegex(ValueError, 'traffic changed in Rain'):
+                        compare()
+                else:
+                    compare()
+                    self.assertTrue((Path(folder) / 'gallery/build.json').is_file())
+
     def test_crowd_takes_include_school_and_evening_tea_with_traffic(self):
         with TemporaryDirectory() as folder:
             log = Path(folder) / 'crowd.log'

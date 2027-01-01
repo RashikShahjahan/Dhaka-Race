@@ -57,6 +57,7 @@ struct FStreetView
     bool Map = false;
     int Shoulder = 0;
     bool Feet = false;
+    bool Driver = false;
 
     Dhaka::V2 Target() const
     {
@@ -93,6 +94,21 @@ static constexpr FStreetView EntranceViews[] = {
     {TEXT("Road 7 west"), 3114, 4316, .65f, -12, -6, .54f, true},
     {TEXT("Road 7 east"), 3134, 4318, .65f, 39, -6, .59f, true},
     {TEXT("Road 7 row"), 3126, 4319, .93f, -12, -7, .91f, true},
+};
+// G39. The last two cameras use the Road 5 replay windshield offset.
+static constexpr FStreetView UtilityViews[] = {
+    {TEXT("West pole"), 22, -7.55f, 1.15f, -60, -12, .56f},
+    {TEXT("Stair drop"), 35.9f, -10, .64f, -116, -6, .47f},
+    {TEXT("Four meters"), 44.88f, -11.8f, .298f, -101, 8, .157f},
+    {TEXT("Gate roofline"), 52, -13, 3.58f, -86, -56, .89f},
+    {TEXT("Open span"), 59, -9, 1.04f, -105, -9, .78f},
+    {TEXT("Garden meters"), 71.55f, -14.1f, .319f, -69, 17, .136f},
+    {TEXT("Planted grille"), 80, -12, .77f, -51, -8, .83f},
+    {TEXT("Tea sign"), 79.6f, 15, .66f, 108, -4, .75f},
+    {TEXT("Waiting shade"), 87, 10, .77f, 59, -6, .84f},
+    {TEXT("East pole"), 122, -7.55f, 1.18f, -97, -9, .56f},
+    {TEXT("Drive east"), 13, -1.65f, 0, 0, 3, 1, false, 0, false, true},
+    {TEXT("Drive west"), 126, 1.65f, 0, 180, 3, 1, false, 0, false, true},
 };
 // G38. Low views of the walking surface and normal approaches from
 // opposite ends of the street. Keep lenses identical across art passes.
@@ -274,6 +290,7 @@ static constexpr int32 CrowdWarmup = 20, CrowdFrames = 120;
 
 static TConstArrayView<FStreetView> StreetPassViews(int32 Pass)
 {
+    if (Pass == 39) return UtilityViews;
     if (Pass == 38) return EdgeViews;
     if (Pass == 37) return MarketViews;
     if (Pass == 36) return EntranceViews;
@@ -413,7 +430,8 @@ bool FDhakaStage::StartLocal()
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
-    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG38")) ? 38 :
+    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG39")) ? 39 :
+                 FParse::Param(FCommandLine::Get(), TEXT("DhakaG38")) ? 38 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG37")) ? 37 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG36")) ? 36 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG32")) ? 32 :
@@ -465,6 +483,7 @@ bool FDhakaStage::StartLocal()
         Replay.gateWalk = !ReplayCondition.IsEmpty() && !StreetPass && FParse::Param(FCommandLine::Get(), TEXT("DhakaGateWalk"));
         if (Replay.gateWalk)
             Replay.showHud = FParse::Param(FCommandLine::Get(), TEXT("DhakaReplayHUD"));
+        Game.scene.originalUtilities = StreetPass == 39 && FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginalUtilities"));
         Game.scene.originalEdges = StreetPass == 38 && FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginalEdges"));
         if (StreetPass == 36 || StreetPass == 37)
         {
@@ -1186,6 +1205,12 @@ void FDhakaStage::Tick(float Dt)
                                                   : Dhaka::Banasree::street(View.X, 0);
                     Game.avatar.yaw = View.Map ? View.Turn : Dhaka::Banasree::axis(View.X).yaw() + View.Turn;
                     Game.avatar.zoom = View.Size;
+                    if (View.Driver)
+                    {
+                        Game.avatar.driving = true;
+                        Game.player.sedan.pos = Game.avatar.center = View.Target();
+                        Game.player.sedan.dir = Dhaka::forward(Game.avatar.yaw);
+                    }
                     if (View.Feet)
                     {
                         Game.avatar.center = View.Target();
@@ -2817,6 +2842,29 @@ void FDhakaStage::Tick(float Dt)
             if (!View.Shoulder)
                 Game.scene.view(Dhaka::at(View.Target(), View.Height),
                                 Game.avatar.yaw, View.Pitch, View.Size, false);
+            if (StreetPass == 39 && (ViewIndex == 2 || ViewIndex == 5))
+            {
+                // The two cabinet studies put the lens in the walking strip.
+                // Exclude nearby carriers and their props from these stills
+                // only. Keep the normal crowd for the street and car views.
+                std::erase_if(Game.scene.draws, [&](const Dhaka::Draw& D)
+                {
+                    const bool Held = D.Id == Dhaka::GroceryBag || (D.Id >= 27 && D.Id <= 29) ||
+                                      (D.Id >= 903 && D.Id <= 906);
+                    if (!(D.character || Held) || (D.Origin.flat() - View.Target()).length() >= .8f)
+                        return false;
+                    // Consume keeps skeletal components alive by animation key.
+                    if (D.character)
+                        Game.scene.animations.erase(D.actorKey);
+                    return true;
+                });
+            }
+            if (View.Driver)
+            {
+                const auto& Sedan = Game.player.sedan;
+                Game.scene.camera.Position = Dhaka::at(Sedan.pos + Sedan.dir.side() * .07f + Sedan.dir * .08f,
+                                                       Game.city.streetHeight(Sedan.pos) + .21f);
+            }
             const int32 TakeFrame = SmokeFrame - ViewIndex * ViewFrames - CrowdWarmup;
             const bool RecordCrowd = StreetPass == 32 && TakeFrame > 0;
             if (RecordCrowd || (StreetPass == 17 && SmokeFrame % ViewFrames == 0))

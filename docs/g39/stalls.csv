@@ -1,0 +1,12 @@
+series,profile,condition,frame,leg,ms
+timing,High,night,270,gate,76.3912
+timing,High,rain,454,counter,52.0379
+timing,High,rain,812,dining,51.2993
+timing,High,rain,1230,drive,51.5600
+run-02,High,rain,88,apartment,52.0596
+run-02,High,rain,130,apartment,53.0563
+run-02,High,rain,268,gate,55.2963
+run-02,High,rain,270,gate,50.9978
+run-02,High,rain,699,corner,52.6478
+run-02,High,rain,997,drive,62.1427
+repeat,M4,sunset,271,gate,50.9435

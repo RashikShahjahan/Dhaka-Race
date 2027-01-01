@@ -270,10 +270,11 @@ inline bool pavementSurface(int id) { return id == DrainCovers || id == GarageRa
 // Paired facade finishes in streetscape.py. Drawn on a shell, never a site.
 enum class DistrictKit { Garden = 611, Bazaar = 613, Avenue = 615, Workshop = 617, Lake = 619 };
 inline bool districtFitting(int id) { return id >= 611 && id <= 620; }
+constexpr int ServiceLines = 410, MeterBanks = 411;
 namespace RoadEdges { enum Finish { Tiled = 412, Stair, Garden, Tea }; }
 inline bool streetAddition(int id)
 {
-    return (id >= RoadEdges::Tiled && id <= RoadEdges::Tea) || districtFitting(id) ||
+    return (id >= ServiceLines && id <= RoadEdges::Tea) || districtFitting(id) ||
            (id >= Satchel && id <= Canna) || skylineModel(id) || (id >= Frontage && id <= CableSpan) ||
            (id >= FirstShopWindow && id <= LastCounter) || neighbourhoodProp(id) || pavementSurface(id) || id == Transformer || id == SchoolBoard;
 }

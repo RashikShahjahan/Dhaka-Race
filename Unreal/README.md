@@ -284,6 +284,44 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G39 utilities and planting
+
+[Inspect the service lines and shade on Road 5](../docs/g39/README.md). From the tiled gate, look west for the split in the line above the screened stair. Walk east through the open stretch and look for the two meters by the garden grille. Cross to Shital and look back along the street from the queue.
+
+[Utilities.h](Source/DhakaLife/Utilities.h) fits three services to the existing pole bases and apartment faces. The stair branch starts on a vertex of the western line. [World.cpp](Source/DhakaLife/World.cpp) caches the wires and their supports as mesh 410 and the close wall details as 411. Both use the existing frontage material. Four existing tree sites change crown or species in the renderer. The underlying sites and pavement reservations stay the same.
+
+Run from this directory with fresh output folders.
+
+```sh
+python3 -m unittest discover -s Tests -p 'test_*.py'
+./test-native.sh
+./test-native.sh --g1
+./test-native.sh --g10
+./build-mac.sh --package
+python3 capture-g39.py Saved/G39/high
+python3 capture-g39.py Saved/G39/m4 --profile M4
+python3 capture-g1.py --shoulders --output Saved/G39/timing
+python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --repeat 2 --output Saved/G39/load
+```
+
+The G1 native suite checks pole connections, the splice, sag, clearance against building and tree triangles, overhead foliage and simulated tail lamp sightlines in both directions. The G39 gallery pairs 12 views at 08:00 and 16:10 with the pilot disabled and enabled in the same executable. Views 3 and 6 isolate the meter cabinets by omitting passing characters and their handheld props within 0.8 world units of the target on both art passes. The other ten views retain the crowd. The last two use the sedan windshield offset. The comparison flag `-DhakaOriginalUtilities` only applies to `-DhakaG39`.
+
+Keep timed runs separate from the gallery and films. If a full G38 timing folder still contains its PNGs, add `--before Saved/G38/timing` to the standard run for the checkpoint report. For a complete replay comparison, match the two sets of `frames.csv` records by profile, weather and frame, excluding only `ms` and `peak_bytes`. Compare each loaded repeat against the standard High rain route.
+
+After timing, use the G35 recorder to reproduce just the two High films with FFmpeg. Keep `motion` beside `timing` so the recorder can check the schedule. The linked clips cover the `drive` leg of each film.
+
+```sh
+python3 - <<'PY'
+from pathlib import Path
+import runpy
+
+capture = runpy.run_path('capture-g35.py')
+build = capture['G19']['build_id']()
+for light in ('day', 'rain'):
+    capture['record'](Path('Saved/G39/motion'), 'High', light, build)
+PY
+```
+
 ### G38 road edges
 
 [Inspect the four Road 5 approaches](../docs/g38/README.md). From the grooved ramp outside Banasree building 1, look across the covered drain towards the gate. Turn west for the screened stair or east for the planted wall. Cross opposite the plants for Shital Tea House.
