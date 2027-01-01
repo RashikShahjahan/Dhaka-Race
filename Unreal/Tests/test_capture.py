@@ -129,6 +129,7 @@ class CaptureTest(unittest.TestCase):
         for script, series, layers, study in (
                 ('capture-g48.py', 'G46', ('Homes', 'Plots'), '-DhakaEasternStudy'),
                 ('capture-g48.py', 'G48', ('Homes', 'Plots'), '-DhakaEasternStudy'),
+                ('capture-g51.py', 'G51', ('Gardens', 'Trading'), '-DhakaWesternStudy'),
                 ('capture-g50.py', 'G50', ('Balconies', 'Spans'), '-DhakaNorthwestStudy'),
                 ('capture-g49.py', 'G49', ('Lanes', 'Workshops'), '-DhakaHistoricStudy')):
             originals = {'-DhakaOriginal' + layer for layer in layers}

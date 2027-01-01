@@ -1,0 +1,2 @@
+launch_utc,profile,condition,pass,signal,elapsed_s,game_log_bytes,frames,stack_context,result
+2027-01-01T08:24:51.1733Z,M4,day,study,SIGSEGV,0.6174,0,0,Core Animation transaction flush / FMallocAnsi / FLLMTracker::PopTag / RaiseException,retry completed 19 views

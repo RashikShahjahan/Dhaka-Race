@@ -3688,7 +3688,8 @@ static void validateDistrictBays(Game& g)
         const auto& area = city.neighbourhoods.at(district);
         auto eastern = scene.eastern.lots.find(int(j));
         int gate = eastern == scene.eastern.lots.end() ? 0 : eastern->second.gate;
-        int expected = plan.minaret() || plan.course >= BuildingPlan::Construction || gate ||
+        const auto west = scene.western.fronts.find(int(j));
+        int expected = west != scene.western.fronts.end() || plan.minaret() || plan.course >= BuildingPlan::Construction || gate ||
                        city.apartmentGates.count(j) || city.shopHouses.count(j) || scene.historic.fronts.count(int(j))
                        ? 0 : area.fitting(s.treeSeed());
         V2 f = forward(s.yaw);
@@ -3700,6 +3701,8 @@ static void validateDistrictBays(Game& g)
             int count = 0;
             const auto& shell = scene.draws.front();
             if (gate) assert(shell.Id == gate && shell.Texture == Frontage);
+            if (west != scene.western.fronts.end())
+                assert(shell.Id == west->second && shell.Texture == Frontage && !expected);
             for (const auto& d : scene.draws)
             {
                 if (!districtFitting(d.Id))

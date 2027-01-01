@@ -3,6 +3,7 @@
 #include "EasternHomes.h"
 #include "HistoricCore.h"
 #include "Northwest.h"
+#include "Western.h"
 #include "Monsoon.h"
 #include "Match.h"
 #include <memory>
@@ -145,6 +146,7 @@ struct Scene
     EasternHomes::Pass eastern{};
     HistoricCore::Pass historic{};
     Northwest::Pass northwest{};
+    Western::Pass western{};
     bool originalEdges = false; // G38 capture comparison
     void refreshWalkers();
     vector<StreetGroup> streetGroups{};

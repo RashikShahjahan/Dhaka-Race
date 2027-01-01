@@ -1,0 +1,9 @@
+series,take,profile,condition,frame,leg,ms
+G51 loaded,run-01,High,rain,267,apartment,56.8126
+G51 loaded,run-01,High,rain,832,board,53.7398
+G51 loaded,run-01,High,rain,1534,return,50.2418
+G51 loaded,run-02,High,rain,267,apartment,59.3709
+G51 loaded profile original rain,run-01,High,rain,267,apartment,53.2023
+G51 loaded profile original rain,run-01,High,rain,1005,drive,55.3117
+G51 loaded profile release rain,run-01,High,rain,1774,done,82.1569
+G51 profile release rain,run-01,High,rain,1774,done,87.407

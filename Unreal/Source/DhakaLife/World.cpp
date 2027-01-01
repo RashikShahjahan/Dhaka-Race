@@ -550,6 +550,157 @@ Mesh stripedCanopy(const StreetProfile& profile)
     return mesh;
 }
 
+// The existing lobby or shop is drawn inside this shell. Its centre
+// stays on the original interaction axis. Local -Z faces the pavement.
+Mesh westernFront(int id)
+{
+    using namespace Palette;
+    Mesh m;
+    m.size = {15,3.65f,15};
+    const bool garden = id == Western::GardenWall;
+    const bool slab = id == Western::OpenSlab;
+    const int cement = 0xb4a896;
+    appendBox(m, {-7.5f,0,-7.5f}, 15,.13f,15,0x997f6d,72);
+    appendBox(m, {-7.5f,3.38f,-7.5f}, 15,.27f,15,slab ? cement : Cream,72);
+    const float back = garden ? 5.7f : 7.49f;
+    appendBox(m, {-back,.13f,-1.5f}, back*2,3.25f,8.99f,garden ? 0x656454 : 0x463b3c,72);
+    if (garden)
+    {
+        // Brick plinth, plaster panels, iron grille and planting behind
+        // the coping. Break the line only at the existing central lobby.
+        for (float hand : {-1.f,1.f})
+        {
+            const int startPanel = int(m.verts.size()), startIndex = int(m.tris.size());
+            const float left = hand < 0 ? -7.49f : 2.49f;
+            appendBox(m, {left,.13f,-7.29f}, 5,1.56f,.26f,0xd9c7a5,72);
+            appendBox(m, {left,.13f,-7.35f}, 5,.46f,.36f,Chai,72);
+            appendBox(m, {left,1.68f,-7.36f}, 5,.12f,.39f,0xe8d3ad,72);
+            appendBox(m, {left,2.33f,-7.19f}, 5,.065f,.07f,Bottle,71);
+            for (int j = 0; j < 20; ++j)
+                appendBox(m, {left+.25f*j,1.79f,-7.17f}, .034f,.56f,.04f,Bottle,71);
+            for (float x : {2.55f,5.09f,7.32f})
+            {
+                appendBox(m, {hand*x-.15f,.13f,-7.42f}, .3f,2.33f,.47f,0xc47956,72);
+                appendBox(m, {hand*x-.18f,2.46f,-7.47f}, .36f,.09f,.55f,Cream,72);
+            }
+            appendBox(m, {left,.13f,-6.94f}, 5,1.54f,1.3f,0x655036);
+            // Two staggered fans of folded leaves. The outer leaves
+            // fall lower and show their darker underside through the bars.
+            for (int j = 0; j < 6; ++j)
+            {
+                const float x = left+.59f+.76f*j;
+                for (int k = -2; k <= 2; ++k)
+                {
+                    const float h = 2.79f+.43f*std::sin(2*x)+.12f*std::cos(x*5+k)-.16f*std::abs(k);
+                    const int start = int(m.verts.size());
+                    const V3 mid{x+.16f*k,h-.44f,-6.62f+.1f*k};
+                    for (V3 v : {V3{x,1.62f,-6.1f}, mid+V3{-.23f,0,0}, mid+V3{0,.06f,-.12f},
+                                 mid+V3{.23f,0,0}, V3{x+.25f*k+.075f*std::cos(8*x),h,-6.76f+.08f*k}})
+                    {
+                        m.verts.push_back(v);
+                        m.normals.push_back({0,.6f,-.8f});
+                        m.colors.push_back(rgb(v.Y == h ? (j%2 ? Lime : Jade) : k%2 ? Leaf : Bottle));
+                        m.uv.push_back({-2,0});
+                    }
+                    for (int i : {0,1,2,0,2,3,1,4,2,2,4,3}) m.tris.push_back(start+i);
+                }
+            }
+            // Turn each wing along the side of the compound. Shorten
+            // the repeats so the front and rear piers do not overlap.
+            const int endPanel = int(m.verts.size()), endIndex = int(m.tris.size());
+            for (int bay = 0; bay < 3; ++bay)
+            {
+                const int offset = int(m.verts.size()) - startPanel;
+                for (int i = startPanel; i < endPanel; ++i)
+                {
+                    const auto v = m.verts[i], n = m.normals[i];
+                    const auto tint = m.colors[i];
+                    m.verts.push_back({-hand*v.Z,v.Y,(hand*v.X-2.49f)*.96f-6.94f+bay*4.8f});
+                    m.normals.push_back({-hand*n.Z,n.Y,hand*n.X});
+                    m.colors.push_back(tint);
+                    m.uv.push_back({-2,0});
+                }
+                for (int k = startIndex; k < endIndex; ++k) m.tris.push_back(offset+m.tris[k]);
+            }
+        }
+        return m;
+    }
+
+    // Leave both returns open under the beam. The tea shop has a
+    // painted wraparound fascia and pendant lamps. The unfinished market
+    // shows the formwork joints and the full depth of the concrete deck.
+    for (float hand : {-1.f,1.f})
+    {
+        float x = 7.23f*hand-.18f;
+        for (float z : {-7.34f,-3.5f})
+            appendBox(m, {x,.13f,z}, .36f,3.25f,.38f,slab ? cement : Peacock,72);
+        appendBox(m, {x,3.04f,-7.39f}, .36f,.34f,5.9f,slab ? cement : Bottle,72);
+        if (!slab)
+        {
+            appendBox(m, {hand*7.34f-.15f,2.73f,-7.47f}, .3f,.71f,6,Bottle,71);
+            appendBox(m, {hand*7.37f-.12f,2.77f,-7.48f}, .24f,.09f,6,Mango,71);
+        }
+    }
+    if (!slab)
+    {
+        appendBox(m, {-7.48f,2.73f,-7.45f}, 14.96f,.68f,.37f,Bottle,71);
+        appendBox(m, {-7.49f,2.78f,-7.49f}, 14.98f,.09f,.05f,Mango,71);
+        for (int j = -3; j <= 3; ++j)
+        {
+            appendBox(m, {j*2.f,2.41f,-6.31f}, .04f,.98f,.04f,Ink);
+            appendBox(m, {j*2.f-.24f,2.37f,-6.53f}, .52f,.14f,.5f,Hibiscus);
+            appendBox(m, {j*2.f-.11f,2.16f,-6.43f}, .26f,.21f,.27f,Butter,0);
+        }
+        // Two narrow benches facing the counter, with a central aisle.
+        for (float x : {-5.98f,2.3f})
+        {
+            for (float offset : {.18f,3.34f})
+                appendBox(m, {x+offset,.13f,-7.11f}, .16f,.48f,.46f,Ink,71);
+            appendBox(m, {x,.61f,-7.13f}, 3.68f,.09f,.52f,Chai,WoodFinish);
+        }
+        return m;
+    }
+    for (int i = -3; i <= 3; ++i)
+        appendBox(m, {i*2.f,3.36f,-7.49f}, .042f,.03f,6,0x746556);
+    for (float x : {-5.9f,-3.3f,3.3f,5.9f})
+    {
+        const float y = x < 0 ? .54f : .60f;
+        appendBox(m, {x-1.18f,.13f,-7.21f}, 2.36f,y-.13f,1.3f,0x68442d,WoodFinish);
+        for (int j = 0; j < 3; ++j)
+            appendBox(m, {x-1.19f,y-.31f+.15f*j,-7.29f}, 2.38f,.10f,.11f,Chai,WoodFinish);
+        const int tint = x < -5 ? Mango : x < 0 ? Jade : x < 5 ? Coral : Lime;
+        for (int tier = 0; tier < 2; ++tier)
+            for (int j = 0; j < 6-tier; ++j)
+                for (int k = 0; k < 3-tier; ++k)
+                {
+                    float a = x-1.06f+j*.37f+tier*.18f, b = -7.1f+k*.38f+tier*.18f;
+                    const float radius = .155f+.022f*std::sin(j*3+k+x);
+                    const V3 centre{a+.15f,y+.13f+.20f*tier,b+.15f};
+                    int first = int(m.verts.size());
+                    // Squat fruit with a flat top catching the light.
+                    for (float h : {-.72f,.12f,.77f})
+                        for (int side = 0; side < 6; ++side)
+                        {
+                            const float angle = side*60*Rad+.17f*j;
+                            const float r = std::abs(h) < .5f ? 1.f : .62f;
+                            V3 n{r*std::cos(angle),h,r*std::sin(angle)};
+                            m.verts.push_back(centre+n*radius);
+                            m.normals.push_back(n);
+                            m.colors.push_back(rgb(tint));
+                            m.uv.push_back({-2,0});
+                            if (h < 0) continue;
+                            const int next = (side+1)%6;
+                            int ring = first+(h > .5f ? 6 : 0);
+                            for (int v : {side,next,6+side,6+side,next,6+next})
+                                m.tris.push_back(ring+v);
+                        }
+                    for (int v = 1; v < 5; ++v)
+                        for (int i : {0,v,v+1}) m.tris.push_back(first+12+i);
+                }
+    }
+    return m;
+}
+
 // The upper gallery sits one storey above the district fittings. Local
 // -Z faces the street. Both ends of the slab run back into the wall.
 Mesh screenedBay()
@@ -995,6 +1146,46 @@ Mesh signalHead(int lit)
     return mesh;
 }
 } // namespace
+
+void Western::Pass::fit(City& city)
+{
+    fronts.clear();
+    if (!gardens && !trading) return;
+    vector<Area> areas;
+    for (const auto& p : city.places) areas.push_back(area(p.name));
+    for (int j = 0; j < int(city.buildings.size()); ++j)
+    {
+        const auto& s = city.sites[j];
+        const auto plan = city.buildings[j];
+        const bool garden = gardens && s.model >= 11 && s.model <= 13;
+        const bool corner = trading && (s.model == 5 || (study && s.model == 6));
+        const bool frame = trading && study && s.model == 7 && plan.course == BuildingPlan::Construction;
+        if ((!garden && !corner && !frame) || !plan.floors || plan.minaret() ||
+            (!frame && plan.course == BuildingPlan::Construction) || city.localStops.count(j) ||
+            city.apartmentGates.count(j) || city.shopHouses.count(j)) continue;
+        const int district = city.nearestDistrict(s.point);
+        if (district < 0) continue;
+        const auto use = areas[district];
+        if (s.model == 6 && use != Area::Study) continue;
+        if (!(study && use == Area::Study) &&
+            use != (garden ? Area::Garden : corner ? Area::Trade : Area::Frame)) continue;
+        const auto* road = HistoricCore::frontage(city, s);
+        if (!road) continue;
+        if (garden && (road->divided || road->width > .48f)) continue;
+        if (corner)
+        {
+            const auto face = s.point-forward(s.yaw)*(.5f*s.d);
+            const float t = (face-road->start).dot(road->along);
+            if (std::min(t,road->length-t) > 24*Units) continue;
+            // A bend can also split a link. Only promote a shop beside
+            // a real junction (three or more arms, see Navigation.cpp).
+            if (use == Area::Trade && road->setback[t > road->length*.5f] == 0) continue;
+        }
+        const int id = garden ? GardenWall : corner ? CornerShop : OpenSlab;
+        if (!city.meshes.contains(id)) city.meshes.emplace(id, westernFront(id));
+        fronts.emplace(j, id);
+    }
+}
 
 void Northwest::Pass::fit(City& city)
 {
@@ -1898,6 +2089,18 @@ void Scene::street()
                         float cutoff = 235 + float(s.treeSeed() % 36);
                         drawBuilding(s, city.buildings[j], city.siteDetail[j], pixels,
                                      !wide && pixels >= cutoff && range < 14, j);
+                        // Camera study only. Pose a seller in the recess
+                        // between the original market and its produce trays.
+                        if (western.study && !wide && pixels >= cutoff && western.fronts.contains(j) &&
+                            western.fronts.at(j) == Western::OpenSlab)
+                        {
+                            const auto facing = forward(s.yaw);
+                            const auto position = s.point - facing*(s.d*.33f) + facing.side()*(s.w*.23f);
+                            const float height = s.h*.13f/(3.65f+3.2f*city.buildings[j].floors+
+                                                        city.meshes.at(city.buildings[j].roof()).size.Y);
+                            actor({Role::Shop, 2 * (int(city.sites.size()) + j)}, FirstVendor + j%2, at(position,height), s.yaw+180,
+                                  streetActorScale(s.shopSeed()), Clip::Order);
+                        }
                         if (household.solo() && !wide)
                             drawCanopies(*this, j);
                         if (s.model <= 7 && pixels > 100 && festival.contains(s.point))
@@ -2477,8 +2680,20 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
     if (auto row = historic.fronts.find(site); row != historic.fronts.end())
         house = row->second;
     const int shop = s.model + (level ? 600 + level * 100 : 0);
-    auto groundFloor = draw(house ? house : gate ? gate : shop, at(s.point), s.yaw, scale);
-    draws.back().Texture = (house || gate) ? Frontage : s.model;
+    const auto west = western.fronts.find(site);
+    const int shell = west != western.fronts.end() ? west->second : house ? house : gate;
+    auto groundFloor = draw(shell ? shell : shop, at(s.point), s.yaw, scale);
+    draws.back().Texture = shell ? Frontage : s.model;
+    if (west != western.fronts.end())
+    {
+        // Reuse the named entrance, signs and stock at all three levels.
+        // Back the counter into the bay, leaving its original aisle clear.
+        const bool garden = shell == Western::GardenWall;
+        const float width = garden ? .32f : shell == Western::CornerShop ? .87f : .65f;
+        const float offset = garden ? -4.23f : shell == Western::CornerShop ? -2.69f : -.85f;
+        draw(shop, groundFloor.Origin + groundFloor.Z*offset, s.yaw,
+             {scale.X*width, unit*.91f, scale.Z*.4f}).Texture = s.model;
+    }
     if (house)
         draw(FirstMarketSign + s.model - 1, at(s.point), s.yaw, scale).Texture = s.model;
     if (gate)
@@ -2535,7 +2750,7 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
         V2 corner = s.point + f.side() * (.31f * s.w) - f * (.31f * s.d);
         draw(Minaret, at(corner, deck * unit), s.yaw).Texture = Frontage;
     }
-    if (house)
+    if (house || west != western.fronts.end())
         return; // stocked openings, gates and shutters are already fitted
     if (pixels >= 125 && northwest.screened.count(site))
     {
