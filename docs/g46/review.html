@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dhaka Life · Street review</title>
+<style>
+  :root{color-scheme:light;font:16px/1.5 system-ui,sans-serif;color:#233635;background:#f7f4ec}
+  body{max-width:1080px;margin:auto;padding:clamp(1rem,4vw,3rem)}
+  h1{font-size:clamp(2rem,5vw,3.2rem);line-height:1.1;margin:.4em 0}
+  h2{font-size:1.25rem;margin:.5em 0}
+  p{max-width:70ch}
+  header,main{margin-bottom:2rem}
+  .controls{display:flex;flex-wrap:wrap;align-items:end;gap:.75rem 1.25rem;margin:1.2rem 0}
+  label{display:block;font-weight:650}
+  button,select,textarea{font:inherit;color:inherit;border:1px solid #6c8276;border-radius:.35rem;padding:.4rem .65rem}
+  button,select{background:#fffcf7}
+  button{cursor:pointer}
+  button:disabled{cursor:default;opacity:.5}
+  #next{background:#18584c;color:#fff}
+  #next:disabled{background:#53665f}
+  :focus-visible{outline:3px solid #916327;outline-offset:3px}
+  #frames{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:.8rem}
+  figure{background:#fffdfa;margin:0;border-radius:.45rem;overflow:hidden;border:1px solid #c7d2c7}
+  img{width:100%;height:auto;display:block}
+  figcaption{padding:.35rem .75rem}
+  textarea{display:block;width:min(100%,70ch);box-sizing:border-box;background:#fffdfa;resize:vertical;margin:.3rem 0 1rem}
+  a{color:#18584c}
+</style>
+<body>
+<header>
+  <h1>What changes at the turn?</h1>
+  <p>Look through each set in order. Some sets move through one street. Others compare two parts of the city. Describe what gives each street its purpose. “Unsure” is a valid answer.</p>
+  <div class="controls">
+    <label>Game profile <select id="profile"><option value="high">High</option><option value="m4">M4</option></select></label>
+    <label>Weather <select id="weather"><option value="day">Daylight</option><option value="rain">Monsoon</option></select></label>
+  </div>
+</header>
+<main>
+  <h2 id="progress" aria-live="polite"></h2>
+  <div id="frames"></div>
+  <form id="answers">
+    <p><label for="change">What changes from one view to the next?</label></p>
+    <textarea id="change" rows="3"></textarea>
+    <p><label for="use">What is each stretch used for? Which details led you there?</label></p>
+    <textarea id="use" rows="2"></textarea>
+    <p><label for="guess">What part of Dhaka does it resemble, if any? Did any visible writing give it away?</label></p>
+    <textarea id="guess" rows="2"></textarea>
+    <div class="controls">
+      <button type="button" id="back">Previous set</button>
+      <button type="button" id="next">Next set</button>
+      <button type="button" id="download">Download responses</button>
+    </div>
+  </form>
+</main>
+<noscript>This review needs JavaScript to show the shuffled sets.</noscript>
+<script>
+  const sets = [
+    {code: 'A', views: [1, 2]}, {code: 'B', views: [3, 4, 5, 6]},
+    {code: 'C', views: [7, 8]}, {code: 'D', views: [9, 10]},
+    {code: 'E', views: [11, 12]}, {code: 'F', views: [13, 14]},
+    {code: 'G', views: [15, 16]},
+  ];
+  for (let i = sets.length - 1; i > 0; --i) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [sets[i], sets[j]] = [sets[j], sets[i]];
+  }
+  const byId = id => document.getElementById(id);
+  const fields = ['change', 'use', 'guess'];
+  const responses = new Map();
+  const profile = byId('profile');
+  const weather = byId('weather');
+  const frames = byId('frames');
+  let index = 0;
+  let conditions = [profile.value, weather.value];
+  function key() {
+    return [sets[index].code, ...conditions].join('-');
+  }
+  function save() {
+    const answers = Object.fromEntries(fields.map(name => [name, byId(name).value.trim()]));
+    if (Object.values(answers).some(Boolean)) {
+      responses.set(key(), {set: sets[index].code, profile: conditions[0], weather: conditions[1], ...answers});
+    } else {
+      responses.delete(key());
+    }
+  }
+  function show() {
+    const item = sets[index];
+    const folder = conditions.join('-');
+    byId('progress').textContent = `Set ${index + 1} of ${sets.length}`;
+    frames.replaceChildren(...item.views.map((view, position) => {
+      const figure = document.createElement('figure');
+      const image = document.createElement('img');
+      const caption = document.createElement('figcaption');
+      const label = `View ${position + 1}`;
+      image.src = `${folder}/${String(view).padStart(2, '0')}.jpg`;
+      image.alt = label;
+      image.width = 1280;
+      image.height = 800;
+      caption.textContent = label;
+      figure.append(image, caption);
+      return figure;
+    }));
+    for (const name of fields) byId(name).value = responses.get(key())?.[name] ?? '';
+    byId('back').disabled = index === 0;
+    byId('next').disabled = index === sets.length - 1;
+  }
+  function go(offset) {
+    save();
+    index += offset;
+    show();
+    byId('progress').scrollIntoView();
+  }
+  byId('back').addEventListener('click', () => go(-1));
+  byId('next').addEventListener('click', () => go(1));
+  for (const selector of [profile, weather]) selector.addEventListener('change', () => {
+    save();
+    conditions = [profile.value, weather.value];
+    show();
+  });
+  byId('download').addEventListener('click', () => {
+    save();
+    const data = {order: sets.map(item => item.code), responses: [...responses.values()]};
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'}));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'dhaka-street-review.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+  show();
+</script>
+</body>
+</html>

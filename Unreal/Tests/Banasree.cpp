@@ -12,6 +12,7 @@
 #include "VehicleArt.h"
 #include <cassert>
 #include <iostream>
+#include <stdexcept>
 
 using namespace Dhaka;
 
@@ -1156,6 +1157,61 @@ static void checkEntrances(const string& data, const string& condition)
     std::cout << "G36 " << condition << ", " << c.apartmentGates.size() << " entrances, home again" << std::endl;
 }
 
+static void checkJohnsonRoundTrip(const string& data, bool rain)
+{
+    Game g;
+    g.start(data);
+    StreetReplay replay;
+    replay.begin(g, rain ? "rain" : "day");
+    const auto district = std::find_if(g.city.places.begin(), g.city.places.end(),
+                                      [](const Place& place) { return place.name == "Shankhari Bazar"; });
+    assert(district != g.city.places.end());
+    for (int shoulder : {-1, 1})
+    {
+        g.explore(int(district - g.city.places.begin()));
+        g.sim.clock = rain ? 67210 : 480;
+        g.sim.weather = weatherAt(g.sim.clock);
+        g.sim.fraction = 0;
+        g.sim.speed = 1;
+        g.population.planDay();
+        g.population.updatePeople();
+        g.transport.refreshIn = 0;
+        const V2 approach = V2{1163, 9660} * Units;
+        constexpr float laneZ = 9693.f;
+        const V2 turn = V2{1163, laneZ} * Units;
+        const V2 lane = V2{1118, laneZ} * Units;
+        g.avatar.center = approach;
+        g.avatar.yaw = 180;
+        g.avatar.shoulder = shoulder;
+        Request input{1440, 900};
+        input.Dt = .05f;
+        float distance = 0;
+        for (V2 goal : {turn, lane, turn, approach})
+        {
+            for (int frame = 0; frame < 1200 && (goal - g.avatar.center).length() > .055f; ++frame)
+            {
+                const V2 before = g.avatar.center;
+                const float angle = std::remainder((goal - before).yaw() - g.avatar.yaw, 360.f);
+                input.Turn = std::clamp(angle / (90 * input.Dt), -1.f, 1.f);
+                input.Vertical = std::abs(angle) <= 6 ? 1.f : 0.f;
+                g.tick(input);
+                distance += (g.avatar.center - before).length() / Units;
+                const auto& camera = g.scene.camera;
+                assert(g.avatar.onFoot() && std::isfinite(camera.Position.dot(camera.Position)));
+                assert((g.sim.weather.rain >= .7f) == rain);
+            }
+            if ((goal - g.avatar.center).length() > .055f)
+                throw std::runtime_error("G46 Johnson route did not reach " + to_string(goal.X / Units) +
+                                         ", " + to_string(goal.Y / Units) + " from " +
+                                         to_string(g.avatar.center.X / Units) + ", " + to_string(g.avatar.center.Y / Units));
+        }
+        assert(distance > 150 && (g.avatar.center - approach).length() <= .055f);
+        assert(!g.transport.traffic.empty());
+        std::cout << "G46 Johnson " << (rain ? "rain " : "day ") << (shoulder < 0 ? "left " : "right ")
+                  << distance << " m, out and back" << std::endl;
+    }
+}
+
 // Intersect the sagging drops with the actual rendered triangles, including
 // projected signs, gallery rails and the shop inside the apartment shell.
 static bool crosses(V3 p, V3 q, V3 a, V3 b, V3 c)
@@ -1515,6 +1571,8 @@ int main(int argc, char** argv)
     for (int direction : {-1,1}) checkRoadEdges(argv[1], direction);
     checkEntrances(argv[1], "day");
     checkEntrances(argv[1], "rain");
+    checkJohnsonRoundTrip(argv[1], false);
+    checkJohnsonRoundTrip(argv[1], true);
     checkObstruction();
     checkTravel();
     checkWalkerPoses();

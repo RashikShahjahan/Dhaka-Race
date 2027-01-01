@@ -284,6 +284,29 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G46 street pilots
+
+[Open the street review](../docs/g46/README.md) for the comparison sets and the player tasks. The package uses the existing city and cooked assets. The capture studies a Karwan Bazar wholesale inset during the pilot. The `--original` control uses the existing window at the same camera. The `--lettering` control restores the street and bus lettering for comparison.
+
+Run from Unreal with fresh output directories.
+
+```sh
+python3 -B -m unittest discover -s Tests -p 'test_*.py'
+./test-native.sh --g1
+./test-native.sh --g10
+./build-mac.sh --package
+python3 -B capture-g46.py Saved/G46/review-high-day
+python3 -B capture-g46.py Saved/G46/review-high-rain --weather rain
+python3 -B capture-g46.py Saved/G46/review-m4-day --profile M4
+python3 -B capture-g46.py Saved/G46/review-m4-rain --profile M4 --weather rain
+python3 -B capture-g46.py Saved/G46/review-lettering --lettering
+python3 -B capture-g46.py Saved/G46/review-original --original
+python3 -B capture-g36.py Saved/G46/gate-day --only day
+python3 -B capture-g36.py Saved/G46/gate-rain --only rain
+```
+
+Repeat the gate runs with `--profile M4` and fresh directories. The native `--g1` check enters Shankhari Bazar using walk and turn inputs, returns to Johnson Road on both shoulders, and tests day and rain with the normal traffic. Run the [shoulder timing and loaded rain repeat](#g43-vehicles-and-stops) separately from the gallery.
+
 ### G45 time and weather
 
 [Compare four moments at Shital Tea House](../docs/g45/README.md). Guide shutters follow the service clock and sit behind the striped canopy. Keep enough space below the fascia to read the name after closing. The rain study keeps the ordinary crowd. Both shoulder views at Shital use the real guide prompt.

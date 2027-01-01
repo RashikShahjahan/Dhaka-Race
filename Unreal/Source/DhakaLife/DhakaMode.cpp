@@ -538,6 +538,39 @@ static constexpr FStreetView WeatherStreetViews[] = {
     {TEXT("Dasherkandi after closing"), 3870.f, 2612.f, .38f, 284.037f, 1, .48f, true}
 };
 
+// Match daylight and monsoon at original game streets. The office pair
+// looks towards the same block from Box Culvert Road and its north lane.
+static constexpr FStreetView PilotViews[] = {
+    EntranceViews[3], EntranceViews[5],
+    MarketViews[0], MarketViews[1], MarketViews[2], MarketViews[5],
+    {TEXT("Mirpur junction"), -3170, -719, .74f, 159, -11, .88f, true},
+    {TEXT("Mirpur 11 lane"), -2828, -1980, .33f, 74, -6, .55f, true},
+    {TEXT("New Market"), -1717, 7324, .53f, -103, -4, .76f, true},
+    {TEXT("Karwan Bazar"), -611.5f, 5337, .48f, 48, -5, .76f, true},
+    {TEXT("Motijheel front"), 2180, 7892, .79f, 9, -17, .75f, true},
+    {TEXT("Motijheel back"), 2195, 7875, .81f, -132, -15, .83f, true},
+    {TEXT("Aftabnagar occupied"), 4603, 3824, .69f, -42, -8, .89f, true},
+    {TEXT("Aftabnagar open"), 4363, 3304, .37f, 90, 1, .76f, true},
+    IdentityViews[4], IdentityViews[6],
+};
+
+static bool PilotLoadingBay(Dhaka::Scene& Scene)
+{
+    using namespace Dhaka;
+    // Swap the contents of one existing inset. Preserve its exact socket,
+    // the central lobby, and the staffed lunch counter on the other side.
+    constexpr V2 Lot{-602.47f * Units, 5330.50f * Units};
+    constexpr int Wholesale = FirstShopWindow + 22;
+    const auto Inset = std::find_if(Scene.draws.begin(), Scene.draws.end(), [&](const Draw& D)
+    {
+        return tradeWindow(D.Id) && D.Origin.Y == 0 && (D.Origin.flat() - Lot).length() < .9f;
+    });
+    if (Inset == Scene.draws.end())
+        return false;
+    Inset->Id = Wholesale;
+    return true;
+}
+
 static const Dhaka::Storefront* FindGuideStop(const Dhaka::Game& Game, Dhaka::LocalStop Guide)
 {
     const auto& Door = Game.city.guideDoor(Guide);
@@ -551,6 +584,7 @@ static const Dhaka::Storefront* FindGuideStop(const Dhaka::Game& Game, Dhaka::Lo
 
 static TConstArrayView<FStreetView> StreetPassViews(int32 Pass)
 {
+    if (Pass == 46) return PilotViews;
     if (Pass == 45) return WeatherStreetViews;
     if (Pass == 44) return BehaviourViews;
     if (Pass == 43) return StopViews;
@@ -696,7 +730,8 @@ bool FDhakaStage::StartLocal()
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
-    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG45")) ? 45 :
+    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG46")) ? 46 :
+                 FParse::Param(FCommandLine::Get(), TEXT("DhakaG45")) ? 45 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG44")) ? 44 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG43")) ? 43 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG42")) ? 42 :
@@ -758,11 +793,11 @@ bool FDhakaStage::StartLocal()
             Replay.showHud = FParse::Param(FCommandLine::Get(), TEXT("DhakaReplayHUD"));
         Game.scene.originalUtilities = StreetPass == 39 && FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginalUtilities"));
         Game.scene.originalEdges = StreetPass == 38 && FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginalEdges"));
-        if (StreetPass == 36 || StreetPass == 37 || StreetPass == 42)
+        if (StreetPass == 36 || StreetPass == 37 || StreetPass == 42 || StreetPass == 46)
         {
             if (StreetPass == 37 && FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginalMarket")))
                 Game.city.shopHouses.clear();
-            if (StreetPass != 42 && FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginalGates")))
+            if ((StreetPass == 36 || StreetPass == 37) && FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginalGates")))
                 Game.city.apartmentGates.clear();
             if (FParse::Param(FCommandLine::Get(), TEXT("DhakaHideSigns")))
             {
@@ -1515,12 +1550,17 @@ void FDhakaStage::Tick(float Dt)
                                          Minutes[Index / 2][ReplayCondition == TEXT("rain") ? 1 : 0];
                         if (StreetPass == 44 && Index < 8)
                             Game.sim.clock = ReplayCondition == TEXT("rain") ? 51205 : 805;
-                        if (StreetPass == 45)
+                        if (StreetPass >= 45)
                         {
-                            const auto Hours = Dhaka::CityDay::forDay(0);
-                            const int32 WeatherMinutes[] = {Hours.opens, FMath::RoundToInt(Dhaka::weatherAt(0).sunset),
-                                                            Hours.closes + 21, 67210, 480};
-                            Game.sim.clock = Index < 5 ? WeatherMinutes[Index] : Index == 10 ? WeatherMinutes[2] : 67210;
+                            if (StreetPass == 45)
+                            {
+                                const auto Hours = Dhaka::CityDay::forDay(0);
+                                const int32 WeatherMinutes[] = {Hours.opens, FMath::RoundToInt(Dhaka::weatherAt(0).sunset),
+                                                                Hours.closes + 21, 67210, 480};
+                                Game.sim.clock = Index < 5 ? WeatherMinutes[Index] : Index == 10 ? WeatherMinutes[2] : 67210;
+                            }
+                            else if ((Index == 8 || Index == 9) && ReplayCondition == TEXT("day"))
+                                Game.sim.clock = 805; // Match the markets during active lunchtime trading.
                             Game.sim.fraction = 0;
                             Game.sim.speed = 0;
                             Game.scene.animations.clear();
@@ -3158,6 +3198,16 @@ void FDhakaStage::Tick(float Dt)
                 ClothingStudy(Game, ViewIndex);
             if (StreetPass == 40 && ViewIndex < 11)
                 NeighbourStudy(Game, ViewIndex);
+            bool LoadingBay = false;
+            if (StreetPass == 46)
+            {
+                if (ViewIndex == 9 && !FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginalPilot")))
+                    LoadingBay = PilotLoadingBay(Game.scene);
+                // Live bus destinations are generated after the baked signs
+                // have been masked. Suppress their separate mesh in this review.
+                if (FParse::Param(FCommandLine::Get(), TEXT("DhakaHideSigns")))
+                    std::erase_if(Game.scene.draws, [](const Dhaka::Draw& D) { return D.Id <= -100; });
+            }
             // Keep the actual shop pair and their handoff. The first
             // ordinary morning had a passer between the lens and saucer.
             // Limit the clear sightline to these stills, never the replay.
@@ -3263,6 +3313,16 @@ void FDhakaStage::Tick(float Dt)
                         const float Depth = Game.city.waterDepth(View.Target(), Game.sim.weather);
                         UE_LOG(LogTemp, Display, TEXT("G30 view %d depth %.2f cm streams %d"),
                                Number, Depth, int32(Game.scene.runoff.size()));
+                    }
+                    if (StreetPass == 46)
+                    {
+                        const auto& Draws = Game.scene.draws;
+                        const auto VisibleCast = std::count_if(Draws.begin(), Draws.end(), [](const Dhaka::Draw& D)
+                        {
+                            return D.character && D.actorKey.first != Dhaka::Role::Player;
+                        });
+                        UE_LOG(LogTemp, Display, TEXT("G46 view %d people %d loading %d area %s"),
+                               Number, int32(VisibleCast), int32(LoadingBay), UTF8_TO_TCHAR(Game.city.areaName(View.Target()).c_str()));
                     }
                     UE_LOG(LogTemp, Display, TEXT("District %s frame %d minute %d rain %.3f traffic %d eye %.5f %.5f %.5f forward %.5f %.5f %.5f"),
                            View.Name, Number, Game.sim.clock, Game.sim.weather.rain, int32(Game.transport.traffic.size()),
