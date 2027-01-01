@@ -533,7 +533,7 @@ class CaptureTest(unittest.TestCase):
                     log.write_text(trip.replace(old, new))
                     transport['trip_records'](log)
 
-    def test_original_heads_are_opt_in(self):
+    def test_replay_controls_are_opt_in(self):
         def replay(command, **options):
             user = next(arg.split('=', 1)[1] for arg in command if arg.startswith('-UserDir='))
             folder = Path(user) / 'Saved/G1'
@@ -546,11 +546,18 @@ class CaptureTest(unittest.TestCase):
                 capture['capture'](Path(tmp) / str(originals), 'M4', 'day', True, originals)
                 command = run.call_args.args[0]
                 self.assertEqual('-DhakaOriginals' in command, originals)
+                self.assertNotIn('-DhakaOriginalHomes', command)
+                self.assertNotIn('-DhakaOriginalPlots', command)
                 self.assertIn('-DhakaShoulders', command)
                 self.assertNotIn('-DhakaFullPoses', command)
                 self.assertFalse(any(arg.startswith('-csv') for arg in command))
             capture['capture'](Path(tmp) / 'control', 'High', 'rain', full_poses=True)
             self.assertIn('-DhakaFullPoses', run.call_args.args[0])
+            capture['capture'](Path(tmp) / 'eastern', 'High', 'night', original_eastern=True)
+            command = run.call_args.args[0]
+            self.assertIn('-DhakaOriginalHomes', command)
+            self.assertIn('-DhakaOriginalPlots', command)
+            self.assertNotIn('-DhakaOriginals', command)
 
     def test_walker_profile(self):
         with TemporaryDirectory() as tmp:

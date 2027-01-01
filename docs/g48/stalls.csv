@@ -1,0 +1,90 @@
+series,take,profile,condition,frame,leg,ms
+G48 standard,run-01,High,night,872,board,69.8968
+G48 standard,run-01,High,night,876,board,102.2425
+G48 standard,run-01,High,night,881,board,171.0778
+G48 standard,run-01,High,night,886,board,159.0492
+G48 standard,run-01,High,night,1369,return,67.729
+G48 standard,run-01,High,night,1370,return,51.1048
+G48 standard,run-01,High,night,1403,return,63.6538
+G48 standard,run-01,High,night,1404,return,61.1733
+G48 standard,run-01,High,night,1414,return,52.7272
+G48 standard,run-01,High,rain,1636,return,59.499
+G48 standard,run-01,High,rain,1659,return,90.5465
+G48 standard,run-02,High,day,270,gate,50.4093
+G48 standard,run-02,High,night,182,apartment,52.5762
+G48 standard,run-02,High,night,270,gate,52.6507
+G48 standard,run-02,High,rain,766,corner,59.568
+G48 standard,run-02,High,rain,768,corner,82.6165
+G48 standard,run-02,High,rain,920,board,81.2589
+G48 standard,run-02,High,rain,921,board,82.7033
+G48 standard,run-02,High,rain,922,board,71.8047
+G48 standard,run-02,High,rain,923,board,115.5274
+G48 standard,run-02,High,rain,924,board,52.6513
+G48 standard,run-02,High,rain,928,board,116.1268
+G48 standard,run-02,High,rain,929,board,97.4576
+G48 standard,run-02,High,rain,934,board,54.7079
+G48 standard,run-02,High,rain,935,board,51.7745
+G48 standard,run-02,High,rain,1094,drive,61.7295
+G48 standard,run-02,High,rain,1338,drive,56.9117
+G48 standard,run-02,M4,sunset,887,board,68.5609
+G48 standard,run-02,M4,sunset,888,board,146.4503
+G48 standard,run-02,M4,sunset,889,board,51.5365
+G48 standard,run-02,M4,sunset,890,board,64.9788
+G48 standard,run-02,M4,sunset,891,board,178.3113
+G48 standard,run-02,M4,sunset,893,board,193.5328
+G48 standard,run-02,M4,sunset,894,board,54.6939
+G48 standard,run-02,M4,sunset,900,board,104.7797
+G48 standard,run-02,M4,sunset,902,board,155.5506
+G48 standard,run-02,M4,sunset,903,board,94.7448
+G48 standard,run-02,M4,sunset,914,board,62.4155
+G48 standard,run-02,M4,sunset,915,board,61.5434
+G48 loaded,run-01,High,rain,270,gate,53.5711
+G48 loaded,run-01,High,rain,309,walk,59.9123
+G48 loaded,run-01,High,rain,1566,return,75.0304
+G48 loaded,run-02,High,rain,560,corner,51.4444
+G48 loaded,run-02,High,rain,629,corner,61.7577
+G48 loaded,run-02,High,rain,630,corner,105.2552
+G48 loaded,run-02,High,rain,679,corner,76.229
+G48 loaded,run-02,High,rain,731,corner,73.979
+G48 loaded,run-02,High,rain,836,board,54.0821
+G48 loaded,run-02,High,rain,838,board,50.7344
+G48 loaded,run-02,High,rain,879,board,55.4232
+G48 sunset release,run-01,M4,sunset,1169,drive,57.1663
+G48 sunset release,run-01,M4,sunset,1170,drive,68.9311
+G48 sunset release,run-01,M4,sunset,1245,drive,128.5805
+G48 sunset release,run-01,M4,sunset,1295,drive,81.4666
+G48 sunset release,run-01,M4,sunset,1299,drive,59.1849
+G48 diagnostic original night,run-01,High,night,62,apartment,70.1475
+G48 diagnostic original night,run-01,High,night,63,apartment,84.5368
+G48 diagnostic original night,run-01,High,night,68,apartment,66.8281
+G48 diagnostic original night,run-01,High,night,105,apartment,64.9509
+G48 diagnostic original night,run-01,High,night,267,apartment,54.6098
+G48 diagnostic original night,run-01,High,night,270,gate,82.4639
+G48 diagnostic original night,run-01,High,night,1279,drive,55.0525
+G48 diagnostic original night,run-01,High,night,1299,drive,51.1371
+G48 diagnostic original night,run-01,High,night,1359,return,64.7869
+G48 diagnostic original night,run-01,High,night,1569,done,51.7292
+G48 diagnostic release night,run-01,High,night,1569,done,52.2275
+G48 diagnostic original rain,run-01,High,rain,267,apartment,52.2921
+G48 diagnostic original rain,run-01,High,rain,282,gate,52.7895
+G48 diagnostic original rain,run-01,High,rain,343,walk,52.8092
+G48 diagnostic original rain,run-01,High,rain,344,walk,50.1092
+G48 diagnostic original rain,run-01,High,rain,352,walk,90.7553
+G48 diagnostic original rain,run-01,High,rain,370,walk,51.8995
+G48 diagnostic original rain,run-01,High,rain,371,walk,113.9783
+G48 diagnostic original rain,run-01,High,rain,373,walk,57.6342
+G48 diagnostic original rain,run-01,High,rain,399,handoff,56.2988
+G48 diagnostic original rain,run-01,High,rain,548,corner,132.3365
+G48 diagnostic original rain,run-01,High,rain,549,corner,54.3203
+G48 diagnostic original rain,run-01,High,rain,575,corner,59.2567
+G48 diagnostic original rain,run-01,High,rain,604,corner,117.6044
+G48 diagnostic original rain,run-01,High,rain,605,corner,99.5318
+G48 diagnostic original rain,run-01,High,rain,797,corner,78.9871
+G48 diagnostic original rain,run-01,High,rain,945,board,66.4286
+G48 diagnostic original rain,run-01,High,rain,947,board,67.1541
+G48 diagnostic original rain,run-01,High,rain,1030,drive,52.6215
+G48 diagnostic original rain,run-01,High,rain,1031,drive,54.6483
+G48 diagnostic original rain,run-01,High,rain,1055,drive,64.194
+G48 diagnostic original rain,run-01,High,rain,1082,drive,67.8873
+G48 diagnostic original rain,run-01,High,rain,1774,done,74.5151
+G48 diagnostic release rain,run-01,High,rain,1774,done,61.5938

@@ -1,0 +1,27 @@
+series,take,profile,condition,frames,frame_differences,checkpoints,checkpoint_differences
+G48 standard,run-01,High,day,1576,0,12,0
+G48 standard,run-01,High,night,1576,0,12,0
+G48 standard,run-01,High,rain,1786,0,12,0
+G48 standard,run-01,High,sunset,1576,0,12,0
+G48 standard,run-01,M4,day,1576,0,12,0
+G48 standard,run-01,M4,night,1576,0,12,0
+G48 standard,run-01,M4,rain,1786,0,12,0
+G48 standard,run-01,M4,sunset,1576,0,12,0
+G48 standard,run-02,High,day,1576,0,12,0
+G48 standard,run-02,High,night,1576,0,12,0
+G48 standard,run-02,High,rain,1786,0,12,0
+G48 standard,run-02,High,sunset,1576,0,12,0
+G48 standard,run-02,M4,day,1576,0,12,0
+G48 standard,run-02,M4,night,1576,0,12,0
+G48 standard,run-02,M4,rain,1786,0,12,0
+G48 standard,run-02,M4,sunset,1576,0,12,0
+G48 loaded,run-01,High,rain,1786,0,12,0
+G48 loaded,run-02,High,rain,1786,0,12,0
+G48 sunset original,run-01,M4,sunset,1576,0,12,0
+G48 sunset original,run-02,M4,sunset,1576,0,12,0
+G48 sunset release,run-01,M4,sunset,1576,0,12,0
+G48 sunset release,run-02,M4,sunset,1576,0,12,0
+G48 diagnostic original night,run-01,High,night,1576,0,12,0
+G48 diagnostic release night,run-01,High,night,1576,0,12,0
+G48 diagnostic original rain,run-01,High,rain,1786,0,12,0
+G48 diagnostic release rain,run-01,High,rain,1786,0,12,0

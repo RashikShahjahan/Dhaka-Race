@@ -1,0 +1,14 @@
+test,weather,shoulder,study,out_steps,out_m,return_error_m,gate_drawn,result
+fixed duration,day,-1,0,100,19.9034,0,0,passed
+fixed duration,day,-1,1,100,19.9034,0,1,passed
+fixed duration,day,1,0,100,19.9034,0,0,passed
+fixed duration,day,1,1,100,19.9034,0,1,passed
+fixed duration,rain,-1,0,100,13.055,0.0277039,0,failed distance assertion
+fixed distance,day,-1,0,100,19.9034,0,0,passed
+fixed distance,day,-1,1,100,19.9034,0,1,passed
+fixed distance,day,1,0,100,19.9034,0,0,passed
+fixed distance,day,1,1,100,19.9034,0,1,passed
+fixed distance,rain,-1,0,141,19.9103,0.0620534,0,passed
+fixed distance,rain,-1,1,141,19.9103,0.0620534,1,passed
+fixed distance,rain,1,0,141,19.9103,0.0620534,0,passed
+fixed distance,rain,1,1,141,19.9103,0.0620534,1,passed

@@ -1,0 +1,65 @@
+profile,take,mode,view,street,frames,median_ms,p95_ms,max_ms,shadow_p95_ms,crowd_p95_ms,tiles_at_cut,tiles_settled,reduced_at_end_of_view
+M4,1,original,1,Road 5 row,20,8.19,8.53,8.7199,1.24,1.19,47.0,0.0,1
+M4,1,original,2,Tea corner,20,8.3,8.66,9.4633,1.21,1.31,0.0,0.0,1
+M4,1,original,3,Aftabnagar occupied,20,8.25,9.22,9.336,1.37,0.61,40.0,0.0,1
+M4,1,original,4,Aftabnagar open,20,8.55,8.79,8.8226,0.21,0.19,19.0,0.0,1
+M4,1,original,5,Aftabnagar lane,20,8.56,9.07,9.366,1.01,0.76,0.0,0.0,1
+M4,1,original,6,Aftabnagar gap,20,8.7,8.95,9.013,1.04,0.44,30.0,0.0,1
+M4,1,original,7,Aftabnagar return,20,8.12,9.16,9.2012,0.91,0.54,0.0,0.0,1
+M4,1,original,8,Road 7 row,20,8.32,9.33,9.3691,1.32,1.26,0.0,0.0,1
+M4,1,release,1,Road 5 row,20,8.36,8.62,9.2567,1.24,1.21,47.0,0.0,1
+M4,1,release,2,Tea corner,20,8.26,8.8,9.2878,1.22,1.34,0.0,0.0,1
+M4,1,release,3,Aftabnagar occupied,20,8.72,9.0,9.1313,1.29,0.59,40.0,0.0,1
+M4,1,release,4,Aftabnagar open,20,8.53,8.77,8.9091,0.2,0.17,19.0,0.0,1
+M4,1,release,5,Aftabnagar lane,20,8.0,9.17,9.2236,1.02,0.76,0.0,0.0,1
+M4,1,release,6,Aftabnagar gap,20,8.36,9.06,9.185,1.04,0.42,30.0,0.0,1
+M4,1,release,7,Aftabnagar return,20,8.0,9.27,9.3036,0.94,0.51,0.0,0.0,1
+M4,1,release,8,Road 7 row,20,8.26,9.25,9.5264,1.33,1.22,0.0,0.0,1
+M4,2,release,1,Road 5 row,20,8.1,8.46,8.5745,1.2,1.17,47.0,0.0,1
+M4,2,release,2,Tea corner,20,8.29,9.29,9.3081,1.21,1.32,0.0,0.0,1
+M4,2,release,3,Aftabnagar occupied,20,8.71,9.16,9.1984,1.26,0.61,40.0,0.0,1
+M4,2,release,4,Aftabnagar open,20,8.48,8.74,8.7842,0.21,0.17,19.0,0.0,1
+M4,2,release,5,Aftabnagar lane,20,7.96,9.23,9.2545,1.01,0.77,0.0,0.0,1
+M4,2,release,6,Aftabnagar gap,20,8.21,9.1,9.1097,1.04,0.42,30.0,0.0,1
+M4,2,release,7,Aftabnagar return,20,8.03,9.19,9.2087,0.91,0.5,0.0,0.0,1
+M4,2,release,8,Road 7 row,20,8.22,9.13,9.5029,1.32,1.22,0.0,0.0,1
+M4,2,original,1,Road 5 row,20,8.31,8.56,9.5142,1.18,1.2,47.0,0.0,1
+M4,2,original,2,Tea corner,20,8.32,9.15,9.2503,1.19,1.35,0.0,0.0,1
+M4,2,original,3,Aftabnagar occupied,20,8.34,8.98,9.3402,1.29,0.7,40.0,0.0,1
+M4,2,original,4,Aftabnagar open,20,8.27,9.48,9.5341,0.2,0.22,19.0,0.0,1
+M4,2,original,5,Aftabnagar lane,20,8.37,8.94,9.1077,0.99,0.87,0.0,0.0,1
+M4,2,original,6,Aftabnagar gap,20,8.54,8.92,8.9419,1.04,0.45,30.0,0.0,1
+M4,2,original,7,Aftabnagar return,20,8.28,9.2,9.2318,0.93,0.51,0.0,0.0,1
+M4,2,original,8,Road 7 row,20,8.25,9.43,9.4912,1.41,1.24,0.0,0.0,1
+High,1,original,1,Road 5 row,20,11.73,12.38,12.6003,1.72,1.21,47.0,0.0,0
+High,1,original,2,Tea corner,20,12.09,12.79,13.1779,1.68,1.4,0.0,0.0,0
+High,1,original,3,Aftabnagar occupied,20,11.36,11.85,12.0642,1.6,0.59,40.0,0.0,0
+High,1,original,4,Aftabnagar open,20,8.25,9.28,9.4734,0.35,0.18,19.0,0.0,0
+High,1,original,5,Aftabnagar lane,20,11.46,12.44,13.2419,1.32,1.16,0.0,0.0,0
+High,1,original,6,Aftabnagar gap,20,11.76,12.45,12.8623,1.42,1.07,30.0,0.0,0
+High,1,original,7,Aftabnagar return,20,11.59,11.85,12.701,1.43,0.73,0.0,0.0,0
+High,1,original,8,Road 7 row,20,13.76,14.08,14.1829,2.21,2.25,0.0,0.0,0
+High,1,release,1,Road 5 row,20,11.67,11.91,11.9545,1.67,1.25,47.0,0.0,0
+High,1,release,2,Tea corner,20,11.95,12.38,12.4409,1.6,1.34,0.0,0.0,0
+High,1,release,3,Aftabnagar occupied,20,11.31,11.64,11.7875,1.61,0.57,40.0,0.0,0
+High,1,release,4,Aftabnagar open,20,8.2,9.21,9.3593,0.32,0.19,19.0,0.0,0
+High,1,release,5,Aftabnagar lane,20,10.48,10.86,10.9615,1.33,0.74,0.0,0.0,0
+High,1,release,6,Aftabnagar gap,20,10.83,11.46,11.5401,1.32,0.44,30.0,0.0,0
+High,1,release,7,Aftabnagar return,20,10.64,10.87,11.2367,1.26,0.48,0.0,0.0,0
+High,1,release,8,Road 7 row,20,11.48,11.72,11.8415,1.79,1.28,0.0,0.0,0
+High,2,release,1,Road 5 row,20,11.63,12.13,12.1767,1.67,1.24,47.0,0.0,0
+High,2,release,2,Tea corner,20,11.89,12.54,12.792,1.63,1.42,0.0,0.0,0
+High,2,release,3,Aftabnagar occupied,20,11.29,11.66,11.7111,1.54,0.56,40.0,0.0,0
+High,2,release,4,Aftabnagar open,20,8.19,9.34,9.4035,0.32,0.17,19.0,0.0,0
+High,2,release,5,Aftabnagar lane,20,10.47,10.8,10.8907,1.33,0.77,0.0,0.0,0
+High,2,release,6,Aftabnagar gap,20,10.78,11.05,11.1421,1.31,0.43,30.0,0.0,0
+High,2,release,7,Aftabnagar return,20,10.68,10.81,11.1282,1.21,0.46,0.0,0.0,0
+High,2,release,8,Road 7 row,20,11.44,11.66,11.7415,1.75,1.28,0.0,0.0,0
+High,2,original,1,Road 5 row,20,11.77,12.02,12.0747,1.68,1.24,47.0,0.0,0
+High,2,original,2,Tea corner,20,11.87,12.6,12.6053,1.63,1.38,0.0,0.0,0
+High,2,original,3,Aftabnagar occupied,20,11.25,11.51,11.6485,1.6,0.56,40.0,0.0,0
+High,2,original,4,Aftabnagar open,20,8.2,9.32,9.5384,0.31,0.17,19.0,0.0,0
+High,2,original,5,Aftabnagar lane,20,10.4,10.88,10.959,1.3,0.76,0.0,0.0,0
+High,2,original,6,Aftabnagar gap,20,10.81,11.09,11.2198,1.28,0.43,30.0,0.0,0
+High,2,original,7,Aftabnagar return,20,10.61,10.9,10.9194,1.25,0.48,0.0,0.0,0
+High,2,original,8,Road 7 row,20,11.43,11.73,11.7552,1.75,1.26,0.0,0.0,0

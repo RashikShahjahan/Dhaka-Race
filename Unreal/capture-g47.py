@@ -65,9 +65,9 @@ def metric(samples, key, percentiles, sparse):
     return result
 
 
-def read_profile(path, percentiles, *, geometry=False):
+def read_profile(path, percentiles, *, geometry=False, checks=CHECKS):
     markers = ('DhakaPilotView', 'DhakaPilotFrame')
-    windows = {view: {} for view in CHECKS}
+    windows = {view: {} for view in checks}
     limit = csv.field_size_limit(16 * 1024 * 1024)
     try:
         with path.open(encoding='utf-8-sig') as stream:
@@ -105,9 +105,9 @@ def read_profile(path, percentiles, *, geometry=False):
             scene['frustum'] = {key: metric(settled, key, percentiles, False) for key in FRUSTUM_COUNTS}
             if any(value['active_frames'] != len(settled) for value in scene['frustum'].values()):
                 raise ValueError(f'Missing frustum counts at view {view} in {path}')
-        report[CHECKS[view]] = scene
+        report[checks[view]] = scene
         for phase, samples in (('cut', cut), ('settled', settled)):
-            report[CHECKS[view]][phase] = {key: metric(samples, key, percentiles, True)
+            report[checks[view]][phase] = {key: metric(samples, key, percentiles, True)
                                          for key in (*COUNTS, *TIMES) if key in fields}
     return report
 

@@ -1,5 +1,6 @@
 #include "Life.h"
 #include "Monsoon.h"
+#include "RoadEdges.h"
 #include "Palette.h"
 #include "Pavement.h"
 
@@ -49,8 +50,82 @@ bool fits(const City& city, V2 p, V2 dir, float width, float length)
 }
 } // namespace
 
+void EasternHomes::Pass::fit(const City& city)
+{
+    lots.clear();
+    if (!homes && !plots) return;
+    vector<Area> areas;
+    for (const auto& place : city.places) areas.push_back(area(place.name));
+    for (int j = 0; j < int(city.sites.size()); ++j)
+    {
+        const auto& s = city.sites[j];
+        bool stall = s.model == 19;
+        bool palm = plots && s.model == 18;
+        if (!stall && !palm && (s.model > 16 || j >= int(city.buildings.size()))) continue;
+        auto gate = city.apartmentGates.find(j);
+        bool apartment = s.model == 6 || (s.model >= 11 && s.model <= 13);
+        bool frame = !stall && !palm && city.buildings[j].course == BuildingPlan::Construction;
+        if (!palm && !stall && !frame && !apartment && s.model != 7 && gate == city.apartmentGates.end()) continue;
+        if (city.localStops.count(j) || city.shopHouses.count(j)) continue;
+        const auto district = city.nearestDistrict(s.point);
+        if (district < 0) continue;
+        const Area use = areas[district];
+        if (use == Area::Outside || (use == Area::Study && !study)) continue;
+        Detail d;
+        if (palm && use != Area::Open && use != Area::Study) continue;
+        if (homes && !palm && !stall && !frame)
+        {
+            const auto plan = city.buildings[j];
+            if (plan.minaret()) continue;
+            if ((use == Area::Open || use == Area::Study) && s.model == 7 &&
+                gate == city.apartmentGates.end() && plan.course < BuildingPlan::Construction)
+                d.gate = laneGate(city, s);
+            d.vent = d.gate || (gate != city.apartmentGates.end() && use == Area::Settled &&
+                                !RoadEdges::approach(s, gate->second).id && s.treeSeed() % 3);
+            // Work above the first occupied row, below the first setback.
+            // Keep all original shop signs, canopies and activity sockets.
+            bool garden = plan.course >= BuildingPlan::Planted || plan.course / 4 == 5;
+            if (plan.floors >= 2 && (gate != city.apartmentGates.end() || d.gate ||
+                (apartment && (garden || plan.course / 4 == 1 || plan.course / 4 == 3))))
+            {
+                unsigned seed = s.treeSeed();
+                d.screen = seed % 3 != 0 && use != Area::Laundry;
+                d.cloth = use != Area::Screens && (seed & 16) && (gate == city.apartmentGates.end() || !(seed & 4));
+            }
+        }
+        if (palm)
+        {
+            // Only colonise a break wide enough for several clumps on
+            // bare land. A street tree keeps its single original verge.
+            V2 axis = forward(float(s.treeSeed()%360));
+            for (V2 offset : {V2{.57f,0}, {1.10f,.15f}, {.79f,-.56f}, {1.55f,-.37f},
+                              {-.63f,.12f}, {-1.06f,-.31f}, {-.38f,-.56f}})
+            {
+                V2 p = s.point + axis*offset.X + axis.side()*offset.Y;
+                if (bare(city, p)) d.weeds.push_back(p);
+            }
+            if (d.weeds.size() < 4) continue;
+        }
+        if (plots && (use == Area::Open || use == Area::Study) && (stall || frame))
+        {
+            // A small stall or exposed slab at an actual break in the row.
+            // Grow back into the plot, never along the customer's edge.
+            V2 f = forward(s.yaw);
+            for (float side : {-1.f, 1.f})
+                for (float offset : {.36f, .91f, 1.46f})
+                {
+                    V2 p = s.point + f.side() * (side * (.5f*s.w + offset)) + f * (.18f*s.d);
+                    if (bare(city, p)) d.weeds.push_back(p);
+                }
+            d.cover = stall && !d.weeds.empty();
+        }
+        if (d.vent || d.screen || d.cloth || !d.weeds.empty()) lots.emplace(j, std::move(d));
+    }
+}
+
 void Scene::fitStreetLife()
 {
+    eastern.fit(city);
     streetGroups.clear();
     stopGroups.clear();
     stopRoute.clear();

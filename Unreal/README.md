@@ -284,6 +284,52 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G48 Eastern homes
+
+[Street comparisons and decisions](../docs/g48/README.md) cover the 13 assigned districts. Normal play enables the reviewed details. Launch with `-DhakaOriginalHomes` to remove G48 gates, vents, screens and lines or `-DhakaOriginalPlots` to remove weeds and stall covers. Use both for the prior appearance. `-DhakaEasternStudy` requires the isolated `-DhakaG48` camera pass. It adds the eight proposals awaiting evidence. None of these switches changes a save.
+
+From `Unreal`, use a fresh output directory for each process. The city and cooked content are unchanged. Run `bash build-mac.sh --package` for a fresh development package or set `DHAKA_MAC_STAGE` to an existing verified Mac stage containing the G48 executable. Keep the game, Editor and test builds separate from timing.
+
+```sh
+python3 -B -m unittest discover -s Tests -p 'test_*.py'
+bash test-native.sh --g48
+# Other native suites used for G48
+bash test-native.sh
+for suite in --g1 --g10 --g17 --g44 --traffic; do bash test-native.sh "$suite" || exit 1; done
+
+out=Saved/EasternReview
+python3 -B capture-g48.py "$out/original" --mode original
+python3 -B capture-g48.py "$out/High-day" --before "$out/original/views.csv"
+python3 -B capture-g48.py "$out/study" --mode study --before "$out/High-day/views.csv"
+python3 -B capture-g48.py "$out/High-rain" --weather rain
+for weather in day rain; do
+    python3 -B capture-g48.py "$out/M4-$weather" --profile M4 --weather "$weather" --before "$out/High-$weather/views.csv"
+done
+for mode in original study; do
+    python3 -B capture-g48.py "$out/M4-$mode" --profile M4 --mode "$mode" --before "$out/M4-day/views.csv"
+done
+```
+
+For G35, follow the isolated rebuild below and apply [the eastern camera patch](../docs/g48/g35-cameras.patch) inside the scratch tree immediately after the G47 profiler patch, before building. With the current capture script, run `DHAKA_MAC_STAGE="$g35_scratch/Unreal/Saved/StagedBuilds/Mac" python3 -B capture-g48.py "$out/g35" --mode g35 --before "$out/High-day/views.csv"`. Only this control uses the historical G46 preview switch. Leave the regular G46 gallery and builds in place.
+
+The 21 cameras check position, forward direction, order, time, rain and traffic. Use `--before` only between matching weather conditions. For regional timing the profiler samples views 1–8, including the tea corner and open plot. The game still visits all 21 cameras. Road 5 uses the normal shoulder replay. Compare raw frame columns except `ms` and `peak_bytes` to the corresponding G47 take. Keep profiler runs separate from budget measurements.
+
+```sh
+python3 -B capture-g1.py --shoulders --timing-only --repeat 2 --output "$out/timing"
+python3 -B capture-g1.py --shoulders --timing-only --profile High --condition rain --cpu-workers 3 --repeat 2 --output "$out/loaded"
+for profile in M4 High; do
+    for take in 1 2; do
+        modes="original release"
+        if [ "$take" = 2 ]; then modes="release original"; fi
+        for mode in $modes; do
+            python3 -B capture-g48.py "$out/perf-$profile-$mode-$take" --profile "$profile" --mode "$mode" --timing --before "$out/High-day/views.csv"
+        done
+    done
+done
+```
+
+Run the loops in Bash. For diagnostic comparisons use `capture-g1.py --shoulders --timing-only --profile High --gpu-stats` with `--condition night` or `--condition rain --cpu-workers 3`. Run each first with `--original-eastern`, then without it. Repeat the comparison at `--profile M4 --condition sunset` without the profiler or extra workers, then repeat that pair in reverse order. Supply a different `--output` each time.
+
 ### G47 pilot performance
 
 [Read the pilot measurements and rollout status](../docs/g47/README.md). Build a Mac Development package first. Set `DHAKA_MAC_STAGE` to an absolute staging directory to test a retained package. The launcher and package hash recorder use the same directory.

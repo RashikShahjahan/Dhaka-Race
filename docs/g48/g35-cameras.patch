@@ -1,0 +1,54 @@
+--- a/Unreal/Source/DhakaLife/DhakaMode.cpp
++++ b/Unreal/Source/DhakaLife/DhakaMode.cpp
+@@ -222,22 +222,26 @@
+ static constexpr int32 CrowdWarmup = 20, CrowdFrames = 120;
+
+ static constexpr FStreetView PilotViews[] = {
+-    {TEXT("Road 5 row"), 53, -12, .96f, -45, -7, 1.18f},
+-    {TEXT("Tea corner"), 79.6f, 15, .53f, 84, -4, .71f},
+-    {TEXT("Johnson Road"), 1174, 9677, .70f, 178, -9, .88f, true},
+-    {TEXT("At the turn"), 1155, 9692, .65f, -85, -9, .60f, true},
+-    {TEXT("Into the lane"), 1121, 9694, .62f, -90, -9, .60f, true},
+-    {TEXT("Back to Johnson"), 1149, 9692, .62f, 85, -8, .77f, true},
+-    {TEXT("Mirpur junction"), -3170, -719, .74f, 159, -11, .88f, true},
+-    {TEXT("Mirpur 11 lane"), -2828, -1980, .33f, 74, -6, .55f, true},
+-    {TEXT("New Market"), -1717, 7324, .53f, -103, -4, .76f, true},
+-    {TEXT("Karwan Bazar"), -611.5f, 5337, .48f, 48, -5, .76f, true},
+-    {TEXT("Motijheel front"), 2180, 7892, .79f, 9, -17, .75f, true},
+-    {TEXT("Motijheel back"), 2195, 7875, .81f, -132, -15, .83f, true},
+-    {TEXT("Aftabnagar occupied"), 4603, 3824, .69f, -42, -8, .89f, true},
+-    {TEXT("Aftabnagar open"), 4363, 3304, .37f, 90, 1, .76f, true},
+-    {TEXT("Gulshan"), 1598.032f, 935.999f, 0.738f, 163, -5, .8f, true},
+-    {TEXT("Hatirjheel"), 1189.354f, 3944.557f, 0.455f, -116, 4, .8f, true},
++    {TEXT("Road 5 row"), 53, -12, .96f, -45, -7, 1.18f}, {TEXT("Tea corner"), 79.6f, 15, .53f, 84, -4, .71f}, {TEXT("Aftabnagar occupied"), 4603, 3824, .69f, -42, -8, .89f, true}, {TEXT("Aftabnagar open"), 4363, 3304, .37f, 90, 1, .76f, true},
++    {TEXT("Aftabnagar lane"), 4690, 3804, .55f, 27, -7, .57f, true},
++    {TEXT("Aftabnagar gap"), 5499, 3184, .81f, -166, -10, .84f, true},
++    {TEXT("Aftabnagar return"), 5504, 3190, .56f, -135, -6, .64f, true},
++    {TEXT("Road 7 row"), 3126, 4319, .93f, -12, -7, .91f, true},
++    {TEXT("Rampura"), 2005.55f, 4139.27f, 0.98f, 78.36f, -18, 0.69f, true},
++    {TEXT("Merul Badda"), 2644.90f, 3146.74f, 1.21f, 35.63f, -21, .69f, true},
++    {TEXT("Badda"), 2969.44f, 1764.24f, 0.47f, 192.03f, -6, 0.48f, true},
++    {TEXT("Sabujbagh"), 3086.66f, 6928.79f, 1.26f, 149, -25, .57f, true},
++    {TEXT("Dakkhingaon"), 4953.09f, 6362.58f, 1.29f, 267.94f, -22, .69f, true},
++    {TEXT("Mugda"), 3400.46f, 7760.56f, 1.35f, 188, -22, .49f, true},
++    {TEXT("Maniknagar"), 3336.36f, 8462.54f, .48f, 2, -6, .56f, true},
++    {TEXT("Nasirabad"), 6746.47f, 4768, .58f, -108, -4, .53f, true},
++    {TEXT("Dasherkandi"), 6647.43f, 3842.69f, 0.98f, -78.86f, -18, 0.69f, true},
++    {TEXT("Trimohani"), 5634.12f, 4952.70f, 0.98f, -28.61f, -18, 0.69f, true},
++    // Held back until the shared treatments were frozen. Start at the
++    // Khilgaon spawn, turn right to the lane gate and look back to the shops.
++    {TEXT("Khilgaon approach"), 2394.10f, 5452.65f, .58f, 21.3f, -7, .68f, true},
++    {TEXT("Khilgaon gate"), 2408.67f, 5452.66f, .50f, 92, -6, .46f, true},
++    {TEXT("Khilgaon return"), 2387, 5472, .61f, 203, -7, .67f, true},
+ };
+
+ static TConstArrayView<FStreetView> StreetPassViews(int32 Pass)
+@@ -1155,7 +1159,7 @@
+                                          Minutes[Index / 2][ReplayCondition == TEXT("rain") ? 1 : 0];
+                         if (StreetPass == 46)
+                         {
+-                            Game.sim.clock = ReplayCondition == TEXT("rain") ? 67210 : (Index == 8 || Index == 9) ? 805 : 480;
++                            Game.sim.clock = ReplayCondition == TEXT("rain") ? 67210 : 480;
+                             Game.sim.fraction = 0;
+                             Game.sim.speed = 0;
+                             Game.scene.animations.clear();

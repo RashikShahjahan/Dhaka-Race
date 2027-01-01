@@ -567,6 +567,78 @@ Mesh lantern()
 
 // Shital's sliding door. Keep a single quiet field behind the two palms
 // and repeat the cup's flower only at the edges of the serving window.
+// A shaded vent on the solid return, inside the gate's 15-unit shell.
+// The sill and angled leaves sit between the plaster and the lot line.
+Mesh gateVent()
+{
+    Mesh m;
+    m.size = {2.12f, 1.46f, .12f};
+    appendBox(m, {-1, 0, -.04f}, 2, 1.36f, .05f, Palette::Ink);
+    for (float y : {0.f, .64f, 1.28f})
+        appendBox(m, {-1.04f, y, -.076f}, 2.08f, .078f, .045f, Palette::Bottle, WoodFinish);
+    for (int i = -4; i <= 4; ++i)
+        appendBox(m, {i*.24f-.026f, 0, -.085f}, .052f, 1.36f, .045f, Palette::Peacock);
+    appendBox(m, {-1.06f,-.10f,-.118f}, 2.12f, .14f, .12f, Palette::Chai);
+    for (int i = -4; i <= 4; ++i)
+    {
+        float x = .20f*i, y = .22f + .115f*((i+4)*5%4);
+        for (float hand : {-1.f, 1.f})
+        {
+            int start = int(m.verts.size());
+            for (V2 v : {V2{x,0}, {x-.09f,y*.6f}, {x+hand*.18f,y}, {x+.09f,y*.42f}})
+            {
+                m.verts.push_back({v.X, v.Y, -.101f+.011f*hand});
+                m.normals.push_back({0,0,-1});
+                m.colors.push_back(rgb(hand > 0 ? Palette::Jade : Palette::Lime, 81));
+                m.uv.push_back({-2,0});
+            }
+            for (int k : {0,1,2,0,2,3}) m.tris.push_back(start+k);
+        }
+    }
+    return m;
+}
+
+// A tied, patched flysheet over the existing fruit stall. The four
+// uprights stay inside the reserved footprint, clear of the walking strip.
+Mesh stallCover()
+{
+    Mesh m;
+    m.size = {1, 1.1f, 1};
+    for (float x : {-.46f,.46f})
+        for (float z : {-.45f,.45f})
+            {
+            appendBox(m, {x-.012f,0,z-.012f}, .024f,1.1f,.024f, 0xB4773B, WoodFinish);
+            for (float tie : {.25f,.62f,.95f})
+                appendBox(m, {x-.015f,tie,z-.015f}, .03f,.026f,.03f, Palette::Chai);
+        }
+    auto top = [](int i, int j)
+    {
+        float x = i/8.f-.5f, z = j/4.f-.5f;
+        return V3{x,1.021f+.19f*x*x+.025f*z+.006f*(i%2),z};
+    };
+    auto panel = [&](V3 a, V3 b, V3 c, V3 d, int paint, V3 normal)
+    {
+        int start = int(m.verts.size());
+        for (auto v : {a,b,c,d})
+        {
+            m.verts.push_back(v);
+            m.normals.push_back(normal);
+            m.colors.push_back(rgb(paint));
+            m.uv.push_back({-2,0});
+        }
+        for (int k : {0,1,2,0,2,3,2,1,0,3,2,0}) m.tris.push_back(start+k);
+    };
+    for (int i = 0; i < 8; ++i)
+    {
+        for (int j = 0; j < 4; ++j)
+            panel(top(i,j), top(i+1,j), top(i+1,j+1), top(i,j+1),
+                  i == 2 && j == 1 ? Palette::Sky : i%2 ? Palette::River : Palette::Indigo, {0,1,0});
+        auto a = top(i,0), b = top(i+1,0);
+        panel(a,b,b-V3{0,.105f,0},a-V3{0,.09f,0},i == 6 ? Palette::Mango : Palette::River,{0,0,-1});
+    }
+    return m;
+}
+
 Mesh teaScreen()
 {
     Mesh m;
@@ -1560,6 +1632,26 @@ void Scene::street()
                     }
                     else
                         site(s.model, s.point, s.yaw, {s.w, s.h, s.d}, city.siteDetail[j]);
+                    if (!wide && pixels > 85 && (s.model == 18 || s.model == 19 ||
+                        (s.model <= 16 && city.buildings[j].course == BuildingPlan::Construction)))
+                    {
+                        if (auto plot = eastern.lots.find(j); plot != eastern.lots.end())
+                        {
+                            if (plot->second.cover)
+                            {
+                                if (!city.meshes.count(EasternHomes::Flysheet))
+                                    city.meshes.emplace(EasternHomes::Flysheet, stallCover());
+                                draw(EasternHomes::Flysheet, at(s.point), s.yaw, {s.w,s.h,s.d}).Texture = Frontage;
+                            }
+                            unsigned seed = s.treeSeed();
+                            for (V2 p : plot->second.weeds)
+                            {
+                                seed = weatherSeed(seed);
+                                float k = .13f + .012f*(seed%10);
+                                draw(Verge, at(p, TerrainHeight), float(seed%360), {k,.19f+.048f*((seed>>8)%9),k});
+                            }
+                        }
+                    }
                     if (streetAddition(s.model))
                     {
                         draws.back().Texture = Frontage;
@@ -2058,7 +2150,9 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
     float unit = s.h / (deck + city.meshes.at(plan.roof()).size.Y);
     V3 scale{s.w / 15, unit, s.d / 15};
     const auto entry = city.apartmentGates.find(site);
-    const int gate = entry == city.apartmentGates.end() ? 0 : entry->second;
+    const auto fitted = eastern.lots.find(site);
+    const auto* detail = fitted == eastern.lots.end() ? nullptr : &fitted->second;
+    const int gate = entry != city.apartmentGates.end() ? entry->second : detail ? detail->gate : 0;
     const auto market = city.shopHouses.find(site);
     const int house = market == city.shopHouses.end() ? 0 : market->second;
     const int shop = s.model + (level ? 600 + level * 100 : 0);
@@ -2122,6 +2216,33 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
     }
     if (house)
         return; // stocked openings, gates and shutters are already fitted
+    if (detail && pixels >= 125 && (detail->vent || detail->screen || detail->cloth))
+    {
+        const int turn = gate ? (gate - FirstGate) % 4 : 0;
+        const float yaw = s.yaw - 90.f*turn;
+        const V2 f = forward(yaw);
+        const float sx = turn % 2 ? scale.Z : scale.X, sz = turn % 2 ? scale.X : scale.Z;
+        if (detail->vent)
+        {
+            if (!city.meshes.count(EasternHomes::Vent))
+                city.meshes.emplace(EasternHomes::Vent, gateVent());
+            float x = !turn ? -5.48f : -4.45f;
+            draw(EasternHomes::Vent, at(s.point + f.side()*(x*sx) - f*(7.37f*sz), 1.02f*unit),
+                 yaw, {sx,unit,sz}).Texture = Frontage;
+        }
+        const bool garden = plan.course >= BuildingPlan::Planted || plan.course / 4 == 5;
+        const bool three = garden ? plan.course % 4 < 2 : plan.course % 4 >= 2;
+        float span = !turn && three ? 5.f : 3.75f;
+        float depth = turn ? .52f : garden ? 1.42f : .86f;
+        float hand = s.treeSeed() & 1 ? 1.f : -1.f;
+        const V2 face = s.point - f*(7.5f*sz);
+        if (detail->screen)
+            draw(BalconyCage, at(face + f.side()*(hand*(7.5f-span*.5f)*sx) - f*(depth*sz),
+                                 (base+3.2f)*unit), yaw, {sx*span/3.75f,unit,sz*depth/1.42f}).Texture = Frontage;
+        if (detail->cloth)
+            draw(BalconyCloth, at(face - f.side()*(hand*3.6f*sx), (base-.45f)*unit),
+                 yaw, {sx,unit,sz*(depth+.16f)/1.56f}).Texture = Frontage;
+    }
     if (gate)
     {
         // Attach to the street face, which need not be the trading face.

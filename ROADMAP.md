@@ -26,7 +26,9 @@ Dhaka Life is an open-ended, offline life simulator. Create one character, choos
 
 **[G46 · Test the street rules together](docs/g46/README.md) is ready for the G59 player review.** Start with the [unlabelled street comparisons](docs/g46/review.html), then play the Road 5 return and the Johnson Road turn.
 
-**[G47 · Check the cost before rollout](docs/g47/README.md) completed the matched pilot comparison against rebuilt G35.** All 24 G47 release timing runs met budget. Citywide rollout begins with G48 · Eastern homes. Continue through G58 with technical checks at each milestone.
+**[G47 · Check the cost before rollout](docs/g47/README.md) completed the matched pilot comparison against rebuilt G35.** All 24 G47 release timing runs met budget.
+
+**[G48 · Eastern homes](docs/g48/README.md) covers all 13 eastern districts.** [Compare the apartment gates with the open plots](docs/g48/index.html). Five districts use the new details in play. Eight keep their existing streets while the proposals await stronger local evidence. Continue technical checks through G58. Dhaka players review the streets at G59.
 
 Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation and controls, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
 

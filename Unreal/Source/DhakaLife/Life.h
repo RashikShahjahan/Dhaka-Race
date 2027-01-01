@@ -1,5 +1,6 @@
 #pragma once
 #include "Walking.h"
+#include "EasternHomes.h"
 #include "Monsoon.h"
 #include "Match.h"
 #include <memory>
@@ -139,6 +140,7 @@ struct Scene
     std::map<int, StreetPerson> streetPeople{};
     int crowdMinute = -1, crowdX = 0, crowdY = 0;
     bool originalUtilities = false; // G39 capture comparison
+    EasternHomes::Pass eastern{};
     bool originalEdges = false; // G38 capture comparison
     void refreshWalkers();
     vector<StreetGroup> streetGroups{};

@@ -81,15 +81,15 @@ def capture(out, name, flags, shots, profile='High', *, engine_csv=False):
                                          '-DhakaG11', '-DhakaG12', '-DhakaG13', '-DhakaG14', '-DhakaG15', '-DhakaG16',
                                          '-DhakaG17', '-DhakaG18', '-DhakaG22', '-DhakaG30', '-DhakaG31', '-DhakaG32',
                                          '-DhakaG37', '-DhakaG38', '-DhakaG39', '-DhakaG40', '-DhakaG41', '-DhakaG42',
-                                         '-DhakaG43', '-DhakaG44', '-DhakaG45', '-DhakaG46')):
+                                         '-DhakaG43', '-DhakaG44', '-DhakaG45', '-DhakaG46', '-DhakaG48')):
             if any(Path(userdir).rglob('*.sav')):
                 raise ValueError(f'Preview wrote a save. See {log}')
         if '-DhakaG8Motion' in flags:
             shots = [f'Motion/{path.stem}' for path in sorted((Path(userdir) / 'Saved/Motion').glob('Frame-*.png'))]
         if engine_csv:
             profiles = list((Path(userdir) / 'Saved/Profiling/CSV').glob('Profile*.csv'))
-            if len(profiles) != 1 or list((Path(userdir) / 'Saved').glob('G46-*.png')):
-                raise ValueError(f'Expected one timing CSV and no G46 screenshots in {log}')
+            if len(profiles) != 1 or list((Path(userdir) / 'Saved').glob('G4[68]-*.png')):
+                raise ValueError(f'Expected one timing CSV and no street screenshots in {log}')
             shutil.move(profiles[0], out / 'engine.csv')
         for shot in shots:
             path = Path(userdir) / 'Saved' / f'{shot}.png'
