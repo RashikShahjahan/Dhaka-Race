@@ -1,5 +1,6 @@
 #include "Life.h"
 #include "Fleet.h"
+#include "VehicleArt.h"
 #include "Pavement.h"
 #include "Rickshaw.h"
 #include "Banasree.h"
@@ -678,14 +679,14 @@ static void parkingTests(Game& g)
             V2 feet = s.start + s.along * along + out * (s.width + WalkingOffset);
             assert(city.streetHeight(feet) == PavingHeight);
             assert((g.transport.walk(feet, out * -.4f) - site.point).dot(out) > site.w * .5f);
+            g.avatar.center = feet;
+            g.avatar.yaw = (site.point - feet).yaw();
+            g.actions.prompt = {};
+            g.actions.offerSite(index);
             if (site.model == 21)
-            {
-                g.avatar.center = feet;
-                g.avatar.yaw = (site.point - feet).yaw();
-                g.actions.prompt = {};
-                g.actions.offerSite(index);
                 assert(g.actions.prompt.kind == Target::Rickshaw && g.actions.prompt.id == index);
-            }
+            else
+                assert(g.actions.prompt.kind == Target::None);
         }
         auto& car = g.player.sedan;
         car = Vehicle{0, 38};
@@ -929,6 +930,138 @@ static void drawTests(const char* data)
     drivingTests(g);
 }
 
+static void fittings(const char* data)
+{
+    namespace Art = VehicleArt;
+    Game game;
+    game.start(data, "", false, false);
+    StreetReplay replay;
+    replay.begin(game, "day");
+    game.explore(game.city.home);
+    auto& scene = game.scene;
+    auto& city = game.city;
+    auto& draws = scene.draws;
+    for (int id = Art::Hood; id <= Art::Car; ++id)
+        assert(!city.meshes.contains(id));
+    for (int model : {21, 36, 30, 31, 32, 33, 34, 35, 39, 41})
+        for (unsigned paint : {0u, 1u, 2u})
+            for (float distance : {0.f, 15.f})
+            {
+                draws.clear();
+                Driver driver;
+                driver.acceleration = -2;
+                driver.rolling = .7f;
+                auto point = game.avatar.center + V2{distance, 0};
+                scene.drawVehicle(model, point, forward(38), Vehicle::scaleFor(model), driver, 9, false, paint == 2);
+                size_t count = draws.size();
+                Art::traffic(scene, 0, model, paint, false);
+                assert(draws.size() == count + 1);
+                const auto& detail = draws.back();
+                assert(Art::accessory(detail.Id));
+                for (V3 offset : {detail.Origin - draws[0].Origin, detail.X - draws[0].X,
+                                  detail.Y - draws[0].Y, detail.Z - draws[0].Z})
+                    assert(offset.dot(offset) < 1e-10f);
+                const auto& m = city.meshes.at(detail.Id);
+                assert(!m.tris.empty() && m.verts.size() == m.normals.size() && m.verts.size() == m.colors.size());
+                const auto& envelope = city.meshes.at(model);
+                for (V3 p : m.verts)
+                {
+                    assert(std::abs(p.X - envelope.pivot.X) <= envelope.size.X * .5f + .00001f);
+                    assert(std::abs(p.Z - envelope.pivot.Z) <= envelope.size.Z * .5f + .00001f);
+                    for (int axle : {0, 1})
+                    {
+                        const auto& wheel = city.meshes.at(axleMesh(model, axle));
+                        float r = .5f * wheel.size.Y;
+                        assert(std::hypot(p.Z - wheel.pivot.Z, p.Y - wheel.pivot.Y - r) > r + .002f);
+                    }
+                    if (model == 21)
+                        assert(p.Y >= .39f - 1e-6f && p.Z < -.06f);
+                    if (model >= 30 && model <= 35)
+                    {
+                        const auto& door = city.meshes.at(907);
+                        assert(p.Z < door.pivot.Z - .224f - door.size.Z * .5f ||
+                               p.Z > door.pivot.Z + door.size.Z * .5f);
+                    }
+                }
+                if (model == 39)
+                {
+                    Art::traffic(scene, 0, model, paint, true);
+                    assert(draws.size() == count + 1);
+                }
+            }
+    for (int id : {int(Art::Parcel), Art::Parcel + 1})
+    {
+        Art::attach(scene, 0, id);
+        const auto& rack = city.meshes.at(id);
+        for (V3 p : rack.verts)
+            assert(p.Y > .78f && p.Y < 1.09f && std::abs(p.Z) < .3f && p.X > -.8f && p.X < -.35f);
+    }
+    auto& bus = game.transport.buses.at(0);
+    for (int sign : {1, -1})
+    {
+        bus.sign = sign;
+        int place = Art::terminal(city, bus);
+        string label = sign > 0 ? "Aftabnagar" : "Banasree";
+        assert(city.places.at(place).name == label);
+        game.actions.prompt = {};
+        game.actions.offer(Target::Bus, 0, game.avatar.center);
+        game.actions.interact();
+        assert(game.actions.menu.detail.starts_with("Near " + label + "   /   "));
+        assert(game.actions.menu.actions.at(0).verb == Verb::Board);
+        game.menus.open(Panel::None);
+        draws.clear();
+        scene.drawVehicle(30, game.avatar.center, forward(33), 1, {}, 4);
+        Art::service(scene, 0, bus, false);
+        assert(draws.back().Id == Art::board(place));
+        for (V3 p : city.meshes.at(draws.back().Id).verts)
+            assert(p.Y >= .56f && p.Y <= .63f && p.Z <= .844f);
+        Art::service(scene, 0, bus, true);
+        assert(draws.back().Id == Art::Door &&
+               city.meshes.at(Art::Door).pivot.Y > city.meshes.at(907).pivot.Y + city.meshes.at(907).size.Y);
+    }
+    // Compare the actual street draws, including a site of each kind.
+    auto marked = [&](V2 point, int id)
+    {
+        return std::any_of(draws.begin(), draws.end(), [&](const Draw& d)
+                           { return d.Id == id && (d.Origin.flat() - point).length() < .001f; });
+    };
+    scene.screen = {1440, 900};
+    auto look = [&](V2 feet, V2 point)
+    {
+        game.avatar.center = feet;
+        game.avatar.yaw = (point - feet).yaw();
+        game.avatar.zoom = .6f;
+        draws.clear();
+        scene.street();
+    };
+    bool stand = false, bay = false;
+    for (const auto& street : city.streets)
+    {
+        if (street.firstParked < 0)
+            continue;
+        const auto& site = city.sites[street.firstParked];
+        bool& checked = site.parkedCar() ? bay : stand;
+        if (checked)
+            continue;
+        V2 out = street.along.side() * street.parkingSide;
+        V2 feet = street.start + street.along * (site.point - street.start).dot(street.along) +
+                  out * (street.width + WalkingOffset);
+        look(feet, site.point);
+        assert(marked(site.point, 600 + site.model));
+        assert(marked(site.point, Art::Hire) == !site.parkedCar());
+        assert(!marked(site.point, Art::Car));
+        checked = true;
+    }
+    assert(stand && bay);
+    const auto& car = game.player.sedan;
+    look(car.pos + car.dir.side() * .6f, car.pos);
+    assert(game.player.besideCar() && marked(car.pos, Art::Car));
+    game.avatar.driving = true;
+    look(car.pos, car.pos + car.dir);
+    assert(!marked(car.pos, Art::Car));
+    std::cout << "G43 wheel envelopes, carrier bounds, school exclusion and both terminal boards passed\n";
+}
+
 int main(int argc, char** argv)
 {
     assert(argc == 2);
@@ -939,5 +1072,6 @@ int main(int argc, char** argv)
     parallelStreetTest();
     checkPromotions(argv[1]);
     drawTests(argv[1]);
+    fittings(argv[1]);
     std::cout << "Traffic behaviour and vehicle draw checks passed\n";
 }

@@ -1,4 +1,5 @@
 #include "Stage.h"
+#include "VehicleArt.h"
 #include "ProfilingDebugging/CsvProfiler.h"
 #include "CastPortrait.h"
 #include "Apartment.h"
@@ -208,7 +209,7 @@ void FDhakaStage::ReadGeometry(int32 Id)
             M.Headlamp = FVector(Lenses.Max.X + 1, 0, Lenses.GetCenter().Z);
     }
     // Batch traffic bodies, rolling axles, occupants and lamps as well as street furniture.
-    if (!Dhaka::groundCover(Id) && !Dhaka::buildingModule(Id) && !Dhaka::streetAddition(Id) && Dhaka::streetModel(Id) > 23 && (Id < 30 || Id > 49) &&
+    if (!Dhaka::VehicleArt::accessory(Id) && !Dhaka::groundCover(Id) && !Dhaka::buildingModule(Id) && !Dhaka::streetAddition(Id) && Dhaka::streetModel(Id) > 23 && (Id < 30 || Id > 49) &&
         (Id < 621 || Id > Dhaka::SedanRightWheel) && (Id < 900 || Id > 908) && (Id < 991 || Id > 998) &&
         (Id < Dhaka::RoomLayout::Chair || Id > Dhaka::RoomLayout::TeaTable) &&
         (Id < Dhaka::Food::First || Id > Dhaka::Food::Last) &&
@@ -540,7 +541,7 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
         (Dhaka::streetAddition(D.Id) || Dhaka::buildingModule(D.Id)) ? Dhaka::Frontage : Dhaka::streetModel(D.Id);
     const bool Outdoor = Model == Dhaka::Frontage || (Model >= 1 && Model <= 20) || (D.Ground && D.Texture == -2);
     // Exterior variants share a model-specific finish even without an atlas.
-    const bool VehicleFinish = D.Id == 21 || D.Id == 23 || D.Id == 49 || D.Id == 907 || D.Id == 908 ||
+    const bool VehicleFinish = Dhaka::VehicleArt::accessory(D.Id) || D.Id == 21 || D.Id == 23 || D.Id == 49 || D.Id == 907 || D.Id == 908 ||
         (D.Id >= 30 && D.Id <= 46) ||
         (D.Id >= 621 && D.Id <= Dhaka::CycleRiverDistant) || (D.Id >= 630 && D.Id <= 643) || (D.Id >= 650 && D.Id <= Dhaka::SedanRightWheel);
     const int32 Key = Outdoor ? 1000 + Model : VehicleFinish ? 3000 + D.Texture : D.Texture;

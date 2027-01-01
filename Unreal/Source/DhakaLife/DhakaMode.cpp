@@ -6,6 +6,7 @@
 #include "InteriorPreview.h"
 #include "GuidePreview.h"
 #include "TrafficPreview.h"
+#include "VehicleArt.h"
 #include "InterfaceArt.h"
 #include "Rickshaw.h"
 #include "Soundscape.h"
@@ -450,8 +451,76 @@ static constexpr FStreetView CrowdViews[] = {
 };
 static constexpr int32 CrowdWarmup = 20, CrowdFrames = 120;
 
+// Isolated chassis studies on Road 5 surround the unfiltered street views.
+// Keep the real operator signs on both sides of the destination change.
+static constexpr FStreetView StopViews[] = {
+    {TEXT("Jade hood"), 52.86f, -2, .231f, -90, 12, .330f},
+    {TEXT("Plum hood"), 52.86f, -2, .231f, -90, 12, .330f},
+    {TEXT("River hood"), 52.86f, -2, .231f, -90, 12, .330f},
+    {TEXT("Brass uprights"), 52.86f, -2, .217f, -90, 8, .288f},
+    {TEXT("Coral rails"), 52.86f, -2, .217f, -90, 8, .288f},
+    {TEXT("Blue lattice"), 52.86f, -2, .217f, -90, 8, .288f},
+    {TEXT("Cartons"), 52.86f, -2, .285f, -90, 15, .454f},
+    {TEXT("Canvas"), 52.86f, -2, .285f, -90, 15, .454f},
+    {TEXT("Outbound"), 52.86f, 0, .353f, -23, 7, .658f},
+    {TEXT("Return"), 52.86f, 0, .353f, -23, 7, .658f},
+    {TEXT("Repairs"), 52.86f, 0, .34f, -24, 11, .68f},
+    {TEXT("Road 5 stop"), 3126.623f, 4218.108f, .236f, 109.57f, 6, .37f, true},
+    {TEXT("On the avenue"), 3434.725f, 3978.51f, .236f, 11.07f, 6, .39f, true},
+    {TEXT("Aftabnagar"), 4628.069f, 3831.588f, .236f, 95.29f, 6, .39f, true},
+    {TEXT("Old Dhaka carrier"), 898.244f, 9545.231f, .16f, 88.53f, 10, .18f, true},
+    {TEXT("Road 5 bundle"), 3155.315f, 4206.404f, .16f, -162.55f, 10, .18f, true},
+    {TEXT("Hatirjheel basket"), 920.067f, 3699.928f, .16f, 138.18f, 10, .18f, true},
+    {TEXT("Gulshan stand"), 1311.3796f, 161.6643f, .244f, -160.71f, 10, .352f, true},
+    {TEXT("Banasree parking"), 3807.1335f, 4134.3174f, .19f, 31, 10, .48f, true},
+    {TEXT("Household car"), 3054.3147f, 4205.1802f, .19f, -31, 18, .45f, true},
+    {TEXT("At the terminal"), 3111.1145f, 4229.9736f, .34f, 150, 8, .69f, true},
+    {TEXT("Gulshan approach"), 1311.3796f, 161.6643f, .244f, 74.29f, 14, .37f, true},
+    {TEXT("From the kerb"), 3155.315f, 4206.404f, .16f, -132.55f, 21, .20f, true},
+    {TEXT("Board and steps"), 52.86f, 0, .361f, 17, 9, .709f},
+    {TEXT("Bus front"), 52.86f, 0, .413f, 0, 4, .533f}
+};
+
+static void VehicleStudy(Dhaka::Game& Game, int Shot)
+{
+    using namespace Dhaka;
+    auto& Scene = Game.scene;
+    const auto Point = StopViews[Shot].Target();
+    const bool Front = Shot == 24, Steps = Shot == 23;
+    if (Front || Steps) Shot = 8;
+    Scene.animations.clear();
+    std::erase_if(Scene.draws, [&](const Draw& D)
+    {
+        return D.character || D.Id == GroceryBag || (D.Id >= 27 && D.Id <= 29) ||
+               (D.Id >= 903 && D.Id <= 906) || ((D.Origin.flat() - Point).length() < 1.35f &&
+               (VehicleArt::accessory(D.Id) || (D.Id >= 621 && D.Id <= 623) || (D.Id >= 630 && D.Id <= 679) ||
+                (D.Id >= 44 && D.Id <= 49) || D.Id == 907 || D.Id == 908));
+    });
+    int Model = Shot < 3 ? 21 : Shot < 6 ? 36 : Shot == 6 ? 41 : Shot == 7 ? 39 : Shot == 10 ? 33 : 30;
+    float Turn = Shot < 3 ? 40 : Shot < 6 ? 67 : Shot < 8 ? 55 : Shot == 10 ? 78 : 145;
+    if (Front) Turn = 180;
+    if (Steps) Turn = 113;
+    const auto Body = Scene.draws.size();
+    Scene.drawVehicle(Model, Point, forward(Game.avatar.yaw + Turn), Vehicle::scaleFor(Model), {}, Model == 21 ? 0 : 6,
+                      false, Shot == 2);
+    if (Model == 21)
+    {
+        Rickshaw::rider(Scene, Body, {Role::Rider, -1}, Rickshaw::HireDriver, Clip::Pedal);
+        Rickshaw::rider(Scene, Body, {Role::Clerk, -1}, 0, Clip::Sit);
+    }
+    if (Shot == 8 || Shot == 9)
+    {
+        Bus Service = Game.transport.buses.at(0);
+        Service.sign = Shot == 8 ? 1 : -1;
+        VehicleArt::service(Scene, Body, Service, Shot == 8);
+    }
+    else
+        VehicleArt::traffic(Scene, Body, Model, Shot, false);
+}
+
 static TConstArrayView<FStreetView> StreetPassViews(int32 Pass)
 {
+    if (Pass == 43) return StopViews;
     if (Pass == 42) return ShopLifeViews;
     if (Pass == 41) return ClothingViews;
     if (Pass == 40) return PeopleViews;
@@ -594,7 +663,8 @@ bool FDhakaStage::StartLocal()
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
-    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG42")) ? 42 :
+    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG43")) ? 43 :
+                 FParse::Param(FCommandLine::Get(), TEXT("DhakaG42")) ? 42 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG41")) ? 41 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG40")) ? 40 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG39")) ? 39 :
@@ -2901,7 +2971,7 @@ void FDhakaStage::Tick(float Dt)
             std::erase_if(Game.scene.draws, [](const Draw& D)
             {
                 return D.character || D.actorKey.first == Role::Shop || D.Id == GroceryBag ||
-                       D.Id == 21 || (D.Id >= 27 && D.Id <= 49) ||
+                       D.Id == 21 || VehicleArt::accessory(D.Id) || (D.Id >= 27 && D.Id <= 49) ||
                        (D.Id >= 621 && D.Id <= Dhaka::SedanRightWheel) || (D.Id >= 903 && D.Id <= 908) || D.Id == ReverseLamp;
             });
             constexpr int Fleet[] = {TrafficMotorcycle, 30, 37, 36, TrafficMotorcycle, 30};
@@ -3015,6 +3085,8 @@ void FDhakaStage::Tick(float Dt)
             if (!View.Shoulder)
                 Game.scene.view(Dhaka::at(View.Target(), View.Height),
                                 Game.avatar.yaw, View.Pitch, View.Size, false);
+            if (StreetPass == 43 && (ViewIndex < 11 || ViewIndex >= 23))
+                VehicleStudy(Game, ViewIndex);
             if (StreetPass == 41 && ViewIndex < 13)
                 ClothingStudy(Game, ViewIndex);
             if (StreetPass == 40 && ViewIndex < 11)
@@ -3060,7 +3132,7 @@ void FDhakaStage::Tick(float Dt)
                 for (const auto& D : Game.scene.draws)
                     if (D.character && D.actorKey.first == Dhaka::Role::StreetLife)
                     {
-                        const auto& Group = Game.scene.streetGroups.at(D.actorKey.second / 2);
+                        const auto& Group = Game.scene.streetGroup(D.actorKey.second / 2);
                         if (Group.kind == Kind && (Group.centre - View.Target()).length() < 1.1f)
                             ++Count;
                     }

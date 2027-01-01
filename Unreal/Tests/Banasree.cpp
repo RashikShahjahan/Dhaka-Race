@@ -9,6 +9,7 @@
 #include "RoomLayout.h"
 #include "Serving.h"
 #include "StreetDetail.h"
+#include "VehicleArt.h"
 #include <cassert>
 #include <iostream>
 
@@ -1441,6 +1442,25 @@ static void checkRoadEdges(const string& data, int direction)
     a.yaw = (vehicle-a.center).yaw();
     tick(0);
     assert(g.actions.prompt.kind == Target::Bus && g.actions.prompt.id == index);
+    auto mounted = [&](int id)
+    {
+        return std::any_of(g.scene.draws.begin(), g.scene.draws.end(), [&](const Draw& d)
+        {
+            return d.Id == id && (d.Origin.flat() - vehicle).length() < .001f;
+        });
+    };
+    int board = VehicleArt::board(VehicleArt::terminal(g.city, bus));
+    assert(mounted(board) && mounted(VehicleArt::Door));
+    g.transport.buses[index].riders = Bus::Capacity;
+    tick(0);
+    assert(mounted(board) && !mounted(VehicleArt::Door));
+    g.transport.buses[index].riders = 0;
+    g.transport.buses[index].driver.dwell = 0;
+    tick(0);
+    assert(mounted(board) && !mounted(VehicleArt::Door) && g.actions.prompt.kind != Target::Bus);
+    g.transport.buses[index].driver.dwell = 10;
+    tick(0);
+    assert(mounted(board) && mounted(VehicleArt::Door));
     g.event({1440,900,1,6});
     assert(g.actions.menu.actions.at(0).verb == Verb::Board);
     g.actions.choose(0);

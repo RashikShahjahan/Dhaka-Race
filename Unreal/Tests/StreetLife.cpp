@@ -10,7 +10,7 @@ using Group = StreetGroup;
 
 static void checkSchedule(Game& g, int index)
 {
-    const auto& group = g.scene.streetGroups[index];
+    const auto& group = g.scene.streetGroup(index);
     auto active = [&](int minute)
     {
         g.sim.clock = minute;
@@ -34,6 +34,9 @@ static void checkSchedule(Game& g, int index)
     case Group::Office:
         assert(!active(509) && active(510) && !active(585) && active(990) && !active(1080));
         assert(!active(6 * 1440 + 535) && !active(38 * 1440 + 535));
+        break;
+    case Group::Waiting:
+        assert(!active(409) && active(410) && !active(610) && active(945) && !active(1150));
         break;
     case Group::Guard:
         assert(active(360) && active(1319) && !active(1320));
@@ -352,6 +355,94 @@ static void checkNeighbours(Game& g)
     std::cout << "Checked " << adults << " adult profiles and matched street and diner designs and dyes\n";
 }
 
+static void checkStopGroups(Game& g)
+{
+    auto& scene = g.scene;
+    scene.fitStops();
+    const auto& bus = g.transport.buses.at(0);
+    assert(bus.stops.size() == 5 && scene.stopGroups.size() == 3);
+    auto before = bus.waiting;
+    for (size_t i = 0; i < scene.stopGroups.size(); ++i)
+    {
+        int id = int(scene.streetGroups.size() + i);
+        const auto& pair = scene.streetGroup(id);
+        assert(std::count_if(bus.stops.begin(), bus.stops.end(), [&](int k)
+                             { return bus.route.nodes[k] == pair.source; }) == 1);
+        auto delta = pair.centre - g.city.nodes[pair.source] * Units;
+        assert(std::abs(delta.dot(pair.along)) >= 1.30f && delta.length() < 3.2f);
+        assert(clearPad(g.city, {pair.centre, pair.along.yaw(), .216f, .42f, .72f, Bicycle}));
+        checkSchedule(g, id);
+        auto lane = pair.centre - pair.along.side() * (WalkingOffset - .116f);
+        auto a = lane - pair.along * .4f, b = lane + pair.along * .4f;
+        assert((g.transport.walk(a, b - a) - b).length() < .002f);
+        assert((g.transport.walk(b, a - b) - a).length() < .002f);
+        for (int minute : {480, 67210})
+        {
+            g.sim.clock = minute;
+            g.sim.weather = weatherAt(minute);
+            assert(scene.groupActive(pair));
+            vector<V2> occupied;
+            vector<PavementObstacle> obstacles;
+            scene.draws.clear();
+            g.avatar.center = pair.centre + pair.along.side();
+            scene.drawGroup(id, occupied, obstacles, 2);
+            assert(occupied.size() == 2 && obstacles.size() == 2);
+            for (auto p : occupied)
+            {
+                assert(g.city.streetHeight(p) == PavingHeight);
+                assert(std::abs((p-lane).dot(pair.along.side())) > .19f);
+            }
+            assert((occupied[0]-occupied[1]).length() >= (minute == 480 ? .32f : .50f));
+            occupied.clear();
+            scene.drawGroup(id, occupied, obstacles, 2);
+            assert(occupied.empty());
+            obstacles.clear();
+            g.avatar.center = pair.centre + pair.along * .19f;
+            scene.drawGroup(id, occupied, obstacles, 2);
+            assert(occupied.empty());
+        }
+    }
+    assert(before == bus.waiting);
+    std::cout << "G43 verified three stop pairs, passing strips both ways and priority in dry and wet weather\n";
+}
+
+static void checkDistrictStops(const char* archive)
+{
+    Game g;
+    g.start(archive, "", false, false);
+    size_t routes = 0, stops = 0, pairs = 0, empty = 0;
+    for (const auto& place : g.city.places)
+    {
+        if (place.kind != "district")
+            continue;
+        g.transport.buses.clear();
+        g.transport.publicService(place.spawn);
+        g.scene.fitStops();
+        assert(!g.transport.buses.empty());
+        const auto& line = g.transport.buses.front();
+        const auto& groups = g.scene.stopGroups;
+        ++routes;
+        stops += line.stops.size();
+        pairs += groups.size();
+        empty += groups.empty();
+        for (const auto& group : groups)
+        {
+            assert(std::any_of(line.stops.begin(), line.stops.end(),
+                               [&](int k) { return line.route.nodes[k] == group.source; }));
+            for (const auto& other : groups)
+                if (&group != &other)
+                    assert((group.centre - other.centre).length() >= .73f);
+            auto lane = group.centre - group.along.side() * (WalkingOffset - .116f);
+            auto a = lane - group.along * .4f, b = lane + group.along * .4f;
+            assert((g.transport.walk(a, b - a) - b).length() <= .002f);
+            assert((g.transport.walk(b, a - b) - a).length() <= .002f);
+        }
+    }
+    assert(routes == 150 && pairs > stops / 3);
+    std::cout << "G43 " << pairs << " pairs at " << stops << " scheduled stops on " << routes
+              << " routes, " << empty << " routes with no fit\n";
+}
+
 int main(int argc, char** argv)
 {
     assert(argc >= 2);
@@ -392,5 +483,7 @@ int main(int argc, char** argv)
     }
     checkComposition(g);
     checkCadence(g);
+    checkStopGroups(g);
     checkNeighbours(g);
+    checkDistrictStops(argv[1]);
 }

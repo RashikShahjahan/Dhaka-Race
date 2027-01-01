@@ -11,6 +11,7 @@
 #include "Utilities.h"
 #include "Serving.h"
 #include "Pavement.h"
+#include "VehicleArt.h"
 
 namespace Dhaka
 {
@@ -676,6 +677,8 @@ Mesh signalHead(int lit)
     return mesh;
 }
 } // namespace
+
+#include "VehicleArt.inl"
 
 void Scene::drawVehicle(int model, V2 point, V2 dir, float scale, const Driver& driver, int riders,
                         bool roadsideStop, bool riverPanel)
@@ -1419,7 +1422,12 @@ void Scene::street()
                     // The boarding pass draws this particular cycle with its riders.
                     if (avatar.transfer.phase != Transfer::EnterRickshaw ||
                         (s.point - avatar.transfer.vehicle).length() > .001f)
+                    {
+                        size_t body = draws.size();
                         drawVehicle(21, s.point, forward(s.yaw), Rickshaw::Scale, {}, 0);
+                        if (!wide && (s.point - eye).length() < 14)
+                            VehicleArt::attach(*this, body, VehicleArt::Hire);
+                    }
                 }
                 else
                 {
@@ -1479,6 +1487,8 @@ void Scene::street()
                     {
                         draws.back().Texture = Frontage;
                         draws.back().Origin.Y += s.model == GarageRamp ? PavingHeight - s.h : PavingHeight;
+                        if (s.model == Bicycle && s.treeSeed() % 3 && !wide && range < 14)
+                            VehicleArt::attach(*this, draws.size() - 1, VehicleArt::Parcel + int(s.treeSeed() % 3) - 1);
                         if ((s.model == BenchPot || s.model == LakeRail || s.model == CourtyardPots) &&
                             (s.point - eye).length() < 6)
                             drawNature(s, draws.back());
@@ -1518,6 +1528,7 @@ void Scene::street()
                         car.bus() && car.driver.dwell > 0 && car.distance > 0 &&
                         car.distance < population.corridorRoute(car.route).length(),
                         car.model == 21 && (weatherSeed(car.route) & 1));
+            VehicleArt::traffic(*this, body, car.model, weatherSeed(car.route), car.driver.schoolRun);
             if (car.model == 21)
             {
                 V2 saddle = Rickshaw::mount(draws[body], Rickshaw::Saddle).flat();
@@ -1552,6 +1563,16 @@ void Scene::street()
                                 && groupActive(group))
                                 drawGroup(index, occupied, obstacles, crowdLimit);
                         }
+        if (avatar.zoom <= 3)
+        {
+            fitStops();
+            for (size_t i = 0; i < stopGroups.size(); ++i)
+            {
+                const auto& group = stopGroups[i];
+                if ((group.centre - avatar.center).length() < 9 && visible(group.centre, 1.6f) && groupActive(group))
+                    drawGroup(int(streetGroups.size() + i), occupied, obstacles, crowdLimit);
+            }
+        }
         const size_t fixedObstacles = obstacles.size();
         struct Candidate
         {
@@ -1745,7 +1766,12 @@ void Scene::street()
     const auto& sedan = player.sedan;
     if (sedan.model && visible(sedan.pos, 1) &&
         (avatar.hire.nodes.empty() || !blocked(sedan.pos, .32f, .78f, sedan.dir.yaw())))
+    {
+        auto body = draws.size();
         drawVehicle(sedan.model, sedan.pos, sedan.dir, sedan.scale(), sedan.driver, 0);
+        if (avatar.onFoot() && !wide && sedan.model == 38)
+            VehicleArt::attach(*this, body, VehicleArt::Car);
+    }
     if (!avatar.transfer && !avatar.hire.nodes.empty())
     {
         Driver motion;
@@ -1764,8 +1790,12 @@ void Scene::street()
         if (visible(p, 2) && (!avatar.inVehicle() || !blocked(p, .606f, 1.688f, f.yaw())))
         {
             bool aboard = avatar.bus == j && avatar.riding >= 0 && !avatar.transfer;
+            auto body = draws.size();
             drawVehicle(30 + j % 6, p, f, 1, b.driver, b.riders + int(aboard));
-            if (b.driver.dwell > 0 || (b.trips == 0 && b.distance == 0))
+            bool stopped = b.driver.dwell > 0 || (b.trips == 0 && b.distance == 0);
+            if (!wide)
+                VehicleArt::service(*this, body, b, stopped && b.riders + transport.passengers(j) < Bus::Capacity);
+            if (stopped)
                 actions.offer(Target::Bus, j, p + f * std::clamp((avatar.center - p).dot(f), -.78f, .78f));
         }
     }
@@ -1802,6 +1832,7 @@ void Scene::street()
             motion.rolling = riding ? c.journey.distance * Units : 0;
             auto body = draws.size();
             drawVehicle(21, bike, dir, Rickshaw::Scale, motion, 0, false, i % 2);
+            VehicleArt::traffic(*this, body, 21, weatherSeed(i), false);
             int driver = int(population.people.size()) * 2 + i;
             // Pedal advances with travel, holding the driver's pose during a fare negotiation.
             Rickshaw::rider(*this, body, {Role::Rider, driver}, outfits[i % 16], Clip::Pedal, i);

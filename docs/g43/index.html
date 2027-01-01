@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Waiting for a ride · Dhaka Life</title>
+<style>
+*{box-sizing:border-box}
+:root{--paper:#fff8e9;--ink:#202844;--green:#134e49;--gold:#ffc35f}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+header{background:var(--green);color:var(--paper);border-bottom:5px solid var(--gold)}
+.wrap{width:min(94%,1540px);margin:auto;padding:1.15rem 0}
+.row{display:flex;align-items:center;flex-wrap:wrap;gap:.55rem}
+.spread{justify-content:space-between}
+h1,h2{font-family:Georgia,serif;font-weight:normal;margin:.25rem 0;line-height:1.12}
+h1{font-size:clamp(2rem,4vw,3.15rem)}
+h2{font-size:1.85rem}
+small,.tag{font-size:.78rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase}
+small{color:var(--gold)}
+a{color:var(--green);text-underline-offset:3px}
+header a{color:inherit}
+select,button,textarea{font:inherit;background:#fffdfa;color:var(--ink);border:1px solid #9faaa6;border-radius:6px;padding:.55rem .75rem;max-width:100%}
+button,select{cursor:pointer}
+button:hover,select:hover{border-color:var(--green);background:#ffedc7}
+button[aria-pressed=true],#save{color:white;background:var(--green);border-color:var(--green)}
+button:focus-visible,select:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid #d17e24;outline-offset:2px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 19rem;gap:1.35rem}
+figure,aside{min-width:0;margin:0}
+figure .row{margin-bottom:.8rem}
+#view{display:block;background:var(--ink);border-radius:8px;overflow:hidden}
+img{display:block;width:100%;height:auto;aspect-ratio:8/5}
+figcaption{margin-top:.65rem;font-size:.92rem}
+p{margin:.5rem 0 1rem}
+aside{border-left:1px solid #cec7af;padding:.2rem 0 0 1.35rem}
+.tag{color:var(--green)}
+textarea{display:block;width:100%;resize:vertical;margin:.5rem 0}
+label{font-weight:600}
+details{margin:1.2rem 0;border-block:1px solid #cec7af;padding:.8rem 0}
+summary{cursor:pointer;color:var(--green);font-weight:650}
+#key{margin:.7rem 0 0}
+#status{font-size:.84rem}
+@media(max-width:970px){main{grid-template-columns:1fr;gap:.8rem}aside{border:none;border-top:1px solid #cec7af;padding:.8rem 0}}
+@media(max-width:580px){.wrap{padding:.8rem 0}button,select{padding:.55rem}#pick{flex:1;min-width:0}#bar{width:100%}header a{font-size:.92rem}}
+</style>
+<header>
+  <div class="wrap row spread">
+    <div><small>Dhaka Life &nbsp; / &nbsp; G43 &nbsp; · &nbsp; Vehicles and stops</small><h1>Waiting for a ride</h1></div>
+    <a href="README.md">Review notes and measurements ↗</a>
+  </div>
+</header>
+<main class="wrap">
+  <figure>
+    <div class="row spread">
+      <div class="row" id="bar">
+        <button id="prev" aria-label="Previous view">←</button>
+        <select id="pick" aria-label="Choose view"></select>
+        <button id="next" aria-label="Next view">→</button>
+      </div>
+      <div class="row">
+        <div role="group" aria-label="Weather">
+          <button id="day">Day</button>
+          <button id="rain">Rain</button>
+        </div>
+        <div role="group" aria-label="Graphics">
+          <button id="high">High</button>
+          <button id="m4">M4</button>
+        </div>
+      </div>
+    </div>
+    <a id="view" target="_blank" rel="noopener"><img id="scene" width="1440" height="900" alt=""></a>
+    <figcaption class="row spread">
+      <span id="meta" aria-live="polite"></span>
+      <span>Open the image for full size ↗</span>
+    </figcaption>
+  </figure>
+  <aside>
+    <span id="count" class="tag"></span>
+    <h2 id="title"></h2>
+    <p id="question"></p>
+    <label for="note">What did you notice first?</label>
+    <textarea rows="4" id="note" placeholder="Record anything unclear or hard to see."></textarea>
+    <div class="row spread">
+      <button id="save" disabled>Download notes</button>
+      <span id="status" role="status"></span>
+    </div>
+    <p>Each view, weather and profile has its own note. Download them together before leaving this page.</p>
+    <details id="answer">
+      <summary>Reveal the design key</summary>
+      <p id="key"></p>
+    </details>
+    <a href="cameras.csv">Camera records</a> · <a href="replay.csv">Replay checks</a>
+  </aside>
+</main>
+<script>
+const $ = id => document.getElementById(id)
+const boarding = 'Which vehicles could you use from the street? Look at A–F before opening the key. Try rain and check what disappears behind umbrellas.'
+const stop = 'Who seems to be waiting? Trace a walking route past them and check the gap in rain.'
+const rack = 'Compare the rear carrier, basket and kickstand. Can you see both tyres?'
+const hood = 'Compare the cloth folds, trim and rear painting. Look for any overlap with the riders or wheels.'
+const grille = 'Compare the openings beside the rear seat. Check the driver, front step and wheel clearance.'
+const cargo = 'Follow the straps down to the rack. Check the windows, roof and wheels.'
+const label = 'Read the destination aloud. Which bus looks ready to board? Compare both directions and the side view before checking the key.'
+const views = [
+  [19,'A · Banasree',boarding,'The two vehicles in the parking bay have no boarding mark.'],
+  [18,'B · Gulshan',boarding,'The rickshaw can be hired. Look for two cream bars in a gold frame above the handlebar.'],
+  [17,'C · Hatirjheel',boarding,'The kickstand bicycle is parked scenery. Its rear rack is empty.'],
+  [20,'D · Road 5',boarding,'The car belongs to the household. The two bars are on the roof while the player is on foot.'],
+  [21,'E · Terminal',boarding,'This service has room. Look above the steps. Umbrellas can hide the entrance in rain.'],
+  [15,'F · Old Dhaka',boarding,'The bicycle with a parcel is parked. A load is no indication of availability.'],
+  [22,'Gulshan from the side','Where would you approach the vehicle? Compare this side with B.','The handlebar mark is edge-on here. Check the open passenger seat and the clear approach from the pavement.'],
+  [12,'Road 5 stop',stop,'Two adults stand back from the kerb near the pharmacy. Passing shoppers use the strip behind them.'],
+  [13,'Avenue stop',stop,'Look for the pair facing the approach by the green rail. In rain, their umbrellas leave a wider gap.'],
+  [14,'Aftabnagar stop',stop,'The pair waits between the pole and the gate. Compare the open space behind them with Road 5.'],
+  [16,'Road 5 cycle',rack,'A passer hides the back wheel in daylight. Check the purple bundle from the kerb.'],
+  [23,'From the kerb',rack,'The folded load sits over the rear rack. Compare the bare rack in C and the strapped box in F.'],
+  [1,'Hood I',hood,'Jade and bottle green bands surround the centre diamonds. The back carries a lotus.'],
+  [2,'Hood II',hood,'Plum and rose panels have pale binding. Compare the same lotus and seat in I.'],
+  [3,'Hood III',hood,'Blue folds and mango trim frame the river painting.'],
+  [4,'CNG I',grille,'Upright bars flank the original diamond.'],
+  [5,'CNG II',grille,'Coral edges frame horizontal rails.'],
+  [6,'CNG III',grille,'A pale zigzag crosses the side opening.'],
+  [7,'Van I',cargo,'Two cartons of different heights sit under dark bands.'],
+  [8,'Van II',cargo,'A low green bundle has pale straps and a folded top. School pickups carry neither load.'],
+  [9,'Journey out',label,'AFTABNAGAR. The striped tab above the steps indicates a stopped bus with space.'],
+  [10,'Journey back',label,'BANASREE. The study shows an unavailable bus. The operator lettering stays in place.'],
+  [25,'Front lettering',label,'AFTABNAGAR sits above the original Bangla. Compare the destination with the boarding menu in play.'],
+  [24,'Steps and windows',label,'The striped sign sits above the doorway and clear of the sliding panel.'],
+  [11,'Side paint','Look for changes in the paint below the windows. Do they cover the wheels, lettering or door?','The repair patches sit near the skirt ends and below the side panel. This vehicle has no scheduled boarding mark.']
+]
+let index = 0, weather = 'day', profile = 'high'
+const notes = new Map()
+for (const [i,view] of views.entries()) $('pick').add(new Option(view[1],i))
+function render() {
+  const [number,title,question,key] = views[index]
+  const src = profile+'-'+weather+'-'+String(number).padStart(2,'0')+'.jpg'
+  $('scene').alt = title+' · '+weather+' · '+profile
+  $('view').href = $('scene').src = src
+  $('count').textContent = 'View '+(index+1)+' of '+views.length
+  $('meta').textContent = (index<12?'Street view':'Isolated vehicle study')+' · '+(weather==='day'?'08:00':'16:10')+' · '+(profile==='high'?'100%':'75%')+' render scale'
+  $('pick').value = index
+  $('title').textContent = title
+  $('question').textContent = question
+  $('answer').open = false
+  $('key').textContent = key
+  $('note').value = notes.get(src) || ''
+  for (const id of ['day','rain','high','m4']) $(id).setAttribute('aria-pressed',id===weather || id===profile)
+}
+function move(step) {
+  index = (index+step+views.length)%views.length
+  render()
+}
+$('pick').onchange = e => { index = Number(e.target.value); render() }
+$('prev').onclick = () => move(-1)
+$('next').onclick = () => move(1)
+for (const id of ['day','rain']) $(id).onclick = () => { weather = id; render() }
+for (const id of ['high','m4']) $(id).onclick = () => { profile = id; render() }
+$('note').oninput = e => {
+  const name = $('view').getAttribute('href')
+  if (e.target.value.trim()) notes.set(name,e.target.value)
+  else notes.delete(name)
+  $('save').disabled = !notes.size
+  $('status').textContent = notes.size+' recorded'
+}
+$('save').onclick = () => {
+  const a = document.createElement('a')
+  const content = Array.from(notes, ([name,text]) => name+'\n'+text).join('\n\n')
+  a.href = URL.createObjectURL(new Blob([content],{type:'text/plain;charset=utf-8'}))
+  a.download = 'dhaka-g43-notes.txt'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href),1000)
+}
+render()
+</script>
+</html>

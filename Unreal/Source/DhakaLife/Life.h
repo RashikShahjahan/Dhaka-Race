@@ -107,7 +107,7 @@ struct Performance
 struct PavementObstacle;
 struct StreetGroup
 {
-    enum Kind { Pupils, Office, Guard, Adda, Cricket, Stroll } kind;
+    enum Kind { Pupils, Office, Guard, Adda, Cricket, Stroll, Waiting } kind;
     V2 centre, along;
     int source; // school commuter, street, building or tea counter
 };
@@ -144,6 +144,13 @@ struct Scene
     vector<StreetGroup> streetGroups{};
     std::map<std::pair<int, int>, vector<int>> groupsByBlock{};
     void fitStreetLife();
+    vector<int> stopRoute{};
+    vector<StreetGroup> stopGroups{};
+    void fitStops();
+    const StreetGroup& streetGroup(size_t index) const
+    {
+        return index < streetGroups.size() ? streetGroups[index] : stopGroups.at(index - streetGroups.size());
+    }
     bool groupActive(const StreetGroup& group) const;
     void drawGroup(int index, vector<V2>& occupied, vector<PavementObstacle>& obstacles, size_t limit);
     std::map<ActorKey, Animation> animations{};

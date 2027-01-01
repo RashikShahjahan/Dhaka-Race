@@ -1,5 +1,6 @@
 #include "HudCanvas.h"
 #include "Dialogue.h"
+#include "VehicleArt.h"
 
 namespace Dhaka
 {
@@ -167,13 +168,9 @@ void Interactions::interact()
             menu.detail = "Full bus   /   Wait for the next service";
             return;
         }
-        int end = service.sign > 0 ? service.route.nodes.back() : service.route.nodes.front();
-        auto nearest = std::min_element(game.city.places.begin(), game.city.places.end(), [&](const Place& a, const Place& b)
-        {
-            return (a.point - game.city.nodes[end]).length() < (b.point - game.city.nodes[end]).length();
-        });
+        const auto& nearest = game.city.places[VehicleArt::terminal(game.city, service)];
         float remaining = service.sign > 0 ? service.route.length() - service.distance : service.distance;
-        menu.detail = "Near " + nearest->name + "   /   " + to_string(int(remaining)) + " m";
+        menu.detail = "Near " + nearest.name + "   /   " + to_string(int(remaining)) + " m";
         int stops = 0;
         for (int i : service.stops)
             if ((service.route.cumulative[i] - service.distance) * service.sign > .001f)

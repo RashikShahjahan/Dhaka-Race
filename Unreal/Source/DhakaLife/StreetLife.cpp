@@ -51,6 +51,8 @@ bool fits(const City& city, V2 p, V2 dir, float width, float length)
 void Scene::fitStreetLife()
 {
     streetGroups.clear();
+    stopGroups.clear();
+    stopRoute.clear();
     groupsByBlock.clear();
     auto add = [&](Group::Kind kind, V2 centre, V2 along, int source)
     {
@@ -157,6 +159,70 @@ void Scene::fitStreetLife()
     }
 }
 
+// The solo line is created after the city is loaded. Cache its bays only
+// for this route. An express uses different platforms and a separate clock.
+void Scene::fitStops()
+{
+    auto line = std::find_if(transport.buses.begin(), transport.buses.end(),
+                             [](const Bus& b) { return b.publicLine && !b.express; });
+    if (line == transport.buses.end())
+    {
+        stopRoute.clear();
+        stopGroups.clear();
+        return;
+    }
+    if (stopRoute == line->route.nodes)
+        return;
+    stopRoute = line->route.nodes;
+    stopGroups.clear();
+    for (int stop : line->stops)
+        for (int step : {1, -1})
+        {
+            if (!stopGroups.empty() && stopGroups.back().source == stopRoute[stop])
+                break;
+            if (size_t(stop + step) >= stopRoute.size())
+                continue;
+            int node = stopRoute[stop];
+            const auto& links = city.graph[node];
+            auto link = std::find(links.begin(), links.end(), stopRoute[stop + step]);
+            if (link == links.end())
+                continue;
+            int edge = city.arms[node][link - links.begin()];
+            const auto& road = city.streets[edge];
+            if (road.parkingSide || (city.edges[3 * edge + 2] & 8))
+                continue;
+            int end = city.edges[3 * edge] != node;
+            for (int direction : {1, -1})
+            {
+                if (road.divided && road.carriagewayDirection() != direction * (end ? -1 : 1))
+                    continue;
+                V2 f = road.along * (end ? -1 : 1);
+                // Left kerb on approach or departure. Leave the full bus length around
+                // the stop, both junction aprons and the walking strip open.
+                float start = std::max(1.31f, road.setback[end] + .62f);
+                for (float t = start; t <= 2.9f && t + .62f < road.length - road.setback[1-end]; t += .15f)
+                {
+                    V2 widths = road.widths[end] + (road.widths[1-end] - road.widths[end]) * (t / road.length);
+                    float width = (end != (direction < 0)) ? widths.Y : widths.X;
+                    V2 kerb = city.nodes[node] * Units + f * t - f.side() * (direction * width);
+                    V2 centre = kerb - f.side() * (.116f * direction);
+                    V2 lane = kerb - f.side() * (WalkingOffset * direction);
+                    if (!fits(city, centre, f, .216f, .72f) || !fits(city, lane, f, .17f, .86f) ||
+                        !clearPad(city, {centre, f.yaw(), .216f, .42f, .72f, Bicycle}))
+                        continue;
+                    // Paving samples can miss a post or a projecting corner.
+                    V2 a = lane - f * .4f, b = lane + f * .4f;
+                    if ((transport.walk(a, b - a) - b).length() > .002f ||
+                        (transport.walk(b, a - b) - a).length() > .002f)
+                        continue;
+                    stopGroups.push_back({Group::Waiting, centre, f * direction, node});
+                    break;
+                }
+                if (!stopGroups.empty() && stopGroups.back().source == node) break;
+            }
+        }
+}
+
 bool Scene::groupActive(const StreetGroup& group) const
 {
     int t = sim.clock % 1440;
@@ -174,6 +240,8 @@ bool Scene::groupActive(const StreetGroup& group) const
     }
     case Group::Office:
         return workday && ((t >= 510 && t < 585) || (t >= 990 && t < 1080));
+    case Group::Waiting:
+        return (t >= 410 && t < 610) || (t >= 945 && t < 1150);
     case Group::Guard:
         return t >= 360 && t < 1320;
     case Group::Adda:
@@ -191,7 +259,7 @@ bool Scene::groupActive(const StreetGroup& group) const
 
 void Scene::drawGroup(int index, vector<V2>& occupied, vector<PavementObstacle>& obstacles, size_t limit)
 {
-    const auto& group = streetGroups[index];
+    const auto& group = streetGroup(index);
     const auto kind = group.kind;
     const int count = kind == Group::Guard ? 1 : 2;
     if (occupied.size() + count > limit)
@@ -225,6 +293,16 @@ void Scene::drawGroup(int index, vector<V2>& occupied, vector<PavementObstacle>&
         spot[1] = mid + gap;
         facing[0] = facing[1] = dir;
         clip = t < leg ? Clip::Walk : Clip::Idle;
+    }
+    else if (kind == Group::Waiting)
+    {
+        // Watch the approach from two different angles. Keep the pair
+        // apart in rain, within the same reserved strip.
+        const float gap = rainy ? .253f : .164f + .009f * (seed % 6);
+        spot[0] = p - f * gap;
+        spot[1] = p + f * gap;
+        facing[0] = (side - f * .62f).unit();
+        facing[1] = (side - f * 1.8f).unit();
     }
     else if (kind == Group::Guard)
     {
@@ -309,7 +387,7 @@ void Scene::drawGroup(int index, vector<V2>& occupied, vector<PavementObstacle>&
         auto& state = animations.at(key);
         if (prop)
             draw(prop, feet, state.yaw, size).actorKey = key;
-        if (walking && rainy)
+        if ((walking || kind == Group::Waiting) && rainy)
         {
             state.carry = Carry::Umbrella;
             draw(903 + variant % 4, feet).actorKey = key;

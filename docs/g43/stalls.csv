@@ -1,0 +1,12 @@
+series,profile,condition,frame,leg,ms
+run-01,High,rain,267,apartment,50.0991
+repeat-high-night,High,night,770,corner,188.5826
+repeat-high-night,High,night,997,drive,61.3519
+repeat-high-night,High,night,999,drive,65.3008
+repeat-high-night,High,night,1002,drive,60.8173
+repeat-high-night,High,night,1403,return,105.1135
+repeat-high-night,High,night,1506,return,61.6041
+repeat-high-rain,High,rain,270,gate,63.0476
+repeat-high-rain,High,rain,696,corner,58.3859
+repeat-high-rain,High,rain,745,corner,143.2024
+follow-rain,High,rain,270,gate,64.3938

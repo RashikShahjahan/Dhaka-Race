@@ -284,6 +284,42 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G43 vehicles and stops
+
+[Compare the six street views](../docs/g43/index.html) before opening the [key and results](../docs/g43/README.md). The [vehicle parts](Source/DhakaLife/VehicleArt.inl) use the existing chassis transform, axle contacts and livery. Match the bus board to the nearest terminal in the boarding menu. Check both directions, a full bus, a departure and both door sweeps. The [waiting pairs](Source/DhakaLife/StreetLife.cpp) are visual. To change their layout, rerun the two-way walk checks in `--g17` across the district services. Keep existing stand locations, route nodes, stop lists and collision footprints fixed.
+
+Run these commands from Unreal using fresh output paths. Keep the G42 directories for comparison. Add `--before Saved/G42/timing` to the standard timing command for the checkpoint slider. Compare every frame too. The shoulder camera can pull in between shots when pedestrians move behind the player. Keep the driver view and all named checkpoints fixed.
+
+```sh
+python3 -B bake.py
+python3 -B -m unittest discover -s Tests -p 'test_*.py'
+./test-native.sh
+./test-native.sh --population
+./test-native.sh --traffic
+./test-native.sh --g17
+./test-native.sh --g1
+./test-native.sh --g10
+./test-native.sh --g40
+./test-native.sh --g43
+./build-mac.sh --package
+python3 capture-g43.py Saved/G43/high
+python3 capture-g43.py Saved/G43/m4 --profile M4
+python3 capture-g8.py --output Saved/G43/animation
+python3 capture-g1.py --shoulders --output Saved/G43/timing
+python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --repeat 2 --output Saved/G43/load
+python3 capture-g1.py --shoulders --profile M4 --condition night --output Saved/G43/repeat-night
+python3 capture-g1.py --shoulders --condition day --output Saved/G43/repeat
+python3 capture-g1.py --shoulders --profile High --condition sunset --output Saved/G43/repeat-sunset
+python3 capture-g1.py --shoulders --profile High --condition night --output Saved/G43/repeat-high-night
+python3 capture-g1.py --shoulders --profile High --condition rain --output Saved/G43/repeat-high-rain
+python3 capture-g1.py --shoulders --profile High --condition rain --output Saved/G43/follow-rain
+python3 capture-g1.py --shoulders --profile High --condition night --output Saved/G43/follow-night
+```
+
+The [travel trace](Tests/TravelTrace.cpp) compares motion and service digests on High with the waiting pairs suppressed and present. It prints camera hashes separately. Compare against the [recorded digests](../docs/g43/travel.csv). For the original baseline, compile the same driver against G42 sources with `-DDHAKA_G42_BASELINE`, which omits only the test hook for the new waiting groups.
+
+The [capture driver](capture-g43.py) records 25 cameras at 08:00 and 16:10. Views 12–23 keep the street population. The other views stage a chassis and its occupants on Road 5 for inspection. Check identical camera coordinates and weather across graphics profiles. Keep the gallery, seating replay and timing passes separate.
+
 ### G42 shop life and Bangla
 
 [Try the five unlettered views](../docs/g42/index.html) before reading the [shop key and verification notes](../docs/g42/README.md). The [window generator](shopfronts.py) uses the same trade keys, solid bounds and atlas slots as G41. The shop houses in [market.py](market.py) share the kettle and draped cloth, keeping their bilingual sign bands. The guide still resolves the real shop by site and sign. No business records come from the scenery atlas.
