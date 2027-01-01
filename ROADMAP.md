@@ -12,6 +12,8 @@ Dhaka Life is an open-ended, offline life simulator. Create one character, choos
 
 **[G39 · Utilities and planting](docs/g39/README.md) is ready for player review.** Trace the cable from the western transformer to the stair and tiled gate. Drive past the shaded queue at Shital and check the view towards the junction.
 
+**[G40 · People](docs/g40/README.md) is ready for player review.** [Find a familiar face](docs/g40/index.html) at the tea counter and bus stop after the rain starts.
+
 Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation and controls, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
 
 **[Persistent online world, M1–M14](#persistent-online-world).** M1 separates the city from individual players. [M2 runs a headless Unreal server](Unreal/README.md#m2-dedicated-server) with a local connection test. [M3 adds PostgreSQL saves](Unreal/README.md#m3-accounts-and-durable-saves) for authenticated test clients. [M4 adds a playable walking client](Unreal/README.md#m4-walking-together) on loopback. [M5 shares the street and tea counter](Unreal/README.md#m5-shared-streets-and-tea). [M6 opens three Road 5 flats](Unreal/README.md#m6-road-5-apartments) with leases, private storage and guest keys. [M7 connects Road 5 and Hatirjheel](Unreal/README.md#m7-shared-vehicles-and-public-transport) by sedan, hired rickshaw and public bus. [M8 adds savings, shopping and player trades](Unreal/README.md#m8-banking-inventory-and-trade) with private receipts. [M9–M12](Unreal/README.md#online-city-services) add staffed businesses, private communication, events and moderation. [M13 and M14](docs/operations.md) have recovery and private release rehearsals. Public access remains closed. Normal Mac launches still open the offline game. The [first online playtest](#first-online-playtest) follows two players to a Banasree tea counter and back after a server restart.
@@ -237,6 +239,8 @@ Review the whole route together after G23. Compare the new canopy with the [G18 
 **G38 implemented.** [Compare four Road 5 entrances in daylight and rain](docs/g38/README.md). Both rainy approaches passed walking, crossing, boarding, parking and entry checks. The road mesh and fixed obstacles match G37. Continuous foot contact and route legibility still need player review.
 
 **G39 implemented.** [Inspect the service connections, meter banks and planting](docs/g39/README.md). Both profiles matched the G38 Road 5 replay across 13,028 steps. Road geometry and collision footprints are unchanged. Traffic cues in rain and recognition of the gate on the return walk still need player review.
+
+**G40 implemented.** [Compare the neighbours at the gate, counter and bus stop](docs/g40/README.md). The G39 and G40 native replays matched across 13,028 steps, including the cast, outfit colours and carried items. Seven of eight standard runs met budget. M4 night driving missed its p95 target and High monsoon stalled for up to 212 ms under load. Recognition by players and local review of the original faces and palette remain open.
 
 #### Performance and review
 

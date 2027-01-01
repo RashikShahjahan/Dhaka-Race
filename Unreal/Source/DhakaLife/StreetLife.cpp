@@ -302,6 +302,8 @@ void Scene::drawGroup(int index, vector<V2>& occupied, vector<PavementObstacle>&
         ActorKey key{Role::StreetLife, 2 * index + i};
         V3 feet = at(spot[i], PavingHeight + .004f), size{scale, scale, scale};
         auto& body = actor(key, outfit, feet, facing[i].yaw() + 180, scale, clip, -1, act);
+        if (!pupils && kind != Group::Cricket)
+            body.castAge = 21 + weatherSeed(key.second) % 52;
         body.Cloth = rgb(colours.cloth);
         body.Trim = rgb(colours.trim);
         auto& state = animations.at(key);

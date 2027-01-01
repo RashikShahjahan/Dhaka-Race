@@ -31,10 +31,35 @@ with patch.object(sys, 'path', [str(capture['ROOT']), *sys.path]):
     camera = runpy.run_path(str(capture['ROOT'] / 'capture-g33.py'))
     showcase = runpy.run_path(str(capture['ROOT'] / 'capture-g19.py'))
     polish = runpy.run_path(str(capture['ROOT'] / 'capture-g35.py'))
+    people = runpy.run_path(str(capture['ROOT'] / 'capture-g40.py'))
     utilities = runpy.run_path(str(capture['ROOT'] / 'capture-g39.py'))
 
 
 class CaptureTest(unittest.TestCase):
+    def test_neighbour_identity_and_detail(self):
+        trio = ['0 8 31', '69 11 48', '45 49 74']
+        other = ['59 9 62', '138 48 67', '9 25 62']
+        groups = [trio, trio[1:] + trio[:1], trio[2:] + trio[:2], other, other, trio[2:] + trio[:2]]
+        groups.extend([[trio[1]]] * 5)
+        rows = []
+        for i, group in enumerate(groups):
+            for actor in group:
+                who, design, age = actor.split()
+                size = [600]*6 + [90, 150, 280, 2100, 2100]
+                weight = [1]*6 + [0, .33, 1, 1, 1]
+                lod = [0]*9 + [2, 1]
+                rows.append(f'G40 view {i+1} resident {who} design {design} age {age} pixels {size[i]} '
+                            f'detail {weight[i]:.3f} LOD {lod[i]} seated {int(i == 5)}')
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / 'test.log'
+            path.write_text('\n'.join(rows))
+            self.assertEqual(len(people['neighbours'](path)), 23)
+            for before, after in [('design 8 ', 'design 9 '), ('seated 1', 'seated 0'),
+                                  ('LOD 2', 'LOD 1'), ('pixels 150', 'pixels 110')]:
+                path.write_text('\n'.join(rows).replace(before, after, 1))
+                with self.assertRaises(ValueError):
+                    people['neighbours'](path)
+
     def test_utility_comparison_checks_both_driver_views(self):
         shots = utilities['SHOTS']
         self.assertEqual(list(shots.values())[-2:], ['Drive east', 'Drive west'])

@@ -116,6 +116,7 @@ struct Draw
     Tint Cloth{}, Trim{};
     ActorKey actorKey{};
     bool character = false;
+    uint8_t castAge = 0; // Render only. Zero keeps the authored silhouette.
 };
 struct Overlay
 {

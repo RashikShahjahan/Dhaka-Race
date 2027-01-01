@@ -598,6 +598,10 @@ Draw& Scene::actor(ActorKey key, int model, V3 p, float angle, float scale, Clip
     }
     d.character = true;
     d.actorKey = key;
+    if (who >= 0 && (key.first == Role::Resident || key.first == Role::Customer || key.first == Role::Walker))
+        d.castAge = population.people[who].age;
+    else if (key.first == Role::Shop)
+        d.castAge = 22 + weatherSeed(key.second) % 49;
 
     for (int id : {act.groceries ? GroceryBag : 28, 29})
         if (id == 29 ? state.carry == Carry::Phone : state.bag)

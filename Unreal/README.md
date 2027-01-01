@@ -284,6 +284,32 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G40 people
+
+[Meet the neighbours](../docs/g40/README.md). The standing and seated studies use the same saved cast designs, outfit colours and skin tones. [CastTraits.h](Source/DhakaLife/CastTraits.h) varies the face and posture of adults by identity and age. [People.cpp](Source/DhakaLife/People.cpp) resets those values on reused meshes. [Cast.ush](Cast.ush) paints the brows, whiskers, greying hair and fine creases. [CastShape.ush](CastShape.ush) adjusts the jaw, fringe, existing rims and torso in the animated head and body frames. Geometry changes fade between 224 and 112 pixels of projected standing height. The shared walk poses keep the painted cues.
+
+Run from this directory with new output folders. The material changed, so rebuild the cooked content before taking pictures. The city archive, wardrobe meshes, skeleton, rig and save format are unchanged.
+
+```sh
+python3 -m unittest discover -s Tests -p 'test_*.py'
+./test-native.sh
+./test-native.sh --population
+./test-native.sh --g17
+./test-native.sh --g1
+./test-native.sh --g10
+./test-native.sh --g40
+./build-mac.sh --package
+python3 capture-g40.py Saved/G40/high
+python3 capture-g40.py Saved/G40/m4 --profile M4
+python3 capture-g8.py --output Saved/G40/animation
+python3 capture-g1.py --shoulders --output Saved/G40/timing
+python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --repeat 2 --output Saved/G40/load
+```
+
+Compare the eight native hashes from `--g40` with [the G39 and G40 record](../docs/g40/cast.csv). To regenerate the baseline, use this runner and [CastTrace.cpp](Tests/CastTrace.cpp) in a separate G39 checkout with the same toolchain.
+
+The gallery runs at 08:00 in daylight and 16:10 in monsoon rain. The control pass uses `-DhakaOriginalPeople` only with `-DhakaG40`. Both passes use the same package. The recorder checks identities, seating, detail weights, forced mesh levels, cameras, weather, traffic counts and the absence of saves. The standard timed route runs separately. Compare each profile and condition against G39 using all columns of `frames.csv` except `ms` and `peak_bytes`. Compare loaded runs against High rain. Add `--before Saved/G39/release/timing` to the standard run if the earlier checkpoint images are available.
+
 ### G39 utilities and planting
 
 [Inspect the service lines and shade on Road 5](../docs/g39/README.md). From the tiled gate, look west for the split in the line above the screened stair. Walk east through the open stretch and look for the two meters by the garden grille. Cross to Shital and look back along the street from the queue.

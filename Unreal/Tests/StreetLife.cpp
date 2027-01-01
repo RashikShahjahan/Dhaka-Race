@@ -1,4 +1,5 @@
 #include "Banasree.h"
+#include "CastTraits.h"
 #include "Pavement.h"
 #include <cassert>
 #include <iostream>
@@ -119,6 +120,8 @@ static void checkMotion(Game& g, int index)
             assert(d.actorKey == ActorKey(Role::StreetLife, 2 * index + bodies));
             assert(g.city.streetHeight(d.Origin.flat()) == PavingHeight);
             assert(d.Cloth.A && d.Trim.A);
+            bool youth = group.kind == Group::Pupils || group.kind == Group::Cricket;
+            assert(youth ? d.castAge == 0 : d.castAge >= 21 && d.castAge <= 72);
             if (group.kind == Group::Pupils)
                 assert(d.Y.Y < .17f && d.Cloth.R == s.draws.front().Cloth.R);
             if (group.kind == Group::Adda)
@@ -294,6 +297,61 @@ static void checkCadence(Game& g)
     assert(strides.size() >= 8 && shifts.size() == 2);
 }
 
+static void checkNeighbours(Game& g)
+{
+    auto& s = g.scene;
+    std::set<int> beards;
+    std::set<float> jaws, frames, brows, builds, hairlines, stances;
+    int adults = 0;
+    for (int id = 0; id < int(g.population.people.size()); ++id)
+    {
+        const auto& person = g.population.people[id];
+        auto profile = Cast::traits(id, person.age, person.design);
+        if (person.age < 18)
+        {
+            assert(profile == Cast::Traits{});
+            continue;
+        }
+        ++adults;
+        assert(profile.silver >= 0 && profile.silver <= 1);
+        assert(person.age > 35 || !profile.silver);
+        assert(person.design % 2 || !profile.beard);
+        assert(std::abs(profile.build) <= .115f && std::abs(profile.lean) <= .064f);
+        beards.insert(int(profile.beard));
+        jaws.insert(profile.jaw);
+        frames.insert(profile.frame);
+        brows.insert(profile.brow);
+        builds.insert(profile.build);
+        hairlines.insert(profile.hairline);
+        stances.insert(profile.lean);
+        if (id >= 150)
+            continue;
+        for (auto role : {Role::Resident, Role::Customer})
+        {
+            s.draws.clear();
+            const auto& d = s.actor({role, id}, person.design, {}, 0, 1,
+                                    role == Role::Resident ? Clip::Idle : Clip::Sit, id);
+            assert(d.Id == 50 + person.design && d.castAge == person.age);
+            assert(Cast::traits(d.actorKey.second, d.castAge, d.Id - 50) == profile);
+            auto same = [](Tint a, Tint b) { return a.R == b.R && a.G == b.G && a.B == b.B && a.A == b.A; };
+            assert(same(d.Cloth, person.cloth) && same(d.Trim, person.trim));
+        }
+    }
+    assert(beards.size() == 5 && jaws.size() == 16 && frames.size() == 16 && brows.size() == 16);
+    assert(builds.size() == 16 && stances.size() == 16 && hairlines.size() > 16);
+    assert(!s.actor({Role::Player, 0}, 0, {}, 0, 1, Clip::Idle).castAge);
+    Animation motion;
+    for (auto clip : {Clip::Sit, Clip::Desk, Clip::Read, Clip::Talk, Clip::Pedal, Clip::Sleep})
+    {
+        motion.clip = clip;
+        assert(!Cast::stance(motion, 1));
+    }
+    motion.clip = Clip::StandTalk;
+    motion.reach = 1;
+    assert(!Cast::stance(motion, 1));
+    std::cout << "Checked " << adults << " adult profiles and matched street and diner designs and dyes\n";
+}
+
 int main(int argc, char** argv)
 {
     assert(argc >= 2);
@@ -334,4 +392,5 @@ int main(int argc, char** argv)
     }
     checkComposition(g);
     checkCadence(g);
+    checkNeighbours(g);
 }

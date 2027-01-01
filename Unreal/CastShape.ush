@@ -1,9 +1,31 @@
 // Skull and wrist frames are sampled after IK. Bind position includes
 // the 14 cm neck and 11 cm shoulder corrections from Cast::vertex.
 int part = int(round(Tag.x));
+// Apply the same field to both meshes. Blend away before shared poses
+// disable displacement. Keep the seat, wrists and shoulder seams anchored.
+float3 fit=0;
+if (Detail>0)
+{
+    if (part==2)
+        fit=Side*(Detail*.136*Contour.x*Local.y*(1-smoothstep(152,164,Local.z)));
+    else if (part==3)
+    {
+        float fringe=smoothstep(3,14,-Local.x)*smoothstep(163,174,Local.z)*(1-smoothstep(178,189,Local.z));
+        fit=Up*(Detail*Contour.z*fringe*(1.1+2.3*smoothstep(2,13,abs(Local.y))));
+    }
+    else if (part==0 && Local.z>156 && Local.x<-10)
+    {
+        // Compress the spectacle rims around the bridge. Keep the hinges
+        // at eye height where the arms turn back towards the ears.
+        float dy=Local.z-165;
+        fit=Up*(Detail*Contour.y*(.21*dy-.55*smoothstep(8,14,abs(Local.y))));
+    }
+    else if (part>=4 || part==1)
+        fit=ChestWidth*(Detail*Local.y*smoothstep(85,113,Local.z)*(1-smoothstep(125,142,Local.z)));
+}
 if (part==2)
 {
-    if (Detail<=0 || Local.x>=-7) return 0;
+    if (Detail<=0 || Local.x>=-7) return fit;
     float x=abs(Local.y), y=Local.z-165;
     float front=1-smoothstep(-14,-7,Local.x);
     float3 back=cross(Side,Up)/max(.001,length(Up));
@@ -14,7 +36,7 @@ if (part==2)
     float lid=Detail*Gaze.z*socket*exp(-.19*y*y);
     float corner=Detail*Smile*exp(-.22*(x-4)*(x-4)-.19*(y+8.5)*(y+8.5));
     float chin=Jaw*(1-smoothstep(-13,-8,y))*(1-smoothstep(4,13,x));
-    return front*(Up*(.71*brow+.65*cheek+.44*corner-.96*chin-.35*lid)
+    return fit+front*(Up*(.71*brow+.65*cheek+.44*corner-.96*chin-.35*lid)
                 + Side*sign(Local.y)*(.3*corner+.21*cheek)
                 + back*(.31*chin-.28*cheek-.24*lid-.18*brow));
 }
@@ -68,7 +90,7 @@ if (part==3)
 {
     float tips=smoothstep(0,7,Local.x)*(1-smoothstep(146,163,Local.z));
     float flutter=sin(ripple+.19*Local.z+.08*Local.y);
-    return Detail*tips*(Side*(.34*Motion.y*sin(phase-.8)-1.42*Turn)
+    return fit+Detail*tips*(Side*(.34*Motion.y*sin(phase-.8)-1.42*Turn)
          + Motion.z*float3(Wind.xy*(1.14+.66*flutter),Wind.z*(.36+.23*flutter)));
 }
 // The tail may drift outwards and sideways but never into the back.
@@ -77,7 +99,7 @@ float freeEnd=part==11 && Tag.y<1.5 ? 1-smoothstep(0,.36,Sweep.y) : 0;
 bool tunic=part==4 || (part==5 && Tag.y<.5) || part==7 || part==9;
 float hem=part==10 ? 1-smoothstep(16,52,Local.z) :
           tunic ? 1-smoothstep(61,91,Local.z) : 0;
-if (hem+freeEnd<=0) return 0;
+if (hem+freeEnd<=0) return fit;
 float scale=Detail*Motion.z;
 float flutter=sin(ripple+.12*Local.z);
 float stride=Motion.y*sin(phase-.07*Local.z);
@@ -86,12 +108,12 @@ if (freeEnd>0)
     float3 rear=cross(Lateral,float3(0,0,1));
     float gust=dot(Wind.xy,Lateral.xy);
     float lift=Wind.z*(.93+.36*flutter)+.54*Motion.y;
-    return scale*freeEnd*(Lateral*(1.62*gust+.56*stride-1.75*Turn)
+    return fit+scale*freeEnd*(Lateral*(1.62*gust+.56*stride-1.75*Turn)
                          + rear*(lift+max(0,dot(rear.xy,Wind.xy))*1.4)
                          + float3(0,0,.42*lift*length(Lateral)));
 }
 // Keep the short hem quiet beside a hanging hand. Use the same field
 // for the braid, lining and apron so their seams stay together.
 float clearance=part==10 ? 1 : 1-.82*smoothstep(10,18,abs(Local.y));
-return scale*clearance*hem*(length(Lateral)*float3(Wind.xy*(.59+.35*flutter),.33*Wind.z)
+return fit+scale*clearance*hem*(length(Lateral)*float3(Wind.xy*(.59+.35*flutter),.33*Wind.z)
                          + Lateral*(.31*stride+.071*Local.x*Turn));

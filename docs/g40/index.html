@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recognise a neighbour · Dhaka Life</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#faf4e5;color:#153831;font:1rem/1.45 system-ui,sans-serif}
+main{max-width:66rem;margin:auto;padding:clamp(1rem,4vw,3rem)}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+header{font-weight:700;border-bottom:1px solid #bdc4ad;padding-bottom:.7rem}
+h1{font:600 clamp(2rem,5vw,3.4rem)/1.08 Georgia,serif;letter-spacing:-.025em;margin:1.25rem 0 .65rem}
+p{margin:.4rem 0 1.2rem}
+#choices{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(.4rem,2vw,1.25rem)}
+button{font:inherit;font-weight:650;border:0;background:#144941;color:white;cursor:pointer;border-radius:.55rem;padding:.65rem 1rem}
+button:hover:not(:disabled),button:focus-visible{outline:3px solid #b64616;outline-offset:3px}
+button:disabled{cursor:default}
+#choices button{padding:0 0 .55rem;overflow:hidden}
+.face{display:block;aspect-ratio:1;background-repeat:no-repeat;background-color:#e6dabe}
+#reference{width:min(48vw,15rem);border-radius:50%;margin:0 auto .8rem}
+#choices .face{margin-bottom:.5rem}
+#choices .match{background:#ffcd66;color:#153831}
+#choices .miss{background:#a53722}
+footer{margin:1.2rem 0;border-top:1px solid #bdc4ad;padding-top:1rem}
+#reply{max-width:42rem}
+a{color:#145a51}
+small{color:#48615a}
+</style>
+<main>
+<header><span>Dhaka Life &nbsp; / &nbsp; Road 5</span><span id="count"></span></header>
+<h1>Recognise a neighbour</h1>
+<p id="question"></p>
+<div id="reference" class="face" role="img" aria-label="Neighbour at the tiled gate"></div>
+<div id="choices"></div>
+<footer><strong role="status" id="reply">Choose a face.</strong><button id="next" hidden>Next neighbour</button></footer>
+<small>These are original game characters. All answers stay on this page. After the last question, compare
+the <a href="high-day-01.jpg">gate</a>, <a href="high-rain-02.jpg">tea counter</a> and
+<a href="high-rain-03.jpg">bus stop</a> at full size.</small>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const names = ['Runa Hasan','Sajid Sarker','Sajid Akter'];
+const shots = [
+  ['high-day-01.jpg',.269,.5,.731,.231,.152],
+  ['high-rain-02.jpg',.227,.5,.773,.323,.215],
+  ['high-rain-03.jpg',.27,.5,.73,.23,.152],
+];
+function portrait(node, scene, person) {
+  const [file, left, middle, right, y, size] = shots[scene];
+  const x = [left,middle,right][(person+3-scene)%3];
+  node.style.backgroundImage = 'url('+file+')';
+  node.style.backgroundSize = (100/size)+'% auto';
+  node.style.backgroundPosition = (100*(x-size/2)/(1-size))+'% '+(100*(y-size*.8)/(1-size*1.6))+'%';
+}
+function shuffle() {
+  const order = [0,1,2];
+  for(let i=2;i>0;i--) {
+    const j=Math.floor(Math.random()*(i+1));
+    [order[i],order[j]]=[order[j],order[i]];
+  }
+  return order;
+}
+let round = 0, score = 0, people = shuffle();
+function show() {
+  const subject = people[round], scene = round === 1 ? 2 : 1;
+  byId('count').textContent = (round+1)+' of 3';
+  byId('question').textContent = 'You saw this person at the gate this morning. Can you find them '+(scene===1?'at the tea counter':'at the bus stop')+' in the rain?';
+  portrait(byId('reference'),0,subject);
+  byId('reply').textContent = 'Choose a face.';
+  byId('next').hidden = true;
+  const buttons = shuffle().map((person,i) => {
+    const button = document.createElement('button');
+    const face = document.createElement('span');
+    face.className='face';
+    portrait(face,scene,person);
+    button.append(face,'ABC'[i]);
+    button.onclick = () => {
+      const match = subject === person;
+      score += Number(match);
+      for(const b of buttons) b.disabled=true;
+      if(!match) button.className='miss';
+      const answer = buttons.findIndex(b=>b.dataset.id===String(subject));
+      buttons[answer].className='match';
+      byId('reply').textContent = (match?'Yes. ':'Look at '+ 'ABC'[answer]+'. ')+names[subject]+(round===2?' · '+score+' of 3 correct.':'.');
+      byId('next').textContent = round===2?'Try again':'Next neighbour';
+      byId('next').hidden=false;
+      byId('next').focus();
+    };
+    button.dataset.id=person;
+    return button;
+  });
+  byId('choices').replaceChildren(...buttons);
+}
+byId('next').onclick = () => {
+  if(++round===3) {round=0;score=0;people=shuffle()}
+  show();
+  byId('choices').firstChild.focus();
+};
+show();
+</script>
+</html>

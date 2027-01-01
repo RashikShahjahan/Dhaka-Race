@@ -3,6 +3,7 @@
 #include "DhakaPersonMesh.h"
 #include "Cast.h"
 #include "CastPose.h"
+#include "CastTraits.h"
 #include "Stairs.h"
 #include "StreetDetail.h"
 #include "Misc/App.h"
@@ -215,6 +216,18 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
         Mesh->SetComponentTickEnabled(false);
         Mesh->SetVisibility(true);
     }
+    // Reset pooled materials even on a same-design swap, before either
+    // shared-pose fast path. A zero profile leaves player dyes intact.
+    const int Age = OriginalPeople || Player ? 0 : D.castAge;
+    if (GeneratedCast && (Changed || Person.CastAge != Age))
+    {
+        const auto T = Dhaka::Cast::traits(D.actorKey.second, Age, D.Id - 50);
+        Person.CastAge = Age;
+        Person.Stance = T.lean;
+        Person.Build = T.build;
+        Person.Material->SetVectorParameterValue(TEXT("Features"), FLinearColor(T.silver, T.brow, T.beard, T.maturity));
+        Person.Material->SetVectorParameterValue(TEXT("Contour"), FLinearColor(T.jaw, T.frame, T.hairline, 0));
+    }
     auto Color = [](Dhaka::Tint C) { return FColor(C.R, C.G, C.B, C.A); };
     uint64 Colors = (uint64(Color(D.Cloth).ToPackedRGBA()) << 32) | Color(D.Trim).ToPackedRGBA();
     if (Changed || Person.Colors != Colors)
@@ -333,7 +346,7 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     }
     Body.TurnPhase = Motion.turnPhase;
     Body.Blink = Motion.blink;
-    Body.Lean = Motion.lean + Detail * Motion.acting.lean;
+    Body.Lean = Motion.lean + Detail * (Motion.acting.lean + Dhaka::Cast::stance(Motion, Person.Stance));
     Body.Shift = Detail * Motion.acting.shift;
     // Keep the dish hand and the tea glass under prop IK. Walking pairs
     // already have a right-arm target and only need finger articulation.
@@ -466,6 +479,14 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
         Delta = .4f;
     // Component ticking is disabled. Consume the renderer's screen-size
     // selection here before refreshing the bones for the selected LOD.
+    if (StreetPass == 40 && (ActorRole == Role::Resident || ActorRole == Role::Customer))
+    {
+        const int Shot = (SmokeFrame - 1) / BuildingFrames + 1;
+        Mesh->SetForcedLOD(Shot == 10 ? 2 : Shot == 11 ? 1 : 0);
+        if (SmokeFrame % BuildingFrames == 0 && Shot <= 11)
+            UE_LOG(LogTemp, Display, TEXT("G40 view %d resident %d design %d age %d pixels %.1f detail %.3f LOD %d seated %d"),
+                   Shot, D.actorKey.second, D.Id - 50, D.castAge, Pixels, Detail, Mesh->GetForcedLOD(), int(Body.Seated));
+    }
     if (RigPreview && ActorRole == Role::Resident)
     {
         const int Shot = (SmokeFrame - 1) / 20;
@@ -530,6 +551,8 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
         const float YawDelta = FMath::UnwindDegrees(Transform.Rotator().Yaw - Previous.Rotator().Yaw);
         Person.TurnLag = Changed || WasDistant ? 0.f :
             Dhaka::Cast::turnLag(Person.TurnLag, YawDelta, Scene.frameDt + Pending);
+        const FVector Width = Transform.GetScaledAxis(EAxis::Y) * Person.Build;
+        Person.Material->SetVectorParameterValue(TEXT("ChestWidth"), FLinearColor(Width.X, Width.Y, Width.Z, 0));
         const FVector Lateral = Transform.GetUnitAxis(EAxis::Y) * Dhaka::Cast::fabricFreedom(Motion);
         Person.Material->SetVectorParameterValue(TEXT("ClothSide"),
             FLinearColor(Lateral.X, Lateral.Y, Lateral.Z, Person.TurnLag));

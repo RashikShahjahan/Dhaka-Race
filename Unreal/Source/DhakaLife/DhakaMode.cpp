@@ -95,6 +95,75 @@ static constexpr FStreetView EntranceViews[] = {
     {TEXT("Road 7 east"), 3134, 4318, .65f, 39, -6, .59f, true},
     {TEXT("Road 7 row"), 3126, 4319, .93f, -12, -7, .91f, true},
 };
+// The first eleven studies use the same residents and the existing
+// street cameras. Leave the last three street groups entirely in place.
+static constexpr FStreetView PeopleViews[] = {
+    {TEXT("Tiled gate"), 52.86f, -9, .235f, -90, 4, .228f},
+    {TEXT("Shital counter"), 79.6f, 13.5f, .307f, 90, 3, .146f},
+    {TEXT("Uttara stop"), 31.6f, -7083.8f, .235f, -86, 5, .228f, true},
+    {TEXT("In conversation"), 52.86f, -9, .334f, -90, 2, .126f},
+    {TEXT("Under the awning"), 79.6f, 13.5f, .328f, 90, 2, .124f},
+    {TEXT("Waiting seated"), 32.4f, -7083.8f, .182f, -86, 8, .205f, true},
+    {TEXT("Down the street"), 52.86f, -9, .235f, -9, 2, 1.75f},
+    {TEXT("Approaching"), 52.86f, -9, .235f, -9, 2, 1.04f},
+    {TEXT("Nearby"), 52.86f, -9, .235f, -9, 2, .56f},
+    {TEXT("Distant mesh"), 52.86f, -9, .34f, -90, 2, .077f},
+    {TEXT("Detailed mesh"), 52.86f, -9, .34f, -90, 2, .077f},
+    {TEXT("Old Dhaka tea"), 617.85f, 9715.44f, .25f, 141, 25, .34f, true},
+    {TEXT("Gulshan gate"), 1745.10f, 777.30f, .24f, -85, 6, .36f, true},
+    {TEXT("Hatirjheel gate"), 1044.16f, 3840.07f, .24f, 71, 7, .36f, true},
+};
+
+// A still-life test, isolated from play and the timed route. Keep the
+// district, traffic, weather and lighting. Clear pedestrians and their
+// attachments together before placing the subjects at the focal plane.
+static void NeighbourStudy(Dhaka::Game& Game, int Shot)
+{
+    using namespace Dhaka;
+    auto& Scene = Game.scene;
+    Scene.animations.clear();
+    std::erase_if(Scene.draws, [](const Draw& D)
+    {
+        return D.character || D.actorKey.first != Role::Player || D.Id == GroceryBag ||
+               (D.Id >= 27 && D.Id <= 29) || (D.Id >= 903 && D.Id <= 906);
+    });
+    const auto& View = PeopleViews[Shot];
+    const bool Seated = Shot == 5;
+    const float Scale = .195f;
+    const float Yaw = Game.avatar.yaw;
+    constexpr int Residents[] = {0, 69, 45};
+    constexpr int Others[] = {59, 138, 9};
+    for (int Slot = 0; Slot < (Shot < 6 ? 3 : 1); ++Slot)
+    {
+        const int Id = Shot >= 6 ? Residents[1] : Shot == 3 || Shot == 4 ? Others[Slot] : Residents[(Slot + Shot) % 3];
+        const auto& Citizen = Game.population.people.at(Id);
+        const ActorKey Key{Seated ? Role::Customer : Role::Resident, Id};
+        const float Gap = Seated ? .189f : Shot == 1 || Shot == 3 || Shot == 4 ? .124f : .164f;
+        const float Offset = Shot >= 6 ? 0 : Slot - 1;
+        const V2 Point = View.Target() + forward(Yaw).side() * (Offset * Gap);
+        const V3 Feet = at(Point, PavingHeight + .004f);
+        const float Angle = Yaw + Offset * 12 + (Shot >= 6 ? 14 : 0);
+        if (Seated)
+            Scene.draw(RoomLayout::Chair, Feet, Angle, {Scale, 1.12f * Scale, Scale});
+        const auto Start = Scene.draws.size();
+        Scene.actor(Key, Citizen.design, Feet, Angle, Scale, Seated ? Clip::Sit : Clip::Idle, Id);
+        // Suppress spontaneous phone, bag and weather props in portraits.
+        Scene.draws.resize(Start + 1);
+        auto& Pose = Scene.animations.at(Key);
+        const float Lean = Pose.lean;
+        Pose = {};
+        Pose.visible = true;
+        Pose.origin = Pose.target = Feet;
+        Pose.yaw = Angle;
+        Pose.clip = Seated ? Clip::Sit : Clip::Idle;
+        Pose.lean = Lean;
+        Pose.smile = Shot == 1 || Shot == 3 ? .85f : .18f;
+        Pose.speech = Shot == 1 && Slot == 1 ? .91f : 0;
+        Pose.blink = Shot == 4 && Slot == 1 ? 1 : 0;
+        Pose.eyeSide = Shot == 2 ? -.23f : 0;
+    }
+}
+
 // G39. The last two cameras use the Road 5 replay windshield offset.
 static constexpr FStreetView UtilityViews[] = {
     {TEXT("West pole"), 22, -7.55f, 1.15f, -60, -12, .56f},
@@ -290,6 +359,7 @@ static constexpr int32 CrowdWarmup = 20, CrowdFrames = 120;
 
 static TConstArrayView<FStreetView> StreetPassViews(int32 Pass)
 {
+    if (Pass == 40) return PeopleViews;
     if (Pass == 39) return UtilityViews;
     if (Pass == 38) return EdgeViews;
     if (Pass == 37) return MarketViews;
@@ -307,7 +377,6 @@ static TConstArrayView<FStreetView> StreetPassViews(int32 Pass)
     if (Pass == 12) return PavementViews;
     return BuildingViews;
 }
-static constexpr int32 BuildingFrames = 36;
 static constexpr int32 StreetViews[] = {Dhaka::FruitCart, Dhaka::Bicycle, Dhaka::BenchPot, Dhaka::NoticeBin,
                                         Dhaka::Bricks, 22};
 static constexpr int32 TreeStart = 40 * std::size(StreetViews);
@@ -430,7 +499,8 @@ bool FDhakaStage::StartLocal()
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
-    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG39")) ? 39 :
+    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG40")) ? 40 :
+                 FParse::Param(FCommandLine::Get(), TEXT("DhakaG39")) ? 39 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG38")) ? 38 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG37")) ? 37 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG36")) ? 36 :
@@ -446,6 +516,7 @@ bool FDhakaStage::StartLocal()
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG13")) ? 13 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG12")) ? 12 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG11")) ? 11 : 0;
+    OriginalPeople = StreetPass == 40 && FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginalPeople"));
     if (StreetPass && ReplayCondition.IsEmpty())
         ReplayCondition = TEXT("day");
     AnimationPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaG8"));
@@ -1249,6 +1320,8 @@ void FDhakaStage::Tick(float Dt)
                         Game.population.planDay();
                         Game.population.updatePeople();
                     }
+                    if (StreetPass == 40 && (Index == 2 || Index == 5))
+                        Dhaka::TrafficPreview::queue(Game, 3);
                     if (StreetPass == 14)
                     {
                         if (Index >= 3 && Index <= 5)
@@ -2842,6 +2915,8 @@ void FDhakaStage::Tick(float Dt)
             if (!View.Shoulder)
                 Game.scene.view(Dhaka::at(View.Target(), View.Height),
                                 Game.avatar.yaw, View.Pitch, View.Size, false);
+            if (StreetPass == 40 && ViewIndex < 11)
+                NeighbourStudy(Game, ViewIndex);
             if (StreetPass == 39 && (ViewIndex == 2 || ViewIndex == 5))
             {
                 // The two cabinet studies put the lens in the walking strip.

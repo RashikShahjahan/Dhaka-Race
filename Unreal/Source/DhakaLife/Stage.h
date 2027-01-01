@@ -93,6 +93,8 @@ class FDhakaStage
         bool Player = false;
         bool Unused = true;
         int32 Design = -1;
+        int32 CastAge = 0;
+        float Stance = 0, Build = 0;
         uint64 Colors = 0;
         float PendingPoseTime = 0;
         float TurnLag = 0;
@@ -216,7 +218,9 @@ class FDhakaStage
     bool StreetPreview = false;
     int32 PreviewSite = -1;
     bool FacadePreview = false;
+    static constexpr int32 BuildingFrames = 36;
     int32 StreetPass = 0;
+    bool OriginalPeople = false;
     bool DistrictPreview = false;
     bool PhonePreview = false;
     bool RoomPreview = false;

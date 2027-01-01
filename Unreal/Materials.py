@@ -488,7 +488,7 @@ inputs = dict(Local=(position, ''), Tag=(paint, ''), Sweep=(sweep, ''),
               ViewDir=(node(u.MaterialExpressionCameraVectorWS, -1100, 390), ''))
 for i, (name, alpha) in enumerate((('Cloth','Dyed'), ('Trim',None), ('Hair','Tinted'),
                                    ('Gaze','Day'), ('HeadUp','Voice'), ('HeadSide','Smile'),
-                                   ('Variation',None), ('Expression','Jaw'))):
+                                   ('Variation',None), ('Expression','Jaw'), ('Features','Maturity'))):
     param = node(u.MaterialExpressionVectorParameter, -1140, 520+i*230, parameter_name=name,
                  default_value=u.LinearColor(0,0,0,0))
     if alpha:
@@ -517,6 +517,8 @@ motion = node(u.MaterialExpressionVectorParameter, -1350, 3110, parameter_name='
 cloth_side = node(u.MaterialExpressionVectorParameter, -1350, 4640, parameter_name='ClothSide')
 custom(1650, 'WORLD_POSITION_OFFSET', (source / 'CastShape.ush').read_text(),
        dict(Tag=(paint,''), Sweep=(sweep,''), Local=(local,''), Side=(side,''), Up=(up,''), Smile=(side,'A'),
+            Contour=(node(u.MaterialExpressionVectorParameter, -1720, 3110, parameter_name='Contour'),''),
+            ChestWidth=(node(u.MaterialExpressionVectorParameter, -1720, 3330, parameter_name='ChestWidth'),''),
             Lateral=(cloth_side,''), Turn=(cloth_side,'A'),
             Expression=inputs['Expression'], Jaw=inputs['Jaw'], Gaze=inputs['Gaze'], **grips,
           World=(node(u.MaterialExpressionWorldPosition, -1350, 2570),''),
