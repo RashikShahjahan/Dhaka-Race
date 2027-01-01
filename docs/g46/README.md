@@ -28,7 +28,7 @@ The [camera records](cameras.csv) give the map areas, poses, clock, rain, traffi
 
 ## Dhaka player review
 
-**Pending. No Dhaka player responses have been collected. Citywide rollout remains gated on Dhaka player review.**
+**Deferred to G59.** No Dhaka player responses have been collected. Run this review alongside the citywide recognition tests after G58.
 
 Show the seven unlabelled sets before sharing the answer key above. For each turn, ask what changes, what the ground floors are used for, what people are doing, and what stays visible in the skyline. Ask which area it resembles after the participant describes the street use. Accept unsure, ask which details informed the answer, and record any readable giveaway.
 

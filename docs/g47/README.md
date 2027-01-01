@@ -1,6 +1,6 @@
 # G47 · Check the cost before rollout
 
-The technical comparison is complete. **G48 citywide rollout remains gated on the G46 Dhaka player review.** [Player review](../g46/README.md#dhaka-player-review) · [Reproduce the packaged checks](../../Unreal/README.md#g47-pilot-performance)
+The technical comparison is complete. **Citywide rollout can proceed with G48.** The G46 Dhaka player review moves to G59. [Player review](../g46/README.md#dhaka-player-review) · [Reproduce the packaged checks](../../Unreal/README.md#g47-pilot-performance)
 
 ## Fixed pilot cameras
 
