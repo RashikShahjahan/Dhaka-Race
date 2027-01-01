@@ -550,6 +550,103 @@ Mesh stripedCanopy(const StreetProfile& profile)
     return mesh;
 }
 
+void leafCrown(Mesh& m, V3 root, float scale)
+{
+    using namespace Palette;
+    // Fold broad leaves along the midrib and drop their tips
+    // over the rails. A darker lower tier makes the shade read.
+    for (int n = 0; n < 26; ++n)
+    {
+        float a = 2.4f*n+root.X;
+        V3 dir{std::sin(a),0,std::cos(a)}, side{dir.Z,0,-dir.X};
+        V3 base = root+V3{0,.026f*n*scale,0};
+        V3 tip = base+(dir*1.13f+V3{0,.3f*std::sin(3*a)-.19f,0})*scale;
+        V3 ridge = base+(dir*.53f+V3{0,.42f,0})*scale;
+        auto start = int(m.verts.size());
+        for (V3 v : {base,ridge+side*(.43f*scale),ridge+V3{0,.07f*scale,0},ridge-side*(.43f*scale),tip})
+        {
+            m.verts.push_back(v);
+            m.normals.push_back(dir*.6f+V3{0,.8f,0});
+            m.colors.push_back(rgb(n < 9 ? Bottle : n%3 ? Leaf : n%2 ? Jade : Lime));
+            m.uv.push_back({-2,0});
+        }
+        for (int k : {0,1,2,0,2,3,1,4,2,2,4,3}) m.tris.push_back(start+k);
+    }
+}
+
+// Local -Z faces the street. Leave the original lobby on its centreline
+// behind the portico, with all new geometry inside the old ground floor.
+Mesh lakesideFront(bool tower)
+{
+    using namespace Palette;
+    Mesh m;
+    m.size = {15,3.65f,15};
+    appendBox(m, {-7.5f,0,-7.5f}, 15,.1f,15,tower ? 0xbcab95 : 0x937665,72);
+    appendBox(m, {-7.5f,3.43f,-7.5f}, 15,.22f,15,tower ? Cream : 0xd6b897,72);
+    appendBox(m, {-7.49f,.1f,-1.1f}, 14.98f,3.33f,8.59f,0x514845,72);
+    for (float hand : {-1.f,1.f})
+    {
+        appendBox(m, {hand*7.32f-.17f,.1f,-7.32f}, .34f,3.33f,6.23f,tower ? 0x475860 : 0xa27664,72);
+        // Bands of lighter stone lead back to the door.
+        appendBox(m, {hand*1.89f-.08f,.1f,-7.5f}, .16f,.02f,5.8f,Butter,72);
+        if (tower)
+        {
+            // Stagger the piers and the vertical sun screen to give
+            // passing traffic two distinct planes of parallax.
+            for (float depth : {-6.83f,-4.38f})
+            {
+                float x = hand*3.12f;
+                appendBox(m, {x-.24f,.1f,depth}, .48f,3.33f,.56f,0xd9d5bf,72);
+                appendBox(m, {x-.27f,.1f,depth-.03f}, .54f,.45f,.62f,Peacock,71);
+                appendBox(m, {x-.05f,.55f,depth-.02f}, .1f,2.88f,.03f,0x90634a,71);
+            }
+            for (int i = 0; i < 7; ++i)
+                appendBox(m, {hand*(4.28f+.44f*i)-.07f,.1f,-4.96f}, .14f,3.33f,.65f,Peacock,71);
+            appendBox(m, {hand*5.52f-1.53f,.1f,-6.96f}, 3.06f,.68f,1.62f,0x555555,72);
+            appendBox(m, {hand*5.52f-1.57f,.78f,-7}, 3.14f,.12f,1.7f,Cream,72);
+            for (int i = 0; i < 3; ++i)
+                leafCrown(m, {hand*(4.6f+.91f*i),.9f,-6.2f}, .52f);
+        }
+        else
+        {
+            // Faded render, interrupted brick courses and folded gates.
+            const float left = hand < 0 ? -7.22f : 2.4f;
+            appendBox(m, {left,.1f,-7.26f}, 4.82f,1.85f,.28f,0xc8aa88,72);
+            appendBox(m, {left,1.95f,-7.36f}, 4.82f,.14f,.47f,0x887463,72);
+            for (int row = 0; row < 7; ++row)
+                for (int j = 0; j < 10; ++j)
+                {
+                    if (row >= 2 && (j+row*row+int(hand))%9 > 5-row) continue;
+                    appendBox(m, {left+.46f*j+.21f*(row%2),.11f+.16f*row,-7.29f}, .44f,.14f,.04f,
+                              (j+row)%3 ? Chai : 0x974f40,72);
+                }
+            float x = hand*2.38f;
+            appendBox(m, {x-.25f,.1f,-7.41f}, .5f,2.36f,.67f,0xe0c798,72);
+            appendBox(m, {x-.32f,2.46f,-7.48f}, .64f,.15f,.81f,Chai,72);
+            appendBox(m, {x-.11f,2.07f,-7.45f}, .22f,.24f,.06f,0xa67f50,0);
+            for (int j = 0; j < 8; ++j)
+                appendBox(m, {x-.08f,.1f,-6.76f+.35f*j}, .16f,2.05f,.08f,Bottle,71);
+            for (float y : {.32f,1.7f})
+                appendBox(m, {x-.07f,y,-6.78f}, .14f,.11f,2.62f,Bottle,71);
+            for (float u : {3.73f,5.97f})
+            {
+                appendBox(m, {hand*u-.12f,.1f,-6.1f}, .24f,2.14f,.23f,0x664133);
+                leafCrown(m, {hand*u,2.23f,-6.02f}, 1);
+                if (hand < 0)
+                    leafCrown(m, {hand*u+.36f,2.54f,-5.92f}, .72f);
+            }
+        }
+    }
+    if (tower)
+    {
+        appendBox(m, {-3.68f,3.08f,-7.48f}, 7.36f,.35f,3.5f,Bottle,71);
+        appendBox(m, {-3.67f,3.14f,-7.5f}, 7.34f,.055f,.03f,Butter,71);
+        for (float z : {-6.7f,-5.3f})
+            appendBox(m, {-2.31f,3.04f,z}, 4.62f,.05f,.12f,0xad935e,0);
+    }
+    return m;
+}
+
 // The existing lobby or shop is drawn inside this shell. Its centre
 // stays on the original interaction axis. Local -Z faces the pavement.
 // Model-space sockets. Keep the front at -7.5 and the two original
@@ -580,25 +677,7 @@ Mesh centralFront(int id, float h)
             for (float x : {left+1.16f,left+3.71f})
             {
                 appendBox(m, {x-.13f,.1f,-6.32f}, .26f,2.53f,.25f,0x654439);
-                // Fold broad leaves along the midrib and drop their tips
-                // over the rails. A darker lower tier makes the shade read.
-                for (int n = 0; n < 26; ++n)
-                {
-                    float a = 2.4f*n+x;
-                    V3 dir{std::sin(a),0,std::cos(a)}, side{dir.Z,0,-dir.X};
-                    V3 base{x,2.29f+.026f*n,-6.21f};
-                    V3 tip = base+dir*1.13f+V3{0,.3f*std::sin(3*a)-.19f,0};
-                    V3 ridge = base+dir*.53f+V3{0,.42f,0};
-                    auto start = int(m.verts.size());
-                    for (V3 v : {base,ridge+side*.43f,ridge+V3{0,.07f,0},ridge-side*.43f,tip})
-                    {
-                        m.verts.push_back(v);
-                        m.normals.push_back(dir*.6f+V3{0,.8f,0});
-                        m.colors.push_back(rgb(n < 9 ? Bottle : n%3 ? Leaf : n%2 ? Jade : Lime));
-                        m.uv.push_back({-2,0});
-                    }
-                    for (int k : {0,1,2,0,2,3,1,4,2,2,4,3}) m.tris.push_back(start+k);
-                }
+                leafCrown(m, {x,2.29f,-6.21f}, 1);
             }
         }
     }
@@ -1288,6 +1367,51 @@ Mesh signalHead(int lit)
     return mesh;
 }
 } // namespace
+
+void Lakeside::Pass::fit(City& city)
+{
+    fronts.clear();
+    if (rail && !city.meshes.contains(Reflectors))
+    {
+        // Repaint just the existing upper tube and cap band. Leave the
+        // open wave panels, brass lilies, post tops and perches intact.
+        Mesh edge = city.meshes.at(LakeRail);
+        for (size_t i = 0; i < edge.verts.size(); ++i)
+        {
+            if (edge.verts[i].Y < .98f) continue;
+            auto& c = edge.colors[i];
+            int colour = (c.R << 16) | (c.G << 8) | c.B;
+            if (colour == Palette::Saffron) c = rgb(0x79512c,0);
+            if (colour == Palette::Peacock && edge.verts[i].Y > 1.09f) c = rgb(0x365854,0);
+        }
+        city.meshes.emplace(Reflectors,std::move(edge));
+    }
+    if (!entrances) return;
+    vector<Area> areas;
+    for (const auto& p : city.places) areas.push_back(area(p.name));
+    for (int j = 0; j < int(city.buildings.size()); ++j)
+    {
+        const auto& s = city.sites[j];
+        const auto plan = city.buildings[j];
+        const bool home = (s.model >= 11 && s.model <= 13) || (study && s.model == 6);
+        const bool office = s.model == 8 || s.model == 9;
+        if ((!home && !office) || !plan.floors || plan.minaret() || plan.course == BuildingPlan::Construction) continue;
+        const int district = city.nearestDistrict(s.point);
+        if (district < 0) continue;
+        auto use = areas[district];
+        if (use == Area::Outside || use == Area::Lake || (use == Area::Study && !study) ||
+            (use == Area::Offices && !office) || (use == Area::Mixed && s.model == 6)) continue;
+        if ((s.point-city.places[district].spawn).length() > 350*Units ||
+            city.localStops.count(j) || city.apartmentGates.count(j) || city.shopHouses.count(j)) continue;
+        const auto* road = HistoricCore::frontage(city,s);
+        if (!road) continue;
+        const bool tower = road->width >= .48f && plan.floors >= 6 && s.model != 6;
+        if (!tower && !(home && road->width < .48f && plan.floors <= 6)) continue;
+        const int id = tower ? Tower : Court;
+        if (!city.meshes.contains(id)) city.meshes.emplace(id,lakesideFront(tower));
+        fronts.emplace(j,id);
+    }
+}
 
 void Central::Pass::fit(City& city)
 {
@@ -2361,6 +2485,9 @@ void Scene::street()
                     {
                         draws.back().Texture = Frontage;
                         draws.back().Origin.Y += s.model == GarageRamp ? PavingHeight - s.h : PavingHeight;
+                        if (s.model == LakeRail && lakeside.rail &&
+                            city.neighbourhoods.at(city.nearestDistrict(s.point)).edge == LakeRail)
+                            draws.back().Id = Lakeside::Reflectors;
                         if (s.model == BridgeStairs && northwest.stairs.count(j))
                         {
                             const auto support = draws.back();
@@ -2881,12 +3008,19 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
     const int shop = s.model + (level ? 600 + level * 100 : 0);
     const auto west = western.fronts.find(site);
     const auto centralLot = central.fronts.find(site);
-    const int inset = centralLot == central.fronts.end() ? 0 : centralLot->second;
+    const auto lake = lakeside.fronts.find(site);
+    const int inset = lake != lakeside.fronts.end() ? lake->second :
+                      centralLot != central.fronts.end() ? centralLot->second : 0;
     const int shell = inset ? inset : west != western.fronts.end() ? west->second : house ? house : gate;
     if (inset) scale.Y *= base / city.meshes.at(inset).size.Y;
     auto groundFloor = draw(shell ? shell : shop, at(s.point), s.yaw, scale);
     draws.back().Texture = shell ? Frontage : s.model;
-    if (inset)
+    if (lake != lakeside.fronts.end())
+    {
+        draw(shop, groundFloor.Origin - groundFloor.Z*.85f, s.yaw,
+             {scale.X*(inset == Lakeside::Tower ? .76f : .56f), unit*.91f, scale.Z*.32f}).Texture = s.model;
+    }
+    else if (inset)
     {
         // Preserve the two shop axes on the textile row and leave the
         // original address visible behind the cart or the gate.
@@ -2914,9 +3048,14 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
         draw(shop, groundFloor.Origin + groundFloor.X * offset - groundFloor.Z * 4.28f, s.yaw,
              {scale.X * .36f, unit * .8f, scale.Z * .4f}).Texture = s.model;
     }
+    // Keep the rear edge over the podium. Carry the same recess through
+    // the original upper setback, roof and roof planting at every LOD.
+    float towerRecess = 0;
     auto part = [&](int id, float y, float width)
     {
-        draw(id, at(s.point, y * unit), s.yaw, {scale.X * width, unit, scale.Z * width}).Texture = Frontage;
+        V2 centre = s.point;
+        if (towerRecess) centre = centre + forward(s.yaw)*(.5f*s.d*towerRecess);
+        draw(id, at(centre, y * unit), s.yaw, {scale.X * width, unit, scale.Z * width*(1-towerRecess)}).Texture = Frontage;
     };
     if (fittings && plan.course != BuildingPlan::Construction && sim.weather.wetness > 0)
     {
@@ -2932,6 +3071,11 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
     for (int i = 0; i < plan.floors; ++i)
     {
         float y = base + 3.2f * i;
+        if (inset == Lakeside::Tower && i == 1 + int(s.treeSeed()%2))
+        {
+            part(SetbackSlab, y - .01f, 1);
+            towerRecess = .16f + .055f*((s.treeSeed() >> 8)%3);
+        }
         if (plan.floors >= 4 && i == plan.floors * 3 / 4 && plan.setback())
         {
             part(SetbackSlab, y - .01f, 1);

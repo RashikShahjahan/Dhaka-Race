@@ -1,0 +1,9 @@
+profile,view,mode,region,crop,mean_luma,median_luma
+M4,6,original,cap,102x8+88+445,65.74,60.58
+M4,6,release,cap,102x8+88+445,227.99,228.24
+M4,6,original,water,270x38+670+386,64.45,72.11
+M4,6,release,water,270x38+670+386,64.45,72.11
+High,6,original,cap,102x8+88+445,67.02,62.5
+High,6,release,cap,102x8+88+445,228.55,228.31
+High,6,original,water,270x38+670+386,67.47,70.69
+High,6,release,water,270x38+670+386,67.66,70.74

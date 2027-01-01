@@ -314,6 +314,7 @@ constexpr int SetbackSlab = 881;
 constexpr int FirstGate = 484, BalconyCage = 496, BalconyCloth = 497;
 constexpr int CounterShutter = 498;
 namespace EasternHomes { constexpr int Flysheet = 499, Vent = 598; }
+namespace Lakeside { enum Module { Tower = 403, Court, Reflectors }; }
 namespace Central { enum Module { Fence = 406, Fabrics, Loading, Repair }; }
 namespace Western { enum Module { GardenWall = 698, CornerShop, OpenSlab }; }
 namespace Northwest { constexpr int Screen = 459, ApronMesh = 599, Soffit = 648, StairRoof = 649; }
@@ -324,7 +325,8 @@ constexpr int FirstMarketSign = 416; // original old_0..3 artwork and counter go
 constexpr int MarketCode = 13; // DHK6 frontage codes 1..12 belong to apartment gates
 inline bool buildingModule(int id)
 {
-    return (id >= Central::Fence && id <= Central::Repair) ||
+    return (id >= Lakeside::Tower && id <= Lakeside::Reflectors) ||
+           (id >= Central::Fence && id <= Central::Repair) ||
            (id >= Western::GardenWall && id <= Western::OpenSlab) ||
            id == Northwest::Screen || id == Northwest::ApronMesh || id == Northwest::Soffit || id == Northwest::StairRoof ||
            (id >= HistoricCore::Tray && id <= HistoricCore::Rack) ||

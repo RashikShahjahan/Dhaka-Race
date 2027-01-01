@@ -120,7 +120,9 @@ class CaptureTest(unittest.TestCase):
             self.assertEqual('original' == mode, originals.issubset(flags))
             self.assertEqual('study' == mode, study in flags)
             self.assertEqual(list(shots), [f'{series}-{i:02}' for i in range(1, len(shots)+1)])
-            lines = [f'District {view} frame {i} minute 480 rain 0 traffic 9 eye 1 2 3 forward 1 0 0\n'
+            minute = 1350 if series == 'G53' else 480
+            self.assertIn('-DhakaG1=night' if series == 'G53' else '-DhakaG1=day', flags)
+            lines = [f'District {view} frame {i} minute {minute} rain 0 traffic 9 eye 1 2 3 forward 1 0 0\n'
                      for i, view in enumerate(shots.values(), 1)]
             if changed:
                 lines[-1] = lines[-1].replace('traffic 9', 'traffic 8')
@@ -129,6 +131,7 @@ class CaptureTest(unittest.TestCase):
         for script, series, layers, study in (
                 ('capture-g48.py', 'G46', ('Homes', 'Plots'), '-DhakaEasternStudy'),
                 ('capture-g48.py', 'G48', ('Homes', 'Plots'), '-DhakaEasternStudy'),
+                ('capture-g53.py', 'G53', ('Lobbies', 'Rail'), '-DhakaLakesideStudy'),
                 ('capture-g52.py', 'G52', ('Shopping', 'Freight'), '-DhakaCentralStudy'),
                 ('capture-g51.py', 'G51', ('Gardens', 'Trading'), '-DhakaWesternStudy'),
                 ('capture-g50.py', 'G50', ('Balconies', 'Spans'), '-DhakaNorthwestStudy'),
@@ -141,6 +144,8 @@ class CaptureTest(unittest.TestCase):
                 for i, mode in enumerate(modes):
                     changed = i == 3
                     args = [script, str(Path(tmp)/str(i)), '--mode', mode]
+                    if series == 'G53':
+                        args.extend(('--weather', 'night'))
                     if i:
                         args.extend(('--before', str(Path(tmp)/'0/views.csv')))
                     with patch.object(sys, 'argv', args):

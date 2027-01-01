@@ -24,7 +24,7 @@ def regional_pass(description, title, series, views, original, study, *, g35=Fal
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument('output', type=Path)
     parser.add_argument('--profile', choices=('High', 'M4'), default='High')
-    parser.add_argument('--weather', choices=('day', 'rain'), default='day')
+    parser.add_argument('--weather', choices=('day', 'rain', 'night') if series == 'G53' else ('day', 'rain'), default='day')
     parser.add_argument('--mode', choices=('release', 'study', 'original') + (('g35',) if g35 else ()), default='release')
     parser.add_argument('--timing', action='store_true', help='Measure the first eight views without screenshots')
     parser.add_argument('--before', type=Path, help='Matched views.csv from a control run')
@@ -50,7 +50,7 @@ def regional_pass(description, title, series, views, original, study, *, g35=Fal
     with (root/'views.csv').open() as stream:
         rows = list(csv.DictReader(stream))
     for i, row in enumerate(rows, 1):
-        if int(row['frame']) != i or int(row['minute']) != (67210 if args.weather == 'rain' else 480):
+        if int(row['frame']) != i or int(row['minute']) != {'day': 480, 'rain': 67210, 'night': 1350}[args.weather]:
             raise ValueError(f'Unexpected clock or order in view {i}')
         if (float(row['rain']) >= .7) != (args.weather == 'rain'):
             raise ValueError(f'Unexpected rain in view {i}')
@@ -131,7 +131,7 @@ def capture(out, name, flags, shots, profile='High', *, engine_csv=False):
                                          '-DhakaG11', '-DhakaG12', '-DhakaG13', '-DhakaG14', '-DhakaG15', '-DhakaG16',
                                          '-DhakaG17', '-DhakaG18', '-DhakaG22', '-DhakaG30', '-DhakaG31', '-DhakaG32',
                                          '-DhakaG37', '-DhakaG38', '-DhakaG39', '-DhakaG40', '-DhakaG41', '-DhakaG42',
-                                         '-DhakaG43', '-DhakaG44', '-DhakaG45', '-DhakaG46', '-DhakaG48', '-DhakaG49', '-DhakaG50', '-DhakaG51', '-DhakaG52')):
+                                         '-DhakaG43', '-DhakaG44', '-DhakaG45', '-DhakaG46', '-DhakaG48', '-DhakaG49', '-DhakaG50', '-DhakaG51', '-DhakaG52', '-DhakaG53')):
             if any(Path(userdir).rglob('*.sav')):
                 raise ValueError(f'Preview wrote a save. See {log}')
         if '-DhakaG8Motion' in flags:

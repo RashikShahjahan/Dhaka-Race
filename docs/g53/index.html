@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Offices, homes and lake · Dhaka Life</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#faf4e7;color:#2b2941;font:16px/1.5 system-ui,sans-serif;border-top:7px solid #116354}
+main{max-width:1720px;margin:auto;padding:2.3vw 3vw}
+header,nav,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+h1{font:normal clamp(2.4rem,5vw,4.8rem)/1.05 Georgia,serif;letter-spacing:-.04em;margin:.3rem 0 1.2rem}
+small,label{font-size:.78rem;letter-spacing:.1em;font-weight:700;text-transform:uppercase;color:#116354}
+a{color:#105a50;text-underline-offset:.23em}
+nav{padding:.85rem 0;border-top:1px solid #bcb8aa}
+select,button{font:inherit;color:inherit;padding:.52rem .7rem;border:1px solid #938f85;background:#fffdf6;border-radius:5px;cursor:pointer;max-width:100%}
+button{background:#116354;color:white;border-color:#116354;padding-inline:1rem}
+button:hover{background:#163e39}
+:focus-visible{outline:3px solid #b34518;outline-offset:3px}
+#place{font-weight:600;width:min(24rem,100%)}
+#count{font-variant-numeric:tabular-nums}
+section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+figure{margin:0;min-width:0}
+figcaption{padding:.45rem 0 .7rem}
+figure small{display:block;margin-bottom:.45rem}
+img{width:100%;height:auto;display:block;aspect-ratio:8/5;background:#e3ddca}
+#note{font-size:1.05rem;max-width:76ch;margin:.8rem 0}
+#status{color:#733012;font-weight:600}
+footer{margin-top:1.2rem;padding-top:1rem;border-top:1px solid #bcb8aa;font-size:.88rem}
+@media(max-width:820px){section{grid-template-columns:1fr}main{padding:1.2rem}.row{gap:.5rem}nav{gap:.6rem}}
+</style>
+<main>
+<header><small>Dhaka Life &nbsp; / &nbsp; G53 &nbsp; / &nbsp; Technical review</small><a href="README.md">District decisions</a></header>
+<h1>Offices, homes and lake</h1>
+<nav aria-label="Camera">
+<select id="place" aria-label="Street view"></select>
+<div class="row"><button id="prev">← Previous</button><span id="count" aria-live="polite"></span><button id="next">Next →</button></div>
+</nav>
+<section>
+<figure>
+<figcaption class="row"><label for="left">Compare</label>
+<select id="left">
+<option value="auto" selected>G53 off · matched M4</option>
+<option value="M4-night-original">G53 off · M4 night</option>
+<option value="High-night-original">G53 off · High night · first</option>
+<option value="High-night-original-repeat">G53 off · High night · repeat</option>
+<option value="original">G53 off · High day · first</option>
+<option value="original-repeat">G53 off · High day · repeat</option>
+<option value="original-third">G53 off · High day · third</option>
+<option value="M4-original">G53 off · M4 day</option>
+<option value="High-day">Release · High day</option>
+<option value="M4-day">Release · M4 day</option>
+<option value="High-rain">Release · High rain</option>
+</select></figcaption>
+<small id="control"></small>
+<a id="before"><img alt=""></a>
+</figure>
+<figure>
+<figcaption class="row"><label for="right">Against</label>
+<select id="right">
+<option value="M4-night">Release · M4 night</option>
+<option value="High-night">Release · High night</option>
+<option value="High-day">Release · High day</option>
+<option value="study">Study · High day · first</option>
+<option value="study-repeat">Study · High day · repeat</option>
+<option value="auto" selected>Street or proposal · M4</option>
+<option value="M4-day">Release · M4 day</option>
+<option value="M4-study">Study · M4 day</option>
+<option value="High-rain">Release · High rain</option>
+<option value="M4-rain">Release · M4 rain</option>
+</select></figcaption>
+<small id="mode"></small>
+<a id="after"><img alt=""></a>
+</figure>
+</section>
+<p id="note"></p>
+<div id="status" aria-live="polite"></div>
+<footer><span>Open a frame for 1440 × 900. Default pairs show the lake at 22:30 and streets at 08:00. HUD hidden and signs masked. M4 keeps effects fixed. See the camera log for effects changes. Player review is deferred to G59.</span>
+<div class="row"><a href="cameras.csv">Cameras</a><a href="districts.csv">Site counts</a><a href="regional.csv">Timings</a></div></footer>
+<noscript>Enable JavaScript to switch views or open the <a href="README.md">district register</a> for direct image links.</noscript>
+</main>
+<script>
+const views = [
+  ["Gulshan · Portico", "Look past the hedge to the paired piers and the line of light above the recessed lobby."],
+  ["Gulshan · Upper floors", "Follow the glass fins from the podium to the higher floors. Compare the step in the wall on neighbouring buildings."],
+  ["Banani · Busy avenue", "Can you see the entrance across a line of people and passing traffic?"],
+  ["Banani · Compound", "Look for the break in the plaster, exposed courses of brick and a folded gate behind the piers."],
+  ["Banani · Side street", "Follow the quieter edge from the planted gate to the next frontage. Compare the turn with the avenue."],
+  ["Hatirjheel · Rail", "Look along the top tube and through the wave panels. The brass lilies and the gaps stay in place."],
+  ["Hatirjheel · Open water", "Trace the near bank past the palm. How much of the opposite shore can you see above the rail?"],
+  ["Gulshan 1 · Plaza", "Compare the depth of the screened bank and plaza entrances with the homes on the previous streets."],
+  ["Hatirjheel · Promenade", "Follow the highlighted caps away from the camera. Check where the walking strip ends and the water begins."],
+  ["Banani 11 · Canopy", "Check the gap between the tree and the edge of the portico. Does the entrance stand out through the crowd?"],
+  ["Baridhara · Boundary", "Compare the visible width of the gate with the planted walls to either side."],
+  ["Mohakhali · Office", "Look for the double line of piers outside the recessed lobby. The rail crossing needs a separate check."],
+  ["Bhatara · Planted wall", "Check whether the wall competes with the small shop behind it. The street use needs verification."],
+  ["Shahjadpur · Smaller opening", "Look through the break in the wall. Can you still tell what is open from the street?"],
+  ["Notun Bazar · Junction", "Check the entrance through the poles at the corner. The signal interrupts the view."],
+  ["Bashundhara · Residential tower", "Compare the existing entrance with the deeper canopy beneath the glazing."],
+  ["Kuril · Road edge", "Look along the top of the portico toward the next building. Are the screen and sidewalk easy to distinguish?"],
+  ["Nikunja · Side street", "Follow the overhead cables to the gate. Compare the wall with the older example in Banani."],
+  ["Joar Sahara · Low frontage", "Can you distinguish the shop opening through the proposed boundary?"],
+  ["Khilkhet · Commercial street", "Look past the umbrella to the bank. Check whether the vendor conceals the entrance."],
+  ["Cantonment · Compound", "Check the lower wall and the gate at walking distance. Local evidence is particularly limited here."],
+  ["Niketan · Approach", "From the pavement, try to pick out the entrance ahead. This route was reserved until after tuning."],
+  ["Niketan · Turn", "At the turn, compare the opening with the original doorway. Can you tell which way to enter?"],
+  ["Niketan · Return", "Look back along the street. Can you find the start of the walk without a map?"]
+]
+const get = id => document.getElementById(id)
+const place = get('place')
+views.forEach(([name],i) => place.add(new Option(String(i+1).padStart(2,'0')+'  ·  '+name,i)))
+function render() {
+  const i = place.selectedIndex
+  const held = i >= 9
+  const lake = [5,6,8].includes(i)
+  const mode = held ? 'M4-study' : lake ? 'M4-night' : 'M4-day'
+  for(const [side,id] of [['left','before'],['right','after']]){
+    const select = get(side), link = get(id)
+    const control = lake ? 'M4-night-original' : 'M4-original'
+    const folder = select.value === 'auto' ? (side === 'left' ? control : mode) : select.value
+    const label = Array.from(select.options).find(o => o.value === folder).text
+    get(side === 'left' ? 'control' : 'mode').textContent = label
+    link.href = folder+'/'+String(i+1).padStart(2,'0')+'.jpg'
+    link.firstElementChild.src = link.href
+    link.firstElementChild.alt = views[i][0]+' · '+label
+  }
+  get('count').textContent = (i+1)+' / '+views.length
+  get('note').textContent = views[i][1]
+  get('status').textContent = held ? (get('right').value === 'auto' || get('right').value.includes('study') ?
+    'Study only. Normal play keeps the existing street.' :
+    'The release retains the existing street. Choose Study on the right to inspect the proposal.') :
+    'Playable. See the district register for the evidence behind this change.'
+  location.hash = String(i+1)
+}
+function fromHash() {
+  const n = Number(location.hash.slice(1))
+  place.selectedIndex = Number.isInteger(n) && n>=1 && n<=views.length ? n-1 : 0
+  render()
+}
+function move(step){place.selectedIndex=(place.selectedIndex+step+views.length)%views.length;render()}
+get('next').onclick=()=>move(1)
+get('prev').onclick=()=>move(-1)
+for(const id of ['place','left','right']) get(id).onchange=render
+window.onhashchange=fromHash
+fromHash()
+</script>
+</html>
