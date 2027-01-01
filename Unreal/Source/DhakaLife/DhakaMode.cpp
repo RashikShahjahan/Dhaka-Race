@@ -530,8 +530,28 @@ static constexpr FStreetView BehaviourViews[] = {
     StopViews[11], StopViews[12], MarketViews[2], EntranceViews[3]
 };
 
+static constexpr FStreetView WeatherStreetViews[] = {
+    EntranceViews[5], EntranceViews[5], EntranceViews[5], EntranceViews[5],
+    EntranceViews[5], StopViews[10], MarketViews[1], StopViews[11],
+    {TEXT("Shital left shoulder"), 79.6f, 13.5f, 0, 90, 0, .56f, false, -1},
+    {TEXT("Shital right shoulder"), 79.6f, 13.5f, 0, 90, 0, .56f, false, 1},
+    {TEXT("Dasherkandi after closing"), 3870.f, 2612.f, .38f, 284.037f, 1, .48f, true}
+};
+
+static const Dhaka::Storefront* FindGuideStop(const Dhaka::Game& Game, Dhaka::LocalStop Guide)
+{
+    const auto& Door = Game.city.guideDoor(Guide);
+    const auto& Stops = Game.city.localStops.at(Door.id);
+    const auto Stop = std::find_if(Stops.begin(), Stops.end(), [&](const Dhaka::Storefront& S)
+    {
+        return S.district == Guide.district && S.tea == Guide.tea;
+    });
+    return Stop == Stops.end() ? nullptr : &*Stop;
+}
+
 static TConstArrayView<FStreetView> StreetPassViews(int32 Pass)
 {
+    if (Pass == 45) return WeatherStreetViews;
     if (Pass == 44) return BehaviourViews;
     if (Pass == 43) return StopViews;
     if (Pass == 42) return ShopLifeViews;
@@ -676,7 +696,8 @@ bool FDhakaStage::StartLocal()
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
-    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG44")) ? 44 :
+    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG45")) ? 45 :
+                 FParse::Param(FCommandLine::Get(), TEXT("DhakaG44")) ? 44 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG43")) ? 43 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG42")) ? 42 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG41")) ? 41 :
@@ -1110,7 +1131,8 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
     static const FLinearColor Ink = Swatch(Dhaka::Palette::Ink), River = Swatch(Dhaka::Palette::River);
     PaintShade = FMath::Lerp(Ink, River, Outdoors ? Weather.rain : 0.f);
     PaintShade.A = Outdoors ? Weather.wetness : 0.f;
-    Sun->SetIntensity(FMath::Lerp(.46f, 3.55f + High * 1.58f, Day) * (1 - .68f * Cloud) * (Window ? 1-.43f*Day : 1) +
+    Sun->SetIntensity(FMath::Lerp(.46f, 3.55f + High * 1.58f, Day) * (1 - .68f * Cloud) *
+                      (Window ? 1-.43f*Day : 1 + .11f * Light.sun) +
                       (Outdoors ? 4.8f * Weather.flash : 0));
     // Broaden shadows near the horizon and soften direct sun under cloud.
     const float Twilight = 4 * Day * (1 - Day);
@@ -1134,8 +1156,8 @@ void FDhakaStage::SetCamera(const Dhaka::Camera& V)
     Sky->SetIntensity(Ambient * (Outdoors ? 1.f - .32f * Day * Weather.rain : 1.f) +
                       (Outdoors ? .82f * Weather.flash : 0));
     const auto AmbientTint = FMath::Lerp(FLinearColor(.66f, .70f, 1), FLinearColor(1,.97f,.95f), Day);
-    Sky->SetLightColor(FMath::Lerp(AmbientTint, FLinearColor(.72f, .85f, 1),
-                                    .67f * Light.sun + .24f * Light.blueHour));
+    Sky->SetLightColor(FMath::Lerp(AmbientTint, FLinearColor(.68f, .82f, 1),
+                                    .75f * Light.sun + .24f * Light.blueHour));
     SetWeatherLighting(Day, Twilight, Street);
     const float Hour = Minute / 60;
     if (!Sky->IsRealTimeCaptureEnabled() && FMath::Abs(Hour - LastSkyHour) > .5f)
@@ -1186,7 +1208,7 @@ void FDhakaStage::ReadLights()
         const bool Shop = Kind == Fixture::Shop;
         const bool IsPoint = Kind == Fixture::Interior;
         const float Bounce = Shop && Atlas >= 1 && Atlas <= 16
-            ? StreetLighting.reflected(WallNormal, ToSun) : 0.f;
+            ? .52f * StreetLighting.reflected(WallNormal, ToSun) : 0.f;
         float Power = Shop ? ShopStrength : Night;
         FLinearColor Colour = Street ? FLinearColor(1, .8f, .53f) : FLinearColor(1, .68f, .43f);
         if (Game.avatar.room)
@@ -1493,6 +1515,16 @@ void FDhakaStage::Tick(float Dt)
                                          Minutes[Index / 2][ReplayCondition == TEXT("rain") ? 1 : 0];
                         if (StreetPass == 44 && Index < 8)
                             Game.sim.clock = ReplayCondition == TEXT("rain") ? 51205 : 805;
+                        if (StreetPass == 45)
+                        {
+                            const auto Hours = Dhaka::CityDay::forDay(0);
+                            const int32 WeatherMinutes[] = {Hours.opens, FMath::RoundToInt(Dhaka::weatherAt(0).sunset),
+                                                            Hours.closes + 21, 67210, 480};
+                            Game.sim.clock = Index < 5 ? WeatherMinutes[Index] : Index == 10 ? WeatherMinutes[2] : 67210;
+                            Game.sim.fraction = 0;
+                            Game.sim.speed = 0;
+                            Game.scene.animations.clear();
+                        }
                         Game.sim.weather = Dhaka::weatherAt(Game.sim.clock);
                         Game.scene.seconds = StreetPass >= 18 ? 2.f : Index == 8 ? 3.69f : Index == 9 ? 1.12f : 0.f;
                         if (StreetPass == 44 && Index < 5)
@@ -1507,6 +1539,15 @@ void FDhakaStage::Tick(float Dt)
                         }
                         if (StreetPass == 42)
                             Game.scene.seconds = 8.1f - Game.city.guideDoor({Game.city.home, true}).id % 11;
+                        if (StreetPass == 45 && View.Shoulder)
+                        {
+                            const auto* Stop = FindGuideStop(Game, {Game.city.home, true});
+                            if (!Stop || !Stop->staffed)
+                                throw std::runtime_error("Missing Shital counter in G45");
+                            Dhaka::frameCounter(Game, *Stop, false, .32f);
+                            Game.avatar.shoulder = View.Shoulder;
+                            Game.avatar.shoulderOffset = View.Shoulder;
+                        }
                         if (StreetPass == 32)
                         {
                             Game.sim.speed = 1;
@@ -3189,6 +3230,34 @@ void FDhakaStage::Tick(float Dt)
                     if (StreetPass == 31)
                         UE_LOG(LogTemp, Display, TEXT("G31 view %d open %d power %.4f"), Number,
                                int32(Game.sim.openNow()), Dhaka::Atmosphere::shopPower(Game.sim));
+                    if (StreetPass == 45)
+                    {
+                        const Dhaka::LocalStop Guide = Number == 11 ? Dhaka::LocalStop{LunchDistrict, false} :
+                                                                     Dhaka::LocalStop{Game.city.home, true};
+                        const auto& Door = Game.city.guideDoor(Guide);
+                        const auto* Stop = FindGuideStop(Game, Guide);
+                        if (!Stop)
+                            throw std::runtime_error("Missing guide frontage in G45");
+                        const auto Facing = Dhaka::forward(Game.city.sites[Door.id].yaw);
+                        const int32 Shutters = int32(std::count_if(Game.scene.draws.begin(), Game.scene.draws.end(), [&](const Dhaka::Draw& D)
+                        {
+                            return D.Id == Dhaka::CounterShutter && (D.Origin.flat() - Door.point).length() < Stop->width * .5f;
+                        }));
+                        const int32 Umbrellas = int32(std::count_if(Game.scene.draws.begin(), Game.scene.draws.end(), [](const Dhaka::Draw& D)
+                        {
+                            return D.Id >= 903 && D.Id <= 906;
+                        }));
+                        const int32 Drips = int32(std::count_if(Game.scene.runoff.begin(), Game.scene.runoff.end(), [&](const Dhaka::Monsoon::Runoff& Stream)
+                        {
+                            const auto Delta = Stream.lip.flat() - Door.point;
+                            return std::abs(Delta.dot(Facing) + .189f) < .008f &&
+                                   std::abs(Delta.dot(Facing.side())) < Stop->width * .5f;
+                        }));
+                        const auto& Prompt = Game.actions.prompt;
+                        UE_LOG(LogTemp, Display, TEXT("G45 view %d open %d power %.4f shutters %d drips %d umbrellas %d guide %d"),
+                               Number, int32(Game.sim.openNow()), Dhaka::Atmosphere::shopPower(Game.sim),
+                               Shutters, Drips, Umbrellas, int32(Prompt.kind == Door.kind && Prompt.id == Door.id && Prompt.sign == Door.sign));
+                    }
                     if (StreetPass == 30)
                     {
                         const float Depth = Game.city.waterDepth(View.Target(), Game.sim.weather);
@@ -3200,7 +3269,7 @@ void FDhakaStage::Tick(float Dt)
                            C.Position.X, C.Position.Y, C.Position.Z, C.Forward.X, C.Forward.Y, C.Forward.Z);
                 }
                 if (StreetPass != 32 && !Film)
-                    FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / File, false, false);
+                    FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / File, StreetPass == 45 && View.Shoulder, false);
             }
         }
         else if (AnimationPreview)

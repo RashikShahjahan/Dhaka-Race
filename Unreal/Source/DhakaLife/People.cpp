@@ -1,4 +1,5 @@
 #include "Stage.h"
+#include "Camera/CameraActor.h"
 #include "DhakaAnim.h"
 #include "DhakaPersonMesh.h"
 #include "Cast.h"
@@ -385,6 +386,13 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     Body.Waving = GeneratedCast && Motion.clip == Clip::Wave;
     Body.Seated = GeneratedCast && Motion.clip == Clip::Sit;
     SetCarryTargets(Body, Motion.bag, Motion.carry);
+    if (ActorRole == Dhaka::Role::Player && Motion.carry == Dhaka::Carry::Umbrella)
+    {
+        // Leave a clear strip towards the counter while the shoulder
+        // camera tucks in. The prop still follows the posed wrist.
+        const auto Right = Transform.GetRotation().UnrotateVector(Camera->GetActorRightVector());
+        Body.Target[1] -= Right * (10 * Game.avatar.shoulderOffset * Game.avatar.shoulderTight);
+    }
     if (Motion.carry == Carry::None && Motion.reach > 0)
     {
         Body.Grip[1] = Motion.reach;

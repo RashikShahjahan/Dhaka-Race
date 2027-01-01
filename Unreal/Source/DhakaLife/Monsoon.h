@@ -20,9 +20,9 @@ struct Runoff
 };
 
 inline void collect(vector<Runoff>& streams, const City& city, const Weather& w, V2 eye,
-                    V3 lip, V2 out, float time, int seed)
+                    V3 lip, V2 out, float time, int seed, float share = 1)
 {
-    const float flow = Atmosphere::runoff(w);
+    const float flow = Atmosphere::runoff(w) * share;
     if (flow < .035f || (lip.flat() - eye).length() > 5)
         return;
     // Keep the outlet clear of the wall even in a headwind.
@@ -36,6 +36,20 @@ inline void collect(vector<Runoff>& streams, const City& city, const Weather& w,
     float depth = tile ? tile->waterDepth(p, w) : 0;
     float phase = time * 3.2f + (weatherSeed(seed) % 1024) / 1024.f;
     streams.push_back({lip, at(p, floor), flow, depth, phase - std::floor(phase), seed});
+}
+
+// A held weight shift and a smaller forward hunch. Pick the side and
+// timing by actor so sheltering neighbours do not move in unison.
+inline void shelterPose(Animation& pose, int seed, float seconds, float rain)
+{
+    const auto choice = weatherSeed(seed);
+    const float cycle = 5.7f + .37f * (choice % 7);
+    const float beat = std::fmod(seconds + ((choice >> 6) % 41) * .19f, cycle);
+    const float hold = std::sin(3.14159265f * beat / cycle);
+    const float intensity = std::clamp((rain - .40f) / .40f, 0.f, 1.f);
+    const float side = choice & 16 ? -1.f : 1.f;
+    pose.acting.shift = std::lerp(pose.acting.shift, side * (.30f + .48f * hold), intensity);
+    pose.acting.lean += intensity * (choice & 32 ? .06f + .12f * hold : .045f);
 }
 
 struct Splash

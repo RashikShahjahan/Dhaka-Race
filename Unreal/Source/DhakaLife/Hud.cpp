@@ -336,7 +336,8 @@ void ADhakaHud::DrawLabel(const FString& Text, const FLinearColor& Tint, const D
 
 void FDhakaStage::Paint(ADhakaHud& Hud)
 {
-    if (DistrictPreview || (!ReplayCondition.IsEmpty() && !Replay.showHud))
+    const bool WeatherPrompt = StreetPass == 45 && SmokeFrame > 8 * BuildingFrames && SmokeFrame <= 10 * BuildingFrames;
+    if (!WeatherPrompt && (DistrictPreview || (!ReplayCondition.IsEmpty() && !Replay.showHud)))
         return;
     for (const auto& Label : Labels)
     {

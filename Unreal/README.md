@@ -284,6 +284,27 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G45 time and weather
+
+[Compare four moments at Shital Tea House](../docs/g45/README.md). Guide shutters follow the service clock and sit behind the striped canopy. Keep enough space below the fascia to read the name after closing. The rain study keeps the ordinary crowd. Both shoulder views at Shital use the real guide prompt.
+
+Run from Unreal with fresh output folders. The pass uses the existing city archive and cooked materials. The street contact texture softens reflections along the existing saw cuts. It leaves the painted road and water depth used by gameplay in place.
+
+```sh
+python3 -B -m unittest discover -s Tests -p 'test_*.py'
+./test-native.sh --g1
+./test-native.sh --g10
+./test-native.sh --g17
+./test-native.sh --g44
+./test-native.sh --g43
+./test-native.sh --g40
+./build-mac.sh --package
+python3 -B capture-g45.py Saved/G45/high
+python3 -B capture-g45.py Saved/G45/m4 --profile M4
+```
+
+The capture checks that the first five views have the same lens and verifies shop power, the visible shutter, canopy drips and the two rainy guide prompts. For timing use the [standard shoulder replay and loaded-rain repeat](#g43-vehicles-and-stops). Compare first runs and repeats with the [G44 frame, travel and timing records](../docs/g44/README.md).
+
 ### G44 street behaviour
 
 [Watch the Dasherkandi lunch exchange](../docs/g44/index.html) and [review the measurements](../docs/g44/README.md). The [shop activity rules](Source/DhakaLife/ShopActivity.h) fit a sideways walk beside a meal counter on the existing handoff clock. The shoulder camera and nearby walkers still react to the drawn crowd. Keep the seller and buyer on their original marks throughout the shared grip. Check the display side against `drawBuilding` when moving any stock. A resting pair needs one side of an awning with both feet on paving and open space in front of every sign.

@@ -1,0 +1,11 @@
+build,series,peak_by_handoff_mib,peak_by_corner_mib,peak_by_drive_mib,peak_mib,first_peak_frame,leg,headroom_mib
+G44,timing,3971.83,3972.71,3972.71,3972.71,643,corner,123.29
+G45,timing,3965.08,3969.46,3969.46,3978.11,1694,return,117.89
+G44,load/run-01,3973.58,3983.85,4005.57,4005.57,1233,drive,90.43
+G45,load/run-01,4057.3,4057.3,4057.3,4057.3,358,walk,38.7
+G44,load/run-02,3983.22,3983.22,3983.22,3983.22,341,walk,112.78
+G45,load/run-02,3924.89,3963.46,4007.25,4007.25,1301,drive,88.75
+G44,repeat-high-rain,4004.66,4021.99,4042.07,4070.67,1700,return,25.33
+G45,repeat-high-rain,3965.66,3969.96,3969.96,3969.96,610,corner,126.04
+G44,follow-rain,3968.36,3968.36,3973.25,4011.22,1786,done,84.78
+G45,follow-rain,3965.55,3976.17,3976.17,3979.1,1674,return,116.9

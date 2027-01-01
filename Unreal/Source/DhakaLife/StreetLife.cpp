@@ -1,4 +1,5 @@
 #include "Life.h"
+#include "Monsoon.h"
 #include "Palette.h"
 #include "Pavement.h"
 
@@ -396,8 +397,13 @@ void Scene::drawGroup(int index, vector<V2>& occupied, vector<PavementObstacle>&
             draw(prop, feet, state.yaw, size).actorKey = key;
         if ((walking || kind == Group::Waiting) && rainy)
         {
-            state.carry = Carry::Umbrella;
-            draw(903 + variant % 4, feet).actorKey = key;
+            if (kind == Group::Waiting && city.underAwning(spot[i]))
+                Monsoon::shelterPose(state, key.second, seconds, sim.weather.rain);
+            else
+            {
+                state.carry = Carry::Umbrella;
+                draw(903 + variant % 4, feet).actorKey = key;
+            }
         }
         if (kind == Group::Adda)
         {

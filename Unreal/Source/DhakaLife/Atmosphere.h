@@ -43,7 +43,7 @@ inline float shopPower(const SimulationClock& sim)
 inline float shopLight(const SimulationClock& sim, float night)
 {
     float sky = night + (1 - night) * (.33f * sim.weather.rain + .3f * std::max(0.f, sim.weather.cloud - .6f));
-    return std::lerp(.13f * night, sky, shopPower(sim));
+    return sky * shopPower(sim);
 }
 
 // Stops relative to the project's fixed exposure. Adapt faster into a

@@ -6,7 +6,7 @@ namespace Dhaka
 // Back away from the exchange along a walkable path. A fixed offset can
 // put the player inside the opposite building on narrow lanes. Try a
 // diagonal approach before accepting a shorter view.
-inline void frameCounter(Game& game, const Storefront& stop, bool opposite = false)
+inline void frameCounter(Game& game, const Storefront& stop, bool opposite = false, float distance = .54f)
 {
     const auto& door = game.city.guideDoor(stop);
     float yaw = game.city.sites[door.id].yaw;
@@ -19,7 +19,7 @@ inline void frameCounter(Game& game, const Storefront& stop, bool opposite = fal
     for (float angle : {0.f, -25.f, 25.f, -50.f, 50.f, -70.f, 70.f, -90.f, 90.f})
     {
         V2 out = forward(yaw + angle) * -1;
-        V2 p = game.transport.walk(stop.handoff, out * .54f);
+        V2 p = game.transport.walk(stop.handoff, out * distance);
         V2 delta = stop.handoff - p;
         float score = delta.length() - std::abs(angle) * .001f;
         if ((p - stop.seller).length() < .29f || (p - stop.buyer).length() < .29f)
@@ -31,7 +31,7 @@ inline void frameCounter(Game& game, const Storefront& stop, bool opposite = fal
             a.heading = a.yaw = delta.yaw();
             a.shoulder = angle < 0 ? -1 : 1;
         }
-        if (best > .53f)
+        if (best > distance - .01f)
             break;
     }
     if (opposite)

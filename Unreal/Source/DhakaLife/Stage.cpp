@@ -148,9 +148,11 @@ void FDhakaStage::ReadGeometry(int32 Id)
         M.Points.Add(Axis(V) * 100);
     for (auto V : Source.normals)
         M.Normals.Add(Axis(V));
-    // Trade windows share M_Exterior with the street lamps and bridge
-    // fittings. Mark only their display bulbs for the closing fade.
-    const bool Display = Id >= Dhaka::FirstShopWindow && Id <= Dhaka::LastCounter;
+    // The retail shells carry task tubes under the fascia. Give them the
+    // same closing fade as the display bulbs, away from the street lamps.
+    const int32 StreetModel = Dhaka::streetModel(Id);
+    const bool Display = (StreetModel >= 1 && StreetModel <= 7) ||
+                         (Id >= Dhaka::FirstShopWindow && Id <= Dhaka::LastCounter);
     for (auto C : Source.colors)
     {
         if (Display && !C.A)
@@ -518,17 +520,18 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
         auto* Carrier = People.at(D.actorKey).Mesh;
         const auto Hand = Carrier->GetSocketLocation(TEXT("hand_r"));
         const auto Wind = WindParameters();
-        const auto Upright = FVector(Wind.R * .21f, Wind.G * .21f, 1);
+        const auto AwayFromFace = (Hand - Carrier->GetSocketLocation(TEXT("head"))).GetSafeNormal2D();
+        const auto Upright = FVector(Wind.R * .16f, Wind.G * .16f, 1) + .27f * AwayFromFace;
         const float Open = FMath::SmoothStep(.10f, .27f, Game.sim.weather.rain);
         // Keep the grip at the wrist. Tip the player's canopy away from
         // the shoulder lens, lifting its near edge out of the sightline.
         const float Side = D.actorKey.first == Dhaka::Role::Player ? Game.avatar.shoulderOffset : 0;
-        const FVector Tilt = Camera->GetActorRightVector() * (-.27f * Side);
+        const FVector Tilt = Camera->GetActorRightVector() * (-.34f * Side);
         Transform.SetTranslation(Hand + Carrier->GetComponentTransform().TransformVector(FVector(-5, 0, -9)));
         Transform.SetRotation(FRotationMatrix::MakeFromZ(Upright + Tilt).ToQuat());
         const double SizeFactor = Carrier->GetComponentScale().Z / .195;
         double Spread = Open;
-        if (Game.avatar.onFoot() && Game.avatar.shoulderTight > .01f)
+        if (Game.avatar.onFoot())
         {
             // Use the wrist pose for both passing umbrellas and our own
             // canopy when the shoulder tucks against a wall.
@@ -537,7 +540,7 @@ void FDhakaStage::DrawInstance(const Dhaka::Draw& D)
             const double Depth = FVector::DotProduct(Offset, Camera->GetActorForwardVector());
             // Fold the canopy smoothly while it crosses the near plane.
             // Keep the shaft seated in the hand and distant umbrellas open.
-            const double Reach = D.actorKey.first == Dhaka::Role::Player ? 22. : 36.;
+            const double Reach = D.actorKey.first == Dhaka::Role::Player ? 24. : 39.;
             const double Radius = 19 * SizeFactor;
             if (Depth < Reach && Offset.SizeSquared() < FMath::Square(Reach + Radius))
             {
@@ -658,6 +661,20 @@ void FDhakaStage::UpdateStreetContact()
         Material->SetTextureParameterValue(TEXT("ContactMap"), ContactMap.Get());
     }
     auto Field = MakeShared<StreetContact, ESPMode::ThreadSafe>(Game.avatar.center);
+    if (const auto& Weather = Game.sim.weather; Weather.wetness > .15f)
+    {
+        constexpr float Half = StreetContact::Span * .5f;
+        const V2 P = Field->centre;
+        std::vector<int> Edges;
+        for (int X = int(std::floor((P.X - Half) / 16)); X <= int(std::floor((P.X + Half) / 16)); ++X)
+            for (int Y = int(std::floor((P.Y - Half) / 16)); Y <= int(std::floor((P.Y + Half) / 16)); ++Y)
+                if (const auto Block = Game.city.blocks.find({X, Y}); Block != Game.city.blocks.end())
+                    Edges.insert(Edges.end(), Block->second.edges.begin(), Block->second.edges.end());
+        std::sort(Edges.begin(), Edges.end());
+        Edges.erase(std::unique(Edges.begin(), Edges.end()), Edges.end());
+        for (const int Edge : Edges)
+            Field->repairs(Game.city.streets[Edge / 3], Weather);
+    }
     for (const auto& D : Game.scene.draws)
     {
         V2 P = D.Origin.flat();

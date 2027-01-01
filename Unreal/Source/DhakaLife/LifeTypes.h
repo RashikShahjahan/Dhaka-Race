@@ -312,6 +312,7 @@ static_assert(sizeof(BuildingPlan) == 4);
 constexpr int SetbackSlab = 881;
 // entrances.py reserves four directions per entrance, then two balcony details.
 constexpr int FirstGate = 484, BalconyCage = 496, BalconyCloth = 497;
+constexpr int CounterShutter = 498;
 // market.py uses four shop houses and two occupied gallery rows.
 enum MarketModule { LaneShutter = 624, LaneFold, MarketApproach, MarketCorner, GalleryIron, GalleryWood };
 constexpr int FirstMarketSign = 416; // original old_0..3 artwork and counter goods
@@ -319,7 +320,7 @@ constexpr int MarketCode = 13; // DHK6 frontage codes 1..12 belong to apartment 
 inline bool buildingModule(int id)
 {
     return (id >= LaneShutter && id <= GalleryWood) ||
-           (id >= FirstGate && id <= BalconyCloth) || (id >= 580 && id <= 597) || (id >= 721 && id <= 800) || (id >= 821 && id <= SetbackSlab) ||
+           (id >= FirstGate && id <= CounterShutter) || (id >= 580 && id <= 597) || (id >= 721 && id <= 800) || (id >= 821 && id <= SetbackSlab) ||
            (id >= 897 && id <= 899) || (id >= 956 && id <= 958);
 }
 

@@ -36,6 +36,52 @@ struct StreetContact
         stamp(hub, facing, width, width * 1.55f, .94f);
     }
 
+    // Match the scale, seed and position of the saw cuts in Road.ush.
+    // On wet asphalt their aggregate and tar break up the broad mirror.
+    void repairs(const Street& street, const Weather& weather)
+    {
+        const V2 axis = street.along, side = axis.side();
+        const V2 offset = centre - street.start;
+        const float at = offset.dot(axis), width = street.width;
+        constexpr float reach = Span * .707107f;
+        if (std::abs(offset.dot(side)) > width + reach || at < -reach || at > street.length + reach)
+            return;
+        auto frac = [](float x) { return x - std::floor(x); };
+        const float seed = street.basinSeed / 255.f;
+        const float pitch = 2.1f + 1.24f * seed;
+        const int first = int(std::floor((std::max(0.f, at - reach)) / pitch + seed));
+        const int last = int(std::floor((std::min(street.length, at + reach)) / pitch + seed));
+        for (int n = first; n <= last; ++n)
+        {
+            const float pick = frac((n + seed) * .618034f);
+            if (pick < .17f)
+                continue;
+            const float y = (n + .5f - seed) * pitch;
+            const float length = .23f + .45f * frac(3 * pick);
+            if (y - length < street.setback[0] + .48f || y + length > street.length - street.setback[1] - .48f)
+                continue;
+            const float x = (pick < .5f ? -1.f : 1.f) * width * (.26f + .27f * frac(5 * pick));
+            const float span = std::min({width * .43f, .13f + .21f * frac(7 * pick), width - std::abs(x) - .055f});
+            if (span < .04f)
+                continue;
+            const V2 widths = street.widths[0] + (street.widths[1] - street.widths[0]) * (y / street.length);
+            const float scale = street.divided ? (widths.X + widths.Y) / (2 * width) : 1.f;
+            const float shift = street.divided ? .5f * (widths.Y - widths.X) : 0.f;
+            const V2 patch = street.start + axis * y + side * (x * scale + shift);
+            const float depth = street.waterDepth(patch, weather);
+            const float opacity = .58f * weather.wetness * (1 - .76f * std::clamp(depth / 14.f, 0.f, 1.f));
+            // Two transverse cuts and their long edges. Use the same
+            // skew as the painted patch, leaving its centre mottled.
+            const V2 cut = axis - side * ((pick - .5f) * .16f * scale);
+            for (float end : {-1.f, 1.f})
+            {
+                stamp(patch + cut * (end * length), side, .044f, span * scale + .036f, opacity);
+                stamp(patch + side * (end * span * scale), cut.unit(), .039f, length + .036f, opacity);
+            }
+            stamp(patch, cut.unit(), span * scale, length, .38f * opacity);
+        }
+    }
+
     // The moving crest spreads from the original impact, even if a shoe
     // has lifted. A narrow wake follows a tyre, with no per-wheel texture.
     void ring(V2 pos, float age, float strength)

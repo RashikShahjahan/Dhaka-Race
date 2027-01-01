@@ -606,6 +606,24 @@ Mesh teaScreen()
     return m;
 }
 
+Mesh counterShutter()
+{
+    Mesh mesh;
+    mesh.size = {1, 1, .026f};
+    appendBox(mesh, {-.5f, 0, -.006f}, 1, 1, .016f, 0x506369);
+    for (int i = 0; i < 17; ++i)
+    {
+        const float y = i / 17.f;
+        appendBox(mesh, {-.49f, y, -.015f}, .98f, .018f, .01f, 0x33464c);
+        appendBox(mesh, {-.49f, y + .018f, -.017f}, .98f, .015f, .005f, 0x788586);
+    }
+    for (float side : {-.5f, .47f})
+        appendBox(mesh, {side, 0, -.019f}, .03f, 1, .025f, 0x495558);
+    appendBox(mesh, {-.5f, 0, -.023f}, 1, .037f, .026f, 0x3d494d);
+    appendBox(mesh, {-.055f, .11f, -.026f}, .11f, .028f, .017f, 0x9b886c);
+    return mesh;
+}
+
 void drawCanopies(Scene& scene, int site)
 {
     auto& city = scene.city;
@@ -614,6 +632,7 @@ void drawCanopies(Scene& scene, int site)
         return;
     const auto& s = city.sites[site];
     V2 f = forward(s.yaw);
+    const float closed = 1 - Atmosphere::shopPower(scene.sim);
     for (const auto& stop : stops->second)
     {
         const auto& profile = streetProfile(city.places[stop.district]);
@@ -621,19 +640,57 @@ void drawCanopies(Scene& scene, int site)
             city.meshes.emplace(profile.canopy, stripedCanopy(profile));
         const float width = stop.width, rail = stop.rail;
         V2 door = city.guideDoor(stop).point;
-        if (stop.tea && Banasree::teaHouse(s))
+        const bool shital = stop.tea && Banasree::teaHouse(s);
+        if (shital)
         {
             if (!city.meshes.count(Banasree::TeaScreen))
                 city.meshes.emplace(Banasree::TeaScreen, teaScreen());
             scene.draw(Banasree::TeaScreen, at(door + f * .12f), s.yaw);
         }
         scene.draw(profile.canopy, at(door + f * .18f, rail), s.yaw, {width, 1, 1});
-        // The two outer scallops drain either side of the handoff.
-        for (int side : {-1, 1})
+        if (closed > .01f)
         {
-            V2 lip = door - f * .189f + f.side() * (side * width * (.5f - .5f / profile.stripes));
-            Monsoon::collect(scene.runoff, city, scene.sim.weather, scene.avatar.center,
-                             at(lip, rail - .061f), f * -1, scene.seconds, site * 2 + side);
+            // Lower inside the canvas edge, above the counter plinth.
+            // Keep the sign band and both canopy ends visible.
+            if (!city.meshes.count(CounterShutter))
+                city.meshes.emplace(CounterShutter, counterShutter());
+            auto shutter = [&](float side, float span, float top, float sill)
+            {
+                const float height = closed * (top - sill);
+                if (height > .004f)
+                    scene.draw(CounterShutter, at(door + f * .147f + f.side() * side, top - height), s.yaw,
+                               {span, height, 1}).Texture = Frontage;
+            };
+            if (shital)
+            {
+                // Two service windows flank the painted sliding door.
+                for (float side : {-.323f, .323f})
+                    shutter(side * width, .257f * width, rail - .405f, .225f);
+            }
+            else
+                shutter(0, width * .8f, rail - (s.model <= 7 ? .21f : .066f), s.model <= 7 ? .11f : .038f);
+        }
+        if (scene.sim.weather.wetness > 0)
+        {
+            // Catch water at the underside of the scallops. A weaker
+            // interior drip joins the two outlets only in heavier rain.
+            const float span = width * (.5f - .5f / profile.stripes);
+            const float bias = std::clamp(scene.sim.weather.wind.dot(f.side()), -.45f, .45f);
+            for (int side : {-1, 1})
+            {
+                V2 lip = door - f * .189f + f.side() * (side * span);
+                Monsoon::collect(scene.runoff, city, scene.sim.weather, scene.avatar.center,
+                                 at(lip, rail - .061f), f * -1, scene.seconds, site * 4 + side,
+                                 .78f + side * .42f * bias);
+            }
+            if (scene.sim.weather.rain > .64f && profile.stripes >= 7)
+            {
+                const float seam = s.shopSeed() & 1 ? 1.f : -1.f;
+                V2 lip = door - f * .189f + f.side() * (seam * width / profile.stripes);
+                Monsoon::collect(scene.runoff, city, scene.sim.weather, scene.avatar.center,
+                                 at(lip, rail - .061f), f * -1, scene.seconds, site * 4 + 2,
+                                 (scene.sim.weather.rain - .64f) * 1.28f);
+            }
         }
         if (scene.actions.game.shops.localPick(stop, scene.sim).busy)
         {
@@ -1189,7 +1246,7 @@ void Scene::street()
         return role != Role::Walker || city.streetHeight(pos) == PavingHeight;
     };
     auto extra = [&](ActorKey key, int seed, V2 pos, float angle, Clip clip, float height,
-                     int profile = -1, Performance act = {})
+                     int profile = -1, Performance act = {}, bool sheltering = false)
     {
         if (!roomFor(key.first, pos))
             return;
@@ -1211,8 +1268,11 @@ void Scene::street()
             person.X = person.X * build;
             person.Z = person.Z * build;
         }
+        const bool underCover = sheltering && city.underAwning(pos);
+        if (underCover)
+            Monsoon::shelterPose(animations.at(key), seed, seconds, sim.weather.rain);
         if (key.first == Role::Walker && sim.weather.rain >= .17f && weatherSeed(seed) % 10 < 6 &&
-            !city.underAwning(pos))
+            !underCover && !city.underAwning(pos))
         {
             animations.at(key).carry = Carry::Umbrella;
             draw(903 + weatherSeed(seed + 73) % 4, at(pos, height)).actorKey = key;
@@ -1351,7 +1411,7 @@ void Scene::street()
                                 extra({Role::Shop, 2 * j}, seed, spot, (spot - rest).yaw(),
                                       Clip::StandTalk, floor, -1, {rest - spot, j, true});
                                 extra({Role::Shop, 2 * j + 1}, seed + 7, rest, (f - toKeeper * .65f).yaw(),
-                                      Clip::Idle, floor, -1, {look});
+                                      Clip::Idle, floor, -1, {look}, sim.weather.rain > .4f);
                             }
                             else
                             {
@@ -1597,6 +1657,7 @@ void Scene::street()
             const Walker* walker;
             V2 point, facing, beside;
             Clip clip;
+            bool sheltering;
         };
         vector<Candidate> candidates;
         vector<V2> reserved;
@@ -1635,6 +1696,7 @@ void Scene::street()
                 continue;
             V2 facing = s.along * (back ? -1 : 1);
             Clip clip = Clip::Walk;
+            bool sheltering = false;
             if (along >= length)
             {
                 facing = s.along.side() * (rightSide ? 1 : -1);
@@ -1654,11 +1716,12 @@ void Scene::street()
                     V2 offsetToCover = shelter - point;
                     point = point + offsetToCover * approach;
                     facing = offsetToCover.unit() * (phaseAtStop < .25f ? 1 : -1);
-                    clip = approach >= 1 ? Clip::Idle : Clip::Walk;
+                    sheltering = approach >= 1;
+                    clip = sheltering ? Clip::Idle : Clip::Walk;
                 }
             }
             V2 beside = s.along.side() * (rightSide ? .225f : -.225f);
-            candidates.push_back({dist, &w, point, facing, beside, clip});
+            candidates.push_back({dist, &w, point, facing, beside, clip, sheltering});
         }
         // Reserve the last valid position of each returning walker before
         // admitting newcomers. A change in distance order must not let two
@@ -1766,7 +1829,7 @@ void Scene::street()
             }
             if (placed)
                 extra({Role::Walker, w.id}, int(w.seed % 100003), point,
-                      c.facing.yaw() + 180, c.clip, 0, w.profile, act);
+                      c.facing.yaw() + 180, c.clip, 0, w.profile, act, c.sheltering);
             if (occupied.size() == crowdLimit)
                 break;
         }

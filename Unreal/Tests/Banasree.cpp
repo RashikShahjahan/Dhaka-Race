@@ -313,7 +313,7 @@ static void checkNight()
             assert(!sim.openNow() && value >= 0 && value < previous && previous - value < .05f);
             previous = value;
         }
-        assert(previous == 0 && Atmosphere::shopLight(sim, 1) == .13f);
+        assert(previous == 0 && Atmosphere::shopLight(sim, 1) == 0);
         if (hours.pause.end)
         {
             assert(power(hours.pause.start) == 1 && !sim.openNow());
@@ -363,6 +363,43 @@ static void checkLighting()
     map.tyre({0, -2}, {1, 0}, .15f);
     assert(pixel(0, -64) > 180 && pixel(3, -64) > 0 && pixel(3, -64) < pixel(0, -64));
     assert(!pixel(0, -59) && pixel(0, -123) > 0);
+
+    Street road{};
+    road.start = {-4, 0};
+    road.end = {4, 0};
+    road.along = {1, 0};
+    road.length = 8;
+    road.width = .55f;
+    road.setback[0] = road.setback[1] = 1;
+    auto contact = std::make_unique<StreetContact>(V2{});
+    contact->repairs(road, {});
+    auto darkest = [&]()
+    {
+        int opacity = 0;
+        for (const auto& p : contact->pixels)
+        {
+            assert(p.water == 0);
+            opacity = std::max(opacity, int(p.shadow));
+        }
+        return opacity;
+    };
+    assert(darkest() == 0);
+    Weather wet{};
+    wet.wetness = 1;
+    contact->repairs(road, wet);
+    const int wetCut = darkest();
+    assert(wetCut > 100);
+    contact->pixels.fill({});
+    wet.puddles = 1;
+    contact->repairs(road, wet);
+    assert(darkest() > 0 && darkest() < wetCut);
+
+    Animation first{}, second{};
+    Monsoon::shelterPose(first, 10, 1, 1);
+    Monsoon::shelterPose(second, 21, 1, 1);
+    assert(first.acting.shift != second.acting.shift);
+    assert(first.acting.lean > 0 && second.acting.lean > 0);
+    assert(first.origin.dot(first.origin) == 0 && second.origin.dot(second.origin) == 0);
 }
 
 static void checkShowcase(const string& data, const string& condition)
