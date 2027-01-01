@@ -1637,6 +1637,55 @@ Mesh signalHead(int lit)
 }
 } // namespace
 
+void OuterEast::Pass::fit(const City& city)
+{
+    shade.clear();
+    low.clear();
+    if (!lane && !horizon && !study) return;
+    // Search only the neighbourhood of each reviewed start. Recheck
+    // ownership at the site, since several of the circles overlap.
+    constexpr float radius = 800 * Units;
+    const int reach = int(std::ceil(radius / 16));
+    for (int district = 0; district < int(city.places.size()); ++district)
+    {
+        const auto& place = city.places[district];
+        const auto use = area(place.name);
+        if (use == Area::Outside || (use == Area::Lane && !lane) ||
+            (use == Area::Horizon && !horizon) || (use == Area::Study && !study)) continue;
+
+        auto consider = [&](int j)
+        {
+            const auto& s = city.sites[j];
+            if ((s.point-place.spawn).length() > radius) return;
+            if (use == Area::Horizon)
+            {
+                // Retain occasional taller neighbours, open frames,
+                // landmarks, apartment gates and every guide address.
+                if (s.model < 1 || s.model > 7 || s.treeSeed()%5 == 0) return;
+                const auto& plan = city.buildings[j];
+                if (plan.floors < 2 || plan.minaret() || plan.course >= BuildingPlan::Construction ||
+                    city.apartmentGates.contains(j) || city.localStops.contains(j)) return;
+                if (city.nearestDistrict(s.point) == district) low.insert(j);
+                return;
+            }
+            // Never change the low skirt used by the follow camera.
+            if ((s.model != 17 && s.model != 18) || city.treeKind[j] == Debdaru) return;
+            const Street* road = nullptr;
+            if (isAsphalt(city.streetHeight(s.point, &road))) return;
+            if (road && (road->divided || road->width > .4f)) return;
+            if (city.nearestDistrict(s.point) == district) shade.insert(j);
+        };
+        const int x = int(std::floor(place.spawn.X / 16)), y = int(std::floor(place.spawn.Y / 16));
+        for (int i = x-reach; i <= x+reach; ++i)
+            for (int k = y-reach; k <= y+reach; ++k)
+            {
+                auto tile = city.blocks.find({i,k});
+                if (tile == city.blocks.end()) continue;
+                for (int j : tile->second.sites) consider(j);
+            }
+    }
+}
+
 void WorkingRiver::Pass::fit(City& city)
 {
     covers.clear();
@@ -2906,6 +2955,13 @@ void Scene::street()
                         float breadth = .83f+.017f*((seed >> 17) % 11);
                         if (!originalUtilities && s.model == 17)
                             Utilities::plant(s.point, kind, breadth);
+                        if (outer.shade.contains(j))
+                        {
+                            // Link overlapping fruit crowns with the taller palm
+                            // silhouettes. Keep the same trunk bases at every LOD.
+                            kind = s.model == 18 ? Coconut : (seed >> 12)%3 ? MangoTree : Bakul;
+                            breadth = 1.04f + .014f*((seed >> 17)%8);
+                        }
                         const float stature = .92f+.015f*((seed >> 22) % 11);
                         const auto size = city.meshes.at(s.model).size;
                         auto& tree = draw(s.model, at(s.point), yaw,
@@ -3460,6 +3516,13 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
     float base = city.meshes.at(s.model).size.Y;
     float deck = base + 3.2f * plan.floors;
     float unit = s.h / (deck + city.meshes.at(plan.roof()).size.Y);
+    // Shorten the stack after finding the original unit. Keep the
+    // counter, awning and first gallery at their normal heights.
+    if (outer.low.contains(site))
+    {
+        plan.floors = 1;
+        deck = base + 3.2f;
+    }
     V3 scale{s.w / 15, unit, s.d / 15};
     const auto entry = city.apartmentGates.find(site);
     const auto fitted = eastern.lots.find(site);

@@ -284,6 +284,58 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G57 Outer east
+
+[Compare 17 views](../docs/g57/index.html) and [read the nine district decisions](../docs/g57/README.md). Look up from the Demra lane towards the overlapping crowns, then follow Purbachal’s Road 112 past the shops. Use `-DhakaOriginalLane` for the earlier trees and `-DhakaOriginalHorizon` for the earlier building heights. Together they restore the G56 appearance. Only `-DhakaG57 -DhakaOuterStudy` shows the other seven proposals. The last three views follow the held Beraid walk.
+
+[OuterEast.h](Source/DhakaLife/OuterEast.h) and [World.cpp](Source/DhakaLife/World.cpp) select existing sites for rendering. [OuterEast.cpp](Tests/OuterEast.cpp) checks all eight switch combinations, the counter prompt, roof and tree draws, three walks and two drives. The [separate diagnostic paths](../docs/g57/returns.csv) include the failed Purbachal, Sadarghat and Uttara lines. Use the right pavement on 53204 from 14 m and 64203 from 8 m. Use the left on 87117 from 29 m. The opposite side at the nominal offset on Road 112 is asphalt.
+
+Build Mac Development Game and Editor using a fresh output location. For this source-only pass follow the [G56 stage procedure](#g56-working-river) with G56 as the signed baseline. Verify both copies of the cooked files and runtime archive, the new signature and the [build hashes](../docs/g57/builds.json). Set `DHAKA_MAC_STAGE` to the absolute path to the new stage. Keep at least 2.5 GiB free before linking and signing, and 2 GiB before each run. Use fresh output folders. Run from Unreal in Bash.
+
+```sh
+set -e
+out=Saved/OuterReview
+test ! -e "$out"
+guard_space() { test "$(df -k . | awk 'END {print $4}')" -ge 2097152; }
+guard_space
+python3 -B -m unittest discover -s Tests -p 'test_*.py'
+bash test-native.sh
+for suite in --g57 --g56 --g55 --g54 --g53 --g52 --g51 --g50 --g16 --g49 --g48 --g1 --g10 --g17 --g44 --traffic; do
+    guard_space
+    bash test-native.sh "$suite"
+done
+outer_view() {
+    guard_space
+    python3 -B capture-g57.py "$@"
+}
+outer_view "$out/original" --mode original
+outer_view "$out/High-day" --before "$out/original/views.csv"
+outer_view "$out/study" --mode study --before "$out/High-day/views.csv"
+outer_view "$out/M4-day" --profile M4 --before "$out/High-day/views.csv"
+outer_view "$out/High-rain" --weather rain
+outer_view "$out/M4-rain" --profile M4 --weather rain --before "$out/High-rain/views.csv"
+for mode in original study; do
+    outer_view "$out/M4-$mode" --mode "$mode" --profile M4 --before "$out/M4-day/views.csv"
+done
+guard_space
+python3 -B capture-g1.py --shoulders --timing-only --repeat 2 --output "$out/timing"
+guard_space
+python3 -B capture-g1.py --shoulders --timing-only --profile High --condition rain --cpu-workers 3 --repeat 2 --output "$out/loaded"
+for profile in M4 High; do
+    for take in 1 2; do
+        modes="original release"
+        if [ "$take" = 2 ]; then modes="release original"; fi
+        for mode in $modes; do
+            outer_view "$out/perf-$profile-$mode-$take" --timing --profile "$profile" --mode "$mode" --before "$out/High-day/views.csv"
+        done
+    done
+done
+```
+
+Compare each `frames.csv` with its G56 profile, condition, load and take. Exclude only `ms` and `peak_bytes`. Repeat the comparison on rows with a nonempty `shot`. Keep every first result, startup failure and repeat. Check effects transitions in each capture log and in frames 13–32 of the first eight regional holds.
+
+For separate High daylight and M4 sunset diagnostics run the signed G56 stage, G57 with `--original-outer`, then G57 enabled. Reverse the order for take two. Use the same timing flags with a single profile and condition per folder. For High rain run the same three builds in both orders. Collect separate `--gpu-stats` profiles off and on, both without workers and with `--cpu-workers 3`. For a continuous load comparison keep one three-worker `background_work` context from `capture-g1.py` across G56, G57 off and G57 on. Change `DHAKA_MAC_STAGE` for each binary and pass `original_outer=True` to `capture` only for the off run. Check apartment frame 267, driving frame 1391 and all stalls beyond the profile window. Keep these diagnostics separate from the 18 budget runs.
+
 ### G56 Working river
 
 [Compare the 21 views](../docs/g56/index.html) and [read the river review](../docs/g56/README.md). From Ahsanullah Road, look for the covered fruit carts near the waiting rickshaw. Turn towards the launches and stop at the red and cream crossbar. The existing hire prompt still works. From the Keraniganj bank look for the freight hull with scaffolding alongside it. The new structures are scenery over water. They have no boarding, work or save state.

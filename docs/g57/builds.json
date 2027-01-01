@@ -1,0 +1,110 @@
+{
+  "G56": {
+    "DhakaLife": "7a04e5d5bed6de4adcb7f1a4f6c9df2a1569aceddcce7664573749316d67a225",
+    "Dhaka.dhk": "22ba5152cd7b0b9c7c189aa6a807152361643fcc9f7a8173f336e2ac66c70f64",
+    "DhakaLife-Mac.pak": "cdffa14100dcb86ba38d85b017b106f41282e59bda8c8942f511713878212b1c",
+    "DhakaLife-Mac.ucas": "0644a9d311642786ac5bc4ea65d982cadf00b9fc840057dab7da284684ef9f1a",
+    "DhakaLife-Mac.utoc": "b4110115560afb7d3c23e6abca8079cb679a17657853870a7734833f8bf39231",
+    "global.ucas": "f152297d40d7e18a6cb0293ad2c3ecfad20f3cafdba899ccf4aa8c103ebb6857",
+    "global.utoc": "d8a22d7476cc23c337df04cb8ddf748f0dbcd5a475677c82483fb170c86e706c"
+  },
+  "first": {
+    "DhakaLife": "f53c7d4d8f4f099578bac3331fa66fe186c9632da9eab9c42c98216c2da67241",
+    "Dhaka.dhk": "22ba5152cd7b0b9c7c189aa6a807152361643fcc9f7a8173f336e2ac66c70f64",
+    "DhakaLife-Mac.pak": "cdffa14100dcb86ba38d85b017b106f41282e59bda8c8942f511713878212b1c",
+    "DhakaLife-Mac.ucas": "0644a9d311642786ac5bc4ea65d982cadf00b9fc840057dab7da284684ef9f1a",
+    "DhakaLife-Mac.utoc": "b4110115560afb7d3c23e6abca8079cb679a17657853870a7734833f8bf39231",
+    "global.ucas": "f152297d40d7e18a6cb0293ad2c3ecfad20f3cafdba899ccf4aa8c103ebb6857",
+    "global.utoc": "d8a22d7476cc23c337df04cb8ddf748f0dbcd5a475677c82483fb170c86e706c"
+  },
+  "second": {
+    "DhakaLife": "ba84d3738e999675240868121391f76258cd189e0e53a66b69d1d14fcc84ff1e",
+    "Dhaka.dhk": "22ba5152cd7b0b9c7c189aa6a807152361643fcc9f7a8173f336e2ac66c70f64",
+    "DhakaLife-Mac.pak": "cdffa14100dcb86ba38d85b017b106f41282e59bda8c8942f511713878212b1c",
+    "DhakaLife-Mac.ucas": "0644a9d311642786ac5bc4ea65d982cadf00b9fc840057dab7da284684ef9f1a",
+    "DhakaLife-Mac.utoc": "b4110115560afb7d3c23e6abca8079cb679a17657853870a7734833f8bf39231",
+    "global.ucas": "f152297d40d7e18a6cb0293ad2c3ecfad20f3cafdba899ccf4aa8c103ebb6857",
+    "global.utoc": "d8a22d7476cc23c337df04cb8ddf748f0dbcd5a475677c82483fb170c86e706c"
+  },
+  "unused": {
+    "DhakaLife": "d2cf94a9cd265e1517a1a7ca5ee1ff21c0b7d78320cd24a9d0f19278b8c84fdf",
+    "Dhaka.dhk": "22ba5152cd7b0b9c7c189aa6a807152361643fcc9f7a8173f336e2ac66c70f64",
+    "DhakaLife-Mac.pak": "cdffa14100dcb86ba38d85b017b106f41282e59bda8c8942f511713878212b1c",
+    "DhakaLife-Mac.ucas": "0644a9d311642786ac5bc4ea65d982cadf00b9fc840057dab7da284684ef9f1a",
+    "DhakaLife-Mac.utoc": "b4110115560afb7d3c23e6abca8079cb679a17657853870a7734833f8bf39231",
+    "global.ucas": "f152297d40d7e18a6cb0293ad2c3ecfad20f3cafdba899ccf4aa8c103ebb6857",
+    "global.utoc": "d8a22d7476cc23c337df04cb8ddf748f0dbcd5a475677c82483fb170c86e706c"
+  },
+  "original": {
+    "DhakaLife": "126352addf95ef1ee67790bfd700e045b7f4125a3b474f29fab6f20c858f0aba",
+    "Dhaka.dhk": "22ba5152cd7b0b9c7c189aa6a807152361643fcc9f7a8173f336e2ac66c70f64",
+    "DhakaLife-Mac.pak": "cdffa14100dcb86ba38d85b017b106f41282e59bda8c8942f511713878212b1c",
+    "DhakaLife-Mac.ucas": "0644a9d311642786ac5bc4ea65d982cadf00b9fc840057dab7da284684ef9f1a",
+    "DhakaLife-Mac.utoc": "b4110115560afb7d3c23e6abca8079cb679a17657853870a7734833f8bf39231",
+    "global.ucas": "f152297d40d7e18a6cb0293ad2c3ecfad20f3cafdba899ccf4aa8c103ebb6857",
+    "global.utoc": "d8a22d7476cc23c337df04cb8ddf748f0dbcd5a475677c82483fb170c86e706c"
+  },
+  "High-day": {
+    "DhakaLife": "126352addf95ef1ee67790bfd700e045b7f4125a3b474f29fab6f20c858f0aba",
+    "Dhaka.dhk": "22ba5152cd7b0b9c7c189aa6a807152361643fcc9f7a8173f336e2ac66c70f64",
+    "DhakaLife-Mac.pak": "cdffa14100dcb86ba38d85b017b106f41282e59bda8c8942f511713878212b1c",
+    "DhakaLife-Mac.ucas": "0644a9d311642786ac5bc4ea65d982cadf00b9fc840057dab7da284684ef9f1a",
+    "DhakaLife-Mac.utoc": "b4110115560afb7d3c23e6abca8079cb679a17657853870a7734833f8bf39231",
+    "global.ucas": "f152297d40d7e18a6cb0293ad2c3ecfad20f3cafdba899ccf4aa8c103ebb6857",
+    "global.utoc": "d8a22d7476cc23c337df04cb8ddf748f0dbcd5a475677c82483fb170c86e706c"
+  },
+  "study": {
+    "DhakaLife": "126352addf95ef1ee67790bfd700e045b7f4125a3b474f29fab6f20c858f0aba",
+    "Dhaka.dhk": "22ba5152cd7b0b9c7c189aa6a807152361643fcc9f7a8173f336e2ac66c70f64",
+    "DhakaLife-Mac.pak": "cdffa14100dcb86ba38d85b017b106f41282e59bda8c8942f511713878212b1c",
+    "DhakaLife-Mac.ucas": "0644a9d311642786ac5bc4ea65d982cadf00b9fc840057dab7da284684ef9f1a",
+    "DhakaLife-Mac.utoc": "b4110115560afb7d3c23e6abca8079cb679a17657853870a7734833f8bf39231",
+    "global.ucas": "f152297d40d7e18a6cb0293ad2c3ecfad20f3cafdba899ccf4aa8c103ebb6857",
+    "global.utoc": "d8a22d7476cc23c337df04cb8ddf748f0dbcd5a475677c82483fb170c86e706c"
+  },
+  "M4-day": {
+    "DhakaLife": "126352addf95ef1ee67790bfd700e045b7f4125a3b474f29fab6f20c858f0aba",
+    "Dhaka.dhk": "22ba5152cd7b0b9c7c189aa6a807152361643fcc9f7a8173f336e2ac66c70f64",
+    "DhakaLife-Mac.pak": "cdffa14100dcb86ba38d85b017b106f41282e59bda8c8942f511713878212b1c",
+    "DhakaLife-Mac.ucas": "0644a9d311642786ac5bc4ea65d982cadf00b9fc840057dab7da284684ef9f1a",
+    "DhakaLife-Mac.utoc": "b4110115560afb7d3c23e6abca8079cb679a17657853870a7734833f8bf39231",
+    "global.ucas": "f152297d40d7e18a6cb0293ad2c3ecfad20f3cafdba899ccf4aa8c103ebb6857",
+    "global.utoc": "d8a22d7476cc23c337df04cb8ddf748f0dbcd5a475677c82483fb170c86e706c"
+  },
+  "High-rain": {
+    "DhakaLife": "126352addf95ef1ee67790bfd700e045b7f4125a3b474f29fab6f20c858f0aba",
+    "Dhaka.dhk": "22ba5152cd7b0b9c7c189aa6a807152361643fcc9f7a8173f336e2ac66c70f64",
+    "DhakaLife-Mac.pak": "cdffa14100dcb86ba38d85b017b106f41282e59bda8c8942f511713878212b1c",
+    "DhakaLife-Mac.ucas": "0644a9d311642786ac5bc4ea65d982cadf00b9fc840057dab7da284684ef9f1a",
+    "DhakaLife-Mac.utoc": "b4110115560afb7d3c23e6abca8079cb679a17657853870a7734833f8bf39231",
+    "global.ucas": "f152297d40d7e18a6cb0293ad2c3ecfad20f3cafdba899ccf4aa8c103ebb6857",
+    "global.utoc": "d8a22d7476cc23c337df04cb8ddf748f0dbcd5a475677c82483fb170c86e706c"
+  },
+  "M4-rain": {
+    "DhakaLife": "126352addf95ef1ee67790bfd700e045b7f4125a3b474f29fab6f20c858f0aba",
+    "Dhaka.dhk": "22ba5152cd7b0b9c7c189aa6a807152361643fcc9f7a8173f336e2ac66c70f64",
+    "DhakaLife-Mac.pak": "cdffa14100dcb86ba38d85b017b106f41282e59bda8c8942f511713878212b1c",
+    "DhakaLife-Mac.ucas": "0644a9d311642786ac5bc4ea65d982cadf00b9fc840057dab7da284684ef9f1a",
+    "DhakaLife-Mac.utoc": "b4110115560afb7d3c23e6abca8079cb679a17657853870a7734833f8bf39231",
+    "global.ucas": "f152297d40d7e18a6cb0293ad2c3ecfad20f3cafdba899ccf4aa8c103ebb6857",
+    "global.utoc": "d8a22d7476cc23c337df04cb8ddf748f0dbcd5a475677c82483fb170c86e706c"
+  },
+  "M4-original": {
+    "DhakaLife": "126352addf95ef1ee67790bfd700e045b7f4125a3b474f29fab6f20c858f0aba",
+    "Dhaka.dhk": "22ba5152cd7b0b9c7c189aa6a807152361643fcc9f7a8173f336e2ac66c70f64",
+    "DhakaLife-Mac.pak": "cdffa14100dcb86ba38d85b017b106f41282e59bda8c8942f511713878212b1c",
+    "DhakaLife-Mac.ucas": "0644a9d311642786ac5bc4ea65d982cadf00b9fc840057dab7da284684ef9f1a",
+    "DhakaLife-Mac.utoc": "b4110115560afb7d3c23e6abca8079cb679a17657853870a7734833f8bf39231",
+    "global.ucas": "f152297d40d7e18a6cb0293ad2c3ecfad20f3cafdba899ccf4aa8c103ebb6857",
+    "global.utoc": "d8a22d7476cc23c337df04cb8ddf748f0dbcd5a475677c82483fb170c86e706c"
+  },
+  "M4-study": {
+    "DhakaLife": "126352addf95ef1ee67790bfd700e045b7f4125a3b474f29fab6f20c858f0aba",
+    "Dhaka.dhk": "22ba5152cd7b0b9c7c189aa6a807152361643fcc9f7a8173f336e2ac66c70f64",
+    "DhakaLife-Mac.pak": "cdffa14100dcb86ba38d85b017b106f41282e59bda8c8942f511713878212b1c",
+    "DhakaLife-Mac.ucas": "0644a9d311642786ac5bc4ea65d982cadf00b9fc840057dab7da284684ef9f1a",
+    "DhakaLife-Mac.utoc": "b4110115560afb7d3c23e6abca8079cb679a17657853870a7734833f8bf39231",
+    "global.ucas": "f152297d40d7e18a6cb0293ad2c3ecfad20f3cafdba899ccf4aa8c103ebb6857",
+    "global.utoc": "d8a22d7476cc23c337df04cb8ddf748f0dbcd5a475677c82483fb170c86e706c"
+  }
+}

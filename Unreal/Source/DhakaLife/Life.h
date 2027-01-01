@@ -9,6 +9,7 @@
 #include "Southeast.h"
 #include "Northern.h"
 #include "WorkingRiver.h"
+#include "OuterEast.h"
 #include "Monsoon.h"
 #include "Match.h"
 #include <memory>
@@ -157,6 +158,7 @@ struct Scene
     Southeast::Pass southeast{};
     Northern::Pass northern{};
     WorkingRiver::Pass river{};
+    OuterEast::Pass outer{};
     bool originalEdges = false; // G38 capture comparison
     void refreshWalkers();
     vector<StreetGroup> streetGroups{};

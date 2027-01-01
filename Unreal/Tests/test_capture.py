@@ -132,6 +132,7 @@ class CaptureTest(unittest.TestCase):
                 ('capture-g48.py', 'G46', ('Homes', 'Plots'), '-DhakaEasternStudy'),
                 ('capture-g48.py', 'G48', ('Homes', 'Plots'), '-DhakaEasternStudy'),
                 ('capture-g56.py', 'G56', ('Landing', 'Yard'), '-DhakaRiverStudy'),
+                ('capture-g57.py', 'G57', ('Lane', 'Horizon'), '-DhakaOuterStudy'),
                 ('capture-g55.py', 'G55', ('Planting', 'Highway'), '-DhakaNorthernStudy'),
                 ('capture-g54.py', 'G54', ('Offices', 'Interchange'), '-DhakaSoutheastStudy'),
                 ('capture-g53.py', 'G53', ('Lobbies', 'Rail'), '-DhakaLakesideStudy'),

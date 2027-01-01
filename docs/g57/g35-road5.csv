@@ -1,0 +1,17 @@
+profile,condition,leg,measured_pairs,matched_pairs,g35_p95_ms,g57_p95_ms
+High,day,walk,770,551,16.24,15.96
+High,day,drive,354,354,14.24,15.22
+High,night,walk,770,454,17.96,20.47
+High,night,drive,354,354,19.45,21.23
+High,rain,walk,784,609,23.39,24.36
+High,rain,drive,550,550,23.45,24.72
+High,sunset,walk,770,401,20.12,20.57
+High,sunset,drive,354,354,23.21,23.37
+M4,day,walk,770,551,11.22,10.98
+M4,day,drive,354,354,10.35,10.21
+M4,night,walk,770,454,10.72,13.26
+M4,night,drive,354,354,10.92,13.29
+M4,rain,walk,784,609,12.63,16.08
+M4,rain,drive,550,550,10.63,14.22
+M4,sunset,walk,770,401,13.5,13.0
+M4,sunset,drive,354,354,11.78,13.19

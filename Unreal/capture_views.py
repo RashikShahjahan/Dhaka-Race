@@ -131,7 +131,7 @@ def capture(out, name, flags, shots, profile='High', *, engine_csv=False):
                                          '-DhakaG11', '-DhakaG12', '-DhakaG13', '-DhakaG14', '-DhakaG15', '-DhakaG16',
                                          '-DhakaG17', '-DhakaG18', '-DhakaG22', '-DhakaG30', '-DhakaG31', '-DhakaG32',
                                          '-DhakaG37', '-DhakaG38', '-DhakaG39', '-DhakaG40', '-DhakaG41', '-DhakaG42',
-                                         '-DhakaG43', '-DhakaG44', '-DhakaG45', '-DhakaG46', '-DhakaG48', '-DhakaG49', '-DhakaG50', '-DhakaG51', '-DhakaG52', '-DhakaG53', '-DhakaG54', '-DhakaG55', '-DhakaG56')):
+                                         '-DhakaG43', '-DhakaG44', '-DhakaG45', '-DhakaG46', '-DhakaG48', '-DhakaG49', '-DhakaG50', '-DhakaG51', '-DhakaG52', '-DhakaG53', '-DhakaG54', '-DhakaG55', '-DhakaG56', '-DhakaG57')):
             if any(Path(userdir).rglob('*.sav')):
                 raise ValueError(f'Preview wrote a save. See {log}')
         if '-DhakaG8Motion' in flags:

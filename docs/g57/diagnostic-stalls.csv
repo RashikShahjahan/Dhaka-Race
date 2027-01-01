@@ -1,0 +1,45 @@
+series,take,frame,leg,ms,FrameTime,GameThreadTime,RenderThreadTime,GPUTime,GPU/ShadowDepths,GameThread/DhakaDrawPerson,GameThread/DhakaBuildRoadTile,GameThread/DhakaReadGeometry,DhakaSharedPoses,DhakaRoadTiles
+G57 loaded profile original rain,run-01,267,apartment,60.3367,60.3561,60.075,16.9158,18.9465,2.4961,12.8123,0.0,19.2405,0.0,0.0
+G57 loaded profile original rain,run-01,269,gate,57.1182,57.1587,20.9433,57.1675,63.0064,4.6765,8.6053,0.0,0.0,0.0,0.0
+G57 loaded profile original rain,run-01,689,corner,61.8974,61.9222,20.1634,38.2237,35.4211,1.7758,4.5681,0.0,0.0,26.0,0.0
+G57 loaded profile original rain,run-01,705,corner,56.4905,56.4515,18.3999,49.4435,34.8045,1.6487,5.407,0.0,0.0,34.0,0.0
+G57 loaded profile original rain,run-01,1068,drive,53.524,53.5745,23.2487,61.8005,21.4963,1.7501,6.2751,0.0,0.0,11.0,0.0
+G57 loaded profile original rain,run-01,1079,drive,51.7549,51.8733,22.3244,49.8204,45.1705,1.5975,4.8836,0.0,0.0,3.0,0.0
+G57 loaded profile original rain,run-01,1095,drive,54.4253,54.3691,17.7827,55.8363,24.2745,1.9659,5.5376,0.0,0.0,0.0,0.0
+G57 loaded profile original rain,run-01,1161,drive,77.3918,80.2997,17.9931,87.3176,19.7116,2.0194,2.5958,0.0,0.0,45.0,0.0
+G57 loaded profile original rain,run-01,1162,drive,56.2431,56.078,27.6191,56.34,49.0657,2.0206,2.9979,0.0,0.0,47.0,0.0
+G57 loaded profile original rain,run-01,1167,drive,93.3395,93.3631,11.2568,49.9043,45.6592,2.4456,1.6922,0.0,0.0,45.0,0.0
+G57 loaded profile original rain,run-01,1168,drive,50.4005,50.3877,16.4153,114.2653,89.6908,2.3117,2.1414,0.0,0.0,46.0,0.0
+G57 loaded profile original rain,run-01,1305,drive,55.234,55.2173,12.9782,52.7605,24.0527,3.3002,2.6184,0.0,0.0,59.0,0.0
+G57 loaded profile original rain,run-01,1387,drive,51.3046,51.1772,14.4457,37.1112,17.3487,2.2304,3.1065,0.0,0.0,54.0,0.0
+G57 loaded profile original rain,run-01,1390,drive,73.3817,75.2276,36.1755,69.5907,19.9987,2.1305,3.6974,0.0,0.0,53.0,0.0
+G57 loaded profile original rain,run-01,1402,drive,50.9764,51.0836,44.7707,54.5388,21.6735,2.1019,19.4276,0.0,0.0,54.0,0.0
+G57 loaded profile original rain,run-01,1405,drive,88.8161,88.8707,49.7105,89.3497,19.8485,2.0755,10.0715,0.0,0.0,54.0,0.0
+G57 loaded profile original rain,run-01,1526,drive,65.7067,65.7564,28.851,39.4255,24.0748,1.9525,2.6385,0.0,0.0,62.0,0.0
+G57 loaded profile original rain,run-01,1543,return,55.3396,55.3814,12.6485,55.5451,28.7442,2.746,1.8084,0.0,0.0,63.0,0.0
+G57 loaded profile original rain,run-01,1561,return,53.2154,53.1754,15.8045,45.3783,41.5128,1.8566,3.5003,0.0,0.0,69.0,0.0
+G57 loaded profile original rain,run-01,1629,return,50.1263,50.1015,13.1843,55.0757,23.6919,3.7231,2.5152,0.0,0.0,48.0,0.0
+G57 loaded profile original rain,run-01,1647,return,55.3655,55.3152,55.2256,17.5205,23.7989,1.7504,24.9608,0.0,0.0,42.0,0.0
+G57 loaded profile original rain,run-01,1659,return,54.216,53.7445,53.6543,37.8085,19.9872,1.6151,5.6683,0.0,0.0,46.0,0.0
+G57 loaded profile original rain,run-01,1684,return,73.8679,73.6898,72.2783,6.251,20.6691,1.7848,15.666,0.0,0.0,47.0,0.0
+G57 loaded profile original rain,run-01,1760,return,61.6855,61.7776,43.0711,53.4045,34.701,2.6745,9.5152,0.0,0.0,50.0,0.0
+G57 loaded profile original rain,run-01,1764,return,68.9192,67.8238,56.3059,19.3512,25.4475,1.7875,34.5019,0.0,0.0,49.0,0.0
+G57 loaded profile release rain,run-01,267,apartment,81.6315,81.6034,80.6231,29.3229,22.6769,1.2512,12.6531,0.0,19.3302,0.0,0.0
+G57 loaded profile release rain,run-01,268,gate,61.3127,61.464,22.4377,85.2343,31.7244,2.9121,4.7251,0.0,1.956,0.0,0.0
+G57 loaded profile release rain,run-01,968,board,114.7374,114.7408,25.8195,59.9971,27.636,1.9973,2.7177,0.0,0.0,83.0,0.0
+G57 loaded profile release rain,run-01,969,board,88.4973,88.4602,12.8738,134.6862,90.3677,1.9631,2.0235,0.0,0.0,82.0,0.0
+G57 loaded profile release rain,run-01,970,board,52.4142,52.4476,9.4508,64.5587,20.1457,1.8697,1.8024,0.0,0.0,81.0,0.0
+G57 loaded profile release rain,run-01,1020,drive,58.3599,58.1331,22.5044,54.6886,33.9088,3.2781,4.5187,0.0,0.0,16.0,0.0
+G57 loaded profile release rain,run-01,1021,drive,86.0486,86.1559,24.166,76.1205,42.316,2.0061,6.1313,0.0,0.0,16.0,0.0
+G57 loaded profile release rain,run-01,1031,drive,53.2898,53.3128,17.7943,32.9886,22.9206,2.0158,3.9394,0.0,0.0,12.0,0.0
+G57 loaded profile release rain,run-01,1034,drive,86.6946,86.6952,33.7703,89.1021,34.7984,1.9925,5.2973,0.0,0.0,11.0,0.0
+G57 loaded profile release rain,run-01,1035,drive,54.8365,54.7936,20.7167,53.4784,86.7322,1.964,5.7648,0.0,0.0,12.0,0.0
+G57 loaded profile release rain,run-01,1046,drive,90.9427,90.944,20.9692,68.5264,38.6662,1.9108,5.0468,0.0,0.0,13.0,0.0
+G57 loaded profile release rain,run-01,1063,drive,78.7016,78.7529,24.7375,64.9855,22.3722,2.0455,4.9033,0.0,0.0,15.0,0.0
+G57 loaded profile release rain,run-01,1073,drive,55.6076,55.4932,20.097,58.5846,27.9595,1.8651,5.2019,0.0,0.0,7.0,0.0
+G57 loaded profile release rain,run-01,1075,drive,70.8625,70.8467,23.4523,63.5286,26.6426,1.897,6.9665,0.0,0.0,4.0,0.0
+G57 loaded profile release rain,run-01,1382,drive,52.0353,52.0552,12.6014,49.9752,29.7788,2.335,3.296,0.0,0.0,54.0,0.0
+G57 loaded profile release rain,run-01,1614,return,50.7311,50.8403,19.0976,21.1125,13.6072,1.8471,5.907,0.0,0.0,60.0,0.0
+G57 loaded profile release rain,run-01,1635,return,65.1266,65.111,17.8017,62.0515,19.388,1.7912,4.8019,0.0,0.0,45.0,0.0
+G57 profile release rain,run-01,1513,drive,187.5774,187.6085,13.6582,127.1315,14.4818,3.0752,1.6215,0.0,0.0,61.0,0.0
+G57 profile release rain,run-01,1668,return,61.0655,61.084,19.9389,51.8551,26.675,1.758,4.5665,0.0,0.0,47.0,0.0
