@@ -660,6 +660,33 @@ static constexpr FStreetView WesternViews[] = {
     {TEXT("Adabar return"), -4374.10f, 3165.64f, 0.46f, 155.00f, -4, 0.51f, true},
 };
 
+static constexpr FStreetView CentralViews[] = {
+    {TEXT("Nilkhet fence"), -1391.57f, 7494.75f, 0.53f, 199.55f, -6, 0.68f, true},
+    {TEXT("Nilkhet walk"), -1391.57f, 7494.75f, 0.59f, 230.55f, -6, 0.91f, true},
+    {TEXT("New Market cloth"), -1421.46f, 7503.28f, 0.46f, 202.55f, 0, 0.65f, true},
+    {TEXT("New Market row"), -1448.34f, 7503.45f, 0.62f, 117.55f, -6, 0.93f, true},
+    {TEXT("Karwan Bazar bay"), 30.08f, 4999.21f, 0.61f, 91.43f, -6, 0.81f, true},
+    {TEXT("Karwan Bazar cart"), -18.23f, 5114.84f, 0.37f, 105.77f, 1, 0.58f, true},
+    {TEXT("Karwan Bazar lane"), -18.23f, 5114.84f, 0.64f, 130.77f, -6, 0.97f, true},
+    {TEXT("Tejgaon"), -106.06f, 4285.69f, 0.54f, -17.83f, 0, 0.74f, true},
+    {TEXT("Tejgaon Industrial Area"), 652.69f, 3905.78f, 0.72f, 85.44f, -2, 0.77f, true},
+    {TEXT("Nabisco"), -7.77f, 3336.52f, 0.64f, 195.16f, -2, 0.77f, true},
+    {TEXT("Shahbagh"), -370.08f, 6886.14f, 0.62f, 171.04f, -2, 0.77f, true},
+    {TEXT("Ramna"), 258.39f, 6678.95f, 0.52f, 58.74f, -2, 0.77f, true},
+    {TEXT("Elephant Road"), -1776.16f, 6687.00f, 0.47f, 10.04f, -2, 0.77f, true},
+    {TEXT("Katabon"), -1141.66f, 7160.92f, 0.45f, 147.26f, -2, 0.77f, true},
+    {TEXT("Hatirpul"), -827.25f, 6576.88f, 0.42f, 123.38f, -2, 0.77f, true},
+    {TEXT("Panthapath"), -1383.06f, 5471.54f, 0.59f, 26.76f, -2, 0.77f, true},
+    {TEXT("Farmgate"), -1087.69f, 4624.72f, 0.60f, 197.88f, -2, 0.77f, true},
+    {TEXT("Monipuripara"), -1453.27f, 4217.42f, 0.54f, 93.57f, -2, 0.77f, true},
+    {TEXT("Banglamotor"), -578.11f, 6019.18f, 0.59f, 189.69f, -2, 0.77f, true},
+    {TEXT("Eskaton"), 128.70f, 5803.53f, 0.48f, 179.83f, -2, 0.77f, true},
+    {TEXT("Moghbazar"), 684.88f, 5418.51f, 0.58f, 104.13f, -2, 0.77f, true},
+    {TEXT("Indira Road approach"), -1594.48f, 4714.31f, 0.47f, -16.00f, -4, 0.48f, true},
+    {TEXT("Indira Road turn"), -1598.64f, 4708.20f, 0.42f, -90.00f, -3, 0.27f, true},
+    {TEXT("Indira Road return"), -1594.24f, 4722.16f, 0.47f, 195.00f, -4, 0.48f, true},
+};
+
 static bool PilotLoadingBay(Dhaka::Scene& Scene)
 {
     using namespace Dhaka;
@@ -690,6 +717,7 @@ static const Dhaka::Storefront* FindGuideStop(const Dhaka::Game& Game, Dhaka::Lo
 
 static TConstArrayView<FStreetView> StreetPassViews(int32 Pass)
 {
+    if (Pass == 52) return CentralViews;
     if (Pass == 51) return WesternViews;
     if (Pass == 50) return NorthwestViews;
     if (Pass == 49) return HistoricViews;
@@ -840,7 +868,8 @@ bool FDhakaStage::StartLocal()
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
-    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG51")) ? 51 :
+    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG52")) ? 52 :
+                 FParse::Param(FCommandLine::Get(), TEXT("DhakaG51")) ? 51 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG50")) ? 50 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG49")) ? 49 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG48")) ? 48 :
@@ -898,6 +927,9 @@ bool FDhakaStage::StartLocal()
         SmokeFrame = TrafficPreview ? 99 : 0;
     try
     {
+        Game.scene.central.shopping = !FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginalShopping"));
+        Game.scene.central.freight = !FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginalFreight"));
+        Game.scene.central.study = StreetPass == 52 && FParse::Param(FCommandLine::Get(), TEXT("DhakaCentralStudy"));
         Game.scene.western.gardens = !FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginalGardens"));
         Game.scene.western.trading = !FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginalTrading"));
         Game.scene.western.study = StreetPass == 51 && FParse::Param(FCommandLine::Get(), TEXT("DhakaWesternStudy"));
@@ -919,7 +951,7 @@ bool FDhakaStage::StartLocal()
             Replay.showHud = FParse::Param(FCommandLine::Get(), TEXT("DhakaReplayHUD"));
         Game.scene.originalUtilities = StreetPass == 39 && FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginalUtilities"));
         Game.scene.originalEdges = StreetPass == 38 && FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginalEdges"));
-        if (StreetPass == 36 || StreetPass == 37 || StreetPass == 42 || StreetPass == 46 || StreetPass == 48 || StreetPass == 49 || StreetPass == 50 || StreetPass == 51)
+        if (StreetPass == 36 || StreetPass == 37 || StreetPass == 42 || StreetPass == 46 || StreetPass == 48 || StreetPass == 49 || StreetPass == 50 || StreetPass == 51 || StreetPass == 52)
         {
             if (StreetPass == 37 && FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginalMarket")))
                 Game.city.shopHouses.clear();
@@ -938,7 +970,7 @@ bool FDhakaStage::StartLocal()
                         // The yard exposes both transit atlas panels and the
                         // separate front/back headers above the bus windows.
                         const auto Finish = Mesh.colors[I].A;
-                        const bool BusPrint = (StreetPass == 50 || StreetPass == 51) && UV.X >= 0 &&
+                        const bool BusPrint = (StreetPass == 50 || StreetPass == 51 || StreetPass == 52) && UV.X >= 0 &&
                                               ((Id >= 30 && Id <= 35) || (Id >= 630 && Id <= 635)) &&
                                               (Finish == 245 || Finish == 16 || Finish == 17);
                         if (BusPrint || Mesh.colors[I].A == 77 || (Model >= 1 && Model <= 16 && UV.X >= 0 &&
@@ -3332,7 +3364,7 @@ void FDhakaStage::Tick(float Dt)
             if (StreetPass == 40 && ViewIndex < 11)
                 NeighbourStudy(Game, ViewIndex);
             bool LoadingBay = false;
-            if (StreetPass == 46 || StreetPass == 48 || StreetPass == 49 || StreetPass == 50 || StreetPass == 51)
+            if (StreetPass == 46 || StreetPass == 48 || StreetPass == 49 || StreetPass == 50 || StreetPass == 51 || StreetPass == 52)
             {
                 if (PilotTiming)
                 {
@@ -3469,7 +3501,7 @@ void FDhakaStage::Tick(float Dt)
                            View.Name, Number, Game.sim.clock, Game.sim.weather.rain, int32(Game.transport.traffic.size()),
                            C.Position.X, C.Position.Y, C.Position.Z, C.Forward.X, C.Forward.Y, C.Forward.Z);
                 }
-                if (StreetPass != 32 && !Film && !((StreetPass == 46 || StreetPass == 48 || StreetPass == 49 || StreetPass == 50 || StreetPass == 51) && PilotTiming))
+                if (StreetPass != 32 && !Film && !((StreetPass == 46 || StreetPass == 48 || StreetPass == 49 || StreetPass == 50 || StreetPass == 51 || StreetPass == 52) && PilotTiming))
                     FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / File, StreetPass == 45 && View.Shoulder, false);
             }
         }

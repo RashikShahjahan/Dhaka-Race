@@ -284,6 +284,61 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G52 Campus, retail and freight
+
+[Compare the 24 views](../docs/g52/index.html) and [review the evidence and exceptions](../docs/g52/README.md). In play, `-DhakaOriginalShopping` removes the New Market fence, displays and browsing groups. `-DhakaOriginalFreight` removes the two Karwan Bazar loading bays. Use both for the G51 appearance. Only the isolated `-DhakaG52 -DhakaCentralStudy` pass adds the other 15 districts, including the workshop proposals. These switches have no save state.
+
+Build Mac Development Game and Editor. Use `bash build-mac.sh --package` or set `DHAKA_MAC_STAGE` to a strictly signature-verified stage with the new Game executable and G51's unchanged city and cooked files. Run from Unreal in Bash. Use fresh output directories, check free space before each pass and finish builds, native tests and captures before timing. The central suite checks layer combinations, storefront bounds, original prompts and straight approaches. Walks cover the Nilkhet approach, both Karwan Bazar stops and the reserved Indira Road link.
+
+```sh
+set -e
+python3 -B -m unittest discover -s Tests -p 'test_*.py'
+bash test-native.sh
+for suite in --g52 --g51 --g50 --g16 --g49 --g48 --g1 --g10 --g17 --g44 --traffic; do
+    bash test-native.sh "$suite"
+done
+
+out=Saved/CentralReview
+python3 -B capture-g52.py "$out/original" --mode original
+python3 -B capture-g52.py "$out/High-day" --before "$out/original/views.csv"
+python3 -B capture-g52.py "$out/study" --mode study --before "$out/High-day/views.csv"
+python3 -B capture-g52.py "$out/M4-day" --profile M4 --before "$out/High-day/views.csv"
+python3 -B capture-g52.py "$out/High-rain" --weather rain
+python3 -B capture-g52.py "$out/M4-rain" --profile M4 --weather rain --before "$out/High-rain/views.csv"
+for mode in original study; do
+    python3 -B capture-g52.py "$out/M4-$mode" --mode "$mode" --profile M4 --before "$out/M4-day/views.csv"
+done
+
+python3 -B capture-g1.py --shoulders --timing-only --repeat 2 --output "$out/timing"
+python3 -B capture-g1.py --shoulders --timing-only --profile High --condition rain --cpu-workers 3 --repeat 2 --output "$out/loaded"
+for profile in M4 High; do
+    for take in 1 2; do
+        modes="original release"
+        if [ "$take" = 2 ]; then modes="release original"; fi
+        for mode in $modes; do
+            python3 -B capture-g52.py "$out/perf-$profile-$mode-$take" --timing --profile "$profile" --mode "$mode" --before "$out/High-day/views.csv"
+        done
+    done
+done
+for mode in original release; do
+    flags=()
+    if [ "$mode" = original ]; then flags=(--original-central); fi
+    python3 -B capture-g1.py --shoulders --timing-only --profile High --condition rain "${flags[@]}" --output "$out/diag-$mode-rain/run-01"
+done
+for mode in original release; do
+    flags=()
+    if [ "$mode" = original ]; then flags=(--original-central); fi
+    python3 -B capture-g1.py --shoulders --timing-only --profile High --condition rain --gpu-stats "${flags[@]}" --output "$out/prof-$mode-rain/run-01"
+done
+for mode in original release; do
+    flags=()
+    if [ "$mode" = original ]; then flags=(--original-central); fi
+    python3 -B capture-g1.py --shoulders --timing-only --profile High --condition rain --cpu-workers 3 --gpu-stats "${flags[@]}" --output "$out/loaded-profile-$mode-rain/run-01"
+done
+```
+
+For the G52 High rain timing diagnostic repeat, run the first diagnostic loop in reverse order with fresh `run-02` folders. Compare each standard and loaded `frames.csv` with the matching G51 condition, profile and take. Exclude only `ms` and `peak_bytes`. Compare the subset with nonempty `shot` separately. Retain launch failures, first results and repeats. Use frames 13–32 of the first eight 36-frame camera holds for local timing. The eighth view is a control with the workshop absent in both modes. Inspect effects transitions before comparing High captures and repeat in fresh folders if settings differ.
+
 ### G51 Western compounds
 
 [Compare the 19 views](../docs/g51/index.html) and [check local evidence and results](../docs/g51/README.md). In play, `-DhakaOriginalGardens` removes the Dhanmondi walls and `-DhakaOriginalTrading` removes the Mohammadpur tea shop fronts. Use both for the G50 appearance. Only the isolated `-DhakaG51 -DhakaWesternStudy` pass adds the ten other districts, including the seller and unfinished market in Bosila. These switches do not change saves, shops, traffic or pathfinding.

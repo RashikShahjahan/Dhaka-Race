@@ -1,0 +1,3 @@
+launch_utc,profile,condition,pass,signal,elapsed_s,game_log_bytes,frames,stack_context,result
+2027-01-01T09:06:33.9969Z,High,night,standard run-01,SIGSEGV,0.434,0,0,NSRunningApplication activationPolicy / LaunchServices / FMallocAnsi / FLLMTracker::PopTag / RaiseException,retry completed 1576 rows
+2027-01-01T09:14:53.5321Z,High,rain,diagnostic release,SIGSEGV,0.425,0,0,Core Animation transaction flush / FMallocAnsi / FLLMTracker::PopTag / RaiseException,retry completed 1786 rows

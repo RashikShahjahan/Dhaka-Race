@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Campus, retail and freight · Dhaka Life</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#faf4e7;color:#2b2941;font:16px/1.5 system-ui,sans-serif;border-top:7px solid #116354}
+main{max-width:1720px;margin:auto;padding:2.3vw 3vw}
+header,nav,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+h1{font:normal clamp(2.4rem,5vw,4.8rem)/1.05 Georgia,serif;letter-spacing:-.04em;margin:.3rem 0 1.2rem}
+small,label{font-size:.78rem;letter-spacing:.1em;font-weight:700;text-transform:uppercase;color:#116354}
+a{color:#105a50;text-underline-offset:.23em}
+nav{padding:.85rem 0;border-top:1px solid #bcb8aa}
+select,button{font:inherit;color:inherit;padding:.52rem .7rem;border:1px solid #938f85;background:#fffdf6;border-radius:5px;cursor:pointer;max-width:100%}
+button{background:#116354;color:white;border-color:#116354;padding-inline:1rem}
+button:hover{background:#163e39}
+:focus-visible{outline:3px solid #b34518;outline-offset:3px}
+#place{font-weight:600;width:min(24rem,100%)}
+#count{font-variant-numeric:tabular-nums}
+section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+figure{margin:0;min-width:0}
+figcaption{padding:.45rem 0 .7rem}
+figure small{display:block;margin-bottom:.45rem}
+img{width:100%;height:auto;display:block;aspect-ratio:8/5;background:#e3ddca}
+#note{font-size:1.05rem;max-width:76ch;margin:.8rem 0}
+#status{color:#733012;font-weight:600}
+footer{margin-top:1.2rem;padding-top:1rem;border-top:1px solid #bcb8aa;font-size:.88rem}
+@media(max-width:820px){section{grid-template-columns:1fr}main{padding:1.2rem}.row{gap:.5rem}nav{gap:.6rem}}
+</style>
+<main>
+<header><small>Dhaka Life &nbsp; / &nbsp; G52 &nbsp; / &nbsp; Technical review</small><a href="README.md">District decisions</a></header>
+<h1>Campus, retail and freight</h1>
+<nav aria-label="Camera">
+<select id="place" aria-label="Street view"></select>
+<div class="row"><button id="prev">← Previous</button><span id="count" aria-live="polite"></span><button id="next">Next →</button></div>
+</nav>
+<section>
+<figure>
+<figcaption class="row"><label for="left">Compare</label>
+<select id="left">
+<option value="original">G52 off · High</option>
+<option value="M4-original" selected>G52 off · M4 day</option>
+<option value="High-day">Release · High day</option>
+<option value="M4-day">Release · M4 day</option>
+<option value="High-rain">Release · High rain</option>
+</select></figcaption>
+<small id="control"></small>
+<a id="before"><img alt=""></a>
+</figure>
+<figure>
+<figcaption class="row"><label for="right">Against</label>
+<select id="right">
+<option value="High-day">Release · High day</option>
+<option value="study">Study · High day</option>
+<option value="auto" selected>Street or proposal · M4 day</option>
+<option value="M4-day">Release · M4 day</option>
+<option value="M4-study">Study · M4 day</option>
+<option value="High-rain">Release · High rain</option>
+<option value="M4-rain">Release · M4 rain</option>
+</select></figcaption>
+<small id="mode"></small>
+<a id="after"><img alt=""></a>
+</figure>
+</section>
+<p id="note"></p>
+<div id="status" aria-live="polite"></div>
+<footer><span>Open a frame for 1440 × 900. HUD hidden and signs masked. M4 keeps effects fixed. See the camera log for effects changes. Player review is deferred to G59.</span>
+<div class="row"><a href="cameras.csv">Cameras</a><a href="districts.csv">Site counts</a><a href="regional.csv">Timings</a></div></footer>
+<noscript>Enable JavaScript to switch views or open the <a href="README.md">district register</a> for direct image links.</noscript>
+</main>
+<script>
+const views = [
+  ["Nilkhet · Shaded entrance", "Look through the iron fence to the planted strip. The central opening still leads to the tea shop."],
+  ["Nilkhet · Walk west", "Follow the edge of the fence toward the textile row on the same side of the road."],
+  ["New Market · Browsers", "Look between the trees for the striped valance, folded fabric and people facing the stock."],
+  ["New Market · Busy edge", "Compare the passing crowd with shoppers inside the two shop openings. Look back along the row."],
+  ["Karwan Bazar · Loading bay", "Follow the clear aisle between the cart handles on the left and the stepped stacks on the right."],
+  ["Karwan Bazar · Handcart", "At the second market, check the wheel, handles and gap below the raised shutter."],
+  ["Karwan Bazar · Quiet lane", "Look back across the narrower road. How far down the lane can you still read the cart and crates?"],
+  ["Tejgaon · Repair study", "Find the two lift posts. Can you distinguish the open service bay from the market?"],
+  ["Tejgaon Industrial Area · Workshop", "Compare the lift arms and wheel rack with the solid doors on the operating street."],
+  ["Nabisco · Industrial comparison", "The lift tests an alternative use of the recess. The reference factory has a closed entrance."],
+  ["Shahbagh · Planted edge", "Check how the opening between fence panels aligns with the plaza entrance."],
+  ["Ramna · Boundary", "Compare the break in the railings with the gate behind it. The park path provides only partial evidence."],
+  ["Elephant Road · Display", "Look for the change from walking along the road to browsing under cover."],
+  ["Katabon · Textile frontage", "Check the two doorways on either side of the hanging fabric. The trade mix needs a local visit."],
+  ["Hatirpul · Counter", "Look past the street tree to the folds of cloth and the counter beneath."],
+  ["Panthapath · Entrance", "Check whether the planted strip competes with the entrance on this busy edge."],
+  ["Farmgate · Setback", "Compare the space outside the railings. This study leaves the existing walking strip open."],
+  ["Monipuripara · Freight", "Follow the handles toward the shutter. Does the lane have room for deliveries?"],
+  ["Banglamotor · Threshold", "Follow the low base beneath the fence and look for the central entrance."],
+  ["Eskaton · Planting", "Compare the covered planted strip with the older residential entry."],
+  ["Moghbazar · Plaza", "Check how far back the doors appear behind the proposed fence."],
+  ["Indira Road · Approach", "Look along the paving toward the market on the left. The route was held back until the artwork was frozen."],
+  ["Indira Road · Turn", "Face the loading proposal from the walking strip. Check the gap between the cart and the crates."],
+  ["Indira Road · Return", "Look back along the same street. Compare the direction of travel with the first view."]
+]
+const get = id => document.getElementById(id)
+const place = get('place')
+views.forEach(([name],i) => place.add(new Option(String(i+1).padStart(2,'0')+'  ·  '+name,i)))
+function render() {
+  const i = place.selectedIndex
+  const held = i >= 7
+  const mode = held ? 'M4-study' : 'M4-day'
+  for(const [side,id] of [['left','before'],['right','after']]){
+    const select = get(side), link = get(id)
+    const folder = select.value === 'auto' ? mode : select.value
+    const label = Array.from(select.options).find(o => o.value === folder).text
+    get(side === 'left' ? 'control' : 'mode').textContent = label
+    link.href = folder+'/'+String(i+1).padStart(2,'0')+'.jpg'
+    link.firstElementChild.src = link.href
+    link.firstElementChild.alt = views[i][0]+' · '+label
+  }
+  get('count').textContent = (i+1)+' / '+views.length
+  get('note').textContent = views[i][1]
+  get('status').textContent = held ? (get('right').value === 'auto' || get('right').value.includes('study') ?
+    'Study only. Normal play keeps the existing street.' :
+    'The release retains the existing street. Choose Study on the right to inspect the proposal.') :
+    'Playable. See the district register for the evidence behind this change.'
+  location.hash = String(i+1)
+}
+function fromHash() {
+  const n = Number(location.hash.slice(1))
+  place.selectedIndex = Number.isInteger(n) && n>=1 && n<=views.length ? n-1 : 0
+  render()
+}
+function move(step){place.selectedIndex=(place.selectedIndex+step+views.length)%views.length;render()}
+get('next').onclick=()=>move(1)
+get('prev').onclick=()=>move(-1)
+for(const id of ['place','left','right']) get(id).onchange=render
+window.onhashchange=fromHash
+fromHash()
+</script>
+</html>

@@ -4,6 +4,7 @@
 #include "HistoricCore.h"
 #include "Northwest.h"
 #include "Western.h"
+#include "Central.h"
 #include "Monsoon.h"
 #include "Match.h"
 #include <memory>
@@ -147,6 +148,7 @@ struct Scene
     HistoricCore::Pass historic{};
     Northwest::Pass northwest{};
     Western::Pass western{};
+    Central::Pass central{};
     bool originalEdges = false; // G38 capture comparison
     void refreshWalkers();
     vector<StreetGroup> streetGroups{};

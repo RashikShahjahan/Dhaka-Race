@@ -129,6 +129,7 @@ void Scene::fitStreetLife()
     historic.fit(city);
     northwest.fit(city);
     western.fit(city);
+    central.fit(city);
     streetGroups.clear();
     stopGroups.clear();
     stopRoute.clear();

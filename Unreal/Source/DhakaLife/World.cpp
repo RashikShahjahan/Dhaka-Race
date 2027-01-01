@@ -552,6 +552,148 @@ Mesh stripedCanopy(const StreetProfile& profile)
 
 // The existing lobby or shop is drawn inside this shell. Its centre
 // stays on the original interaction axis. Local -Z faces the pavement.
+// Model-space sockets. Keep the front at -7.5 and the two original
+// textile door axes intact. All stock sits behind the collision line.
+Mesh centralFront(int id, float h)
+{
+    using namespace Palette;
+    Mesh m;
+    m.size = {15,h,15};
+    const bool garden = id == Central::Fence, cloth = id == Central::Fabrics;
+    const bool repair = id == Central::Repair;
+    appendBox(m, {-7.5f,0,-7.5f}, 15,.1f,15,0x977766,72);
+    appendBox(m, {-7.5f,h-.18f,-7.5f}, 15,.18f,15,garden ? Bottle : Cream,72);
+    appendBox(m, {-7.49f,.1f,-1.35f}, 14.98f,h-.28f,8.84f,0x514645,72);
+    for (float hand : {-1.f,1.f})
+    {
+        appendBox(m, {hand*7.34f-.14f,.1f,-7.38f}, .28f,h-.28f,6.05f,garden ? Chai : 0x80746c,72);
+        if (garden)
+        {
+            const float left = hand < 0 ? -7.2f : 2.2f;
+            appendBox(m, {left,.1f,-7.45f}, 5,.49f,.48f,0xbf694e,72);
+            appendBox(m, {left,.59f,-7.49f}, 5,.11f,.58f,Cream,72);
+            for (float y : {.81f,1.89f})
+                appendBox(m, {left,y,-7.25f}, 5,.065f,.07f,Bottle,71);
+            for (int n = 0; n <= 16; ++n)
+                appendBox(m, {left+n*.305f,.7f,-7.29f}, .046f,1.39f,.06f,Ink,71);
+            // Layered, lobed tree crowns above the iron fence.
+            for (float x : {left+1.16f,left+3.71f})
+            {
+                appendBox(m, {x-.13f,.1f,-6.32f}, .26f,2.53f,.25f,0x654439);
+                // Fold broad leaves along the midrib and drop their tips
+                // over the rails. A darker lower tier makes the shade read.
+                for (int n = 0; n < 26; ++n)
+                {
+                    float a = 2.4f*n+x;
+                    V3 dir{std::sin(a),0,std::cos(a)}, side{dir.Z,0,-dir.X};
+                    V3 base{x,2.29f+.026f*n,-6.21f};
+                    V3 tip = base+dir*1.13f+V3{0,.3f*std::sin(3*a)-.19f,0};
+                    V3 ridge = base+dir*.53f+V3{0,.42f,0};
+                    auto start = int(m.verts.size());
+                    for (V3 v : {base,ridge+side*.43f,ridge+V3{0,.07f,0},ridge-side*.43f,tip})
+                    {
+                        m.verts.push_back(v);
+                        m.normals.push_back(dir*.6f+V3{0,.8f,0});
+                        m.colors.push_back(rgb(n < 9 ? Bottle : n%3 ? Leaf : n%2 ? Jade : Lime));
+                        m.uv.push_back({-2,0});
+                    }
+                    for (int k : {0,1,2,0,2,3,1,4,2,2,4,3}) m.tris.push_back(start+k);
+                }
+            }
+        }
+    }
+    if (garden) return m;
+    if (cloth)
+    {
+        constexpr int dyes[] = {Hibiscus, Mango, Peacock, Lilac, Plum, Jade, Saffron};
+        for (int n = 0; n < 18; ++n)
+        {
+            const float x = -7.2f+.8f*n;
+            const int shade = n%3 ? Hibiscus : Butter;
+            appendBox(m, {x,3.04f,-7.48f}, .8f,.09f,5.4f,shade);
+            appendBox(m, {x,2.83f-.08f*(n%2),-7.48f}, .8f,.3f,.055f,shade);
+        }
+        // Draped lengths with a folded edge and two woven borders.
+        for (float centre : {-5.93f,0.f,5.93f})
+        {
+            appendBox(m, {centre-1.25f,2.61f,-5.27f}, 2.5f,.06f,.07f,Ink,71);
+            appendBox(m, {centre-1.24f,.1f,-6.13f}, 2.48f,.62f,1.15f,Chai);
+            for (int n = 0; n < 4; ++n)
+            {
+                float x = centre-1.2f+n*.6f, bottom = 1.02f+.11f*(n%3);
+                int k = int(centre+6)+n;
+                appendBox(m, {x,bottom,-5.33f}, .57f,2.61f-bottom,.07f,dyes[k%7]);
+                appendBox(m, {x,bottom,-5.4f}, .09f,2.61f-bottom,.07f,dyes[k%7]);
+                for (float dy : {.09f,.18f})
+                    appendBox(m, {x,bottom+dy,-5.42f}, .57f,.04f,.03f,Butter);
+                for (int i = 0; i <= k%3; ++i)
+                    appendBox(m, {x,.72f+.084f*i,-6.08f}, .55f,.08f,.6f,dyes[(k+i+3)%7]);
+            }
+        }
+        return m;
+    }
+    // A raised shutter and two inset tracks lead away from the kerb.
+    for (int n = 0; n < 6; ++n)
+        appendBox(m, {-7.2f,h-.33f-.145f*n,-6.98f}, 14.4f,.13f,.15f,repair ? River : Peacock,71);
+    for (float x : {-1.98f,1.98f})
+        appendBox(m, {x,.1f,-7.41f}, .16f,.02f,4.89f,Butter);
+    auto wheel = [&](float x, float y, float z, float radius)
+    {
+        // Rotate short tread blocks and spokes about the axle.
+        for (int i = 0; i < 16; ++i)
+        {
+            float a = i*.39269908f, c = std::cos(a), s = std::sin(a);
+            auto first = m.verts.size();
+            appendBox(m, {x-.08f,radius*.8f,-radius*.2f}, .16f,radius*.2f,radius*.4f,Ink);
+            if (i%2 == 0) appendBox(m, {x-.024f,0,-.018f}, .048f,radius*.84f,.036f,0xc2b7a2,71);
+            auto rotate = [&](V3 v) { return V3{v.X,c*v.Y-s*v.Z,s*v.Y+c*v.Z}; };
+            for (size_t j = first; j < m.verts.size(); ++j)
+            {
+                m.verts[j] = rotate(m.verts[j])+V3{0,y,z};
+                m.normals[j] = rotate(m.normals[j]);
+            }
+        }
+    };
+    if (repair)
+    {
+        // Workshop proposal only. Twin lift posts, arms and a wheel rack.
+        for (float hand : {-1.f,1.f})
+        {
+            float x = hand*3.28f;
+            appendBox(m, {x-.24f,.1f,-5.75f}, .48f,3.96f,.57f,River,71);
+            appendBox(m, {x-.33f,.65f,-5.79f}, .66f,.62f,.66f,Ink,71);
+            for (float z : {-6.26f,-5.08f})
+                appendBox(m, {std::min(x,hand*2.16f),.75f,z}, 1.12f,.18f,.88f,Mango,71);
+        }
+        appendBox(m, {-6.9f,.1f,-6.1f}, 2.35f,.93f,1.37f,Hibiscus);
+        for (int j = 0; j < 3; ++j) wheel(4.6f+.76f*j,.84f,-5.68f,.72f);
+        return m;
+    }
+    auto crate = [&](float x, float y, float z, int tint)
+    {
+        appendBox(m, {x,y,z}, 1.26f,.58f,.96f,tint);
+        for (float dy : {.05f,.47f})
+            appendBox(m, {x-.035f,y+dy,z-.04f}, 1.33f,.08f,1.04f,0xe6c282);
+        appendBox(m, {x+.41f,y+.29f,z-.012f}, .44f,.11f,.02f,Ink);
+    };
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 4-i; ++j)
+            crate(2.59f+1.45f*i,.1f+.59f*j,-4.95f-.87f*i,(i+j)%2 ? Chai : Saffron);
+    // Handcart faces into the bay. Handles point back to the street.
+    for (float x : {-5.53f,-3.37f})
+    {
+        wheel(x,.68f,-5.07f,.57f);
+        appendBox(m, {x-.075f,.8f,-7.43f}, .15f,.17f,3.92f,Bottle,71);
+        appendBox(m, {x-.09f,.78f,-7.45f}, .18f,.2f,.48f,Chai);
+        appendBox(m, {x-.08f,.1f,-6.29f}, .16f,.7f,.15f,Bottle,71);
+    }
+    appendBox(m, {-5.43f,.87f,-6.27f}, 1.96f,.17f,2.48f,Chai);
+    appendBox(m, {-5.74f,.62f,-5.13f}, 2.58f,.12f,.12f,Ink,71);
+    crate(-5.08f,1.04f,-5.97f,Jade);
+    crate(-5.08f,1.04f,-4.89f,Peacock);
+    return m;
+}
+
 Mesh westernFront(int id)
 {
     using namespace Palette;
@@ -1146,6 +1288,45 @@ Mesh signalHead(int lit)
     return mesh;
 }
 } // namespace
+
+void Central::Pass::fit(City& city)
+{
+    fronts.clear();
+    if (!shopping && !freight) return;
+    vector<Area> areas;
+    for (const auto& p : city.places) areas.push_back(area(p.name));
+    for (int j = 0; j < int(city.buildings.size()); ++j)
+    {
+        const auto& s = city.sites[j];
+        const auto plan = city.buildings[j];
+        if (!study && s.model != 4 && s.model != 5 && s.model != 7) continue;
+        if (!plan.floors || plan.minaret() || plan.course == BuildingPlan::Construction ||
+            city.localStops.count(j) || city.apartmentGates.count(j) || city.shopHouses.count(j)) continue;
+        int district = city.nearestDistrict(s.point);
+        if (district < 0) continue;
+        const auto use = areas[district];
+        int id = 0;
+        if (use == Area::Nilkhet && shopping)
+        {
+            // The tea stop and both textile fronts share the same side
+            // of the Nilkhet approach. Do not fence other tea shops.
+            if (s.model == 5 && (s.point - V2{-1391.57f,7494.75f}*Units).length() < 16*Units) id = Fence;
+            if (s.model == 4 && (s.point-city.places[district].spawn).length() < 320*Units) id = Fabrics;
+        }
+        if (use == Area::Wholesale && freight && s.model == 7) id = Loading;
+        if (study && use == Area::Workshop && freight && s.model >= 14 && s.model <= 16) id = Repair;
+        if (study && use == Area::Study)
+        {
+            if (shopping && s.model == 4) id = Fabrics;
+            if (shopping && (s.model == 9 || (s.model >= 11 && s.model <= 13))) id = Fence;
+            if (freight && s.model == 7) id = Loading;
+        }
+        if (!id || !HistoricCore::frontage(city,s)) continue;
+        if (!city.meshes.contains(id))
+            city.meshes.emplace(id, centralFront(id,city.meshes.at(id == Fence ? 5 : s.model).size.Y));
+        fronts.emplace(j,id);
+    }
+}
 
 void Western::Pass::fit(City& city)
 {
@@ -2089,6 +2270,24 @@ void Scene::street()
                         float cutoff = 235 + float(s.treeSeed() % 36);
                         drawBuilding(s, city.buildings[j], city.siteDetail[j], pixels,
                                      !wide && pixels >= cutoff && range < 14, j);
+                        // These shoppers stay inside the solid shop volume.
+                        // They contribute no sidewalk obstacles or prompts.
+                        if (!wide && serving && pixels >= cutoff && s.model == 4 &&
+                            central.fronts.contains(j) && central.fronts.at(j) == Central::Fabrics)
+                        {
+                            auto f = forward(s.yaw);
+                            const auto plan = city.buildings[j];
+                            float step = s.h*.1f/(3.6f+3.2f*plan.floors+city.meshes.at(plan.roof()).size.Y);
+                            for (int i = 0; i < 3; ++i)
+                            {
+                                const int seed = s.shopSeed()+7*i;
+                                constexpr float side[] = {-3.89f,-2.14f,3.87f};
+                                V2 pos = s.point - f*(s.d*.42f) + f.side()*(side[i]*s.w/15);
+                                actor({Role::Shop, 2*int(city.sites.size())+3*j+i}, outfits[seed%16],
+                                      at(pos,step), s.yaw+(i == 0 ? -55 : 55), streetActorScale(seed),
+                                      i == 1 ? Clip::Idle : Clip::Browse);
+                            }
+                        }
                         // Camera study only. Pose a seller in the recess
                         // between the original market and its produce trays.
                         if (western.study && !wide && pixels >= cutoff && western.fronts.contains(j) &&
@@ -2681,9 +2880,20 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
         house = row->second;
     const int shop = s.model + (level ? 600 + level * 100 : 0);
     const auto west = western.fronts.find(site);
-    const int shell = west != western.fronts.end() ? west->second : house ? house : gate;
+    const auto centralLot = central.fronts.find(site);
+    const int inset = centralLot == central.fronts.end() ? 0 : centralLot->second;
+    const int shell = inset ? inset : west != western.fronts.end() ? west->second : house ? house : gate;
+    if (inset) scale.Y *= base / city.meshes.at(inset).size.Y;
     auto groundFloor = draw(shell ? shell : shop, at(s.point), s.yaw, scale);
     draws.back().Texture = shell ? Frontage : s.model;
+    if (inset)
+    {
+        // Preserve the two shop axes on the textile row and leave the
+        // original address visible behind the cart or the gate.
+        float width = inset == Central::Fence ? .29f : .94f;
+        draw(shop, groundFloor.Origin - groundFloor.Z*.68f, s.yaw,
+             {scale.X*width, unit*.90f, scale.Z*.32f}).Texture = s.model;
+    }
     if (west != western.fronts.end())
     {
         // Reuse the named entrance, signs and stock at all three levels.
@@ -2750,7 +2960,7 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
         V2 corner = s.point + f.side() * (.31f * s.w) - f * (.31f * s.d);
         draw(Minaret, at(corner, deck * unit), s.yaw).Texture = Frontage;
     }
-    if (house || west != western.fronts.end())
+    if (inset || house || west != western.fronts.end())
         return; // stocked openings, gates and shutters are already fitted
     if (pixels >= 125 && northwest.screened.count(site))
     {
