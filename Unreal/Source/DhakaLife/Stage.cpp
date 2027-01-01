@@ -157,6 +157,7 @@ void FDhakaStage::ReadGeometry(int32 Id)
     // same closing fade as the display bulbs, away from the street lamps.
     const int32 StreetModel = Dhaka::streetModel(Id);
     const bool Display = (StreetModel >= 1 && StreetModel <= 7) ||
+                         (Id >= Dhaka::HistoricCore::Tray && Id <= Dhaka::HistoricCore::Rack) ||
                          (Id >= Dhaka::FirstShopWindow && Id <= Dhaka::LastCounter);
     for (auto C : Source.colors)
     {

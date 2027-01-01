@@ -1,0 +1,4 @@
+series,take,profile,condition,frame,leg,ms
+G49 loaded,run-02,High,rain,951,board,71.997
+G49 diagnostic original rain,run-01,High,rain,1774,done,81.5284
+G49 diagnostic release rain,run-01,High,rain,1774,done,67.8844

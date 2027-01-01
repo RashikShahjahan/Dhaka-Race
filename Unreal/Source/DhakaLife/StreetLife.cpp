@@ -126,6 +126,7 @@ void EasternHomes::Pass::fit(const City& city)
 void Scene::fitStreetLife()
 {
     eastern.fit(city);
+    historic.fit(city);
     streetGroups.clear();
     stopGroups.clear();
     stopRoute.clear();

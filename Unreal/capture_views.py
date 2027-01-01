@@ -20,6 +20,56 @@ DISTRICTS = ('Old Dhaka', 'Gulshan', 'Mirpur', 'Dhanmondi', 'Sadarghat', 'Banasr
 VIEWS = {36: 'Close-up', 46: 'Street', 76: 'Across the road', 106: 'Roofline'}
 
 
+def regional_pass(description, title, series, views, original, study, *, g35=False):
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument('output', type=Path)
+    parser.add_argument('--profile', choices=('High', 'M4'), default='High')
+    parser.add_argument('--weather', choices=('day', 'rain'), default='day')
+    parser.add_argument('--mode', choices=('release', 'study', 'original') + (('g35',) if g35 else ()), default='release')
+    parser.add_argument('--timing', action='store_true', help='Measure the first eight views without screenshots')
+    parser.add_argument('--before', type=Path, help='Matched views.csv from a control run')
+    args = parser.parse_args()
+    root = args.output
+    root.mkdir(parents=True)
+    CONTAINER.mkdir(parents=True, exist_ok=True)
+    tools = runpy.run_path(str(Path(__file__).with_name('capture-g19.py')))
+    build_id = tools['build_id']
+    build = build_id()
+    if args.mode == 'g35':
+        series = 'G46'
+    shots = {f'{series}-{i:02d}': name for i, name in enumerate(views, 1)}
+    flags = [f'-Dhaka{series}', f'-DhakaG1={args.weather}', '-DhakaHideSigns']
+    if args.mode == 'original':
+        flags.extend(original)
+    if args.mode == 'study':
+        flags.append(study)
+    if args.timing:
+        flags.extend(('-DhakaPilotTiming', '-csvGpuStats', '-csvCaptureFrames=320', '-csvCompression=0'))
+    capture(root, 'views', flags, {} if args.timing else shots, args.profile, engine_csv=args.timing)
+    labels = district_records(root/'views.log', shots, series)
+    with (root/'views.csv').open() as stream:
+        rows = list(csv.DictReader(stream))
+    for i, row in enumerate(rows, 1):
+        if int(row['frame']) != i or int(row['minute']) != (67210 if args.weather == 'rain' else 480):
+            raise ValueError(f'Unexpected clock or order in view {i}')
+        if (float(row['rain']) >= .7) != (args.weather == 'rain'):
+            raise ValueError(f'Unexpected rain in view {i}')
+    if args.before:
+        with args.before.open() as stream:
+            if rows != list(csv.DictReader(stream)):
+                raise ValueError('Camera, clock, weather or traffic differs from the control')
+    if args.timing:
+        pilot = runpy.run_path(str(Path(__file__).with_name('capture-g47.py')))
+        checks = dict(enumerate(views[:8], 1))
+        data = pilot['read_profile'](root/'engine.csv', tools['G1']['percentiles'], checks=checks)
+        (root/'timing.json').write_text(json.dumps(data, indent=2) + '\n')
+    else:
+        gallery(root, [(title, 'views', shots)], labels, args.profile, args.mode)
+    if build_id() != build:
+        raise ValueError('Package changed during capture')
+    (root/'build.json').write_text(json.dumps(build, indent=2) + '\n')
+
+
 def district_records(log, identity=None, series='G15'):
     rows = {}
     cameras = []
@@ -81,14 +131,14 @@ def capture(out, name, flags, shots, profile='High', *, engine_csv=False):
                                          '-DhakaG11', '-DhakaG12', '-DhakaG13', '-DhakaG14', '-DhakaG15', '-DhakaG16',
                                          '-DhakaG17', '-DhakaG18', '-DhakaG22', '-DhakaG30', '-DhakaG31', '-DhakaG32',
                                          '-DhakaG37', '-DhakaG38', '-DhakaG39', '-DhakaG40', '-DhakaG41', '-DhakaG42',
-                                         '-DhakaG43', '-DhakaG44', '-DhakaG45', '-DhakaG46', '-DhakaG48')):
+                                         '-DhakaG43', '-DhakaG44', '-DhakaG45', '-DhakaG46', '-DhakaG48', '-DhakaG49')):
             if any(Path(userdir).rglob('*.sav')):
                 raise ValueError(f'Preview wrote a save. See {log}')
         if '-DhakaG8Motion' in flags:
             shots = [f'Motion/{path.stem}' for path in sorted((Path(userdir) / 'Saved/Motion').glob('Frame-*.png'))]
         if engine_csv:
             profiles = list((Path(userdir) / 'Saved/Profiling/CSV').glob('Profile*.csv'))
-            if len(profiles) != 1 or list((Path(userdir) / 'Saved').glob('G4[68]-*.png')):
+            if len(profiles) != 1 or list((Path(userdir) / 'Saved').glob('G4[689]-*.png')):
                 raise ValueError(f'Expected one timing CSV and no street screenshots in {log}')
             shutil.move(profiles[0], out / 'engine.csv')
         for shot in shots:

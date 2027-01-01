@@ -3689,7 +3689,7 @@ static void validateDistrictBays(Game& g)
         auto eastern = scene.eastern.lots.find(int(j));
         int gate = eastern == scene.eastern.lots.end() ? 0 : eastern->second.gate;
         int expected = plan.minaret() || plan.course >= BuildingPlan::Construction || gate ||
-                       city.apartmentGates.count(j) || city.shopHouses.count(j)
+                       city.apartmentGates.count(j) || city.shopHouses.count(j) || scene.historic.fronts.count(int(j))
                        ? 0 : area.fitting(s.treeSeed());
         V2 f = forward(s.yaw);
         auto check = [&](V2 direction, bool near)

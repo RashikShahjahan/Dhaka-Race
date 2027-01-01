@@ -112,6 +112,41 @@ class CaptureTest(unittest.TestCase):
                     compare()
                     self.assertTrue((Path(folder) / 'gallery/build.json').is_file())
 
+    def test_regional_pass_keeps_proposals_and_controls_separate(self):
+        def record(root, name, flags, shots, profile, *, engine_csv):
+            self.assertFalse(engine_csv)
+            self.assertIn('-DhakaHideSigns', flags)
+            self.assertIn('-Dhaka' + series, flags)
+            self.assertEqual('original' == mode, originals.issubset(flags))
+            self.assertEqual('study' == mode, study in flags)
+            self.assertEqual(list(shots), [f'{series}-{i:02}' for i in range(1, len(shots)+1)])
+            lines = [f'District {view} frame {i} minute 480 rain 0 traffic 9 eye 1 2 3 forward 1 0 0\n'
+                     for i, view in enumerate(shots.values(), 1)]
+            if changed:
+                lines[-1] = lines[-1].replace('traffic 9', 'traffic 8')
+            (root / 'views.log').write_text(''.join(lines))
+
+        for script, series, layers, study in (
+                ('capture-g48.py', 'G46', ('Homes', 'Plots'), '-DhakaEasternStudy'),
+                ('capture-g48.py', 'G48', ('Homes', 'Plots'), '-DhakaEasternStudy'),
+                ('capture-g49.py', 'G49', ('Lanes', 'Workshops'), '-DhakaHistoricStudy')):
+            originals = {'-DhakaOriginal' + layer for layer in layers}
+            with TemporaryDirectory() as tmp, patch('capture_views.CONTAINER', Path(tmp)), \
+                    patch('capture_views.capture', record), patch('capture_views.gallery'), \
+                    patch('capture_views.runpy', run_path=Mock(return_value={'build_id': lambda: {}})):
+                modes = ['g35'] if series == 'G46' else ['original', 'release', 'study', 'study']
+                for i, mode in enumerate(modes):
+                    changed = i == 3
+                    args = [script, str(Path(tmp)/str(i)), '--mode', mode]
+                    if i:
+                        args.extend(('--before', str(Path(tmp)/'0/views.csv')))
+                    with patch.object(sys, 'argv', args):
+                        if changed:
+                            with self.assertRaisesRegex(ValueError, 'differs from the control'):
+                                runpy.run_path(str(capture['ROOT']/script), run_name='__main__')
+                        else:
+                            runpy.run_path(str(capture['ROOT']/script), run_name='__main__')
+
     def test_crowd_takes_include_school_and_evening_tea_with_traffic(self):
         with TemporaryDirectory() as folder:
             log = Path(folder) / 'crowd.log'
@@ -548,6 +583,8 @@ class CaptureTest(unittest.TestCase):
                 self.assertEqual('-DhakaOriginals' in command, originals)
                 self.assertNotIn('-DhakaOriginalHomes', command)
                 self.assertNotIn('-DhakaOriginalPlots', command)
+                self.assertNotIn('-DhakaOriginalLanes', command)
+                self.assertNotIn('-DhakaOriginalWorkshops', command)
                 self.assertIn('-DhakaShoulders', command)
                 self.assertNotIn('-DhakaFullPoses', command)
                 self.assertFalse(any(arg.startswith('-csv') for arg in command))
@@ -558,6 +595,13 @@ class CaptureTest(unittest.TestCase):
             self.assertIn('-DhakaOriginalHomes', command)
             self.assertIn('-DhakaOriginalPlots', command)
             self.assertNotIn('-DhakaOriginals', command)
+
+            capture['capture'](Path(tmp) / 'historic', 'M4', 'day', original_historic=True)
+            command = run.call_args.args[0]
+            self.assertIn('-DhakaOriginalLanes', command)
+            self.assertIn('-DhakaOriginalWorkshops', command)
+            self.assertNotIn('-DhakaOriginalHomes', command)
+            self.assertNotIn('-DhakaOriginalPlots', command)
 
     def test_walker_profile(self):
         with TemporaryDirectory() as tmp:

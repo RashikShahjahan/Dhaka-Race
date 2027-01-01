@@ -1,6 +1,7 @@
 #pragma once
 #include "Walking.h"
 #include "EasternHomes.h"
+#include "HistoricCore.h"
 #include "Monsoon.h"
 #include "Match.h"
 #include <memory>
@@ -141,6 +142,7 @@ struct Scene
     int crowdMinute = -1, crowdX = 0, crowdY = 0;
     bool originalUtilities = false; // G39 capture comparison
     EasternHomes::Pass eastern{};
+    HistoricCore::Pass historic{};
     bool originalEdges = false; // G38 capture comparison
     void refreshWalkers();
     vector<StreetGroup> streetGroups{};

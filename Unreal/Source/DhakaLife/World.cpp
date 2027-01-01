@@ -550,6 +550,102 @@ Mesh stripedCanopy(const StreetProfile& profile)
     return mesh;
 }
 
+// Keep the two sign and stock sockets in market.py at x = +/-4.51.
+// Both designs fill the existing shell, including the threshold.
+Mesh historicShop(const City& city, int module)
+{
+    using namespace Palette;
+    if (module == HistoricCore::Tray || module == HistoricCore::Rail)
+    {
+        const bool rail = module == HistoricCore::Rail;
+        Mesh m = city.meshes.at(rail ? LaneFold : LaneShutter);
+        for (float hand : {-1.f, 1.f})
+        {
+            // Shallow divided trays on the face of each counter. Leave
+            // the original seller's wares and the overhead blade clear.
+            float x = hand*4.765f;
+            appendBox(m, {x-1.79f,.73f,-7.45f}, 3.58f,.06f,.28f, Chai, WoodFinish);
+            for (int i = 0; i < 9; ++i)
+            {
+                float left = x-1.76f+.395f*i;
+                int tint = i%3 == 1 ? Butter : rail ? Coral : Jade;
+                appendBox(m, {left,.79f,-7.42f}, .34f,.06f+.045f*(i%2),.16f,tint);
+                appendBox(m, {left,.77f,-7.46f}, .34f,.038f,.05f,Mango,BrassFinish);
+            }
+            // Pendants beneath the shade, set back from its valance.
+            for (int i = -1; i <= 1; ++i)
+            {
+                float a = x + i*1.39f, y = 2.18f + (rail && i ? .12f : 0);
+                appendBox(m, {a-.022f,y,-6.78f}, .044f,.53f,.044f,Ink);
+                appendBox(m, {a-.15f,y,-6.9f}, .30f,.08f,.28f,rail ? Mango : Hibiscus);
+                appendBox(m, {a-.077f,y-.12f,-6.84f}, .154f,.12f,.15f,Butter,0);
+            }
+        }
+        return m;
+    }
+
+    // Wide lintel, narrow folding gate and two open work bays. Draw the
+    // rear stock wall back from the counter without moving the shop door.
+    const bool rack = module == HistoricCore::Rack;
+    Mesh m;
+    m.size = {15,3.6f,15};
+    const int paint = rack ? River : Bottle, trim = rack ? Papaya : Butter;
+    appendBox(m, {-7.5f,0,-7.5f}, 15,.19f,15,Chai);
+    appendBox(m, {-7.49f,.19f,-2.8f}, 14.98f,2.6f,10.29f, Cream);
+    appendBox(m, {-7.49f,2.76f,-7.46f}, 14.98f,.84f,14.95f,paint);
+    appendBox(m, {-7.5f,3.48f,-7.49f}, 15,.10f,.14f,trim);
+    appendBox(m, {-1.49f,.19f,-7.08f}, 2.98f,2.57f,4.3f,Ink);
+    for (int i = 0; i < 12; ++i)
+        appendBox(m, {-1.45f+i*.25f,.2f,-7.19f}, .075f,2.54f,.14f,Peacock);
+    for (int row = 0; row < 3; ++row)
+        for (int i = 0; i < 6; ++i)
+            for (float sign : {-1.f,1.f})
+            {
+                float x = -1.485f+.49f*i, y = .25f+.81f*row;
+                int start = int(m.verts.size());
+                for (V2 p : {V2{0,0}, V2{.063f,0}, V2{.49f,.78f}, V2{.427f,.78f}})
+                {
+                    m.verts.push_back({sign*(x+p.X),y+p.Y,-7.21f+.01f*sign});
+                    m.normals.push_back({0,0,-1});
+                    m.colors.push_back(rgb(trim, BrassFinish));
+                    m.uv.push_back({-2,0});
+                }
+                for (int k : {0,1,2,0,2,3}) m.tris.push_back(start+k);
+            }
+    for (float hand : {-1.f,1.f})
+    {
+        float x = hand*4.51f;
+        for (float jamb : {1.64f,7.3f})
+            appendBox(m, {hand*jamb-.18f,.19f,-7.47f}, .36f,2.57f,4.71f,trim);
+        appendBox(m, {x-2.62f,.19f,-2.89f}, 5.24f,2.57f,.1f,Ink);
+        // Continuous rails lead the eye from the bench to the back room.
+        for (float side : {-1.f,1.f})
+            appendBox(m, {x+side*2.52f-.06f,2.45f,-7.38f}, .12f,.21f,4.56f,paint);
+        for (float z : {-6.f,-3.8f})
+            appendBox(m, {x-1.59f,2.67f,z}, 3.18f,.10f,.13f,Cream,0);
+        for (int row = 0; row < 3; ++row)
+        {
+            float y = .54f+row*.63f;
+            appendBox(m, {x-2.52f,y,-3.46f}, 5.04f,.08f,.59f,Chai,WoodFinish);
+            for (int i = 0; i < 6; ++i)
+                appendBox(m, {x-2.43f+i*.83f,y+.08f,-3.4f}, .71f,.27f+.11f*((row+i)%3),.45f,
+                          (row+i)%2 ? trim : Coral);
+        }
+        float side = rack ? hand : -hand;
+        for (int i = 0; i < 5; ++i)
+        {
+            float z = -5.94f+i*.48f;
+            appendBox(m, {x+side*2.26f-.13f,.19f,z}, .26f,1.42f+.19f*(i%4),.32f,
+                      i%2 ? Saffron : Sky);
+        }
+        for (float dx : {-1.99f,1.85f})
+            appendBox(m, {x+dx,.19f,-7.07f}, .14f,.72f,.61f,paint);
+        appendBox(m, {x-2.1f,.86f,-7.24f}, 4.2f,.11f,.99f,Chai,WoodFinish);
+        appendBox(m, {x-2.05f,.73f,-7.21f}, 4.1f,.14f,.12f,trim);
+    }
+    return m;
+}
+
 Mesh lantern()
 {
     Mesh m;
@@ -807,6 +903,55 @@ Mesh signalHead(int lit)
     return mesh;
 }
 } // namespace
+
+void HistoricCore::Pass::fit(City& city)
+{
+    fronts.clear();
+    if (!lanes && !workshops) return;
+    vector<Area> areas;
+    for (const auto& p : city.places) areas.push_back(area(p.name));
+    std::map<std::pair<int, const Street*>, vector<int>> rows;
+    for (int j = 0; j < int(city.buildings.size()); ++j)
+    {
+        const auto& s = city.sites[j];
+        const auto plan = city.buildings[j];
+        if (s.model < 1 || s.model > 4 || !plan.floors || plan.minaret() ||
+            plan.course >= BuildingPlan::Construction || city.localStops.count(j) ||
+            city.shopHouses.count(j) || city.apartmentGates.count(j)) continue;
+        int district = city.nearestDistrict(s.point);
+        if (district < 0) continue;
+        Area use = areas[district];
+        if (use == Area::Outside || (use == Area::Study && !study)) continue;
+        if (const auto* road = frontage(city, s))
+            rows[{district, road}].push_back(j);
+    }
+    for (const auto& [key, lots] : rows)
+    {
+        const auto use = areas[key.first];
+        const auto& road = *key.second;
+        const bool wide = road.divided || road.width > .48f;
+        const bool work = use == Area::Workshop || (use == Area::Study && wide);
+        if (lots.size() < 2 || (work ? !workshops : !lanes)) continue;
+        if (wide && !work && use != Area::Shutter) continue;
+        for (int j : lots)
+        {
+            // A long link can contain unrelated shops at opposite ends.
+            const auto& s = city.sites[j];
+            if (std::none_of(lots.begin(), lots.end(), [&](int other) {
+                return other != j && std::abs((city.sites[other].point - s.point).dot(road.along)) < 44*Units;
+            })) continue;
+            bool alternate = (s.treeSeed() & 8) != 0;
+            int id = work ? (alternate ? Bench : Rack) : (alternate ? Tray : Rail);
+            if (use == Area::Folding) id = LaneFold;
+            if (use == Area::Shutter) id = wide ? MarketApproach : LaneShutter;
+            // Stage::ReadGeometry releases the original CPU vertices.
+            // Copy the lane shell now, before any renderer can upload it.
+            if (!city.meshes.contains(id))
+                city.meshes.emplace(id, historicShop(city, id));
+            fronts.emplace(j, id);
+        }
+    }
+}
 
 #include "VehicleArt.inl"
 
@@ -2154,7 +2299,9 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
     const auto* detail = fitted == eastern.lots.end() ? nullptr : &fitted->second;
     const int gate = entry != city.apartmentGates.end() ? entry->second : detail ? detail->gate : 0;
     const auto market = city.shopHouses.find(site);
-    const int house = market == city.shopHouses.end() ? 0 : market->second;
+    int house = market == city.shopHouses.end() ? 0 : market->second;
+    if (auto row = historic.fronts.find(site); row != historic.fronts.end())
+        house = row->second;
     const int shop = s.model + (level ? 600 + level * 100 : 0);
     auto groundFloor = draw(house ? house : gate ? gate : shop, at(s.point), s.yaw, scale);
     draws.back().Texture = (house || gate) ? Frontage : s.model;
@@ -2193,8 +2340,8 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
         }
         // The first gallery meets the shop lintel. All higher floors
         // retain their district rhythm, setback, roof and weathering.
-        if (!i && house && house != MarketApproach)
-            part(house == LaneFold ? GalleryWood : GalleryIron, y, width);
+        if (!i && house && house != MarketApproach && house != HistoricCore::Bench && house != HistoricCore::Rack)
+            part(house == LaneFold || house == HistoricCore::Rail ? GalleryWood : GalleryIron, y, width);
         else
             part(plan.row(level, i), y, width);
     }

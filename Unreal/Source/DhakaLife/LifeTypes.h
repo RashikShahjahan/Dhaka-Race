@@ -314,13 +314,15 @@ constexpr int SetbackSlab = 881;
 constexpr int FirstGate = 484, BalconyCage = 496, BalconyCloth = 497;
 constexpr int CounterShutter = 498;
 namespace EasternHomes { constexpr int Flysheet = 499, Vent = 598; }
+namespace HistoricCore { enum Module { Tray = 644, Rail, Bench, Rack }; }
 // market.py uses four shop houses and two occupied gallery rows.
 enum MarketModule { LaneShutter = 624, LaneFold, MarketApproach, MarketCorner, GalleryIron, GalleryWood };
 constexpr int FirstMarketSign = 416; // original old_0..3 artwork and counter goods
 constexpr int MarketCode = 13; // DHK6 frontage codes 1..12 belong to apartment gates
 inline bool buildingModule(int id)
 {
-    return id == EasternHomes::Vent || id == EasternHomes::Flysheet || (id >= LaneShutter && id <= GalleryWood) ||
+    return (id >= HistoricCore::Tray && id <= HistoricCore::Rack) ||
+           id == EasternHomes::Vent || id == EasternHomes::Flysheet || (id >= LaneShutter && id <= GalleryWood) ||
            (id >= FirstGate && id <= CounterShutter) || (id >= 580 && id <= 597) || (id >= 721 && id <= 800) || (id >= 821 && id <= SetbackSlab) ||
            (id >= 897 && id <= 899) || (id >= 956 && id <= 958);
 }
