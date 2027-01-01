@@ -574,6 +574,80 @@ void leafCrown(Mesh& m, V3 root, float scale)
     }
 }
 
+// A five-metre module. Keep the planting below the sightline and the
+// concrete high enough to hide the wheels across the carriageway.
+Mesh northernMedian(bool planted)
+{
+    using namespace Palette;
+    Mesh m;
+    m.size = {.06f,.21f,.4f};
+    if (planted)
+    {
+        appendBox(m,{-.03f,0,-.2f},.06f,.044f,.4f,0x995337,72);
+        appendBox(m,{-.025f,.044f,-.2f},.05f,.005f,.4f,0x583927);
+        for (int i = 0; i < 8; ++i)
+        {
+            float z = -.173f+.049f*i;
+            appendBox(m,{-.003f,.046f,z},.006f,.103f,.006f,Bottle,71);
+            if (i != 3 && i != 4)
+            {
+                float y = .066f+.017f*((i*5)%4);
+                appendBox(m,{-.004f,.048f,z},.008f,y-.048f,.006f,Bottle);
+                leafCrown(m,{0,y,z},.022f);
+            }
+        }
+        for (float y : {.073f,.149f})
+            appendBox(m,{-.005f,y,-.2f},.01f,.009f,.4f,Peacock,71);
+    }
+    else
+    {
+        appendBox(m,{-.03f,0,-.199f},.06f,.049f,.398f,0x71685f,72);
+        appendBox(m,{-.022f,.049f,-.198f},.044f,.121f,.396f,0xb3a58d,72);
+        appendBox(m,{-.023f,.17f,-.198f},.046f,.012f,.396f,0xd2c2a5,72);
+        for (float x : {-.023f,.022f})
+        {
+            appendBox(m,{x,.05f,-.177f},.001f,.103f,.071f,Ink,71);
+            appendBox(m,{x,.064f,-.177f},.001f,.061f,.071f,Mango,71);
+            for (float z : {-.059f,.138f})
+                appendBox(m,{x,.093f,z},.001f,.01f,.01f,0x706661);
+        }
+    }
+    return m;
+}
+
+// Keep the original shop and its signs centred. A roll-up door on
+// the left serves the delivery van and the right bay holds parcels.
+Mesh northernShop()
+{
+    using namespace Palette;
+    Mesh m;
+    m.size = {15,5.45f,15};
+    appendBox(m,{-7.5f,5,-7.5f},15,.45f,15,0xceb690,72);
+    appendBox(m,{-7.5f,0,1},15,5,6.5f,0x635853,72);
+    for (float x : {-7.5f,7.17f})
+        appendBox(m,{x,0,-7.5f},.33f,5,8.5f,0xc9ae8b,72);
+    for (float x : {-7.15f,3.29f})
+    {
+        appendBox(m,{x,0,-.47f},3.86f,5,1.47f,0x445960,71);
+        for (int i = 0; i < 20; ++i)
+            appendBox(m,{x,.19f*i,-.53f},3.86f,.038f,.06f,0x768585,71);
+    }
+    appendBox(m,{3.31f,0,-6.98f},3.86f,1.49f,6.3f,Peacock,71);
+    for (int i = 0; i < 5; ++i)
+    {
+        float x = 3.52f+1.16f*(i%3), y = i < 3 ? 1.49f : 2.23f;
+        appendBox(m,{x,y,-6.86f},1.12f,.74f,1.2f,i%2 ? 0xb37c41 : 0xd79d58);
+        appendBox(m,{x+.45f,y,-6.87f},.19f,.74f,.024f,Butter);
+    }
+    for (int i = 0; i < 12; ++i)
+    {
+        int cloth = i%3 ? Peacock : Butter;
+        appendBox(m,{3.28f+.32f*i,4.26f,-7.49f},.32f,.18f,6.83f,cloth);
+        appendBox(m,{3.28f+.32f*i,3.91f,-7.49f},.32f,.35f,.08f,cloth);
+    }
+    return m;
+}
+
 // Alternating turquoise glazing and pale vertical fins wrap each return.
 // The same storey fits below and above the existing setback.
 Mesh officeRibbon()
@@ -1447,6 +1521,75 @@ Mesh signalHead(int lit)
 }
 } // namespace
 
+void Northern::Pass::fit(City& city)
+{
+    covers.clear();
+    shops.clear();
+    medians.clear();
+    if (!planted && !highway && !study) return;
+    vector<Area> areas;
+    for (const auto& place : city.places) areas.push_back(area(place.name));
+    for (int i = 0; i < int(city.streets.size()); ++i)
+    {
+        const auto& road = city.streets[i];
+        if (road.width < .7f || road.length < 40*Units ||
+            road.widths[0].Y >= road.width || road.widths[1].Y >= road.width) continue;
+        const auto& name = city.roads.at(city.edges[3*i+2] >> 8);
+        // Use only one facing kerb. Interpolate along its actual bevel,
+        // leaving the first and last fifteen metres open for turns.
+        const bool green = planted && name == "Sonargaon Janapath" && road.along.X > .9f;
+        if (!green && !(highway && name == "Dhaka-Mymensingh Highway" && road.along.Y < -.9f)) continue;
+        const V2 a = road.corner(0,1,false), edge = road.corner(1,1,false)-a;
+        const V2 axis = edge.unit(), side = axis.side();
+        const float length = edge.length();
+        for (float t = 17.5f*Units; t <= length-17.5f*Units; t += 5*Units)
+        {
+            V2 p = a + axis*t + side*.042f;
+            int district = city.nearestDistrict(p);
+            if (district < 0 || areas[district] != (green ? Area::Planted : Area::Highway)) continue;
+            bool safe = true;
+            for (float z : {-.2f,-.1f,0.f,.1f,.2f})
+            {
+                V2 q = p+axis*z;
+                for (float x : {-.031f,0.f,.031f})
+                    if (city.streetHeight(q+side*x) != PavingHeight) safe = false;
+                for (float x : {-.12f,.12f})
+                    if (!isAsphalt(city.streetHeight(q+side*x))) safe = false;
+            }
+            if (!safe) continue;
+            auto& block = city.blocks.at({int(std::floor(p.X/16)),int(std::floor(p.Y/16))});
+            medians[&block].push_back({p,axis,green ? Planter : Barrier});
+        }
+    }
+    for (int j = 0; j < int(city.sites.size()); ++j)
+    {
+        const auto& s = city.sites[j];
+        if (s.model != 19 && !(highway && s.model >= 14 && s.model <= 16 && s.w >= 1.6f && s.d >= 2.f)) continue;
+        int district = city.nearestDistrict(s.point);
+        if (district < 0 || (s.point-city.places[district].spawn).length() > 750*Units) continue;
+        auto use = areas[district];
+        if (s.model == 19)
+        {
+            if (((planted && use == Area::Planted) || (study && use == Area::Study)) &&
+                s.w > .5f && s.treeSeed()%3 != 0) covers.insert(j);
+            continue;
+        }
+        if (use != Area::Highway || city.localStops.count(j) || city.apartmentGates.count(j) ||
+            city.shopHouses.count(j)) continue;
+        auto plan = city.buildings.at(j);
+        if (!plan.floors || plan.minaret() || plan.course == BuildingPlan::Construction) continue;
+        auto road = HistoricCore::frontage(city,s);
+        if (!road || city.roads.at(city.edges[3*(road-city.streets.data())+2] >> 8) != "Dhaka-Mymensingh Highway") continue;
+        float t = (s.point-road->start).dot(road->along);
+        if (std::min(t,road->length-t) < 15*Units) continue;
+        float base = city.meshes.at(s.model).size.Y;
+        if (base*s.h/(base+3.2f*plan.floors+city.meshes.at(plan.roof()).size.Y) >= .84f) shops.insert(j);
+    }
+    if (!shops.empty() && !city.meshes.contains(VanBay)) city.meshes.emplace(VanBay,northernShop());
+    if (planted && !city.meshes.contains(Planter)) city.meshes.emplace(Planter,northernMedian(true));
+    if (highway && !city.meshes.contains(Barrier)) city.meshes.emplace(Barrier,northernMedian(false));
+}
+
 void Southeast::Pass::fit(City& city)
 {
     landmark = -1;
@@ -2313,6 +2456,11 @@ void Scene::street()
                         if (part.model == MetroDeck && northwest.beams.count(&part))
                             draw(Northwest::Soffit, part.origin, part.yaw, {1,1,part.length}).Texture = Frontage;
                     }
+            if (!wide)
+                if (auto row = northern.medians.find(&b); row != northern.medians.end())
+                    for (const auto& section : row->second)
+                        if (visible(section.centre,.25f))
+                            draw(section.model, at(section.centre,PavingHeight), section.axis.yaw()).Texture = Frontage;
             for (Block* owner : b.roadOwners)
                 if (owner->lastDraw != roadFrame)
                 {
@@ -2617,14 +2765,15 @@ void Scene::street()
                     if (!wide && pixels > 85 && (s.model == 18 || s.model == 19 ||
                         (s.model <= 16 && city.buildings[j].course == BuildingPlan::Construction)))
                     {
-                        if (auto plot = eastern.lots.find(j); plot != eastern.lots.end())
+                        auto plot = eastern.lots.find(j);
+                        if ((plot != eastern.lots.end() && plot->second.cover) || (s.model == 19 && northern.covers.contains(j)))
                         {
-                            if (plot->second.cover)
-                            {
-                                if (!city.meshes.count(EasternHomes::Flysheet))
-                                    city.meshes.emplace(EasternHomes::Flysheet, stallCover());
-                                draw(EasternHomes::Flysheet, at(s.point), s.yaw, {s.w,s.h,s.d}).Texture = Frontage;
-                            }
+                            if (!city.meshes.count(EasternHomes::Flysheet))
+                                city.meshes.emplace(EasternHomes::Flysheet, stallCover());
+                            draw(EasternHomes::Flysheet, at(s.point), s.yaw, {s.w,s.h,s.d}).Texture = Frontage;
+                        }
+                        if (plot != eastern.lots.end())
+                        {
                             unsigned seed = s.treeSeed();
                             for (V2 p : plot->second.weeds)
                             {
@@ -3163,14 +3312,24 @@ void Scene::drawBuilding(const Site& s, BuildingPlan plan, int level, float pixe
     const auto centralLot = central.fronts.find(site);
     const auto lake = lakeside.fronts.find(site);
     const bool stand = southeast.bays.contains(site);
-    const int inset = stand ? Southeast::Stand : southeast.lanes.contains(site) ? Southeast::Shutters :
+    const int inset = northern.shops.contains(site) ? Northern::VanBay :
+                      stand ? Southeast::Stand : southeast.lanes.contains(site) ? Southeast::Shutters :
                       lake != lakeside.fronts.end() ? lake->second :
                       centralLot != central.fronts.end() ? centralLot->second : 0;
     const int shell = inset ? inset : west != western.fronts.end() ? west->second : house ? house : gate;
     if (inset) scale.Y *= base / city.meshes.at(inset).size.Y;
     auto groundFloor = draw(shell ? shell : shop, at(s.point), s.yaw, scale);
     draws.back().Texture = shell ? Frontage : s.model;
-    if (stand || inset == Southeast::Shutters)
+    if (inset == Northern::VanBay)
+    {
+        draw(shop, groundFloor.Origin - groundFloor.Z*3.29f, s.yaw,
+             {scale.X*.43f, unit*.91f, scale.Z*.53f}).Texture = s.model;
+        V2 axis = forward(s.yaw);
+        int model = site%2 ? 39 : 41;
+        drawVehicle(model, s.point-axis.side()*(s.w*.342f)-axis*(s.d*.27f),
+                    axis*(-1), Vehicle::scaleFor(model), {}, 0);
+    }
+    else if (stand || inset == Southeast::Shutters)
     {
         draw(shop, groundFloor.Origin - groundFloor.Z*(stand ? 4.15f : 3.42f), s.yaw,
              {scale.X*(stand ? .24f : .4f), unit*(stand ? .71f : .91f), scale.Z*.18f}).Texture = s.model;

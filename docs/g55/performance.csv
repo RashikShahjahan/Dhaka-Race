@@ -1,0 +1,106 @@
+series,take,profile,condition,leg,samples,median_ms,p95_ms,max_ms,over_16_67_ms,over_33_33_ms,stalls_over_50ms,reduced_effects,peak_mib,background_cpu_pct,budget_misses,g54_median_ms,g54_p95_ms,g54_max_ms,g54_stalls_over_50ms,g54_peak_mib,g54_background_cpu_pct
+G55 standard,run-01,High,day,walk,770,14.33,17.99,55.93,63,2,1,0,4054.2,25.97,,13.78,14.64,29.02,0,3909.4,5.62
+G55 standard,run-01,High,day,drive,354,13.73,16.01,23.9,11,0,0,0,4054.2,25.97,,13.31,14.14,17.38,0,3909.4,5.62
+G55 standard,run-01,High,day,route,1511,13.76,16.72,55.93,76,2,1,0,4054.2,25.97,,13.32,14.5,29.02,0,3909.4,5.62
+G55 standard,run-01,High,night,walk,770,15.57,18.33,113.65,142,9,4,1,4023.4,22.93,,15.29,17.6,45.3,0,4043.6,22.51
+G55 standard,run-01,High,night,drive,354,16.2,19.75,89.03,136,1,1,1,4023.4,22.93,,15.47,18.16,21.04,0,4043.6,22.51
+G55 standard,run-01,High,night,route,1511,15.26,18.79,113.65,280,10,5,1,4023.4,22.93,,15.04,18.26,51.35,2,4043.6,22.51
+G55 standard,run-01,High,rain,walk,784,17.89,22.55,80.51,422,2,1,1,4048.1,18.48,,14.48,20.11,210.06,4,4049.2,18.84
+G55 standard,run-01,High,rain,drive,550,17.48,21.84,26.18,279,0,0,1,4048.1,18.48,,16.41,23.41,74.08,3,4049.2,18.84
+G55 standard,run-01,High,rain,route,1721,15.48,22.12,80.51,707,3,1,1,4048.1,18.48,,13.96,20.37,210.06,7,4049.2,18.84
+G55 standard,run-01,High,sunset,walk,770,16.87,24.12,137.37,427,21,10,1,4022.9,21.34,,16.43,18.49,45.86,0,3945.2,8.84
+G55 standard,run-01,High,sunset,drive,354,17.11,21.29,32.28,223,0,0,1,4022.9,21.34,,16.81,20.7,22.67,0,3945.2,8.84
+G55 standard,run-01,High,sunset,route,1511,16.35,21.18,137.37,653,21,10,1,4022.9,21.34,,16.13,18.95,45.86,0,3945.2,8.84
+G55 standard,run-01,M4,day,walk,770,9.02,10.89,37.19,4,1,0,,3956.0,9.13,,8.99,9.79,28.17,0,3952.0,7.75
+G55 standard,run-01,M4,day,drive,354,8.49,9.27,11.46,0,0,0,,3956.0,9.13,,8.55,9.1,11.31,0,3952.0,7.75
+G55 standard,run-01,M4,day,route,1511,8.62,10.09,37.19,5,1,0,,3956.0,9.13,,8.76,9.6,28.17,0,3952.0,7.75
+G55 standard,run-01,M4,night,walk,770,9.98,11.6,38.85,2,1,0,,3907.4,17.7,,9.81,11.09,25.96,0,3857.5,7.09
+G55 standard,run-01,M4,night,drive,354,9.94,11.58,16.46,0,0,0,,3907.4,17.7,,9.88,11.04,14.2,0,3857.5,7.09
+G55 standard,run-01,M4,night,route,1511,9.66,11.45,38.85,3,1,0,,3907.4,17.7,,9.52,10.87,25.96,0,3857.5,7.09
+G55 standard,run-01,M4,rain,walk,784,10.78,18.16,220.89,58,12,5,,3949.8,35.72,,8.54,9.96,24.27,0,3952.5,7.41
+G55 standard,run-01,M4,rain,drive,550,11.92,17.26,129.57,35,4,4,,3949.8,35.72,,8.85,10.72,14.29,0,3952.5,7.41
+G55 standard,run-01,M4,rain,route,1721,10.46,17.05,220.89,97,16,9,,3949.8,35.72,,8.64,10.22,24.27,0,3952.5,7.41
+G55 standard,run-01,M4,sunset,walk,770,10.46,11.75,30.24,2,0,0,,4008.4,9.88,,10.59,13.1,56.44,1,3954.9,22.01
+G55 standard,run-01,M4,sunset,drive,354,10.62,11.88,15.03,0,0,0,,4008.4,9.88,,10.82,17.28,37.09,0,3954.9,22.01
+G55 standard,run-01,M4,sunset,route,1511,10.23,11.64,30.24,4,0,0,,4008.4,9.88,,10.37,13.74,56.44,1,3954.9,22.01
+G55 standard,run-02,High,day,walk,770,15.57,17.73,59.85,143,1,1,1,4033.1,17.51,,14.46,15.6,40.68,0,3914.5,5.9
+G55 standard,run-02,High,day,drive,354,15.06,18.37,80.67,35,4,4,1,4033.1,17.51,,14.0,14.98,18.31,0,3914.5,5.9
+G55 standard,run-02,High,day,route,1511,14.91,17.45,80.67,180,5,5,1,4033.1,17.51,,13.95,15.36,40.68,0,3914.5,5.9
+G55 standard,run-02,High,night,walk,770,17.18,31.83,241.56,457,32,11,4,4090.9,30.76,,16.35,23.4,139.8,5,3984.7,24.04
+G55 standard,run-02,High,night,drive,354,18.02,26.67,90.18,246,6,1,4,4090.9,30.76,,16.23,19.04,23.09,0,3984.7,24.04
+G55 standard,run-02,High,night,route,1511,17.05,31.7,241.56,826,62,20,4,4090.9,30.76,,15.93,23.24,139.8,13,3984.7,24.04
+G55 standard,run-02,High,rain,walk,784,16.6,27.25,468.09,384,19,6,4,3924.4,23.03,,14.66,21.87,42.58,0,4085.1,17.1
+G55 standard,run-02,High,rain,drive,550,16.99,25.26,30.45,309,0,0,4,3924.4,23.03,,14.45,24.29,165.8,5,4085.1,17.1
+G55 standard,run-02,High,rain,route,1721,16.34,26.03,468.09,768,44,14,4,3924.4,23.03,,13.8,21.76,165.8,5,4085.1,17.1
+G55 standard,run-02,High,sunset,walk,770,19.82,31.39,215.49,637,33,7,4,4044.8,29.38,,17.77,20.0,52.2,1,3933.4,13.71
+G55 standard,run-02,High,sunset,drive,354,18.14,22.38,32.4,299,0,0,4,4044.8,29.38,,17.91,22.22,24.77,0,3933.4,13.71
+G55 standard,run-02,High,sunset,route,1511,18.24,30.46,215.49,1055,58,17,4,4044.8,29.38,,17.31,20.59,52.2,1,3933.4,13.71
+G55 standard,run-02,M4,day,walk,770,10.1,13.7,94.05,12,2,1,,3960.1,29.24,,9.02,9.83,32.01,0,3969.3,7.85
+G55 standard,run-02,M4,day,drive,354,11.17,31.8,138.32,49,17,10,,3960.1,29.24,,8.52,9.13,11.96,0,3969.3,7.85
+G55 standard,run-02,M4,day,route,1511,9.61,15.09,138.32,63,19,11,,3960.1,29.24,,8.74,9.67,32.01,0,3969.3,7.85
+G55 standard,run-02,M4,night,walk,770,13.91,20.18,108.92,120,6,2,,3918.9,22.02,,9.95,11.44,36.96,0,3897.4,4.29
+G55 standard,run-02,M4,night,drive,354,15.86,27.29,41.54,147,4,0,,3918.9,22.02,,10.64,12.97,16.2,0,3897.4,4.29
+G55 standard,run-02,M4,night,route,1511,13.39,21.86,108.92,270,11,2,,3918.9,22.02,,9.79,11.9,36.96,0,3897.4,4.29
+G55 standard,run-02,M4,rain,walk,784,11.52,17.85,26.19,83,0,0,,3908.0,10.49,,8.65,11.61,33.14,0,3947.4,5.5
+G55 standard,run-02,M4,rain,drive,550,12.95,15.14,19.74,8,0,0,,3908.0,10.49,,10.9,14.16,17.41,0,3947.4,5.5
+G55 standard,run-02,M4,rain,route,1721,11.51,16.87,26.19,93,0,0,,3908.0,10.49,,9.05,12.86,33.14,0,3947.4,5.5
+G55 standard,run-02,M4,sunset,walk,770,12.99,20.54,63.1,94,9,1,,3914.6,20.36,,10.74,15.65,32.33,0,3980.0,21.34
+G55 standard,run-02,M4,sunset,drive,354,13.88,19.67,231.84,52,4,4,,3914.6,20.36,,11.92,41.88,192.6,14,3980.0,21.34
+G55 standard,run-02,M4,sunset,route,1511,12.47,19.14,231.84,149,14,5,,3914.6,20.36,,10.55,17.19,192.6,14,3980.0,21.34
+G55 loaded,run-01,High,rain,walk,784,19.08,37.56,172.44,558,71,17,4,4007.9,53.48,,15.62,27.97,63.74,2,4019.6,42.45
+G55 loaded,run-01,High,rain,drive,550,19.56,47.66,867.27,379,62,22,4,4007.9,53.48,,15.94,25.34,82.26,1,4019.6,42.45
+G55 loaded,run-01,High,rain,route,1721,17.69,37.7,867.27,990,135,41,4,4007.9,53.48,,14.64,27.0,82.26,7,4019.6,42.45
+G55 loaded,run-02,High,rain,walk,784,18.66,28.55,47.0,527,17,0,3,4015.4,39.44,,15.19,33.5,134.71,16,3990.3,47.61
+G55 loaded,run-02,High,rain,drive,550,19.55,29.71,60.09,378,10,1,3,4015.4,39.44,,16.23,35.48,101.59,6,3990.3,47.61
+G55 loaded,run-02,High,rain,route,1721,17.47,28.1,60.09,939,30,2,3,4015.4,39.44,,14.42,31.09,134.71,22,3990.3,47.61
+G55 loaded profile original rain,run-01,High,rain,walk,784,18.17,39.74,277.2,463,69,20,3,3976.2,52.02,,,,,,,
+G55 loaded profile original rain,run-01,High,rain,drive,550,19.26,34.34,51.15,373,33,1,3,3976.2,52.02,,,,,,,
+G55 loaded profile original rain,run-01,High,rain,route,1721,17.86,39.74,277.2,981,146,38,3,3976.2,52.02,,,,,,,
+G55 loaded profile release rain,run-01,High,rain,walk,784,19.23,42.45,165.82,516,83,27,3,4004.6,51.33,,,,,,,
+G55 loaded profile release rain,run-01,High,rain,drive,550,20.82,41.49,267.45,409,66,17,3,4004.6,51.33,,,,,,,
+G55 loaded profile release rain,run-01,High,rain,route,1721,18.65,43.46,267.45,1084,191,58,3,4004.6,51.33,,,,,,,
+G55 profile original rain,run-01,High,rain,walk,784,16.56,34.05,363.21,385,42,10,4,4047.0,31.1,,,,,,,
+G55 profile original rain,run-01,High,rain,drive,550,18.29,25.77,98.94,394,9,2,4,4047.0,31.1,,,,,,,
+G55 profile original rain,run-01,High,rain,route,1721,16.81,32.83,363.21,892,82,24,4,4047.0,31.1,,,,,,,
+G55 profile release rain,run-01,High,rain,walk,784,16.98,32.62,454.02,420,38,22,5,4055.4,30.08,,,,,,,
+G55 profile release rain,run-01,High,rain,drive,550,16.65,34.66,83.23,273,33,7,5,4055.4,30.08,,,,,,,
+G55 profile release rain,run-01,High,rain,route,1721,15.83,30.81,454.02,698,73,30,5,4055.4,30.08,,,,,,,
+G54 loaded diagnostic baseline rain,run-01,High,rain,walk,784,19.21,52.3,133.68,510,128,45,3,3970.0,52.58,,,,,,,
+G54 loaded diagnostic baseline rain,run-01,High,rain,drive,550,20.64,41.65,124.23,415,57,14,3,3970.0,52.58,,,,,,,
+G54 loaded diagnostic baseline rain,run-01,High,rain,route,1721,17.89,44.88,133.68,985,201,62,3,3970.0,52.58,,,,,,,
+G55 loaded diagnostic original rain,run-01,High,rain,walk,784,19.82,42.4,106.47,582,73,26,4,3977.0,50.26,,,,,,,
+G55 loaded diagnostic original rain,run-01,High,rain,drive,550,20.02,43.51,527.96,407,52,18,4,3977.0,50.26,,,,,,,
+G55 loaded diagnostic original rain,run-01,High,rain,route,1721,18.25,39.24,527.96,1061,126,45,4,3977.0,50.26,,,,,,,
+G55 loaded diagnostic release rain,run-01,High,rain,walk,784,19.08,29.39,163.53,513,16,4,3,3800.0,41.99,,,,,,,
+G55 loaded diagnostic release rain,run-01,High,rain,drive,550,19.89,28.25,46.17,430,4,0,3,3800.0,41.99,,,,,,,
+G55 loaded diagnostic release rain,run-01,High,rain,route,1721,18.12,28.17,163.53,1011,25,5,3,3800.0,41.99,,,,,,,
+G54 diagnostic baseline sunset,run-01,M4,sunset,walk,770,15.26,25.36,122.31,236,18,4,,3880.1,25.89,,,,,,,
+G54 diagnostic baseline sunset,run-01,M4,sunset,drive,354,14.97,21.98,41.38,99,3,0,,3880.1,25.89,,,,,,,
+G54 diagnostic baseline sunset,run-01,M4,sunset,route,1511,14.19,22.68,122.31,341,22,4,,3880.1,25.89,,,,,,,
+G54 diagnostic baseline sunset,run-02,M4,sunset,walk,770,15.73,32.95,200.63,305,36,10,,3736.0,37.14,drive_p95,,,,,,
+G54 diagnostic baseline sunset,run-02,M4,sunset,drive,354,16.12,34.31,64.4,159,20,3,,3736.0,37.14,drive_p95,,,,,,
+G54 diagnostic baseline sunset,run-02,M4,sunset,route,1511,14.64,31.66,200.63,476,57,13,,3736.0,37.14,drive_p95,,,,,,
+G55 diagnostic original sunset,run-01,M4,sunset,walk,770,13.86,17.41,47.74,60,1,0,,3859.9,14.72,,,,,,,
+G55 diagnostic original sunset,run-01,M4,sunset,drive,354,14.42,18.21,23.64,45,0,0,,3859.9,14.72,,,,,,,
+G55 diagnostic original sunset,run-01,M4,sunset,route,1511,13.16,17.22,47.74,107,1,0,,3859.9,14.72,,,,,,,
+G55 diagnostic original sunset,run-02,M4,sunset,walk,770,15.38,32.49,120.18,285,36,4,,3954.8,35.51,route_p95; drive_p95,,,,,,
+G55 diagnostic original sunset,run-02,M4,sunset,drive,354,17.66,60.09,233.49,201,52,27,,3954.8,35.51,route_p95; drive_p95,,,,,,
+G55 diagnostic original sunset,run-02,M4,sunset,route,1511,14.18,35.19,233.49,490,89,31,,3954.8,35.51,route_p95; drive_p95,,,,,,
+G55 diagnostic release sunset,run-01,M4,sunset,walk,770,16.15,37.79,226.67,355,50,21,,3870.5,36.22,,,,,,,
+G55 diagnostic release sunset,run-01,M4,sunset,drive,354,16.56,27.64,45.21,168,6,0,,3870.5,36.22,,,,,,,
+G55 diagnostic release sunset,run-01,M4,sunset,route,1511,14.98,30.94,226.67,534,58,22,,3870.5,36.22,,,,,,,
+G55 diagnostic release sunset,run-02,M4,sunset,walk,770,13.15,16.95,38.33,47,1,0,,3851.8,14.62,,,,,,,
+G55 diagnostic release sunset,run-02,M4,sunset,drive,354,13.91,17.59,149.62,23,3,2,,3851.8,14.62,,,,,,,
+G55 diagnostic release sunset,run-02,M4,sunset,route,1511,12.67,16.6,149.62,71,4,2,,3851.8,14.62,,,,,,,
+G55 diagnostic original rain,run-01,High,rain,walk,784,16.4,32.37,135.31,362,35,12,4,4013.7,37.08,,,,,,,
+G55 diagnostic original rain,run-01,High,rain,drive,550,17.64,36.26,169.13,320,38,13,4,4013.7,37.08,,,,,,,
+G55 diagnostic original rain,run-01,High,rain,route,1721,15.72,33.11,235.57,708,84,33,4,4013.7,37.08,,,,,,,
+G55 diagnostic original rain,run-02,High,rain,walk,784,15.36,30.42,79.82,268,30,5,6,4018.4,18.97,,,,,,,
+G55 diagnostic original rain,run-02,High,rain,drive,550,16.63,24.58,34.17,267,1,0,6,4018.4,18.97,,,,,,,
+G55 diagnostic original rain,run-02,High,rain,route,1721,15.4,25.7,79.82,555,32,5,6,4018.4,18.97,,,,,,,
+G55 diagnostic release rain,run-01,High,rain,walk,784,16.66,25.11,99.99,391,15,5,3,4055.1,17.73,,,,,,,
+G55 diagnostic release rain,run-01,High,rain,drive,550,19.52,24.63,33.96,416,1,0,3,4055.1,17.73,,,,,,,
+G55 diagnostic release rain,run-01,High,rain,route,1721,16.47,24.42,99.99,827,17,5,3,4055.1,17.73,,,,,,,
+G55 diagnostic release rain,run-02,High,rain,walk,784,17.06,26.38,59.44,461,8,1,3,3993.4,22.31,,,,,,,
+G55 diagnostic release rain,run-02,High,rain,drive,550,18.31,39.49,123.86,370,49,18,3,3993.4,22.31,,,,,,,
+G55 diagnostic release rain,run-02,High,rain,route,1721,16.52,29.41,123.86,835,57,19,3,3993.4,22.31,,,,,,,

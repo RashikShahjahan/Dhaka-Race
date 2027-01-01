@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Northern approaches · Dhaka Life</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#faf4e7;color:#2b2941;font:16px/1.5 system-ui,sans-serif;border-top:7px solid #116354}
+main{max-width:1720px;margin:auto;padding:2.3vw 3vw}
+header,nav,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+h1{font:normal clamp(2.4rem,5vw,4.8rem)/1.05 Georgia,serif;letter-spacing:-.04em;margin:.3rem 0 1.2rem}
+small,label{font-size:.78rem;letter-spacing:.1em;font-weight:700;text-transform:uppercase;color:#116354}
+a{color:#105a50;text-underline-offset:.23em}
+nav{padding:.85rem 0;border-top:1px solid #bcb8aa}
+select,button{font:inherit;color:inherit;padding:.52rem .7rem;border:1px solid #938f85;background:#fffdf6;border-radius:5px;cursor:pointer;max-width:100%}
+button{background:#116354;color:white;border-color:#116354;padding-inline:1rem}
+button:hover{background:#163e39}
+:focus-visible{outline:3px solid #b34518;outline-offset:3px}
+#place{font-weight:600;width:min(24rem,100%)}
+#count{font-variant-numeric:tabular-nums}
+section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+figure{margin:0;min-width:0}
+figcaption{padding:.45rem 0 .7rem}
+figure small{display:block;margin-bottom:.45rem}
+img{width:100%;height:auto;display:block;aspect-ratio:8/5;background:#e3ddca}
+#note{font-size:1.05rem;max-width:76ch;margin:.8rem 0}
+#status{color:#733012;font-weight:600}
+footer{margin-top:1.2rem;padding-top:1rem;border-top:1px solid #bcb8aa;font-size:.88rem}
+@media(max-width:820px){section{grid-template-columns:1fr}main{padding:1.2rem}.row{gap:.5rem}nav{gap:.6rem}}
+</style>
+<main>
+<header><small>Dhaka Life &nbsp; / &nbsp; G55 &nbsp; / &nbsp; Technical review</small><a href="README.md">District decisions</a></header>
+<h1>Northern approaches</h1>
+<nav aria-label="Camera">
+<select id="place" aria-label="Street view"></select>
+<div class="row"><button id="prev">← Previous</button><span id="count" aria-live="polite"></span><button id="next">Next →</button></div>
+</nav>
+<section>
+<figure>
+<figcaption class="row"><label for="left">Compare</label>
+<select id="left">
+<option value="original">G55 off · High</option>
+<option value="M4-original" selected>G55 off · M4 day</option>
+<option value="High-day">Release · High day</option>
+<option value="High-day-repeat">Release · High day · Repeat</option>
+<option value="M4-day">Release · M4 day</option>
+<option value="High-rain">Release · High rain</option>
+<option value="High-rain-repeat">Release · High rain · Repeat</option>
+</select></figcaption>
+<small id="control"></small>
+<a id="before"><img alt=""></a>
+</figure>
+<figure>
+<figcaption class="row"><label for="right">Against</label>
+<select id="right">
+<option value="High-day">Release · High day</option>
+<option value="High-day-repeat">Release · High day · Repeat</option>
+<option value="study">Study · High day</option>
+<option value="study-repeat">Study · High day · Repeat</option>
+<option value="auto" selected>Street or proposal · M4 day</option>
+<option value="M4-day">Release · M4 day</option>
+<option value="M4-study">Study · M4 day</option>
+<option value="High-rain">Release · High rain</option>
+<option value="High-rain-repeat">Release · High rain · Repeat</option>
+<option value="M4-rain">Release · M4 rain</option>
+</select></figcaption>
+<small id="mode"></small>
+<a id="after"><img alt=""></a>
+</figure>
+</section>
+<p id="note"></p>
+<div id="status" aria-live="polite"></div>
+<footer><span>Open a frame for 1440 × 900. HUD hidden and signs masked. M4 keeps effects fixed. See the camera log for effects changes. Player review is deferred to G59.</span>
+<div class="row"><a href="cameras.csv">Cameras</a><a href="districts.csv">Site counts</a><a href="regional.csv">Timings</a></div></footer>
+<noscript>Enable JavaScript to switch views or open the <a href="README.md">district register</a> for direct image links.</noscript>
+</main>
+<script>
+const views = [
+  [
+    "Uttara · Driver’s seat",
+    "Look past the car ahead. The rail and low leaves let you see between the two carriageways."
+  ],
+  [
+    "Uttara · Quiet stretch",
+    "Look along the red planter on Sonargaon Janapath. Follow the top bar past the gaps in the leaves."
+  ],
+  [
+    "Uttara · Cart shade",
+    "The patched blue sheet sits above the red umbrella. Compare the bamboo ties with the uncovered stall."
+  ],
+  [
+    "Uttara · Opening",
+    "Follow the rail to its end before the junction. Check how much of the crossing you can see."
+  ],
+  [
+    "Tongi · Driver’s seat",
+    "Look down the highway toward the footbridge. Follow the stripe along the near face of the divider."
+  ],
+  [
+    "Tongi · Concrete edge",
+    "Compare the height of the divider to the rail in view 2. How much traffic is visible beyond it?"
+  ],
+  [
+    "Tongi · Delivery bay",
+    "Look behind the walkers for the van, the narrow shop entrance and the stack of parcels."
+  ],
+  [
+    "Tongi · Busy edge",
+    "The shutter behind the van and striped counter frame the existing door. The van is parked scenery."
+  ],
+  [
+    "Uttara East",
+    "Check the gap between the new posts and the adjacent wall. The proposal needs an ordinary school-day comparison."
+  ],
+  [
+    "Uttara West",
+    "Look at the space behind the rickshaw. Check whether the covered stall belongs on this side of the lane."
+  ],
+  [
+    "Diabari",
+    "The station reference leaves the quieter approach unresolved. Compare the skyline behind the umbrella."
+  ],
+  [
+    "Abdullahpur",
+    "Compare the bamboo legs against the wall. Check whether any carts remain here outside event days."
+  ],
+  [
+    "Tongi Bazar",
+    "Compare this single stall to the delivery bays in Tongi. Normal market hours need a separate visit."
+  ],
+  [
+    "Bimanbandar",
+    "The airport roundabout was cleared in 2025. Check the current limits on stalls at this frontage."
+  ],
+  [
+    "Ashkona",
+    "Walkers obscure much of this cart. Check the edges of the sheet above the crowd."
+  ],
+  [
+    "Kawla",
+    "Look across the wider road. Does the patch of blue stand apart from the other awnings?"
+  ],
+  [
+    "Dakshinkhan",
+    "The wall cuts into this view. Check the rear posts and the fit of the original cart before promoting this study."
+  ],
+  [
+    "Uttarkhan",
+    "Compare the top of the umbrella against the longer cloth edge. Verify current stall spacing."
+  ],
+  [
+    "Kanchkura",
+    "Check the roof line against the windows across the street. Confirm the local use of this corner."
+  ],
+  [
+    "Turag",
+    "The people and shop display partly obscure the stall. Verify the width of the working area."
+  ],
+  [
+    "Dhour",
+    "Look along the wall at the shade projecting above the display. Check this alignment on site."
+  ],
+  [
+    "Ashulia",
+    "Look across the open side of the road. Verify where sellers work in relation to the stopping traffic."
+  ],
+  [
+    "Birulia",
+    "The open background makes the cloth easy to pick out. Check how much space is still open today."
+  ],
+  [
+    "Azampur · Approach",
+    "The held walk starts beside a blind corner. The cart is out of sight from here."
+  ],
+  [
+    "Azampur · Turn",
+    "After 24 metres, look across to the umbrella and compare its silhouette with the covered study."
+  ],
+  [
+    "Azampur · Return",
+    "Turn back along the same pavement. Try to retrace the route without the stall in view."
+  ]
+]
+const get = id => document.getElementById(id)
+const reduced = {
+  "original": "00000000000000000000000000",
+  "High-day": "00000000000000000111111111",
+  "study": "00000000011111111111111111",
+  "M4-day": "11111111111111111111111111",
+  "High-rain": "11111111111111111111111111",
+  "M4-rain": "11111111111111111111111111",
+  "M4-original": "11111111111111111111111111",
+  "M4-study": "11111111111111111111111111",
+  "High-day-repeat": "00000000000000000000000000",
+  "study-repeat": "00000000000000000000000000",
+  "High-rain-repeat": "00000000000000000000000000"
+}
+const place = get('place')
+views.forEach(([name],i) => place.add(new Option(String(i+1).padStart(2,'0')+'  ·  '+name,i)))
+function render() {
+  const i = place.selectedIndex
+  const proposal = i >= 8
+  const mode = proposal ? 'M4-study' : 'M4-day'
+  for(const [side,id] of [['left','before'],['right','after']]){
+    const select = get(side), link = get(id)
+    const folder = select.value === 'auto' ? mode : select.value
+    const label = Array.from(select.options).find(o => o.value === folder).text
+    const quality = reduced[folder][i] === '1' ? 'Reduced effects' : 'Full effects'
+    get(side === 'left' ? 'control' : 'mode').textContent = label + ' · ' + quality
+    link.href = folder+'/'+String(i+1).padStart(2,'0')+'.jpg'
+    link.firstElementChild.src = link.href
+    link.firstElementChild.alt = views[i][0]+' · '+label
+  }
+  get('count').textContent = (i+1)+' / '+views.length
+  get('note').textContent = views[i][1]
+  get('status').textContent = proposal ? (get('right').value === 'auto' || get('right').value.includes('study') ?
+    'Study only. Normal play keeps the existing street.' :
+    'The release retains the existing street. Choose Study on the right to inspect the proposal.') :
+    'Playable. See the district register for the evidence behind this change.'
+  location.hash = String(i+1)
+}
+function fromHash() {
+  const n = Number(location.hash.slice(1))
+  place.selectedIndex = Number.isInteger(n) && n>=1 && n<=views.length ? n-1 : 0
+  render()
+}
+function move(step){place.selectedIndex=(place.selectedIndex+step+views.length)%views.length;render()}
+get('next').onclick=()=>move(1)
+get('prev').onclick=()=>move(-1)
+for(const id of ['place','left','right']) get(id).onchange=render
+window.onhashchange=fromHash
+fromHash()
+</script>
+</html>

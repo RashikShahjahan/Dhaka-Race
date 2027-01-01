@@ -7,6 +7,7 @@
 #include "Central.h"
 #include "Lakeside.h"
 #include "Southeast.h"
+#include "Northern.h"
 #include "Monsoon.h"
 #include "Match.h"
 #include <memory>
@@ -153,6 +154,7 @@ struct Scene
     Central::Pass central{};
     Lakeside::Pass lakeside{};
     Southeast::Pass southeast{};
+    Northern::Pass northern{};
     bool originalEdges = false; // G38 capture comparison
     void refreshWalkers();
     vector<StreetGroup> streetGroups{};
