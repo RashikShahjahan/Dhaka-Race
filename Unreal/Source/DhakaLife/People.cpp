@@ -22,6 +22,7 @@ bool FDhakaStage::LoadPeople()
     PersonBlueprint.Reset(LoadClass<UDhakaAnim>(nullptr, TEXT("/Game/Dhaka/People/ABP_Person.ABP_Person_C")));
     if (!PersonBlueprint.IsValid())
         return false;
+    const bool Control = StreetPass == 41 && FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginalClothes"));
     for (int I = 0; I < Dhaka::DesignCount; ++I)
     {
         const FString Name = FString::Printf(TEXT("SK_%s_%02d"), GeneratedCast ? TEXT("Cast") : TEXT("Person"), I);
@@ -34,6 +35,17 @@ bool FDhakaStage::LoadPeople()
             return false;
         }
         Wardrobe.Emplace(Mesh);
+        if (GeneratedCast && !Control && Dhaka::Cast::everyday(I) != Dhaka::Cast::Cut::Original)
+        {
+            const FString StreetPath = TEXT("/Game/Dhaka/People/") + Name + TEXT("_Day.") + Name + TEXT("_Day");
+            auto* Variant = LoadObject<USkeletalMesh>(nullptr, *StreetPath);
+            if (!Variant || Variant->GetSkeleton() != Mesh->GetSkeleton() || Variant->GetRefSkeleton().GetNum() != 17)
+            {
+                UE_LOG(LogTemp, Error, TEXT("Missing or incompatible street clothing %s"), *StreetPath);
+                return false;
+            }
+            Streetwear[I].Reset(Variant);
+        }
         Game.city.meshes.erase(50 + I);
     }
     if (!GeneratedCast && !FParse::Param(FCommandLine::Get(), TEXT("DhakaOriginals")))
@@ -187,7 +199,11 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
     auto* Mesh = Person.Mesh;
     const FTransform Previous = Mesh->GetComponentTransform();
     Mesh->SetWorldTransform(Transform);
-    const bool Changed = Fresh || Person.Design != D.Id;
+    const int Design = D.Id - 50;
+    const bool Layered = Streetwear[Design].IsValid() && Dhaka::Cast::streetLayers(ActorRole, D.castAge);
+    auto* Outfit = Layered ? Streetwear[Design].Get() : (Lead ? Leads : Wardrobe)[Design].Get();
+    const bool SameMesh = Mesh->GetSkeletalMeshAsset() == Outfit;
+    const bool Changed = Fresh || Person.Design != D.Id || !SameMesh;
     if (Changed)
     {
         CSV_SCOPED_TIMING_STAT_GLOBAL(DhakaChangeOutfit);
@@ -202,8 +218,6 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
             FLinearColor(Trait(0) - .5f, Trait(8) - .5f, Trait(16) - .5f, Trait(24)) :
             FLinearColor::Transparent);
         Person.Design = D.Id;
-        auto* Outfit = (Lead ? Leads : Wardrobe)[D.Id - 50].Get();
-        const bool SameMesh = Mesh->GetSkeletalMeshAsset() == Outfit;
         if (!SameMesh)
             Mesh->SetSkeletalMesh(Outfit);
         Mesh->SetMaterial(0, Person.Material);
@@ -487,6 +501,10 @@ void FDhakaStage::DrawPerson(const Dhaka::Draw& D, const FTransform& Transform)
             UE_LOG(LogTemp, Display, TEXT("G40 view %d resident %d design %d age %d pixels %.1f detail %.3f LOD %d seated %d"),
                    Shot, D.actorKey.second, D.Id - 50, D.castAge, Pixels, Detail, Mesh->GetForcedLOD(), int(Body.Seated));
     }
+    if (StreetPass == 41 && SmokeFrame % BuildingFrames == 0)
+        UE_LOG(LogTemp, Display, TEXT("G41 view %d actor %d design %d layers %d bag %d umbrella %d phase %.2f"),
+               SmokeFrame / BuildingFrames, D.actorKey.second, Design, int(Layered), int(Motion.bag),
+               int(Motion.carry == Carry::Umbrella), Motion.phase);
     if (RigPreview && ActorRole == Role::Resident)
     {
         const int Shot = (SmokeFrame - 1) / 20;

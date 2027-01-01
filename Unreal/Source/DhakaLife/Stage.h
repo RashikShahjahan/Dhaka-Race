@@ -107,6 +107,7 @@ class FDhakaStage
     };
     TStrongObjectPtr<UClass> PersonBlueprint;
     TArray<TStrongObjectPtr<USkeletalMesh>> Wardrobe, Leads;
+    TStrongObjectPtr<USkeletalMesh> Streetwear[Dhaka::DesignCount];
     std::map<Dhaka::ActorKey, FPerson> People;
     TArray<FPerson> SparePeople;
     TArray<TArray<FTransform>> WalkerPoses;

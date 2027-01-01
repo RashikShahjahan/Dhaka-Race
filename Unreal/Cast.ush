@@ -170,6 +170,7 @@ if (part>=4)
     // See Cast::Finish. Patterning stays in bind space. The two open
     // edges of a panel are UV1.x=0 and 1 even where it crosses the chest.
     bool sari=part==10;
+    bool lungi=part==14;
     bool scarf=part==11;
     bool panel=part==8 || scarf;
     bool contrast=scarf && style!=1;
@@ -177,7 +178,7 @@ if (part>=4)
     if (Dyed>.5)
     {
         if (part==5 || contrast) c=Trim.rgb;
-        else if (part==4 || part==8 || sari || part==12 || part==13) c=Cloth.rgb;
+        else if (part==4 || part==8 || sari || part==12 || part==13 || part==15) c=Cloth.rgb;
     }
     if (contrast) thread=Dyed>.5 ? Cloth.rgb : c*float3(.43,.25,.34);
     float h=Local.z;
@@ -218,7 +219,21 @@ if (part>=4)
     float ridge=smoothstep(.54,.99,cos(crease-.66));
     c*=1+amount*visible*(.13*ridge-.24*valley);
     c+=float3(.026,.016,.009)*amount*visible*ridge;
-    if (part==4 || sari || part==13 || panel)
+    if (lungi || ((part==4 || part==13) && style==4))
+    {
+        // Integral repeats around the waist avoid a broken check at the
+        // rear seam. Broad crossed bands survive longer than the pinstripe.
+        float2 grid=float2(angle*(lungi ? 2.22817 : 3.81972),h/(lungi ? 8 : 4.5));
+        if (part==13) grid.x=cloth.x/4.5;
+        float2 d=abs(frac(grid)-.5);
+        float2 warp=1-smoothstep(.12,.18,d);
+        float2 pin=1-smoothstep(.018,.055,abs(d-.25));
+        float ink=lungi ? visible : fine;
+        c*=1-ink*(warp.x+warp.y)*(lungi ? .31 : .17);
+        c=lerp(c,lungi ? float3(.9,.8,.51) : thread, fine*.51*max(pin.x,pin.y));
+        if (lungi) c*=1-.43*(1-smoothstep(.48,.82,abs(h-30)));
+    }
+    else if (part==4 || sari || part==13 || panel)
     {
         // Stagger small lozenges and four-petal sprigs on a wider field.
         float2 uv=cloth/float2(7.63,8.8);
@@ -227,10 +242,10 @@ if (part>=4)
         float diamond=cell.x+cell.y;
         float motif=1-smoothstep(.026,.064,abs(diamond-.18));
         float petal=length(float2(max(cell.x,cell.y)-.115,min(cell.x,cell.y)*1.8));
-        if (sari || panel) motif=max(1-smoothstep(.058,.096,petal),.66*motif);
+        if (sari || panel || style==5) motif=max(1-smoothstep(.058,.096,petal),.66*motif);
         else if (style==3) motif=1-smoothstep(.023,.055,min(cell.x,cell.y));
         else if (style==0 || style==2) motif=0;
-        float opacity=panel ? .57 : sari ? .34 : .18;
+        float opacity=style==5 ? .76 : panel ? .57 : sari ? .34 : .18;
         c=lerp(c,thread,visible*motif*opacity);
         if (panel || sari)
         {

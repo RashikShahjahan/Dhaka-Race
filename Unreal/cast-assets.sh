@@ -1,5 +1,5 @@
 # Sourced from the Unreal directory by both the editor launcher and Mac build.
-cast=(SK_Cast_0{0..9} SK_Cast_{10..57})
+cast=(SK_Cast_0{0..9} SK_Cast_{10..57} SK_Cast_{05,09,10,15,18,21,22,24,29}_Day)
 
 cast_meshes_current() {
     local asset mesh

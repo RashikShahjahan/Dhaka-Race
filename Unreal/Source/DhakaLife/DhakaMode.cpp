@@ -164,6 +164,80 @@ static void NeighbourStudy(Dhaka::Game& Game, int Shot)
     }
 }
 
+// Controlled G41 studies. Keep these out of the timed route.
+static constexpr FStreetView ClothingViews[] = {
+    {TEXT("Four neighbours"), 52.86f, -9, .221f, -90, 4, .245f},
+    {TEXT("From behind"), 52.86f, -9, .221f, -90, 4, .245f},
+    {TEXT("Turning with groceries"), 52.86f, -9, .221f, -90, 4, .245f},
+    {TEXT("Orna and headscarf"), 52.86f, -9, .221f, -90, 4, .218f},
+    {TEXT("Back folds"), 52.86f, -9, .221f, -90, 4, .218f},
+    {TEXT("Opposite stride"), 52.86f, -9, .221f, -90, 4, .218f},
+    {TEXT("Seated hems"), 52.86f, -9, .177f, -90, 9, .205f},
+    {TEXT("Sari and panjabi"), 52.86f, -9, .221f, -90, 4, .224f},
+    {TEXT("Pedal up"), 52.86f, -9, .256f, -90, 4, .29f},
+    {TEXT("Pedal down"), 52.86f, -9, .256f, -90, 4, .29f},
+    {TEXT("One canopy"), 52.86f, -9, .27f, -90, 2, .286f},
+    {TEXT("Canopy turn"), 52.86f, -9, .27f, -90, 2, .286f},
+    {TEXT("Sandal and shoe"), 52.86f, -9, .112f, -90, 12, .117f},
+    PeopleViews[11], PeopleViews[12], PeopleViews[13]
+};
+
+static void ClothingStudy(Dhaka::Game& Game, int Shot)
+{
+    using namespace Dhaka;
+    auto& Scene = Game.scene;
+    Scene.animations.clear();
+    std::erase_if(Scene.draws, [](const Draw& D)
+    {
+        return D.character || D.actorKey.first != Role::Player || D.Id == GroceryBag ||
+               (D.Id >= 27 && D.Id <= 29) || (D.Id >= 903 && D.Id <= 906);
+    });
+    const auto Origin = ClothingViews[Shot].Target();
+    const float Yaw = Game.avatar.yaw;
+    if (Shot == 8 || Shot == 9)
+    {
+        const auto Body = Scene.draws.size();
+        Scene.drawVehicle(21, Origin, forward(Yaw + 104), Rickshaw::Scale, {}, 0);
+        const ActorKey Driver{Role::Rider, -1};
+        Rickshaw::rider(Scene, Body, Driver, Rickshaw::HireDriver, Clip::Pedal);
+        Scene.animations.at(Driver).phase = Shot == 8 ? .18f : .68f;
+        Rickshaw::rider(Scene, Body, {Role::Customer, 94}, Game.population.people.at(94).design, Clip::Sit, 94);
+        return;
+    }
+    constexpr int Lineup[][4] = {{29, 19, 66, 59}, {66, 76, 22}, {55, 22, 94},
+                                 {119, 69, 94}, {76, 29}, {19, 29}};
+    const bool Pair = Shot == 10 || Shot == 11;
+    const bool Seated = Shot == 6;
+    const bool Walking = Shot == 2 || Shot == 3 || Shot == 5 || Shot == 7 || Pair;
+    const int Group = Shot < 3 ? 0 : Shot < 6 ? 1 : Seated ? 2 : Shot == 7 ? 3 : Pair ? 4 : 5;
+    const int Count = Group == 0 ? 4 : Group >= 4 ? 2 : 3;
+    const float Gap = Pair ? .121f : Seated ? .191f : Shot == 12 ? .139f : .162f;
+    const float Turn = Shot == 1 || Shot == 4 ? 180 : Shot == 2 ? 54 : Shot == 11 ? 134 : Shot == 5 ? -29 : 0;
+    for (int Slot = 0; Slot < Count; ++Slot)
+    {
+        const int Id = Lineup[Group][Slot];
+        const ActorKey Key{Seated ? Role::Customer : Role::Walker, Id};
+        const float Offset = Slot - .5f * (Count-1);
+        const float Angle = Yaw + Turn;
+        const V3 Feet = at(Origin + forward(Pair ? Angle : Yaw).side() * (Gap * Offset), PavingHeight + .004f);
+        constexpr float Scale = .195f;
+        if (Seated)
+            Scene.draw(RoomLayout::Chair, Feet, Angle, {Scale, 1.12f * Scale, Scale});
+        Performance Act;
+        Act.groceries = (Group == 0 && Slot == 3) || (Shot == 5 && Slot == 2);
+        Scene.actor(Key, Game.population.people.at(Id).design, Feet, Angle, Scale,
+                    Walking ? Clip::Walk : Seated ? Clip::Sit : Clip::Idle, Id, Act);
+        auto& Pose = Scene.animations.at(Key);
+        Pose.walk = Walking ? 1 : 0;
+        Pose.phase = Shot == 5 || Shot == 11 ? .71f : .21f;
+        if (Pair && Slot == 0 && Game.sim.weather.rain > .4f)
+        {
+            Pose.carry = Carry::Umbrella;
+            Scene.draw(904, Feet).actorKey = Key;
+        }
+    }
+}
+
 // G39. The last two cameras use the Road 5 replay windshield offset.
 static constexpr FStreetView UtilityViews[] = {
     {TEXT("West pole"), 22, -7.55f, 1.15f, -60, -12, .56f},
@@ -359,6 +433,7 @@ static constexpr int32 CrowdWarmup = 20, CrowdFrames = 120;
 
 static TConstArrayView<FStreetView> StreetPassViews(int32 Pass)
 {
+    if (Pass == 41) return ClothingViews;
     if (Pass == 40) return PeopleViews;
     if (Pass == 39) return UtilityViews;
     if (Pass == 38) return EdgeViews;
@@ -499,7 +574,8 @@ bool FDhakaStage::StartLocal()
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
-    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG40")) ? 40 :
+    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG41")) ? 41 :
+                 FParse::Param(FCommandLine::Get(), TEXT("DhakaG40")) ? 40 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG39")) ? 39 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG38")) ? 38 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG37")) ? 37 :
@@ -2915,6 +2991,8 @@ void FDhakaStage::Tick(float Dt)
             if (!View.Shoulder)
                 Game.scene.view(Dhaka::at(View.Target(), View.Height),
                                 Game.avatar.yaw, View.Pitch, View.Size, false);
+            if (StreetPass == 41 && ViewIndex < 13)
+                ClothingStudy(Game, ViewIndex);
             if (StreetPass == 40 && ViewIndex < 11)
                 NeighbourStudy(Game, ViewIndex);
             if (StreetPass == 39 && (ViewIndex == 2 || ViewIndex == 5))

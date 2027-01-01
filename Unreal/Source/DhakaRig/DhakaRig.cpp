@@ -291,6 +291,14 @@ int32 UDhakaRigCommandlet::Main(const FString& Params)
                 throw std::runtime_error("Missing shared skeleton or cast material");
             for (int I = 0; I < Dhaka::DesignCount; ++I)
             {
+                if (Dhaka::Cast::everyday(I) != Dhaka::Cast::Cut::Original)
+                {
+                    const auto Street = Dhaka::Cast::build(I, true, true);
+                    SaveOutfit(Dhaka::Cast::build(I, false, true), FString::Printf(TEXT("SK_Cast_%02d_Day"), I),
+                               Rig, Skin, true, &Street);
+                }
+                if (FParse::Param(*Params, TEXT("StreetOnly")))
+                    continue;
                 const auto Distant = Dhaka::Cast::build(I, true);
                 SaveOutfit(Dhaka::Cast::build(I), FString::Printf(TEXT("SK_Cast_%02d"), I), Rig, Skin, true, &Distant);
             }

@@ -31,11 +31,32 @@ with patch.object(sys, 'path', [str(capture['ROOT']), *sys.path]):
     camera = runpy.run_path(str(capture['ROOT'] / 'capture-g33.py'))
     showcase = runpy.run_path(str(capture['ROOT'] / 'capture-g19.py'))
     polish = runpy.run_path(str(capture['ROOT'] / 'capture-g35.py'))
+    clothes = runpy.run_path(str(capture['ROOT'] / 'capture-g41.py'))
     people = runpy.run_path(str(capture['ROOT'] / 'capture-g40.py'))
     utilities = runpy.run_path(str(capture['ROOT'] / 'capture-g39.py'))
 
 
 class CaptureTest(unittest.TestCase):
+    def test_clothing_comparison(self):
+        rows = []
+        for shot, actors in enumerate(clothes['CAST'], 1):
+            for actor in actors:
+                design = clothes['DESIGNS'][actor]
+                phase = {6: .71, 9: .18, 10: .68, 12: .71}.get(shot, .21)
+                bag = actor == 59 or (shot == 6 and actor == 22)
+                umbrella = shot in (11, 12) and actor == 76
+                rows.append(f'G41 view {shot} actor {actor} design {design} layers {int(design != 11)} '
+                            f'bag {int(bag)} umbrella {int(umbrella)} phase {phase:.2f}')
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / 'test.log'
+            path.write_text('\n'.join(rows))
+            clothes['check'](path, False, True)
+            for before, after in [('design 21', 'design 9'), ('layers 1', 'layers 0'), ('bag 1', 'bag 0'),
+                                  ('umbrella 1', 'umbrella 0'), ('phase 0.68', 'phase 0.18')]:
+                path.write_text('\n'.join(rows).replace(before, after, 1))
+                with self.assertRaises(ValueError):
+                    clothes['check'](path, False, True)
+
     def test_neighbour_identity_and_detail(self):
         trio = ['0 8 31', '69 11 48', '45 49 74']
         other = ['59 9 62', '138 48 67', '9 25 62']

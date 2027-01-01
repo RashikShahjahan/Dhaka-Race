@@ -284,6 +284,34 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G41 everyday clothes
+
+[Review the nine provisional combinations](../docs/g41/README.md) and the [58-design inventory](../docs/g41/designs.csv). The shared [cast generator](Source/DhakaLife/Cast.h) produces two levels of detail for each original design. Nine have a second mesh named `SK_Cast_NN_Day` for adult street roles and riders at any hour. [People.cpp](Source/DhakaLife/People.cpp) chooses the mesh after the game selects the actor, design and dyes. Reused components compare the actual mesh even when the design number matches. The player, family, previews, remote players and youth groups use their existing wardrobe.
+
+Build with `./build-mac.sh --package` from this directory. [DhakaRig](Source/DhakaRig/DhakaRig.cpp) generates both sets with `-Cast`. Update the output list in [cast-assets.sh](cast-assets.sh) when adding a new cut. The cast material embeds [the checks and prints](Cast.ush) and [hem motion](CastShape.ush). These and the original designs use the same animation graph, grip targets and cloth controls.
+
+Use new output paths for each pass.
+
+```sh
+python3 -B -m unittest discover -s Tests -p 'test_*.py'
+./test-native.sh
+./test-native.sh --population
+./test-native.sh --g17
+./test-native.sh --g1
+./test-native.sh --g10
+./test-native.sh --g40
+python3 capture-g41.py Saved/G41/high
+python3 capture-g41.py Saved/G41/m4 --profile M4
+python3 capture-g8.py --output Saved/G41/animation
+python3 capture-g1.py --shoulders --output Saved/G41/timing
+python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --repeat 2 --output Saved/G41/load
+python3 capture-g1.py --shoulders --profile M4 --condition night --output Saved/G41/repeat-night
+python3 capture-g1.py --shoulders --condition day --output Saved/G41/repeat
+python3 capture-g1.py --shoulders --profile High --condition sunset --output Saved/G41/repeat-sunset
+```
+
+The gallery compares `-DhakaG41` with and without `-DhakaOriginalClothes` at 08:00 and rainy 16:10. The switch applies only to that gallery. Check the first 13 studies against the expected identities, layers, bags, stride or pedal phases and umbrella count. The last three use existing groups. Compare the native hashes with [G40](../docs/g40/cast.csv) and every column of each packaged `frames.csv` except `ms` and `peak_bytes` with the same G40 profile and condition. Add `--before Saved/G40/timing` to the standard capture for the checkpoint comparison when available.
+
 ### G40 people
 
 [Meet the neighbours](../docs/g40/README.md). The standing and seated studies use the same saved cast designs, outfit colours and skin tones. [CastTraits.h](Source/DhakaLife/CastTraits.h) varies the face and posture of adults by identity and age. [People.cpp](Source/DhakaLife/People.cpp) resets those values on reused meshes. [Cast.ush](Cast.ush) paints the brows, whiskers, greying hair and fine creases. [CastShape.ush](CastShape.ush) adjusts the jaw, fringe, existing rims and torso in the animated head and body frames. Geometry changes fade between 224 and 112 pixels of projected standing height. The shared walk poses keep the painted cues.

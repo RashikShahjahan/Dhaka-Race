@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Everyday clothes · Dhaka Life</title>
+<style>
+*{box-sizing:border-box}
+body{background:#fff6e5;color:#30283e;font:16px/1.5 system-ui;margin:3vw auto;width:min(94%,1340px)}
+h1,h2,p{margin:0 0 .65rem}h1{font:700 clamp(2rem,4vw,4rem)/1.08 Georgia,serif}
+h2{line-height:1.2;font-size:1.45rem}
+small{font-weight:700;letter-spacing:.12em;color:#8c3744}
+main{display:grid;grid-template-columns:minmax(0,2fr) minmax(285px,1fr);gap:2vw;margin-top:1rem;align-items:start}
+nav,.row{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;margin-bottom:.6rem}
+button,select,textarea{font:inherit;color:inherit;padding:.55em .72em;border-radius:.55em;border:1px solid #b6a892;background:#fffdf6}
+button,select{cursor:pointer}select{flex:1;min-width:0;max-width:100%}
+button:hover,button[aria-pressed=true],#save{background:#116354;color:white;border-color:#116354}
+button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #ce652d;outline-offset:2px}
+img{display:block;width:100%;height:auto;border-radius:.8rem}
+aside{padding:1.15rem;background:#f6e6cc;border-radius:.8rem}
+textarea{width:100%;margin:.4rem 0;resize:vertical}
+a{color:#116354}footer{margin-top:1.4em;border-top:1px solid #c9bba3;padding-top:1em}
+@media(max-width:900px){main{grid-template-columns:1fr;gap:1rem}button,select{font-size:.92rem}nav button{flex:1 0 41%}aside{padding:.9rem}}
+</style>
+<header>
+<small>DHAKA LIFE · G41 · LOCAL REVIEW</small>
+<h1>Everyday clothes</h1>
+<p>Which combinations have you seen on an ordinary day in Dhaka? These are provisional studies. If a detail is hidden, mark it unclear.</p>
+</header>
+<main>
+<section aria-label="Game views">
+<nav aria-label="Lighting and clothing">
+<button data-view="high-day" aria-pressed="true">Morning</button>
+<button data-view="high-originalday" aria-pressed="false">Original morning</button>
+<button data-view="high-rain" aria-pressed="false">Rain</button>
+<button data-view="m4-rain" aria-pressed="false">Rain on M4</button>
+</nav>
+<a id="full" href="high-day-01.jpg" target="_blank" rel="noopener"><img id="scene" src="high-day-01.jpg" alt="Four neighbours outside the tiled gate" width="1440" height="900"></a>
+<p>Open the image for full size. Morning and rain use High unless marked M4.</p>
+</section>
+<aside>
+<div class="row">
+<button id="prev" aria-label="Previous view">←</button>
+<select id="pick" aria-label="Choose a view"></select>
+<button id="next" aria-label="Next view">→</button>
+</div>
+<div aria-live="polite"><h2 id="heading"></h2><p id="prompt"></p></div>
+<label for="notes">What looks familiar or needs changing? Mention the person, place, time or occasion.</label>
+<textarea rows="5" id="notes" placeholder="No names or identifying details"></textarea>
+<div class="row"><button id="save">Download notes</button><span id="count"></span></div>
+<p>Notes stay in this tab until you leave or reload. Download a copy before closing. Nothing is sent.</p>
+</aside>
+</main>
+<footer>Views 1–13 stage existing people on Road 5. Views 14–16 keep the ordinary street groups. <a href="designs.csv">All 58 designs</a> · <a href="README.md">Evidence and checks</a></footer>
+<script>
+const views = [
+ ['Four neighbours','Which shirts look tucked or loose? Can you tell who carries groceries without using colour?'],
+ ['From behind','Follow the shoulder strap to the pouch. How would you arrange the two ends of the orna?'],
+ ['Turning with groceries','Where do the swinging arms come closest to the shirt, strap and shopping bag?'],
+ ['Orna and headscarf','Compare the two salwar kameez and the abaya. Which fabrics, sleeve lengths and drapes would you pair?'],
+ ['Back folds','Which shoulder would you use for the longer end? Check neck coverage and the space behind each elbow.'],
+ ['Opposite stride','Check the bag handle, the long cuff and the fabric over the leading knee.'],
+ ['Seated hems','Look at the checked lungi, abaya and sari over bent knees. Where would the folds settle?'],
+ ['Sari and panjabi','Which of these prints, borders and shoes would you see together on an ordinary walk?'],
+ ['First pedal position','Check the cap, shirt, wrap and sandals on the rider. How high should the wrap sit on a cycle?'],
+ ['Opposite pedal position','Compare with view 9. Look for the hem touching the crank and the passenger’s feet meeting the footboard.'],
+ ['One canopy','Select Rain. Can both people fit under the canopy? Look for the pole in the hand and space between shoulders.'],
+ ['Canopy turn','Select Rain. Does the pouch clear the swinging arm and the person sharing the umbrella?'],
+ ['Sandal and shoe','Would you pair these shoes with the trousers? Check the straps, ankle and pavement contact.'],
+ ['Old Dhaka tea','Which layers and prints stand out at the counter? What disappears in rain?'],
+ ['Gulshan gate','Which details still read beyond the guard? Mark hidden figures unclear.'],
+ ['Hatirjheel gate','Compare the passing clothes with the guard. Which combinations seem repeated?']
+]
+const el = id => document.getElementById(id)
+const choices = [...document.querySelectorAll('[data-view]')]
+const notes = views.map(() => '')
+let i = 0, mode = choices[0]
+views.forEach(([title], j) => el('pick').add(new Option((j+1)+' · '+title, j)))
+function show(j, button = mode) {
+  i = (j + views.length) % views.length
+  mode = button
+  choices.forEach(b => b.setAttribute('aria-pressed', b === mode))
+  el('pick').selectedIndex = i
+  const [title, question] = views[i]
+  el('heading').textContent = title
+  el('prompt').textContent = question
+  el('scene').alt = title + ' · ' + mode.textContent
+  el('scene').src = el('full').href = mode.dataset.view + '-' + String(i+1).padStart(2,'0') + '.jpg'
+  el('notes').value = notes[i]
+}
+choices.forEach(b => b.onclick = () => show(i,b))
+el('next').onclick = () => show(i+1)
+el('prev').onclick = () => show(i-1)
+el('pick').onchange = e => show(e.target.selectedIndex)
+el('notes').oninput = e => {
+  notes[i] = e.target.value
+  el('count').textContent = notes.filter(n => n.trim()).length + ' / 16 annotated'
+}
+el('save').onclick = () => {
+  const rows = notes.map((n,j) => n.trim() ? (j+1)+' · '+views[j][0]+'\n'+n.trim() : '').filter(Boolean)
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob(['Dhaka Life · G41\n\n'+rows.join('\n\n')],{type:'text/plain;charset=utf-8'}))
+  link.download = 'Dhaka-G41-notes.txt'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href),1000)
+}
+show(0)
+</script>
+</html>

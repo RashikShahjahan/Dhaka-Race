@@ -22,7 +22,7 @@
 
 using namespace Dhaka;
 
-static void validateCast(int design, const Mesh& model)
+static void validateCast(int design, const Mesh& model, bool street = false)
 {
     const auto count = model.verts.size();
     assert(count && model.weights.size() == count && model.normals.size() == count);
@@ -30,14 +30,18 @@ static void validateCast(int design, const Mesh& model)
     assert(!model.tris.empty() && model.tris.size() % 3 == 0);
     for (int index : model.tris)
         assert(size_t(index) < count);
-    int joints[16]{}, finishes[Cast::Sleeve + 1]{};
+    int joints[16]{}, finishes[Cast::Abaya + 1]{};
     int digits[2][5]{};
     int palmPoles[2]{};
     float thumbDepth = 100;
     const float angle = Cast::fingers(1, Carry::Phone, 1, false, false, 0).thumb;
     bool sharedHem = false, sharedKnee = false;
     const bool saree = design < FirstVendor && design % 8 == 0;
-    const bool scarf = saree || (design < FirstVendor && design % 4 == 2);
+    const bool covered = street && design == 22;
+    const bool lungi = street && (design == 5 || design == 29);
+    const bool scarf = saree || (!covered && design < FirstVendor && design % 4 == 2);
+    int ends = 0;
+    bool sandal = false, satchel = false, belt = false;
     bool edges[2]{};
     float tail = 200;
     float hem = 200, trouserTop = 0;
@@ -67,16 +71,30 @@ static void validateCast(int design, const Mesh& model)
         }
         if (part == Cast::Scarf && model.dye[i].Y != 2)
         {
+            if (sweep.X == 0 && sweep.Y == 0)
+                ++ends;
             tail = std::min(tail, 100 * p.Y);
             if (sweep.X == 0 || sweep.X == 1)
                 edges[int(sweep.X)] = true;
             for (auto w : model.weights[i])
                 assert(!(w & 2047) || (w >> 11) <= 1);
         }
-        if (part == Cast::Saree)
+        // A belt bound to the thigh bows with each stride. Unlike the
+        // loose shirt hem, it and its buckle must follow only the pelvis.
+        if (street && design == 21 && p.Y >= .86f && p.Y <= .91f &&
+            (part == Cast::Metal || (part == Cast::Plain && p.Z < 0)))
+        {
+            assert(model.weights[i][0] == 2047);
+            belt |= part == Cast::Plain;
+        }
+        if (part == Cast::Skin && (model.weights[i][0] >> 11) >= 14)
+            sandal = true;
+        if (part == Cast::Plain && p.Z > .16f && p.Y < 1.02f && (model.weights[i][0] >> 11) == 1)
+            satchel = true;
+        if (part == Cast::Saree || part == Cast::Abaya || part == Cast::Lungi)
         {
             const auto& w = model.weights[i];
-            if (100 * p.Y < 17 && (w[0] & 2047) && (w[3] & 2047))
+            if (100 * p.Y < (lungi ? 28 : 17) && (w[0] & 2047) && (w[3] & 2047))
             {
                 assert((w[0] >> 11) == 12 && (w[3] >> 11) == 13);
                 sharedHem = true;
@@ -88,9 +106,10 @@ static void validateCast(int design, const Mesh& model)
                 sharedKnee = true;
             }
         }
-        if (part == Cast::Trim || part == Cast::Saree)
+        if ((street && design == 21 && part == Cast::Main) || part == Cast::Trim ||
+            part == Cast::Saree || part == Cast::Abaya || part == Cast::Lungi)
             hem = std::min(hem, 100 * p.Y);
-        if (part == Cast::Cotton && (model.weights[i][0] >> 11) >= 10)
+        if ((part == Cast::Cotton || (lungi && part == Cast::Skin)) && (model.weights[i][0] >> 11) >= 10)
             trouserTop = std::max(trouserTop, 100 * p.Y);
         if (part == Cast::Skin && model.dye[i].Y)
         {
@@ -111,12 +130,14 @@ static void validateCast(int design, const Mesh& model)
                 thumbDepth = std::min(thumbDepth, depth);
             }
         }
-        if (part == Cast::Trim && (model.weights[i][1] & 2047) && (model.weights[i][2] & 2047))
+        // The tucked shirt ends inside a trouser yoke instead of a braid.
+        if ((part == Cast::Trim || (street && design == 21 && part == Cast::Main)) &&
+            (model.weights[i][1] & 2047) && (model.weights[i][2] & 2047))
         {
             assert((model.weights[i][1] >> 11) == 10 && (model.weights[i][2] >> 11) == 11);
             sharedHem = true;
         }
-        assert(part >= 0 && part <= Cast::Sleeve);
+        assert(part >= 0 && part <= Cast::Abaya);
         ++finishes[part];
         if (part == Cast::Face || part == Cast::Hair)
         {
@@ -135,7 +156,12 @@ static void validateCast(int design, const Mesh& model)
     for (auto part : {Cast::Skin, Cast::Face, Cast::Hair, Cast::Main, Cast::Trim})
         assert(finishes[part] > 0);
     assert(finishes[Cast::Sleeve] > 0);
-    assert((finishes[Cast::Saree] > 0) == saree && sharedKnee == saree);
+    assert((finishes[Cast::Saree] > 0) == saree);
+    assert((finishes[Cast::Lungi] > 0) == lungi && (finishes[Cast::Abaya] > 0) == covered);
+    assert(sharedKnee == (saree || covered || lungi));
+    assert(sandal == (street && design != 9 && design != 21));
+    assert(satchel == (street && design == 21) && belt == satchel);
+    assert(ends == (street && design == 10 ? 2 : int(scarf)));
     assert((finishes[Cast::Border] > 0) == saree);
     assert((finishes[Cast::Placket] > 0) == (!saree && design < FirstVendor));
     assert((finishes[Cast::Scarf] > 0) == scarf && edges[0] == scarf && edges[1] == scarf);
@@ -160,6 +186,28 @@ static void validateCast(int design)
     const auto distant = Cast::build(design, true);
     validateCast(design, full);
     validateCast(design, distant);
+    const bool layered = design == 5 || design == 9 || design == 10 || design == 15 || design == 18 ||
+                         design == 21 || design == 22 || design == 24 || design == 29;
+    assert((Cast::everyday(design) != Cast::Cut::Original) == layered);
+    if (layered)
+    {
+        const auto close = Cast::build(design, false, true);
+        const auto far = Cast::build(design, true, true);
+        validateCast(design, close, true);
+        validateCast(design, far, true);
+        assert(far.tris.size() * 4 < close.tris.size());
+        auto sameFace = [](const Mesh& before, const Mesh& after)
+        {
+            for (size_t i = 0; i < before.verts.size() && before.dye[i].X == float(Cast::Face); ++i)
+            {
+                const auto delta = before.verts[i] - after.verts[i];
+                assert(delta.dot(delta) == 0 && before.weights[i] == after.weights[i]);
+                assert(after.dye[i].X == float(Cast::Face) && before.dye[i].Y == after.dye[i].Y);
+            }
+        };
+        sameFace(full, close);
+        sameFace(distant, far);
+    }
     assert(distant.tris.size() * 4 < full.tris.size());
     assert(distant.verts.size() * 4 < full.verts.size());
     // Both tessellations include the same eight meridians at every
@@ -190,6 +238,11 @@ static void validateCast(int design)
 
 static void validateCastPose()
 {
+    for (Role role : {Role::Player, Role::Family, Role::Remote, Role::Preview, Role::Outing, Role::Clerk})
+        assert(!Cast::streetLayers(role, 35));
+    for (Role role : {Role::Walker, Role::Resident, Role::Customer, Role::Shop, Role::StreetLife})
+        assert(Cast::streetLayers(role, 18) && !Cast::streetLayers(role, 17) && !Cast::streetLayers(role, 0));
+    assert(Cast::streetLayers(Role::Rider, 0));
     assert(Cast::detail(80, true) == 1 && Cast::detail(112, false) == 0);
     assert(Cast::detail(168, false) == .5f && Cast::detail(224, false) == 1);
     Animation pose;

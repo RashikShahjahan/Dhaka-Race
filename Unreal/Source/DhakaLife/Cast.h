@@ -26,8 +26,36 @@ enum Finish
     Saree,
     Scarf,
     Placket,
-    Sleeve
+    Sleeve,
+    Lungi,
+    Abaya
 };
+
+// Optional adult street layers. No new design numbers or saved looks.
+// Each combination is an art study pending review by local contributors.
+enum class Cut { Original, Cycle, Polo, TwinOrna, Shirt, Print, Office, Covered, Sari, Wrap };
+constexpr Cut everyday(int design)
+{
+    switch (design)
+    {
+        case 5: return Cut::Cycle;
+        case 9: return Cut::Polo;
+        case 10: return Cut::TwinOrna;
+        case 15: return Cut::Shirt;
+        case 18: return Cut::Print;
+        case 21: return Cut::Office;
+        case 22: return Cut::Covered;
+        case 24: return Cut::Sari;
+        case 29: return Cut::Wrap;
+        default: return Cut::Original;
+    }
+}
+
+constexpr bool streetLayers(Role role, int age)
+{
+    return role == Role::Rider || (age >= 18 && (role == Role::Walker || role == Role::Resident ||
+           role == Role::Customer || role == Role::Shop || role == Role::StreetLife));
+}
 struct Paint
 {
     int colour;
@@ -77,10 +105,12 @@ struct Character
     Mesh mesh;
     bool man, vendor, distant;
     int look;
+    Cut cut;
     Paint skin, hair, fabric, edging;
 
-    explicit Character(int id, bool farAway = false)
-        : man(id % 2), vendor(id >= FirstVendor), distant(farAway), look(id / 2)
+    explicit Character(int id, bool farAway = false, bool street = false)
+        : man(id % 2), vendor(id >= FirstVendor), distant(farAway), look(id / 2),
+          cut(street ? everyday(id) : Cut::Original)
     {
         constexpr int tones[] = {0xc47a50, 0xa85a3b, 0xe39965, 0x914b36, 0xb66746, 0xce8056, 0x85432f};
         constexpr int colours[] = {Hibiscus, Peacock, Plum,  River,  Saffron, Jade, Rose,
@@ -90,6 +120,8 @@ struct Character
         hair = {look % 4 == 2 ? 0x42252b : 0x291d2a, Hair};
         fabric = {colours[(look + man * 7) % 14], Main, look % 4};
         edging = {piping[(look + man * 3) % 7], Trim};
+        if (cut != Cut::Original)
+            fabric.detail = cut == Cut::Cycle ? 4 : cut == Cut::Print ? 5 : 0;
         if (!look || vendor)
         {
             fabric = {man ? 0x243564 : 0xc8293e, Main, man ? 2 : 1};
@@ -321,6 +353,35 @@ struct Character
                           .82f - (20.62f + tuft) * std::cos(a) * std::cos(b)};
             },
             skull);
+        if (cut == Cut::Covered)
+        {
+            // A tucked hair mass inside a folded scarf. The crown and
+            // face opening turn with the head, the bib stays on the chest.
+            patch(distant ? 20 : 48, distant ? 9 : 28, edging,
+                  [](float u, float t)
+                  {
+                      float a = Circle * u, front = smooth(.39f, .86f, std::cos(a));
+                      float h = 126 + 37 * front;
+                      float y = h + t * (178 - h);
+                      float r = std::sqrt(std::max(0.f, 1 - std::pow(std::max(0.f, (y-154)/24), 2.f)));
+                      float fold = (1 - smooth(127, 159, y)) * (.8f * std::sin(10*a) - 3);
+                      return V3{(23.6f*r+fold)*std::sin(a), y, 1-(24*r+fold)*std::cos(a)};
+                  }, skull);
+            // Taper the side folds under the chin and fan them out
+            // across the front, leaving one corner hanging lower.
+            patch(distant ? 18 : 44, distant ? 6 : 20, edging,
+                  [](float u, float t)
+                  {
+                      const float a = Circle*u, x = std::sin(a);
+                      const float front = smooth(-.2f, .94f, std::cos(a));
+                      const float low = 125 - front*(16 + 10*x);
+                      const float fold = std::sin(5*a + 12*t);
+                      const float width = 18 + 2*std::sin(3.14f*t) - 3*t*t;
+                      const float depth = 16 + 2*t + .74f*fold;
+                      return V3{width*x, low + (137.5f-low)*t, -depth*std::cos(a)};
+                  }, [](V3 p) { return Binding{1, 2, smooth(125, 140, p.Y)}; });
+            return;
+        }
         for (float s : {-1.f, 1.f})
             strand(hair, 2,
                    {{15 * s, 167, -8}, {18 * s, 159, -6.2f}, {17.6f * s, 152, -5.9f}, {17.3f * s, 148.5f, -5}},
@@ -339,6 +400,12 @@ struct Character
                 curl(path, radius, radius * .82f);
         };
         const bool bun = !man && (vendor || look % 3 == 0);
+        if (cut == Cut::Cycle)
+        {
+            // Tuck the wave under the peak, keeping the low fringe.
+            curl({{-14,158,-9}, {-10,162,-14}, {-3,164,-16}, {6,164,-16}, {15,160,-9}}, 3, 3);
+            return;
+        }
         if (man && look % 3 == 1)
         {
             // Two staggered rows keep the round fringe full in profile.
@@ -432,10 +499,13 @@ struct Character
         float s = side ? 1.f : -1.f, x = 18.7f * s;
         int upper = 4 + side, forearm = 6 + side, hand = 8 + side;
         auto bend = [&](V3 p) { return Binding{forearm, upper, smooth(90, 104, p.Y)}; };
-        float cuff = vendor ? 102 : look % 3 == 1 ? 111 : 92;
+        float cuff = cut == Cut::Covered ? 74 : cut == Cut::Cycle ? 108 :
+                     cut == Cut::Shirt ? 81 : vendor ? 102 : look % 3 == 1 ? 111 : 92;
         // End the skin just inside the cuff. A buried forearm can otherwise
         // cut through the bent sleeve when the player carries a bag.
-        vector<V3> arm = {{2.9f, 68, 3.3f}, {3.78f, 73, 4.13f}, {4.77f, 85, 4.89f}};
+        vector<V3> arm = {{2.9f, 68, 3.3f}, {3.78f, 73, 4.13f}};
+        if (cuff > 85)
+            arm.push_back({4.77f, 85, 4.89f});
         if (cuff > 98)
             arm.push_back({5.29f, 96, 5.52f});
         arm.push_back({5.36f, cuff + 1, 5.52f});
@@ -456,7 +526,7 @@ struct Character
               {7.12f, cuff + 2.84f, 7.32f},
               {6.75f, cuff + 3.2f, 6.9f}},
              bend);
-        if (!man)
+        if (!man && cut != Cut::Covered)
             for (int i = 0; i < 2; ++i)
             {
                 float y = 75.5f + i * 1.7f;
@@ -494,7 +564,15 @@ struct Character
 
     bool saree() const { return !man && !vendor && look % 4 == 0; }
     bool panjabi() const { return man && !vendor && look % 3 != 1; }
-    float hemHeight() const { return vendor ? 71 : saree() ? 16 : look % 3 == 1 ? 79 : man ? 59 : 63; }
+    bool wrap() const { return cut == Cut::Cycle || cut == Cut::Wrap; }
+    bool longSkirt() const { return saree() || wrap() || cut == Cut::Covered; }
+    float hemHeight() const
+    {
+        if (cut == Cut::Office) return 82;
+        if (wrap() || cut == Cut::Shirt) return 75;
+        if (cut == Cut::Covered) return 16;
+        return vendor ? 71 : saree() ? 16 : look % 3 == 1 ? 79 : man ? 59 : 63;
+    }
 
     Binding drape(V3 p) const
     {
@@ -503,9 +581,9 @@ struct Character
         // Smoothly bridge the two legs across the front and back pleats.
         // At the knee both sides need independent thigh and calf weights.
         float right = smooth(-8, 8, p.X);
-        if (saree() && p.Y <= 61)
+        if (longSkirt() && p.Y <= 61)
             return {12, 10, smooth(42, 61, p.Y), 11, right, 13, right};
-        return {0, 10, smooth(91, saree() ? 67 : hemHeight() + 4, p.Y), 11, right};
+        return {0, 10, smooth(91, longSkirt() ? 67 : hemHeight() + 4, p.Y), 11, right};
     }
 
     void leg(int side)
@@ -518,7 +596,9 @@ struct Character
         // End the hidden portion of each leg inside the tunic. The cloth
         // over the pelvis turns more slowly than a lifted knee.
         const float hem = hemHeight();
-        if (saree())
+        if (wrap())
+            loft(x, 0, skin, {{5.4f, 7, 5.4f}, {5.7f, 15, 5.5f}, {6.4f, 29, 6.6f}, {.1f, 33, .1f}}, knee);
+        else if (longSkirt())
             loft(x, 0, cloth, {{6.3f, 9, 6.3f}, {6.7f, 13, 6.7f}, {6.4f, 20, 6.4f}, {.01f, 22, .01f}}, knee);
         else
             loft(x, 0, cloth,
@@ -540,7 +620,18 @@ struct Character
               {7.6f, 3.61f, 12.8f}},
              shoe);
         loft(x, -4.7f, {0xae633c}, {{8.16f, 2.61f, 13.56f}, {8.29f, 3, 13.73f}, {8, 3.55f, 13.34f}}, shoe);
-        loft(x, -4.7f, {man ? 0x683a31 : 0x8c373c},
+        if (cut != Cut::Original && cut != Cut::Office && cut != Cut::Polo)
+        {
+            // Open toe, separate instep and forefoot bands. Both stay
+            // rigidly on the sole as the ankle rolls over the pedal.
+            loft(x, -4, skin, {{7,3,12.6f}, {7.3f,5,12.7f}, {6.4f,7.4f,11}, {5,9,7}, {.1f,10,.1f}}, shoe);
+            for (float z : {-11.f, -4.f})
+                strand({0x543037}, 14+side,
+                       {{x-7,3,z}, {x-6.3f,7,z}, {x, z < -8 ? 8.9f : 10.1f,z}, {x+6.3f,7,z}, {x+7,3,z}},
+                       .87f, 1.85f);
+            return;
+        }
+        loft(x, -4.7f, {cut == Cut::Office ? 0x241f30 : man ? 0x683a31 : 0x8c373c},
              {{7.76f, 3.1f, 13.19f},
               {7.98f, 5.06f, 13.27f},
               {7.23f, 8, 12.1f},
@@ -548,7 +639,7 @@ struct Character
               {.01f, 11.75f, .01f}},
              shoe);
         strand(
-            {0xce854e}, 14 + side,
+            {cut == Cut::Office ? 0x443242 : 0xce854e}, 14 + side,
             {{-6 + x, 7.2f, -10}, {x - 3, 9.55f, -11}, {x, 10.05f, -11}, {3 + x, 9.55f, -11}, {6 + x, 7.2f, -10}},
             .45f, 1.26f);
     }
@@ -560,17 +651,32 @@ struct Character
         auto chest = [](V3) { return Binding{1}; };
         // A single wrap runs from the shoes over both knees into the waist.
         // Keep the same hip, chest and shoulder sections for the overlays.
-        vector<V3> shape = saree() ?
+        if (wrap())
+        {
+            // Keep the lower wrap continuous across both moving knees.
+            // The top lies under the untucked shirt, with no lining disc
+            // crossing the thighs as the rider bends forward.
+            loft(0, 0, {cut == Cut::Cycle ? 0x549687 : 0x964558, Lungi},
+                 {{21,27,12}, {21,31,12}, {20,42,12}, {19,50,12}, {19,56,12},
+                  {19,61,12}, {19,69,13}, {19,76,13}, {18,82,12}}, dress, 40, 3);
+        }
+        vector<V3> shape = saree() || cut == Cut::Covered ?
             vector<V3>{{22, hem, 13}, {21.8f, 21, 12.8f}, {20, 42, 11.4f}, {19, 50, 11.7f},
                        {19.3f, 56, 12}, {19.6f, 61, 12.3f}, {20, 69, 13}, {19.7f, 78, 13.4f}} :
             vector<V3>{{20.2f, hem, 14.73f}, {20.5f, hem + 2.25f, 14.91f}};
         // Keep the spline from doubling back at the narrow braid when
         // the next hip ring would otherwise be more than 25 cm away.
-        if (hem < 71 && !saree())
+        if (hem < 71 && !longSkirt())
             shape.push_back({20.3f, hem + 10, 14.8f});
         const int hip = int(shape.size());
         shape.insert(shape.end(), {{19.7f, 89, 14.31f}, {17.29f, 101, 13.71f}, {17.78f, 114, 14.03f},
                                    {19.3f, 122, 12.25f}, {18.43f, 126, 10.6f}, {13.54f, 129.5f, 8.48f}, {6, 131, 6}});
+        if (cut == Cut::Office)
+        {
+            shape[0] = {16, hem, 11};
+            shape[1] = {17, hem + 2, 12};
+            shape[hip] = {18.4f, 89, 13.4f};
+        }
         const int sections = int(shape.size()) - 1;
         const int steps = distant ? 1 : 4;
         auto surface = [&](V3 r, float a, float depth)
@@ -582,14 +688,31 @@ struct Character
             return V3{(r.X + depth + gather) * std::sin(a), r.Y,
                       -(r.Z + depth + gather + pleats) * std::cos(a)};
         };
-        const int sides = saree() ? (distant ? 20 : 64) : (distant ? 12 : 32);
-        patch(sides, sections * steps, saree() ? Paint{fabric.colour, Saree} : fabric,
+        const int sides = (saree() || cut == Cut::Covered) ? (distant ? 20 : 64) : (distant ? 12 : 32);
+        patch(sides, sections * steps, cut == Cut::Covered ? Paint{fabric.colour, Abaya} :
+              saree() ? Paint{fabric.colour, Saree} : fabric,
               [&](float u, float t) { return surface(curve(shape, t), Circle * u, 0); }, dress);
-        if (!saree())
+        if (!saree() && cut != Cut::Covered)
         {
-            loft(0, 0, {0x372737, Cotton}, {{.01f, hem + 2, .01f}, {19.9f, hem + 2.5f, 14.48f}}, dress, 32);
-            patch(sides, steps, edging, [&](float u, float t)
-                  { return surface(curve(shape, t / sections), Circle * u, .34f); }, dress);
+            if (cut == Cut::Office)
+            {
+                // A continuous trouser yoke closes the gap between both
+                // thighs. The belt stays above the main hip flexion.
+                auto waist = [](V3 p)
+                {
+                    return Binding{0, 10, smooth(87, 76, p.Y), 11, smooth(-8, 8, p.X)};
+                };
+                loft(0, 0, {0xf5ddba, Cotton}, {{16,76,9}, {18,79,12}, {19,83,14}, {19,89,14}},
+                     waist, 32);
+                loft(0, 0, {0x43303a}, {{19,86,14}, {19.7f,87,14.7f}, {19.6f,90,14.7f}, {18,91,13}},
+                     [](V3) { return Binding{0}; }, 32);
+                oval({0,88,-14.7f}, {3.1f,1.85f,.62f}, {Gold, Metal}, 0);
+            }
+            else if (!wrap())
+                loft(0, 0, {0x372737, Cotton}, {{.01f, hem + 2, .01f}, {19.9f, hem + 2.5f, 14.48f}}, dress, 32);
+            if (cut != Cut::Office)
+                patch(sides, steps, edging, [&](float u, float t)
+                      { return surface(curve(shape, t / sections), Circle * u, .34f); }, dress);
         }
         loft(0, 0, fabric, {{7.6f, 129, 7.45f}, {7.63f, 131, 7.33f}, {7.25f, 132.71f, 7.12f}, {5.62f, 133, 5.58f}},
              chest, 24);
@@ -652,11 +775,13 @@ struct Character
                    .38f, .38f);
             oval({0, 118.2f, -14.56f}, {1.14f, 1.41f, .75f}, {Gold, Metal}, 1);
         }
-        else if (look % 3 != 1)
+        else if (look % 3 != 1 || cut == Cut::Polo || cut == Cut::Shirt || cut == Cut::Office)
         {
             // A folded button stand sits proud of the front. Its facing
             // follows the chest rings all the way up into the collar.
-            panel({fabric.colour, Placket, int(panjabi())}, hip + 1, hip + 5,
+            panel({fabric.colour, Placket, int(panjabi() && !wrap())},
+                  cut == Cut::Polo ? hip + 2 : cut == Cut::Office ? hip :
+                  wrap() || cut == Cut::Shirt ? 0 : hip + 1, hip + 5,
                   [](float) { return V2{-.158f, .158f}; }, .48f);
             for (V3 p : {V3{0, 128, -9.89f}, V3{0, 123, -12.1f}, V3{0, 118, -13.7f}, V3{0, 113, -14.11f}})
                 oval(p + V3{0, 0, -.52f}, {.69f, .69f, .53f}, {Gold, Metal}, 1, 10, 6);
@@ -668,7 +793,33 @@ struct Character
                   [](float) { return V2{-.72f, -.27f}; }, .44f);
         }
 
-        if (!man && !vendor && (saree() || look % 2))
+        if (cut == Cut::Cycle)
+        {
+            loft(0, 0, {0x263044}, {{21,165,21}, {21.2f,169,21}, {16,176,17}, {9,180,10}, {.1f,181,.1f}},
+                 [](V3) { return Binding{2}; }, 32);
+            oval({0,166,-17}, {17,1.6f,11}, {0x343d58}, 2, 28, 8);
+        }
+        if (cut == Cut::Office || cut == Cut::Polo || cut == Cut::Shirt || wrap())
+        {
+            for (float s : {-1.f,1.f})
+                patch(5, 5, edging, [s](float u, float t)
+                {
+                    return V3{s*(2+8*u+t*(4-5*u)), 131-2*u-t*(10-4*u), -10+2*u-t*(5-2*u)};
+                }, chest, false);
+        }
+        if (cut == Cut::Office)
+        {
+            // Keep both runs of the strap on the torso. The pouch rides
+            // behind the elbow above the fold of the seated hip.
+            const Paint leather{0x492936};
+            strand(leather, 1, {{-14,96,14}, {1,111,16}, {11,126,10}, {12,131,1}, {10,128,-10},
+                   {4,119,-15}, {-6,107,-15}, {-13,98,-10}, {-17.9f,95,0}, {-15,94,11}},
+                   1.65f, .7f, false, {0,1,0});
+            loft(-13, 13, leather, {{.1f,85,.1f}, {9,86,4}, {10,96,4.4f}, {9,101,4}, {.1f,102,.1f}}, chest);
+            oval({-13,97,16}, {9,5,2.2f}, {0x884837}, 1);
+            oval({-13,94,18}, {1,1,.6f}, {Gold, Metal}, 1);
+        }
+        if (!man && !vendor && cut != Cut::Covered && (saree() || look % 2))
         {
             // Fold a pallu or orna over the shoulder. Keep the free end
             // above the hip pivot and inside the elbow line.
@@ -677,10 +828,16 @@ struct Character
                                       {6,132,5}, {6,132,-4}, {5,129,-10}, {3,124,-13.8f}};
             const vector<V3> outer = {{12,98,14}, {13,108,12.8f}, {14,120,11}, {15,127,8},
                                       {16,131,4}, {16,131,-4}, {15,128,-8}, {13,124,-11}};
-            patch(distant ? 6 : 16, distant ? 7 : 28, scarf,
+            const int tails = cut == Cut::TwinOrna ? 2 : 1;
+            for (int i = 0; i < tails; ++i)
+                patch(distant ? 6 : 16, distant ? 7 : 28, scarf,
                   [&](float u, float t)
                   {
                       V3 p = curve(inner, t) * (1-u) + curve(outer, t) * u;
+                      if (tails == 2)
+                          p.X = (i ? -1 : 1) * (6 + .65f*p.X);
+                      if (cut == Cut::Print)
+                          p.X = -p.X;
                       p.Z += (.58f * std::cos(3 * Circle * u + t) + .72f) * (1 - 2 * smooth(.52f, .79f, t));
                       return p;
                   }, dress, false);
@@ -699,9 +856,9 @@ struct Character
     }
 };
 
-inline Mesh build(int design, bool distant = false)
+inline Mesh build(int design, bool distant = false, bool street = false)
 {
-    Character person(design, distant);
+    Character person(design, distant, street);
     person.head();
     person.clothes();
     for (int side : {0, 1})

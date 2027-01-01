@@ -97,7 +97,7 @@ if (part==3)
 // Pin the shoulder, front cowl, sleeves, hands and all seated cloth.
 float freeEnd=part==11 && Tag.y<1.5 ? 1-smoothstep(0,.36,Sweep.y) : 0;
 bool tunic=part==4 || (part==5 && Tag.y<.5) || part==7 || part==9;
-float hem=part==10 ? 1-smoothstep(16,52,Local.z) :
+float hem=(part==10 || part==14 || part==15) ? 1-smoothstep(16,52,Local.z) :
           tunic ? 1-smoothstep(61,91,Local.z) : 0;
 if (hem+freeEnd<=0) return fit;
 float scale=Detail*Motion.z;
