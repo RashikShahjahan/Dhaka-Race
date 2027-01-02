@@ -1,0 +1,116 @@
+Native
+Interface passed, 150 home pins, hit areas, full bag and nine app icons at four resolutions
+Solo phone, map clicks, outing during a drive and high-balance reload passed
+450 apartment entrances in 150 districts
+Solo lease, courier, tea sales, wages, midnight and work saves passed
+Solo club, contact invitation, cricket, carrom, badminton and sports saves passed
+City events passed, Book Fair walkers 2807 -> 8241, detours 12/12, Ramadan dinner 1115
+G10 handoffs on level ground, 232 paved, 70 low rails
+SHITAL TEA HOUSE sign 0, Malai lassi regular Tk 90, stock 5 to 4, inclusive hours 06:15 – 21:50
+Local guide passed, 300 storefronts, 600 approaches, 8 profiles, handoff, closures, stock and reversing lights
+Infrastructure passed, 300 counters, Banasree delivery 900 min, lift, tank, reload and tournament
+G10 three detail levels, 175677 trees, 247547 buildings
+G11 fitted roofs, 2650 frames, 16133 weathered, 7065 gardens
+G13 17964 shop windows and 170612 paired counter displays
+G37 market fronts 6 at three detail levels
+G12 across 150 districts, 22883 drain runs, 4828 ramps, 6071 transformers, 8 additional carts and 81 deliveries
+G15 across 150 districts, 5621 kiosks, 2572 planted walls, 3192 cloth racks, 1850 hedges, 85 lake rails
+G35 263940 side displays clear of shutters, 17394 pairs with distinct finishes
+G34 125105 lots across 150 districts, 10 finishes
+Pavement model 985 placements 10768
+Pavement model 986 placements 3678
+Pavement model 987 placements 6065
+Pavement model 988 placements 5815
+Native simulation + scene submission data, 600 frames: 0.468257 ms/frame, 113 people, 759 visible objects (excludes Unreal and GPU)
+Dhanmondi visible local frontages: 7
+Gulshan visible local frontages: 19
+Mirpur visible local frontages: 17
+Old Dhaka visible local frontages: 8
+Traffic at 201 spawns, 18052 drivers, 1187 signalized junctions
+Street scenery at 201 spawns: 10647928 of 44447544 full-detail triangles, instances by level 2082, 3880, 15519
+Passed city, input, phone, animation, route, household, economy, weekly schedules, interactions and save checks
+Day
+620 gate -4321.33,2918.27 rain 0 Tk 2500
+624 tea with Tithi Khan -4334.69,2917.21 rain 0 Tk 2480
+1240 declined dinner in Adabar -4321.33,2918.27 rain 0 Tk 2480
+620 gate 3166.97,4238.74 rain 0 Tk 2500
+625 tea with Sajid Sarker 3186.26,4265.48 rain 0 Tk 2480
+626 board 3165.02,4244.94 rain 0 Tk 2480
+663 parked Hatirjheel 1237.23,3496.66 rain 0 Tk 2480
+G35 road tiles prepared 93, on demand 0, most in one driving tick 1
+663 drive minutes 37 1237.23,3496.66 rain 0 Tk 2480
+671 walked 1036.66,3845.7 rain 0 Tk 2480
+735 booked HOTEL NEELIMA 1036.66,3845.7 rain 0 Tk 2480
+735 fare 95 1036.66,3845.7 rain 0 Tk 2385
+756 arrival 2101.08,4097.09 rain 0 Tk 2385
+767 walked 1444.06,4868.23 rain 0 Tk 2385
+767 at restaurant 1444.06,4868.23 rain 0 Tk 2385
+1135 dinner Egg fried rice for two, Tk 230, guest arrival 1115 1444.06,4868.23 rain 0 Tk 2155
+1161 walked 3135.11,4326.39 rain 0 Tk 2155
+1161 groceries 3135.11,4326.39 rain 0 Tk 1770
+1226 home 3166.97,4238.74 rain 0 Tk 1770
+360 awake 3166.97,4238.74 rain 0 Tk 862
+360 reload passed 3166.97,4238.74 rain 0 Tk 862
+620 gate 3166.97,4238.74 rain 1 Tk 2500
+625 tea with Shila Bose 3186.3,4265.54 rain 1 Tk 2480
+626 board 3165.02,4244.94 rain 1 Tk 2480
+674 parked Hatirjheel 1237.23,3496.66 rain 1 Tk 2480
+G35 road tiles prepared 93, on demand 0, most in one driving tick 1
+674 drive minutes 48 1237.23,3496.66 rain 1 Tk 2480
+685 walked 1036.31,3844.9 rain 1 Tk 2480
+735 booked HOTEL NEELIMA 1036.31,3844.9 rain 1 Tk 2480
+765 walked 2068.45,4125.39 rain 1 Tk 2480
+777 walked 1443.9,4868.64 rain 1 Tk 2480
+777 at restaurant 1443.9,4868.64 rain 1 Tk 2480
+1100 dinner Egg fried rice for two, Tk 230, guest arrival 1080 1443.9,4868.64 rain 1 Tk 2250
+1128 walked 3135.24,4326.53 rain 1 Tk 2250
+1128 groceries 3135.24,4326.53 rain 1 Tk 1865
+1193 home 3166.97,4238.74 rain 1 Tk 1865
+360 awake 3166.97,4238.74 rain 1 Tk 957
+360 reload passed 3166.97,4238.74 rain 1 Tk 957
+SharedCity
+M1 passed: 0/1/2/1/0 players, private controls and belongings, shared streets, stock and midnight
+Walking
+M4 passed input bounds, braking, collision, replay, smoothing, private map, clothing, wave and roster replacement
+Street
+M5 split districts, reunion, identities, phone, rest and resident purchase passed
+Traffic
+10777 distinct ambient routes at 08:00  21=2561  30=67  31=72  32=71  33=74  34=82  35=75  36=2010  37=9  38=1388  39=560  40=601  41=471  42=1467  43=1269
+124 rickshaw stands and 105 parking bays checked
+G43 wheel envelopes, carrier bounds, school exclusion and both terminal boards passed
+Traffic behaviour and vehicle draw checks passed
+Banasree
+G39 three services, nine meters, three detail levels and two-way sightlines passed
+G38 west rain walk, crossing, sedan, parking, home, tea and bus passed
+G38 east rain walk, crossing, sedan, parking, home, tea and bus passed
+G36 day, 520 entrances, home again
+G36 rain, 520 entrances, home again
+G46 Johnson day left 153.828 m, out and back
+G46 Johnson day right 153.741 m, out and back
+G46 Johnson rain left 153.541 m, out and back
+G46 Johnson rain right 153.424 m, out and back
+Baseline Road 5 day passed, 1577 frames, tea Tk 20, parked sedan and purchase restored
+Baseline Road 5 sunset passed, 1577 frames, tea Tk 20, parked sedan and purchase restored
+Baseline Road 5 night passed, 1577 frames, tea Tk 20, parked sedan and purchase restored
+G30 canopy samples 1909, foot impacts 8483, sedan contact samples 2224
+Baseline Road 5 rain passed, 1787 frames, tea Tk 20, parked sedan and purchase restored
+Shoulder Road 5 day passed, 1577 frames, tea Tk 20, parked sedan and purchase restored
+Shoulder Road 5 sunset passed, 1577 frames, tea Tk 20, parked sedan and purchase restored
+Shoulder Road 5 night passed, 1577 frames, tea Tk 20, parked sedan and purchase restored
+G30 canopy samples 1831, foot impacts 8263, sedan contact samples 2224
+Shoulder Road 5 rain passed, 1787 frames, tea Tk 20, parked sedan and purchase restored
+day gate, 10031 continuous walker samples
+rain gate, 11488 continuous walker samples
+night gate, 9382 continuous walker samples
+Gulshan day, walked 19.9136 m, drove 38.6701 m
+Hatirjheel day, walked 19.9033 m, drove 31.3912 m
+Old Dhaka day, walked 19.909 m, drove 27.8173 m
+Banasree day, walked 19.911 m, drove 38.6635 m
+Gulshan rain, walked 17.0302 m, drove 27.6213 m
+Hatirjheel rain, walked 18.9276 m, drove 27.635 m
+Old Dhaka rain, walked 18.1961 m, drove 27.6277 m
+Banasree rain, walked 19.911 m, drove 27.6153 m
+Skyline
+190 metro spans, 148 flyover spans, 220 piers, 3 footbridges, 2 rail crossings, 40 waterfront arches, 502 minarets
+G50 passed, 24 additional drives under Mirpur, Kafrul and Shewrapara structures
+G16 passed, 26 drives, seat and chase sightlines, train spacing, motion and night service

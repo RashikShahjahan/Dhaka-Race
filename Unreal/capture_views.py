@@ -83,7 +83,10 @@ def district_records(log, identity=None, series='G15'):
             key = f'District-{DISTRICTS.index(name)}-{frame}'
         else:
             key = f'{series}-{int(frame):02d}'
-            if identity.get(key) != name or not int(traffic):
+            # The quiet Satarkul link has no vehicles in the morning.
+            # Keep its zero count in the crossing report for both directions.
+            quiet = key in ('G58-09', 'G58-10') and int(minute) == 480
+            if identity.get(key) != name or (not int(traffic) and not quiet):
                 raise ValueError(f'Unexpected neighbourhood or empty traffic for {key} in {log}')
         if key in rows:
             raise ValueError(f'Duplicate camera for {name} frame {frame}')
@@ -131,7 +134,7 @@ def capture(out, name, flags, shots, profile='High', *, engine_csv=False):
                                          '-DhakaG11', '-DhakaG12', '-DhakaG13', '-DhakaG14', '-DhakaG15', '-DhakaG16',
                                          '-DhakaG17', '-DhakaG18', '-DhakaG22', '-DhakaG30', '-DhakaG31', '-DhakaG32',
                                          '-DhakaG37', '-DhakaG38', '-DhakaG39', '-DhakaG40', '-DhakaG41', '-DhakaG42',
-                                         '-DhakaG43', '-DhakaG44', '-DhakaG45', '-DhakaG46', '-DhakaG48', '-DhakaG49', '-DhakaG50', '-DhakaG51', '-DhakaG52', '-DhakaG53', '-DhakaG54', '-DhakaG55', '-DhakaG56', '-DhakaG57')):
+                                         '-DhakaG43', '-DhakaG44', '-DhakaG45', '-DhakaG46', '-DhakaG48', '-DhakaG49', '-DhakaG50', '-DhakaG51', '-DhakaG52', '-DhakaG53', '-DhakaG54', '-DhakaG55', '-DhakaG56', '-DhakaG57', '-DhakaG58')):
             if any(Path(userdir).rglob('*.sav')):
                 raise ValueError(f'Preview wrote a save. See {log}')
         if '-DhakaG8Motion' in flags:

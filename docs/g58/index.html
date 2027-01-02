@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>District crossings · Dhaka Life</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:24px max(16px,3vw);max-width:1500px;background:#fcfaf3;color:#132f34;font:16px/1.5 system-ui,sans-serif}
+header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header,footer{border-block:1px solid #ccd4cd;padding:12px 0}
+header{border-top:4px solid #163d40;text-transform:uppercase;letter-spacing:.13em;font-size:.79rem}
+a{color:#006758;text-underline-offset:3px}
+h1{font:normal clamp(29px,4vw,62px)/1.03 Georgia,serif;letter-spacing:-.035em;margin:22px 0}
+button,select{font:inherit;color:inherit;border:1px solid #a7bbb4;border-radius:6px;padding:9px 13px;background:white;cursor:pointer}
+select{max-width:100%;flex:1}
+button{background:#133f40;color:white;border-color:#133f40}
+button:hover{background:#006758}
+#count{font-variant-numeric:tabular-nums}
+#note{min-height:1.5em;margin:12px 0 4px}
+#meta{margin:0;color:#57706c;font-size:.9rem}
+section{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin:18px 0 28px}
+figure{margin:0;min-width:0}
+img{display:block;width:100%;aspect-ratio:8/5;border-radius:4px}
+figcaption{margin:5px 0 11px;display:flex;justify-content:space-between;gap:5px;font-size:14px}
+span{color:#49665f}
+footer{font-size:.9rem}
+@media(max-width:690px){section{grid-template-columns:1fr}select{flex-basis:100%;order:-1}nav{gap:6px}header{font-size:.67rem}figcaption{flex-wrap:wrap}}
+</style>
+<header><strong>Dhaka Life &nbsp; / &nbsp; G58</strong><a href="README.md">Read the findings</a></header>
+<h1>Across the district line</h1>
+<nav aria-label="Crossings">
+<button id="previous">← Previous</button>
+<select aria-label="Choose a street" id="route"></select>
+<span id="count"></span>
+<button id="next">Next →</button>
+</nav>
+<p id="note" aria-live="polite"></p>
+<p id="meta"></p>
+<p hidden id="alternate">Earlier angles at the awning &nbsp; <a href="initial/37.jpg">Approach</a> · <a href="initial/38.jpg">Reverse</a></p>
+<section id="pairs" aria-label="Day and rain in both directions"></section>
+<footer>
+<span>Mac High · Fixed cameras · Vehicle counts include traffic outside the frame</span>
+<a href="routes.csv">Routes</a><a href="travel.csv">Movement</a><a href="cameras.csv">Cameras</a>
+</footer>
+<p>Compare the paving at the kerb, gaps between trees, rooflines and clothing. Each pair looks inward from opposite ends of the same 26 m walk. The movement tests also drive the road in both directions.</p>
+<script>
+const routes = [
+  ["Aftabnagar", "Banasree", 58619, 48, 48, 68.8, [44, 43, 57, 59]],
+  ["Rampura", "Moghbazar", 40102, 48, 52, 37.0, [160, 160, 160, 160]],
+  ["Gulshan 1", "Merul Badda", 14427, 53, 48, 56.7, [94, 93, 118, 118]],
+  ["Shahjahanpur", "Sabujbagh", 7906, 54, 48, 65.9, [147, 142, 149, 150]],
+  ["Satarkul", "Aftabnagar", 109442, 57, 48, 69.7, [0, 0, 1, 1]],
+  ["Old Dhaka", "Shankhari Bazar", 36665, 49, 49, 70.0, [160, 160, 160, 160]],
+  ["Azimpur", "Hazaribagh", 25493, 49, 51, 67.1, [79, 73, 80, 77]],
+  ["Azimpur", "New Market", 19668, 49, 52, 70.0, [111, 118, 95, 98]],
+  ["Jatrabari", "Gandaria", 55678, 54, 49, 70.0, [122, 127, 134, 137]],
+  ["Lalbagh", "Keraniganj", 21612, 49, 56, 70.0, [73, 71, 73, 70]],
+  ["Mirpur 11", "Kazipara", 34990, 50, 50, 70.0, [118, 115, 135, 127]],
+  ["Mohammadpur", "Shyamoli", 3796, 51, 50, 70.0, [148, 145, 154, 154]],
+  ["Nabisco", "Kafrul", 127401, 52, 50, 70.0, [59, 56, 54, 52]],
+  ["Cantonment", "Bhashantek", 106207, 53, 50, 70.0, [64, 67, 54, 53]],
+  ["Birulia", "Mirpur DOHS", 131032, 55, 50, 70.0, [1, 1, 2, 2]],
+  ["Dhaka Uddyan", "Mohammadpur", 22975, 51, 51, 70.0, [137, 144, 147, 157]],
+  ["New Market", "Hazaribagh", 92135, 52, 51, 70.0, [51, 49, 57, 55]],
+  ["Hazaribagh", "Kamrangirchar", 70790, 51, 56, 70.0, [22, 23, 20, 19]],
+  ["New Market", "Elephant Road", 7108, 52, 52, 70.0, [147, 146, 147, 147]],
+  ["Hatirjheel", "Tejgaon Industrial Area", 5913, 53, 52, 56.7, [90, 86, 74, 73]],
+  ["Ramna", "Kakrail", 97963, 52, 54, 70.0, [74, 75, 84, 86]],
+  ["Banani", "Gulshan", 749, 53, 53, 70.0, [102, 100, 90, 86]],
+  ["Kawla", "Nikunja", 132381, 55, 53, 70.0, [35, 36, 48, 44]],
+  ["Bhatara", "Satarkul", 138674, 53, 57, 70.0, [10, 9, 16, 18]],
+  ["Kamalapur", "Motijheel", 125634, 54, 54, 65.5, [86, 85, 84, 81]],
+  ["Kadamtali", "Rayerbag", 32690, 56, 54, 70.0, [66, 66, 74, 76]],
+  ["Rayerbag", "Shiddhirganj", 73520, 54, 57, 70.0, [47, 47, 51, 50]],
+  ["Uttara", "Uttara West", 68729, 55, 55, 70.0, [73, 63, 78, 72]],
+  ["Kanchkura", "Purbachal", 107594, 55, 57, 70.0, [8, 10, 15, 16]],
+  ["Shuvadda", "Keraniganj", 82501, 56, 56, 69.3, [57, 65, 53, 58]],
+  ["Fatullah", "Shiddhirganj", 124836, 56, 57, 70.0, [50, 49, 52, 51]],
+  ["Purbachal", "Dumni", 110688, 57, 57, 70.0, [31, 30, 25, 26]]
+]
+const get = id => document.getElementById(id)
+const select = get('route')
+routes.forEach(([a,b],i) => select.add(new Option((i+1)+' · '+a+' ↔ '+b, i)))
+const notes = {
+  5:'The Satarkul edge is quiet. Both ends recorded zero vehicles in daylight and one in rain.',
+  13:'The walk runs directly from Nabisco to Kafrul. The centre line takes the car through Agargaon.',
+  16:'The trees partly hide the Dhaka Uddyan approach. Compare the view back from Mohammadpur.',
+  19:'The awning blocks the reverse lens at Elephant Road. The moving player clears this line in both directions.',
+  21:'Check the long opening between trees on the Ramna side of the road.'
+}
+function show(){
+  const n=Number(location.hash.slice(1))
+  const i=Number.isInteger(n)&&n>=1&&n<=routes.length ? n-1 : 0
+  select.value=String(i)
+  const [a,b,link,x,y,distance,counts]=routes[i]
+  get('alternate').hidden=i!==18
+  get('count').textContent=(i+1)+' / '+routes.length
+  get('note').textContent=notes[i+1] || ('Follow the street from '+a+' to '+b+', then look back.')
+  get('meta').textContent='G'+x+(x===y?'':' ↔ G'+y)+'   ·   Link '+link+'   ·   Walk 26 m   ·   Drive '+distance+' m'
+  const gallery=get('pairs')
+  gallery.replaceChildren()
+  for(let k=0;k<4;k++){
+    const from=k%2 ? b : a, to=k%2 ? a : b
+    const frame=2*i+1+k%2
+    const fig=document.createElement('figure'), img=document.createElement('img')
+    const link=document.createElement('a'), cap=document.createElement('figcaption')
+    const title=document.createElement('strong'), traffic=document.createElement('span')
+    img.alt=(k<2?'Daylight':'Rain')+' from '+from+' towards '+to
+    link.href=img.src=(k<2?'day/':'rain/')+String(frame).padStart(2,'0')+'.jpg'
+    title.textContent=(k<2?'Day':'Rain')+' · '+from+' → '+to
+    traffic.textContent=counts[k]+(counts[k]===1?' vehicle':' vehicles')
+    link.append(img)
+    cap.append(title,traffic)
+    fig.append(link,cap)
+    gallery.append(fig)
+  }
+}
+function move(step){location.hash=String((Number(select.value)+step+routes.length)%routes.length+1)}
+get('previous').onclick=()=>move(-1)
+get('next').onclick=()=>move(1)
+select.onchange=()=>move(0)
+window.onhashchange=show
+show()
+</script>
+</html>

@@ -60,6 +60,9 @@ case "${1:-}" in
     --g40) test_source=Tests/CastTrace.cpp ;;
     --g43) test_source=Tests/TravelTrace.cpp ;;
     --g44) test_source=Tests/ShopActivity.cpp ;;
+    --g58) test_source=Tests/Boundaries.cpp ;;
+    --g58-returns) test_source=Tests/Returns.cpp ;;
+    --g58-survey) test_source=Tests/BoundarySurvey.cpp ;;
     --g57) test_source=Tests/OuterEast.cpp ;;
     --g56) test_source=Tests/WorkingRiver.cpp ;;
     --g55) test_source=Tests/Northern.cpp ;;
@@ -74,7 +77,7 @@ case "${1:-}" in
     --benchmark) test_source=Tests/Benchmark.cpp ;;
     --audio) test_source=Tests/Soundscape.cpp; preview=DhakaSoundscape; python3 soundscape.py ;;
     --g18) test_source=Tests/Atmosphere.cpp; preview=DhakaAtmosphere; python3 soundscape.py ;;
-    *) echo "Usage: $0 [--systems|--m1|--m2|--m3|--m4|--m5|--m6|--m7|--m8|--m9|--m10|--m11|--m12|--m13|--m14|--day|--g1|--g10|--g16|--g17|--g18|--g40|--g43|--g44|--g48|--g49|--g50|--g51|--g52|--g53|--g54|--g55|--g56|--g57|--traffic|--benchmark|--audio|--population]" >&2; exit 2 ;;
+    *) echo "Usage: $0 [--systems|--m1|--m2|--m3|--m4|--m5|--m6|--m7|--m8|--m9|--m10|--m11|--m12|--m13|--m14|--day|--g1|--g10|--g16|--g17|--g18|--g40|--g43|--g44|--g48|--g49|--g50|--g51|--g52|--g53|--g54|--g55|--g56|--g57|--g58|--g58-returns|--g58-survey|--traffic|--benchmark|--audio|--population]" >&2; exit 2 ;;
 esac
 python3 bake.py
 if [[ "$test_source" == Tests/Native.cpp ]]; then python3 lead_models.py; fi

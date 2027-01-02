@@ -284,6 +284,50 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G58 Travel across boundaries
+
+[Compare the 32 crossings](../docs/g58/index.html) and [read the results](../docs/g58/README.md). Each street has forward and reverse views from the ends of the same walking line. The game uses the nearest district spawn. Link 127401 passes through Agargaon in the sedan even though the walk goes straight between Nabisco and Kafrul.
+
+[BoundaryRoutes.h](Source/DhakaLife/BoundaryRoutes.h) holds the test coordinates. Only the isolated `-DhakaG58` pass uses them in the Mac game. [Boundaries.cpp](Tests/Boundaries.cpp) checks normal movement and matches nearby trees, roof decks and people at consecutive ticks. [BoundarySurvey.cpp](Tests/BoundarySurvey.cpp) finds the district crossings on every road and measures the strips on each selected side. [Returns.cpp](Tests/Returns.cpp) reproduces the G57 misses and tests nearby offsets. Its single-site omissions use fresh in-memory cities.
+
+Build Mac Development Game and Editor in fresh output directories. For the source-only stage follow the [G56 procedure](#g56-working-river) using the signed G57 stage as the baseline. Reserve 2.5 GiB before linking the Game and signing the clone. Verify the signature, both runtime archives and both sets of cooked files. Set `DHAKA_MAC_STAGE` to the absolute path of the new stage. The commands below use Bash in Unreal. Preserve every earlier run and use fresh output directories for retries.
+
+```sh
+set -euo pipefail
+out=Saved/BoundaryReview
+test ! -e "$out"
+mkdir "$out"
+guard_space() { test "$(df -k . | awk 'END {print $4}')" -ge 2097152; }
+check_run() { guard_space && "$@"; }
+check_run python3 -B -m unittest discover -s Tests -p 'test_*.py'
+check_run bash test-native.sh
+for suite in --m1 --m4 --m5 --traffic --g1 --g10 --g16 --g17 --g44 --g{48..57}; do
+    check_run bash test-native.sh "$suite"
+done
+for test in travel repeat streets returns-final; do
+    suite=--g58
+    case "$test" in
+        streets) suite=--g58-survey ;;
+        returns-final) suite=--g58-returns ;;
+    esac
+    check_run bash test-native.sh "$suite" | sed -n '/^link,/,$p' > "$out/$test.csv"
+done
+check_run python3 -B compare-g58.py "$out" "$out/results" --section native
+check_run python3 -B capture-g15.py --output "$out/high"
+check_run python3 -B capture-g15.py --profile M4 --output "$out/m4"
+check_run python3 -B capture-g58.py --output "$out/lenses"
+check_run python3 -B compare-g58.py "$out" "$out/results" --section cameras
+check_run python3 -B capture-g1.py --shoulders --output "$out/road5"
+check_run python3 -B capture-g1.py --shoulders --timing-only --repeat 2 --output "$out/timing"
+check_run python3 -B capture-g1.py --shoulders --timing-only --profile High --condition rain --cpu-workers 3 --repeat 2 --output "$out/loaded"
+check_run python3 -B compare-g58.py "$out" "$out/results" --section replay --prior Saved/G57
+check_run python3 -B capture-g1.py --shoulders --timing-only --profile High --condition rain --cpu-workers 3 --gpu-stats --repeat 2 --output "$out/profile"
+```
+
+The comparison uses the retained G57 timing and loaded raw logs plus their checked-in state hashes. It excludes only `ms` and `peak_bytes` from equality. The [G35 schedule](capture-g35.py) identifies the extra junction frame. Compare historical checkpoints by shot name. Inspect budget misses separately from state matches.
+
+For fresh High checks run sunset, day, night and rain with `--timing-only --shoulders --profile High --condition` and the chosen weather. Switch the stage between the signed G57 and G58 builds, with G58 first in daylight. Profile the loaded pair with three workers in one [background_work](capture-g1.py) context. Check the aligned engine rows at 267, 1391, 1443 and every stall. Repeat High galleries in new folders if effects change and compare camera CSVs before interpreting the pictures.
+
 ### G57 Outer east
 
 [Compare 17 views](../docs/g57/index.html) and [read the nine district decisions](../docs/g57/README.md). Look up from the Demra lane towards the overlapping crowns, then follow Purbachal’s Road 112 past the shops. Use `-DhakaOriginalLane` for the earlier trees and `-DhakaOriginalHorizon` for the earlier building heights. Together they restore the G56 appearance. Only `-DhakaG57 -DhakaOuterStudy` shows the other seven proposals. The last three views follow the held Beraid walk.

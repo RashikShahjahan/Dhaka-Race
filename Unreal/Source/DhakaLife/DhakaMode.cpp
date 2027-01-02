@@ -1,5 +1,6 @@
 #include "DhakaMode.h"
 #include "Atmosphere.h"
+#include "BoundaryRoutes.h"
 #include "Palette.h"
 #include "Stage.h"
 #include "AnimationPreview.h"
@@ -842,8 +843,38 @@ static const Dhaka::Storefront* FindGuideStop(const Dhaka::Game& Game, Dhaka::Lo
     return Stop == Stops.end() ? nullptr : &*Stop;
 }
 
-static TConstArrayView<FStreetView> StreetPassViews(int32 Pass)
+static TConstArrayView<FStreetView> StreetPassViews(int32 Pass, const Dhaka::City& City)
 {
+    if (Pass == 58)
+    {
+        // Look into the crossing from both ends of the tested pavement.
+        static const auto Views = [&City]()
+        {
+            TArray<FStreetView> Result;
+            for (const auto& Route : Dhaka::Boundary::routes)
+            {
+                const auto& Road = City.streets.at(Route.link);
+                for (bool Back : {false, true})
+                {
+                    const auto Feet = Route.point(Road, Back ? Route.walkEnd : Route.walkStart);
+                    const char* Expected = Back ? Route.last : Route.first;
+                    if (City.places.at(City.nearestDistrict(Feet)).name != Expected)
+                        throw std::runtime_error("G58 camera no longer in expected district");
+                    // Scene::view pulls the lens back from its target. Put the
+                    // eye on the checked path, not behind it inside a shop.
+                    const float Yaw = Road.along.yaw() + (Back ? 180.f : 0.f);
+                    constexpr float Size = .58f, Pitch = -3.f;
+                    constexpr float Reach = Size / .41421356f;
+                    const auto Target = Feet + Dhaka::forward(Yaw) * (Reach * std::cos(Pitch * Dhaka::Rad));
+                    const auto Point = Target * (1.f / Dhaka::Units);
+                    Result.Add(FStreetView{Back ? TEXT("Reverse") : TEXT("Forward"), Point.X, Point.Y,
+                                           .51f - Reach * std::sin(Pitch * Dhaka::Rad), Yaw, Pitch, Size, true});
+                }
+            }
+            return Result;
+        }();
+        return Views;
+    }
     if (Pass == 57) return OuterViews;
     if (Pass == 56) return RiverViews;
     if (Pass == 55) return NorthernViews;
@@ -1000,7 +1031,8 @@ bool FDhakaStage::StartLocal()
     StreetPreview = FParse::Param(FCommandLine::Get(), TEXT("DhakaStreetSmoke"));
     DistrictPreview = StreetPreview || FacadePreview || FParse::Param(FCommandLine::Get(), TEXT("DhakaDistrictSmoke"));
     FParse::Value(FCommandLine::Get(), TEXT("DhakaG1="), ReplayCondition);
-    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG57")) ? 57 :
+    StreetPass = FParse::Param(FCommandLine::Get(), TEXT("DhakaG58")) ? 58 :
+                 FParse::Param(FCommandLine::Get(), TEXT("DhakaG57")) ? 57 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG56")) ? 56 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG55")) ? 55 :
                  FParse::Param(FCommandLine::Get(), TEXT("DhakaG54")) ? 54 :
@@ -1817,11 +1849,11 @@ void FDhakaStage::Tick(float Dt)
             if (StreetPass)
             {
                 const int32 Index = (SmokeFrame - 1) / ViewFrames;
-                if (Index >= StreetPassViews(StreetPass).Num())
+                if (Index >= StreetPassViews(StreetPass, Game.city).Num())
                     Game.quit = true;
                 else if ((SmokeFrame - 1) % ViewFrames == 0 && !(StreetPass == 44 && Index > 0 && Index < 4))
                 {
-                    const auto& View = StreetPassViews(StreetPass)[Index];
+                    const auto& View = StreetPassViews(StreetPass, Game.city)[Index];
                     Game.explore(Game.city.home);
                     // Step behind the lens for close inspections of low fixtures.
                     float StandOff = StreetPass >= 12 ? View.Size * 2.5f : .45f;
@@ -3506,7 +3538,7 @@ void FDhakaStage::Tick(float Dt)
             if (StreetPass >= 17)
                 Game.scene.animationDt = Input.Dt;
             const int32 ViewIndex = (SmokeFrame - 1) / ViewFrames;
-            const auto& View = StreetPassViews(StreetPass)[ViewIndex];
+            const auto& View = StreetPassViews(StreetPass, Game.city)[ViewIndex];
             if (!View.Shoulder)
                 Game.scene.view(Dhaka::at(View.Target(), View.Height),
                                 Game.avatar.yaw, View.Pitch, View.Size, false);

@@ -389,6 +389,24 @@ class CaptureTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     verify_cameras(root)
 
+    def test_boundary_quiet_link_keeps_real_zero_and_checks_other_views(self):
+        with TemporaryDirectory() as tmp:
+            log = Path(tmp) / 'views.log'
+            for series, frame, minute in [('G58', 9, 480), ('G58', 10, 480), ('G58', 9, 67210),
+                                          ('G58', 11, 480), ('G57', 9, 480)]:
+                with self.subTest(series=series, frame=frame, minute=minute):
+                    name = 'Forward' if frame % 2 else 'Reverse'
+                    key = f'{series}-{frame:02d}'
+                    log.write_text(f'District {name} frame {frame} minute {minute} rain {int(minute != 480)} '
+                                   'traffic 0 eye 1 0.51 2 forward 1 0 0\n')
+                    if series == 'G58' and frame in (9, 10) and minute == 480:
+                        self.assertIn('0 vehicles', district_records(log, {key: name}, series)[key])
+                        with self.assertRaises(ValueError):
+                            district_records(log, {key: 'Wrong direction'}, series)
+                    else:
+                        with self.assertRaises(ValueError):
+                            district_records(log, {key: name}, series)
+
     def test_street_life_hours(self):
         self.check_hours(life, 'G17')
 
