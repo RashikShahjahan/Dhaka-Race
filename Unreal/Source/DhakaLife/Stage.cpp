@@ -6,6 +6,7 @@
 #include "Apartment.h"
 #include "StreetContact.h"
 #include "StreetDetail.h"
+#include "RoadEdges.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -354,6 +355,7 @@ void FDhakaStage::PrepareStreet(bool Loading)
                              RoomLayout::TeaTable})
                 Queue(Id);
             const auto Home = Game.household.profile.entrance;
+            std::vector<int> Fittings;
             const int32 X = FMath::FloorToInt(Home.X / 16), Y = FMath::FloorToInt(Home.Y / 16);
             for (int32 I = X - 2; I <= X + 2; ++I)
                 for (int32 J = Y - 2; J <= Y + 2; ++J)
@@ -365,6 +367,7 @@ void FDhakaStage::PrepareStreet(bool Loading)
                         StreetRoads.AddUnique(Tile);
                     for (int32 Index : BlockIt->second.sites)
                     {
+                        prepareStreetFittings(Game.scene, Index, Fittings);
                         int32 Id = CityData.sites[Index].model;
                         if (Id > 22)
                             continue;
@@ -395,6 +398,8 @@ void FDhakaStage::PrepareStreet(bool Loading)
                     }
                 }
             Queue(26);
+            for (int32 Id : Fittings)
+                Queue(Id);
         }
     }
     // Texture decoding and mesh creation each finish atomically on the game thread.

@@ -1,0 +1,151 @@
+district,regional_pass,mode,crossing_sample,held_pair,evidence
+Aftabnagar,G48,release,1,,../g48/README.md
+Badda,G48,study,0,,../g48/README.md
+Banasree,G48,release,1,,../g48/README.md
+Dakkhingaon,G48,study,0,,../g48/README.md
+Dasherkandi,G48,study,0,,../g48/README.md
+Khilgaon,G48,study,0,P01,../g48/README.md
+Maniknagar,G48,study,0,,../g48/README.md
+Merul Badda,G48,release,1,,../g48/README.md
+Mugda,G48,release,0,,../g48/README.md
+Nasirabad,G48,study,0,,../g48/README.md
+Rampura,G48,study,1,,../g48/README.md
+Sabujbagh,G48,release,1,,../g48/README.md
+Trimohani,G48,study,0,,../g48/README.md
+Armanitola,G49,study,0,,../g49/README.md
+Azimpur,G49,study,1,,../g49/README.md
+Bakshibazar,G49,study,0,,../g49/README.md
+Bangshal,G49,release,0,,../g49/README.md
+Chawkbazar,G49,study,0,,../g49/README.md
+Dholaikhal,G49,study,0,,../g49/README.md
+Gandaria,G49,study,1,,../g49/README.md
+Islampur,G49,study,0,,../g49/README.md
+Kotwali,G49,study,0,,../g49/README.md
+Lalbagh,G49,study,1,,../g49/README.md
+Nawabpur,G49,release,0,,../g49/README.md
+Old Dhaka,G49,release,1,,../g49/README.md
+Shankhari Bazar,G49,release,1,,../g49/README.md
+Sutrapur,G49,study,0,,../g49/README.md
+Tikatuli,G49,study,0,,../g49/README.md
+Wari,G49,study,0,P02,../g49/README.md
+Agargaon,G50,study,1,,../g50/README.md
+Aminbazar,G50,study,0,,../g50/README.md
+Bhashantek,G50,study,1,,../g50/README.md
+Darus Salam,G50,study,0,,../g50/README.md
+Gabtoli,G50,study,0,,../g50/README.md
+Kafrul,G50,study,1,,../g50/README.md
+Kallyanpur,G50,study,0,,../g50/README.md
+Kazipara,G50,release,1,,../g50/README.md
+Mirpur,G50,release,0,,../g50/README.md
+Mirpur 1,G50,study,0,,../g50/README.md
+Mirpur 11,G50,release,1,,../g50/README.md
+Mirpur 12,G50,study,0,,../g50/README.md
+Mirpur 2,G50,study,0,,../g50/README.md
+Mirpur DOHS,G50,study,1,,../g50/README.md
+Pallabi,G50,study,0,,../g50/README.md
+Rupnagar,G50,study,0,,../g50/README.md
+Shah Ali,G50,study,0,,../g50/README.md
+Sher-e-Bangla Nagar,G50,study,0,,../g50/README.md
+Shewrapara,G50,study,0,P03,../g50/README.md
+Shyamoli,G50,study,1,,../g50/README.md
+Adabar,G51,study,0,P04,../g51/README.md
+Asad Gate,G51,study,0,,../g51/README.md
+Bosila,G51,study,0,,../g51/README.md
+Dhaka Uddyan,G51,study,1,,../g51/README.md
+Dhanmondi,G51,release,0,,../g51/README.md
+Ghatarchar,G51,study,0,,../g51/README.md
+Hazaribagh,G51,study,1,,../g51/README.md
+Kalabagan,G51,study,0,,../g51/README.md
+Lalmatia,G51,study,0,,../g51/README.md
+Mohammadpur,G51,release,1,,../g51/README.md
+Rayer Bazar,G51,study,0,,../g51/README.md
+Shankar,G51,study,0,,../g51/README.md
+Banglamotor,G52,study,0,,../g52/README.md
+Elephant Road,G52,study,1,,../g52/README.md
+Eskaton,G52,study,0,,../g52/README.md
+Farmgate,G52,study,0,,../g52/README.md
+Hatirpul,G52,study,0,,../g52/README.md
+Indira Road,G52,study,0,P05,../g52/README.md
+Karwan Bazar,G52,release,0,,../g52/README.md
+Katabon,G52,study,0,,../g52/README.md
+Moghbazar,G52,study,1,,../g52/README.md
+Monipuripara,G52,study,0,,../g52/README.md
+Nabisco,G52,study,1,,../g52/README.md
+New Market,G52,release,1,,../g52/README.md
+Panthapath,G52,study,0,,../g52/README.md
+Ramna,G52,study,1,,../g52/README.md
+Shahbagh,G52,study,0,,../g52/README.md
+Tejgaon,G52,study,0,,../g52/README.md
+Tejgaon Industrial Area,G52,study,1,,../g52/README.md
+Banani,G53,release,1,,../g53/README.md
+Banani 11,G53,study,0,,../g53/README.md
+Baridhara,G53,study,0,,../g53/README.md
+Bashundhara,G53,study,0,,../g53/README.md
+Bhatara,G53,study,1,,../g53/README.md
+Cantonment,G53,study,1,,../g53/README.md
+Gulshan,G53,release,1,,../g53/README.md
+Gulshan 1,G53,release,1,,../g53/README.md
+Hatirjheel,G53,release,1,,../g53/README.md
+Joar Sahara,G53,study,0,,../g53/README.md
+Khilkhet,G53,study,0,,../g53/README.md
+Kuril,G53,study,0,,../g53/README.md
+Mohakhali,G53,study,0,,../g53/README.md
+Niketan,G53,study,0,P06,../g53/README.md
+Nikunja,G53,study,1,,../g53/README.md
+Notun Bazar,G53,study,0,,../g53/README.md
+Shahjadpur,G53,study,0,,../g53/README.md
+Arambagh,G54,study,0,,../g54/README.md
+Dholairpar,G54,study,0,,../g54/README.md
+Gulistan,G54,study,0,,../g54/README.md
+Jatrabari,G54,release,1,,../g54/README.md
+Kakrail,G54,study,1,,../g54/README.md
+Kamalapur,G54,control,1,,../g54/README.md
+Malibagh,G54,study,0,,../g54/README.md
+Matuail,G54,study,0,,../g54/README.md
+Motijheel,G54,release,1,,../g54/README.md
+Paltan,G54,study,0,P07,../g54/README.md
+Rayerbag,G54,study,1,,../g54/README.md
+Sayedabad,G54,study,0,,../g54/README.md
+Shahjahanpur,G54,study,1,,../g54/README.md
+Shanir Akhra,G54,study,0,,../g54/README.md
+Shantinagar,G54,study,0,,../g54/README.md
+Abdullahpur,G55,study,0,,../g55/README.md
+Ashkona,G55,study,0,,../g55/README.md
+Ashulia,G55,study,0,,../g55/README.md
+Azampur,G55,study,0,P08,../g55/README.md
+Bimanbandar,G55,study,0,,../g55/README.md
+Birulia,G55,study,1,,../g55/README.md
+Dakshinkhan,G55,study,0,,../g55/README.md
+Dhour,G55,study,0,,../g55/README.md
+Diabari,G55,study,0,,../g55/README.md
+Kanchkura,G55,study,1,,../g55/README.md
+Kawla,G55,study,1,,../g55/README.md
+Tongi,G55,release,0,,../g55/README.md
+Tongi Bazar,G55,study,0,,../g55/README.md
+Turag,G55,study,0,,../g55/README.md
+Uttara,G55,release,1,,../g55/README.md
+Uttara East,G55,study,0,,../g55/README.md
+Uttara West,G55,study,1,,../g55/README.md
+Uttarkhan,G55,study,0,,../g55/README.md
+Babubazar,G56,study,0,,../g56/README.md
+Fatullah,G56,study,1,,../g56/README.md
+Jhilmil Residential,G56,study,0,,../g56/README.md
+Jurain,G56,study,0,,../g56/README.md
+Kadamtali,G56,study,1,,../g56/README.md
+Kamrangirchar,G56,study,1,,../g56/README.md
+Keraniganj,G56,release,1,,../g56/README.md
+Postogola,G56,study,0,P09,../g56/README.md
+Sadarghat,G56,release,0,,../g56/README.md
+Shuvadda,G56,study,1,,../g56/README.md
+Shyampur,G56,study,0,,../g56/README.md
+South Keraniganj,G56,study,0,,../g56/README.md
+Zinjira,G56,study,0,,../g56/README.md
+Amulia,G57,study,0,,../g57/README.md
+Beraid,G57,study,0,P10,../g57/README.md
+Demra,G57,release,0,,../g57/README.md
+Dumni,G57,study,1,,../g57/README.md
+Purbachal,G57,release,1,,../g57/README.md
+Sarulia,G57,study,0,,../g57/README.md
+Satarkul,G57,study,1,,../g57/README.md
+Shiddhirganj,G57,study,1,,../g57/README.md
+Tarabo,G57,study,0,,../g57/README.md

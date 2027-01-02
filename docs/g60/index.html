@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>From the flat to Avenue 03 · Dhaka Life</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1690px;padding:2.5vw 4vw 3rem;color:#262539;background:#fff6e4;font:16px/1.5 system-ui}
+header,footer,nav,.toolbar,.modes,.row{display:flex;align-items:center;flex-wrap:wrap;gap:.55rem}
+header,.toolbar{justify-content:space-between}
+header{border-top:4px solid #116354;padding-top:.9rem}
+header,b{letter-spacing:.12em;font-weight:700;text-transform:uppercase;font-size:.78rem;color:#116354}
+a{color:#116354;text-underline-offset:.18em}
+h1{font:normal clamp(2.6rem,5.3vw,5rem)/1.1 Georgia,serif;margin:.35em 0 .15em}
+p{margin:.5em 0 1.2em;max-width:78ch}
+button,select,input{font:inherit;cursor:pointer;color:inherit}
+button,select{padding:.36rem .8rem;background:transparent;border:1px solid #9d9079;border-radius:1.3rem}
+button:hover{border-color:#116354}
+button[aria-pressed=true],button[aria-current=true],#play{background:#116354;color:white;border-color:#116354}
+#play{min-width:5.4em}
+#window{width:100%;overflow:hidden;background:#25253c;aspect-ratio:24/5;border-radius:.5rem}
+video{display:block;width:100%;cursor:pointer}
+#window.single{aspect-ratio:8/5;max-width:900px;margin:auto}
+.single video{width:300%;transform:translateX(var(--offset))}
+#labels{display:grid;grid-template-columns:repeat(3,1fr);margin:.8rem 0 .3rem;text-align:center}
+#labels[hidden]{display:none}
+#window.single{margin-top:.8rem}
+.row{margin:.85rem 0;font-variant-numeric:tabular-nums}
+input{flex:1;min-width:4em;accent-color:#116354}
+nav{display:grid;grid-template-columns:repeat(6,1fr)}
+nav button{border-radius:.4rem}
+#note{margin:.8em 0 1.4em}
+details,footer{padding:1rem 0;border-top:1px solid #bdaf97}
+summary{cursor:pointer;font-weight:600}
+footer{gap:1.25em}
+@media(max-width:800px){nav{grid-template-columns:repeat(3,1fr)}button,select{font-size:.9rem;padding:.35rem .6rem}
+.modes{gap:.28rem}#labels b{font-size:.62rem;letter-spacing:.03em}.toolbar{gap:.7rem}header{padding-top:.5rem}}
+section{border-top:1px solid #bdaf97;padding:1em 0}
+h2{font:normal clamp(1.6rem,3vw,2.3rem) Georgia,serif;margin:.3em 0}
+canvas{width:100%;height:190px;display:block}
+.chart{background:#fffaf0;border-radius:.4rem;padding:.4rem}
+.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+th,td{padding:.4em .65em;border-bottom:1px solid #ded3bb}
+td:first-child,th:first-child{text-align:left}
+#peak{font-weight:600;color:#883d29}
+@media(max-width:780px){
+  table{display:grid;grid-template-columns:auto repeat(3,1fr);font-size:.86rem}
+  thead,tbody{display:contents}
+  tr{display:grid;grid-template-rows:repeat(7,2.15rem)}
+  th,td{padding:.35rem .05rem;text-align:right}
+  th{text-align:left}td:first-child{text-align:right;font-weight:600;text-transform:capitalize}
+}
+</style>
+<header>Dhaka Life &nbsp; / &nbsp; G60 <span>Banasree &nbsp; · &nbsp; Road 5</span></header>
+<h1>From the flat to Avenue 03</h1>
+<p>Compare the walk to Shital Tea House and the drive home. Each cut lasts four seconds. Pick one view to enlarge it, or watch all three together.</p>
+<div class="toolbar">
+<div class="modes" role="group" aria-label="View">
+<button aria-pressed="true">All three</button>
+<button aria-pressed="false">G35 High</button>
+<button aria-pressed="false">G60 M4</button>
+<button aria-pressed="false">G60 High</button>
+</div>
+<label>Conditions &nbsp;<select id="weather">
+<option value="day">Daylight</option><option value="sunset">Sunset</option>
+<option value="night">Night</option><option value="rain">Monsoon</option>
+</select></label>
+</div>
+<div id="labels"><b>G35 · High</b><b>G60 · M4</b><b>G60 · High</b></div>
+<div id="window"><video playsinline muted preload="auto" src="day.mp4" aria-label="Three views of the Road 5 journey"></video></div>
+<div class="row">
+<button id="play">Play</button>
+<input type="range" min="0" max="24" step=".05" value="0" aria-label="Time in seconds">
+<output>0:00 / 0:24</output>
+</div>
+<nav aria-label="Jump to a scene">
+<button data-note="Follow the gap between the door frame and the player’s head.">Flat door</button>
+<button data-note="Look for the striped canopy between the trunks as the view opens out.">Gate</button>
+<button data-note="Follow the saucer and both faces against the shop screen." data-night="Watch the lit sign above the passing crowd. The outdoor handoff is absent at night.">Tea stall</button>
+<button data-note="Watch the upper windows and shadows as the junction comes into view.">Junction</button>
+<button data-note="Check the kerb and approaching traffic through the windscreen.">Driver’s seat</button>
+<button data-note="Watch the trees, wheels and lane markings as the car turns.">Drive</button>
+</nav>
+<p id="note"></p>
+<section aria-labelledby="measurement">
+<div class="toolbar"><h2 id="measurement">Frame times on the same route</h2>
+<label>Run &nbsp;<select id="run"></select></label></div>
+<p id="summary" aria-live="polite"></p>
+<div class="chart"><canvas height="190" aria-label="Frame time in milliseconds over the route"></canvas></div>
+<p id="peak"></p>
+<div class="scroll"><table><thead><tr><th>Segment</th><th>Intervals</th><th>Median</th><th>p95</th><th>Over 16.67 ms</th><th>Over 33.33 ms</th><th>Over 50 ms</th></tr></thead><tbody></tbody></table></div>
+<p>These are separate runs without video capture. Walking includes the outdoor handoff and the approach to the car. The full route includes indoor activity, the apartment exit and shutdown. The loaded monsoon runs use three extra CPU workers.</p>
+</section>
+<details>
+<summary>How to read the comparison</summary>
+<p>The left column shows the original G35 High recording. G60 M4 renders the scene at 75% and G60 High at 100% of 1440 × 900. Both use the same driving and walking script. The camera position sometimes differs from G35. The traffic counts match, and the number of people differs on two steps per profile.</p>
+<p>These silent films use scripted time. Loading a frame for capture can stall the game, so the timing data comes from separate runs. All three recordings briefly cut to the driver’s seat. The walking and driving tests use the normal shoulder replay.</p>
+</details>
+<footer><a href="README.md">Release report</a><a href="../g59/comparison.md">Reference review</a><a href="performance.csv">Frame times</a>
+<a href="checkpoints.csv">Camera records</a><a href="builds.json">Builds</a><a href="districts.csv">District coverage</a></footer>
+<script src="timing.js"></script>
+<script>
+const $=s=>document.querySelector(s)
+const film=$('video'), slider=$('input'), play=$('#play'), view=$('#window')
+const scenes=[...document.querySelectorAll('nav button')]
+const modes=[...document.querySelectorAll('.modes button')]
+function update(){
+  const t=film.currentTime
+  const index=Math.min(5,Math.floor(t/4))
+  slider.value=t
+  $('output').textContent='0:'+String(Math.floor(t)).padStart(2,'0')+' / 0:24'
+  play.textContent=film.paused?'Play':'Pause'
+  scenes.forEach((b,i)=>b.setAttribute('aria-current',i===index))
+  const scene=scenes[index].dataset
+  $('#note').textContent=$('#weather').value==='night' && scene.night ? scene.night : scene.note
+}
+function toggle(){if(film.paused)film.play().catch(()=>{});else film.pause()}
+play.onclick=film.onclick=toggle
+slider.oninput=()=>{film.currentTime=Number(slider.value);update()}
+scenes.forEach((b,i)=>b.onclick=()=>{film.currentTime=i*4;update()})
+modes.forEach((b,i)=>b.onclick=()=>{
+  modes.forEach(item=>item.setAttribute('aria-pressed',item===b))
+  view.classList.toggle('single',i>0)
+  $('#labels').hidden=i>0
+  view.style.setProperty('--offset',((1-i)*100/3)+'%')
+})
+$('#weather').onchange=e=>{
+  const t=film.currentTime, resume=!film.paused
+  film.src=e.target.value+'.mp4'
+  populate()
+  film.currentTime=t
+  if(resume)film.play().catch(()=>{})
+}
+for(const event of ['timeupdate','play','pause','loadeddata'])film.addEventListener(event,update)
+film.onerror=()=>{$('#note').textContent='Could not load this video. Keep the four MP4 files beside this page.'}
+const weather=$('#weather'), run=$('#run'), chart=$('canvas')
+const names={apartment:'Flat',gate:'Gate',walk:'Walk',handoff:'Tea',counter:'Counter',leave:'Leave',corner:'Corner',dining:'Meal',board:'To car',drive:'Drive',return:'Return',done:'End'}
+function populate(){
+  const previous=run.selectedOptions[0]?.text
+  run.replaceChildren()
+  timings.forEach((r,i)=>{
+    if(r.condition!==weather.value)return
+    const title=r.profile+(r.series==='loaded'?' loaded':'')+(r.take==='run-01'?' · first':' · repeat')
+    run.add(new Option(title,i,false,title===previous))
+  })
+  draw()
+}
+function draw(){
+  const r=timings[run.value]
+  const issue=r.budget_misses?'Missed '+r.budget_misses.replaceAll('_',' '):'Within budget'
+  $('#summary').textContent=issue+' · '+r.peak_mib+' MiB peak · '+r.background_pct+'% estimated background CPU · '+(r.profile==='M4'?'reduced effects throughout':r.reductions+' intervals with reduced effects')
+  const body=$('tbody')
+  body.replaceChildren()
+  for(const [name,v] of Object.entries(r.legs)){
+    const row=body.insertRow()
+    for(const value of [name,v.samples,v.median_ms+' ms',v.p95_ms+' ms',v.over_16_67_ms,v.over_33_33_ms,v.stalls_over_50ms])
+      row.insertCell().textContent=value
+  }
+  const width=chart.clientWidth, scale=devicePixelRatio||1
+  chart.width=Math.round(width*scale)
+  chart.height=190*scale
+  const ctx=chart.getContext('2d')
+  ctx.scale(scale,scale)
+  const max=Math.max(...r.ms), frame=r.ms.indexOf(max)+1
+  const x=i=>52+i*(width-64)/r.ms.length
+  const y=t=>158-137*t/Math.max(60,max)
+  const phase=r.phases.filter(([i])=>i<=frame).at(-1)[1]
+  $('#peak').textContent='Longest interval · '+max.toFixed(2)+' ms at frame '+frame+' ('+(frame===267?'apartment exit':names[phase])+')'
+  ctx.font='12px system-ui'
+  let right=0
+  for(const [i,leg] of r.phases){
+    const pos=x(i-1), label=names[leg]
+    ctx.fillStyle='#c9bfa8'
+    ctx.fillRect(pos,18,1,141)
+    if(pos<right||pos+ctx.measureText(label).width>width-4)continue
+    ctx.fillStyle='#262539'
+    ctx.fillText(label,pos,178)
+    right=pos+ctx.measureText(label).width+9
+  }
+  let last=200
+  for(const t of [0,16.67,33.33,50,max]){
+    if(y(t)>last-14)continue
+    ctx.fillStyle='#c9bfa8'
+    ctx.fillRect(48,y(t),width-55,1)
+    ctx.fillStyle='#262539'
+    ctx.fillText(t===0?'0 ms':String(+t.toFixed(2)),3,y(t)+4)
+    last=y(t)
+  }
+  r.ms.forEach((v,i)=>{
+    if(!v)return
+    ctx.fillStyle=v>50?'#aa3824':'#176754'
+    ctx.fillRect(x(i),y(v),Math.max(1,(width-64)/r.ms.length),158-y(v))
+  })
+}
+run.onchange=draw
+window.addEventListener('resize',draw)
+populate()
+if(innerWidth<800)modes[3].click()
+update()
+</script>
+</html>

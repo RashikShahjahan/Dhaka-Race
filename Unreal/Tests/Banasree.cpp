@@ -11,6 +11,7 @@
 #include "StreetDetail.h"
 #include "VehicleArt.h"
 #include <cassert>
+#include <cstring>
 #include <iostream>
 #include <stdexcept>
 
@@ -1095,6 +1096,59 @@ static void checkStreetRendering()
     assert(nextRoadTile(blocks, {-15,-1}, {-1,-1}, 4) == &a);
 }
 
+static void checkStreetWarmup(const string& data)
+{
+    Game game;
+    game.start(data);
+    StreetReplay run;
+    run.shoulders = true;
+    run.begin(game, "rain");
+    auto& city = game.city;
+    const auto home = game.household.profile.entrance;
+    auto prepare = [&]
+    {
+        vector<int> ids;
+        int x = int(std::floor(home.X / 16)), y = int(std::floor(home.Y / 16));
+        for (int i = x - 2; i <= x + 2; ++i)
+            for (int j = y - 2; j <= y + 2; ++j)
+                if (auto b = city.blocks.find({i,j}); b != city.blocks.end())
+                    for (int site : b->second.sites)
+                        prepareStreetFittings(game.scene, site, ids);
+        return ids;
+    };
+    const auto ids = prepare();
+    assert(prepare().empty());
+    for (int id : {ServiceLines, MeterBanks, Banasree::TeaScreen, EasternHomes::Vent,
+                   int(RoadEdges::Tiled), int(RoadEdges::Garden), int(RoadEdges::Stair), int(RoadEdges::Tea)})
+        assert(std::count(ids.begin(), ids.end(), id) == 1);
+    // Exercise the ordinary on-demand path on the same city. Check the
+    // actual mesh buffers at the exit, including road-height samples.
+    decltype(city.meshes) warm;
+    for (int id : ids) warm.insert(city.meshes.extract(id));
+    Request input{1440,900};
+    while (game.avatar.inside && run.frame < 300)
+    {
+        run.input(game, input);
+        game.tick(input);
+    }
+    assert(!game.avatar.inside);
+    int matched = 0;
+    auto equal = [](const auto& a, const auto& b)
+    {
+        return a.size() == b.size() && (a.empty() || !std::memcmp(a.data(), b.data(), a.size()*sizeof(a[0])));
+    };
+    for (const auto& [id, mesh] : warm)
+        if (city.meshes.count(id))
+        {
+            const auto& live = city.meshes.at(id);
+            assert(!live.verts.empty() && equal(mesh.verts, live.verts) && equal(mesh.normals, live.normals));
+            assert(equal(mesh.uv, live.uv) && equal(mesh.colors, live.colors) && mesh.tris == live.tris);
+            ++matched;
+        }
+    assert(matched >= 8);
+    std::cout << "G60 " << matched << " prepared fittings matched on-demand meshes at exit\n";
+}
+
 static void checkEntrances(const string& data, const string& condition)
 {
     Game g;
@@ -1567,6 +1621,7 @@ static void checkRoadEdges(const string& data, int direction)
 int main(int argc, char** argv)
 {
     assert(argc == 3);
+    checkStreetWarmup(argv[1]);
     checkUtilities(argv[1]);
     for (int direction : {-1,1}) checkRoadEdges(argv[1], direction);
     checkEntrances(argv[1], "day");

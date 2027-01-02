@@ -284,6 +284,66 @@ python3 capture-g1.py --shoulders --before Saved/G19/timing --output Saved/G20/t
 python3 capture-g1.py --shoulders --profile High --condition rain --cpu-workers 3 --output Saved/G20/load
 ```
 
+### G60 Package and report
+
+[Matched films and frame times](../docs/g60/index.html) · [Release checks and exceptions](../docs/g60/README.md) · [Rebuild the evidence](compare-g60.py)
+
+For a full build in a fresh checkout use `./build-mac.sh --package`. For a source-only build on the review Mac follow the [G56 staging procedure](#g56-working-river) with final G58 as the base. Recompile Stage, World and StreetLife for **both** targets, verify the new object paths in each link response and check the signed executable hash differs from the control. Verify both runtime copies, all five cooked files in both locations and the strict signature. Select the new stage with an absolute `DHAKA_MAC_STAGE`. Leave old build folders intact.
+
+Use Bash in Unreal. The comparisons use retained G35 movies and G58 raw logs. Substitute fresh output directories for retries. The release used cached native objects for unchanged sources, new links and isolated save fixtures. The commands below use the equivalent individual native suites.
+
+```sh
+set -euo pipefail
+out=$(mktemp -d Saved/Release-XXXXXXXX)
+python3 -B -m unittest discover -s Tests -p 'test_*.py'
+bash test-native.sh
+for suite in --m1 --m4 --m5 --traffic --g1 --g10 --g16 --g17 --g44 --g{48..57}; do
+    bash test-native.sh "$suite"
+done
+bash test-native.sh --g58 | sed -n '/^link,/,$p' > "$out/Boundaries.csv"
+bash test-native.sh --g58 | sed -n '/^link,/,$p' > "$out/repeat.csv"
+bash test-native.sh --g58-returns | sed -n '/^link,/,$p' > "$out/Returns.csv"
+bash test-native.sh --g58-survey | sed -n '/^link,/,$p' > "$out/BoundarySurvey.csv"
+cmp "$out/BoundarySurvey.csv" Saved/G58/streets.csv
+python3 -B capture-g15.py --output "$out/high"
+python3 -B capture-g15.py --profile M4 --output "$out/m4"
+python3 -B compare-g60.py "$out" "$out/report" --section coverage
+
+python3 -B capture-g1.py --shoulders --timing-only --repeat 2 --output "$out/timing"
+python3 -B capture-g1.py --shoulders --timing-only --profile High --condition rain --cpu-workers 3 --repeat 2 --output "$out/loaded"
+mkdir "$out/films"
+ln -s ../timing/run-01 "$out/films/timing"
+python3 -B capture-g35.py "$out/films/motion"
+python3 -B compare-g60.py "$out" "$out/report" --section films --motion "$out/films/motion"
+```
+
+The film schedule can also come from G58 run 1 if its state hashes match. The comparison checks the clean recordings against the **new** timing logs either way. Keep FFmpeg and other tests out of the timed series. For the extra profiler runs, set `G60_CONTROL` to the unchanged signed stage, then run the following from the same shell.
+
+```sh
+python3 -B - "$out" <<'PY'
+import os, runpy, sys
+from pathlib import Path
+g = runpy.run_path('capture-g1.py')
+out = Path(sys.argv[1]) / 'profile'
+out.mkdir()
+stages = dict(before=os.environ['G60_CONTROL'], after=os.environ['DHAKA_MAC_STAGE'])
+with g['background_work'](3, Path('Content/Runtime/Dhaka.dhk'), out):
+    for build, n in [('before', 1), ('after', 1), ('after', 2), ('before', 2)]:
+        os.environ['DHAKA_MAC_STAGE'] = stages[build]
+        folder = out / build / f'run-{n:02d}' / 'High-rain'
+        g['capture'](folder, 'High', 'rain', shoulders=True, timing_only=True, gpu_stats=True)
+for light, order in [('sunset', ('before', 'after')), ('night', ('after', 'before'))]:
+    for build in order:
+        os.environ['DHAKA_MAC_STAGE'] = stages[build]
+        folder = out.parent / 'gate' / build / f'High-{light}'
+        g['capture'](folder, 'High', light, shoulders=True, timing_only=True, gpu_stats=True)
+PY
+python3 -B compare-g60.py "$out" "$out/report" --section timing
+cp ../docs/g60/index.html "$out/report/"
+```
+
+Keep the [G47 comparisons](../docs/g47/README.md) and [G59 reference findings](../docs/g59/comparison.md) separate from this release test. The [optional sessions](../docs/g59/README.md) remain available.
+
 ### G58 Travel across boundaries
 
 [Compare the 32 crossings](../docs/g58/index.html) and [read the results](../docs/g58/README.md). Each street has forward and reverse views from the ends of the same walking line. The game uses the nearest district spawn. Link 127401 passes through Agargaon in the sedan even though the walk goes straight between Nabisco and Kafrul.

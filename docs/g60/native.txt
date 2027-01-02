@@ -1,0 +1,779 @@
+Banasree
+G60 10 prepared fittings matched on-demand meshes at exit
+G39 three services, nine meters, three detail levels and two-way sightlines passed
+G38 west rain walk, crossing, sedan, parking, home, tea and bus passed
+G38 east rain walk, crossing, sedan, parking, home, tea and bus passed
+G36 day, 520 entrances, home again
+G36 rain, 520 entrances, home again
+G46 Johnson day left 153.828 m, out and back
+G46 Johnson day right 153.741 m, out and back
+G46 Johnson rain left 153.541 m, out and back
+G46 Johnson rain right 153.424 m, out and back
+Baseline Road 5 day passed, 1577 frames, tea Tk 20, parked sedan and purchase restored
+Baseline Road 5 sunset passed, 1577 frames, tea Tk 20, parked sedan and purchase restored
+Baseline Road 5 night passed, 1577 frames, tea Tk 20, parked sedan and purchase restored
+G30 canopy samples 1909, foot impacts 8483, sedan contact samples 2224
+Baseline Road 5 rain passed, 1787 frames, tea Tk 20, parked sedan and purchase restored
+Shoulder Road 5 day passed, 1577 frames, tea Tk 20, parked sedan and purchase restored
+Shoulder Road 5 sunset passed, 1577 frames, tea Tk 20, parked sedan and purchase restored
+Shoulder Road 5 night passed, 1577 frames, tea Tk 20, parked sedan and purchase restored
+G30 canopy samples 1831, foot impacts 8263, sedan contact samples 2224
+Shoulder Road 5 rain passed, 1787 frames, tea Tk 20, parked sedan and purchase restored
+day gate, 10031 continuous walker samples
+rain gate, 11488 continuous walker samples
+night gate, 9382 continuous walker samples
+Gulshan day, walked 19.9136 m, drove 38.6701 m
+Hatirjheel day, walked 19.9033 m, drove 31.3912 m
+Old Dhaka day, walked 19.909 m, drove 27.8173 m
+Banasree day, walked 19.911 m, drove 38.6635 m
+Gulshan rain, walked 17.0302 m, drove 27.6213 m
+Hatirjheel rain, walked 18.9276 m, drove 27.635 m
+Old Dhaka rain, walked 18.1961 m, drove 27.6277 m
+Banasree rain, walked 19.911 m, drove 27.6153 m
+Native
+Interface passed, 150 home pins, hit areas, full bag and nine app icons at four resolutions
+Solo phone, map clicks, outing during a drive and high-balance reload passed
+450 apartment entrances in 150 districts
+Solo lease, courier, tea sales, wages, midnight and work saves passed
+Solo club, contact invitation, cricket, carrom, badminton and sports saves passed
+City events passed, Book Fair walkers 2807 -> 8241, detours 12/12, Ramadan dinner 1115
+G10 handoffs on level ground, 232 paved, 70 low rails
+SHITAL TEA HOUSE sign 0, Malai lassi regular Tk 90, stock 5 to 4, inclusive hours 06:15 – 21:50
+Local guide passed, 300 storefronts, 600 approaches, 8 profiles, handoff, closures, stock and reversing lights
+Infrastructure passed, 300 counters, Banasree delivery 900 min, lift, tank, reload and tournament
+G10 three detail levels, 175677 trees, 247547 buildings
+G11 fitted roofs, 2650 frames, 16133 weathered, 7065 gardens
+G13 17964 shop windows and 170612 paired counter displays
+G37 market fronts 6 at three detail levels
+G12 across 150 districts, 22883 drain runs, 4828 ramps, 6071 transformers, 8 additional carts and 81 deliveries
+G15 across 150 districts, 5621 kiosks, 2572 planted walls, 3192 cloth racks, 1850 hedges, 85 lake rails
+G35 263940 side displays clear of shutters, 17394 pairs with distinct finishes
+G34 125105 lots across 150 districts, 10 finishes
+Pavement model 985 placements 10768
+Pavement model 986 placements 3678
+Pavement model 987 placements 6065
+Pavement model 988 placements 5815
+Native simulation + scene submission data, 600 frames: 2.05553 ms/frame, 113 people, 759 visible objects (excludes Unreal and GPU)
+Dhanmondi visible local frontages: 7
+Gulshan visible local frontages: 19
+Mirpur visible local frontages: 17
+Old Dhaka visible local frontages: 8
+Traffic at 201 spawns, 18052 drivers, 1187 signalized junctions
+Street scenery at 201 spawns: 10647928 of 44447544 full-detail triangles, instances by level 2082, 3880, 15519
+Passed city, input, phone, animation, route, household, economy, weekly schedules, interactions and save checks
+Day
+620 gate -4321.33,2918.27 rain 0 Tk 2500
+624 tea with Tithi Khan -4334.69,2917.21 rain 0 Tk 2480
+1240 declined dinner in Adabar -4321.33,2918.27 rain 0 Tk 2480
+620 gate 3166.97,4238.74 rain 0 Tk 2500
+625 tea with Sajid Sarker 3186.26,4265.48 rain 0 Tk 2480
+626 board 3165.02,4244.94 rain 0 Tk 2480
+663 parked Hatirjheel 1237.23,3496.66 rain 0 Tk 2480
+G35 road tiles prepared 93, on demand 0, most in one driving tick 1
+663 drive minutes 37 1237.23,3496.66 rain 0 Tk 2480
+671 walked 1036.66,3845.7 rain 0 Tk 2480
+735 booked HOTEL NEELIMA 1036.66,3845.7 rain 0 Tk 2480
+735 fare 95 1036.66,3845.7 rain 0 Tk 2385
+756 arrival 2101.08,4097.09 rain 0 Tk 2385
+767 walked 1444.06,4868.23 rain 0 Tk 2385
+767 at restaurant 1444.06,4868.23 rain 0 Tk 2385
+1135 dinner Egg fried rice for two, Tk 230, guest arrival 1115 1444.06,4868.23 rain 0 Tk 2155
+1161 walked 3135.11,4326.39 rain 0 Tk 2155
+1161 groceries 3135.11,4326.39 rain 0 Tk 1770
+1226 home 3166.97,4238.74 rain 0 Tk 1770
+360 awake 3166.97,4238.74 rain 0 Tk 862
+360 reload passed 3166.97,4238.74 rain 0 Tk 862
+620 gate 3166.97,4238.74 rain 1 Tk 2500
+625 tea with Shila Bose 3186.3,4265.54 rain 1 Tk 2480
+626 board 3165.02,4244.94 rain 1 Tk 2480
+674 parked Hatirjheel 1237.23,3496.66 rain 1 Tk 2480
+G35 road tiles prepared 93, on demand 0, most in one driving tick 1
+674 drive minutes 48 1237.23,3496.66 rain 1 Tk 2480
+685 walked 1036.31,3844.9 rain 1 Tk 2480
+735 booked HOTEL NEELIMA 1036.31,3844.9 rain 1 Tk 2480
+765 walked 2068.45,4125.39 rain 1 Tk 2480
+777 walked 1443.9,4868.64 rain 1 Tk 2480
+777 at restaurant 1443.9,4868.64 rain 1 Tk 2480
+1100 dinner Egg fried rice for two, Tk 230, guest arrival 1080 1443.9,4868.64 rain 1 Tk 2250
+1128 walked 3135.24,4326.53 rain 1 Tk 2250
+1128 groceries 3135.24,4326.53 rain 1 Tk 1865
+1193 home 3166.97,4238.74 rain 1 Tk 1865
+360 awake 3166.97,4238.74 rain 1 Tk 957
+360 reload passed 3166.97,4238.74 rain 1 Tk 957
+SharedCity
+M1 passed: 0/1/2/1/0 players, private controls and belongings, shared streets, stock and midnight
+Walking
+M4 passed input bounds, braking, collision, replay, smoothing, private map, clothing, wave and roster replacement
+Street
+M5 split districts, reunion, identities, phone, rest and resident purchase passed
+Traffic
+10777 distinct ambient routes at 08:00  21=2561  30=67  31=72  32=71  33=74  34=82  35=75  36=2010  37=9  38=1388  39=560  40=601  41=471  42=1467  43=1269
+124 rickshaw stands and 105 parking bays checked
+G43 wheel envelopes, carrier bounds, school exclusion and both terminal boards passed
+Traffic behaviour and vehicle draw checks passed
+Skyline
+190 metro spans, 148 flyover spans, 220 piers, 3 footbridges, 2 rail crossings, 40 waterfront arches, 502 minarets
+G50 passed, 24 additional drives under Mirpur, Kafrul and Shewrapara structures
+G16 passed, 26 drives, seat and chase sightlines, train spacing, motion and night service
+StreetLife
+Street group 0 fitted 103 exercised 5
+Street group 1 fitted 183 exercised 5
+Street group 2 fitted 1794 exercised 5
+Street group 3 fitted 79 exercised 5
+Street group 4 fitted 428 exercised 5
+Street group 5 fitted 360 exercised 5
+G32 checked 725 pairs in dry and wet conditions
+G43 verified three stop pairs, passing strips both ways and priority in dry and wet weather
+Checked 8871 adult profiles and matched street and diner designs and dyes
+G43 398 pairs at 775 scheduled stops on 150 routes, 15 routes with no fit
+ShopActivity
+138691 ordinary candidates, 34717 quiet, 7822 shaded pairs, 47 window walks at 150 staffed meal counters
+805 shared grips 7, browse 23, approach 31, departure 35
+51205 shared grips 7, browse 23, approach 31, departure 35
+Stop head turns with fixed feet 0.839935 and 0.498311 radians
+EasternHomes
+Khilgaon day shoulder -1 study 0 steps 100 walk 19.9034 m return error 0 m gate submitted 0
+Khilgaon day shoulder -1 study 1 steps 100 walk 19.9034 m return error 0 m gate submitted 1
+Khilgaon day shoulder 1 study 0 steps 100 walk 19.9034 m return error 0 m gate submitted 0
+Khilgaon day shoulder 1 study 1 steps 100 walk 19.9034 m return error 0 m gate submitted 1
+Khilgaon rain shoulder -1 study 0 steps 141 walk 19.9103 m return error 0.0620534 m gate submitted 0
+Khilgaon rain shoulder -1 study 1 steps 141 walk 19.9103 m return error 0.0620534 m gate submitted 1
+Khilgaon rain shoulder 1 study 0 steps 141 walk 19.9103 m return error 0.0620534 m gate submitted 0
+Khilgaon rain shoulder 1 study 1 steps 141 walk 19.9103 m return error 0.0620534 m gate submitted 1
+district,mode,sites,lane_gates,vents,screens,lines,covers,clumps
+Aftabnagar,release,1230,123,123,817,647,33,303
+Badda,study,33,0,0,7,7,12,89
+Banasree,release,466,0,355,193,94,0,0
+Dakkhingaon,study,556,76,76,267,200,47,621
+Dasherkandi,study,590,21,21,224,167,41,1699
+Khilgaon,study,212,36,36,107,81,19,122
+Maniknagar,study,149,14,14,68,54,7,222
+Merul Badda,release,96,0,0,96,0,0,0
+Mugda,release,91,0,0,91,0,0,0
+Nasirabad,study,289,3,3,124,91,16,784
+Rampura,study,153,21,21,79,59,16,97
+Sabujbagh,release,67,0,0,0,67,0,0
+Trimohani,study,171,7,7,98,78,5,190
+HistoricCore
+Wari day shoulder -1 study 0 steps 100 walk 19.9062 m return error 9.53674e-05 m shop submitted 0
+Wari day shoulder -1 study 1 steps 100 walk 19.9062 m return error 9.53674e-05 m shop submitted 1
+Wari day shoulder 1 study 0 steps 100 walk 19.9062 m return error 9.53674e-05 m shop submitted 0
+Wari day shoulder 1 study 1 steps 100 walk 19.9062 m return error 9.53674e-05 m shop submitted 1
+Wari rain shoulder -1 study 0 steps 105 walk 19.9054 m return error 0.423311 m shop submitted 0
+Wari rain shoulder -1 study 1 steps 105 walk 19.9054 m return error 0.423311 m shop submitted 1
+Wari rain shoulder 1 study 0 steps 105 walk 19.9054 m return error 0.423311 m shop submitted 0
+Wari rain shoulder 1 study 1 steps 105 walk 19.9054 m return error 0.423311 m shop submitted 1
+district,mode,sites,trays,rails,benches,racks,shutters,folds,wide,centre_misses,all_seven_miss
+Armanitola,study,12,6,4,1,1,0,0,0,2,1
+Azimpur,study,181,46,60,34,41,0,0,0,9,1
+Bakshibazar,study,104,28,33,22,21,0,0,0,8,0
+Bangshal,release,36,0,0,0,0,14,0,22,4,0
+Chawkbazar,study,94,43,43,7,1,0,0,0,8,0
+Dholaikhal,study,11,7,2,1,1,0,0,0,0,0
+Gandaria,study,134,67,57,5,5,0,0,0,14,1
+Islampur,study,2,1,1,0,0,0,0,0,0,0
+Kotwali,study,25,7,7,8,3,0,0,0,2,0
+Lalbagh,study,152,57,59,14,22,0,0,0,6,0
+Nawabpur,release,22,0,0,16,6,0,0,0,0,0
+Old Dhaka,release,2,0,0,0,0,0,2,0,1,0
+Shankhari Bazar,release,23,13,10,0,0,0,0,0,1,0
+Sutrapur,study,49,9,17,12,11,0,0,0,2,0
+Tikatuli,study,108,40,49,7,12,0,0,0,14,2
+Wari,study,80,39,30,6,5,0,0,0,8,2
+Northwest
+Shewrapara day shoulder -1 study 0 steps 100 walk 19.9133 m return error 0 m deck detail submitted 0
+Shewrapara day shoulder -1 study 1 steps 100 walk 19.9133 m return error 0 m deck detail submitted 1
+Shewrapara day shoulder 1 study 0 steps 100 walk 19.9133 m return error 0 m deck detail submitted 0
+Shewrapara day shoulder 1 study 1 steps 100 walk 19.9133 m return error 0 m deck detail submitted 1
+Shewrapara rain shoulder -1 study 0 steps 100 walk 19.9133 m return error 0 m deck detail submitted 0
+Shewrapara rain shoulder -1 study 1 steps 100 walk 19.9133 m return error 0 m deck detail submitted 1
+Shewrapara rain shoulder 1 study 0 steps 100 walk 19.9133 m return error 0 m deck detail submitted 0
+Shewrapara rain shoulder 1 study 1 steps 100 walk 19.9133 m return error 0 m deck detail submitted 1
+lowest balcony 0.98852 tallest vehicle 0.637
+district,screens,laundry,soffits,stair_roofs
+Agargaon,1,1,23,0
+Aminbazar,224,114,0,0
+Bhashantek,253,121,0,0
+Darus Salam,27,17,0,0
+Gabtoli,0,0,0,0
+Kafrul,136,65,0,2
+Kallyanpur,76,29,0,0
+Kazipara,0,0,27,0
+Mirpur,160,83,2,0
+Mirpur 1,138,61,0,0
+Mirpur 11,86,36,0,0
+Mirpur 12,79,35,0,0
+Mirpur 2,44,17,0,0
+Mirpur DOHS,521,258,0,0
+Pallabi,160,78,0,0
+Rupnagar,74,37,0,0
+Shah Ali,6,4,0,0
+Sher-e-Bangla Nagar,0,0,18,0
+Shewrapara,85,46,24,0
+Shyamoli,2,0,0,0
+Western
+Ghatarchar,441601,0.871213,0.00170598
+Ghatarchar,439346,2.6141,0.000762939
+Ghatarchar,439243,2.27308,0.00215792
+Ghatarchar,438168,1.3648,0.000762939
+Ghatarchar,437409,1.5368,0.00152588
+Ghatarchar,436802,0.754586,0.00341197
+Ghatarchar,436218,4.11438,0.000762939
+Ghatarchar,435784,0.23845,0
+Ghatarchar,435437,0.128101,0.064796
+Ghatarchar,434845,0.304818,0.00170598
+Ghatarchar,434472,0.351599,0.000762939
+Ghatarchar,434255,1.79804,0.00107896
+Ghatarchar,437146,2.50332,0
+Ghatarchar,433798,1.08813,0
+Ghatarchar,433358,0.535058,0.00157284
+Ghatarchar,432848,0.30924,0.00157284
+Ghatarchar,432786,0.163762,0.00215792
+Ghatarchar,432700,2.93173,0.00170598
+Ghatarchar,432037,3.32893,0.00157284
+Ghatarchar,431974,0.11951,0.00107896
+Ghatarchar,438305,1.50618,0.00107896
+Ghatarchar,431727,1.51733,0.0359554
+Ghatarchar,440863,0.586156,0.00107896
+Ghatarchar,430959,0.901552,0.00215792
+Ghatarchar,430943,4.54434,0.00152588
+Ghatarchar,430531,1.36573,0.521108
+Ghatarchar,430172,0.811001,0.000762939
+Ghatarchar,429534,4.12567,0.00107896
+Ghatarchar,429508,1.25885,0.0157099
+Ghatarchar,429244,0.693816,0.00107896
+Ghatarchar,438573,1.36526,0
+Ghatarchar,428799,4.44913,0.0696953
+Ghatarchar,441475,0.18368,0.00107896
+Ghatarchar,431506,0.320966,0.00152588
+Ghatarchar,427691,0.748155,0.00152588
+Ghatarchar,427667,1.10778,0.0319912
+Ghatarchar,427310,0.794783,0.000762939
+Ghatarchar,427243,4.35933,0.00170598
+Ghatarchar,426959,0.915705,0.000852992
+Ghatarchar,426430,1.18284,0.00157284
+Ghatarchar,441421,2.07598,0.000852992
+Ghatarchar,424771,1.36515,0.30457
+Dhaka Uddyan,365531,0.510503,0.00107896
+Adabar,321,1.36919,0.00078642
+Dhaka Uddyan,365418,2.40949,0.000852992
+Dhaka Uddyan,365322,0.313177,0.00038147
+Dhaka Uddyan,364846,1.1306,0.00053948
+Lalmatia,187201,0.244,0.000190735
+Dhaka Uddyan,363066,0.320945,0.00038147
+Ghatarchar,361124,0.194825,0.000762939
+Dhaka Uddyan,363977,1.36259,0.00107896
+Ghatarchar,438055,1.36549,0.889618
+Shankar,191315,1.3921,0.000852992
+Ghatarchar,440509,1.12736,0.00157284
+Ghatarchar,428061,2.02887,0.00038147
+Ghatarchar,440670,0.172987,0
+Lalmatia,187100,2.317,0.000762939
+Ghatarchar,430933,1.46781,0.00170598
+Dhaka Uddyan,364713,2.12048,0.000852992
+Shankar,190462,0.118804,0.00038147
+Dhaka Uddyan,366027,1.22141,0.00152588
+Dhaka Uddyan,362745,1.26624,0.000852992
+Lalmatia,186966,0.371243,0.103102
+Ghatarchar,424784,0.328436,0.00152588
+Rayer Bazar,189767,1.31922,0.245549
+Ghatarchar,429858,1.03772,0.000852992
+Rayer Bazar,189633,1.64706,0.000762939
+Rayer Bazar,189305,1.29237,0.00038147
+Rayer Bazar,188782,0.328035,0.00107896
+Asad Gate,191872,1.20205,0.00038147
+Rayer Bazar,188571,3.92253,0.00170598
+Ghatarchar,424615,2.00567,0.00107896
+Dhaka Uddyan,365402,1.37523,0.000762939
+Shankar,191099,1.36467,0
+Rayer Bazar,187863,0.511937,0.000762939
+Lalmatia,186294,0.296071,0.00078642
+Mohammadpur,74096,1.06014,0.00053948
+Ghatarchar,431088,0.594048,0.00170598
+Mohammadpur,75428,3.18811,0.000852992
+Ghatarchar,360924,0.204734,0.000762939
+Ghatarchar,441855,0.359723,0.00170598
+Lalmatia,186816,0.474009,0.000852992
+Lalmatia,186812,0.319993,0.000852992
+Adabar,693,1.36652,1.366
+Adabar,1465,5.05962,0.0459813
+Lalmatia,187188,5.99573,0.640283
+Ghatarchar,426529,1.06128,0.0153349
+Lalmatia,186289,1.37378,1.27027
+Adabar,1310,1.69122,0.00078642
+Shankar,191006,3.08967,0.000762939
+Rayer Bazar,187403,1.36834,0.000852992
+Mohammadpur,73784,0.739749,0.00107896
+Ghatarchar,437263,0.319583,0.00314568
+Rayer Bazar,187659,0.616146,0.00107896
+Ghatarchar,435132,0.45048,0.000762939
+Rayer Bazar,188501,3.83768,0.0554445
+Ghatarchar,428045,2.33177,0.00107896
+Rayer Bazar,189407,4.7075,0.000852992
+Adabar,6,1.13033,0.00053948
+Mohammadpur,75065,1.47832,0.0891897
+Lalmatia,186636,1.0164,0.00053948
+Ghatarchar,434637,0.999321,0.00215792
+Ghatarchar,439829,1.16762,0.356915
+Dhanmondi,30790,0.262684,0.00078642
+Lalmatia,186996,0.599716,0.00053948
+Rayer Bazar,189382,1.37343,1.10749
+Mohammadpur,73566,2.97296,0
+Adabar,195,0.70288,0.000852992
+Ghatarchar,431627,1.07641,0
+Ghatarchar,440718,1.99931,0.00215792
+Ghatarchar,431502,0.839359,0.00152588
+Ghatarchar,430697,0.130915,0.000762939
+Rayer Bazar,189945,0.834157,0.000852992
+Lalmatia,187125,0.413579,0.00053948
+Ghatarchar,439219,1.26133,0.00152588
+Ghatarchar,434640,1.36324,0.885213
+Lalmatia,186644,0.585778,0.000852992
+Ghatarchar,442676,0.245113,0.00215792
+Adabar,635,2.04007,0.000762939
+Ghatarchar,433356,0.553169,0.00152588
+Ghatarchar,442355,0.301542,0.00170598
+Dhaka Uddyan,362751,3.21649,0.000762939
+Dhaka Uddyan,364317,0.567751,0.000852992
+Adabar,135,0.902061,0.000852992
+Lalmatia,186601,0.736928,0.00053948
+Ghatarchar,429305,0.39578,0.171866
+Mohammadpur,73749,1.39255,0.0494809
+Ghatarchar,427137,1.3681,0.00170598
+Adabar day shoulder -1 study 0 steps 100 walk 19.904 m return error 0 m slab detail submitted 0
+Adabar day shoulder -1 study 1 steps 100 walk 19.904 m return error 0 m slab detail submitted 1
+Adabar day shoulder 1 study 0 steps 100 walk 19.904 m return error 0 m slab detail submitted 0
+Adabar day shoulder 1 study 1 steps 100 walk 19.904 m return error 0 m slab detail submitted 1
+Adabar rain shoulder -1 study 0 steps 117 walk 20.0562 m return error 0.0191544 m slab detail submitted 0
+Adabar rain shoulder -1 study 1 steps 117 walk 20.0562 m return error 0.0191544 m slab detail submitted 1
+Adabar rain shoulder 1 study 0 steps 117 walk 20.0562 m return error 0.0191544 m slab detail submitted 0
+Adabar rain shoulder 1 study 1 steps 117 walk 20.0562 m return error 0.0191544 m slab detail submitted 1
+district,mode,walls,corners,slabs,centre_misses,all_seven_miss
+Adabar,study,0,137,4,8,1
+Asad Gate,study,0,25,0,1,0
+Bosila,study,0,0,11,0,0
+Dhaka Uddyan,study,0,291,12,12,0
+Dhanmondi,release,295,0,0,1,0
+Ghatarchar,study,0,1428,56,71,6
+Hazaribagh,study,0,2,0,0,0
+Kalabagan,study,0,32,0,0,0
+Lalmatia,study,177,1,1,13,3
+Mohammadpur,release,0,74,0,6,0
+Rayer Bazar,study,3,221,7,12,2
+Shankar,study,231,3,2,4,0
+Central
+Nabisco,243974,0,0.388694,0.000190735
+Nabisco,243751,0,0.537392,0.00039321
+Hatirpul,395425,1,0.443914,0.000768877
+Nabisco,243532,0,1.24157,0.0733985
+Nabisco,243531,0,1.64473,0.000192219
+Nabisco,243404,0,1.17727,0.000764428
+Nabisco,243240,0,0.224767,0.000384438
+Nabisco,243083,0,0.845383,0.678564
+Nabisco,242863,0,0.936703,0.000762941
+Nabisco,242805,0,1.11307,0.000384438
+Nabisco,242713,0,0.173954,0.000762939
+Nabisco,242695,0,0.497067,0.000762941
+Nabisco,243947,0,0.925425,0.000190735
+Nabisco,243936,0,4.30377,0.000384438
+Farmgate,194548,0,2.40444,0.000190735
+Panthapath,192953,0,1.8981,0.000768877
+Panthapath,192863,0,1.41012,0.00078642
+Panthapath,192810,0,0.796759,0.000426496
+Hatirpul,395692,0,0.288764,0.00038147
+Hatirpul,395692,1,0.134565,0.00152588
+Katabon,184729,1,4.69565,1.17943
+Banglamotor,184121,0,1.08213,0.000763312
+Eskaton,183993,0,0.334702,0.000763033
+Eskaton,183907,0,1.54746,0.0941566
+Banglamotor,184617,0,0.430338,0.000384438
+Eskaton,183815,0,0.1141,0.000381656
+Panthapath,193187,0,0.173848,0.000190735
+Eskaton,183577,0,0.197211,0.000768877
+Moghbazar,183346,0,0.158769,0.00038147
+Eskaton,183619,0,0.937805,0.627658
+Moghbazar,182462,0,1.2128,0.000190735
+Moghbazar,182189,0,0.151907,0.000426496
+Hatirpul,395674,0,3.17771,0.000426496
+Tejgaon Industrial Area,104174,0,1.54907,0.000768877
+Tejgaon Industrial Area,104158,0,0.764724,0.00039321
+Moghbazar,182202,0,1.81331,0.000426496
+Indira Road,195125,0,1.14418,0.00039321
+Banglamotor,184570,0,1.36629,0.000762939
+Tejgaon Industrial Area,103975,0,0.4419,0.00038147
+Eskaton,183816,0,0.801104,0.000381656
+Ramna,84613,0,1.36497,0.00152588
+Indira Road,194805,0,1.16639,0.00078642
+Ramna,84565,0,4.60969,0.00152662
+Eskaton,183383,0,3.01196,0.000763033
+Nabisco,242411,0,3.32088,0.00038147
+Katabon,185246,1,1.18048,0.00152886
+Nabisco,242999,0,0.973255,0.00038147
+Tejgaon Industrial Area,103885,0,1.05486,0.000762945
+Tejgaon Industrial Area,104247,0,0.691375,0.00039321
+Panthapath,192962,0,1.34319,0.580655
+walk,New Market,1310,day,-1,0,180,36.0056,0,0,0,0
+walk,New Market,1310,day,-1,1,180,36.0056,0,1,1,3
+walk,New Market,1310,day,1,0,180,36.0056,0,0,0,0
+walk,New Market,1310,day,1,1,180,36.0056,0,1,1,3
+walk,New Market,1310,rain,-1,0,180,36.0056,0,0,0,0
+walk,New Market,1310,rain,-1,1,180,36.0056,0,1,1,3
+walk,New Market,1310,rain,1,0,180,36.0056,0,0,0,0
+walk,New Market,1310,rain,1,1,180,36.0056,0,1,1,3
+walk,Karwan Bazar,43360,day,-1,0,71,14.0881,0,0,0,0
+walk,Karwan Bazar,43360,day,-1,1,71,14.0881,0,1,0,0
+walk,Karwan Bazar,43360,day,1,0,71,14.0881,0,0,0,0
+walk,Karwan Bazar,43360,day,1,1,71,14.0881,0,1,0,0
+walk,Karwan Bazar,43360,rain,-1,0,71,14.0881,0,0,0,0
+walk,Karwan Bazar,43360,rain,-1,1,71,14.0881,0,1,0,0
+walk,Karwan Bazar,43360,rain,1,0,71,14.0881,0,0,0,0
+walk,Karwan Bazar,43360,rain,1,1,71,14.0881,0,1,0,0
+walk,Karwan Bazar,6273,day,-1,0,106,21.1153,0,0,0,0
+walk,Karwan Bazar,6273,day,-1,1,106,21.1153,0,1,0,0
+walk,Karwan Bazar,6273,day,1,0,106,21.1153,0,0,0,0
+walk,Karwan Bazar,6273,day,1,1,106,21.1153,0,1,0,0
+walk,Karwan Bazar,6273,rain,-1,0,106,21.1153,0,0,0,0
+walk,Karwan Bazar,6273,rain,-1,1,106,21.1153,0,1,0,0
+walk,Karwan Bazar,6273,rain,1,0,106,21.1153,0,0,0,0
+walk,Karwan Bazar,6273,rain,1,1,106,21.1153,0,1,0,0
+walk,Indira Road,18752,day,-1,0,103,20.1263,0.487003,0,0,0
+walk,Indira Road,18752,day,-1,1,103,20.1263,0.487003,1,0,0
+walk,Indira Road,18752,day,1,0,103,20.1263,0.487003,0,0,0
+walk,Indira Road,18752,day,1,1,103,20.1263,0.487003,1,0,0
+walk,Indira Road,18752,rain,-1,0,128,20.1759,0.580917,0,0,0
+walk,Indira Road,18752,rain,-1,1,128,20.1759,0.580917,1,0,0
+walk,Indira Road,18752,rain,1,0,128,20.1759,0.580917,0,0,0
+walk,Indira Road,18752,rain,1,1,128,20.1759,0.580917,1,0,0
+district,mode,fences,fabrics,loading,repair,doors,centre_misses,all_seven_miss
+Banglamotor,study,39,1,0,0,41,3,0
+Elephant Road,study,2,56,0,0,114,0,0
+Eskaton,study,153,0,55,0,208,7,1
+Farmgate,study,46,0,1,0,47,1,0
+Hatirpul,study,1,37,0,0,75,4,0
+Indira Road,study,2,0,46,0,48,2,0
+Karwan Bazar,release,0,0,2,0,2,0,0
+Katabon,study,0,25,0,0,50,2,1
+Moghbazar,study,75,0,2,0,77,4,0
+Monipuripara,study,0,0,33,0,33,0,0
+Nabisco,study,0,0,0,422,422,15,1
+New Market,release,1,27,0,0,55,0,0
+Panthapath,study,46,2,0,0,50,5,1
+Ramna,study,90,0,26,0,116,2,0
+Shahbagh,study,52,0,0,0,52,0,0
+Tejgaon,study,0,0,0,4,4,0,0
+Tejgaon Industrial Area,study,0,0,0,237,237,5,0
+Lakeside
+Joar Sahara,261187,0,0.590721,0.000426496
+Bashundhara,252910,0,1.46592,0.000190735
+Bashundhara,252799,0,1.66528,0.000190735
+Joar Sahara,260837,0,1.71403,0.000426496
+Kuril,259189,0,0.25415,0.00038147
+Notun Bazar,250383,0,1.01246,0.000384438
+Shahjadpur,249203,0,1.2067,0.000213248
+Baridhara,247003,0,0.923756,0.000382214
+Joar Sahara,260763,0,0.195596,0.00026974
+Khilkhet,65455,0,3.37044,0.00038147
+Niketan,239636,0,3.1934,0.000426496
+Khilkhet,65333,0,3.75543,0.000762939
+Bhatara,12202,0,0.313574,4.76837e-05
+Bashundhara,251169,0,0.102906,0.00039321
+Banani,3960,0,1.04836,0.000213248
+Banani 11,245480,0,3.94253,0.00013487
+Banani,4097,0,2.48195,0.00013487
+Banani,4027,0,1.28127,0.000190735
+Banani,4001,0,0.575055,0.00013487
+Banani,3822,0,0.615022,9.53674e-05
+walk,Gulshan,12276,day,-1,0,166,33.1817,0,0
+walk,Gulshan,12276,day,-1,1,166,33.1817,0,1
+walk,Gulshan,12276,day,1,0,166,33.1817,0,0
+walk,Gulshan,12276,day,1,1,166,33.1817,0,1
+walk,Gulshan,12276,rain,-1,0,166,33.1817,0,0
+walk,Gulshan,12276,rain,-1,1,166,33.1817,0,1
+walk,Gulshan,12276,rain,1,0,166,33.1817,0,0
+walk,Gulshan,12276,rain,1,1,166,33.1817,0,1
+walk,Banani,37711,day,-1,0,111,22.123,0,0
+walk,Banani,37711,day,-1,1,111,22.123,0,1
+walk,Banani,37711,day,1,0,111,22.123,0,0
+walk,Banani,37711,day,1,1,111,22.123,0,1
+walk,Banani,37711,rain,-1,0,127,22.0561,0.0263553,0
+walk,Banani,37711,rain,-1,1,127,22.0561,0.0263553,1
+walk,Banani,37711,rain,1,0,127,22.0561,0.0263553,0
+walk,Banani,37711,rain,1,1,127,22.0561,0.0263553,1
+walk,Banani,6128,day,-1,0,181,36.1891,0,0
+walk,Banani,6128,day,-1,1,181,36.1891,0,1
+walk,Banani,6128,day,1,0,181,36.1891,0,0
+walk,Banani,6128,day,1,1,181,36.1891,0,1
+walk,Banani,6128,rain,-1,0,181,36.1891,0,0
+walk,Banani,6128,rain,-1,1,181,36.1891,0,1
+walk,Banani,6128,rain,1,0,181,36.1891,0,0
+walk,Banani,6128,rain,1,1,181,36.1891,0,1
+walk,Gulshan 1,908,day,-1,0,61,12.0696,0,0
+walk,Gulshan 1,908,day,-1,1,61,12.0696,0,1
+walk,Gulshan 1,908,day,1,0,61,12.0696,0,0
+walk,Gulshan 1,908,day,1,1,61,12.0696,0,1
+walk,Gulshan 1,908,rain,-1,0,61,12.0696,0,0
+walk,Gulshan 1,908,rain,-1,1,61,12.0696,0,1
+walk,Gulshan 1,908,rain,1,0,61,12.0696,0,0
+walk,Gulshan 1,908,rain,1,1,61,12.0696,0,1
+walk,Niketan,10666,day,-1,0,121,24.1378,0,0
+walk,Niketan,10666,day,-1,1,121,24.1378,0,1
+walk,Niketan,10666,day,1,0,121,24.1378,0,0
+walk,Niketan,10666,day,1,1,121,24.1378,0,1
+walk,Niketan,10666,rain,-1,0,121,24.1378,0,0
+walk,Niketan,10666,rain,-1,1,121,24.1378,0,1
+walk,Niketan,10666,rain,1,0,121,24.1378,0,0
+walk,Niketan,10666,rain,1,1,121,24.1378,0,1
+district,mode,towers,courts,rails,doors,centre_misses,all_seven_miss
+Banani,release,12,45,0,57,5,0
+Banani 11,study,17,35,0,52,1,0
+Baridhara,study,8,52,0,60,1,0
+Bashundhara,study,24,45,0,69,3,0
+Bhatara,study,0,28,0,28,1,0
+Cantonment,study,0,13,0,13,0,0
+Gulshan,release,21,18,0,39,0,0
+Gulshan 1,release,16,0,0,16,0,0
+Hatirjheel,release,0,0,84,0,0,0
+Joar Sahara,study,0,35,0,35,3,0
+Khilkhet,study,9,24,0,33,2,0
+Kuril,study,9,25,0,34,1,0
+Mohakhali,study,5,30,0,35,0,0
+Niketan,study,3,46,0,49,1,0
+Nikunja,study,5,55,0,60,0,0
+Notun Bazar,study,11,33,0,44,1,0
+Shahjadpur,study,0,33,0,33,1,0
+Southeast
+Paltan,83811,0,0.528958,0.00152886
+Paltan,83942,0,0.17975,0.000768877
+Shahjahanpur,94443,0,1.38671,0.0524243
+Gulistan,155911,1,3.0936,0.000768877
+Sayedabad,157253,0,0.168447,0.00157284
+Sayedabad,157441,1,0.397735,0.000762939
+Dholairpar,160127,0,1.20369,0.000762939
+Dholairpar,160524,0,1.3693,0.000852992
+Shanir Akhra,161556,0,0.972975,0.000852992
+Shanir Akhra,162075,0,0.750055,0.00107896
+Matuail,166559,0,1.12709,0.000852992
+Matuail,166646,1,1.36651,0.00157284
+Arambagh,178697,0,0.759618,0.00038147
+Shantinagar,180078,0,0.332377,0.0727213
+Shantinagar,180433,0,0.863835,0.00078642
+Malibagh,180704,0,0.722641,0.000426496
+Malibagh,181071,0,0.75926,0.000190735
+Malibagh,181348,0,1.36683,0.000426496
+Rayerbag,391416,0,0.324425,0.00038147
+Rayerbag,391693,0,0.310851,0.00157284
+Rayerbag,392033,1,0.500877,0.000762939
+walk,Motijheel,9046,day,-1,0,197,39.1619,0.45653,0
+walk,Motijheel,9046,day,-1,1,197,39.1619,0.45653,1
+walk,Motijheel,9046,day,1,0,197,39.1619,0.45653,0
+walk,Motijheel,9046,day,1,1,197,39.1619,0.45653,1
+walk,Motijheel,9046,rain,-1,0,214,39.1605,0.397714,0
+walk,Motijheel,9046,rain,-1,1,214,39.1605,0.397714,1
+walk,Motijheel,9046,rain,1,0,214,39.1605,0.397714,0
+walk,Motijheel,9046,rain,1,1,214,39.1605,0.397714,1
+walk,Motijheel,9044,day,-1,0,81,16.1133,0,0
+walk,Motijheel,9044,day,-1,1,81,16.1133,0,1
+walk,Motijheel,9044,day,1,0,81,16.1133,0,0
+walk,Motijheel,9044,day,1,1,81,16.1133,0,1
+walk,Motijheel,9044,rain,-1,0,81,16.1133,0,0
+walk,Motijheel,9044,rain,-1,1,81,16.1133,0,1
+walk,Motijheel,9044,rain,1,0,81,16.1133,0,0
+walk,Motijheel,9044,rain,1,1,81,16.1133,0,1
+walk,Jatrabari,39459,day,-1,0,131,26.1157,0,0
+walk,Jatrabari,39459,day,-1,1,131,26.1157,0,1
+walk,Jatrabari,39459,day,1,0,131,26.1157,0,0
+walk,Jatrabari,39459,day,1,1,131,26.1157,0,1
+walk,Jatrabari,39459,rain,-1,0,134,26.1871,0.00137541,0
+walk,Jatrabari,39459,rain,-1,1,134,26.1871,0.00137541,1
+walk,Jatrabari,39459,rain,1,0,134,26.1871,0.00137541,0
+walk,Jatrabari,39459,rain,1,1,134,26.1871,0.00137541,1
+walk,Paltan,48597,day,-1,0,121,24.1706,0,0
+walk,Paltan,48597,day,-1,1,121,24.1706,0,1
+walk,Paltan,48597,day,1,0,121,24.1706,0,0
+walk,Paltan,48597,day,1,1,121,24.1706,0,1
+walk,Paltan,48597,rain,-1,0,121,24.1706,0,0
+walk,Paltan,48597,rain,-1,1,121,24.1706,0,1
+walk,Paltan,48597,rain,1,0,121,24.1706,0,0
+walk,Paltan,48597,rain,1,1,121,24.1706,0,1
+walk,Kamalapur,59644,day,-1,0,181,36.1904,0,0
+walk,Kamalapur,59644,day,-1,1,181,36.1904,0,0
+walk,Kamalapur,59644,day,1,0,181,36.1904,0,0
+walk,Kamalapur,59644,day,1,1,181,36.1904,0,0
+walk,Kamalapur,59644,rain,-1,0,212,36.087,0.00801086,0
+walk,Kamalapur,59644,rain,-1,1,212,36.087,0.00801086,0
+walk,Kamalapur,59644,rain,1,0,212,36.087,0.00801086,0
+walk,Kamalapur,59644,rain,1,1,212,36.087,0.00801086,0
+district,mode,towers,shutters,bays,decks,doors,centre_misses,all_seven_miss
+Arambagh,study,0,33,0,0,33,1,0
+Dholairpar,study,0,28,0,0,36,2,0
+Gulistan,study,0,13,0,0,23,1,0
+Jatrabari,release,0,0,1,25,1,0,0
+Kakrail,study,0,18,0,0,18,0,0
+Kamalapur,control,0,0,0,0,0,0,0
+Malibagh,study,0,55,0,0,64,3,0
+Matuail,study,0,62,0,0,75,2,0
+Motijheel,release,1,11,0,0,12,0,0
+Paltan,study,0,41,0,0,41,2,0
+Rayerbag,study,0,63,0,0,78,3,0
+Sayedabad,study,0,52,0,0,92,2,0
+Shahjahanpur,study,0,55,0,0,67,1,0
+Shanir Akhra,study,0,47,0,0,57,2,0
+Shantinagar,study,0,57,0,0,57,2,0
+Northern
+114431,1,0,1,0,133,85.0614,0
+114431,1,0,1,1,133,85.0614,1
+114431,1,1,1,0,199,85.1636,0
+114431,1,1,1,1,199,85.1636,1
+75618,1,0,1,0,133,85.0687,0
+75618,1,0,1,1,133,85.0687,1
+75618,1,1,1,0,199,85.1842,0
+75618,1,1,1,1,199,85.1842,1
+114431,0,0,-1,0,242,0.804413,0
+114431,0,0,-1,1,242,0.804413,1
+114431,0,0,1,0,242,0.804413,0
+114431,0,0,1,1,242,0.804413,1
+114431,0,1,-1,0,242,0.804413,0
+114431,0,1,-1,1,242,0.804413,1
+114431,0,1,1,0,242,0.804413,0
+114431,0,1,1,1,242,0.804413,1
+114393,0,0,-1,0,242,0.804128,0
+114393,0,0,-1,1,242,0.804128,1
+114393,0,0,1,0,242,0.804128,0
+114393,0,0,1,1,242,0.804128,1
+114393,0,1,-1,0,242,0.804128,0
+114393,0,1,-1,1,242,0.804128,1
+114393,0,1,1,0,242,0.804128,0
+114393,0,1,1,1,242,0.804128,1
+62394,0,0,-1,0,242,0.804331,0
+62394,0,0,-1,1,242,0.804331,1
+62394,0,0,1,0,242,0.804331,0
+62394,0,0,1,1,242,0.804331,1
+62394,0,1,-1,0,242,0.804331,0
+62394,0,1,-1,1,242,0.804331,1
+62394,0,1,1,0,242,0.804331,0
+62394,0,1,1,1,242,0.804331,1
+district,mode,planters,barriers,covers,bays,doors,centre_misses
+Abdullahpur,study,0,0,17,0,0,0
+Ashkona,study,0,0,9,0,0,0
+Ashulia,study,0,0,7,0,0,0
+Azampur,study,0,0,15,0,0,0
+Bimanbandar,study,0,0,22,0,0,0
+Birulia,study,0,0,2,0,0,0
+Dakshinkhan,study,0,0,22,0,0,0
+Dhour,study,0,0,17,0,0,0
+Diabari,study,0,0,15,0,0,0
+Kanchkura,study,0,0,6,0,0,0
+Kawla,study,0,0,15,0,0,0
+Tongi,release,0,191,0,5,5,0
+Tongi Bazar,study,0,0,13,0,0,0
+Turag,study,0,0,14,0,0,0
+Uttara,release,76,0,27,0,0,0
+Uttara East,study,0,0,29,0,0,0
+Uttara West,study,0,0,25,0,0,0
+Uttarkhan,study,0,0,21,0,0,0
+WorkingRiver
+107057,0,0,-1,0,242,0.804292,0
+107057,0,0,-1,1,242,0.804292,1
+107057,0,0,1,0,242,0.804292,0
+107057,0,0,1,1,242,0.804292,1
+107057,0,1,-1,0,242,0.804292,0
+107057,0,1,-1,1,242,0.804292,1
+107057,0,1,1,0,242,0.804292,0
+107057,0,1,1,1,242,0.804292,1
+21658,0,0,-1,0,242,0.804347,0
+21658,0,0,-1,1,242,0.804347,1
+21658,0,0,1,0,242,0.804347,0
+21658,0,0,1,1,242,0.804347,1
+21658,0,1,-1,0,258,0.824178,0
+21658,0,1,-1,1,258,0.824178,1
+21658,0,1,1,0,258,0.824178,0
+21658,0,1,1,1,258,0.824178,1
+94870,1,0,-1,0,133,85.1098,0
+94870,1,0,-1,1,133,85.1098,1
+94870,1,0,1,0,133,85.1098,0
+94870,1,0,1,1,133,85.1098,1
+94870,1,1,-1,0,199,85.1243,0
+94870,1,1,-1,1,199,85.1243,1
+94870,1,1,1,0,199,85.1243,0
+94870,1,1,1,1,199,85.1243,1
+21658,1,0,-1,0,133,85.0485,0
+21658,1,0,-1,1,133,85.0485,1
+21658,1,0,1,0,133,85.0485,0
+21658,1,0,1,1,133,85.0485,1
+21658,1,1,-1,0,199,85.1578,0
+21658,1,1,-1,1,199,85.1578,1
+21658,1,1,1,0,199,85.1578,0
+21658,1,1,1,1,199,85.1578,1
+75707,0,0,-1,0,244,0.675964,0
+75707,0,0,-1,1,244,0.675964,1
+75707,0,0,1,0,244,0.675964,0
+75707,0,0,1,1,244,0.675964,1
+75707,0,1,-1,0,244,0.691513,0
+75707,0,1,-1,1,244,0.691513,1
+75707,0,1,1,0,244,0.691513,0
+75707,0,1,1,1,244,0.691513,1
+district,mode,pontoons,hulls,covers
+Babubazar,study,0,0,9
+Fatullah,study,0,0,25
+Jhilmil Residential,study,0,0,58
+Jurain,study,0,0,25
+Kadamtali,study,0,0,36
+Kamrangirchar,study,0,0,83
+Keraniganj,release,0,1,0
+Postogola,study,0,0,23
+Sadarghat,release,1,0,3
+Shuvadda,study,0,0,54
+Shyampur,study,0,0,45
+South Keraniganj,study,0,0,18
+Zinjira,study,0,0,32
+OuterEast
+53204,0,0,-1,0,242,0.802821,0
+53204,0,0,-1,1,242,0.802821,1
+53204,0,0,1,0,242,0.802821,0
+53204,0,0,1,1,242,0.802821,1
+53204,0,1,-1,0,242,0.802821,0
+53204,0,1,-1,1,242,0.802821,1
+53204,0,1,1,0,242,0.802821,0
+53204,0,1,1,1,242,0.802821,1
+87117,0,0,-1,0,242,0.8057,1
+87117,0,0,-1,1,242,0.8057,1
+87117,0,0,1,0,242,0.8057,1
+87117,0,0,1,1,242,0.8057,1
+87117,0,1,-1,0,242,0.8057,1
+87117,0,1,-1,1,242,0.8057,1
+87117,0,1,1,0,242,0.8057,1
+87117,0,1,1,1,242,0.8057,1
+53204,1,0,-1,0,134,85.7538,0
+53204,1,0,-1,1,134,85.7538,1
+53204,1,0,1,0,134,85.7538,0
+53204,1,0,1,1,134,85.7538,1
+53204,1,1,-1,0,199,85.1052,0
+53204,1,1,-1,1,199,85.1052,1
+53204,1,1,1,0,199,85.1052,0
+53204,1,1,1,1,199,85.1052,1
+86881,1,0,-1,0,133,85.0319,1
+86881,1,0,-1,1,133,85.0319,1
+86881,1,0,1,0,133,85.0319,1
+86881,1,0,1,1,133,85.0319,1
+86881,1,1,-1,0,199,85.1372,1
+86881,1,1,-1,1,199,85.1372,1
+86881,1,1,1,0,199,85.1372,1
+86881,1,1,1,1,199,85.1372,1
+64203,0,0,-1,0,242,0.804434,0
+64203,0,0,-1,1,242,0.804434,1
+64203,0,0,1,0,242,0.804434,0
+64203,0,0,1,1,242,0.804434,1
+64203,0,1,-1,0,242,0.804434,0
+64203,0,1,-1,1,242,0.804434,1
+64203,0,1,1,0,242,0.804434,0
+64203,0,1,1,1,242,0.804434,1
+district,mode,broadleaf,palms,lower_roofs
+Amulia,study,200,84,0
+Beraid,study,229,70,0
+Demra,release,235,35,0
+Dumni,study,274,99,0
+Purbachal,release,0,0,265
+Sarulia,study,352,43,0
+Satarkul,study,175,70,0
+Shiddhirganj,study,212,30,0
+Tarabo,study,83,21,0

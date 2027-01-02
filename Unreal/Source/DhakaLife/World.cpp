@@ -1637,6 +1637,52 @@ Mesh signalHead(int lit)
 }
 } // namespace
 
+void prepareStreetFittings(Scene& scene, int site, vector<int>& meshes)
+{
+    auto& city = scene.city;
+    const auto& lot = city.sites[site];
+    // These meshes are generated on demand, after the usual archive warmup.
+    // Use the same builders as the street draw. Never replace an uploaded
+    // mesh, whose CPU vertices may already have been discarded.
+    auto prepare = [&](int id, auto make)
+    {
+        if (!city.meshes.count(id))
+        {
+            city.meshes.emplace(id, make());
+            meshes.push_back(id);
+        }
+    };
+    if (!scene.originalUtilities && Utilities::feedPoles(lot) && !city.meshes.count(ServiceLines))
+    {
+        fitUtilities(city, lot);
+        meshes.push_back(ServiceLines);
+        if (city.meshes.count(MeterBanks)) meshes.push_back(MeterBanks);
+    }
+    if (lot.model < 5 || lot.model > 7) return;
+    if (!scene.originalEdges)
+    {
+        auto gate = city.apartmentGates.find(site);
+        auto edge = RoadEdges::approach(lot, gate == city.apartmentGates.end() ? 0 : gate->second);
+        if (edge.id) prepare(edge.id, [&] { return entranceSurface(city, edge); });
+    }
+    auto detail = scene.eastern.lots.find(site);
+    if (detail != scene.eastern.lots.end() && detail->second.vent)
+        prepare(EasternHomes::Vent, gateVent);
+    if (Banasree::teaHouse(lot))
+    {
+        prepare(Banasree::TeaScreen, teaScreen);
+        prepare(ServingLantern, lantern);
+        prepare(CounterShutter, counterShutter);
+        auto stops = city.localStops.find(site);
+        if (stops != city.localStops.end())
+            for (const auto& stop : stops->second)
+            {
+                const auto& profile = streetProfile(city.places[stop.district]);
+                prepare(profile.canopy, [&] { return stripedCanopy(profile); });
+            }
+    }
+}
+
 void OuterEast::Pass::fit(const City& city)
 {
     shade.clear();

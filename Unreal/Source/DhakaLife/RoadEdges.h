@@ -2,6 +2,13 @@
 #include "Road5.h"
 #include "Simulation.h"
 
+namespace Dhaka
+{
+struct Scene;
+// Populate only the render cache for an existing site near the player's home.
+void prepareStreetFittings(Scene& scene, int site, vector<int>& meshes);
+}
+
 namespace Dhaka::RoadEdges
 {
 // One cached exterior mesh per reviewed frontage. X follows the kerb,
