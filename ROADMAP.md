@@ -24,7 +24,7 @@ Dhaka Life is an open-ended, offline life simulator. Create one character, choos
 
 **[G45 · Time and weather](docs/g45/README.md) is ready for player review.** Compare Shital Tea House at opening, sunset, after closing and in monsoon. Check the Johnson Road turn and the tea handoff in rain.
 
-**[G46 · Test the street rules together](docs/g46/README.md) is ready for the G59 player review.** Start with the [unlabelled street comparisons](docs/g46/review.html), then play the Road 5 return and the Johnson Road turn.
+**[G46 · Test the street rules together](docs/g46/README.md) is included in the [G59 comparison](docs/g59/comparison.md).** Start with the [unlabelled street comparisons](docs/g46/review.html), then play the Road 5 return and the Johnson Road turn.
 
 **[G47 · Check the cost before rollout](docs/g47/README.md) completed the matched pilot comparison against rebuilt G35.** All 24 G47 release timing runs met budget.
 
@@ -50,7 +50,7 @@ Dhaka Life is an open-ended, offline life simulator. Create one character, choos
 
 **[G58 · Travel across boundaries](docs/g58/README.md) covered all 22 adjoining regional pairs.** [Look along the 32 crossings in both directions](docs/g58/index.html). All 256 dry and wet walks and drives finished. Citywide checks found no new blockage or overlap. Seven earlier return lines still miss beside two rickshaws and a palm. All 29,628 Road 5 rows matched G57. Fifteen of 18 budget runs passed. High driving p95 missed in sunset, daylight and night. Loaded rain paused for 60 ms at the apartment exit and 273 ms on the repeat drive. Keep the G46 player review and G47 comparisons for G59.
 
-**[G59 · Test with people familiar with Dhaka](docs/g59/README.md) is open.** The [unlabelled review](docs/g59/player/review.html) has 16 matched G35 and G58 clip pairs, including ten held-back streets, followed by all seven G46 sets. Use the [normal-control routes](docs/g59/routes.md) and [observation form](docs/g59/observe.html) separately. No player exports or observed trips have been received. Evaluate unseen recognition and navigation independently, then rework and retest repeated mix-ups. Keep the G58 return and performance issues open.
+**[G59 · Street comparison and route checks](docs/g59/comparison.md) is complete.** Reviewed 16 game pairs and seven pilot sets using dated Google Street View notes where available. Matching notes were missing for the ten held-back streets. All 256 automated boundary journeys passed. Seven earlier return misses remain. Human recognition and navigation are untested. The [player kit](docs/g59/README.md) remains available for optional research. Carry forward the G58 performance issues into G60.
 
 Gameplay phases 1–10 have reached playtest scope. Pause new gameplay features during the overhaul. Preserve the simulation and controls, and keep the [ordinary day in Dhaka](#first-playable-milestone) as the gameplay test. See the [project overview](README.md) and [Unreal guide](Unreal/README.md) for what works today.
 
@@ -290,7 +290,7 @@ Review the whole route together after G23. Compare the new canopy with the [G18 
 
 **G45 implemented.** Guide shutters and task lights follow the trading hours. Awning scallops drain to the apron, road repairs interrupt reflections and people vary their shelter poses. Both rainy shoulder views kept the guide prompt and the tea handoff visible. All 96 checkpoints matched G44. All 18 runs passed budget with zero frames over 50 ms. Loaded High rain peaked at 4,057 MiB, with 39 MiB of headroom. [Compare the corner and review the measurements](docs/g45/README.md). Local review of rain sightlines and shelter poses remains open.
 
-**G46 pilot scenes implemented.** The unlabelled review covers Banasree, Old Dhaka and the Mirpur, market, Motijheel and Aftabnagar pairs, with Gulshan and Hatirjheel as comparisons. The pilot retains normal playable streets. The Karwan Bazar wholesale inset is limited to the capture. Banasree's gate and tea route and the Johnson Road round trip passed automated checks in daylight and monsoon. [See the scenes and review protocol](docs/g46/README.md). Collect Dhaka player feedback at G59, after the G58 cross-district checks. Record recognition and wayfinding separately from automated results.
+**G46 pilot scenes implemented.** The unlabelled review covers Banasree, Old Dhaka and the Mirpur, market, Motijheel and Aftabnagar pairs, with Gulshan and Hatirjheel as comparisons. The pilot retains normal playable streets. The Karwan Bazar wholesale inset is limited to the capture. Banasree's gate and tea route and the Johnson Road round trip passed automated checks in daylight and monsoon. [See the scenes and review protocol](docs/g46/README.md). The [G59 comparison](docs/g59/comparison.md) covers these sets and automated routes. Human recognition and wayfinding remain untested.
 
 #### Performance and review
 

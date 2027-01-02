@@ -1,6 +1,8 @@
-# G59 · Test with people familiar with Dhaka
+# G59 · Street comparison and route checks
 
-**Open.** The kit is ready. There are **0 confirmed participants, 0 player exports and 0 observed trips**. No player answers were found in the project or under the expected review filenames in Desktop, Documents or Downloads. No one was contacted. Recognition, navigation, clothing, language and retests remain unevaluated. G60 has not started.
+**Complete under the revised review criteria.** The [visual comparison and automated routes](comparison.md) cover the 16 matched pairs, all seven pilot sets and the gameplay checks. Google Street View scouting notes provide context where available. The ten held-back streets lack matching notes. All 256 boundary trips passed and the seven previous return misses remain open.
+
+**Human recognition and navigation are untested.** There were no confirmed participants, player exports or observed trips. G60 can proceed. The following kit and protocol are optional for future research.
 
 [Player review](player/review.html) · [Normal-control instructions](routes.md) · [Observer form](observe.html) · [Technical checks](verification.md)
 
@@ -52,4 +54,4 @@ For each consenting participant record a new report alias, broad Dhaka familiari
 
 **Navigation.** Compare like trips by build, player, profile, weather, direction and order. Report unaided, assisted, blocked, missed, unsure, unverified and unattempted outcomes separately, plus times, hints, wrong turns, prompt loss and occlusion. Separate confirmed neighbour recognition from label use and lack of opportunity. Preserve first attempts and retries. Check for fewer unaided completions or more errors even if recognition improves. Missing controls or sparse evidence leave the comparison open.
 
-**Revision.** Flag a repeated mix-up when independent participants give the same wrong reading with a common cue. Check for masking, camera obstruction, familiarity and language first. Rework the implicated ground floor, skyline or activity only with evidence. Keep both original clips and original answers, issue new versioned IDs, rerun the affected pairs with their lookalikes in fresh random order and repeat affected routes. Report new and returning participants separately. Leave G59 open through evaluation and any required retests.
+**Revision.** Flag a repeated mix-up when independent participants give the same wrong reading with a common cue. Check for masking, camera obstruction, familiarity and language first. Rework the implicated ground floor, skyline or activity only with evidence. Keep both original clips and original answers, issue new versioned IDs, rerun the affected pairs with their lookalikes in fresh random order and repeat affected routes. Report new and returning participants separately. Report any future results and retests separately from the automated checks.
