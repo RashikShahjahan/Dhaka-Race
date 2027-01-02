@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dhaka Life · Route observations</title>
+<link rel="stylesheet" href="player/style.css">
+<header><strong>DHAKA LIFE / OBSERVER</strong><a href="routes.md">Route protocol</a></header>
+<h1>Record one trip</h1>
+<p>Keep this screen with the observer. Use one fresh form per build, weather and start. Record what the player does before helping. Omit identifying details. Download before leaving the page.</p>
+<form id="trip">
+<div class="line">
+<label>Street review code<input required name="code" pattern="[0-9a-f]{8}" maxlength="8" size="10" autocomplete="off"></label>
+<label>Run number in session<input name="run" type="number" required min="1"></label>
+<label>Build<select name="build" required><option value="">Select</option><option>35</option><option>58</option></select></label>
+<label>Profile<select name="profile" required><option value="">Select</option><option>M4</option><option>High</option></select></label>
+<label>Weather<select name="weather" required><option value="">Select</option><option>day</option><option>rain</option></select></label>
+<label>Local familiarity<select name="familiar" required><option value="">Select</option><option>Well</option><option>A little</option><option>Unfamiliar</option><option>Unsure</option></select></label>
+<label>Start<select id="route" name="route" required><option value="">Select</option><option value="home">Banasree flat</option><option value="turn">Johnson Road</option></select></label>
+</div>
+<p>For each leg, include direction, shoulder, hints and map use, missed turns, lost prompts, obstructions, mix-ups and pauses. Time how long faces or signs disappear behind umbrellas. Enter zero for observed zero, leave unknown counts blank.</p>
+<div id="legs"></div>
+<label>Neighbour check · Dry encounter, rainy choice, confirmation method, visible cues or name prompt, mix-up or unsure
+<textarea name="neighbour" rows="3"></textarea></label>
+<label>Clothing comments<textarea name="clothing" rows="2"></textarea></label>
+<label>Language, dialogue or sign comments<textarea name="language" rows="2"></textarea></label>
+<label>Other notes · Conditions, restarts, reason for stopping, comparison with earlier trips
+<textarea name="notes" rows="2"></textarea></label>
+<button class="primary">Download observation</button>
+<p role="status" id="status"></p>
+</form>
+<script>
+const trip = document.querySelector('#trip');
+const route = document.querySelector('#route');
+const legs = document.querySelector('#legs');
+for (const code of ['s11','s14','s16','s18','u36','u43','p12','r12','r37','b5','b16','b19']) route.add(new Option(code,code));
+let previous = '', dirty = false;
+route.onchange = () => {
+  if (previous && !confirm('Changing the start clears the leg notes. Continue?')) {
+    route.value = previous;
+    return;
+  }
+  previous = route.value;
+  legs.replaceChildren();
+  if (!previous) return;
+  const tasks = previous === 'home' ?
+    ['Leave and look back at gate','Find Shital','Buy tea','Board and drive','Park and return to gate and flat','Neighbour recognition'] :
+    previous === 'turn' ? ['Approach and take the turn','Reach the far end','Return to the approach'] :
+    ['Outward','Return'];
+  for (const task of tasks) {
+    const panel = document.createElement('fieldset');
+    panel.innerHTML = '<legend></legend><div class="line"><label>Outcome<select name="outcome" required><option value="">Select</option><option>Unaided</option><option>Assisted</option><option>Miss</option><option>Blocked</option><option>Unsure</option><option>Unverified</option><option>Not attempted</option></select></label></div>';
+    panel.querySelector('legend').textContent = task;
+    for (const [name, title] of Object.entries({seconds:'Elapsed s',hints:'Hints',misses:'Missed turns',lost:'Lost prompts',faces:'Face hidden s',signs:'Sign hidden s'})) {
+      const label = document.createElement('label');
+      label.textContent = title;
+      const input = document.createElement('input');
+      Object.assign(input,{type:'number',min:0,name,step:title.endsWith(' s')?'any':1});
+      input.style.width = '7rem';
+      label.append(input);
+      panel.querySelector('.line').append(label);
+    }
+    panel.insertAdjacentHTML('beforeend','<label>Direction, shoulder, cues, assistance, obstructions and errors<textarea name="detail" rows="2"></textarea></label>');
+    legs.append(panel);
+  }
+};
+trip.oninput = () => { dirty = true; document.querySelector('#status').textContent = ''; };
+trip.onsubmit = event => {
+  event.preventDefault();
+  const data = {version:'routes-59-1'};
+  for (const el of trip.elements) if(el.name && !el.closest('fieldset')) data[el.name] = el.value.trim();
+  data.legs = Array.from(legs.children, panel => {
+    const row = {task:panel.querySelector('legend').textContent};
+    for (const el of panel.elements) row[el.name] = el.type==='number' ? (el.value==='' ? null : el.valueAsNumber) : el.value.trim();
+    return row;
+  });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  link.download = ['route',data.code,data.run,data.build,data.route,data.weather].join('-')+'.json';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),3000);
+  document.querySelector('#status').textContent = 'Check Downloads for '+link.download+'. Reload to start another record.';
+  dirty = false;
+};
+window.onbeforeunload = event => { if(dirty) {event.preventDefault(); event.returnValue = true;} };
+</script>
+</html>

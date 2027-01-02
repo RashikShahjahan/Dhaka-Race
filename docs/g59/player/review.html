@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dhaka Life · Street review</title>
+<link rel="stylesheet" href="style.css">
+<header><strong>DHAKA LIFE / STREET REVIEW</strong><span id="code"></span>
+<button id="save" hidden>Save JSON</button></header>
+<noscript>Enable JavaScript to play the clips and save your answers.</noscript>
+<main id="intro">
+<h1>What happens on this street?</h1>
+<p>If you know Dhaka, help us see which details feel familiar. Watch 32 short clips, then look through seven sets of street views. Some streets look alike or appear twice. Answer each on its own, without looking anything up.</p>
+<p>Use Bangla or English. “Unsure” is always welcome. Leave out real names, addresses and contact details. Save before closing. Only the exported file keeps your answers. Nothing is sent automatically.</p>
+<label>How do you know Dhaka?
+<select id="familiar"><option value="">Choose one</option><option>Live or lived there</option><option>Work or study there</option><option>Visit often</option><option>Visited occasionally</option><option>Other or unsure</option></select></label>
+<label>Have you seen this game's streets before?
+<select id="prior"><option value="">Choose one</option><option>No</option><option>Some</option><option>Many</option><option>Unsure</option></select></label>
+<nav><button class="primary" id="start">Begin review</button><label class="button">Resume from JSON<input type="file" id="resume" accept=".json" hidden></label></nav>
+</main>
+<main id="task" hidden>
+<progress max="39" value="0"></progress>
+<h2 id="count" tabindex="-1"></h2>
+<div id="media"></div>
+<form id="answer">
+<div id="first">
+<label id="useLabel" for="use"></label>
+<textarea id="use" rows="2" required></textarea>
+<label id="changeLabel" hidden>What changes from view to view? What stays visible above the buildings?
+<textarea id="change" rows="2"></textarea></label>
+<small>Type “unsure” for anything you cannot tell. Your description is saved when you continue.</small>
+</div>
+<div id="second" hidden>
+<label>Which part of Dhaka does this resemble, if any? Give a guess for each view or say “unsure”.
+<textarea id="area" rows="2"></textarea></label>
+<label>What led you there? Mention any lookalikes, mix-ups or writing that gave it away.
+<textarea id="why" rows="2"></textarea></label>
+<label>How well do you know the place you guessed?
+<select id="local"><option value="">Choose one</option><option>Well</option><option>A little</option><option>Unfamiliar</option><option>Unsure</option></select></label>
+<label>Had you seen this exact game view before this session?
+<select id="seen"><option value="">Choose one</option><option>No</option><option>Yes</option><option>Unsure</option></select></label>
+<label><input type="checkbox" id="writing"> Readable writing helped me</label>
+</div>
+<nav><button id="next" class="primary">Continue</button><button type="button" id="unsure">Unsure</button></nav>
+</form>
+</main>
+<main id="finish" hidden>
+<h1>One last look back</h1>
+<label>How did the clothing fit these streets? Any details you would change? (optional)
+<textarea id="clothing" rows="3"></textarea></label>
+<label>Any comments on language, missing words or other mix-ups? (optional)
+<textarea id="language" rows="3"></textarea></label>
+<p>Download your responses and give the file to the person running the review. Keep the code above for the separate walk. Please leave identifying details out.</p>
+<button class="primary" id="download">Download responses</button>
+</main>
+<p role="alert" id="error"></p><p role="status" id="status"></p>
+<script src="deck.js"></script>
+<script src="review.js"></script>
+</html>
